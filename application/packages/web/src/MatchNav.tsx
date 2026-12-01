@@ -88,7 +88,7 @@ export function ReplaceToggle({ open, pro, onClick }: { open: boolean; pro: bool
   const { t } = useTranslation('editor');
   const label = open ? t('find.hideReplace') : t('common:palette.commands.findReplace');
   return (
-    <HoverLabel label={label} keys={open ? '' : keyText('findReplace')} position="below">
+    <HoverLabel label={label} keys={open ? '' : keyText('findReplace')} pro={pro} position="below">
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}

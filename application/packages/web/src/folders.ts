@@ -332,6 +332,27 @@ export function createFolder(
   return { folders: [...folders, created], created };
 }
 
+/**
+ * Find an existing folder under `parentId` matching `rawName` (case-insensitive),
+ * or create it. Falls back to root when `parentId` is no longer in `folders`.
+ * Returns null only when `rawName` normalizes empty or nesting hits the cap.
+ */
+export function ensureNamedFolder(
+  folders: FolderDef[],
+  rawName: string,
+  parentId: string | null = null,
+): { folders: FolderDef[]; folder: FolderDef; created: boolean } | null {
+  const name = normalizeFolderName(rawName);
+  if (!name) return null;
+  const validParent = parentId && folders.some((f) => f.id === parentId) ? parentId : null;
+  const low = name.toLowerCase();
+  const existing = folders.find((f) => f.parentId === validParent && f.name.toLowerCase() === low);
+  if (existing) return { folders, folder: existing, created: false };
+  const made = createFolder(folders, name, validParent);
+  if (!made) return null;
+  return { folders: made.folders, folder: made.created, created: true };
+}
+
 /** Rename a folder. No-op array copy when the name is empty or id unknown. */
 export function renameFolder(folders: FolderDef[], id: string, rawName: string): FolderDef[] {
   const name = normalizeFolderName(rawName);

@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Export your Craft space",
+      "metaTitle": "How to export your Craft notes - PrivacyNotes",
+      "lead": "Export your Craft space as Markdown or TextBundle, and PrivacyNotes rebuilds your folders, turns Craft links into note-links, converts highlights, toggles and callouts, and imports your images and files.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Craft All Docs three-dot menu open on the right, showing Show Daily Notes, Import, Export as Markdown, and Export as TextBundle.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Export your whole space as Markdown",
+          "steps": [
+            "Open Craft on the web or desktop and click All Docs in the left sidebar.",
+            "Click the three-dot menu (...) at the top right of the document list.",
+            "Choose \"Export as Markdown\". This is free on every Craft plan and packs your folders, notes, images and attached files into one archive.",
+            "When Craft finishes building the export, click Download and save the .zip file. If Craft Web saves the file without an extension (named \"zip\"), rename it to end in .zip.",
+            "Drop that .zip into PrivacyNotes as it is, without unpacking it."
+          ],
+          "p": [
+            "If you are on Craft Plus and already exported as TextBundle, drop that .zip or .textpack file into the same Craft row. A single document from Share > Export > Markdown (.md) also imports on its own, though images stay remote links in single-file exports."
+          ]
+        },
+        {
+          "h": "Pick Markdown or TextBundle, not PDF or Word",
+          "p": [
+            "PDF, Image and MS Word exports flatten your documents and drop links between pages. Pick \"Export as Markdown\" from All Docs so your folder hierarchy, images, PDFs and other attachments are bundled together in .assets folders."
+          ]
+        },
+        {
+          "h": "What comes across",
+          "p": [
+            "Folders rebuild nested just as you organized them, and documents in Unsorted arrive at the top level. Subpages and cards are inlined by Craft under headings, so their text stays inside the parent note.",
+            "Headings, bold, italic, strikethrough, inline code, Craft highlights (::text::), code blocks with language, inline and block math, tables, nested lists, dividers and checklists come across. Toggles convert into fold callouts, Block decorations convert into callout blocks, [internal Craft links become note-links](/help/note-links), inline #tags stay tags, and images, PDFs, audio and other attached files import into your storage.",
+            "Non-empty Daily Notes import as journal entries on their calendar day, and a non-empty Task inbox or Task logbook imports as a task list. Craft leaves starred state and documents in Recently Deleted out of its export."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Export your Anytype space",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { normalizeTag } from './notesRepo';
+import { compareTagNames } from './tagOrder';
 import { isSoftKeyboardDevice } from './softKeyboard';
 import { textMatcher } from './textMatch';
 import { isImeComposing } from './imeComposing';
@@ -37,7 +38,7 @@ export function TagPicker({
     if (!isSoftKeyboardDevice()) searchRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const sortedTags = useMemo(() => [...allTags].sort((a, b) => a[0].localeCompare(b[0])), [allTags]);
+  const sortedTags = useMemo(() => [...allTags].sort((a, b) => compareTagNames(a[0], b[0])), [allTags]);
   const needle = filter.replace(/^#/, '').trim();
   const filtered = useMemo(() => {
     if (!needle) return sortedTags;

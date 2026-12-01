@@ -35,7 +35,6 @@
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 .pn-task-reminder-chip:hover:not(:disabled) {
   border-color: rgb(var(--pn-accent) / 0.6);
@@ -59,6 +58,44 @@
   text-decoration: line-through;
   opacity: 0.72;
 }
+.pn-task-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.12em 0.55em;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--pn-divider));
+  background: rgb(var(--pn-surface-2));
+  color: rgb(var(--pn-text-soft));
+  font-size: 0.8em;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.pn-task-date-chip:hover:not(:disabled) {
+  border-color: rgb(var(--pn-accent) / 0.5);
+  color: rgb(var(--pn-accent));
+}
+.pn-task-date-chip:disabled {
+  cursor: default;
+}
+.pn-task-date-chip.pn-task-reminder-overdue {
+  border-color: rgb(var(--pn-danger) / 0.35);
+  background: rgb(var(--pn-danger) / 0.1);
+  color: rgb(var(--pn-danger));
+}
+.pn-task-date-chip.pn-task-reminder-overdue:hover:not(:disabled) {
+  border-color: rgb(var(--pn-danger) / 0.65);
+}
+.pn-task-date-chip.pn-task-reminder-done {
+  border-color: rgb(var(--pn-divider));
+  background: rgb(var(--pn-surface-1));
+  color: rgb(var(--pn-text-muted));
+  text-decoration: line-through;
+  opacity: 0.72;
+}
 .pn-task-reminder-ico {
   width: 0.95em;
   height: 0.95em;
@@ -66,6 +103,65 @@
 }
 .pn-task-reminder-dot {
   opacity: 0.6;
+}
+/* Shared per-checkbox and item priority pill (editor node view + TasksList + NoteRow). */
+.pn-task-priority-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.12em 0.48em;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--pn-accent) / 0.28);
+  background: rgb(var(--pn-accent) / 0.1);
+  color: rgb(var(--pn-accent));
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.pn-task-priority-chip:disabled {
+  cursor: default;
+}
+.pn-task-priority-chip.pn-task-priority-1 {
+  border-color: rgb(var(--pn-danger) / 0.35);
+  background: rgb(var(--pn-danger) / 0.1);
+  color: rgb(var(--pn-danger));
+}
+.pn-task-priority-chip.pn-task-priority-1:hover:not(:disabled) {
+  border-color: rgb(var(--pn-danger) / 0.65);
+  background: rgb(var(--pn-danger) / 0.16);
+}
+.pn-task-priority-chip.pn-task-priority-2 {
+  border-color: rgb(var(--pn-warning) / 0.35);
+  background: rgb(var(--pn-warning) / 0.12);
+  color: rgb(var(--pn-warning));
+}
+.pn-task-priority-chip.pn-task-priority-2:hover:not(:disabled) {
+  border-color: rgb(var(--pn-warning) / 0.65);
+  background: rgb(var(--pn-warning) / 0.18);
+}
+.pn-task-priority-chip.pn-task-priority-3 {
+  border-color: rgb(var(--pn-accent) / 0.3);
+  background: rgb(var(--pn-accent) / 0.1);
+  color: rgb(var(--pn-accent));
+}
+.pn-task-priority-chip.pn-task-priority-3:hover:not(:disabled) {
+  border-color: rgb(var(--pn-accent) / 0.6);
+  background: rgb(var(--pn-accent) / 0.16);
+}
+.pn-task-priority-chip.pn-task-priority-done {
+  border-color: rgb(var(--pn-divider));
+  background: rgb(var(--pn-surface-1));
+  color: rgb(var(--pn-text-muted));
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+.pn-task-priority-ico {
+  width: 0.9em;
+  height: 0.9em;
+  flex-shrink: 0;
 }
 
 @theme {
@@ -97,6 +193,30 @@
 
   --color-pn: rgb(var(--pn-text));
   --color-pn-muted: rgb(var(--pn-text-muted));
+
+  /* Viewport breakpoints in px, matching every JS matchMedia() query
+     (docs/internal/design/patterns/031-040.md section 40). Tailwind v4 defaults
+     to rem (40rem..96rem), which WebKitGTK double-scales under
+     webkit_web_view_set_zoom_level() and fails to re-evaluate live on zoom
+     changes, diverging from JS matchMedia('(min-width: ...px)') and hiding
+     the Calendar pane at 125%+ zoom (issue 999). */
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+}
+
+/* Instant hover feedback across the app: Tailwind's bare `transition` and
+   `transition-colors` default to a 150ms fade, which leaves a sluggish trail
+   when sweeping across sidebar rows, menu items, note rows, tabs and buttons.
+   Any element with an explicit `duration-*` keeps its duration, and real
+   motion (`transition-transform`, switch knobs, carets, drawers) is unaffected. */
+@layer utilities {
+  .transition,
+  .transition-colors {
+    transition-duration: var(--tw-duration, 0ms);
+  }
 }
 
 /*
@@ -304,7 +424,100 @@ select.pn-select {
     --pn-safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--pn-page-scale));
     --pn-safe-left: calc(env(safe-area-inset-left, 0px) / var(--pn-page-scale));
     --pn-safe-right: calc(env(safe-area-inset-right, 0px) / var(--pn-page-scale));
+    --pn-rail-w: 52px;
   }
+}
+
+/* ------------------------------------------------------------------
+   macOS overlay title bar (GitHub #1067). Traffic lights sit inline in
+   the app's own h-14 (56px) top bar at x=13..75pt, y=20..36pt (center
+   28pt), unscaled by WKWebView page zoom (--pn-mac-zoom from appZoom.ts),
+   and collapse back to 0 in native macOS fullscreen.
+   Traps:
+   - Never hardcode 52px for the collapsed rail (always use --pn-rail-w).
+   - Never put hidden <input> or fixed overlays inside .pn-mac-banners:
+     :has(.pn-mac-banners > *) switches traffic-light ownership to the
+     first banner and removes header insets below it.
+   - Any new pillar list header needs ListPaneHeader or pn-mac-edge-head
+     + MAC_DRAG_PROPS; tabs need data-tauri-drag-region="false".
+   Spec: docs/internal/design/patterns/221-230.md (section 222)
+   ------------------------------------------------------------------ */
+:root[data-mac-titlebar='on'] {
+  --pn-mac-zoom: 1;
+  --pn-mac-tl-w: calc(88px / var(--pn-mac-zoom, 1));
+  --pn-rail-w: calc(88px / var(--pn-mac-zoom, 1));
+}
+:root[data-mac-titlebar='on'][data-mac-fullscreen='on'] {
+  --pn-mac-tl-w: 0px;
+  --pn-rail-w: 52px;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:has(.pn-mac-banners > *) {
+  --pn-rail-w: 52px;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-banners > :first-child {
+  min-height: calc(56px / var(--pn-mac-zoom, 1));
+  padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-sidebar-head,
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-drawer .pn-mac-sidebar-head {
+  /* The SpaceMenu button carries its own px-1.5 (6px), so 82px + 6px = 88px
+     visual start (13px clear of the 75px green dot), leaving room for
+     "All spaces" even at the 200px minimum sidebar width. */
+  padding-left: calc(var(--pn-mac-tl-w) - 6px); /* rtl-ok: physical macOS traffic lights */
+  padding-right: 0.5rem; /* rtl-ok: physical macOS traffic lights */
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-sidebar-logo,
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-drawer .pn-mac-sidebar-logo {
+  display: none;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-mac-full-head {
+  padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-edge-head,
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] [data-pane='editor']:not([data-pn-has-tabs='on']) .pn-mac-editor-head {
+  padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-editor-tabs {
+  padding-left: var(--pn-mac-tl-w); /* rtl-ok: physical macOS traffic lights */
+  min-height: calc(56px / var(--pn-mac-zoom, 1));
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-editor-tabs[data-zen='on'] {
+  align-items: center;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-editor-tabs[data-zen='on'] [role='tablist'] {
+  padding-top: 0;
+  align-items: stretch;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *))[data-pn-chrome-hidden='on'] .pn-mac-editor-tabs[data-zen='on'] [role='tab'] {
+  height: calc(56px / var(--pn-mac-zoom, 1));
+}
+@media (max-width: 1023.98px) {
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-edge-head,
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor'][data-pn-list-hidden='on']:not([data-pn-has-tabs='on']) .pn-mac-editor-head {
+    padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+  }
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor'][data-pn-list-hidden='on'] .pn-mac-editor-tabs {
+    padding-left: var(--pn-mac-tl-w); /* rtl-ok: physical macOS traffic lights */
+    min-height: calc(56px / var(--pn-mac-zoom, 1));
+  }
+}
+@media (max-width: 767.98px) {
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor']:not([data-pn-has-tabs='on']) .pn-mac-editor-head {
+    padding-left: calc(var(--pn-mac-tl-w) + 0.5rem); /* rtl-ok: physical macOS traffic lights */
+  }
+  :root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) [data-pane='editor'] .pn-mac-editor-tabs {
+    padding-left: var(--pn-mac-tl-w); /* rtl-ok: physical macOS traffic lights */
+    min-height: calc(56px / var(--pn-mac-zoom, 1));
+  }
+}
+.pn-mac-rail-logo-below {
+  display: none;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-rail-logo-top {
+  display: none;
+}
+:root[data-mac-titlebar='on']:not([data-mac-fullscreen='on']) .pn-shell-root:not(:has(.pn-mac-banners > *)) .pn-mac-rail-logo-below {
+  display: flex;
 }
 
 /* ------------------------------------------------------------------
@@ -373,15 +586,20 @@ select.pn-select {
    synced setting; every .prose surface follows it.
    Spec: theme.ts (Nested numbers axis)
    ------------------------------------------------------------------ */
-:root[data-nested-numbers='outline'] .prose ol:not(ul ol) > li::marker {
+:root[data-nested-numbers='outline'] .prose ol ol:not(ul ol):not(.footnotes ol) > li::marker,
+.prose[data-nested-numbers='outline'] ol ol:not(ul ol):not(.footnotes ol) > li::marker {
   content: counters(list-item, '.') '. ';
 }
-:root[data-nested-numbers='outline'] .prose ol[data-numerals='persian']:not(ul ol) > li::marker {
+:root[data-nested-numbers='outline'] .prose ol ol:is([data-numerals='persian'], [style*='persian']):not(ul ol):not(.footnotes ol) > li::marker,
+.prose[data-nested-numbers='outline'] ol ol:is([data-numerals='persian'], [style*='persian']):not(ul ol):not(.footnotes ol) > li::marker {
   content: counters(list-item, '.', persian) '. ';
 }
-:root[data-nested-numbers='outline'] .prose ol ol:not(ul ol) { --pn-list-pad: 2.925rem; }
-:root[data-nested-numbers='outline'] .prose ol ol ol:not(ul ol) { --pn-list-pad: 3.6rem; }
-:root[data-nested-numbers='outline'] .prose ol ol ol ol:not(ul ol) { --pn-list-pad: 4.275rem; }
+:root[data-nested-numbers='outline'] .prose ol ol:not(ul ol):not(.footnotes ol),
+.prose[data-nested-numbers='outline'] ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 2.925rem; }
+:root[data-nested-numbers='outline'] .prose ol ol ol:not(ul ol):not(.footnotes ol),
+.prose[data-nested-numbers='outline'] ol ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 3.6rem; }
+:root[data-nested-numbers='outline'] .prose ol ol ol ol:not(ul ol):not(.footnotes ol),
+.prose[data-nested-numbers='outline'] ol ol ol ol:not(ul ol):not(.footnotes ol) { --pn-list-pad: 4.275rem; }
 
 /* ------------------------------------------------------------------
    Checked task style (GitHub #963). Drives how checked items look in
@@ -409,25 +627,39 @@ select.pn-select {
 }
 :root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > p .pn-task-reminder-chip,
 :root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-reminder-chip.pn-task-reminder-done,
-:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .prose.prose-pn .pn-task-done .pn-task-reminder {
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done .pn-task-reminder,
+.prose.prose-pn:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-done .pn-task-reminder,
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > p .pn-task-priority-chip,
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-priority-chip.pn-task-priority-done,
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done .pn-task-priority,
+.prose.prose-pn:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-done .pn-task-priority {
   text-decoration: none;
 }
 :root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > :not(ul):not(ol),
 :root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > p .pn-task-reminder-chip,
-:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .pn-task-reminder-chip.pn-task-reminder-done {
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .pn-task-reminder-chip.pn-task-reminder-done,
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .ProseMirror ul[data-type='taskList'] li[data-checked='true'] > div > p .pn-task-priority-chip,
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .pn-task-priority-chip.pn-task-priority-done {
   opacity: 1;
 }
-:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .prose.prose-pn .pn-task-done {
+:root:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done,
+.prose.prose-pn:is([data-checked-task-style='fade'], [data-checked-task-style='none']) .pn-task-done {
   text-decoration: none !important;
 }
-:root:is([data-checked-task-style='fade-strike'], [data-checked-task-style='strike']) .prose.prose-pn .pn-task-done {
+:root:is([data-checked-task-style='fade-strike'], [data-checked-task-style='strike']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done,
+.prose.prose-pn:is([data-checked-task-style='fade-strike'], [data-checked-task-style='strike']) .pn-task-done {
   text-decoration: line-through !important;
 }
-:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .prose.prose-pn .pn-task-done {
+:root:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done,
+.prose.prose-pn:is([data-checked-task-style='strike'], [data-checked-task-style='none']) .pn-task-done {
   opacity: 1 !important;
 }
-:root:is([data-checked-task-style='fade-strike'], [data-checked-task-style='fade']) .prose.prose-pn .pn-task-done {
+:root:is([data-checked-task-style='fade-strike'], [data-checked-task-style='fade']) .prose.prose-pn:not([data-checked-task-style]) .pn-task-done,
+.prose.prose-pn:is([data-checked-task-style='fade-strike'], [data-checked-task-style='fade']) .pn-task-done {
   opacity: 0.6 !important;
+}
+.prose.prose-pn[data-checked-task-style='none'] .pn-task-done :is(.pn-task-reminder, .pn-task-priority) {
+  border-color: inherit;
 }
 
 /* ------------------------------------------------------------------
@@ -684,10 +916,18 @@ select.pn-select {
       padding-top: 12px;
     }
     /* A vault item's Files section (VaultFiles.tsx) is a list of file chips,
-       not a page of writing: no tall minimum and no start-of-note gap. */
+       not a page of writing: no tall minimum, no start-of-note gap, no outline
+       float reserve, and zero height when there are no file chips yet. */
     .pn-vault-files & {
       min-height: 0;
       padding-top: 0;
+    }
+    .pn-vault-files &::before {
+      display: none;
+    }
+    .pn-vault-files &:not(:has(> div)) {
+      font-size: 0;
+      line-height: 0;
     }
     /* CAUTION: this is NOT the visible body size. The utilities in
        Editor.tsx (text-[15px] + prose-p/li/blockquote:text-[15px]) pin
@@ -1613,7 +1853,6 @@ select.pn-select {
       user-select: none;
       color: rgb(var(--pn-text-muted));
       opacity: 0;
-      transition: opacity 0.12s ease;
     }
     & ul[data-type='taskList'] li > .pn-task-grip svg {
       width: 0.6em;
@@ -1632,9 +1871,9 @@ select.pn-select {
     &[contenteditable='false'] ul[data-type='taskList'] li > .pn-task-grip {
       display: none;
     }
-    /* Per-checkbox reminder bell button beside the drag grip. Shown on hover
-       (or faintly on touch) only when the task does not already show a reminder pill. */
-    & ul[data-type='taskList'] li > .pn-task-remind-btn {
+    /* Per-checkbox reminder bell and priority flag buttons beside the drag grip.
+       Shown on hover (or faintly on touch) only when the task does not already show that pill. */
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn) {
       position: relative;
       flex-shrink: 0;
       height: calc(var(--pn-line-height) * 1em);
@@ -1650,10 +1889,9 @@ select.pn-select {
       user-select: none;
       color: rgb(var(--pn-text-muted));
       opacity: 0;
-      transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease;
     }
     /* Instant CSS tooltip rendered via ::after so it adds zero DOM text inside <li>. */
-    & ul[data-type='taskList'] li > .pn-task-remind-btn::after {
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn)::after {
       content: attr(data-pn-tip);
       position: absolute;
       top: calc(100% + 0.5rem);
@@ -1674,46 +1912,56 @@ select.pn-select {
       display: none;
     }
     @media (hover: hover) {
-      & ul[data-type='taskList'] li > .pn-task-remind-btn:hover::after {
+      & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn):hover::after {
         display: block;
         opacity: 1;
       }
-      & ul[data-type='taskList'] li.pn-task-dragging > .pn-task-remind-btn::after {
+      & ul[data-type='taskList'] li.pn-task-dragging > :is(.pn-task-remind-btn, .pn-task-priority-btn)::after {
         display: none;
       }
     }
-    :root.dark & ul[data-type='taskList'] li > .pn-task-remind-btn::after {
+    :root.dark & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn)::after {
       background: #262626; /* theme-ok: dark tooltip pill */
       border-color: #404040; /* theme-ok: dark tooltip pill */
     }
-    & ul[data-type='taskList'] li > .pn-task-remind-btn svg {
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn) svg {
       width: 0.92em;
       height: 0.92em;
     }
-    & ul[data-type='taskList'] li:hover:not(:has(li:hover)) > .pn-task-remind-btn,
-    & ul[data-type='taskList'] li > .pn-task-remind-btn:focus-visible {
+    & ul[data-type='taskList'] li:hover:not(:has(li:hover)) > :is(.pn-task-remind-btn, .pn-task-priority-btn),
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn):focus-visible {
       opacity: 1;
     }
-    & ul[data-type='taskList'] li > .pn-task-remind-btn:hover {
+    & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn):hover {
       color: rgb(var(--pn-accent));
       background: rgb(var(--pn-accent) / 0.1);
     }
     @media (hover: none) {
-      & ul[data-type='taskList'] li > .pn-task-remind-btn {
+      & ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn) {
         opacity: 0.45;
       }
     }
     & ul[data-type='taskList'] li[data-has-reminder='true'] > .pn-task-remind-btn,
-    &[contenteditable='false'] ul[data-type='taskList'] li > .pn-task-remind-btn {
+    & ul[data-type='taskList'] li[data-has-priority='true'] > .pn-task-priority-btn,
+    /* A done task takes no new reminder or priority; a chip it already has stays clickable. */
+    & ul[data-type='taskList'] li[data-checked='true'] > :is(.pn-task-remind-btn, .pn-task-priority-btn),
+    &[contenteditable='false'] ul[data-type='taskList'] li > :is(.pn-task-remind-btn, .pn-task-priority-btn) {
       display: none;
     }
-    /* Inline reminder pill rendered by TaskReminderNode (:remind[...]). */
-    & .pn-task-reminder-wrap {
+    /* The space before a done stamp keeps its width but not the line-through (editorTaskDone.tsx). */
+    & .pn-task-done-gap {
+      display: inline-block;
+      white-space: pre;
+    }
+    /* Inline reminder, priority and done pills (:remind[...], :p[1..3], :done[...]). */
+    & .pn-task-reminder-wrap,
+    & .pn-task-priority-wrap,
+    & .pn-task-done-wrap {
       display: inline-flex;
       vertical-align: baseline;
       margin-inline-start: 0.25em;
     }
-    & ul[data-type='taskList'] li[data-checked='true'] > div > p .pn-task-reminder-chip {
+    & ul[data-type='taskList'] li[data-checked='true'] > div > p :is(.pn-task-reminder-chip, .pn-task-priority-chip) {
       border-color: rgb(var(--pn-divider));
       background: rgb(var(--pn-surface-1));
       color: rgb(var(--pn-text-muted));
@@ -2009,7 +2257,6 @@ select.pn-select {
       rgb(var(--pn-text) / 0.07) 0 3px,
       transparent 3px 7px
     );
-    transition: background-color 120ms ease;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
 
@@ -2057,7 +2304,6 @@ select.pn-select {
     background: rgb(var(--pn-accent) / 0.12);
     color: rgb(var(--pn-accent-strong));
     font-weight: 500;
-    transition: background-color 120ms ease;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
 
@@ -2486,6 +2732,14 @@ select.pn-select {
       padding-bottom: 0.15em;
     }
   }
+  .pn-callout-completed {
+    .ProseMirror & > .pn-callout-content > div > [data-callout-title]::after {
+      content: var(--pn-completed-count, "");
+      font-weight: 400;
+      color: rgb(var(--pn-text-muted));
+      font-variant-numeric: tabular-nums;
+    }
+  }
 
   /* Box and Panel are framed plain types: the caret and the title in the
      muted text color, no accent stripe. Box puts the title on a gray strip
@@ -2812,6 +3066,27 @@ select.pn-select {
       width: 0.85em;
     }
   }
+  /* When a board hides checkboxes (`> [!kanban|nocheck]+`), top-level cards drop
+     their box and checked strikethrough/dimming while nested subtask checklists
+     inside a card keep their checkboxes. */
+  .pn-callout-kanban[data-kanban-checkboxes='false'] {
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li {
+      padding-inline-start: 0.55em;
+    }
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li > label {
+      display: none;
+    }
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li[data-checked='true'] > div {
+      text-decoration-line: none;
+      text-decoration-color: transparent;
+    }
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li[data-checked='true'] > div > :not(ul):not(ol),
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li[data-checked='true'] > div > p .pn-task-reminder-chip,
+    .ProseMirror & .pn-callout-column > .pn-callout-content > div > ul[data-type='taskList'] > li[data-checked='true'] > div > p .pn-task-priority-chip {
+      text-decoration: none;
+      opacity: 1;
+    }
+  }
   /* The column a dragged card would land in: the drop-inside look of a
      folder or tag in the sidebar (SIDEBAR_DROP_INSIDE). */
   .pn-kanban-drop-target {
@@ -2858,7 +3133,8 @@ select.pn-select {
 @layer editor {
   .pn-table-toolbar {
     /* ---------------------------------------------------------------
-     * Table toolbar - floating pill glued below the active table.
+     * Table toolbar - floating pill glued below the active table, or
+     * pinned at the bottom of the visible editor for tall tables.
      * Mirrors the image toolbar aesthetic (pn-image-toolbar).
      * --------------------------------------------------------------- */
     display: inline-flex;
@@ -2870,6 +3146,16 @@ select.pn-select {
     border: 1px solid rgb(var(--pn-divider));
     user-select: none;
     animation: pn-toolbar-in 0.1s ease-out;
+    &[data-pinned='true'] {
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgb(0 0 0 / 0.14);
+      & .pn-tip {
+        top: auto;
+        bottom: 100%;
+        margin-top: 0;
+        margin-bottom: 0.5rem;
+      }
+    }
     @media (max-width: 640px) {
       max-width: 100%;
       overflow-x: auto;
@@ -3305,7 +3591,6 @@ select.pn-select {
     color: rgb(var(--pn-accent));
     cursor: pointer;
     box-shadow: 0 1px 4px rgb(0 0 0 / 0.16);
-    transition: background-color 0.12s ease, border-color 0.12s ease;
     &:hover {
       background: rgb(var(--pn-track));
       border-color: rgb(var(--pn-accent) / 0.6);
@@ -3633,7 +3918,6 @@ select.pn-select {
     font-weight: 500;
     line-height: 1;
     cursor: pointer;
-    transition: background-color 0.12s ease, color 0.12s ease;
     &:hover {
       background: rgb(var(--pn-text) / 0.08);
       color: rgb(var(--pn-text));
@@ -3726,7 +4010,6 @@ select.pn-select {
     background: transparent;
     color: rgb(var(--pn-text-muted));
     cursor: pointer;
-    transition: background-color 0.12s ease, color 0.12s ease;
     &:hover {
       background: rgb(var(--pn-text) / 0.08);
       color: rgb(var(--pn-text));
@@ -3761,7 +4044,6 @@ select.pn-select {
     background: transparent;
     color: rgb(var(--pn-text-muted));
     cursor: pointer;
-    transition: background-color 0.12s ease, color 0.12s ease;
     &:hover {
       background: rgb(var(--pn-text) / 0.08);
       color: rgb(var(--pn-text));
@@ -4102,10 +4384,28 @@ select.pn-select {
   .prose.prose-pn a:hover {
     text-decoration: underline;
   }
-  /* Solid round bullets at every nesting depth, matching the editor. Task
-     lists carry inline list-style:none, which overrides this rule. */
-  .prose.prose-pn ul {
+  /* Tiered bullets by nesting depth (GitHub #1007): disc, circle, square,
+     cycling for deeper levels. Display-only CSS - stored Markdown stays plain
+     `-` items. Task lists (data-type="taskList" in the editor, inline
+     list-style:none in preview/burn/export) are excluded, and a bullet list
+     nested inside a task or numbered list starts fresh at disc. */
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) {
     list-style-type: disc;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: circle;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: square;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: disc;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: circle;
+  }
+  .prose.prose-pn ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) > li > ul:not([data-type='taskList']):not([style*='list-style:none']) {
+    list-style-type: square;
   }
   .prose.prose-pn .pn-note-link {
     color: rgb(var(--pn-accent));
@@ -4122,7 +4422,8 @@ select.pn-select {
   .prose.prose-pn .pn-formula-value {
     border-bottom: 1px dotted rgb(var(--pn-text) / 0.35);
   }
-  .prose.prose-pn .pn-task-done .pn-task-reminder {
+  .prose.prose-pn .pn-task-done .pn-task-reminder,
+  .prose.prose-pn .pn-task-done .pn-task-priority {
     border-color: rgb(var(--pn-divider)) !important;
     background: rgb(var(--pn-surface-1)) !important;
     color: rgb(var(--pn-text-muted)) !important;
@@ -4208,6 +4509,13 @@ select.pn-select {
     border-radius: 6px;
     background: var(--color-surface-1);
     font-size: 0.933em;
+  }
+  .prose.prose-pn .pn-callout-kanban[data-kanban-checkboxes='false'] .pn-callout-column .pn-kanban-col-body > ul > li > input[type='checkbox'] {
+    display: none !important;
+  }
+  .prose.prose-pn .pn-callout-kanban[data-kanban-checkboxes='false'] .pn-callout-column .pn-kanban-col-body > ul > li > span > .pn-task-done {
+    text-decoration: none !important;
+    opacity: 1 !important;
   }
   .prose.prose-pn .pn-callout-column .pn-kanban-col-body > ul > li ul {
     margin-inline-start: 0.4em;
@@ -4439,6 +4747,9 @@ select.pn-select {
   .pn-ninja .nj-slit {
     fill: rgb(var(--pn-surface-2));
   }
+  [role='menuitem'].bg-accent-fill .pn-ninja .nj-slit {
+    fill: rgb(var(--pn-accent-fill));
+  }
   .pn-ninja .nj-glint {
     fill: transparent;
   }
@@ -4595,7 +4906,8 @@ select.pn-select {
   input,
   textarea:not(.pn-note-title),
   select,
-  .pn-phrase-mirror {
+  .pn-phrase-mirror,
+  .pn-password-mirror {
     font-size: max(16px, calc(16px * var(--pn-system-text))) !important; /* type-scale: exempt - iOS zooms into a field under 16px; grows with the iPhone text size */
   }
   [contenteditable='true'],
@@ -4691,10 +5003,15 @@ select.pn-select {
    strip on a phone looks the same. */
 /* data-tight: the longest words of the labels do not fit side by side, so
    the columns go back to equal shares and a word may break anywhere. */
+.pn-tab-strip > .pn-tip-host { display: flex; min-width: 0; }
+.pn-tab-strip > .pn-tip-host > .pn-tab { width: 100%; }
+.pn-tab-strip .pn-tab-short { display: none; }
+.pn-tab-strip[data-compact] .pn-tab-full { display: none; }
+.pn-tab-strip[data-compact] .pn-tab-short { display: inline; }
 .pn-tab-strip[data-tight] { grid-auto-columns: minmax(0, 1fr); }
-.pn-tab-strip[data-tight] > .pn-tab { overflow-wrap: anywhere; hyphens: auto; }
+.pn-tab-strip[data-tight] .pn-tab { overflow-wrap: anywhere; hyphens: auto; }
 @media (min-width: 640px) {
-  .pn-tab-strip[data-row] > .pn-tab { flex-direction: row; justify-content: center; gap: 6px; padding-inline: 8px; white-space: nowrap; }
+  .pn-tab-strip[data-row] .pn-tab { flex-direction: row; justify-content: center; gap: 6px; padding-inline: 8px; white-space: nowrap; }
 }
 
 /* Fallback for engines without container-query support: fluid auto-fill. */
@@ -4740,6 +5057,21 @@ select.pn-select {
 .pn-home-grid .pn-grid-cal {
   min-width: 0;
 }
+/* The check-in card on Home, at rest (CheckInCard.tsx): the question and its
+   scale take the card's whole width, and a card made taller gets taller
+   tiles, up to a square, in place of air above and below them. 4.75rem is
+   the question's row, the words under the ends and the room around them. */
+.pn-home-grid .pn-checkin-rest {
+  container-type: size;
+}
+.pn-home-grid .pn-checkin-rest .pn-scale-tile {
+  max-height: clamp(2.25rem, calc(100cqh - 4.75rem), 4rem);
+}
+@media (hover: none) {
+  .pn-home-grid .pn-checkin-rest .pn-scale-tile {
+    max-height: clamp(2.5rem, calc(100cqh - 4.75rem), 4rem);
+  }
+}
 /* A widget's arranging tools (Dashboard.tsx): the grip tab on the card's
    top edge and the resize corner. With a mouse they show while the card is
    hovered or holds focus, and the card being dragged or resized keeps them;
@@ -4749,7 +5081,6 @@ select.pn-select {
 @media (hover: hover) {
   .pn-home-grid .pn-card-ctl {
     opacity: 0;
-    transition: opacity 120ms;
   }
   .pn-home-grid > li:hover .pn-card-ctl,
   .pn-home-grid > li:focus-within .pn-card-ctl,
@@ -4757,7 +5088,27 @@ select.pn-select {
     opacity: 1;
   }
 }
+/* The zoom bar of a graph or a map in a Home card (ui/CanvasControlBar.tsx)
+   shows with the card's own tools: in a card one column wide it covered the
+   nodes and the pins it sits over. On a touch screen it is not drawn: it
+   would always show, over a third of a phone's card, and two fingers zoom
+   and move the graph and the map there (Open has every tool). */
+@media (hover: hover) {
+  .pn-home-grid [data-canvas-controls] {
+    opacity: 0;
+  }
+  .pn-home-grid > li:hover [data-canvas-controls],
+  .pn-home-grid > li:focus-within [data-canvas-controls] {
+    opacity: 1;
+  }
+}
+/* A phone's Home (one card a row): the check-in card's one-line states
+   (folded after Done, locked, the Undo line) are one row tall, where the
+   line sat in the middle of a tile twice its height. The tighter padding
+   is what lets the line and its 40px button fit the 60px row. */
+.pn-home-grid.pn-home-narrow .pn-checkin-line { padding-block: 0.5rem; }
 @media (hover: none) {
+  .pn-home-grid [data-canvas-controls] { display: none; }
   .pn-home-grid .pn-card-resize { display: none; }
   .pn-home-grid .pn-card-grip { height: 1.5rem; width: 3rem; top: -0.75rem; }
 }
@@ -4775,6 +5126,12 @@ select.pn-select {
 }
 .pn-home-grid .pn-row[data-fit-last] {
   border-bottom-color: transparent;
+}
+/* A widget's row is one line. The chip line a login with a passkey or an
+   item with a priority draws under its title made that row two lines, and
+   the fit hid every row after it in a short card. */
+.pn-home-grid .pn-row [data-slot="tags"] {
+  display: none;
 }
 
 /* A pick on the mood scale, and the check-in's "logged" mark: one short pop,
@@ -4827,7 +5184,6 @@ select.pn-select {
   width: 2px;
   background: var(--color-accent);
   opacity: 0;
-  transition: opacity 0.12s ease;
 }
 /* One 38px grip column of six 3px dots, centered on the hairline: the whole
    resting affordance now that the caret is gone (it read as a fat arrow the
@@ -4846,7 +5202,6 @@ select.pn-select {
     0 7px 0 currentColor, 0 14px 0 currentColor, 0 21px 0 currentColor,
     0 28px 0 currentColor, 0 35px 0 currentColor;
   opacity: 0.3;
-  transition: opacity 0.12s ease;
   pointer-events: none;
 }
 @media (hover: hover) {
@@ -4879,7 +5234,6 @@ select.pn-select {
   transform: translateY(-50%);
   background: var(--color-accent);
   opacity: 0;
-  transition: opacity 0.12s ease;
 }
 .pn-hstrip-dots {
   position: absolute;
@@ -4894,7 +5248,6 @@ select.pn-select {
     7px 0 0 currentColor, 14px 0 0 currentColor, 21px 0 0 currentColor,
     28px 0 0 currentColor, 35px 0 0 currentColor;
   opacity: 0.3;
-  transition: opacity 0.12s ease;
   pointer-events: none;
 }
 @media (hover: hover) {
@@ -5059,32 +5412,72 @@ select.pn-select {
    button visible at all times - a control that needs a hover there is a control
    that does not exist. The mini grid moves this cluster into the tile's corner
    (the rule right below); the list rows keep theirs in the flow. */
+/* Row and tile action clusters (BookmarkRowActions, DerivedLinkItem).
+   The primary Open button stays visible at rest on both desktop and touch so
+   launching a bookmark is always one click/tap away without making row clicks
+   open the browser by mistake (#981, #1027). Secondary desktop actions
+   (.pn-action-hover: delete, source note, save-as-bookmark) sit outside the
+   flow to the start of the always-visible button and fade in on hover or
+   :focus-within, so the row title never shifts or reflows. */
+.pn-row-actions,
+.pn-card-actions {
+  position: relative;
+}
 @media (hover: hover) {
-  .pn-row-actions,
-  .pn-card-actions {
+  .pn-action-hover {
+    position: absolute;
+    inset-inline-end: calc(100% + 4px);
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.12s ease;
   }
-  .pn-row:hover .pn-row-actions,
-  .pn-row:focus-within .pn-row-actions,
-  .pn-card:hover .pn-card-actions,
-  .pn-card:focus-within .pn-card-actions {
+  .pn-row:hover .pn-action-hover,
+  .pn-row:focus-within .pn-action-hover,
+  .pn-card:hover .pn-action-hover,
+  .pn-card:focus-within .pn-action-hover {
     opacity: 1;
     pointer-events: auto;
   }
-  /* An invisible cluster must not hold its width either. In the flow it kept
-     60px of a 280px row, and the title truncated 86px before the row's edge
-     with nothing visible in between (measured 2026-08-22). Pinned to the row's
-     end and centred on it, the text gets the whole row at rest and the buttons
-     cover its tail on hover, which is the same bargain the tiles strike.
-     Only under (hover: hover): where the buttons are always visible, they stay
-     in the flow and the text truncates before them, as it always did. */
-  .pn-row-actions {
+}
+
+/* Suggested-connection row tools (ConnectionsPanel.tsx): on pointer devices
+   the buttons overlay the trailing edge on hover or keyboard focus instead of
+   toggling display, so the panel width stays steady and never jumps on hover.
+   The row text masks to transparent right before the icons so any section or
+   note tint underneath stays seamless. Touch screens keep the buttons inline. */
+@media (hover: hover) {
+  .pn-conn-row-actions {
     position: absolute;
-    inset-inline-end: 16px;
-    top: 50%;
-    transform: translateY(-50%);
+    inset-block: 0;
+    inset-inline-end: 2px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pn-conn-row:hover .pn-conn-row-actions,
+  .pn-conn-row:focus-within .pn-conn-row-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .pn-conn-row[data-conn-actions="3"]:is(:hover, :focus-within) .pn-conn-row-text {
+    --pn-conn-clear: 92px;
+    --pn-conn-fade: 116px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+  }
+  .pn-conn-row[data-conn-actions="1"]:is(:hover, :focus-within) .pn-conn-row-text {
+    --pn-conn-clear: 28px;
+    --pn-conn-fade: 52px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+  }
+  [dir="rtl"] .pn-conn-row[data-conn-actions]:is(:hover, :focus-within) .pn-conn-row-text {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
+    mask-image: linear-gradient(to left, #000 calc(100% - var(--pn-conn-fade)), transparent calc(100% - var(--pn-conn-clear)));
   }
 }
 
@@ -5113,10 +5506,11 @@ select.pn-select {
   margin-top: auto;
 }
 
-/* The type mark: in a mixed list, an item whose icon does not name its type
-   (compact rows, an icon set on the note, a mood face; a bookmark always,
-   since its icon is a favicon) shows its sidebar glyph as a faint watermark
-   at the item's end. It sits behind the content
+/* The type mark: in a mixed list, a non-compact item whose icon does not name
+   its type (an icon set on the note, a mood face; a bookmark always, since its
+   icon is a favicon) shows its sidebar glyph as a faint watermark at the item's
+   end. Compact rows stay unmarked so the short date on the title line stays
+   clear. It sits behind the content
    (`isolation` gives the item its own stack, so -1 stays above the item's own
    background and below its text) and takes no room, so the date, the buttons
    and the touch lanes keep their places. The vault stays bare.
@@ -5153,25 +5547,23 @@ select.pn-select {
   inset-inline-end: 16px;
 }
 
-/* Touch has no hover, so the tile action buttons never fade out, and the
-   title leaves room for them, because they would otherwise sit on top of its
-   text. `--pn-act-*` is the cluster's end inset and width, `--pn-pad` the
-   tile's own padding. */
-@media (hover: none) {
-  .pn-notes-grid .pn-card {
-    --pn-act-end: 6px;
-    --pn-act-w: 28px;
-    --pn-pad: 12px;
-  }
-  .pn-notes-grid .pn-card:has(.pn-card-actions > :nth-child(2)) {
-    --pn-act-w: 60px;
-  }
-  .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
-    padding-inline-end: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
-  }
-  .pn-notes-grid .pn-card-actions {
-    inset-inline-end: var(--pn-act-end);
-  }
+/* The tile action buttons stay visible at rest (Open on desktop, Open + ... on
+   touch), so the title always leaves room for the visible in-flow buttons
+   (excluding hover-only .pn-action-hover wrappers). `--pn-act-*` is the
+   cluster's end inset and width, `--pn-pad` the tile's own padding. */
+.pn-notes-grid .pn-card {
+  --pn-act-end: 6px;
+  --pn-act-w: 28px;
+  --pn-pad: 12px;
+}
+.pn-notes-grid .pn-card:has(.pn-card-actions > :not(.pn-action-hover) ~ :not(.pn-action-hover)) {
+  --pn-act-w: 60px;
+}
+.pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
+  padding-inline-end: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
+}
+.pn-notes-grid .pn-card-actions {
+  inset-inline-end: var(--pn-act-end);
 }
 
 /* Selection mode indents a tile so its checkbox can sit at the START edge, the
@@ -5255,28 +5647,60 @@ select.pn-select {
   .pn-notes-grid .pn-watermark > svg {
     inset-inline-end: 10px;
   }
-  /* The touch lane again, at mini scale. A mini title wraps to three lines, so it clears
-     the buttons with a float as tall as the 28px buttons (`float: inline-end`
+  /* The action lane again, at mini scale. A mini title wraps to three lines, so it clears
+     the always-visible buttons with a float as tall as the 28px buttons (`float: inline-end`
      keeps it right in RTL), not with a padding that narrows every line. */
-  @media (hover: none) {
-    .pn-notes-grid .pn-card {
-      --pn-pad: 10px;
-    }
-    .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
-      padding-inline-end: 0;
-    }
-    .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-titletext::before {
-      content: '';
-      float: inline-end;
-      width: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
-      height: 26px;
-    }
+  .pn-notes-grid .pn-card {
+    --pn-pad: 10px;
+  }
+  .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
+    padding-inline-end: 0;
+  }
+  .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-titletext::before {
+    content: '';
+    float: inline-end;
+    width: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
+    height: 26px;
   }
   /* The selection indent again, at mini scale. It has to repeat here because
      the 10px padding above outranks `.pn-card--select` on specificity, so this
      rule matches it and follows it. */
   .pn-notes-grid .pn-card--select {
     padding-inline-start: 32px;
+  }
+}
+
+/* Mobile tabs grid (#868): pin and close actions on each tab tile stay visible
+   at rest even on a hover-capable narrow window, with the same title clearance
+   a touch grid uses. Spec: docs/internal/specs/note-tabs.md (section 9) */
+.pn-mobile-tabs .pn-notes-grid .pn-card {
+  --pn-act-end: 6px;
+  --pn-act-w: 32px;
+  --pn-pad: 12px;
+}
+.pn-mobile-tabs .pn-notes-grid .pn-card:has(.pn-card-actions > :nth-child(2)) {
+  --pn-act-w: 68px;
+}
+.pn-mobile-tabs .pn-notes-grid .pn-card-actions {
+  opacity: 1;
+  pointer-events: auto;
+  inset-inline-end: var(--pn-act-end);
+}
+.pn-mobile-tabs .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
+  padding-inline-end: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
+}
+@container pn-list (max-width: 640px) {
+  .pn-mobile-tabs .pn-notes-grid .pn-card {
+    --pn-pad: 10px;
+  }
+  .pn-mobile-tabs .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-title {
+    padding-inline-end: 0;
+  }
+  .pn-mobile-tabs .pn-notes-grid .pn-card:has(.pn-card-actions) .pn-card-titletext::before {
+    content: '';
+    float: inline-end;
+    width: calc(var(--pn-act-end) + var(--pn-act-w) + 4px - var(--pn-pad));
+    height: max(30px, 1.9em);
   }
 }
 
@@ -5340,7 +5764,6 @@ select.pn-select {
 @media (hover: hover) {
   .pn-ftree-grip {
     opacity: 0;
-    transition: opacity 0.12s ease;
   }
   .pn-ftree-row:hover .pn-ftree-grip,
   .pn-ftree-row:focus-within .pn-ftree-grip {
@@ -5350,7 +5773,6 @@ select.pn-select {
      only: on touch the icon is part of the row a thumb taps to open. */
   .pn-look-glyph {
     border-radius: 4px;
-    transition: box-shadow 0.12s ease;
   }
   .pn-look-glyph:hover {
     box-shadow: 0 0 0 3px rgb(var(--pn-accent) / 0.25);
@@ -5477,6 +5899,25 @@ select.pn-select {
   color: rgb(var(--pn-accent));
   opacity: 0.45;
 }
+/* Paragraph pilcrow via pure CSS node decoration (`CssParagraphMarker` in
+   editorInvisibles.ts) - zero `contenteditable="false"` widgets or trailing
+   ProseMirror separator images, so multi-line drag selection works in every
+   direction (#995). Empty mid-note paragraphs paint `::before` so the pilcrow
+   sits on the empty line ahead of `<br class="ProseMirror-trailingBreak">`
+   instead of wrapping onto a phantom second line. */
+.tiptap .pn-invis-p:not(.is-editor-empty):not(:has(> br.ProseMirror-trailingBreak:only-child))::after,
+.tiptap .pn-invis-p:not(.is-editor-empty):has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: '\00B6';
+  color: rgb(var(--pn-accent));
+  opacity: 0.45;
+  display: inline-block;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1em;
+  width: 0;
+  pointer-events: none;
+  user-select: none;
+}
 /* The two END-OF-LINE marks (pilcrow, break arrow) keep the base `width: 0`,
    and the room they paint into comes from the BLOCK. A right-aligned line ends
    flush against the content edge, so a zero-width pilcrow paints past it, and
@@ -5490,7 +5931,7 @@ select.pn-select {
    selects nothing (GitHub #776; measured in Chromium, 0 of 4 drags with the
    box, 4 of 4 without). A left or RTL line end spills into empty space or to
    the left, which no scrollbar reaches, so only this case needs room. */
-.tiptap [style*='text-align: right']:not([dir='rtl']):has(.tiptap-invisible-character--paragraph, .tiptap-invisible-character--break) {
+.tiptap [style*='text-align: right']:not([dir='rtl']):is(.pn-invis-p, :has(.tiptap-invisible-character--paragraph, .tiptap-invisible-character--break)) {
   padding-inline-end: 0.7em;
 }
 /* An empty note already has the "Start writing..." placeholder sitting in that
@@ -5625,36 +6066,15 @@ select.pn-select {
 }
 
 /* The sidebar narrows down to SIDEBAR_WIDTH_MIN. Below 230px the extras that
-   only add a hint go - the version badge beside the brand, the shortcut on
-   Jump to, the icons and the Pro mark on the Tags and Folders tabs - so the
-   brand, the Jump to label and the tab names keep their words, and the
-   footer actions name themselves in a tip instead of the expanding pill.
+   only add a hint go - the beta stamp in the header, the shortcut beside
+   Ninja, and the names on the Tags and Folders tabs - so the
+   space name, the New button and the tab icons keep their room.
    Spec: docs/internal/design-decisions.md (pane resize clamps) */
 .pn-sidebar {
   container: pn-sidebar / inline-size;
 }
 .pn-sb-tip > .pn-tip {
   display: none;
-}
-.pn-sb-tip-roomy > .pn-tip {
-  display: none;
-}
-/* The open space's name beside its icon in the sidebar switch: below this
-   width its segment cannot hold the name, and the switch is icons and a
-   hover tip. */
-@container pn-sidebar (max-width: 259px) {
-  .pn-sb-roomy {
-    display: none !important;
-  }
-  /* The space switch has three names to fit, so it drops them here, takes
-     equal shares, and names its segments in tips. */
-  .pn-browse-roomy .pn-browse-seg {
-    flex-grow: 1 !important;
-  }
-  .pn-sb-tip-roomy > .pn-tip {
-    /* flex, as a one-line tip is: block drops the gap after the label. */
-    display: flex;
-  }
 }
 /* The Tags and Folders switch (TagsRail). The open segment takes two shares
    and shows its name; a closed one is its icon. On hover or keyboard focus a
@@ -5692,13 +6112,13 @@ select.pn-select {
 .pn-browse-name {
   display: grid;
   grid-template-columns: 0fr;
-  transition: grid-template-columns 0.2s ease;
+  transition: grid-template-columns 0.1s ease;
 }
 .pn-browse-name > span {
   overflow: hidden;
   white-space: nowrap;
   opacity: 0;
-  transition: opacity 0.2s ease, padding 0.2s ease;
+  transition: opacity 0.1s ease, padding 0.1s ease;
 }
 .pn-browse-seg.is-open .pn-browse-name {
   grid-template-columns: 1fr;
@@ -5718,26 +6138,34 @@ select.pn-select {
     opacity: 1;
     padding-inline-start: 0.375rem;
   }
-  .pn-browse:has(.pn-browse-seg:not(.is-open):is(:hover, :focus-within)) .pn-browse-seg.is-open,
-  .pn-jump-row:has(.pn-jump:is(:hover, :focus-visible)) .pn-browse-seg.is-open {
+  .pn-browse:has(.pn-browse-seg:not(.is-open):is(:hover, :focus-within)) .pn-browse-seg.is-open {
     flex-grow: 1;
   }
-  /* Jump's name slides in from the same row, so the open space steps back
-     for it too. */
-  .pn-browse:has(.pn-browse-seg:not(.is-open):is(:hover, :focus-within)) .pn-browse-seg.is-open .pn-browse-name,
-  .pn-jump-row:has(.pn-jump:is(:hover, :focus-visible)) .pn-browse-seg.is-open .pn-browse-name {
+  .pn-browse:has(.pn-browse-seg:not(.is-open):is(:hover, :focus-within)) .pn-browse-seg.is-open .pn-browse-name {
     grid-template-columns: 0fr;
   }
-  .pn-browse:has(.pn-browse-seg:not(.is-open):is(:hover, :focus-within)) .pn-browse-seg.is-open .pn-browse-name > span,
-  .pn-jump-row:has(.pn-jump:is(:hover, :focus-visible)) .pn-browse-seg.is-open .pn-browse-name > span {
+  .pn-browse:has(.pn-browse-seg:not(.is-open):is(:hover, :focus-within)) .pn-browse-seg.is-open .pn-browse-name > span {
     opacity: 0;
     padding-inline-start: 0;
   }
 }
-@container pn-sidebar (max-width: 259px) {
-  .pn-sb-ver {
-    display: none !important;
+/* The sidebar's footer row of icons draws inside the sidebar only where the
+   desktop footer under it is absent: below lg (the phone drawer) and in a
+   window too short for that footer.
+   Spec: docs/internal/design/ui-patterns.md section 46 */
+.pn-sb-foot {
+  display: flex;
+}
+@media (min-width: 1024px) and (min-height: 501px) {
+  .pn-sb-foot {
+    display: none;
   }
+}
+/* The sidebar's stand-in New shows only while no list has moved its own New
+   into the box before it.
+   Spec: docs/internal/design/ui-patterns.md section 215 */
+.pn-new-slot:not(:empty) + .pn-new-fallback {
+  display: none;
 }
 @container pn-sidebar (max-width: 229px) {
   .pn-sb-wide {
@@ -5747,7 +6175,7 @@ select.pn-select {
   .pn-browse-seg {
     flex-grow: 1 !important;
   }
-  /* The footer actions name themselves in a tip here, not in the pill. */
+  /* The segments name themselves in a tip here. */
   .pn-sb-tip > .pn-tip {
     /* flex, as a one-line tip is: block drops the gap after the label. */
     display: flex;
@@ -5894,7 +6322,6 @@ select.pn-select {
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   outline: none;
-  transition: background-color 150ms, color 150ms, filter 150ms;
 }
 .pn-scale-tile:focus-visible { box-shadow: 0 0 0 2px rgb(var(--pn-accent)); }
 /* A timed card on the calendar's hour grid: a short event (30 minutes is
@@ -5938,7 +6365,6 @@ select.pn-select {
       border-radius: 0.33em;
       border: 1.5px solid rgb(var(--pn-text-muted));
       background: transparent;
-      transition: background-color 0.18s ease, border-color 0.18s ease;
     }
     .pn-task-checkbox:hover {
       border-color: rgb(var(--pn-accent));

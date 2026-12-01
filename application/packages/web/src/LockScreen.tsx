@@ -28,6 +28,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { IS_MAC_TITLEBAR, MAC_DRAG_PROPS } from './macTitlebar';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowRight, Fingerprint, Key, LockKeyOpen, Pause, Play } from './icons';
 import { Button, Callout, GateCard, IconButton, PhraseInput, StatusLine } from './ui';
@@ -47,19 +48,23 @@ import {
   type ReplacedPinWrap,
 } from './biometric';
 import type { PinInputHandle } from './PinInput';
-import { SecretInput } from './PasscodeInput';
+import { SecretInput, useKeepSecretFocused } from './PasscodeInput';
 import { secretReady, type SecretKind } from './secretKind';
+import { inNativeShell } from './appShell';
 import {
   recordPinFailure,
   clearPinFailures,
   getPinLockoutState,
+  hasDuressPin,
   hasPin,
   pinHashIsLegacy,
   pinIsPasscode,
   verifyPin,
+  verifyWithDuress,
 } from './pin';
 import { isValidPhrase } from '@notes/shared';
 import { hasPendingPhraseChange } from './authStorage';
+import { isLinuxNative } from './devices';
 import { Brand } from './Brand';
 import { keyboardViewportHeightClass, useKeyboardOpen } from './useKeyboardOpen';
 
@@ -100,6 +105,12 @@ type Props = {
    * Spec: docs/internal/plans/phrase-change.md (6.6)
    */
   onPendingPhraseChange?: (pin: string) => Promise<string | null>;
+  /**
+   * Called silently when the device-local duress PIN or passcode is entered
+   * on the lock screen. Signs out and removes local PrivacyNotes data with no
+   * confirmation or notice.
+   */
+  onDuress?: () => Promise<boolean | void>;
 };
 
 type View = 'main' | 'phrase' | 'recover';
@@ -119,20 +130,23 @@ function kindNow(): SecretKind {
 // PIN is forgotten, not mistyped.
 const HARD_EXHAUSTION_THRESHOLD = 10;
 
-export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWrapUpgraded, onPinVerified, onPendingPhraseChange }: Props) {
+export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWrapUpgraded, onPinVerified, onPendingPhraseChange, onDuress }: Props) {
   const { t } = useTranslation('security');
   const [view, setView] = useState<View>('main');
   const [biometricAvailable, setBiometricAvailable] = useState(() => hasBiometricCredential());
+  const duressActive = hasDuressPin();
   const [pinWrapped] = useState(() => hasPinWrappedPhrase());
   // No wrap, but a PIN this device knows: checked by its hash, and only while
   // the caller offers that door (a live session).
   const byHash = !pinWrapped && onPinVerified !== undefined && hasPin();
   const pinAvailable = pinWrapped || byHash;
+  const duressWithPin = duressActive && pinAvailable;
   const [kind, setKind] = useState<SecretKind>(kindNow);
   // Another tab can replace the wrap (a PIN changed to a passcode there), and
   // the field must follow the wrap this screen will open.
   useEffect(() => onWrappedBlobChange(() => setKind(kindNow())), []);
-  const [biometricBusy, setBiometricBusy] = useState(false);
+  const willAutoBiometric = biometricAvailable && !browserPresenceGateBesidePin() && !duressWithPin;
+  const [biometricBusy, setBiometricBusy] = useState(willAutoBiometric);
   const [biometricError, setBiometricError] = useState<string | null>(null);
   const autoTriggered = useRef(false);
   // The automatic first try below is the mount render's handleBiometric, and
@@ -149,8 +163,11 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
   // once proves its wrap opens, and the gate then goes (#842 B). The
   // fingerprint button stays for anyone who does not know the PIN.
   // Spec: docs/internal/plans/phrase-lock-hardening.md (section 2.2 B)
+  // Also skip auto-triggering when a duress PIN is configured on this device,
+  // so simply opening the app and pointing the phone at the user's face does
+  // not unlock before they can enter their duress PIN.
   useEffect(() => {
-    if (biometricAvailable && !browserPresenceGateBesidePin() && !autoTriggered.current) {
+    if (willAutoBiometric && !autoTriggered.current) {
       autoTriggered.current = true;
       void handleBiometric(true);
     }
@@ -255,14 +272,15 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
         )}
 
         <div className="space-y-3">
-          {/* Biometrics takes the four PIN boxes' width too (w-fit), so the
-              buttons line up with the boxes. */}
-          <div className={`space-y-3 ${pinAvailable && kind === 'pin' ? 'mx-auto w-fit' : ''}`}>
+          <div className="space-y-3">
           {biometricAvailable && (
-            // The first way in takes the focus, so Enter starts it without a
-            // mouse (GitHub #395 thread).
+            // When biometrics is the only door, focus it so Enter starts it
+            // without a mouse (GitHub #395 thread). When a PIN or passcode
+            // field is also shown, the secret field stays active so users can
+            // start typing right away once no biometric prompt is running
+            // (GitHub #1064).
             <Button
-              autoFocus
+              autoFocus={!pinAvailable}
               variant="primary"
               icon={<Fingerprint aria-hidden="true" className="shrink-0" />}
               onClick={() => void handleBiometric(false)}
@@ -279,7 +297,7 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
             <PinUnlock
               key={kind}
               kind={kind}
-              autoFocus={!biometricAvailable}
+              active={!biometricBusy}
               quiet={biometricAvailable}
               onUnlock={onUnlock}
               onVerified={byHash ? onPinVerified : undefined}
@@ -287,6 +305,7 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
               onForgotPin={() => setView('recover')}
               onWrapUpgraded={onWrapUpgraded}
               onPendingPhraseChange={onPendingPhraseChange}
+              onDuress={onDuress}
             />
           )}
           </div>
@@ -349,6 +368,7 @@ function LockLines() {
         <IconButton
           label={paused ? t('loading.play') : t('loading.pause')}
           aria-pressed={paused}
+          onMouseDown={(e) => e.preventDefault()}
           onClick={toggle}
           className="!h-7 !w-7 !rounded-full border border-divider bg-surface-1"
         >
@@ -377,6 +397,7 @@ function LockShell({
   const heightClass = keyboardViewportHeightClass();
   return (
     <div className="fixed inset-0 z-[90] bg-surface-2">
+      {IS_MAC_TITLEBAR && <div {...MAC_DRAG_PROPS} className="fixed top-0 inset-x-0 h-14 z-10" />}
       <div
         ref={scrollRef}
         className={`${heightClass} overflow-y-auto overflow-x-hidden flex flex-col pt-[calc(var(--pn-safe-top)+1.5rem)] pb-[calc(var(--pn-safe-bottom)+1.5rem)] pl-[calc(var(--pn-safe-left,0px)+1.5rem)] pr-[calc(var(--pn-safe-right,0px)+1.5rem)]`} /* rtl-ok: physical hardware safe-area insets */
@@ -389,9 +410,46 @@ function LockShell({
 
 // ── PIN unlock sub-view ─────────────────────────────────────────
 
+/**
+ * Subscribe to native desktop/mobile window activation in Tauri so clicking
+ * the taskbar/Dock/tray icon or restoring from hidden always refocuses the PIN
+ * field even when a webview skips a redundant DOM `focus` event (GitHub #1064).
+ */
+function subscribeNativeWindowFocus(focus: () => void): (() => void) | undefined {
+  if (!inNativeShell()) return undefined;
+  let cancelled = false;
+  const cleanups: Array<() => void> = [];
+  const register = (promise: Promise<() => void>) => {
+    void promise
+      .then((unlisten) => {
+        if (cancelled) unlisten();
+        else cleanups.push(unlisten);
+      })
+      .catch(() => {});
+  };
+  register(
+    import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
+      getCurrentWindow().onFocusChanged(({ payload }) => {
+        if (payload) focus();
+      }),
+    ),
+  );
+  register(
+    import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<boolean>('pn-tray', (e) => {
+        if (!e.payload) focus();
+      }),
+    ),
+  );
+  return () => {
+    cancelled = true;
+    for (const unlisten of cleanups.splice(0)) unlisten();
+  };
+}
+
 function PinUnlock({
   kind,
-  autoFocus,
+  active,
   quiet,
   onUnlock,
   onVerified,
@@ -399,10 +457,11 @@ function PinUnlock({
   onForgotPin,
   onWrapUpgraded,
   onPendingPhraseChange,
+  onDuress,
 }: {
   kind: SecretKind;
-  /** The field takes the focus when it is the first way in. */
-  autoFocus: boolean;
+  /** True while no biometric prompt is running, so the secret field stays active. */
+  active: boolean;
   /** The fingerprint button above is the filled one; Unlock is outlined. */
   quiet: boolean;
   onUnlock: (phrase: string) => Promise<boolean>;
@@ -412,11 +471,14 @@ function PinUnlock({
   onForgotPin: () => void;
   onWrapUpgraded?: (blob: PinWrapBlob, replaced: ReplacedPinWrap) => void;
   onPendingPhraseChange?: (pin: string) => Promise<string | null>;
+  onDuress?: () => Promise<boolean | void>;
 }) {
   const { t } = useTranslation('security');
   // The key store did not open this device's sealed wrap (pinWrapSeal.ts).
   const [keyUnavailable, setKeyUnavailable] = useState(false);
   const [value, setValue] = useState('');
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Lockout state is owned by pin.ts (localStorage-backed, shared with
@@ -428,6 +490,19 @@ function PinUnlock({
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
+
+  useKeepSecretFocused({
+    enabled: active && !busy && !lockout.locked,
+    kind,
+    inputRef,
+    valueRef,
+    onChange: (v) => {
+      setValue(v);
+      setError(null);
+    },
+    onComplete: (v) => void submit(v),
+    onExternalActivate: subscribeNativeWindowFocus,
+  });
 
   // Countdown timer while locked.
   useEffect(() => {
@@ -455,28 +530,48 @@ function PinUnlock({
     setError(null);
 
     if (onVerified) {
-      const { valid } = await verifyPin(pin);
-      if (!alive.current) return;
-      if (valid) {
+      const checked = onDuress
+        ? await verifyWithDuress(pin, () => verifyPin(pin))
+        : { duress: false as const, main: await verifyPin(pin) };
+      if (checked.duress) {
+        if ((await onDuress!()) !== false) {
+          clearPinFailures();
+          return;
+        }
+      } else if (checked.main.valid) {
+        if (!alive.current) return;
         clearPinFailures();
+        void import('./phoneFillCopy').then((m) => m.stageUnlockedPinForFill(pin)).catch(() => {});
         onVerified();
         return;
       }
       failed();
-      setBusy(false);
+      if (alive.current) setBusy(false);
       return;
     }
 
     const stamp = pinWrapStamp();
-    let phrase = await unwrapPhraseWithPin(pin, onWrapUpgraded);
+    const checked = onDuress
+      ? await verifyWithDuress(pin, () => unwrapPhraseWithPin(pin, onWrapUpgraded), { sequential: isLinuxNative() })
+      : { duress: false as const, main: await unwrapPhraseWithPin(pin, onWrapUpgraded) };
+    if (checked.duress) {
+      if ((await onDuress!()) !== false) {
+        clearPinFailures();
+        return;
+      }
+      failed();
+      if (alive.current) setBusy(false);
+      return;
+    }
+    let phrase = checked.main;
     // The wrap was replaced during the derivation (another tab changed the
-    // secret), or this view was left: the answer opens nothing and counts for
-    // nothing.
-    if (!alive.current) return;
+    // secret): the answer opens nothing and counts for nothing.
     if (pinWrapStamp() !== stamp) {
-      setBusy(false);
-      setValue('');
-      inputRef.current?.clear();
+      if (alive.current) {
+        setBusy(false);
+        setValue('');
+        inputRef.current?.clear();
+      }
       return;
     }
     // The wrap is sealed under the device key and the key store did not open
@@ -485,6 +580,7 @@ function PinUnlock({
     // every device. A dismissed keyring dialog can be tried again.
     // Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-1)
     if (phrase === 'keyring-cancelled' || phrase === 'device-key-unavailable') {
+      if (!alive.current) return;
       setKeyUnavailable(phrase === 'device-key-unavailable');
       setError(t(phrase === 'keyring-cancelled' ? 'lockScreen.keyringCancelled' : 'lockScreen.deviceKeyUnavailable'));
       setValue('');
@@ -492,39 +588,45 @@ function PinUnlock({
       setBusy(false);
       return;
     }
+    // Count a wrong PIN even if the view unmounted mid-derivation so closing
+    // the screen cannot sidestep the shared lockout counter.
+    if (!phrase) {
+      failed();
+      if (alive.current) setBusy(false);
+      return;
+    }
+    if (!alive.current) return;
     // A phrase change this device sent and did not finish: once the server
     // confirms it landed, the new phrase is the one to sign in with.
-    if (phrase && onPendingPhraseChange && hasPendingPhraseChange()) {
+    if (onPendingPhraseChange && hasPendingPhraseChange()) {
       const changed = await onPendingPhraseChange(pin).catch(() => null);
       if (changed) phrase = changed;
     }
     if (!alive.current) return;
-    if (phrase) {
-      // The PIN was right for the blob, whatever the blob turns out to hold,
-      // so the backoff it earned is spent either way.
-      clearPinFailures();
-      if (!(await onUnlock(phrase))) {
-        setError(t('pinRecovery.wrongPhrase'));
-        setValue('');
-        inputRef.current?.clear();
-      } else {
-        // The PIN just opened its wrap for this account: a browser presence
-        // gate beside it goes, with a banner (#842 B).
-        dropPresenceGateBesidePin();
-        // The wrap and the cached hash can come from different writes, so a
-        // legacy hash is checked against this PIN before a rehash is held.
-        // Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
-        if (pinHashIsLegacy()) void verifyPin(pin).catch(() => { /* the next check tries again */ });
-      }
+    // The PIN was right for the blob, whatever the blob turns out to hold,
+    // so the backoff it earned is spent either way.
+    clearPinFailures();
+    if (!(await onUnlock(phrase))) {
+      setError(t('pinRecovery.wrongPhrase'));
+      setValue('');
+      inputRef.current?.clear();
     } else {
-      failed();
+      // The PIN just opened its wrap for this account: a browser presence
+      // gate beside it goes, with a banner (#842 B).
+      dropPresenceGateBesidePin();
+      void import('./phoneFillCopy').then((m) => m.stageUnlockedPinForFill(pin)).catch(() => {});
+      // The wrap and the cached hash can come from different writes, so a
+      // legacy hash is checked against this PIN before a rehash is held.
+      // Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
+      if (pinHashIsLegacy()) void verifyPin(pin).catch(() => { /* the next check tries again */ });
     }
-    setBusy(false);
+    if (alive.current) setBusy(false);
   }
 
   /** A wrong secret, by either check: one count on the shared lockout. */
   function failed() {
     const state = recordPinFailure();
+    if (!alive.current) return;
     setLockout(state);
     if (state.attempts >= HARD_EXHAUSTION_THRESHOLD) {
       // Don't make the user wait through 240s+ backoff - drop them
@@ -541,11 +643,7 @@ function PinUnlock({
 
   return (
     <div className="space-y-3">
-      {/* The boxes, the error and Unlock share one width: the four PIN boxes'
-          own (w-fit). The error takes no width of its own (w-0 min-w-full), so
-          a long message wraps instead of widening the box. A passcode field
-          fills the column, so its box does too. */}
-      <div className={`space-y-3 ${kind === 'pin' ? 'mx-auto w-fit' : ''}`}>
+      <div className="space-y-3">
       <SecretInput
         kind={kind}
         ref={inputRef}
@@ -555,12 +653,13 @@ function PinUnlock({
           setError(null);
         }}
         onComplete={(v) => void submit(v)}
-        autoFocus={autoFocus}
+        autoFocus={active}
+        fill
         disabled={busy || lockout.locked}
       />
 
       {error && (
-        <p className="w-0 min-w-full text-body text-danger text-center">{error}</p>
+        <p className="text-body text-danger text-center">{error}</p>
       )}
 
         <Button

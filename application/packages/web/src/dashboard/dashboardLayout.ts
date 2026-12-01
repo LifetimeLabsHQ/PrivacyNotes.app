@@ -61,7 +61,10 @@ const PAIR_MIN_PX = 312;
 
 // Spec: docs/internal/specs/dashboard.md (section 5, the widget list)
 const WIDGET_DEFS = {
-  checkIn: { group: 'today', w: [2, 2, 4], h: [2, 2, 4] },
+  // At rest the card is the question and one row of tiles, which grow with
+  // the card up to a square: a fourth row would be air. The open pass asks
+  // for its own rows (GROWS in Dashboard.tsx).
+  checkIn: { group: 'today', w: [2, 2, 4], h: [2, 2, 3] },
   medication: { group: 'today', w: [2, 2, 4], h: [2, 3, 6] },
   quickCapture: { group: 'today', w: [2, 2, 4], h: [2, 2, 4], heightAt: (px) => (px < 360 ? 204 : 132) },
   // Measured: the month is 345px tall at every width the card takes on a
@@ -88,16 +91,20 @@ const WIDGET_DEFS = {
   week: { group: 'stats', w: [2, 2, 4], h: [2, 3, 4], heightAt: (px) => (px - 26 >= 512 ? 110 : 235) + 36 + 24 },
   streak: { group: 'stats', w: [1, 1, 2], h: [2, 2, 3] },
   checkInStreak: { group: 'stats', w: [1, 1, 2], h: [2, 2, 3] },
-  // The heatmap is 406 by 112 and fits the card's width (24px of padding);
-  // the layer switch sits in the card header, leaving only the head and the
-  // legend line, and wide cards cap their auto height so 4-col tiles stay sleek.
-  rhythm: { group: 'stats', w: [2, 2, 4], h: [3, 4, 8], heightAt: (px) => Math.min(200, ((px - 24) * 112) / 406) + 24 + 32 + 22 },
+  // The heatmap draws as many weeks as the card's shape holds
+  // (`rhythmWeeksFor` in stats/overviewParts.tsx), so it asks for no height
+  // of its own: three rows hold a quarter of a year on a phone.
+  rhythm: { group: 'stats', w: [2, 2, 4], h: [3, 4, 8] },
   yearPixels: { group: 'stats', w: [2, 2, 4], h: [3, 4, 8] },
   patterns: { group: 'stats', w: [2, 2, 4], h: [3, 4, 8], pro: true },
   milestone: { group: 'stats', w: [1, 1, 2], h: [2, 2, 3] },
   tracker: { group: 'stats', w: [1, 1, 4], h: [2, 2, 6], target: 'tracker' },
   counter: { group: 'stats', w: [1, 1, 2], h: [2, 2, 4], target: 'counter', pro: true },
-  weekRecap: { group: 'stats', w: [2, 2, 4], h: [3, 3, 6], pro: true },
+  // Measured: the recap is 139px from 448px of content (one line each for
+  // the sentence and the count), which three rows hold; narrower, both wrap
+  // and the chips can take two lines (155px to 209px on a phone of 430px to
+  // 320px), which four rows hold. Three rows cut the marks off a phone's card.
+  weekRecap: { group: 'stats', w: [2, 2, 4], h: [3, 3, 6], pro: true, heightAt: (px) => (px - 26 >= 448 ? 204 : 276) },
   files: { group: 'keep', w: [1, 1, 4], h: [2, 4, 12] },
   bookmarks: { group: 'keep', w: [1, 1, 4], h: [2, 4, 12] },
   birthdays: { group: 'keep', w: [1, 1, 2], h: [2, 2, 6] },
@@ -252,24 +259,32 @@ const LAYOUTS: Record<LayoutId, Spec> = {
     ['j5', 'checkInStreak', 1, 2], ['j6', 'streak', 1, 2], ['j7', 'rhythm', 2, 4],
     ['j8', 'recent', 2, 2],
   ],
+  // The month card draws six rows at every width (`heightAt`), so a layout
+  // gives it six: with five, Planner left a hole at three columns.
   planner: [
-    ['p1', 'upcoming', 2, 5], ['p2', 'calendar', 1, 5], ['p3', 'birthdays', 1, 5],
-    ['p4', 'tasks', 2, 6], ['p5', 'pinned', 1, 6], ['p6', 'recent', 1, 6],
+    ['p1', 'upcoming', 2, 5], ['p3', 'birthdays', 1, 5], ['p2', 'calendar', 1, 6],
+    ['p4', 'tasks', 2, 6], ['p6', 'recent', 1, 6], ['p5', 'pinned', 1, 5],
   ],
+  // The two numbers first: at three columns the week tiles then take the row
+  // under them whole, where they left a hole beside them.
   writer: [
-    ['w1', 'week', 2, 3], ['w2', 'streak', 1, 3], ['w3', 'milestone', 1, 3],
+    ['w2', 'streak', 1, 3], ['w3', 'milestone', 1, 3], ['w1', 'week', 2, 3],
     ['w4', 'recent', 2, 4], ['w5', 'rhythm', 2, 4],
   ],
+  // The medication card is as tall as the doses it lists (two rows to six
+  // and more): beside it sit cards that grow with it, never a number card,
+  // which does not. Checked for two to six rows at four, three and two columns.
   wellness: [
-    ['h1', 'checkIn', 2, 2], ['h2', 'medication', 2, 2],
-    ['h3', 'calendar', 1, 5], ['h4', 'yearPixels', 2, 5], ['h5', 'checkInStreak', 1, 2],
-    ['h6', 'today', 1, 3],
-    ['h7', 'patterns', 2, 4], ['h8', 'rhythm', 2, 4],
+    ['h1', 'checkIn', 2, 2], ['h3', 'calendar', 1, 6], ['h2', 'medication', 2, 2],
+    ['h4', 'yearPixels', 2, 5], ['h5', 'checkInStreak', 1, 2], ['h6', 'today', 1, 4],
+    ['h7', 'patterns', 2, 3], ['h8', 'rhythm', 4, 4],
   ],
 };
 
 /** Curated showcase Home seeded only for the public demo (?demo=1), filling
- *  four columns with zero holes so every signature widget shines on first sight. */
+ *  four, three and two columns with zero holes so every signature widget
+ *  shines on first sight: in the order before this one a 1280px window (three
+ *  columns) drew a hole three rows tall and Coming up twelve rows tall. */
 export function demoShowcaseDashboard(counterId: string): Widget[] {
   return [
     { i: 'd1', k: 'checkIn', w: 2, h: 2 },
@@ -278,14 +293,14 @@ export function demoShowcaseDashboard(counterId: string): Widget[] {
     { i: 'd4', k: 'tasks', w: 1, h: 5 },
     { i: 'd5', k: 'counter', w: 1, h: 2, r: counterId },
     { i: 'd6', k: 'storage', w: 1, h: 3 },
-    { i: 'd7', k: 'streak', w: 1, h: 2 },
+    { i: 'd10', k: 'places', w: 2, h: 4 },
     { i: 'd8', k: 'checkInStreak', w: 1, h: 2 },
     { i: 'd9', k: 'graph', w: 2, h: 4 },
-    { i: 'd10', k: 'places', w: 2, h: 4 },
+    { i: 'd7', k: 'streak', w: 1, h: 2 },
     { i: 'd11', k: 'yearPixels', w: 2, h: 6 },
+    { i: 'd14', k: 'patterns', w: 2, h: 4 },
     { i: 'd12', k: 'calendar', w: 1, h: 6 },
     { i: 'd13', k: 'upcoming', w: 1, h: 6 },
-    { i: 'd14', k: 'patterns', w: 2, h: 4 },
     { i: 'd15', k: 'types', w: 2, h: 4, r: 'all,journal' },
   ];
 }
@@ -529,6 +544,76 @@ export function fillHoles(
   return out;
 }
 
+/** Fixed-content cards that should not stretch vertically more than one row
+ *  when `fillHoles` closes grid gaps: stretching a 1x2 counter or storage card
+ *  across a tall empty column leaves a giant dead void instead of letting
+ *  neighboring wide cards expand sideways. */
+const COMPACT_FILL: ReadonlySet<string> = new Set<WidgetKind>([
+  'checkIn', 'quickCapture', 'streak', 'checkInStreak', 'milestone', 'storage', 'counter', 'week', 'weekRecap',
+]);
+
+/** The rows a kind needs at a card width (`heightAt`), 0 when it asks for none. */
+export function rowsAt(k: string, widthPx: number): number {
+  const need = isWidgetKind(k) ? WIDGETS[k].heightAt?.(widthPx) : undefined;
+  return need === undefined ? 0 : Math.ceil((need + HOME_GAP_PX) / (HOME_ROW_PX + HOME_GAP_PX));
+}
+
+/**
+ * The boxes Home draws for sized cards: packed in list order, then grown
+ * into the holes beside them within each kind's own bounds. A compact
+ * fixed-height card grows at most one row, and only to close a gap exactly.
+ * `packed` is the size each card asked for, before that growth: what a
+ * resize starts from.
+ */
+export function drawBoxes(
+  items: readonly { id: string; w: number; h: number }[],
+  kindOf: (id: string) => string | undefined,
+  cols: number,
+): { packed: Box[]; boxes: Box[] } {
+  const packed = packBoxes(items, cols);
+  const limits = new Map(packed.map((b) => {
+    const k = kindOf(b.id);
+    const def = k !== undefined && isWidgetKind(k) ? WIDGETS[k] : null;
+    if (!def) return [b.id, { maxW: cols, maxH: Infinity }] as const;
+    const compact = COMPACT_FILL.has(k!);
+    const maxH = compact ? Math.min(def.h[2], b.h + 1) : def.h[2];
+    return [b.id, { maxW: def.w[2], maxH, ...(compact ? { exactOnly: true } : {}) }] as const;
+  }));
+  return { packed, boxes: fillHoles(packed, cols, limits) };
+}
+
+/**
+ * Where each row goes when a wide card lays its rows out in columns: down
+ * the first column, then the next. `tracks` is the rows a column holds. A
+ * label (a day's name) never ends a column, so it always has a row under
+ * it, and a label whose rows fit one column but not the rest of this one
+ * opens the next, so a day is not cut in two with its second half under no
+ * name; with one track there is no room for a label at all. A row with no
+ * place is `null`. Pure, so it can be tested without a page.
+ */
+export function placeInColumns(labels: readonly boolean[], cols: number, tracks: number): ([number, number] | null)[] {
+  const out: ([number, number] | null)[] = labels.map(() => null);
+  let col = 0;
+  let row = 0;
+  for (let i = 0; i < labels.length; i++) {
+    if (labels[i]) {
+      if (tracks < 2) continue;
+      // The label and the rows under it, up to the next label.
+      let group = 1;
+      while (i + group < labels.length && !labels[i + group]) group++;
+      const whole = group <= tracks && row + group > tracks;
+      if (row > 0 && (row > tracks - 2 || whole)) { col++; row = 0; }
+    } else if (row >= tracks) {
+      col++;
+      row = 0;
+    }
+    if (col >= cols) break;
+    out[i] = [col, row];
+    row++;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------
 // Storage: one register in the settings blob
 // ------------------------------------------------------------------
@@ -624,14 +709,25 @@ function reminderEpoch(day: string, time: string): number {
   return new Date(y || 0, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0).getTime();
 }
 
+function isoDayOfMs(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /** Due-first comparator for open tasks: overdue earliest first, then scheduled
  *  soonest first, then undated newest-edited note first. Pure and DOM-free. */
-export function sortTasksDueFirst<T extends { editedAt: string; reminder?: { day: string; time: string } }>(
+export function sortTasksDueFirst<T extends { editedAt: string; reminder?: { day: string; start?: string; time?: string; alertDay?: string } }>(
   tasks: readonly T[],
   nowMs = Date.now(),
 ): T[] {
+  const today = isoDayOfMs(nowMs);
   const rank = (t: T): [number, number] => {
     if (!t.reminder) return [2, 0];
+    if (!t.reminder.time || (t.reminder.alertDay && t.reminder.alertDay !== t.reminder.day)) {
+      const overdue = t.reminder.day < today;
+      const sortDay = !overdue && t.reminder.start && t.reminder.start <= today ? today : t.reminder.day;
+      return [overdue ? 0 : 1, reminderEpoch(sortDay, overdue ? '00:00' : '23:59')];
+    }
     const at = reminderEpoch(t.reminder.day, t.reminder.time);
     return [at < nowMs ? 0 : 1, at];
   };

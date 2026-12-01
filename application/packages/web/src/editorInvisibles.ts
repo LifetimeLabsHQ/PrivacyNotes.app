@@ -71,15 +71,37 @@ class MarkPreservingSpaceCharacter extends SpaceCharacter {
 }
 
 /**
- * The extension's default builder list with our space builder swapped in.
- * Passing `builders` REPLACES the defaults wholesale, so the pilcrow and
- * line-break builders have to be re-listed here or they stop rendering.
+ * Paints paragraph pilcrows via a node decoration class (`pn-invis-p`, styled
+ * with CSS ::after/::before in index.css) instead of upstream's widget
+ * decoration. Upstream's `Decoration.widget` inserts a `contenteditable="false"`
+ * span plus ProseMirror's `<img class="ProseMirror-separator"><br>` at the end
+ * of every paragraph, which broke multi-line drag selection in Chromium (#995).
+ */
+class CssParagraphMarker extends ParagraphNode {
+  createDecoration(from: number, to: number, doc: PMNode, decorations: DecorationSet): DecorationSet {
+    let next = decorations;
+    const toAdd: Decoration[] = [];
+    doc.nodesBetween(from, to, (node, pos) => {
+      if (!this.test(node)) return;
+      const end = pos + node.nodeSize;
+      const old = next.find(pos, end, (spec) => spec.key === this.type);
+      if (old.length) next = next.remove(old);
+      toAdd.push(Decoration.node(pos, end, { class: 'pn-invis-p' }, { key: this.type }));
+    });
+    return toAdd.length === 0 ? next : next.add(doc, toAdd);
+  }
+}
+
+/**
+ * The extension's default builder list with our space and paragraph builders
+ * swapped in. Passing `builders` REPLACES the defaults wholesale, so the
+ * line-break builder has to be re-listed here or it stops rendering.
  *
  * A fresh array per call because the plugin sorts `options.builders` in place
  * on every decoration pass.
  */
 export function invisibleCharacterBuilders(): (InvisibleCharacter | InvisibleNode)[] {
-  return [new MarkPreservingSpaceCharacter(), new ParagraphNode(), new HardBreakNode()];
+  return [new MarkPreservingSpaceCharacter(), new CssParagraphMarker(), new HardBreakNode()];
 }
 
 const lazyInvisiblesKey = new PluginKey<{ visible: boolean; decorations: DecorationSet | null }>(

@@ -6,15 +6,16 @@
  * search with the type pill and the vault in Bitwarden's order. Each screen
  * sizes the popup to its content, up to 600 px; a menu that needs more room
  * grows it first (`useRoomyMenu`). The footer is for 4 seconds the message of a copy or a save. The generator, Add login and New note open over it with a
- * back arrow. The logo and name are only the name; every setting, Change PIN,
+ * back arrow. The logo links to privacynotes.app; every setting, Change PIN,
  * Keyboard shortcuts and Disconnect are on the one Settings page (the gear).
  * Spec: docs/internal/plans/browser-extension-build.md (sections 1 and 3, decisions E13 and E17); picture mockups/browser-extension-redesign-11nov2026.html
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
-import { CaretDown, GearSix, LockSimple, NotePencil, Password, Question, Scissors, ShieldPlus } from '@web/icons';
+import { Browsers, CaretDown, CreditCard, GearSix, GlobeSimple, Key, LockSimple, NotePencil, Password, Question, Scissors } from '@web/icons';
 import { Button, IconButton } from '@web/ui/Button';
+import { HoverLabel } from '@web/HoverLabel';
 import { Badge, Spinner } from '@web/ui/feedback';
 import { ListSearchInput } from '@web/ListSearchInput';
 import { ContextMenu, type ContextMenuItem } from '@web/ContextMenu';
@@ -24,29 +25,38 @@ import { APP_KEYS, bindingKeyText, keyText, matchesKey, type KeyBinding } from '
 import { SETTINGS_TRACK, settingsSegClass } from '@web/settingsUI';
 import { disconnect, readConnection, type Connection } from '../../src/connection';
 import { knownPro } from '../../src/logins';
-import { LOCK_CHOICES, readPrefs, writePrefs, type LockAfter, type PopupTab, type TypeFilter } from '../../src/prefs';
+import { CLEAR_CLIPBOARD_CHOICES, LOCK_CHOICES, readPrefs, writePrefs, type ClearClipboardAfter, type LockAfter, type PopupTab, type TypeFilter } from '../../src/prefs';
 import { takeRoute } from '../../src/route';
-import { activeTab } from '../../src/tabs';
-import { bookmarkOfPage, loginsOf, matchLogins } from '../../src/match';
+import { activeTab, listWindowTabs } from '../../src/tabs';
+import { bookmarkOfPage, bookmarksOf, loginsOf, matchLogins } from '../../src/match';
 import { ConnectView } from './ConnectView';
 import { Brand } from '@web/Brand';
 import { BiometricView } from './BiometricView';
 import { biometricPossible, biometricReady, forgetBiometric } from '../../src/biometric';
-import { HELP_URL } from '../../src/config';
+import { HELP_URL, HOME_URL } from '../../src/config';
 import { ClipView } from './ClipView';
+import { AddCardView } from './AddCardView';
 import { AddLoginView } from './AddLoginView';
+import { AddSshKeyView } from './AddSshKeyView';
 import { ChangeSecretView } from './ChangeSecretView';
 import { Footer, NotifyProvider, useNotices, type Notice } from './Footer';
 import { GeneratorView } from './GeneratorView';
+import { GENERATOR_TAB_ICONS, GENERATOR_TAB_TITLES } from '@web/PasswordGeneratorPanel';
 import { NoteView } from './NoteView';
+import { SaveTabsView } from './SaveTabsView';
 import { SettingsView, ViewPrefsProvider, type ViewPrefs } from './SettingsView';
 import { SheetHeader } from './Sheet';
 import { ShortcutsView, useShortcuts } from './ShortcutsView';
-import { KIND_ORDER, TYPE_ICONS, Unlock, VaultSections, typeLabel as kindLabel, useVault, type OpenMenu } from './VaultView';
+import { KIND_ORDER, TYPE_ICONS, Unlock, VaultSections, fillNotice, typeLabel as kindLabel, useVault, type OpenMenu } from './VaultView';
+import { VaultItemView } from './VaultItemView';
 import { PasskeyPrompt } from './PasskeyView';
+import { clippable } from '../../src/clipping';
+import type { BackgroundMessage } from '../../src/messages';
+import type { FillOutcome } from '../../src/fill/types';
+import { clearPopupDraft, entryDraftHash, readPopupDraft, type CardFormDraft, type LoginFormDraft, type PopupDraft, type SshFormDraft } from '../../src/draft';
 import { passkeysReleased } from '../../src/passkeyRelease';
-import { pendingHoldsPasskey } from '../../src/pending';
-import type { LoginCopyEntry } from '@notes/shared/extension';
+import { isPendingItem, pendingHoldsPasskey } from '../../src/pending';
+import type { CardCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
 
 /** The passkey request this popup was opened for (passkeys.md section 5.4):
  *  by its id in the address, never through the one-slot route. */
@@ -55,18 +65,45 @@ const PASSKEY_REQUEST = passkeysReleased() ? new URLSearchParams(location.search
 /** In-popup shortcut for Add login, matching the extension's Alt+Shift+<letter> family. */
 const ADD_LOGIN_KEY: readonly KeyBinding[] = [{ alt: true, shift: true, key: 'a', optionWhileTyping: true }];
 
-type View = { kind: 'main' } | { kind: 'settings' } | { kind: 'biometric' } | { kind: 'generator' } | { kind: 'addLogin' } | { kind: 'editLogin'; login: LoginCopyEntry } | { kind: 'note'; start?: string } | { kind: 'shortcuts' } | { kind: 'changeSecret' };
+type View =
+  | { kind: 'main' }
+  | { kind: 'settings' }
+  | { kind: 'biometric' }
+  | { kind: 'generator' }
+  | { kind: 'viewItem'; itemId: string }
+  | { kind: 'addLogin'; draft?: LoginFormDraft }
+  | { kind: 'editLogin'; login: LoginCopyEntry; returnTo?: string; draft?: LoginFormDraft }
+  | { kind: 'addCard'; draft?: CardFormDraft }
+  | { kind: 'editCard'; card: CardCopyEntry; returnTo?: string; draft?: CardFormDraft }
+  | { kind: 'addSsh'; draft?: SshFormDraft }
+  | { kind: 'editSsh'; ssh: SshKeyCopyEntry; returnTo?: string; draft?: SshFormDraft }
+  | { kind: 'note'; start?: string }
+  | { kind: 'saveTabs'; onlyHighlighted?: boolean }
+  | { kind: 'shortcuts' }
+  | { kind: 'changeSecret' };
 
 
-/** The logo and the app's two-tone wordmark, at the start of every header
- *  (owner, 2026-11-11): 28 px, near the Add button's height. Only the name:
- *  no menu, no link. */
+function openHomepage(e: MouseEvent<HTMLAnchorElement>) {
+  e.preventDefault();
+  void browser.tabs.create({ url: HOME_URL });
+}
+
+/** The logo and the app's two-tone wordmark, at the start of every header:
+ *  28 px, near the Add button's height, linking to privacynotes.app. */
 function HeaderBrand() {
   return (
-    <span className="flex min-w-0 items-center gap-2 py-1 text-body truncate">
-      <img src="/icon/48.png" alt="" className="w-7 h-7 rounded shrink-0" />
-      <Brand />
-    </span>
+    <HoverLabel label="privacynotes.app" position="below-start" className="min-w-0">
+      <a
+        href={HOME_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={openHomepage}
+        className="flex min-w-0 items-center gap-2 py-1 text-body truncate rounded transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pn-accent"
+      >
+        <img src="/icon/48.png" alt="" className="w-7 h-7 rounded shrink-0" />
+        <Brand />
+      </a>
+    </HoverLabel>
   );
 }
 
@@ -76,11 +113,12 @@ export function App() {
   const [view, setView] = useState<View>({ kind: 'main' });
   const [tab, setTab] = useState<PopupTab>('clip');
   const [url, setUrl] = useState('');
+  const [openTabCount, setOpenTabCount] = useState(0);
   /** The tab a fill goes to: the one this window was opened for. */
   const [tabId, setTabId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
-  const [viewPrefs, setViewPrefs] = useState<ViewPrefs>({ showTotp: true, totpBar: true, favicons: true });
+  const [viewPrefs, setViewPrefs] = useState<ViewPrefs>({ showTotp: true, totpBar: true, favicons: true, clearClipboard: 30 });
   const changeView = (patch: Partial<ViewPrefs>) => {
     setViewPrefs((v) => ({ ...v, ...patch }));
     void writePrefs(patch);
@@ -91,9 +129,11 @@ export function App() {
   const [proKnown, setProKnown] = useState<boolean | null>(null);
   const [unlockingFromOrganize, setUnlockingFromOrganize] = useState(false);
   const [pendingPasskey, setPendingPasskey] = useState(false);
+  const [pendingVaultDraft, setPendingVaultDraft] = useState<Exclude<PopupDraft, { kind: 'note' }> | null>(null);
   const [focusNonce, setFocusNonce] = useState(0);
   const notices = useNotices();
   const searchRef = useRef<HTMLInputElement>(null);
+  const wasUnlockedRef = useRef(false);
   const menu = useRoomyMenu();
   const vault = useVault(!!connection?.logins);
   const keys = useShortcuts();
@@ -105,9 +145,23 @@ export function App() {
     void Promise.all([biometricPossible(), biometricReady()]).then(([possible, on]) => setBio({ possible, on }));
     if (passkeysReleased()) void pendingHoldsPasskey().then(setPendingPasskey);
   }, [view.kind]);
-  // A lock while the Edit login sheet is open takes the sheet and the login
-  // it holds away; the main view then shows the unlock screen (beta #217 item 2).
-  const editLocked = view.kind === 'editLogin' && vault.unlocked !== true;
+  // A lock while any Vault view/edit sheet is open takes the sheet and the item
+  // it holds away; transitioning from unlocked -> locked also clears any open
+  // Add sheet so unsaved secrets leave React state and storage.session immediately.
+  const editLocked = (view.kind === 'viewItem' || view.kind === 'editLogin' || view.kind === 'editCard' || view.kind === 'editSsh') && vault.unlocked !== true;
+  useEffect(() => {
+    if (vault.unlocked === true) {
+      wasUnlockedRef.current = true;
+      return;
+    }
+    if (vault.unlocked === false && wasUnlockedRef.current) {
+      wasUnlockedRef.current = false;
+      void clearPopupDraft();
+      if (view.kind === 'addLogin' || view.kind === 'addCard' || view.kind === 'addSsh') {
+        setView({ kind: 'main' });
+      }
+    }
+  }, [vault.unlocked, view.kind]);
   useEffect(() => {
     if (editLocked) setView({ kind: 'main' });
   }, [editLocked]);
@@ -124,13 +178,55 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (!pendingVaultDraft) return;
+    if (vault.unlocked === false) {
+      setPendingVaultDraft(null);
+      void clearPopupDraft();
+      return;
+    }
+    if (vault.unlocked !== true) return;
+    if (pendingVaultDraft.kind === 'addLogin') {
+      setPendingVaultDraft(null);
+      setView({ kind: 'addLogin', draft: pendingVaultDraft.data });
+      return;
+    }
+    if (pendingVaultDraft.kind === 'addCard') {
+      setPendingVaultDraft(null);
+      setView({ kind: 'addCard', draft: pendingVaultDraft.data });
+      return;
+    }
+    if (pendingVaultDraft.kind === 'addSsh') {
+      setPendingVaultDraft(null);
+      setView({ kind: 'addSsh', draft: pendingVaultDraft.data });
+      return;
+    }
+    if (!vault.loaded) return;
+    const found = vault.entries.find((e) => e.item === pendingVaultDraft.itemId);
+    setPendingVaultDraft(null);
+    if (!found || entryDraftHash(found) !== pendingVaultDraft.baseHash) {
+      // Drop stale edit draft if the item was deleted or changed since the draft was saved.
+      void clearPopupDraft();
+      return;
+    }
+    if (pendingVaultDraft.kind === 'editLogin' && found.kind === 'login') {
+      setView({ kind: 'editLogin', login: found, returnTo: pendingVaultDraft.returnTo, draft: pendingVaultDraft.data });
+    } else if (pendingVaultDraft.kind === 'editCard' && found.kind === 'card') {
+      setView({ kind: 'editCard', card: found, returnTo: pendingVaultDraft.returnTo, draft: pendingVaultDraft.data });
+    } else if (pendingVaultDraft.kind === 'editSsh' && found.kind === 'ssh') {
+      setView({ kind: 'editSsh', ssh: found, returnTo: pendingVaultDraft.returnTo, draft: pendingVaultDraft.data });
+    } else {
+      void clearPopupDraft();
+    }
+  }, [pendingVaultDraft, vault.unlocked, vault.loaded, vault.entries]);
+
+  useEffect(() => {
     // A passkey prompt leaves a route for the next popup.
-    void Promise.all([readConnection(), PASSKEY_REQUEST ? null : takeRoute(), readPrefs(), activeTab(), knownPro()]).then(([c, r, prefs, active, pro]) => {
+    void Promise.all([readConnection(), PASSKEY_REQUEST ? null : takeRoute(), PASSKEY_REQUEST ? null : readPopupDraft(), readPrefs(), activeTab(), knownPro()]).then(([c, r, draft, prefs, active, pro]) => {
       setTypeFilter(prefs.typeFilter);
       setOfferPasskeys(prefs.offerPasskeys);
       setOrganizeOpen(prefs.organizeOpen);
       setProKnown(pro);
-      setViewPrefs({ showTotp: prefs.showTotp, totpBar: prefs.totpBar, favicons: prefs.favicons });
+      setViewPrefs({ showTotp: prefs.showTotp, totpBar: prefs.totpBar, favicons: prefs.favicons, clearClipboard: prefs.clearClipboard });
       setLockAfter(prefs.lockAfter);
       // A route opens the tab its job needs, once; the remembered tab stays.
       setTab(r?.view === 'search' || r?.view === 'addLogin' ? 'vault' : prefs.tab);
@@ -140,12 +236,29 @@ export function App() {
       // the last focused tab is this window: find the page's tab by its address.
       if (active?.id != null && active.url === shown) setTabId(active.id);
       else if (shown) void browser.tabs.query({ active: true }).then((tabs) => setTabId(tabs.find((x) => x.url === shown)?.id ?? null));
-      if (r?.view === 'generator') setView({ kind: 'generator' });
-      else if (r?.view === 'addLogin') setView({ kind: 'addLogin' });
-      else if (r?.view === 'note') setView({ kind: 'note', start: r.query });
-      else if (r?.view === 'search' && r.query) setQuery(r.query);
+      if (r?.view === 'generator') {
+        if (draft) void clearPopupDraft();
+        setView({ kind: 'generator' });
+      } else if (r?.view === 'addLogin') {
+        if (draft) void clearPopupDraft();
+        setView({ kind: 'addLogin' });
+      } else if (r?.view === 'note') {
+        if (draft && draft.kind !== 'note') void clearPopupDraft();
+        setView({ kind: 'note', start: r.query });
+      } else if (r?.view === 'saveTabs') {
+        if (draft) void clearPopupDraft();
+        setView({ kind: 'saveTabs', onlyHighlighted: r.query === 'selected' });
+      } else if (r?.view === 'search') {
+        if (draft) void clearPopupDraft();
+        if (r.query) setQuery(r.query);
+      } else if (c && draft) {
+        // Restore an in-progress Note or (when unlocked) Vault Add/Edit sheet.
+        if (draft.kind === 'note' && c.clips) setView({ kind: 'note' });
+        else if (draft.kind !== 'note' && c.logins) setPendingVaultDraft(draft);
+      }
       setConnection(c);
     });
+    void listWindowTabs().then((snap) => setOpenTabCount(snap.tabs.length)).catch(() => undefined);
     // A revoke seen by the background forgets the connection: follow it. A
     // new connection is the Connect view's own, which shows its confirmation.
     const onChange = (changes: Record<string, { newValue?: unknown }>, area: string) => {
@@ -168,7 +281,14 @@ export function App() {
     if (query) return setQuery('');
     // A page opened from Settings goes back to Settings (owner, 2026-11-11).
     if (view.kind === 'changeSecret' || view.kind === 'shortcuts' || view.kind === 'biometric') return setView({ kind: 'settings' });
-    if (view.kind !== 'main') return setView({ kind: 'main' });
+    if ((view.kind === 'editLogin' || view.kind === 'editCard' || view.kind === 'editSsh') && view.returnTo) {
+      void clearPopupDraft();
+      return setView({ kind: 'viewItem', itemId: view.returnTo });
+    }
+    if (view.kind !== 'main') {
+      void clearPopupDraft();
+      return setView({ kind: 'main' });
+    }
     window.close();
   }, connection != null);
 
@@ -268,6 +388,7 @@ export function App() {
     setUnlockingFromOrganize(false);
     setTab(next);
     void writePrefs({ tab: next });
+    if (next === 'vault' && vault.unlocked === true) vault.refresh();
   };
   const handleUnlocked = () => {
     vault.onUnlocked();
@@ -298,6 +419,7 @@ export function App() {
     const typing = !!el && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
     if (matchesKey(e, APP_KEYS.openSettings, typing)) {
       e.preventDefault();
+      void clearPopupDraft();
       setView({ kind: 'settings' });
     } else if (connection.logins && view.kind === 'main' && matchesKey(e, ADD_LOGIN_KEY, typing)) {
       e.preventDefault();
@@ -313,9 +435,20 @@ export function App() {
   };
   // The site's logins, the same count as the toolbar badge; none while locked.
   const siteLogins = unlocked && url ? matchLogins(loginsOf(vault.entries), url).length : 0;
-  const backFrom = (notice: Notice | null) => {
+  const backFrom = (notice: Notice | null, returnTo?: string) => {
     if (notice) notices.notify(notice);
-    setView({ kind: 'main' });
+    setView(returnTo ? { kind: 'viewItem', itemId: returnTo } : { kind: 'main' });
+  };
+  const viewedEntry = view.kind === 'viewItem'
+    ? vault.entries.find((e): e is LoginCopyEntry | CardCopyEntry | SshKeyCopyEntry => e.item === view.itemId && e.kind !== 'bookmark') ?? null
+    : null;
+  const fillFromView = async (item: string): Promise<void> => {
+    if (tabId == null || !clippable(url)) return;
+    const message: BackgroundMessage = { type: 'fill', item, tabId };
+    const outcome = (await browser.runtime.sendMessage(message).catch(() => 'nothing')) as FillOutcome | null;
+    if (outcome === 'filled' || outcome === 'waiting') return window.close();
+    if (outcome === 'locked') return void (await vault.lock());
+    notices.notify(fillNotice(outcome ?? 'nothing', t));
   };
 
   const typeLabel = (f: TypeFilter) => kindLabel(f, t);
@@ -350,6 +483,40 @@ export function App() {
       return i === 6 ? [{ type: 'separator' }, row] : [row];
     }),
   ];
+  const clearLabel = (c: ClearClipboardAfter) =>
+    c === 0
+      ? t('security:twoFactor.offBadge')
+      : t(`security:timeout.${c < 60 ? `sec${c}` : `min${c / 60}`}`);
+  const clearItems = (): ContextMenuItem[] => [
+    { type: 'header', label: t('security:biometricTab.clearClipboard') },
+    ...CLEAR_CLIPBOARD_CHOICES.flatMap((c, i): ContextMenuItem[] => {
+      const row: ContextMenuItem = {
+        label: clearLabel(c),
+        checked: viewPrefs.clearClipboard === c,
+        onSelect: () => changeView({ clearClipboard: c }),
+      };
+      return i === 1 ? [{ type: 'separator' }, row] : [row];
+    }),
+  ];
+
+  const addItems = (): ContextMenuItem[] => {
+    const items: ContextMenuItem[] = [];
+    if (connection.logins) {
+      items.push(
+        { label: t('notes:newMenu.login'), icon: <GlobeSimple />, shortcut: bindingKeyText(ADD_LOGIN_KEY[0]!), onSelect: () => setView({ kind: 'addLogin' }) },
+        { label: t('shell:vaultItem.badgeCard'), icon: <CreditCard />, onSelect: () => setView({ kind: 'addCard' }) },
+        { label: t('shell:vaultItem.badgeSshKey'), icon: <Key />, onSelect: () => setView({ kind: 'addSsh' }) },
+      );
+    }
+    if (connection.logins && connection.clips) items.push({ type: 'separator' });
+    if (connection.clips) {
+      items.push(
+        { label: t('notes:newMenu.note'), icon: <NotePencil />, shortcut: keys['new-note'] || keyText('newNote'), onSelect: () => setView({ kind: 'note' }) },
+        { label: t('menu.saveOpenTabs'), icon: <Browsers />, shortcut: keys['save-tabs'], onSelect: () => setView({ kind: 'saveTabs' }) },
+      );
+    }
+    return items;
+  };
 
   const inlineTabs = bothTabs && (
     <div role="group" aria-label={t('tabs.label')} className={`${SETTINGS_TRACK} !p-0.5 !gap-0.5 border border-divider/70 shrink-0`}>
@@ -408,38 +575,35 @@ export function App() {
         <header className="flex items-center gap-1.5 px-3 py-2 border-b border-divider bg-surface-0">
           {bothTabs ? (
             <>
-              <img src="/icon/48.png" alt={t('notes:settings.groupBrand')} className="w-6 h-6 rounded shrink-0 me-2" />
+              <HoverLabel label="privacynotes.app" position="below-start" className="shrink-0 me-2">
+                <a
+                  href={HOME_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={openHomepage}
+                  aria-label={t('notes:settings.groupBrand')}
+                  className="flex items-center rounded transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pn-accent"
+                >
+                  <img src="/icon/48.png" alt="" className="w-6 h-6 rounded" />
+                </a>
+              </HoverLabel>
               {inlineTabs}
             </>
           ) : (
             <HeaderBrand />
           )}
           <span className="flex-1" />
-          {/* Two direct Add icon buttons (Login, Note) separated by a hairline
-              from Lock, Generate and Settings; tooltips carry their hotkeys. */}
-          {connection.logins && (
-            <IconButton
-              label={t('menu.addLogin')}
-              keys={bindingKeyText(ADD_LOGIN_KEY[0]!)}
-              tone="accent"
-              position="below"
-              className="bg-accent/12 border border-accent/30 hover:border-accent/55 hover:bg-accent/18"
-              onClick={() => setView({ kind: 'addLogin' })}
+          {/* Unified "+ Add" dropdown covering Login, Card, SSH key, and Note. */}
+          {(connection.logins || connection.clips) && (
+            <Button
+              action="add"
+              aria-haspopup="menu"
+              onClick={(e) => openUnder(e.currentTarget, addItems())}
+              className="shrink-0"
             >
-              <ShieldPlus aria-hidden="true" />
-            </IconButton>
-          )}
-          {connection.clips && (
-            <IconButton
-              label={t('notes:header.newNote')}
-              keys={keys['new-note'] || keyText('newNote')}
-              tone="accent"
-              position="below"
-              className="bg-accent/12 border border-accent/30 hover:border-accent/55 hover:bg-accent/18"
-              onClick={() => setView({ kind: 'note' })}
-            >
-              <NotePencil aria-hidden="true" />
-            </IconButton>
+              {t('common:actions.add')}
+              <CaretDown aria-hidden="true" className="shrink-0" />
+            </Button>
           )}
           {(connection.clips || connection.logins) && (
             <span aria-hidden="true" className="h-4 w-px bg-divider mx-0.5 shrink-0" />
@@ -451,7 +615,7 @@ export function App() {
               <LockSimple aria-hidden="true" />
             </IconButton>
           )}
-          <IconButton label={t('menu.generatePassword')} keys={keys['generate-password']} position="below" onClick={() => setView({ kind: 'generator' })}>
+          <IconButton label={t('auth:loginForm.generatePassword')} keys={keys['generate-password']} position="below" onClick={() => setView({ kind: 'generator' })}>
             <Password aria-hidden="true" />
           </IconButton>
           <IconButton label={t('notes:footer.settings')} keys={keyText('openSettings')} position="below-end" onClick={() => setView({ kind: 'settings' })}>
@@ -463,14 +627,35 @@ export function App() {
       <main className="flex-1">
         {shownTab === 'clip' ? (
           <div className="p-3">
-            <ClipView connection={connection} bookmarkKeys={keys['save-bookmark']} noteKeys={keys['save-note']} bookmark={unlocked && url ? bookmarkOfPage(vault.entries, url) : null} organize={organize} />
+            <ClipView
+              connection={connection}
+              bookmarkKeys={keys['save-bookmark']}
+              noteKeys={keys['save-note']}
+              saveTabsKeys={keys['save-tabs']}
+              bookmark={unlocked && url ? bookmarkOfPage(vault.entries, url) : null}
+              organize={organize}
+              openTabCount={openTabCount}
+              onOpenSaveTabs={() => setView({ kind: 'saveTabs' })}
+            />
           </div>
         ) : vault.unlocked === null ? null : !unlocked ? (
           <div className="p-3">
             <Unlock connection={connection} onUnlocked={handleUnlocked} focusNonce={focusNonce} />
           </div>
         ) : (
-          <VaultSections vault={vault} url={url} tabId={tabId} loginKeys={keys['copy-login']} query={query} typeFilter={typeFilter} menu={openMenu} onEdit={(login) => setView({ kind: 'editLogin', login })} />
+          <VaultSections
+            vault={vault}
+            url={url}
+            tabId={tabId}
+            loginKeys={keys['copy-login']}
+            query={query}
+            typeFilter={typeFilter}
+            menu={openMenu}
+            onView={(entry) => setView({ kind: 'viewItem', itemId: entry.item })}
+            onEdit={(login) => setView({ kind: 'editLogin', login })}
+            onEditCard={(card) => setView({ kind: 'editCard', card })}
+            onEditSsh={(ssh) => setView({ kind: 'editSsh', ssh })}
+          />
         )}
       </main>
     </>
@@ -509,6 +694,8 @@ export function App() {
               vault={connection.logins ? {
                 lockLabel: lockLabel(lockAfter),
                 openLock: (el) => openUnder(el, lockItems()),
+                clearLabel: clearLabel(viewPrefs.clearClipboard),
+                openClear: (el) => openUnder(el, clearItems()),
                 // A new PIN or passcode needs the open vault: the server checks its ticket.
                 biometric: bio.possible ? {
                   on: bio.on,
@@ -562,16 +749,69 @@ export function App() {
             <ShortcutsView />
           </>
         ) : view.kind === 'generator' ? (
-          <>
-            <SheetHeader title={t('menu.generatePassword')} onBack={() => setView({ kind: 'main' })} />
-            <GeneratorView />
-          </>
+          <StandaloneGenerator
+            siteHint={url}
+            syncedAlias={unlocked && vault.loaded ? { email: vault.organizer?.aliasEmail, domain: vault.organizer?.aliasDomain } : undefined}
+            onBack={() => setView({ kind: 'main' })}
+          />
         ) : view.kind === 'note' ? (
           <NoteView start={view.start} organize={organize} onDone={backFrom} />
+        ) : view.kind === 'saveTabs' ? (
+          <SaveTabsView
+            bookmarks={unlocked ? bookmarksOf(vault.entries) : []}
+            organize={organize}
+            onlyHighlighted={view.onlyHighlighted}
+            onDone={backFrom}
+          />
+        ) : view.kind === 'viewItem' && !editLocked && viewedEntry ? (
+          <VaultItemView
+            entry={viewedEntry}
+            pro={vault.pro}
+            canFill={viewedEntry.kind === 'login' && tabId != null && clippable(url) && matchLogins([viewedEntry], url).length > 0}
+            onFill={viewedEntry.kind === 'login' ? () => fillFromView(viewedEntry.item) : undefined}
+            onEdit={
+              isPendingItem(viewedEntry.item)
+                ? undefined
+                : () => {
+                    if (viewedEntry.kind === 'login') setView({ kind: 'editLogin', login: viewedEntry, returnTo: viewedEntry.item });
+                    else if (viewedEntry.kind === 'card') setView({ kind: 'editCard', card: viewedEntry, returnTo: viewedEntry.item });
+                    else setView({ kind: 'editSsh', ssh: viewedEntry, returnTo: viewedEntry.item });
+                  }
+            }
+            onBack={() => setView({ kind: 'main' })}
+            onLock={() => vault.lock()}
+          />
         ) : view.kind === 'addLogin' ? (
-          <AddLoginView url={url} logins={loginsOf(vault.entries)} pro={pro} organize={organize} onDone={backFrom} />
+          <AddLoginView
+            url={url}
+            logins={loginsOf(vault.entries)}
+            pro={pro}
+            organize={organize}
+            syncedAlias={unlocked && vault.loaded ? { email: vault.organizer?.aliasEmail, domain: vault.organizer?.aliasDomain } : undefined}
+            persistDraft={unlocked}
+            initialDraft={view.draft}
+            onDone={backFrom}
+          />
         ) : view.kind === 'editLogin' && !editLocked ? (
-          <AddLoginView url={url} logins={loginsOf(vault.entries)} pro={vault.pro} onDone={backFrom} edit={view.login} />
+          <AddLoginView
+            url={url}
+            logins={loginsOf(vault.entries)}
+            pro={vault.pro}
+            syncedAlias={unlocked && vault.loaded ? { email: vault.organizer?.aliasEmail, domain: vault.organizer?.aliasDomain } : undefined}
+            persistDraft={unlocked}
+            initialDraft={view.draft}
+            returnTo={view.returnTo}
+            onDone={(n) => backFrom(n, view.returnTo)}
+            edit={view.login}
+          />
+        ) : view.kind === 'addCard' ? (
+          <AddCardView organize={organize} persistDraft={unlocked} initialDraft={view.draft} onDone={backFrom} />
+        ) : view.kind === 'editCard' && !editLocked ? (
+          <AddCardView persistDraft={unlocked} initialDraft={view.draft} returnTo={view.returnTo} onDone={(n) => backFrom(n, view.returnTo)} edit={view.card} />
+        ) : view.kind === 'addSsh' ? (
+          <AddSshKeyView organize={organize} persistDraft={unlocked} initialDraft={view.draft} onDone={backFrom} />
+        ) : view.kind === 'editSsh' && !editLocked ? (
+          <AddSshKeyView persistDraft={unlocked} initialDraft={view.draft} returnTo={view.returnTo} onDone={(n) => backFrom(n, view.returnTo)} edit={view.ssh} />
         ) : (
           main
         )}
@@ -583,5 +823,25 @@ export function App() {
       </div>
       </ViewPrefsProvider>
     </NotifyProvider>
+  );
+}
+
+function StandaloneGenerator({ siteHint, syncedAlias, onBack }: {
+  siteHint: string;
+  syncedAlias?: { email?: string; domain?: string };
+  onBack: () => void;
+}) {
+  const { t } = useTranslation('extension');
+  const [tab, setTab] = useState<'password' | 'passphrase' | 'username'>('password');
+  const TabIcon = GENERATOR_TAB_ICONS[tab];
+  return (
+    <>
+      <SheetHeader
+        icon={<TabIcon />}
+        title={t(GENERATOR_TAB_TITLES[tab])}
+        onBack={onBack}
+      />
+      <GeneratorView siteHint={siteHint} syncedAlias={syncedAlias} onTabChange={setTab} />
+    </>
   );
 }

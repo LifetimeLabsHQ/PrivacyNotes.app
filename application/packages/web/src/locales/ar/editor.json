@@ -322,6 +322,9 @@
     "collapse": "طي القسم",
     "expand": "توسيع القسم"
   },
+  "completedTasks": {
+    "title": "مكتملة"
+  },
   "math": {
     "sourceLabel": "شيفرة LaTeX"
   },
@@ -413,6 +416,8 @@
     "cardCount_many": "{{count}} بطاقة",
     "cardCount_other": "{{count}} بطاقة",
     "addColumn": "إضافة عمود",
+    "syncDone": "نقل المؤشَّر عليها إلى «مكتمل»",
+    "doneColumn": "عمود «مكتمل»",
     "removeBoard": "إزالة اللوحة",
     "moveTo": "نقل إلى"
   },

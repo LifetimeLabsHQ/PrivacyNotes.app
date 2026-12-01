@@ -59,9 +59,14 @@
     "copied": "복사됨!",
     "copyField": "{{label}} 복사",
     "reveal": "표시",
+    "largeType": "큰 글자로 보기",
+    "largeTypeLower": "소문자",
+    "largeTypeUpper": "대문자",
+    "largeTypeDigit": "숫자",
+    "largeTypeSymbol": "기호",
     "fieldUrl": "URL",
     "fieldUser": "아이디",
-    "fieldPass": "비밀번호",
+    "dropFilesHint": "클릭해서 선택하거나 파일을 여기에 놓으세요",
     "fieldName": "이름",
     "fieldNumber": "번호",
     "fieldExpires": "만료",
@@ -79,7 +84,16 @@
     "expiryNeedsBoth": "유효기간은 월과 연도를 모두 입력하거나 둘 다 비워 두세요.",
     "customField": "사용자 지정 필드",
     "fieldNeedsName": "사용자 지정 필드마다 이름을 붙여 주세요.",
-    "saveFailed": "저장하지 못했어요. 변경한 내용은 그대로 있어요."
+    "saveFailed": "저장하지 못했어요. 변경한 내용은 그대로 있어요.",
+    "expired": "만료됨",
+    "expiresToday": "오늘 만료",
+    "expiresIn_other": "{{count}}일 후 만료",
+    "expiredHint": "이 항목은 만료됐어요.",
+    "expiryOptional": "만료일 (선택)",
+    "expiryReminder": "만료 미리 알림",
+    "expiryReminderDefault": "기본값 ({{alert}})",
+    "expiryReminderNone": "미리 알림 없음",
+    "clearExpiry": "만료일 지우기"
   },
   "fileTypes": {
     "audio": "오디오",
@@ -158,6 +172,9 @@
     "bookmarks": "북마크",
     "contacts": "연락처",
     "calendar": "캘린더"
+  },
+  "helpMenu": {
+    "learn": "알아보기"
   },
   "browseToggle": {
     "label": "탐색 기준",
@@ -238,8 +255,7 @@
     "endsAt": "종료 시간",
     "noEnd": "없음",
     "removeFromCalendar": "캘린더에서 제거",
-    "makeEvent": "반복하려면 <b>일정</b>으로 전환하세요",
-    "repeatRemoved": "반복이 제거돼요"
+    "repeatRemoved": "저널로 변환하면 반복이 제거돼요"
   },
   "selectionToolbar": {
     "exitSelection": "선택 종료",
@@ -291,7 +307,7 @@
     "groupsByLetter": "첫 글자별로 그룹화",
     "groupsNoneForSize": "크기순 정렬에서는 사용할 수 없어요",
     "compactRows": "간결한 행",
-    "compactRowsHint": "아이콘 없음, 간격 줄임",
+    "compactRowsHint": "아이콘 없음, 짧은 날짜, 간격 줄임",
     "moodCalendar": "캘린더에 기분 표시"
   },
   "backfillPopover": {
@@ -473,7 +489,7 @@
     "quickAddPlaceholder": "링크를 붙여넣거나 입력하세요…",
     "urlLabel": "북마크(URL)",
     "urlInvalid": "example.com 또는 https://example.com/page 같은 웹 주소를 입력하세요.",
-    "urlDuplicate": "다른 북마크가 이미 이 URL을 쓰고 있어서 변경 사항이 저장되지 않았어요.",
+    "urlDuplicate": "다른 북마크가 이미 이 URL을 쓰고 있어요.",
     "copiedUrl": "링크를 복사했어요",
     "emptyNone": "아직 북마크가 없어요.",
     "emptyTitle": "간직할 만한 사이트를 저장하세요",
@@ -609,7 +625,12 @@
   "tabStrip": {
     "label": "열린 탭",
     "close": "{{title}} 닫기",
-    "moreTabs": "탭 더 보기"
+    "moreTabs": "탭 더 보기",
+    "buttonLabel_other": "열린 탭 {{count}}개",
+    "newTab": "새 탭",
+    "findNote": "노트 찾기",
+    "openInTabPrompt": "새 탭에서 노트 열기...",
+    "empty": "열린 탭 없음"
   },
   "shareInbox": {
     "saved": "PrivacyNotes에 저장했어요",
@@ -646,6 +667,7 @@
   "spaces": {
     "label": "공간",
     "all": "전체",
+    "allSpaces": "모든 공간",
     "personal": "개인",
     "work": "업무",
     "moveToWork": "<b>업무</b>로 이동",
@@ -671,6 +693,7 @@
     "moveToNextWeek": "다음 주로 이동",
     "deleteEvent": "일정 삭제",
     "openContact": "연락처 열기",
+    "openVaultItem": "보관함 항목 열기",
     "newOnDay": "이 날에 새 일정",
     "showDay": "이 날 보기",
     "countFrom": "여기부터 날짜 세기",
@@ -707,9 +730,11 @@
       "note": "노트",
       "task": "할 일 목록",
       "journal": "저널 항목",
-      "contact": "생일과 날짜"
+      "contact": "생일과 날짜",
+      "vault": "보관함 만료"
     },
     "birthdays": "생일",
+    "vaultExpiry": "{{name}} 만료",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_other": "{{name}}의 {{count}}번째 생일",
     "dragEnd": "드래그해서 종료일 변경",
@@ -745,11 +770,16 @@
     "allOccurrences": "모든 항목",
     "label": "반복",
     "never": "반복 안 함",
+    "dailySingle": "매일",
     "daily_other": "{{count}}일마다",
     "weekdays": "평일마다 (월요일~금요일)",
+    "weeklySingle": "매주 {{days}}",
     "weekly_other": "{{count}}주마다 {{days}}",
+    "monthlyDaySingle": "매월 {{day}}일",
     "monthlyDay_other": "{{count}}개월마다 {{day}}일",
+    "monthlyNthSingle": "매월 {{nth}} {{weekday}}",
     "monthlyNth_other": "{{count}}개월마다 {{nth}} {{weekday}}",
+    "yearlySingle": "매년 {{date}}",
     "yearly_other": "{{count}}년마다 {{date}}",
     "withUntil": "{{rule}}, {{date}}까지",
     "withCount_other": "{{rule}}, {{count}}회",
@@ -790,6 +820,7 @@
     "onDayAt": "당일 {{time}}",
     "daysBeforeAt_other": "{{count}}일 전 {{time}}",
     "custom": "사용자 지정",
+    "specificDate": "특정 날짜",
     "max": "알림은 최대 5개까지예요.",
     "units": {
       "minutes": "분",
@@ -801,25 +832,51 @@
     "remove": "{{alert}} 제거",
     "reminder": "미리 알림",
     "medication": "복약 미리 알림",
+    "vaultExpiry": "보관함 항목이 곧 만료돼요",
+    "expiresOn": "{{date}} 만료",
     "snooze": "10분 후 다시 알림",
     "offOnPhone": "이 휴대폰에서 미리 알림이 꺼져 있어요",
     "turnOn": "켜기"
   },
   "taskReminder": {
-    "set": "미리 알림 설정",
-    "edit": "미리 알림 편집",
+    "set": "날짜 설정",
+    "edit": "날짜 편집",
     "laterToday": "오늘 나중에",
-    "pickDateTime": "날짜 및 시간 선택",
+    "startDate": "시작일",
+    "dueDate": "마감일",
+    "onDueDate": "마감일 당일",
+    "pickDateTime": "날짜 선택",
     "dateTime": "날짜 및 시간",
-    "remove": "미리 알림 제거",
+    "remove": "날짜 제거",
+    "filterLabel": "날짜로 필터링",
+    "filterUpcoming": "예정",
+    "noTasksToday": "오늘 기한인 할 일이 없어요",
+    "noTasksUpcoming": "예정된 할 일이 없어요",
     "onSchedule": "예정대로",
     "afterCompletion": "완료 후",
     "afterDone": "완료 후 {{count}}{{unit}} 뒤",
     "afterDoneHint": "이 할 일을 체크한 날부터 계산해요.",
     "weekdaysShort": "평일",
+    "everyWeek": "매주",
     "everyWeeks_other": "{{count}}주마다",
+    "everyMonth": "매월",
     "everyMonths_other": "{{count}}개월마다",
+    "everyYear": "매년",
     "everyYears_other": "{{count}}년마다"
+  },
+  "taskPriority": {
+    "set": "우선순위 설정",
+    "edit": "우선순위 변경",
+    "clear": "우선순위 지우기",
+    "filterLabel": "우선순위로 필터링",
+    "level": {
+      "1": "높음",
+      "2": "보통",
+      "3": "낮음"
+    }
+  },
+  "taskDone": {
+    "label": "{{when}} 완료"
   },
   "quickAdd": {
     "group": "만들기",
@@ -864,6 +921,13 @@
       "writeNote": "노트 쓰기"
     },
     "keepAsText": "텍스트로 두기",
+    "plainHint": "기호 없이 입력: {{words}}",
+    "plainHintApply": "클릭해서 평소 말투 사용",
+    "appsHint": {
+      "label": "다른 앱에서 오셨나요?",
+      "detail": "Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian, todo.txt 문법도 알아들어요",
+      "sample": "안나와 커피 만나기 #친구 @13:00 t60m p1"
+    },
     "placeholder": "제목, 날짜, 시간, 반복...",
     "example": "예: {{example}}",
     "examples": {
@@ -902,6 +966,11 @@
         "examples": "1시간 전 · 알림 10분",
         "insert": "1시간 전"
       },
+      "priority": {
+        "label": "우선순위",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "폴더와 태그",
         "examples": "/여행 · #학교",
@@ -919,7 +988,7 @@
       },
       "append": {
         "label": "기존 목록이나 노트에 추가",
-        "examples": "우유, 달걀 >> 장보기 · 은행에 전화 >> 볼일",
+        "examples": "우유, 달걀 >> 장보기 · 내일 오전 9시 치과 전화 p1 >> 볼일",
         "insert": "우유, 달걀 >>"
       }
     },
@@ -1068,7 +1137,33 @@
     "turnOff": "끄기",
     "turnOffTitle": "CLI를 끌까요?",
     "turnOffHint": "연결된 모든 컴퓨터의 연결이 끊어져요. Agent 폴더는 노트와 함께 일반 폴더로 남아요.",
-    "demoSignUp": "privacynotes를 연결하려면 가입하세요"
+    "demoSignUp": "privacynotes를 연결하려면 가입하세요",
+    "localTitle": "이 컴퓨터에서 노트 읽기 및 관리",
+    "localSub": "PrivacyNotes가 열려 있고 잠금 해제된 동안 privacynotes와 AI 앱이 내 노트로 작업할 수 있게 해요.",
+    "localStatusError": "시작하지 못했어요",
+    "localErrorTitle": "이 컴퓨터에서 로컬 접근을 시작하지 못했어요",
+    "localStoppedHint": "시간 초과가 반복되어 로컬 접근이 중지됐어요. 다시 시작하려면 껐다가 다시 켜세요.",
+    "localSeeHeading": "에이전트가 볼 수 있는 항목",
+    "localAgentLocked": "항상 포함",
+    "localUnfiled": "폴더 밖 노트",
+    "localAddFolder": "폴더 추가...",
+    "localRemoveFolder": "로컬 접근에서 {{name}} 제거",
+    "localSeeHelp": "보관함 항목, PIN으로 잠긴 노트, 보호된 섹션은 절대 공유되지 않아요. 공유된 폴더는 상위 폴더 이름과 함께 표시돼요.",
+    "localDoHeading": "에이전트가 할 수 있는 작업",
+    "localActRead": "읽기",
+    "localActReadHelp": "위 폴더의 노트를 나열, 검색, 읽기 해요. 로컬 접근이 켜져 있는 동안 항상 켜져 있어요.",
+    "localActAdd": "노트 추가",
+    "localActOrganize": "이동 및 태그 지정",
+    "localActEdit": "노트 편집",
+    "localActEditHelp": "에이전트는 지금 열려 있는 노트를 편집할 수 없어요. 에이전트가 편집하기 전 텍스트는 노트 히스토리에 남아요.",
+    "localActTrash": "휴지통으로 이동",
+    "localActTrashHelp": "휴지통은 휴지통 설정에 지정된 시간이 지나면 자동으로 비워져요.",
+    "localNoticeAi": "노트를 읽는 AI 앱은 해당 텍스트를 운영 회사로 보낼 수 있어요.",
+    "localNoticeUser": "이 기능이 켜져 있는 동안 이 컴퓨터의 내 계정으로 실행되는 모든 프로그램이 사용할 수 있어요.",
+    "localNoticeTray": "트레이에 있는 동안 PrivacyNotes는 잠금 해제 상태로 유지되므로 앱을 잠그거나 종료할 때까지 계속 사용할 수 있어요.",
+    "localTrayHint": "PrivacyNotes가 열려 있고 잠금 해제된 동안 작동해요. 창을 닫은 뒤에도 계속 사용하려면 '시스템 트레이에서 계속 실행'을 켜세요.",
+    "localOpenSystem": "시스템 설정 열기",
+    "localActivityEmpty": "아직 로컬 활동이 없어요."
   },
   "extensionConnect": {
     "clips": "웹 클리퍼",

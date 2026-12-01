@@ -121,11 +121,12 @@ export function computeScrollPage(
  * do not print URLs or dates, and places the page counter in the chosen bottom
  * margin box.
  */
-export function pageNumbersPrintCss(setting: PageNumbersSetting): string {
+export function pageNumbersPrintCss(setting: PageNumbersSetting, pageBg = '#ffffff'): string {
+  const bgLine = pageBg !== '#ffffff' ? `\n    background: ${pageBg};` : '';
   if (setting.placement === 'off' || !setting.print) {
     return `  @page {
     size: A4;
-    margin: 0;
+    margin: 0;${bgLine}
   }
   @media print {
     .page {
@@ -154,7 +155,7 @@ export function pageNumbersPrintCss(setting: PageNumbersSetting): string {
 
   return `  @page {
     size: A4;
-    margin: 18mm 20mm 20mm 20mm;
+    margin: 18mm 20mm 20mm 20mm;${bgLine}
 ${emptyBoxes}
     ${box} {
       content: ${counter};

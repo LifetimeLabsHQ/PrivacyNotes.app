@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<autofill-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:supportsInlineSuggestions="true">
+    <compatibility-package android:name="com.android.chrome" android:maxLongVersionCode="711900039" />
+    <compatibility-package android:name="com.chrome.beta" android:maxLongVersionCode="711900039" />
+    <compatibility-package android:name="com.chrome.dev" android:maxLongVersionCode="711900039" />
+    <compatibility-package android:name="com.chrome.canary" android:maxLongVersionCode="711900039" />
+    <compatibility-package android:name="org.mozilla.firefox" android:maxLongVersionCode="2015836711" />
+    <compatibility-package android:name="org.mozilla.firefox_beta" android:maxLongVersionCode="2015849447" />
+    <compatibility-package android:name="org.mozilla.fenix" android:maxLongVersionCode="10000000000" />
+    <compatibility-package android:name="com.brave.browser" android:maxLongVersionCode="427912623" />
+    <compatibility-package android:name="com.brave.browser_beta" android:maxLongVersionCode="10000000000" />
+    <compatibility-package android:name="com.brave.browser_nightly" android:maxLongVersionCode="10000000000" />
+    <compatibility-package android:name="com.microsoft.emmx" android:maxLongVersionCode="10000000000" />
+    <compatibility-package android:name="com.vivaldi.browser" android:maxLongVersionCode="10000000000" />
+    <compatibility-package android:name="com.opera.browser" android:maxLongVersionCode="10000000000" />
+    <compatibility-package android:name="com.duckduckgo.mobile.android" android:maxLongVersionCode="10000000000" />
+    <compatibility-package android:name="com.sec.android.app.sbrowser" android:maxLongVersionCode="10000000000" />
+    <compatibility-package android:name="app.vanadium.browser" android:maxLongVersionCode="10000000000" />
+</autofill-service>

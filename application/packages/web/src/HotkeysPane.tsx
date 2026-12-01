@@ -1,13 +1,16 @@
 /**
  * Settings > Hotkeys: the app's keys on the Typing tab, the drawing canvas's
  * keys on the Drawing tab, the same split as Settings > Toolbar. Touch-only
- * devices never show the pane. The rows stay in English.
+ * devices never show the pane. In-app rows translate; only the printable
+ * cheat sheet stays in English.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, Printer, Scribble, TextT } from './icons';
+import { NinjaIcon } from './NinjaIcon';
+import { NinjaActionsTab } from './NinjaGuideTab';
 import { marketingHomeHref, siteHref } from './siteLinks';
-import { DESKTOP_MORE_NOTE, DRAWING_HOTKEY_GROUPS, HOTKEY_GROUPS } from './hotkeysData';
+import { DRAWING_HOTKEY_GROUPS, HOTKEY_GROUPS } from './hotkeysData';
 import { HotkeyGroups } from './HotkeyGroups';
 import { DESKTOP_APP } from './shortcutMatch';
 import { setSingleKeys, useSingleKeys } from './singleKeys';
@@ -17,7 +20,7 @@ import { usePaneTab } from './settingsPaneTab';
 import { Button } from './ui';
 import { openExternal } from './openExternal';
 
-type Tab = 'typing' | 'drawing';
+type Tab = 'typing' | 'drawing' | 'ninja';
 
 /** "Printable cheat sheet" chip: the static A4 sheet, rendered from the
  *  same hotkeysData.ts this pane reads, so the two can never drift. Shown
@@ -57,7 +60,6 @@ function TypingTab() {
         {t('common:hotkeys.typingNote')}
       </p>
 
-      {/* English, like the rows above (the list keeps one layout). */}
       {!DESKTOP_APP && (
         <p className="text-help text-pn-soft">
           <a
@@ -66,7 +68,7 @@ function TypingTab() {
             rel="noopener noreferrer"
             className="text-accent hover:underline"
           >
-            {DESKTOP_MORE_NOTE}
+            {t('common:hotkeys.desktopMore')}
           </a>
         </p>
       )}
@@ -86,12 +88,24 @@ function DrawingTab() {
   );
 }
 
-export function HotkeysPane({ initialTab }: { initialTab?: string }) {
+export function HotkeysPane({
+  initialTab,
+  onOpenTasksNinja,
+  onOpenCalendarNinja,
+}: {
+  initialTab?: string;
+  onOpenTasksNinja?: () => void;
+  onOpenCalendarNinja?: () => void;
+}) {
   const { t } = useTranslation('notes');
-  const [tab, setTab] = usePaneTab<Tab>('hotkeys', initialTab === 'drawing' ? 'drawing' : 'typing');
+  const [tab, setTab] = usePaneTab<Tab>(
+    'hotkeys',
+    initialTab === 'drawing' ? 'drawing' : initialTab === 'ninja' ? 'ninja' : 'typing',
+  );
   const tabs: { id: Tab; setting: string; label: string; icon: ReactNode }[] = [
     { id: 'typing', setting: 'hotkeys.typing', label: t('settings:appearance.toolbarTabTyping'), icon: <TextT aria-hidden="true" /> },
     { id: 'drawing', setting: 'hotkeys.drawing', label: t('newMenu.drawing'), icon: <Scribble aria-hidden="true" /> },
+    { id: 'ninja', setting: 'hotkeys.ninja', label: t('settings:ninjaGuide.overviewTab'), icon: <NinjaIcon /> },
   ];
   return (
     <div className="flex-1 min-h-0 flex flex-col text-pn">
@@ -104,8 +118,8 @@ export function HotkeysPane({ initialTab }: { initialTab?: string }) {
           </button>
         ))}
       </SettingsTabStrip>
-      <div className="flex-1 overflow-y-auto p-6 text-body">
-        {tab === 'typing' ? <TypingTab /> : <DrawingTab />}
+      <div className={`flex-1 overflow-y-auto text-body${tab === 'ninja' ? ' px-6' : ' p-6'}`}>
+        {tab === 'typing' ? <TypingTab /> : tab === 'drawing' ? <DrawingTab /> : <NinjaActionsTab onOpenQuickAdd={onOpenTasksNinja} onOpenQuickEvents={onOpenCalendarNinja} />}
       </div>
     </div>
   );

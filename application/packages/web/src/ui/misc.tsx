@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Copy } from '../icons';
 import { useCopyToClipboard } from '../clipboard';
@@ -12,7 +12,21 @@ import type { Tone } from './feedback';
  * use: a small panel anchored to the control that opened it (view options, a picker, a short form): it stays in the window, flips above when there is no room below, closes on Escape and a click outside. `title` adds a header with the close X.
  * never: a floating panel of your own (its own corners, shadow or layer); a popover without Escape and outside click.
  */
-export function Popover({ open, anchorRef, onClose, title, label, align = 'start', className = 'w-72', children }: {
+export function Popover({
+  open,
+  anchorRef,
+  onClose,
+  title,
+  label,
+  align = 'start',
+  placement = 'vertical',
+  gap,
+  contentKey,
+  ignoreRefs,
+  panelRef,
+  className = 'w-72',
+  children,
+}: {
   open: boolean;
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
@@ -20,30 +34,54 @@ export function Popover({ open, anchorRef, onClose, title, label, align = 'start
   /** Accessible dialog label when `title` is omitted. */
   label?: string;
   align?: 'start' | 'end';
+  /** 'vertical' (default) opens below/above; 'side' opens beside the trigger (e.g. a collapsed rail flyout). */
+  placement?: 'vertical' | 'side';
+  /** Gap between the trigger and the popover, in px. */
+  gap?: number;
+  /** Changing this key recomputes placement synchronously before paint. */
+  contentKey?: string | number;
+  /** Additional refs treated as inside for outside-click dismissal (e.g. sibling rail triggers). */
+  ignoreRefs?: readonly RefObject<HTMLElement | null>[];
+  /** Optional ref to the rendered popover panel element. */
+  panelRef?: RefObject<HTMLDivElement | null>;
   /** The panel's width. */
   className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const pos = usePopoverPosition(open, anchorRef, ref, { align, shrink: true });
-  useEscapeToClose(onClose, open);
+  const pos = usePopoverPosition(open, anchorRef, ref, { align, placement, gap, contentKey, shrink: true });
+  const isTop = useEscapeToClose(onClose, open);
+  const ignoreRef = useRef(ignoreRefs);
+  ignoreRef.current = ignoreRefs;
   useEffect(() => {
     if (!open) return;
     const down = (e: PointerEvent) => {
+      // A nested popover, context menu, or modal on top owns the press.
+      if (!isTop()) return;
       const target = e.target as Node;
-      if (ref.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      if (
+        ref.current?.contains(target) ||
+        anchorRef.current?.contains(target) ||
+        ignoreRef.current?.some((r) => r.current?.contains(target))
+      ) {
+        return;
+      }
       onClose();
     };
     document.addEventListener('pointerdown', down, true);
     return () => document.removeEventListener('pointerdown', down, true);
-  }, [open, onClose, anchorRef]);
+  }, [open, onClose, anchorRef, isTop]);
   if (!open) return null;
+  const layer = /\bz-/.test(className) ? '' : 'z-50 ';
   return createPortal(
     <div
-      ref={ref}
+      ref={(el) => {
+        ref.current = el;
+        if (panelRef) panelRef.current = el;
+      }}
       role="dialog"
       aria-label={label ?? (typeof title === 'string' ? title : undefined)}
-      className={`fixed z-50 overflow-y-auto rounded-lg border border-divider bg-surface-2 p-2 text-pn shadow-lg ${className}`}
+      className={`fixed ${layer}overflow-y-auto rounded-lg border border-divider bg-surface-2 p-2 text-pn shadow-lg ${className}`}
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight: pos?.maxHeight }}
     >
       {title && (
@@ -85,10 +123,21 @@ export function Divider({ vertical = false }: { vertical?: boolean }) {
  * use: copy a value with one click (a code, a link, an address): the copy glyph, a green check for two seconds after it worked, the label as the tooltip.
  * never: a copy button of your own with another check color or timing.
  */
-export function CopyButton({ value, label, className }: { value: string; label: string; /** For a dark surface (TerminalBlock). */ className?: string }) {
+export function CopyButton({
+  value,
+  label,
+  position,
+  className,
+}: {
+  value: string;
+  label: string;
+  position?: ComponentProps<typeof IconButton>['position'];
+  /** For a dark surface (TerminalBlock). */
+  className?: string;
+}) {
   const { copy, copied } = useCopyToClipboard();
   return (
-    <IconButton label={label} onClick={() => copy(value, 'value')} className={className}>
+    <IconButton label={label} position={position} onClick={() => copy(value, 'value')} className={className}>
       {copied ? <Check className="text-success" aria-hidden="true" /> : <Copy aria-hidden="true" />}
     </IconButton>
   );

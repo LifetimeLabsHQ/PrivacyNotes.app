@@ -59,9 +59,14 @@
     "copied": "Skopiowano!",
     "copyField": "Kopiuj: {{label}}",
     "reveal": "Pokaż",
+    "largeType": "Pokaż dużym tekstem",
+    "largeTypeLower": "Mała litera",
+    "largeTypeUpper": "Wielka litera",
+    "largeTypeDigit": "Cyfra",
+    "largeTypeSymbol": "Symbol",
     "fieldUrl": "URL",
     "fieldUser": "Użytkownik",
-    "fieldPass": "Hasło",
+    "dropFilesHint": "Kliknij, aby wybrać, lub upuść tutaj pliki",
     "fieldName": "Posiadacz",
     "fieldNumber": "Numer",
     "fieldExpires": "Ważna do",
@@ -79,7 +84,18 @@
     "expiryNeedsBoth": "Data ważności wymaga miesiąca i roku, albo zostaw oba puste.",
     "customField": "Pole własne",
     "fieldNeedsName": "Nadaj nazwę każdemu polu własnemu.",
-    "saveFailed": "Nie udało się zapisać. Twoje zmiany nadal tu są."
+    "saveFailed": "Nie udało się zapisać. Twoje zmiany nadal tu są.",
+    "expired": "Wygasł",
+    "expiresToday": "Wygasa dzisiaj",
+    "expiresIn_many": "Wygasa za {{count}} dni",
+    "expiresIn_one": "Wygasa za {{count}} dzień",
+    "expiredHint": "Ten element wygasł.",
+    "expiryOptional": "Opcjonalna data wygaśnięcia",
+    "expiryReminder": "Przypomnienie o wygaśnięciu",
+    "expiryReminderDefault": "Domyślne ({{alert}})",
+    "expiryReminderNone": "Bez przypomnienia",
+    "clearExpiry": "Wyczyść datę wygaśnięcia",
+    "expiresIn_few": "Wygasa za {{count}} dni"
   },
   "fileTypes": {
     "audio": "Audio",
@@ -161,6 +177,9 @@
     "bookmarks": "Zakładki",
     "contacts": "Kontakty",
     "calendar": "Kalendarz"
+  },
+  "helpMenu": {
+    "learn": "Dowiedz się"
   },
   "browseToggle": {
     "label": "Przeglądaj według",
@@ -244,8 +263,7 @@
     "endsAt": "Kończy się o",
     "noEnd": "Brak",
     "removeFromCalendar": "Usuń z kalendarza",
-    "makeEvent": "Zamień na <b>Wydarzenie</b>, aby je powtarzać",
-    "repeatRemoved": "Powtarzanie zostanie usunięte",
+    "repeatRemoved": "Zamiana na Dziennik usuwa powtarzanie",
     "tagCount_few": "{{count}} tagi",
     "tagCount_many": "{{count}} tagów"
   },
@@ -299,7 +317,7 @@
     "groupsByLetter": "Grupowanie według pierwszej litery",
     "groupsNoneForSize": "Niedostępne przy sortowaniu według rozmiaru",
     "compactRows": "Kompaktowe wiersze",
-    "compactRowsHint": "Bez ikony, mniejsze odstępy",
+    "compactRowsHint": "Bez ikony, krótka data, mniejsze odstępy",
     "moodCalendar": "Pokazuj nastroje w kalendarzu"
   },
   "backfillPopover": {
@@ -495,7 +513,7 @@
     "quickAddPlaceholder": "Wklej lub wpisz link…",
     "urlLabel": "Zakładka (URL)",
     "urlInvalid": "Wpisz adres strony, np. example.com lub https://example.com/page.",
-    "urlDuplicate": "Inna zakładka ma już ten URL, więc zmiana nie została zapisana.",
+    "urlDuplicate": "Inna zakładka ma już ten URL.",
     "copiedUrl": "Link skopiowany",
     "emptyNone": "Nie masz jeszcze zakładek.",
     "emptyTitle": "Zapisuj strony warte zachowania",
@@ -640,7 +658,14 @@
   "tabStrip": {
     "label": "Otwarte karty",
     "close": "Zamknij {{title}}",
-    "moreTabs": "Więcej kart"
+    "moreTabs": "Więcej kart",
+    "buttonLabel_many": "{{count}} otwartych kart",
+    "buttonLabel_one": "{{count}} otwarta karta",
+    "newTab": "Nowa karta",
+    "findNote": "Znajdź notatkę",
+    "openInTabPrompt": "Otwórz notatkę w nowej karcie...",
+    "empty": "Brak otwartych kart",
+    "buttonLabel_few": "{{count}} otwarte karty"
   },
   "shareInbox": {
     "saved": "Zapisano w PrivacyNotes",
@@ -677,6 +702,7 @@
   "spaces": {
     "label": "Przestrzeń",
     "all": "Wszystkie",
+    "allSpaces": "Wszystkie przestrzenie",
     "personal": "Osobiste",
     "work": "Praca",
     "moveToWork": "Przenieś do przestrzeni <b>Praca</b>",
@@ -702,6 +728,7 @@
     "moveToNextWeek": "Przenieś na następny tydzień",
     "deleteEvent": "Usuń wydarzenie",
     "openContact": "Otwórz kontakt",
+    "openVaultItem": "Otwórz element Sejfu",
     "newOnDay": "Nowe wydarzenie tego dnia",
     "showDay": "Pokaż ten dzień",
     "countFrom": "Policz dni od tego dnia",
@@ -742,9 +769,11 @@
       "note": "Notatki",
       "task": "Listy zadań",
       "journal": "Wpisy w dzienniku",
-      "contact": "Urodziny i daty"
+      "contact": "Urodziny i daty",
+      "vault": "Wygaśnięcia w Sejfie"
     },
     "birthdays": "Urodziny",
+    "vaultExpiry": "{{name}} wygasa",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} kończy {{count}} rok",
     "birthdayAge_few": "{{name}} kończy {{count}} lata",
@@ -786,12 +815,17 @@
     "allOccurrences": "Wszystkie wystąpienia",
     "label": "Powtarzaj",
     "never": "Nie powtarza się",
-    "daily_one": "Codziennie",
+    "dailySingle": "Codziennie",
+    "daily_one": "Co {{count}} dzień",
     "weekdays": "W dni robocze (od poniedziałku do piątku)",
-    "weekly_one": "Co tydzień: {{days}}",
-    "monthlyDay_one": "Co miesiąc, dnia {{day}}",
-    "monthlyNth_one": "Co miesiąc: {{weekday}} w {{nth}} tygodniu",
-    "yearly_one": "Co roku, {{date}}",
+    "weeklySingle": "Co tydzień: {{days}}",
+    "weekly_one": "Co {{count}} tydzień: {{days}}",
+    "monthlyDaySingle": "Co miesiąc, dnia {{day}}",
+    "monthlyDay_one": "Co {{count}} miesiąc, dnia {{day}}",
+    "monthlyNthSingle": "Co miesiąc: {{weekday}} w {{nth}} tygodniu",
+    "monthlyNth_one": "Co {{count}} miesiąc: {{weekday}} w {{nth}} tygodniu",
+    "yearlySingle": "Co roku, {{date}}",
+    "yearly_one": "Co {{count}} rok, {{date}}",
     "withUntil": "{{rule}}, do {{date}}",
     "withCount_one": "{{rule}}, {{count}} raz",
     "nth": {
@@ -853,6 +887,7 @@
     "onDayAt": "Tego dnia o {{time}}",
     "daysBeforeAt_one": "{{count}} dzień wcześniej o {{time}}",
     "custom": "Niestandardowy",
+    "specificDate": "Konkretna data",
     "max": "Maksymalnie pięć alertów.",
     "units": {
       "minutes": "minuty",
@@ -864,6 +899,8 @@
     "remove": "Usuń: {{alert}}",
     "reminder": "Przypomnienie",
     "medication": "Przypomnienie o leku",
+    "vaultExpiry": "Element Sejfu wkrótce wygasa",
+    "expiresOn": "Wygasa {{date}}",
     "snooze": "Drzemka 10 min",
     "offOnPhone": "Przypomnienia są wyłączone na tym telefonie",
     "turnOn": "Włącz",
@@ -879,26 +916,50 @@
     "minutesBefore_many": "{{count}} minut wcześniej"
   },
   "taskReminder": {
-    "set": "Ustaw przypomnienie",
-    "edit": "Edytuj przypomnienie",
+    "set": "Ustaw datę",
+    "edit": "Edytuj datę",
     "laterToday": "Później dzisiaj",
-    "pickDateTime": "Wybierz datę i godzinę",
+    "startDate": "Data rozpoczęcia",
+    "dueDate": "Termin wykonania",
+    "onDueDate": "W dniu terminu",
+    "pickDateTime": "Wybierz datę",
     "dateTime": "Data i godzina",
-    "remove": "Usuń przypomnienie",
+    "remove": "Usuń datę",
+    "filterLabel": "Filtruj według daty",
+    "filterUpcoming": "Nadchodzące",
+    "noTasksToday": "Brak zadań na dzisiaj",
+    "noTasksUpcoming": "Brak nadchodzących zadań",
     "onSchedule": "Według harmonogramu",
     "afterCompletion": "Po ukończeniu",
     "afterDone": "{{count}} {{unit}} po ukończeniu",
     "afterDoneHint": "Liczy od dnia, w którym odhaczysz to zadanie.",
     "weekdaysShort": "Dni robocze",
+    "everyWeek": "Co tydzień",
     "everyWeeks_many": "Co {{count}} tygodni",
-    "everyWeeks_one": "Co tydzień",
+    "everyWeeks_one": "Co {{count}} tydzień",
+    "everyMonth": "Co miesiąc",
     "everyMonths_many": "Co {{count}} miesięcy",
-    "everyMonths_one": "Co miesiąc",
+    "everyMonths_one": "Co {{count}} miesiąc",
+    "everyYear": "Co roku",
     "everyYears_many": "Co {{count}} lat",
-    "everyYears_one": "Co roku",
+    "everyYears_one": "Co {{count}} rok",
     "everyYears_few": "Co {{count}} lata",
     "everyMonths_few": "Co {{count}} miesiące",
     "everyWeeks_few": "Co {{count}} tygodnie"
+  },
+  "taskPriority": {
+    "set": "Ustaw priorytet",
+    "edit": "Zmień priorytet",
+    "clear": "Wyczyść priorytet",
+    "filterLabel": "Filtruj według priorytetu",
+    "level": {
+      "1": "Wysoki",
+      "2": "Średni",
+      "3": "Niski"
+    }
+  },
+  "taskDone": {
+    "label": "Ukończono {{when}}"
   },
   "quickAdd": {
     "group": "Utwórz",
@@ -947,6 +1008,13 @@
       "writeNote": "Napisz notatkę"
     },
     "keepAsText": "Zostaw jako tekst",
+    "plainHint": "Bez żadnych symboli: {{words}}",
+    "plainHintApply": "Kliknij, aby użyć zwykłych słów",
+    "appsHint": {
+      "label": "Przechodzisz z innej aplikacji?",
+      "detail": "Rozumie też Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian i todo.txt",
+      "sample": "Spotkanie z Anną na kawie #znajomi @13:00 t60m p1"
+    },
     "placeholder": "Tytuł, dzień, godzina, powtarzanie...",
     "example": "Spróbuj: {{example}}",
     "examples": {
@@ -985,6 +1053,11 @@
         "examples": "1h przed · przypomnij 10 min",
         "insert": "1h przed"
       },
+      "priority": {
+        "label": "Priorytet",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Folder i tag",
         "examples": "/Podróże · #szkoła",
@@ -1002,7 +1075,7 @@
       },
       "append": {
         "label": "Dodaj do istniejącej listy lub notatki",
-        "examples": "mleko, jajka >> Zakupy · zadzwoń do banku >> Sprawy",
+        "examples": "mleko, jajka >> Zakupy · zadzwoń do dentysty jutro 9:00 p1 >> Sprawy",
         "insert": "mleko, jajka >>"
       }
     },
@@ -1160,6 +1233,32 @@
     "turnOffTitle": "Wyłączyć CLI?",
     "turnOffHint": "Każdy połączony komputer zostanie odłączony. Folder Agent zostaje jako zwykły folder, razem ze swoimi notatkami.",
     "demoSignUp": "Zarejestruj się, aby połączyć privacynotes",
+    "localTitle": "Czytaj notatki i zarządzaj nimi na tym komputerze",
+    "localSub": "Pozwól privacynotes i aplikacjom AI pracować z Twoimi notatkami, gdy PrivacyNotes jest otwarte i odblokowane.",
+    "localStatusError": "Nie udało się uruchomić",
+    "localErrorTitle": "Nie udało się uruchomić dostępu lokalnego na tym komputerze",
+    "localStoppedHint": "Dostęp lokalny zatrzymał się po wielokrotnych przekroczeniach czasu. Wyłącz go i włącz ponownie, aby zrestartować.",
+    "localSeeHeading": "Co agenci mogą widzieć",
+    "localAgentLocked": "Zawsze uwzględnione",
+    "localUnfiled": "Notatki poza folderami",
+    "localAddFolder": "Dodaj folder...",
+    "localRemoveFolder": "Usuń {{name}} z dostępu lokalnego",
+    "localSeeHelp": "Elementy Sejfu, notatki chronione PIN-em i chronione sekcje nigdy nie są udostępniane. Udostępniony folder wyświetla się z nazwami folderów nadrzędnych.",
+    "localDoHeading": "Co agenci mogą robić",
+    "localActRead": "Odczyt",
+    "localActReadHelp": "Wyświetlanie listy, wyszukiwanie i odczyt notatek w powyższych folderach. Zawsze włączone, gdy włączony jest dostęp lokalny.",
+    "localActAdd": "Dodawanie notatek",
+    "localActOrganize": "Przenoszenie i tagowanie",
+    "localActEdit": "Edycja notatek",
+    "localActEditHelp": "Agent nie może edytować notatki, którą masz otwartą. Tekst sprzed zmian agenta zostaje w Historii notatki.",
+    "localActTrash": "Przenoszenie do kosza",
+    "localActTrashHelp": "Kosz opróżnia się sam po czasie ustawionym w ustawieniu kosza.",
+    "localNoticeAi": "Aplikacja AI, która czyta notatkę, może wysłać jej tekst do firmy, która ją prowadzi.",
+    "localNoticeUser": "Gdy to jest włączone, może z tego korzystać każdy program uruchomiony na Twoim koncie na tym komputerze.",
+    "localNoticeTray": "W zasobniku PrivacyNotes pozostaje odblokowane, więc ten dostęp pozostaje aktywny, dopóki nie zablokujesz lub nie zakończysz aplikacji.",
+    "localTrayHint": "Działa, gdy PrivacyNotes jest otwarte i odblokowane. Włącz „Działaj dalej w zasobniku systemowym”, aby dostęp pozostał aktywny po zamknięciu okna.",
+    "localOpenSystem": "Otwórz ustawienia Systemu",
+    "localActivityEmpty": "Brak aktywności lokalnej.",
     "statusConnected_few": "{{count}} komputery połączone",
     "statusConnected_many": "{{count}} komputerów połączonych"
   },

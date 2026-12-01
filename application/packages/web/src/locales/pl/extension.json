@@ -7,6 +7,7 @@
     "commandLock": "Zablokuj sejf",
     "commandGenerate": "Wygeneruj hasło i skopiuj je",
     "commandSaveBookmark": "Zapisz stronę jako zakładkę",
+    "commandSaveTabs": "Zapisz otwarte karty jako zakładki",
     "commandNewNote": "Napisz nową notatkę"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nowa notatka z zaznaczenia",
     "saveLinkBookmark": "Zapisz link jako zakładkę",
     "saveLinkedPage": "Zapisz stronę z linku jako notatkę",
-    "fillLogin": "Wypełnij login dla tej strony",
-    "copyLogin": "Kopiuj login dla tej strony",
-    "addLogin": "Dodaj login dla tej strony",
-    "generatePassword": "Wygeneruj hasło"
+    "fillLogin": "Wypełnij login",
+    "copyLogin": "Kopiuj login",
+    "addLogin": "Dodaj login",
+    "saveTabBookmark": "Zapisz kartę jako zakładkę",
+    "saveTabNote": "Zapisz kartę jako notatkę",
+    "saveOpenTabs": "Zapisz otwarte karty",
+    "saveSelectedTabs": "Zapisz zaznaczone karty",
+    "saveTabsInBrand": "Zapisz karty w PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Oddzielaj tagi spacją lub przecinkiem. Znak # jest opcjonalny.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Połącz tę przeglądarkę",
     "step1": "Otwórz PrivacyNotes na tym komputerze albo use.privacynotes.app.",
-    "step2": "Otwórz Ustawienia > Rozszerzenie i wybierz Utwórz kod.",
+    "step2": "Otwórz Ustawienia > Do pobrania > Rozszerzenie przeglądarki i wybierz Utwórz kod.",
     "step3": "Wklej tutaj kod.",
     "codeLabel": "Kod z aplikacji",
     "paste": "Wklej",
     "connect": "Połącz",
     "badCode": "Ten kod jest niepełny. Skopiuj go ponownie z aplikacji.",
-    "usedCode": "Ten kod został już użyty albo ma więcej niż 10 minut. Utwórz nowy w aplikacji. Połączone przeglądarki znajdziesz w Ustawienia > Rozszerzenie.",
+    "usedCode": "Ten kod został już użyty albo ma więcej niż 10 minut. Utwórz nowy w aplikacji. Połączone przeglądarki znajdziesz w Ustawienia > Do pobrania > Rozszerzenie przeglądarki.",
     "offline": "Nie można połączyć się z PrivacyNotes. Sprawdź połączenie i spróbuj ponownie.",
     "connected": "Połączono",
     "connectedClips": "Przechwytywanie gotowe.",
@@ -152,11 +157,34 @@
     "publicKeyCopied": "Skopiowano klucz publiczny",
     "autoLock": "Automatyczna blokada",
     "lockHeader": "Zablokuj sejf po",
+    "clearClipboard": "Wyczyść schowek",
     "unlockToCopy": "Odblokuj, aby skopiować",
     "omniboxDefault": "Szukaj %s w sejfie PrivacyNotes",
     "omniboxUnlock": "Odblokuj PrivacyNotes, aby szukać",
     "moreOptions": "Więcej opcji",
-    "editNotSaved": "Twoja zmiana w {{name}} nie dotarła do Sejfu, więc login zachowuje stare wartości. Edytuj go ponownie, aby zapisać zmianę."
+    "editNotSaved": "Twoja zmiana w {{name}} nie dotarła do Sejfu, więc login zachowuje stare wartości. Edytuj go ponownie, aby zapisać zmianę.",
+    "editCustomFieldsHelp": "Nowe pola zostaną dodane przy następnej synchronizacji. Istniejące pola zostają w PrivacyNotes.",
+    "customFieldTooLong": "Nazwa pola własnego (maks. 200) lub wartość (maks. 4000) jest za długa."
+  },
+  "cards": {
+    "addTitle": "Dodaj kartę",
+    "editTitle": "Edytuj kartę"
+  },
+  "ssh": {
+    "addTitle": "Dodaj klucz SSH",
+    "editTitle": "Edytuj klucz SSH",
+    "generateEd25519": "Wygeneruj parę kluczy Ed25519",
+    "generating": "Generowanie...",
+    "generateUnsupported": "Ed25519 nie jest obsługiwane w tej przeglądarce. Wklej klucze ręcznie.",
+    "privateKeyReplacePlaceholder": "Przechowywany w Sejfie PrivacyNotes - wklej lub wygeneruj, aby zastąpić",
+    "passphraseReplacePlaceholder": "Przechowywane w Sejfie PrivacyNotes - wpisz, aby zastąpić",
+    "privateKeyEditHelp": "Twój obecny klucz prywatny zostaje w PrivacyNotes, chyba że wkleisz lub wygenerujesz nowy.",
+    "privateKeyRevealHint": "Kliknij, aby wpisać lub pokazać klucz prywatny",
+    "hidePrivateKey": "Ukryj klucz prywatny",
+    "showPrivateKey": "Pokaż klucz prywatny",
+    "fingerprintCopied": "Skopiowano odcisk",
+    "privateKeyCopied": "Skopiowano klucz prywatny",
+    "passphraseCopied": "Skopiowano hasło klucza"
   },
   "shortcuts": {
     "notSet": "Nie ustawiono",
@@ -174,6 +202,8 @@
     "clearsIn": "Wyczyszczenie za {{seconds}} s",
     "copyFailed": "Nie udało się skopiować",
     "loginSaved": "Zapisano login",
+    "cardSaved": "Zapisano kartę",
+    "sshSaved": "Zapisano klucz SSH",
     "vaultNextSync": "Pojawi się w Sejfie przy następnej synchronizacji",
     "noteSaved": "Zapisano notatkę",
     "notesNextSync": "Pojawi się w Notatkach przy następnej synchronizacji",
@@ -222,6 +252,34 @@
     "title": "Folder i tagi",
     "unlockToPick": "Odblokuj Sejf, aby wybrać",
     "addTag": "Dodaj tag...",
-    "proFolders": "Foldery to funkcja Pro. Otwórz PrivacyNotes, aby przejść na Pro."
+    "proFolders": "Foldery to funkcja Pro. Otwórz PrivacyNotes, aby przejść na Pro.",
+    "createInFolder": "Wewnątrz: {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Zapisz karty",
+    "bookmarkAgain": "Dodaj zakładkę ponownie",
+    "emptyTitle": "Brak kart stron do zapisania",
+    "emptyBody": "Otwórz najpierw co najmniej jedną kartę ze stroną w tym oknie.",
+    "collapsed_many": "Zwinięto {{count}} zduplikowanych otwartych kart",
+    "collapsed_one": "Zwinięto {{count}} zduplikowaną otwartą kartę",
+    "pinnedUnchecked": "Przypięte karty są domyślnie odznaczone",
+    "groupFolders": "Zapisuj grupy kart jako foldery",
+    "groupFoldersHelp": "Tworzy podfoldery przy synchronizacji: {{groups}}",
+    "groupFoldersPro": "Foldery dla grup kart to funkcja Pro. Otwórz PrivacyNotes, aby przejść na Pro.",
+    "groupFoldersUnlock": "Odblokuj Sejf, aby zapisywać grupy kart jako foldery",
+    "closeTabs": "Zamknij zapisane karty",
+    "closeTabsHelp": "Zamyka zaznaczone karty po zapisaniu; przypięte karty zostają otwarte.",
+    "saveButton_many": "Zapisz {{count}} kart",
+    "saveButton_one": "Zapisz {{count}} kartę",
+    "savedButton_many": "Zapisano {{count}} kart",
+    "savedButton_one": "Zapisano {{count}} kartę",
+    "noticeSaved_many": "Zapisano {{count}} kart",
+    "noticeSaved_one": "Zapisano {{count}} kartę",
+    "bookmarksNextSync": "Pojawią się w Zakładkach przy następnej synchronizacji",
+    "failed": "Nie udało się zapisać tych kart. Spróbuj ponownie.",
+    "noticeSaved_few": "Zapisano {{count}} karty",
+    "savedButton_few": "Zapisano {{count}} karty",
+    "saveButton_few": "Zapisz {{count}} karty",
+    "collapsed_few": "Zwinięto {{count}} zduplikowane otwarte karty"
   }
 }

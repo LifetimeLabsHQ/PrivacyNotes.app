@@ -1,0 +1,385 @@
+{
+  "actions": {
+    "save": "保存",
+    "cancel": "取消",
+    "close": "关闭",
+    "delete": "删除",
+    "done": "完成",
+    "edit": "编辑",
+    "confirm": "确认",
+    "back": "返回",
+    "next": "下一步",
+    "remove": "移除",
+    "deleteConfirm": "删除？",
+    "removeConfirm": "移除？",
+    "copy": "复制",
+    "rename": "重命名",
+    "create": "创建",
+    "search": "搜索",
+    "add": "添加",
+    "clearSearch": "清除搜索"
+  },
+  "pro": {
+    "feature": "Pro 功能"
+  },
+  "state": {
+    "loading": "正在加载……",
+    "saving": "正在保存……",
+    "untitled": "未命名",
+    "noResults": "无结果"
+  },
+  "deleteNote": {
+    "body": "永久删除<highlight>“{{title}}”</highlight>？此操作无法撤销。"
+  },
+  "emptyTrash": {
+    "title": "清空回收站",
+    "body_other": "永久删除 <highlight>{{count}} 条笔记</highlight>？此操作无法撤销。"
+  },
+  "storageBar": {
+    "usage": "已使用 {{percent}}%（{{used}} / {{max}}）",
+    "refresh": "刷新存储空间",
+    "cleanupInfo": "已删除的文件会继续计入，直到其加密副本从服务器上清除（约一天后）。",
+    "open": "打开存储空间设置"
+  },
+  "updateToast": {
+    "available": "有可用更新",
+    "required": "需要更新",
+    "changelog": "Changelog",
+    "refresh": "刷新",
+    "restart": "重启",
+    "dismiss": "忽略",
+    "download": "下载",
+    "update": "更新",
+    "copyCommand": "复制命令"
+  },
+  "hotkeys": {
+    "heading": "快捷键帮助",
+    "typingNote": "在文本框中输入时，大多数快捷键会被忽略，所以 J 和 K 这样的普通按键仍然会输入 J 和 K。",
+    "cheatSheet": "可打印的速查表",
+    "desktopMore": "桌面 App 有更多快捷键：标签页、分区和新建项目。",
+    "groups": {
+      "navigation": "导航",
+      "drawTools": "工具",
+      "drawEditing": "编辑"
+    },
+    "actions": {
+      "quickSwitcher": "打开 Ninja：查找、添加或运行任何内容",
+      "focusSearch": "聚焦搜索框",
+      "commandMode": "命令（或在搜索框中输入 >）",
+      "moveInList": "在列表中下移 / 上移",
+      "listStep": "列表中的上一项 / 下一项",
+      "history": "在历史中后退 / 前进",
+      "goToSection": "侧边栏第 1 至 9 部分",
+      "switchSpace": "切换空间：个人 / 工作（Pro）",
+      "movePanes": "下一个 / 上一个窗格",
+      "clearSearch": "清除搜索 / 筛选 / 关闭笔记",
+      "newMenu": "新建项目，再按对应字母",
+      "quickAdd": "快速添加：标题加日期和时间",
+      "calendarKeys": "日历：今天 / 日 / 周 / 月 / 新建",
+      "vaultKeys": "保险库：用户名/密码/2FA/URL/打开/大字显示/编辑",
+      "moveToTrash": "删除 / 询问",
+      "selectSeveral": "选择多个项目",
+      "selectRange": "选择一个范围（选择时）",
+      "openInTab": "在标签页中打开（或中键点击）",
+      "closeTab": "关闭标签页",
+      "nextTab": "下一个 / 上一个标签页",
+      "findInNote": "在笔记中查找（再按一次关闭）",
+      "toggleOutline": "显示或隐藏大纲",
+      "toggleConnections": "显示或隐藏关联",
+      "insertLink": "插入链接（编辑时）",
+      "markdownView": "开启 / 关闭 Markdown 视图",
+      "invisibles": "显示 / 隐藏不可见字符",
+      "insertDate": "插入日期 / 日期和时间",
+      "undoRedo": "撤销 / 重做",
+      "headings": "标题",
+      "indentOutdent": "增加缩进 / 减少缩进列表",
+      "insertCallout": "标注（在空行输入 [!）",
+      "openSettings": "设置 / 键盘帮助",
+      "toggleSidebar": "显示或隐藏侧边栏",
+      "toggleTheme": "切换浅色 / 深色模式",
+      "appZoom": "App 放大 / 缩小",
+      "zenMode": "禅模式（Pro）/ 全屏",
+      "drawHand": "移动画布（抓手）",
+      "drawEditText": "编辑文本 / 完成编辑",
+      "drawGroup": "编组 / 取消编组",
+      "drawZoom": "放大 / 缩小",
+      "drawZoomReset": "重置缩放 / 缩放至适合大小",
+      "drawSearch": "搜索绘图",
+      "drawHelp": "显示此列表"
+    }
+  },
+  "palette": {
+    "label": "命令",
+    "empty": "没有匹配的命令",
+    "groups": {
+      "features": "功能",
+      "commands": "命令",
+      "new": "新建",
+      "goTo": "前往",
+      "themes": "主题"
+    },
+    "commands": {
+      "quickSwitcher": "打开 Ninja：查找项目、添加任何内容、运行命令",
+      "historyBack": "后退",
+      "historyForward": "前进",
+      "toggleSidebar": "显示或隐藏侧边栏",
+      "toggleTheme": "在浅色和深色之间切换",
+      "openSettings": "打开设置",
+      "graph": "关系图与地点工作区",
+      "zen": "禅模式",
+      "fullScreen": "全屏模式",
+      "markdownView": "开启或关闭 Markdown 视图",
+      "invisibles": "显示或隐藏不可见字符",
+      "find": "在笔记中查找",
+      "findReplace": "查找和替换",
+      "outline": "显示或隐藏大纲",
+      "connections": "显示或隐藏关联",
+      "insertDate": "插入日期",
+      "insertDateTime": "插入日期和时间",
+      "clearFilters": "清除筛选条件",
+      "moveToTrash": "删除笔记",
+      "closeTab": "关闭标签页或笔记",
+      "nextTab": "下一个标签页",
+      "previousTab": "上一个标签页",
+      "zoomIn": "放大 App",
+      "zoomOut": "缩小 App",
+      "zoomReset": "App 恢复正常大小",
+      "help": "快捷键"
+    }
+  },
+  "quickNote": {
+    "bodyPlaceholder": "在这里写更多内容",
+    "hint": "输入 / 选择文件夹，输入 # 选择标签",
+    "locked": "PrivacyNotes 已锁定。你的笔记已安全封装，解锁后即可打开。",
+    "queued": "已保存，解锁后即可打开。",
+    "tooLong": "这条笔记太长了。请拆分成两条笔记。",
+    "full": "待添加的笔记太多了。",
+    "empty": "先写点什么吧。",
+    "failed": "无法保存笔记。请打开 PrivacyNotes 后重试。",
+    "added_other": "已添加 {{count}} 条快速笔记"
+  },
+  "quickSwitcher": {
+    "label": "Ninja：查找项目或设置、添加任何内容、运行命令",
+    "jumpTo": "Ninja",
+    "placeholder": "Ninja 听候差遣：输入标题，+ 添加，> 使用命令",
+    "recent": "最近",
+    "empty": "没有该名称的项目或设置",
+    "searchAll": "在全部内容中搜索“{{query}}”",
+    "searchIn": "在 {{section}} 中搜索“{{query}}”",
+    "searchList": "在列表中搜索“{{query}}”",
+    "searchDetail": "查找文本中的字词",
+    "move": "移动",
+    "open": "打开",
+    "openInTab": "在标签页中打开",
+    "edit": "编辑",
+    "close": "关闭",
+    "folders": "文件夹",
+    "tagItems_other": "{{count}} 个项目",
+    "emptyTags": "没有该名称的标签",
+    "emptyFolders": "没有该名称的文件夹",
+    "emptyVault": "这里还没有内容。输入 + 添加你的第一个项目。",
+    "onlyTags": "标签",
+    "onlyFolders": "文件夹",
+    "showOnlyTags": "仅标签",
+    "showOnlyFolders": "仅文件夹",
+    "showOnlyCommands": "仅命令",
+    "goToTag": "前往标签",
+    "goToFolder": "前往文件夹",
+    "createTag": "创建标签 #{{name}}",
+    "createFolder": "创建文件夹“{{name}}”",
+    "goToDay": "前往日期",
+    "inText": "在文本中",
+    "actions": "操作",
+    "back": "返回",
+    "actionsPlaceholder": "筛选操作",
+    "onlyCreate": "添加",
+    "ninjaLockedTitle": "PrivacyNotes 已锁定",
+    "ninjaLockedBody": "打开 PrivacyNotes 并解锁。之后 Ninja 就能在任何 App 中查找你的笔记。"
+  },
+  "cardForm": {
+    "cardholderName": "持卡人姓名",
+    "cardholderPlaceholder": "张三",
+    "cardNumber": "卡号",
+    "cardNumberPlaceholder": "4242 4242 4242 4242",
+    "showNumber": "显示卡号",
+    "hideNumber": "隐藏卡号",
+    "copyCardNumber": "复制卡号",
+    "unknownNetwork": "未知卡组织",
+    "network": "卡组织",
+    "numberTooShort_other": "卡号太短（{{count}} 位，应为 {{expected}} 位）",
+    "expiry": "有效期",
+    "monthPlaceholder": "MM",
+    "yearPlaceholder": "YY",
+    "cvv": "CVV",
+    "cvvPlaceholder": "123",
+    "showCvv": "显示 CVV",
+    "hideCvv": "隐藏 CVV",
+    "expiredHint": "这张卡似乎已过期。",
+    "billingZip": "账单邮政编码",
+    "billingZipPlaceholder": "10001",
+    "notes": "备注",
+    "notesPlaceholder": "其他备注（可选）",
+    "requirePin": "查看时需要 PIN 码",
+    "whatDoesThisDo": "这有什么用？",
+    "setUpPinFirst": "请先在安全设置中设置 PIN 码。"
+  },
+  "sshKeyForm": {
+    "label": "名称",
+    "labelPlaceholder": "例如 GitHub 部署密钥",
+    "host": "用户 / 主机",
+    "hostPlaceholder": "例如 ubuntu@192.168.1.100",
+    "copyHost": "复制用户 / 主机",
+    "publicKey": "Public key",
+    "copyPublicKey": "复制公钥",
+    "fingerprint": "密钥指纹",
+    "copyFingerprint": "复制指纹",
+    "privateKey": "Private key",
+    "copyPrivateKey": "复制私钥",
+    "downloadPublicKey": "下载公钥",
+    "downloadPrivateKey": "下载私钥",
+    "downloadHint": "把下载的密钥移到 ~/.ssh，并对它运行 chmod 600，否则 ssh 会拒绝使用它。",
+    "downloadHintDesktop": "为了保护 ~/.ssh 中已有的密钥，PrivacyNotes 不会直接保存到那里。请先把密钥保存到其他位置，再移到 ~/.ssh，并对它运行 chmod 600，否则 ssh 会拒绝使用它。",
+    "downloadHintWindows": "为了保护 .ssh 文件夹中已有的密钥，PrivacyNotes 不会直接保存到那里。请先把密钥保存到其他位置，再移到 %USERPROFILE%\\.ssh。Windows 无需 chmod。",
+    "downloadFailed": "无法保存密钥文件。请检查文件后重试。",
+    "passphrase": "密码短语",
+    "passphrasePlaceholder": "密钥密码短语（如有）",
+    "show": "显示",
+    "hide": "隐藏",
+    "copyPassphrase": "复制密码短语"
+  },
+  "tagInput": {
+    "placeholder": "添加标签……用逗号、# 或回车分隔",
+    "create": "创建“#{{tag}}”",
+    "removeTag": "移除 {{tag}}"
+  },
+  "loading": {
+    "pause": "暂停滚动文字",
+    "play": "播放滚动文字",
+    "lines": [
+      "把瑞士银行的气场带进笔记",
+      "守护你洗澡时的灵光一现",
+      "你的笔记在你的设备上加密",
+      "冷存储，装温暖的想法",
+      "又是适合加密的美好一天",
+      "自上线以来，让秘密保持无聊",
+      "隐私，不用听 TED 演讲",
+      "让云端一头雾水",
+      "服务器存的是密文。它觉得很无聊",
+      "少一点监控，多一点笔记",
+      "加密的胡言乱语，一切如常",
+      "跟踪已关闭，情感上和技术上都是",
+      "八卦都存在你的设备上",
+      "私密想法进入私密模式",
+      "又一条笔记躲过了资本",
+      "在这里，隐私不是付费功能",
+      "靠真正的安全实现安全",
+      "悄悄对抗数据掮客",
+      "未检测到 AI 训练素材",
+      "加密得比必要的还狠",
+      "全是信号，没有监控",
+      "把信任问题变成软件",
+      "你的想法不对外出售",
+      "数据挖掘者只挖到了伤心",
+      "你的保险库加密得一丝不苟",
+      "瑞士式中立，只不过是给笔记的",
+      "没有广告。没有跟踪器。没有反转",
+      "开源，所以你可以自己验算",
+      "密文是我们的爱的语言",
+      "让你的笔记在陌生人眼里毫无看头",
+      "你的日记来电话了。它想要隐私",
+      "你的心情追踪项目想你了",
+      "你的想法，没有观众",
+      "你的日记替你守了一夜秘密",
+      "一个私密的地方，存放你永远不会发出去的一切",
+      "这里看什么，不由算法决定",
+      "你随手记下的想法安然无恙",
+      "写作就是思考。思考是私密的",
+      "没有咨询任何网红"
+    ],
+    "loadingOnly": [
+      "正在加载你加密的过度思考",
+      "稍等，我们正在让广告商失望",
+      "你的秘密又熬过了一次重启",
+      "悄悄打开保险库",
+      "本地已解密，全球无人在意",
+      "解密得旁若无人",
+      "把想法熬成没人看得懂的汤",
+      "又一件加密杰作即将登场",
+      "从加密的混乱中恢复秩序",
+      "正在本地解密人生思考",
+      "正在预热密钥",
+      "正在找回你的思路",
+      "正在数你没勾掉的任务。不评判",
+      "本次加载期间未展示任何广告",
+      "把你的笔记放回原处",
+      "理清昨天的思绪",
+      "把比特整理得井井有条",
+      "想起你忘了要记住的事"
+    ]
+  },
+  "neverBackedUp": {
+    "one": "从未备份。这是唯一的副本。",
+    "some_other": "其中 {{count}} 条笔记从未备份。它们没有其他副本。",
+    "changesOne": "它的最新更改未备份，继续操作将会丢失。",
+    "changesSome_other": "其中 {{count}} 条笔记有未备份的更改，将会丢失。"
+  },
+  "ninja": {
+    "topHit": "最佳匹配",
+    "trashEmpty": "回收站是空的",
+    "allThemes": "所有主题",
+    "features": {
+      "stats": {
+        "detail": "你的写作、连续记录和追踪项目随时间的变化"
+      },
+      "graph": {
+        "detail": "以交互式地图展示你的笔记链接、智能桥接和枢纽"
+      },
+      "placesMap": {
+        "label": "地点地图",
+        "detail": "标记在私密地图上的笔记、日记条目和联系人"
+      },
+      "trackers": {
+        "detail": "心情、习惯、因素和用药"
+      },
+      "medication": {
+        "label": "用药",
+        "detail": "剂量、时间和提醒"
+      },
+      "yearInPixels": {
+        "label": "像素年历",
+        "detail": "一年中的每一天显示为一个彩色方块"
+      },
+      "importExport": {
+        "detail": "导入笔记，或将它们导出"
+      },
+      "backup": {
+        "detail": "立即备份、自动备份和恢复"
+      },
+      "generator": {
+        "label": "密码生成器",
+        "detail": "高强度密码或密码短语，可直接复制"
+      },
+      "themes": {
+        "detail": "适用于浅色和深色的配色主题"
+      }
+    },
+    "new": {
+      "medication": "添加药物",
+      "customTracker": "新建自定义追踪项目"
+    },
+    "commands": {
+      "syncResume": "恢复同步",
+      "lockProtected": "锁定这条笔记",
+      "randomItem": "随机打开一个项目",
+      "randomBookmark": "随机打开一个书签",
+      "changelog": "新功能",
+      "themesPage": "社区主题",
+      "website": "PrivacyNotes 网站"
+    },
+    "themes": {
+      "word": "主题",
+      "light": "浅色主题",
+      "dark": "深色主题"
+    }
+  }
+}

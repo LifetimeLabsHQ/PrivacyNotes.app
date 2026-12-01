@@ -83,7 +83,7 @@
       "file2": "plaj.heic",
       "file3": "sesli-not.m4a",
       "file4": "kira-sozlesmesi.pdf",
-      "storage": "46 MB / 500 MB"
+      "storage": "46 MB / 1 GB"
     },
     "calendar": {
       "ev4": "Ana'nın doğum günü",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI, yapay zekâ ajanları için",
     "heading": "Yapay zekâ ajanlarınız yazar. Notlarınız saklar.",
-    "intro": "Yapay zekâ ajanınızdan az önce yazdığı planı kaydetmesini isteyin. Bir betik bu gecenin raporunu bıraksın. Bir yapay zekâ sohbetinde \"bunu kaydet\" deyin. PrivacyNotes komut satırı privacynotes, her birini Agent klasörünüze koyar; tüm cihazlarınızda, bilgisayarınızda şifreli.",
+    "intro": "Yapay zekâ ajanınızdan bir plan kaydetmesini isteyin, bir betik bu gecenin raporunu bıraksın veya bir yapay zekâ sohbetinde \"bunu kaydet\" deyin. Varsayılan olarak privacynotes, bilgisayarınızda şifreli biçimde Agent klasörünüze yalnızca ekleme yapar. Seçtiğiniz klasörlerdeki notları aramak, okumak, düzenlemek ve çöp kutusuna taşımak için masaüstü uygulamanızda isteğe bağlı yerel erişimi açın.",
     "tabsLabel": "privacynotes'u kullanmanın üç yolu",
     "tabScript": "Bir betik",
     "tabAgent": "Bir yapay zekâ kodlama ajanı",
@@ -153,7 +153,8 @@
     "earlier": "daha önce",
     "sampleNote1": "Pazartesi toplantısı",
     "sampleNote2": "Okuma listesi",
-    "factFolder": "Tek klasör",
+    "factScope": "Yalnızca ekleme veya kapsamlı yerel erişim",
+    "factFolder": "Klasör ve işlem denetimleri",
     "factJson": "Betikler için JSON",
     "useHeading": "İnsanların privacynotes ile kaydettikleri",
     "usePlanTitle": "Kodlama ajanınızdan planlar",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "Notlarınız için Alfred.",
     "tileLead": "Emredin, anında yapsın.",
-    "tileBlurb": "{{key}} tuşuna basın ve yazın. Birkaç harf sizi her yere götürür, + her şeyi günlük dille oluşturur, > bir komut çalıştırır. Elleriniz klavyeden hiç ayrılmaz.",
+    "tileBlurb": "{{key}} tuşuna basın ve yazın. Her yere atlayın, komut çalıştırın ya da öğrenecek hiçbir söz dizimi olmadan günlük dille görev ve etkinlik ekleyin. Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian veya todo.txt kısayollarına zaten alışık mısınız? Ninja o kısayolları da anlar.",
     "chipDates": "Günlük dille tarihler",
+    "chipSyntax": "Popüler hızlı ekleme söz dizimleri",
     "chipAppend": ">> ile herhangi bir listeye",
     "chipTab": "Menü için Tab",
     "chipTags": "Etiketler ve klasörler",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "Hesap ortada",
     "headingLive": "Uygulamalarınız yılda <cost>{{amount}}</cost> tutuyor.<br />Bizimki <free>ücretsiz</free> başlıyor. Pro <free>tek seferlik {{pro}}</free>.",
+    "headingLiveEarly": "Uygulamalarınız yılda <cost>{{amount}}</cost> tutuyor.<br />Bizimki <free>ücretsiz</free> başlıyor. Pro <was>{{full}}</was> <free>tek seferlik {{pro}}</free>.",
     "pick": "Bugün ödediklerinize dokunun",
     "group": {
       "mood": "Ruh hali ve sağlık",
@@ -441,7 +444,7 @@
     "usKicker": "Hepsi tek bir uygulamada, cihazınızda şifreli.",
     "usFreeBig": "sonsuza kadar ücretsiz",
     "usProOnce": "tek seferlik, ömür boyu sizin",
-    "usProLine": "Her cihaz, her notun 50 sürümü, PIN ile kilitli notlar, sağlık içgörüleri ve 10 kat depolama. Yılda ${{price}}'dan başlayan ek alan; yıllık faturalandırdığımız tek şey bu."
+    "usProLine": "Her cihaz, her notun 50 sürümü, PIN ile kilitli notlar, sağlık içgörüleri ve 1 GB depolama (ücretsiz planın 20 katı). Yılda ${{price}}'dan başlayan ek alan; yıllık faturalandırdığımız tek şey bu."
   },
   "extras": {
     "kicker": "Bir de şunlar",
@@ -553,7 +556,7 @@
   },
   "trust": {
     "openSourceHeading": "Açık Kaynak",
-    "openSourceLink": "Kaynağı GitHub.com'da okuyun",
+    "openSourceLink": "Kaynağı GitHub'da okuyun",
     "openSourceBody": "Uygulama ve içindeki şifreleme yayımlandı, böylece notlarınızın nasıl şifrelendiğini herkes kontrol edebilir.",
     "dataStorageHeading": "Veri Saklama",
     "dataStorageBody": "Şifreli notlar, günlükler ve geri kalan her şey Zürih, <flag/> İsviçre'de saklanır. Güncel uygulamadan gelen yeni görseller ve dosyalar AB'de saklanır.",
@@ -563,11 +566,14 @@
   },
   "feedback": {
     "title": "Geri bildirim gönderin",
-    "intro": "Hata bildirimleri ve özellik istekleri GitHub'a gider, böylece her birini takip edebiliriz.",
+    "checkFirstTitle": "Bir özellik veya yanıt mı arıyorsunuz? Önce kontrol edin",
+    "checkFirstBody": "Pek çok istek zaten yapıldı veya planlandı. Yardım merkezinde arayın ya da yardım merkezinde verilen istemle yapay zekâ ajanınıza sorun.",
+    "helpAndAi": "Yardım merkezi ve yapay zekâ istemi",
+    "intro": "Hâlâ bir şey mi eksik ya da bir hata mı buldunuz? Hatalar ve özellik istekleri GitHub'a gider. Sorular Reddit'e.",
     "labelReportBug": "Hata bildir",
     "descReportBug": "Sürümünüz önceden doldurulur",
-    "descGithub": "Fikirler, sorular, çeviriler",
-    "followHeading": "Bizi takip edin",
+    "descGithub": "Özellik istekleri, çeviriler",
+    "followHeading": "Reddit'te sorun ve bizi takip edin",
     "outro": "Bir güvenlik sorunu mu buldunuz? Herkese açık bir issue yerine <contact>GitHub'daki gizli güvenlik iletişim kanalını</contact> kullanın."
   },
   "rate": {

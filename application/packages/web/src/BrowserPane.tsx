@@ -24,12 +24,12 @@ import { useUnsyncedLocalVault } from './localOnly';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
 import { ExtensionCallError, loadExtensionState, removeExtension, type ExtensionRow } from './extensionApi';
 import { installLinks, type InstallBrowser } from './extensionStores';
-import { hasUnpushedSettings, syncUserSettings } from './userSettings';
+import { hasUnpushedSettings, loadLocalSettings, syncUserSettings, updateLocalSettings } from './userSettings';
+import { ensureNamedFolder } from './folders';
 import type { ExtensionKeys } from './extensionKeys';
 import type { DeviceRow } from './devices';
 import { DeviceRowLabel } from './SyncOptionsModal';
 import { formatRelative } from './intlFormat';
-import { loadLocalSettings } from './userSettings';
 import { hasLiveSignIn, signInStamp, signedOutSince } from './liveSignIn';
 
 /** What the pane needs from the signed-in app. */
@@ -286,6 +286,17 @@ function ConnectedBrowsers({ rows, onRemoved, heading, help, icon = PuzzlePiece 
           return agentFolder && folders.some((f) => f.id === agentFolder) ? agentFolder : null;
         },
         hasFolder: (folder) => loadLocalSettings().folders.some((f) => f.id === folder),
+        ensureFolder: (name, parentId) => {
+          if (signedOutSince(signedInAt) || !proUnlocked(auth.isPro)) return null;
+          let out: { id: string; created: boolean } | null = null;
+          updateLocalSettings((prev) => {
+            const res = ensureNamedFolder(prev.folders, name, parentId);
+            if (!res) return prev;
+            out = { id: res.folder.id, created: res.created };
+            return res.created ? { ...prev, folders: res.folders } : prev;
+          });
+          return out;
+        },
         foldersUnlocked: () => proUnlocked(auth.isPro),
       });
       return waiting === 0;

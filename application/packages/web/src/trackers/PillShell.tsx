@@ -63,6 +63,10 @@ export function PillShell({
     if (!expanded || !closeOutside) return;
     function handler(e: PointerEvent) {
       const target = e.target as Node;
+      // A portaled OptionsMenu opened from inside a pill (e.g., editing a
+      // medication's taken time) lives on document.body; interacting with it
+      // must not collapse the pill underneath.
+      if (target instanceof Element && target.closest('[data-pn-options-menu]')) return;
       if (
         btnRef.current && !btnRef.current.contains(target) &&
         contentRef.current && !contentRef.current.contains(target)

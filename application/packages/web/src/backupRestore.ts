@@ -5,7 +5,7 @@ import { customThemesEqual, mergeCustomThemes, validateCustomThemes } from './cu
 import { customIconsEqual, mergeCustomIcons, validateCustomIcons, type CustomIcons } from './customIcons';
 import type { UserSettings } from './userSettings';
 import {
-  CAFFEINE_UNITS, defaultTrackerSettings, readCustomTrackerTemplates, readFactors, readHabits, readMedicationTemplates,
+  BLOOD_GLUCOSE_UNITS, CAFFEINE_UNITS, defaultTrackerSettings, readCustomTrackerTemplates, readFactors, readHabits, readMedicationTemplates,
   WATER_UNITS, WEIGHT_UNITS, type CustomTrackerTemplate, type FactorDef, type MedicationTemplate, type TrackerSettings,
 } from './trackerTypes';
 import { CALENDAR_FEED_MAX, liveCalendarFeeds, mergeCalendarFeeds, validateCalendarFeeds, type CalendarFeeds } from './calendarFeeds';
@@ -16,7 +16,7 @@ import type { CustomThemes } from './customThemes';
 import type { CustomHabitDef } from './habitList';
 
 /** The tracker setup beside the definitions: what is switched on, and the units. */
-type TrackerSetup = Pick<TrackerSettings, 'activeBuiltins' | 'habits' | 'archivedMedications' | 'weightUnit' | 'waterUnit' | 'caffeineUnit'>;
+type TrackerSetup = Pick<TrackerSettings, 'activeBuiltins' | 'habits' | 'archivedMedications' | 'weightUnit' | 'waterUnit' | 'caffeineUnit' | 'bloodGlucoseUnit'>;
 
 /** The settings a full backup carries beside the items (`buildFullBackupZip`
  *  in export.ts). tests/backupSettingsInventory.test.ts holds every settings
@@ -61,7 +61,7 @@ export function carriedSettings(s: UserSettings): CarriedSettings {
     ...(t ? {
       trackerSetup: {
         activeBuiltins: t.activeBuiltins, habits: t.habits, archivedMedications: t.archivedMedications,
-        weightUnit: t.weightUnit, waterUnit: t.waterUnit, caffeineUnit: t.caffeineUnit,
+        weightUnit: t.weightUnit, waterUnit: t.waterUnit, caffeineUnit: t.caffeineUnit, bloodGlucoseUnit: t.bloodGlucoseUnit,
       },
     } : {}),
   };
@@ -92,7 +92,7 @@ export function backupSettingsNames(raw: { itemStyles?: unknown; customThemes?: 
   const filled = (v: unknown) => Array.isArray(v) && v.length > 0;
   const fresh = defaultTrackerSettings();
   const setup = raw.trackerSetup && typeof raw.trackerSetup === 'object' ? (raw.trackerSetup as Record<string, unknown>) : null;
-  const setupChanged = !!setup && ((['activeBuiltins', 'habits', 'weightUnit', 'waterUnit', 'caffeineUnit'] as const).some((k) => k in setup && !same(setup[k], fresh[k])) || filled(setup.archivedMedications));
+  const setupChanged = !!setup && ((['activeBuiltins', 'habits', 'weightUnit', 'waterUnit', 'caffeineUnit', 'bloodGlucoseUnit'] as const).some((k) => k in setup && !same(setup[k], fresh[k])) || filled(setup.archivedMedications));
   const has: Record<BackupSettingName, boolean> = {
     calendarFeeds: liveCalendarFeeds(validateCalendarFeeds(raw.calendarFeeds)).length > 0,
     dashboard: ((d) => readDashboardSetting(d) !== null || hasAnyOwnHome(d))(validateDashboardSetting(raw.dashboard)),
@@ -160,6 +160,7 @@ function restoredSetup(
     if (cur.weightUnit === fresh.weightUnit && (WEIGHT_UNITS as readonly unknown[]).includes(raw.weightUnit)) next.weightUnit = raw.weightUnit as TrackerSettings['weightUnit'];
     if (cur.waterUnit === fresh.waterUnit && (WATER_UNITS as readonly unknown[]).includes(raw.waterUnit)) next.waterUnit = raw.waterUnit as TrackerSettings['waterUnit'];
     if (cur.caffeineUnit === fresh.caffeineUnit && (CAFFEINE_UNITS as readonly unknown[]).includes(raw.caffeineUnit)) next.caffeineUnit = raw.caffeineUnit as TrackerSettings['caffeineUnit'];
+    if (cur.bloodGlucoseUnit === fresh.bloodGlucoseUnit && (BLOOD_GLUCOSE_UNITS as readonly unknown[]).includes(raw.bloodGlucoseUnit)) next.bloodGlucoseUnit = raw.bloodGlucoseUnit as TrackerSettings['bloodGlucoseUnit'];
     const known = new Set([...cur.archivedMedications, ...prev.medications].map((m) => m.id));
     const archived = readMedicationTemplates(raw.archivedMedications).filter((m) => !known.has(m.id));
     if (archived.length > 0) next.archivedMedications = [...cur.archivedMedications, ...archived];

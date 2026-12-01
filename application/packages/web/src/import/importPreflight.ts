@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@notes/shared';
 import { perFileLimit } from '../attachmentValidation';
+import { PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { proUnlocked } from '../demo';
 import { fetchQuotaUsage, recalculateQuota } from '../devices';
 import { formatBytes } from '../formatBytes';
@@ -50,6 +51,8 @@ export interface QuotaPort {
   readUsage(): Promise<QuotaUsageSnapshot | null>;
   /** Optional override for counting only the notes and blob bytes a PrivacyNotes backup restore adds. */
   restoreAdds?(parsed: ParsedImport): Promise<{ notes: ImportedNote[]; blobBytes: number }>;
+  /** Whether the account's files go to its own storage: they use none of our room then, its notes still do (own-storage.md, section 5). */
+  filesElsewhere?(): Promise<boolean>;
 }
 
 export interface PreparedImportPreview {
@@ -155,9 +158,12 @@ export async function prepareImportPreview({
         0,
         usage.maxTotalBytes - usage.totalBytes - usage.imageBytes,
       );
-      const photosFit = photos ? photos.bytes <= available : true;
+      // The per-file cap below stays either way (O2).
+      const own = (await quota.filesElsewhere?.()) ?? false;
+      const photosFit = photos ? own || photos.bytes <= available : true;
       if (photos) {
-        photoEstimate = { ...photos, available, fits: photosFit };
+        // Our room says nothing of a person's own storage: the line without a share of it.
+        photoEstimate = { ...photos, available: own ? null : available, fits: photosFit };
         importPhotos = photosFit;
       }
 
@@ -182,7 +188,7 @@ export async function prepareImportPreview({
         blobBytes = adds.blobBytes;
       }
 
-      const estimatedBytes = estimateImportBytes(countedNotes) + blobBytes;
+      const estimatedBytes = estimateImportBytes(countedNotes) + (own ? 0 : blobBytes);
       quotaCheck = {
         estimatedBytes,
         availableBytes: available,
@@ -191,7 +197,7 @@ export async function prepareImportPreview({
 
       const cap = perFileLimit(
         proUnlocked(isPro),
-        usage.maxTotalBytes > 500 * 1000 * 1000,
+        usage.maxTotalBytes > PRO_BASE_STORAGE_BYTES,
       );
       for (const blob of parsed.blobs?.values() ?? []) {
         if (blob.ceiling === 'contact') continue;

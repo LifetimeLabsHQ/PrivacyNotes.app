@@ -83,7 +83,7 @@
       "file2": "strand.heic",
       "file3": "sprachmemo.m4a",
       "file4": "mietvertrag.pdf",
-      "storage": "46 MB von 500 MB"
+      "storage": "46 MB von 1 GB"
     },
     "calendar": {
       "ev4": "Anas Geburtstag",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI, für KI-Agenten",
     "heading": "Deine KI-Agenten schreiben. Deine Notizen behalten es.",
-    "intro": "Bitte deinen KI-Agenten, den Plan zu speichern, den er gerade geschrieben hat. Lass ein Skript den Bericht von heute Abend ablegen. Sag „Speicher das“ in einem KI-Chat. Die Kommandozeile von PrivacyNotes, privacynotes, legt alles in deinem Agent-Ordner ab, auf all deinen Geräten, verschlüsselt auf deinem Computer.",
+    "intro": "Bitte deinen KI-Agenten, einen Plan zu speichern, lass ein Skript den Bericht von heute Abend ablegen oder sag „Speicher das“ in einem KI-Chat. Standardmäßig fügt privacynotes nur Notizen in deinen Agent-Ordner hinzu, verschlüsselt auf deinem Computer. Schalte in deiner Desktop-App optional den lokalen Zugriff ein, um in ausgewählten Ordnern auch Notizen zu suchen, zu lesen, zu ordnen, zu bearbeiten und in den Papierkorb zu verschieben.",
     "tabsLabel": "Drei Wege, privacynotes zu nutzen",
     "tabScript": "Ein Skript",
     "tabAgent": "Ein KI-Coding-Agent",
@@ -153,7 +153,8 @@
     "earlier": "früher",
     "sampleNote1": "Stand-up am Montag",
     "sampleNote2": "Leseliste",
-    "factFolder": "Ein Ordner",
+    "factScope": "Nur hinzufügen oder begrenzter lokaler Zugriff",
+    "factFolder": "Ordner- & Aktionskontrolle",
     "factJson": "JSON für Skripte",
     "useHeading": "Was Leute mit privacynotes speichern",
     "usePlanTitle": "Pläne von deinem Coding-Agenten",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "Alfred für deine Notizen.",
     "tileLead": "Zu Befehl. Blitzschnell.",
-    "tileBlurb": "Drück {{key}} und tippe los. Ein paar Buchstaben springen überallhin, + legt alles in deinen Worten an, > führt einen Befehl aus. Deine Hände bleiben auf der Tastatur.",
+    "tileBlurb": "Drück {{key}} und tippe los. Spring überallhin, führe Befehle aus oder lege Aufgaben und Termine in deinen eigenen Worten an, ganz ohne Syntax zum Auswendiglernen. Schon an Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian oder todo.txt gewöhnt? Ninja versteht diese Kürzel auch.",
     "chipDates": "Datum in deinen Worten",
+    "chipSyntax": "Beliebte Schnell-hinzufügen-Syntax",
     "chipAppend": ">> in jede Liste",
     "chipTab": "Tab für das Menü",
     "chipTags": "Tags und Ordner",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "Die Rechnung",
     "headingLive": "Deine Apps kosten <cost>{{amount}}</cost> im Jahr.<br />Unsere startet <free>kostenlos</free>. Pro kostet <free>{{pro}}, einmalig</free>.",
+    "headingLiveEarly": "Deine Apps kosten <cost>{{amount}}</cost> im Jahr.<br />Unsere startet <free>kostenlos</free>. Pro kostet <was>{{full}}</was> <free>{{pro}}, einmalig</free>.",
     "pick": "Tippe an, wofür du heute bezahlst",
     "group": {
       "mood": "Stimmung und Wohlbefinden",
@@ -441,7 +444,7 @@
     "usKicker": "Alles in einer App, auf deinem Gerät verschlüsselt.",
     "usFreeBig": "für immer kostenlos",
     "usProOnce": "einmalig, für immer deins",
-    "usProLine": "Jedes Gerät, 50 Versionen jeder Notiz, PIN-geschützte Notizen, Einblicke ins Wohlbefinden und 10-mal so viel Speicher. Mehr Platz ab ${{price}} im Jahr, das Einzige, was wir jährlich abrechnen."
+    "usProLine": "Jedes Gerät, 50 Versionen jeder Notiz, PIN-geschützte Notizen, Einblicke ins Wohlbefinden und 1 GB Speicher (20x kostenlos). Mehr Platz ab ${{price}} im Jahr, das Einzige, was wir jährlich abrechnen."
   },
   "extras": {
     "kicker": "Und außerdem",
@@ -553,7 +556,7 @@
   },
   "trust": {
     "openSourceHeading": "Open Source",
-    "openSourceLink": "Quellcode auf GitHub.com lesen",
+    "openSourceLink": "Quellcode auf GitHub lesen",
     "openSourceBody": "Die App und die Verschlüsselung darin sind veröffentlicht, jeder kann also prüfen, wie deine Notizen verschlüsselt werden.",
     "dataStorageHeading": "Datenspeicherung",
     "dataStorageBody": "Verschlüsselte Notizen, Tagebücher und alles andere gespeichert in Zürich, <flag/> Schweiz. Neue Bilder und Dateien aus der aktuellen App gespeichert in der EU.",
@@ -563,11 +566,14 @@
   },
   "feedback": {
     "title": "Feedback senden",
-    "intro": "Fehler und Funktionswünsche gehören auf GitHub, damit wir jeden einzelnen nachverfolgen können.",
+    "checkFirstTitle": "Suchst du eine Funktion oder eine Antwort? Schau zuerst nach",
+    "checkFirstBody": "Vieles, was gewünscht wird, gibt es schon oder ist geplant. Durchsuche das Hilfe-Center oder frag deinen KI-Agenten mit dem Prompt aus dem Hilfe-Center.",
+    "helpAndAi": "Hilfe-Center & KI-Prompt",
+    "intro": "Fehlt dir noch etwas oder hast du einen Fehler gefunden? Fehler und Funktionswünsche gehören auf GitHub. Fragen gehören auf Reddit.",
     "labelReportBug": "Fehler melden",
     "descReportBug": "Deine Version ist eingetragen",
-    "descGithub": "Ideen, Fragen, Übersetzungen",
-    "followHeading": "Bleib auf dem Laufenden",
+    "descGithub": "Funktionswünsche, Übersetzungen",
+    "followHeading": "Auf Reddit fragen & auf dem Laufenden bleiben",
     "outro": "Sicherheitslücke gefunden? Nutze den <contact>privaten Sicherheitskontakt auf GitHub</contact>, kein öffentliches Issue."
   },
   "rate": {

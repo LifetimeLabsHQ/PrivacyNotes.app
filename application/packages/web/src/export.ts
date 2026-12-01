@@ -41,14 +41,14 @@ import { FILE_PICTURE, markdownLinks, replaceMatches } from './linkScan';
 import { extractImageIds } from './imageProcessing';
 import { keepBlankLines, renderMarkdown, renderNoteBody, prepareRender, inlineSameOriginImages, inlineRenderedFavicons } from './markdownRender';
 import { parseLoginBody } from './LoginForm';
-import { isPublicField, loginExtrasOf } from './loginExtras';
+import { cardExtrasOf, isPublicField, loginExtrasOf, sshExtrasOf } from './loginExtras';
 import { parseCardBody, detectCardNetwork } from './CardForm';
 import { parseSshKeyBody } from './SshKeyForm';
 import { vaultContent, vaultToMarkdown } from './vaultFields';
 import { hasVaultFiles, noteFileLinks } from './vaultBody';
 import type { VaultContent } from './vaultFields';
 import { ancestorIds, folderNamePath, type FolderDef } from './folders';
-import type { ItemStyles } from './itemStyles';
+import { NOTE_LIGHT_BG, resolveNoteBackgroundColor, type ItemStyles, type LookColor, type NoteColorStyle } from './itemStyles';
 import type { CustomThemes } from './customThemes';
 import type { CustomIcons } from './customIcons';
 import type { CustomTrackerTemplate, FactorDef, MedicationTemplate } from './trackerTypes';
@@ -387,6 +387,10 @@ export interface BackupManifest {
    *  to list, so a whole backup's manifest has no such key; a restore of a
    *  backup that has one reports each entry. */
   missing?: Pick<MissingBlob, 'id' | 'kind'>[];
+  /** Folder tree at export time, so a restore can map saved ids for every
+   *  ancestor folder (including roots that hold only subfolders) when remapping
+   *  `itemStyles` registers. Additive; older zips omit it. */
+  folders?: FolderDef[];
   /** The looks of folders, tags and notes, the custom themes and the factor
    *  names, the settings the notes alone cannot carry. Written only when there
    *  is something to carry; the restore validates each. */
@@ -437,6 +441,30 @@ async function downloadBlob(blob: Blob, filename: string): Promise<string | unde
   const saved = await saveBlob(blob, filename);
   if (!saved.ok && saved.reason === 'failed') throw saved.error;
   return saved.ok ? saved.path : undefined;
+}
+
+/** Export one GPS track as a standard `.gpx` file via the shared save path. */
+export async function exportTrackGpxFile(
+  track: import('./geoTrack').GeoTrack,
+  title?: string,
+): Promise<string | undefined> {
+  const { trackToGpx } = await import('./geoTrackIO');
+  const gpx = trackToGpx(track, title);
+  const name = `${slugify(title || 'track') || 'track'}.gpx`;
+  return downloadBlob(new Blob([gpx], { type: 'application/gpx+xml;charset=utf-8' }), name);
+}
+
+/** Export placed notes and GPS tracks as a standard RFC 7946 `.geojson` file. */
+export async function exportPlacesGeoJsonFile(
+  items: readonly import('./geoTrackIO').GeoJsonExportItem[],
+  stamp: string,
+): Promise<string | undefined> {
+  const { placesToGeoJson } = await import('./geoTrackIO');
+  const json = placesToGeoJson(items);
+  return downloadBlob(
+    new Blob([json], { type: 'application/geo+json;charset=utf-8' }),
+    `privacynotes-places-${stamp}.geojson`,
+  );
 }
 
 /** Where a bulk export is: its step, and how far into it for a step that
@@ -670,6 +698,7 @@ async function buildFullBackupZip(
     noteCount: notes.length,
     images: manifestImages,
     attachments: manifestAttachments,
+    ...(folders.length > 0 ? { folders } : {}),
     ...(missing.length > 0 ? { missing: missing.map(({ id, kind }) => ({ id, kind })) } : {}),
   };
   const carried = {
@@ -1140,7 +1169,12 @@ function contactTileHtml(title: string, c: Contact): string {
  * `titleOnly` keeps the title and drops the date, folder and tags, for a page
  * meant for somebody else. Tracker rows stay: they are what the entry recorded.
  */
-export function buildNoteHtmlDocument(note: LocalNote, folderPath: string[] = [], titleOnly = false): string {
+export function buildNoteHtmlDocument(
+  note: LocalNote,
+  folderPath: string[] = [],
+  titleOnly = false,
+  noteColor?: LookColor | null,
+): string {
   const title = note.title.trim() || 'Untitled';
   const vault = vaultContent(note);
   const linkMd = linkExportMarkdown(note);
@@ -1187,6 +1221,12 @@ export function buildNoteHtmlDocument(note: LocalNote, folderPath: string[] = []
     : '';
   const settings = loadLocalSettings();
   const pageNumbers = readPageNumbers(settings.pageNumbers);
+  const resolvedColor =
+    noteColor !== undefined
+      ? noteColor
+      : resolveNoteBackgroundColor(note, settings.itemStyles, settings.tintNotes, settings.noteColorStyle);
+  const pageBg = resolvedColor ? NOTE_LIGHT_BG[resolvedColor] : '#ffffff';
+  const isTinted = pageBg !== '#ffffff';
   const trackerSettings = settings.trackerSettings;
   const rows = trackerRows(note.trackers, trackerSettings, trackerSettings.customTrackers, settings.factors);
   const trackersHtml =
@@ -1209,8 +1249,13 @@ export function buildNoteHtmlDocument(note: LocalNote, folderPath: string[] = []
   const customSans = paintedStack('sans');
   const customSerif = paintedStack('serif');
   const customMono = paintedStack('mono');
+  const EMOJI_FALLBACK = '"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"';
   const customFont = root?.style.getPropertyValue('--pn-note-font-custom').trim();
-  const bodyFontCss = customFont || (noteFont === 'sans' ? 'var(--pn-sans)' : noteFontStack(noteFont, {}));
+  const bodyFontCss = customFont
+    ? `${customFont}, ${EMOJI_FALLBACK}`
+    : noteFont === 'sans'
+      ? 'var(--pn-sans)'
+      : `${noteFontStack(noteFont, {})}, ${EMOJI_FALLBACK}`;
   const customFontOverrides = [
     customSans ? `  .content [style*="ui-sans-serif"] { font-family: ${customSans} !important; }\n` : '',
     customSerif ? `  .content [style*="ui-serif"] { font-family: ${customSerif} !important; }\n` : '',
@@ -1218,7 +1263,7 @@ export function buildNoteHtmlDocument(note: LocalNote, folderPath: string[] = []
   ].join('');
 
   return `<!doctype html>
-<html lang="${escapeHtml(locale)}">
+<html lang="${escapeHtml(locale)}"${isTinted ? ` data-page-bg="${pageBg}"` : ''}>
 <head>
 <meta charset="utf-8" />
 <!-- This document leaves every policy the app runs under: the print view is
@@ -1244,16 +1289,17 @@ export function buildNoteHtmlDocument(note: LocalNote, folderPath: string[] = []
     --pn-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
     --pn-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     --pn-body-font: ${bodyFontCss};
+    --pn-page-bg: ${pageBg};
     --pn-text: #0a0a0a;
     --pn-text-soft: #404040;
     --pn-muted: #6a6a6a;
     --pn-accent: #1e40af;
-    --pn-table-border: #e5e5e5;
+    --pn-table-border: ${isTinted ? 'rgba(10, 10, 10, 0.14)' : '#e5e5e5'};
   }
   html, body {
     margin: 0;
     padding: 0;
-    background: #ffffff;
+    background: var(--pn-page-bg);
     color: var(--pn-text-soft);
     font-family: var(--pn-body-font);
     font-size: 15px;
@@ -1374,10 +1420,26 @@ ${customFontOverrides}  .content {
     margin-inline-start: 1.5em;
     padding: 0;
   }
-  /* Keep solid round bullets at every nesting depth, matching the editor.
-     Task lists carry inline list-style:none, which overrides this rule. */
-  .content ul {
+  /* Tiered bullets by nesting depth (GitHub #1007), matching the editor:
+     disc, circle, square, cycling for deeper levels. Task lists carry inline
+     list-style:none and are excluded so a bullet inside a task starts at disc. */
+  .content ul:not([style*="list-style:none"]) {
     list-style-type: disc;
+  }
+  .content ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) {
+    list-style-type: circle;
+  }
+  .content ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) {
+    list-style-type: square;
+  }
+  .content ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) {
+    list-style-type: disc;
+  }
+  .content ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) {
+    list-style-type: circle;
+  }
+  .content ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) > li > ul:not([style*="list-style:none"]) {
+    list-style-type: square;
   }
   .content li > ul, .content li > ol {
     margin-top: 0.2em;
@@ -1410,6 +1472,16 @@ ${nestedNumbersCss()}  .content blockquote {
     color: var(--pn-accent);
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+  /* Inline #tags: accent pill matching the editor and burn viewer. */
+  .content .pn-inline-tag {
+    padding: 0.04em 0.36em;
+    border-radius: 9999px;
+    background: rgba(30, 64, 175, 0.12);
+    color: var(--pn-accent);
+    font-weight: 500;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
   /* Computed table formula value: subtle dotted underline matching editor. */
   .content .pn-formula-value {
@@ -1618,7 +1690,7 @@ ${checkedTaskReminderCss()}  /* Location map card. */
   .content .vault-fields {
     border-collapse: separate;
     border-spacing: 0;
-    border: 1px solid #d4d4d4;
+    border: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.18)' : '#d4d4d4'};
     width: 100%;
     margin: 0 0 1.5em;
     table-layout: fixed;
@@ -1629,8 +1701,8 @@ ${checkedTaskReminderCss()}  /* Location map card. */
     text-align: left;
     padding: 8px 12px;
     border: none;
-    border-right: 1px solid #d4d4d4;
-    background: #f8f8f8;
+    border-right: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.18)' : '#d4d4d4'};
+    background: ${isTinted ? 'rgba(10, 10, 10, 0.05)' : '#f8f8f8'};
     font-family: var(--pn-sans);
     font-size: 0.9em;
     vertical-align: top;
@@ -1643,7 +1715,7 @@ ${checkedTaskReminderCss()}  /* Location map card. */
   }
   .content .vault-fields tr + tr th,
   .content .vault-fields tr + tr td {
-    border-top: 1px solid #d4d4d4;
+    border-top: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.18)' : '#d4d4d4'};
   }
   .content .vault-fields td.mono {
     font-family: var(--pn-mono);
@@ -1691,7 +1763,7 @@ ${checkedTaskReminderCss()}  /* Location map card. */
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #ece9e4;
+    background: ${isTinted ? 'rgba(10, 10, 10, 0.08)' : '#ece9e4'};
     color: #57534e;
     font-size: 1.6rem;
     font-weight: 600;
@@ -1723,7 +1795,7 @@ ${checkedTaskReminderCss()}  /* Location map card. */
     grid-template-columns: 9rem minmax(0, 1fr);
     gap: 1rem;
     padding: 0.3rem 0;
-    border-top: 1px solid #eeece7;
+    border-top: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.12)' : '#eeece7'};
   }
   .contact-row dt {
     color: #6b6660;
@@ -1737,7 +1809,7 @@ ${checkedTaskReminderCss()}  /* Location map card. */
   .contact-notes {
     margin: 0;
     padding-top: 0.3rem;
-    border-top: 1px solid #eeece7;
+    border-top: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.12)' : '#eeece7'};
   }
   .contact-notes > :first-child {
     margin-top: 0;
@@ -1774,6 +1846,13 @@ ${checkedTaskReminderCss()}  /* Location map card. */
   .content .pn-callout-column .pn-kanban-col-body > ul > li ul {
     margin-inline-start: 0.4em;
   }
+  .content .pn-callout-kanban[data-kanban-checkboxes="false"] .pn-callout-column .pn-kanban-col-body > ul > li > input[type="checkbox"] {
+    display: none !important;
+  }
+  .content .pn-callout-kanban[data-kanban-checkboxes="false"] .pn-callout-column .pn-kanban-col-body > ul > li > span > .pn-task-done {
+    text-decoration: none !important;
+    opacity: 1 !important;
+  }
   .content .pn-columns-col > :first-child { margin-top: 0 }
   .content .pn-columns-col > :last-child { margin-bottom: 0 }
   .content .pn-columns[data-border-style="divider"] > .pn-columns-col { position: relative }
@@ -1809,7 +1888,7 @@ ${checkedTaskReminderCss()}  /* Location map card. */
       border-top: var(--pn-col-bw, 1px) var(--pn-col-bs, solid) var(--pn-col-bc, rgba(128,128,128,0.45));
     }
   }
-${pageNumbersPrintCss(pageNumbers)}
+${pageNumbersPrintCss(pageNumbers, pageBg)}
   @media print {
     /* Paper cannot be clicked, so spoilers print legible inside a subtle
        dashed pill that still marks them as spoilers. */
@@ -1822,7 +1901,7 @@ ${pageNumbersPrintCss(pageNumbers)}
     }
     .content .pn-spoiler-text { filter: none; opacity: 1; }
     html, body {
-      background: #ffffff;
+      background: var(--pn-page-bg);
       /* Slightly softer than screen #404040 and 10pt to match the editor's
          perceived weight and line density in vector PDF output (where
          -webkit-font-smoothing: antialiased does not thin stems). Exact color
@@ -1835,7 +1914,18 @@ ${pageNumbersPrintCss(pageNumbers)}
       padding: 0;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
-    }
+    }${isTinted ? `
+    /* Fixed viewport layer repeats on every printed page in WebKit/Safari and
+       Firefox so tinted notes fill half-empty trailing pages cleanly. */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: var(--pn-page-bg);
+      z-index: -1;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }` : ''}
     .content {
       /* 1px horizontal breathing room keeps border-collapse half-pixel right
          borders and rounded right edges of callouts and copy boxes inside the
@@ -1893,7 +1983,10 @@ ${pageNumbersPrintCss(pageNumbers)}
     .content .pn-callout-column,
     .content .pn-column-count,
     .content .pn-callout-column .pn-kanban-col-body > ul > li,
+    .content .pn-inline-tag,
     .content .pn-task-reminder,
+    .content .pn-task-priority,
+    .content .pn-task-done-stamp,
     .content .pn-attachment-chip,
     .content .pn-map-link,
     .content figure.doodle,
@@ -1961,9 +2054,9 @@ ${pageNumbersPrintCss(pageNumbers)}
   .trackers {
     margin: 0 0 1.75rem;
     padding: 0.85rem 1rem;
-    border: 1px solid #e6e3dd;
+    border: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.12)' : '#e6e3dd'};
     border-radius: 8px;
-    background: #fbfaf8;
+    background: ${isTinted ? 'rgba(255, 255, 255, 0.45)' : '#fbfaf8'};
     break-inside: avoid;
     page-break-inside: avoid;
   }
@@ -1987,7 +2080,7 @@ ${pageNumbersPrintCss(pageNumbers)}
     justify-content: space-between;
     align-items: baseline;
     gap: 0.75rem;
-    border-bottom: 1px solid #eeece7;
+    border-bottom: 1px solid ${isTinted ? 'rgba(10, 10, 10, 0.1)' : '#eeece7'};
     padding-bottom: 0.3rem;
   }
   .tracker-row dt {
@@ -2025,6 +2118,12 @@ ${bodyHtml}
 `;
 }
 
+export interface NoteExportColorSettings {
+  itemStyles: ItemStyles;
+  tintNotes: boolean;
+  noteColorStyle: NoteColorStyle;
+}
+
 /**
  * Export a single note as self-contained .html with images embedded
  * as data URIs. Returns the pictures it could not read, which stay
@@ -2035,6 +2134,7 @@ export async function exportSingleHtml(
   imageStore?: ImageStore | null,
   folders: FolderDef[] = [],
   attachmentStore?: AttachmentStore | null,
+  colorSettings?: NoteExportColorSettings,
 ): Promise<MissingBlob[]> {
   const resolved = await resolveBodyImages(note.body, imageStore, attachmentStore);
   // Fetch and inline any remaining same-origin image paths
@@ -2043,7 +2143,10 @@ export async function exportSingleHtml(
   let body = await inlineContactPhoto(note, await inlineSameOriginImages(resolved.body));
   // KaTeX and lowlight are fetched on demand, only for a body that needs them.
   await prepareRender(body);
-  let html = buildNoteHtmlDocument({ ...note, body }, folderNamePath(folders, note.folderId));
+  const noteColor = colorSettings
+    ? resolveNoteBackgroundColor(note, colorSettings.itemStyles, colorSettings.tintNotes, colorSettings.noteColorStyle)
+    : undefined;
+  let html = buildNoteHtmlDocument({ ...note, body }, folderNamePath(folders, note.folderId), false, noteColor);
   // Inline favicon images so the .html works fully offline.
   html = await inlineRenderedFavicons(html);
   await downloadBlob(
@@ -2071,6 +2174,7 @@ export async function exportAllHtmlZip(
   attachmentStore?: AttachmentStore | null,
   signal?: AbortSignal,
   fileStem = 'privacynotes-backup',
+  colorSettings?: NoteExportColorSettings,
 ): Promise<BulkExportResult> {
   const { default: JSZip } = await import('jszip');
   const zip = new JSZip();
@@ -2089,7 +2193,10 @@ export async function exportAllHtmlZip(
     for (const gap of resolved.missing) if (!missing.has(gap.id)) missing.set(gap.id, gap);
     let body = await inlineContactPhoto(note, await inlineSameOriginImages(resolved.body));
     await prepareRender(body);
-    let noteHtml = buildNoteHtmlDocument({ ...note, body }, folderNamePath(folders, note.folderId));
+    const noteColor = colorSettings
+      ? resolveNoteBackgroundColor(note, colorSettings.itemStyles, colorSettings.tintNotes, colorSettings.noteColorStyle)
+      : undefined;
+    let noteHtml = buildNoteHtmlDocument({ ...note, body }, folderNamePath(folders, note.folderId), false, noteColor);
     noteHtml = await inlineRenderedFavicons(noteHtml);
     zip.file(filename, noteHtml);
   }
@@ -2134,6 +2241,7 @@ async function printViaOs(
   html: string,
   jobName: string,
   pageNumbers: NativePrintPageNumbers | null,
+  pageBg: string | null,
 ): Promise<boolean> {
   if (detectPlatform() === 'web') return false;
   const android = window.__pnPrint;
@@ -2143,7 +2251,7 @@ async function printViaOs(
   }
   try {
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke('print_html', { html, jobName, pageNumbers });
+    await invoke('print_html', { html, jobName, pageNumbers, pageBg });
     return true;
   } catch {
     return false;
@@ -2164,22 +2272,28 @@ export async function printNote(
   folders: FolderDef[] = [],
   attachmentStore?: AttachmentStore | null,
   titleOnly = false,
+  colorSettings?: NoteExportColorSettings,
 ): Promise<void> {
   const resolved = await resolveBodyImages(note.body, imageStore, attachmentStore);
   let body = await inlineContactPhoto(note, await inlineSameOriginImages(resolved.body));
   // KaTeX and lowlight are fetched on demand, only for a body that needs them.
   await prepareRender(body);
-  let html = buildNoteHtmlDocument({ ...note, body }, folderNamePath(folders, note.folderId), titleOnly);
+  const localSettings = loadLocalSettings();
+  const resolvedColor = colorSettings
+    ? resolveNoteBackgroundColor(note, colorSettings.itemStyles, colorSettings.tintNotes, colorSettings.noteColorStyle)
+    : resolveNoteBackgroundColor(note, localSettings.itemStyles, localSettings.tintNotes, localSettings.noteColorStyle);
+  let html = buildNoteHtmlDocument({ ...note, body }, folderNamePath(folders, note.folderId), titleOnly, resolvedColor);
   // Inline favicons so they appear in the printed/PDF output.
   html = await inlineRenderedFavicons(html);
 
   const jobName = note.title.trim() || 'Untitled';
-  const pnSetting = readPageNumbers(loadLocalSettings().pageNumbers);
+  const pnSetting = readPageNumbers(localSettings.pageNumbers);
   const nativePageNumbers: NativePrintPageNumbers | null =
     pnSetting.print && pnSetting.placement !== 'off'
       ? { placement: pnSetting.placement, format: pnSetting.format }
       : null;
-  if (await printViaOs(html, jobName, nativePageNumbers)) return;
+  const pageBg = resolvedColor ? NOTE_LIGHT_BG[resolvedColor] : null;
+  if (await printViaOs(html, jobName, nativePageNumbers, pageBg)) return;
 
   // Use a hidden iframe so the print dialog targets only the note,
   // not the app itself.
@@ -2490,6 +2604,7 @@ export function decryptFullBackupZipWithForeignPhrase(
 export const BW_OWN_FIELDS = {
   tags: 'PrivacyNotes tags',
   label: 'PrivacyNotes key label',
+  host: 'PrivacyNotes key host',
   passphrase: 'PrivacyNotes key passphrase',
   billingZip: 'PrivacyNotes billing ZIP',
 } as const;
@@ -2683,8 +2798,12 @@ export async function exportVaultBitwarden(notes: LocalNote[], folders: FolderDe
       };
     } else if (note.type === 'card') {
       const card = parseCardBody(note.body);
+      const extras = cardExtrasOf(note.trackers);
       base.type = 3;
       base.notes = card.notes;
+      for (const f of extras.fields) {
+        userFields.push({ name: f.label, value: f.value, type: isPublicField(f) ? 0 : 1, linkedId: null });
+      }
       base.card = {
         cardholderName: card.cardholderName,
         brand: detectCardNetwork(card.cardNumber),
@@ -2696,14 +2815,19 @@ export async function exportVaultBitwarden(notes: LocalNote[], folders: FolderDe
       addField(BW_OWN_FIELDS.billingZip, card.billingZip);
     } else if (note.type === 'ssh-key') {
       const key = parseSshKeyBody(note.body);
+      const extras = sshExtrasOf(note.trackers);
       base.type = 5;
       base.notes = key.notes;
+      for (const f of extras.fields) {
+        userFields.push({ name: f.label, value: f.value, type: isPublicField(f) ? 0 : 1, linkedId: null });
+      }
       base.sshKey = {
         privateKey: key.privateKey,
         publicKey: key.publicKey,
         keyFingerprint: '',
       };
       addField(BW_OWN_FIELDS.label, key.label);
+      addField(BW_OWN_FIELDS.host, key.host);
       addField(BW_OWN_FIELDS.passphrase, key.passphrase, 1);
     }
 
@@ -2737,9 +2861,9 @@ export async function exportVaultBitwarden(notes: LocalNote[], folders: FolderDe
  */
 function nestedNumbersCss(): string {
   if (readNestedNumbers() !== 'outline') return '';
-  return `  .content ol:not(ul ol) > li::marker { content: counters(list-item, '.') '. '; }
-  .content ol[style*="persian"]:not(ul ol) > li::marker { content: counters(list-item, '.', persian) '. '; }
-  .content ol ol:not(ul ol) { margin-inline-start: 2.5em; }
+  return `  .content ol ol:not(ul ol):not(.footnotes ol) > li::marker { content: counters(list-item, '.') '. '; }
+  .content ol ol[style*="persian"]:not(ul ol):not(.footnotes ol) > li::marker { content: counters(list-item, '.', persian) '. '; }
+  .content ol ol:not(ul ol):not(.footnotes ol) { margin-inline-start: 2.5em; }
 `;
 }
 
@@ -2763,5 +2887,5 @@ function checkedTaskReminderCss(): string {
   if (strike) {
     decls.push('    text-decoration: line-through;');
   }
-  return `  .content .pn-task-done .pn-task-reminder {\n${decls.join('\n')}\n  }\n`;
+  return `  .content .pn-task-done .pn-task-reminder,\n  .content .pn-task-done .pn-task-priority {\n${decls.join('\n')}\n  }\n`;
 }

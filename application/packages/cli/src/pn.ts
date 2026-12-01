@@ -4,7 +4,12 @@
  * for `privacynotes login` is read from a prompt or a pipe, never from the arguments,
  * so it stays out of the shell history. The config file holds a token that
  * can only add notes; it is written with mode 0600.
- * Spec: docs/internal/plans/agent-cli.md (section 3.5)
+ *
+ * Local commands (`ls`, `search`, `cat`, `folders`, `tags`, `mv`, `tag`, `edit`,
+ * `rm`, `restore`, `status`, `mcp`, and local-first `save`) talk to the running,
+ * unlocked desktop app over the local bridge (`bridge.ts`) and work without `cli.json`.
+ *
+ * Spec: docs/internal/plans/agent-cli.md (section 3.5); docs/internal/plans/cli-local-access.md (section 3)
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,9 +17,10 @@ import { hostname, homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { INBOX_NOTE_LIMITS } from '@notes/shared/extension';
+import { bridgeCall, saveWithBridgeFallback } from './bridge';
 import { buildNote, CliError, EXIT, forget, HELP, login, notConnected, parseArgs, parseConnection, save, type Connection, type Fetch, type PendingLogin, type PendingStore } from './core';
 import { handleMcpLine } from './mcp';
-import { ago, chips, kilobytes, kv, renderCard, sizeBar, wantsColor, type Card, type Style } from './ui';
+import { ago, chips, kilobytes, kv, renderCard, sizeBar, wantsColor, type Card, type Row, type Style } from './ui';
 
 declare const __PN_VERSION__: string;
 
@@ -72,6 +78,20 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+async function readBodyInput(file: string | undefined, example: string): Promise<string> {
+  if (file && file !== '-') {
+    try {
+      return readFileSync(file, 'utf8');
+    } catch {
+      throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', `privacynotes cannot read ${file}.`, 'check the path');
+    }
+  }
+  if (!process.stdin.isTTY) {
+    return readStdin();
+  }
+  throw new CliError(EXIT.input, 'no_input', 'NOTHING TO READ', 'Name a file, or pipe Markdown in.', example);
+}
+
 const style = (stream: NodeJS.WriteStream, json: boolean): Style => ({
   color: !json && wantsColor(stream.isTTY, process.env),
   columns: stream.columns || 60,
@@ -108,6 +128,48 @@ function show(json: boolean, value: Record<string, unknown>, card: Card): void {
   process.stdout.write(s.color ? `\n${renderCard(card, s)}\n\n` : `${renderCard(card, s)}\n`);
 }
 
+interface WireNoteListItem {
+  id: string;
+  title: string;
+  type: string;
+  tags: string[];
+  inlineTags: string[];
+  folder: { id: string | null; path: string };
+  createdAt: string;
+  editedAt: string;
+  rev: string;
+  readOnly: boolean;
+  pinned: boolean;
+  archived: boolean;
+  trashed: boolean;
+  preview: string;
+  bytes: number;
+}
+
+interface WireNoteFull extends Omit<WireNoteListItem, 'preview' | 'bytes'> {
+  markdown: string;
+}
+
+interface WireStatus {
+  account: string;
+  on: boolean;
+  scope: { all: boolean; unfiled: boolean; folders: { id: string; path: string }[] };
+  can: { read: boolean; add: boolean; organize: boolean; edit: boolean; trash: boolean };
+}
+
+function formatNoteRows(notes: WireNoteListItem[]): Row[] {
+  if (notes.length === 0) return [[['No notes matched.', 'dim']]];
+  const now = new Date();
+  const rows: Row[] = [];
+  for (const n of notes) {
+    const title = n.title || 'Untitled';
+    const where = n.folder.path || 'Outside folders';
+    const meta = `${n.id.slice(0, 8)} · ${where} · ${ago(n.editedAt, now)}`;
+    rows.push([[title, 'bold']], [[meta, 'dim']]);
+  }
+  return rows;
+}
+
 async function main(argv: string[], json: { on: boolean }): Promise<number> {
   const major = Number(process.versions.node.split('.')[0]);
   if (major < 20) {
@@ -140,16 +202,70 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
 
   if (args.command === 'status') {
     const c = readConnection();
-    if (!c) throw notConnected();
-    show(args.json, { connected: true, label: c.label, account: c.account.slice(0, 8), lastSave: c.lastSave ?? null }, {
-      tone: 'brand',
-      badge: '● STATUS',
-      rows: [
-        kv('state', ['connected', 'ok']),
-        kv('computer', [c.label]),
-        c.lastSave ? kv('last save', [c.lastSave.title || 'Untitled'], [`, ${ago(c.lastSave.at, new Date())}`, 'dim']) : kv('last save', ['none yet', 'dim']),
-      ],
-    });
+    let local: WireStatus | null = null;
+    try {
+      local = await bridgeCall<WireStatus>('status', {}, 'cli');
+    } catch {
+      local = null;
+    }
+    const allowedActions = local
+      ? [
+        local.can.read ? 'read' : null,
+        local.can.add ? 'add' : null,
+        local.can.organize ? 'organize' : null,
+        local.can.edit ? 'edit' : null,
+        local.can.trash ? 'trash' : null,
+      ].filter((x): x is string => x !== null)
+      : [];
+    const scopeLabel = local
+      ? local.scope.all
+        ? 'all notes'
+        : [
+          ...local.scope.folders.map((f) => f.path || f.id),
+          ...(local.scope.unfiled ? ['outside folders'] : []),
+        ].join(', ') || 'none'
+      : 'none';
+    const rows: Row[] = [
+      c
+        ? kv('cloud', ['connected', 'ok'], [` (${c.label})`, 'dim'])
+        : kv('cloud', ['not connected', 'dim']),
+      ...(c
+        ? [
+          c.lastSave
+            ? kv('last save', [c.lastSave.title || 'Untitled'], [`, ${ago(c.lastSave.at, new Date())}`, 'dim'])
+            : kv('last save', ['none yet', 'dim']),
+        ]
+        : []),
+      local && local.on
+        ? kv('local', ['reachable', 'ok'], [` (${local.account.slice(0, 8)})`, 'dim'])
+        : kv('local', ['not reachable', 'dim']),
+      ...(local && local.on
+        ? [
+          kv('scope', [scopeLabel]),
+          kv('allowed', [allowedActions.join(', ') || 'none']),
+        ]
+        : []),
+    ];
+    show(
+      args.json,
+      {
+        connected: Boolean(c),
+        ...(c ? { label: c.label, account: c.account.slice(0, 8), lastSave: c.lastSave ?? null } : {}),
+        local: local && local.on
+          ? {
+            reachable: true,
+            account: local.account.slice(0, 8),
+            scope: local.scope,
+            can: local.can,
+          }
+          : { reachable: false },
+      },
+      {
+        tone: 'brand',
+        badge: '● STATUS',
+        rows,
+      },
+    );
     return EXIT.ok;
   }
 
@@ -173,37 +289,237 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
   }
 
   if (args.command === 'save') {
+    const markdown = await readBodyInput(args.positional[0], 'privacynotes save note.md');
+    // Validate limits locally before touching the bridge or server.
+    const checked = buildNote(markdown, { title: args.title, tags: args.tags, id: randomUUID(), now: new Date() });
     const c = readConnection();
-    if (!c) throw notConnected();
-    const file = args.positional[0];
-    let markdown: string;
-    if (file && file !== '-') {
-      try {
-        markdown = readFileSync(file, 'utf8');
-      } catch {
-        throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', `privacynotes cannot read ${file}.`, 'check the path');
-      }
-    } else if (!process.stdin.isTTY) {
-      markdown = await readStdin();
-    } else {
-      throw new CliError(EXIT.input, 'no_input', 'NOTHING TO SAVE', 'Name a file, or pipe Markdown in.', 'privacynotes save note.md');
+    const res = await saveWithBridgeFallback({
+      markdown: checked.markdown,
+      ...(args.title !== undefined ? { title: args.title } : {}),
+      tags: checked.tags,
+      ...(args.folder !== undefined ? { folder: args.folder } : {}),
+      client: 'cli',
+      connection: c,
+      callBridge: (m, p, cl) => bridgeCall(m, p, cl),
+      saveCloud: async () => {
+        if (!c) throw notConnected();
+        const saved = await saveCloudNote(c, { markdown: checked.markdown, title: args.title, tags: checked.tags });
+        return {
+          id: saved.id,
+          title: saved.title,
+          tags: saved.tags,
+          bytes: Buffer.byteLength(saved.markdown, 'utf8'),
+        };
+      },
+    });
+    const size = res.bytes > INBOX_NOTE_LIMITS.bodyBytes * 0.05
+      ? kv('size', ...sizeBar(res.bytes, INBOX_NOTE_LIMITS.bodyBytes), [`  ${kilobytes(res.bytes)} of ${kilobytes(INBOX_NOTE_LIMITS.bodyBytes)}`, 'dim'])
+      : kv('size', [kilobytes(res.bytes)]);
+    const folderLabel = res.via === 'app' ? (res.folder?.path || 'Outside folders') : 'Agent';
+    show(
+      args.json,
+      {
+        ...(res.via === 'app' ? { noteId: res.id, id: res.id } : { id: res.id }),
+        title: res.title,
+        tags: res.tags,
+        bytes: res.bytes,
+        ...(res.folder ? { folder: res.folder } : {}),
+        via: res.via,
+      },
+      {
+        tone: 'ok',
+        badge: '✓ SAVED',
+        rows: [
+          [[res.title || 'Untitled', 'bold']],
+          [['']],
+          kv('folder', [folderLabel]),
+          ...(res.tags.length ? [kv('tags', ...chips(res.tags))] : []),
+          size,
+        ],
+        footer: res.via === 'app'
+          ? [['Saved in PrivacyNotes', 'ok'], [' · ', 'dim'], [res.id.slice(0, 8), 'dim']]
+          : [['Encrypted on this computer', 'dim'], [' · ', 'dim'], ['shows after the next sync', 'ok']],
+      },
+    );
+    return EXIT.ok;
+  }
+
+  if (args.command === 'ls') {
+    const params: Record<string, unknown> = {
+      ...(args.folder !== undefined ? { folder: args.folder } : {}),
+      ...(args.tags.length > 0 ? { tag: args.tags[0] } : {}),
+      ...(args.type !== undefined ? { type: args.type } : {}),
+      ...(args.archived ? { archived: true } : {}),
+      ...(args.trashed ? { trashed: true } : {}),
+      ...(args.limit !== undefined ? { limit: args.limit } : {}),
+      ...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
+    };
+    const res = await bridgeCall<{ notes: WireNoteListItem[]; nextCursor: string | null }>('notes.list', params, 'cli');
+    show(args.json, res as unknown as Record<string, unknown>, {
+      tone: 'brand',
+      badge: `● NOTES (${res.notes.length})`,
+      rows: formatNoteRows(res.notes),
+      ...(res.nextCursor ? { footer: [['More available: ', 'dim'], [`--cursor ${res.nextCursor}`, 'accent']] } : {}),
+    });
+    return EXIT.ok;
+  }
+
+  if (args.command === 'search') {
+    const query = args.positional.join(' ').trim();
+    if (!query) {
+      throw new CliError(EXIT.input, 'bad_request', 'MISSING QUERY', 'Provide text to search for.', 'privacynotes search "meeting notes"');
     }
-    const note = await saveNote(c, { markdown, title: args.title, tags: args.tags });
-    const bytes = new TextEncoder().encode(note.markdown).length;
-    const size = bytes > INBOX_NOTE_LIMITS.bodyBytes * 0.05
-      ? kv('size', ...sizeBar(bytes, INBOX_NOTE_LIMITS.bodyBytes), [`  ${kilobytes(bytes)} of ${kilobytes(INBOX_NOTE_LIMITS.bodyBytes)}`, 'dim'])
-      : kv('size', [kilobytes(bytes)]);
-    show(args.json, { id: note.id, title: note.title, tags: note.tags, bytes }, {
+    const params: Record<string, unknown> = {
+      query,
+      ...(args.limit !== undefined ? { limit: args.limit } : {}),
+      ...(args.archived ? { archived: true } : {}),
+    };
+    const res = await bridgeCall<{ notes: WireNoteListItem[] }>('notes.search', params, 'cli');
+    show(args.json, res as unknown as Record<string, unknown>, {
+      tone: 'brand',
+      badge: `● SEARCH (${res.notes.length})`,
+      rows: formatNoteRows(res.notes),
+    });
+    return EXIT.ok;
+  }
+
+  if (args.command === 'cat') {
+    const id = args.positional[0]?.trim();
+    if (!id) {
+      throw new CliError(EXIT.input, 'bad_request', 'MISSING ID', 'Name the note id to read.', 'privacynotes cat <id>');
+    }
+    const note = await bridgeCall<WireNoteFull>('notes.read', { id }, 'cli');
+    if (args.json) {
+      process.stdout.write(`${JSON.stringify(note)}\n`);
+    } else {
+      const out = note.markdown.endsWith('\n') || note.markdown.length === 0 ? note.markdown : `${note.markdown}\n`;
+      process.stdout.write(out);
+    }
+    return EXIT.ok;
+  }
+
+  if (args.command === 'folders') {
+    const res = await bridgeCall<{ folders: { id: string; path: string }[]; unfiled: boolean }>('folders.list', {}, 'cli');
+    const rows: Row[] = res.folders.map((f) => [[f.path || f.id, 'bold'], [`  ${f.id}`, 'dim']]);
+    if (res.unfiled) rows.push([['/ (outside folders)', 'dim']]);
+    if (rows.length === 0) rows.push([['No folders in scope.', 'dim']]);
+    show(args.json, res as unknown as Record<string, unknown>, {
+      tone: 'brand',
+      badge: `● FOLDERS (${res.folders.length})`,
+      rows,
+    });
+    return EXIT.ok;
+  }
+
+  if (args.command === 'tags') {
+    const res = await bridgeCall<{ tags: { tag: string; count: number }[] }>('tags.list', {}, 'cli');
+    const rows: Row[] = res.tags.length === 0
+      ? [[['No tags on notes in scope.', 'dim']]]
+      : res.tags.map((t) => [[`#${t.tag}`, 'accent'], [`  ${t.count}`, 'dim']]);
+    show(args.json, res as unknown as Record<string, unknown>, {
+      tone: 'brand',
+      badge: `● TAGS (${res.tags.length})`,
+      rows,
+    });
+    return EXIT.ok;
+  }
+
+  if (args.command === 'mv') {
+    const ids = args.positional.filter(Boolean);
+    if (ids.length === 0 || args.to === undefined) {
+      throw new CliError(EXIT.input, 'bad_request', 'BAD INPUT', 'Name at least one note id and a destination with --to.', 'privacynotes mv <id> --to Work');
+    }
+    const res = await bridgeCall<{ ids: string[]; folder: { id: string | null; path: string } }>('notes.move', { ids, to: args.to }, 'cli');
+    show(args.json, res as unknown as Record<string, unknown>, {
       tone: 'ok',
-      badge: '✓ SAVED',
+      badge: '✓ MOVED',
       rows: [
-        [[note.title || 'Untitled', 'bold']],
-        [['']],
-        kv('folder', ['Agent']),
-        ...(note.tags.length ? [kv('tags', ...chips(note.tags))] : []),
-        size,
+        kv('notes', [`${res.ids.length}`]),
+        kv('folder', [res.folder.path || 'Outside folders']),
       ],
-      footer: [['Encrypted on this computer', 'dim'], [' · ', 'dim'], ['shows after the next sync', 'ok']],
+    });
+    return EXIT.ok;
+  }
+
+  if (args.command === 'tag') {
+    const ids = args.positional.filter(Boolean);
+    if (ids.length === 0 || (args.add.length === 0 && args.remove.length === 0)) {
+      throw new CliError(EXIT.input, 'bad_request', 'BAD INPUT', 'Name at least one note id and --add or --remove.', 'privacynotes tag <id> --add work');
+    }
+    const res = await bridgeCall<{ ids: string[]; inline?: string[] }>('notes.tag', {
+      ids,
+      ...(args.add.length > 0 ? { add: args.add } : {}),
+      ...(args.remove.length > 0 ? { remove: args.remove } : {}),
+    }, 'cli');
+    const rows: Row[] = [kv('notes', [`${res.ids.length}`])];
+    if (args.add.length > 0) rows.push(kv('added', ...chips(args.add)));
+    if (args.remove.length > 0) rows.push(kv('removed', ...chips(args.remove)));
+    if (res.inline && res.inline.length > 0) {
+      rows.push(kv('inline', [`kept in body: ${res.inline.map((t) => `#${t}`).join(', ')}`, 'warn']));
+    }
+    show(args.json, res as unknown as Record<string, unknown>, {
+      tone: 'ok',
+      badge: '✓ TAGGED',
+      rows,
+    });
+    return EXIT.ok;
+  }
+
+  if (args.command === 'edit') {
+    const id = args.positional[0]?.trim();
+    if (!id) {
+      throw new CliError(EXIT.input, 'bad_request', 'MISSING ID', 'Name the note id to edit.', 'privacynotes edit <id> --base <rev> note.md');
+    }
+    if (args.append && args.base !== undefined) {
+      throw new CliError(EXIT.input, 'bad_request', 'BAD INPUT', 'Use either --append or --base, not both.');
+    }
+    if (!args.append && !args.base) {
+      throw new CliError(EXIT.input, 'bad_request', 'MISSING BASE', 'Replace needs --base REV from cat --json, or use --append.', 'privacynotes edit <id> --append note.md');
+    }
+    const markdown = await readBodyInput(args.positional[1], 'privacynotes edit <id> --base <rev> note.md');
+    const res = await bridgeCall<{ id: string; rev: string; bytes: number }>('notes.edit', {
+      id,
+      markdown,
+      mode: args.append ? 'append' : 'replace',
+      ...(args.base ? { base: args.base } : {}),
+    }, 'cli');
+    show(args.json, res as unknown as Record<string, unknown>, {
+      tone: 'ok',
+      badge: args.append ? '✓ APPENDED' : '✓ EDITED',
+      rows: [
+        kv('note', [res.id]),
+        kv('rev', [res.rev, 'dim']),
+        kv('size', [kilobytes(res.bytes)]),
+      ],
+    });
+    return EXIT.ok;
+  }
+
+  if (args.command === 'rm') {
+    const ids = args.positional.filter(Boolean);
+    if (ids.length === 0) {
+      throw new CliError(EXIT.input, 'bad_request', 'MISSING ID', 'Name at least one note id to move to the trash.', 'privacynotes rm <id>');
+    }
+    const res = await bridgeCall<{ ids: string[] }>('notes.trash', { ids }, 'cli');
+    show(args.json, res as unknown as Record<string, unknown>, {
+      tone: 'ok',
+      badge: '✓ TRASHED',
+      rows: [kv('notes', [`${res.ids.length} moved to trash`])],
+      footer: [['Restore with: ', 'dim'], [`privacynotes restore ${res.ids[0]}`, 'accent']],
+    });
+    return EXIT.ok;
+  }
+
+  if (args.command === 'restore') {
+    const ids = args.positional.filter(Boolean);
+    if (ids.length === 0) {
+      throw new CliError(EXIT.input, 'bad_request', 'MISSING ID', 'Name at least one trashed note id to restore.', 'privacynotes restore <id>');
+    }
+    const res = await bridgeCall<{ ids: string[] }>('notes.restore', { ids }, 'cli');
+    show(args.json, res as unknown as Record<string, unknown>, {
+      tone: 'ok',
+      badge: '✓ RESTORED',
+      rows: [kv('notes', [`${res.ids.length} restored from trash`])],
     });
     return EXIT.ok;
   }
@@ -216,11 +532,9 @@ async function main(argv: string[], json: { on: boolean }): Promise<number> {
   throw new CliError(EXIT.input, 'unknown_command', 'UNKNOWN COMMAND', `privacynotes does not know "${args.command}".`, 'privacynotes --help');
 }
 
-/** Build, seal and send one note, then remember it for `privacynotes status`. Shared
- *  by `privacynotes save` and the `save_note` tool of `privacynotes mcp`. A save the
- *  server refuses with `not_connected` removes the config file, so the next
- *  `privacynotes status` says not connected. */
-async function saveNote(c: Connection, input: { markdown: string; title?: string; tags: string[] }) {
+/** Build, seal and send one note through the cloud inbox, then remember it for `privacynotes status`.
+ *  Shared by `privacynotes save` (fallback) and the `save_note` tool of `privacynotes mcp`. */
+async function saveCloudNote(c: Connection, input: { markdown: string; title?: string; tags: string[] }) {
   const note = buildNote(input.markdown, { title: input.title, tags: input.tags, id: randomUUID(), now: new Date() });
   await save(fetchFn, FUNCTIONS_URL, c, note, removeConnection);
   writeConnection({ ...c, lastSave: { title: note.title, at: note.savedAt } });
@@ -229,13 +543,18 @@ async function saveNote(c: Connection, input: { markdown: string; title?: string
 
 /** `privacynotes mcp`: one JSON-RPC message a line, answered in order, until stdin
  *  closes. Only answers reach stdout.
- *  Spec: docs/internal/plans/agent-cli.md (section 3.9) */
+ *  Spec: docs/internal/plans/agent-cli.md (section 3.9); docs/internal/plans/cli-local-access.md (section 3.4) */
 async function serveMcp(): Promise<void> {
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const deps = {
     version: __PN_VERSION__,
     connection: readConnection,
-    save: async (c: Connection, input: { markdown: string; title?: string; tags: string[] }) => (await saveNote(c, input)).title,
+    save: async (c: Connection, input: { markdown: string; title?: string; tags: string[] }) => {
+      const note = await saveCloudNote(c, input);
+      return { id: note.id, title: note.title, tags: note.tags, bytes: Buffer.byteLength(note.markdown, 'utf8') };
+    },
+    bridge: <T = Record<string, unknown>>(method: string, params: Record<string, unknown>, client: 'cli' | 'mcp') =>
+      bridgeCall<T>(method, params, client),
   };
   for await (const line of rl) {
     if (!line.trim()) continue;
@@ -254,7 +573,7 @@ main(process.argv.slice(2), json).then(
     if (process.env.PN_DEBUG && !(err instanceof CliError)) process.stderr.write(`${err instanceof Error ? err.stack : String(err)}\n`);
     const e = err instanceof CliError ? err : new CliError(EXIT.refused, 'internal', 'SOMETHING WENT WRONG', 'privacynotes stopped on an error it did not expect.');
     if (json.on) {
-      process.stderr.write(`${JSON.stringify({ error: e.id, message: e.detail, ...(e.fix ? { fix: e.fix } : {}) })}\n`);
+      process.stderr.write(`${JSON.stringify({ error: e.id, message: e.detail, ...(e.fix ? { fix: e.fix } : {}), ...(e.extra ?? {}) })}\n`);
     } else {
       const s = style(process.stderr, false);
       const card: Card = {

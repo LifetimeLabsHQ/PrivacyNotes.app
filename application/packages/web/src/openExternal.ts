@@ -5,8 +5,9 @@
  * anchor interceptor in App.tsx.
  *
  * Web: window.open with noopener, same guarantees as rel="noopener".
- * Tauri (desktop + mobile wrappers): the opener plugin, because the
- * WebView swallows window.open the same way it swallows target=_blank.
+ * Tauri (desktop + mobile wrappers): the opener plugin, through the app's
+ * `open_url` command (nativeShell.ts), because the WebView swallows
+ * window.open the same way it swallows target=_blank.
  * Spec: docs/internal/macos-ios-setup.md (native flows use the same opener plugin)
  * Spec: docs/contrib/gotchas.md (AppImage external links do nothing)
  *
@@ -177,7 +178,10 @@ export function openExternalAsync(raw: string, opts?: OpenExternalOptions): Prom
       platform === 'ios' && !opts?.browser && /^https?:/i.test(url)
         ? ('inAppBrowser' as const)
         : undefined;
-    return import('@tauri-apps/plugin-opener').then(async ({ openUrl }) => {
+    // The app's own command, which waits while the prompt for a storage
+    // secret is open (own-storage.md, PR 4, rule 13); main holds no grant of
+    // the opener plugin.
+    return import('./nativeShell').then(async ({ openUrl }) => {
       try {
         await (openWith ? openUrl(url, openWith) : openUrl(url));
       } catch (err) {

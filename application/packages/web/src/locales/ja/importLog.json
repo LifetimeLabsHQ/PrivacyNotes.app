@@ -134,7 +134,8 @@
     "superFailed_other": "{{count}}件のSuperノートを読み取れませんでした。何も失われないよう、プレーンテキストとして読み込みました。",
     "sheetFailed_other": "{{count}}件のスプレッドシートを読み取れませんでした。何も失われないよう、プレーンテキストとして読み込みました。",
     "authFailed_other": "{{count}}件の認証アプリのノートを読み取れませんでした。何も失われないよう、プレーンテキストとして読み込みました。",
-    "missingFiles_other": "アップロードされた{{count}}個のファイルはバックアップに入っていません。Standard Notesのバックアップにはファイルの中身が含まれないためです。各ノートにはファイルがあった場所が示されています。Standard Notesからファイルをダウンロードして、もう一度追加してください。"
+    "missingFiles_other": "アップロードされた{{count}}個のファイルはバックアップに入っていません。Standard Notesのバックアップにはファイルの中身が含まれないためです。各ノートにはファイルがあった場所が示されています。Standard Notesからファイルをダウンロードして、もう一度追加してください。",
+    "emptyTags_other": "ノートが付いていない {{count}} 個のタグをスキップしました。PrivacyNotes では、タグはノートに付いて初めて表示されます。"
   },
   "anytype": {
     "notAnytype": "これはAnytypeの書き出しデータではありません。Anytypeでスペースの設定を開いて Export を選び、Any-BlockとJSON形式を選んでから、そのzipをここにドロップしてください。",
@@ -584,5 +585,58 @@
     "missingAttachments_other": "エントリーから参照されている{{count}}件の写真または添付ファイルがバックアップに含まれていなかったため、スキップしました。それらも一緒に読み込むには、「Do not backup attachments」のチェックを外してバックアップを作り直してください。",
     "noAttachmentsInXml_other": "{{count}}件の写真または添付ファイルは読み込まれませんでした。単体のDiaroBackup.xmlにはメディアが含まれません。それらも一緒に読み込むには、完全なバックアップの.zipをドロップしてください。",
     "skipped_other": "日付を読み取れなかった{{count}}件のエントリーをスキップしました。"
+  },
+  "places": {
+    "readingGeo": "地図ファイルを読み込み中...",
+    "doctypeRefused": "この XML ファイルには DOCTYPE 宣言が含まれているため、安全のため拒否しました。",
+    "notGpx": "このファイルは有効な GPX ファイルではありません。.gpx ファイル、または .gpx ファイルをまとめた .zip を選んでください。",
+    "noGpxInZip": "その .zip アーカイブの中に .gpx ファイルが見つかりませんでした。",
+    "notStrava": "Strava のアクティビティや GPX トラックが見つかりませんでした。Strava アーカイブの .zip(activities.csv または .gpx ファイル入り)か、単体の .gpx ファイルを選んでください。",
+    "notGoogleMaps": "Google マップの場所が見つかりませんでした。Google Takeout の Saved Places.json または Saved リストの .csv、Google My Maps の .kml/.kmz、または Takeout の .zip を選んでください。",
+    "notOrganicMaps": "Organic Maps のブックマークやトラックが見つかりませんでした。ブックマークリストを .kmz、.kml、または .gpx で書き出してここにドロップしてください。",
+    "notKmlGeoJson": "このファイルは有効な KML、KMZ、または GeoJSON 地図ファイルではありません。",
+    "noGeoItems": "このファイルには座標付きのトラックや場所が見つかりませんでした。",
+    "importedTracks_other": "{{count}} 件の GPS トラックをルート地図と場所のピン付きで読み込みました。",
+    "importedPlaces_other": "{{count}} 件の場所を読み込み、「場所」の地図にピン留めしました。",
+    "rebuiltFolders_other": "{{count}} 件のリストをフォルダとして再現しました({{filed}})。",
+    "skippedNoCoords_other": "座標のない {{count}} 件のアイテムをスキップしました。",
+    "skippedInvalid_other": "読み取れない {{count}} 件のトラックまたは地点をスキップしました。",
+    "stravaUnsupportedTracks_other": "{{count}} 件のアクティビティはバイナリの .fit または .tcx トラックファイルを使用していたため、ルート地図なしでタイトル、日付、統計、説明を読み込みました。",
+    "googleCsvNoCoords_other": "Google マップの CSV の {{count}} 行はリンクに座標がなかったため、Google マップのリンク付きのノートとして読み込みました。"
+  },
+  "spreadsheets": {
+    "legacyXls": "古い .xls ファイルには対応していません。Excel、Google スプレッドシート、または LibreOffice で開き、.xlsx または .csv として保存してください。",
+    "encrypted": "このスプレッドシートはパスワードで保護されているため読み取れません。パスワードを外すか、暗号化されていない .xlsx、.ods、または .csv として書き出してください。",
+    "unsupportedFile": "そのファイルをスプレッドシートとして読み取れませんでした。.xlsx、.ods、.csv、.tsv、またはスプレッドシートをまとめた .zip をドロップしてください。",
+    "invalidXml": "このスプレッドシートファイルは破損しているか、読み取れません。",
+    "emptyFile": "そのファイルにはスプレッドシートのデータが見つかりませんでした。",
+    "importedSheets_other": "{{count}} 枚のシートを表として読み込みました。",
+    "keptFormulas_other": "動作する表の数式を {{count}} 件引き継ぎました。",
+    "keptCellColors_other": "{{count}} 枚のシートでセルの背景色をエディタのパレットに合わせました。",
+    "rebuiltFolders_other": "スプレッドシートから {{count}} 個のフォルダを再現しました({{filed}})。",
+    "formulaFallback_other": "エディタで計算できないスプレッドシート関数を使った {{count}} 件の数式は、保存されていた結果をそのまま残しました。",
+    "largeSheet_other": "{{count}} 枚のシートに {{rows}} 行以上あります。非常に大きな表はエディタで動作が遅く感じられることがあります。",
+    "skippedEmptySheets_other": "空のシートを {{count}} 枚スキップしました。",
+    "skippedLegacyXls_other": "古い .xls ファイルを {{count}} 件スキップしました。読み込むには .xlsx または .csv として保存してください。",
+    "skippedEncrypted_other": "パスワードで保護されたスプレッドシートを {{count}} 件スキップしました。",
+    "sparseGapCollapsed_other": "{{count}} 枚のシートで大きな空白領域を詰め、表としてきれいに収まるようにしました。"
+  },
+  "documents": {
+    "legacyDoc": "古い .doc ファイルには対応していません。Word、Google ドキュメント、または LibreOffice で開き、.docx または .odt として保存してください。",
+    "encrypted": "この文書はパスワードで保護されているため読み取れません。パスワードを外すか、暗号化されていない .docx または .odt として書き出してください。",
+    "unsupportedFile": "そのファイルを文書として読み取れませんでした。.docx、.odt、または文書をまとめた .zip をドロップしてください。",
+    "invalidXml": "この文書ファイルは破損しているか、読み取れません。",
+    "emptyFile": "そのファイルには文書の内容が見つかりませんでした。",
+    "rebuiltFolders_other": "文書から {{count}} 個のフォルダを再現しました({{filed}})。",
+    "skippedLegacyDoc_other": "古い .doc ファイルを {{count}} 件スキップしました。読み込むには .docx または .odt として保存してください。",
+    "skippedEncrypted_other": "パスワードで保護された文書を {{count}} 件スキップしました。"
+  },
+  "craft": {
+    "notCraft": "このファイルにCraftのドキュメントが見つかりません。Craftで All Docs を開き、... メニューから Export as Markdown(または Export as TextBundle)を選んでから、その.zipをここにドロップしてください。",
+    "folders_other": "Craftのスペースから{{count}}個のフォルダを作り直しました。",
+    "callouts_other": "{{count}}個のCraftのブロック装飾をコールアウトに変換しました。",
+    "toggles_other": "{{count}}個のCraftのトグルを折りたたみのコールアウトに変換しました。",
+    "taskLists_other": "{{count}}個のCraftのタスクリストを読み込みました。",
+    "deadLinks_other": "{{count}}件の内部リンクは、この書き出しデータにないCraftのドキュメントを指しているため、タイトルをノートリンクとして残しました。"
   }
 }

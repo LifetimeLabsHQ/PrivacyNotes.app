@@ -12,6 +12,7 @@
  * Spec: docs/internal/plans/crypto-payments.md (section 11d, release switch)
  */
 import { heldPasskeyFaqIds } from './passkeysRelease.ts';
+import { heldOwnStorageFaqIds } from './ownStorageHelp.ts';
 
 const CRYPTO_CHECKOUT_RELEASED = true;
 
@@ -28,9 +29,9 @@ export function cryptoCheckoutReleased(): boolean {
 }
 
 /** The help entries held off the help site until their feature is
- *  released: the crypto checkout's, then the passkey ones
- *  (passkeysRelease.ts). The one list help-page.ts and tools/check-llms.mjs
- *  read. Safe to read from Node. */
+ *  released: the crypto checkout's, the passkey ones (passkeysRelease.ts)
+ *  and the own storage ones (ownStorageHelp.ts). The one list help-page.ts
+ *  and tools/check-llms.mjs read. Safe to read from Node. */
 export function hiddenFaqIds(): readonly string[] {
-  return [...(CRYPTO_CHECKOUT_RELEASED ? [] : ['pay-with-crypto']), ...heldPasskeyFaqIds()];
+  return [...(CRYPTO_CHECKOUT_RELEASED ? [] : ['pay-with-crypto']), ...heldPasskeyFaqIds(), ...heldOwnStorageFaqIds()];
 }

@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Craftのスペースを書き出す",
+      "metaTitle": "Craftのノートを書き出す方法 - PrivacyNotes",
+      "lead": "CraftのスペースをMarkdownまたはTextBundleで書き出すと、PrivacyNotesがフォルダを作り直し、Craftのリンクをノートリンクに変え、ハイライト、トグル、コールアウトを変換し、画像とファイルも読み込みます。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Craftの「All Docs」画面。右側で3点メニューが開き、「Show Daily Notes」「Import」「Export as Markdown」「Export as TextBundle」が表示されている。",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "スペース全体をMarkdownとして書き出す",
+          "steps": [
+            "WebまたはデスクトップでCraftを開き、左のサイドバーでAll Docsをクリックします。",
+            "ドキュメント一覧の右上にある3点メニュー(...)をクリックします。",
+            "「Export as Markdown」を選びます。これはCraftのどのプランでも無料で、フォルダ、ノート、画像、添付ファイルが1つのアーカイブにまとまります。",
+            "Craftが書き出しの作成を終えたら、Downloadをクリックして.zipファイルを保存します。Craft Webが拡張子のないファイル(名前が「zip」)として保存した場合は、末尾が.zipになるように名前を変更してください。",
+            "その.zipを、展開せずそのままPrivacyNotesにドロップしてください。"
+          ],
+          "p": [
+            "Craft Plusをお使いで、すでにTextBundleで書き出している場合は、その.zipまたは.textpackファイルを同じCraftの行にドロップしてください。Share > Export > Markdown (.md)で書き出した単一のドキュメントも単独で読み込めますが、1ファイルの書き出しでは画像がリモートリンクのままになります。"
+          ]
+        },
+        {
+          "h": "PDFやWordではなく、MarkdownかTextBundleを選ぶ",
+          "p": [
+            "PDF、Image、MS Wordの書き出しはドキュメントを平坦にしてしまい、ページ間のリンクも失われます。All Docsから「Export as Markdown」を選べば、フォルダの階層、画像、PDF、そのほかの添付ファイルが.assetsフォルダにまとめて入ります。"
+          ]
+        },
+        {
+          "h": "引き継がれるもの",
+          "p": [
+            "フォルダは整理したとおりの入れ子で作り直され、Unsortedにあるドキュメントは最上位に届きます。サブページとカードは、Craftが見出しの下にインライン展開するため、そのテキストは親ノートの中に残ります。",
+            "見出し、太字、斜体、取り消し線、インラインコード、Craftのハイライト(::text::)、言語つきのコードブロック、インライン数式とブロック数式、表、入れ子のリスト、区切り線、チェックリストが引き継がれます。トグルは折りたたみコールアウトに、Blockの装飾はコールアウトブロックに変わり、[Craft内のリンクはノートリンクになり](/ja/help/note-links)、本文中の#タグはタグのまま残り、画像、PDF、音声、そのほかの添付ファイルはあなたのストレージに読み込まれます。",
+            "空でないDaily Notesは、その日付のジャーナルの記録として読み込まれ、空でないTask inboxまたはTask logbookはタスクリストとして読み込まれます。スター付きの状態とRecently Deletedのドキュメントは、Craftが書き出しに含めません。"
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Anytypeのスペースを書き出す",

@@ -87,6 +87,7 @@ export default function PlacesWidget() {
           items={mapItems}
           selectedId={env.selectedId}
           placesLoaded={placesLoaded}
+          compact
           dark={dark}
           lang={locale}
           onSelectItem={(id) => {
@@ -103,6 +104,9 @@ export default function PlacesWidget() {
             mapFailed: t('notes:location.mapFailed'),
             osmCredit: t('notes:graph.osmCredit'),
             retry: t('auth:signIn.tryAgain'),
+            gestureCtrl: t('notes:location.gestureCtrl'),
+            gestureMac: t('notes:location.gestureMac'),
+            gestureTouch: t('notes:location.gestureTouch'),
           }}
         />
       </div>

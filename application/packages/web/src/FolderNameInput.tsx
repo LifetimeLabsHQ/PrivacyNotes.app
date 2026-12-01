@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { FOLDER_NAME_MAX_LENGTH } from './folders';
 import { Check, X } from './icons';
 import { isImeComposing } from './imeComposing';
+import { useEscapeToClose } from './useEscapeToClose';
 
 /**
  * The inline "name this folder" field, used wherever a folder is created or
@@ -34,6 +35,9 @@ export function FolderNameInput({
   tabIndex?: number;
 }) {
   const { t } = useTranslation('shell');
+  // Register on the shared capture-phase Escape stack so pressing Escape
+  // inside a popover or modal cancels only this inline field first.
+  useEscapeToClose(onCancel, true);
   const rail = scale === 'rail';
   const button =
     'shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-md border border-divider bg-surface-1 transition';

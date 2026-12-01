@@ -23,8 +23,14 @@
     "guideAria": "Guía de importación para {{app}}",
     "guideLabel": "Guía",
     "searchPlaceholder": "Busca tu app",
+    "groupPlaces": "Lugares y rutas",
     "groupCalendar": "Calendario y contactos",
-    "noMatch": "Ninguna app coincide. La mayoría de las apps de notas pueden exportar archivos Markdown, y los archivos Markdown se importan aquí."
+    "noMatch": "Ninguna app coincide. La mayoría de las apps de notas pueden exportar archivos Markdown, y los archivos Markdown se importan aquí.",
+    "healthGroup": "Salud y actividad física",
+    "healthDetail": "Sincronización en el dispositivo",
+    "healthDescIos": "Importa tu historial de pasos, sueño, frecuencia cardíaca en reposo, presión arterial, peso, agua, cafeína y entrenamientos desde Apple Health directamente en este teléfono.",
+    "healthDescAndroid": "Importa tu historial de pasos, sueño, frecuencia cardíaca en reposo, presión arterial, peso, agua, cafeína y entrenamientos desde Health Connect directamente en este teléfono.",
+    "healthOpenAction": "Configurar importación de salud"
   },
   "folderImport": {
     "tagLabel": "Etiquetar también las notas por carpeta",
@@ -117,6 +123,7 @@
     "joplin": "El archivo .jex de File > Export all > \"JEX - Joplin Export File\". Los cuadernos se convierten en carpetas, y las etiquetas, las tareas pendientes, los enlaces entre notas y los adjuntos vienen con ellos.",
     "anytype": "El .zip Any-Block v1 en JSON que sale de Export en los ajustes del espacio, con los archivos y los objetos archivados incluidos. Las colecciones se convierten en carpetas, y las etiquetas, las tareas, los avisos, los desplegables, las tablas, los enlaces entre notas y los archivos vienen con ellas.",
     "capacities": "El .zip de Capacities: Settings > Full Export > Manual Full Export, con los archivos multimedia incluidos. Los tipos de objeto se convierten en carpetas, y las etiquetas, las propiedades, las fechas, los enlaces entre objetos, las tablas, las imágenes y los archivos vienen con ellos.",
+    "craft": "En Craft, abre All Docs, haz clic en el menú ... y elige Export as Markdown (gratis en todos los planes) o Export as TextBundle (Plus), y luego suelta aquí el .zip. Reconstruye las carpetas, convierte los resaltados, los desplegables, los avisos, las fórmulas matemáticas y los enlaces internos en enlaces entre notas, y trae las imágenes, los archivos, las notas diarias y las listas de tareas.",
     "siyuan": "El Data.zip del menú de SiYuan > Data migration > Data.zip > Export, o un cuaderno exportado como SiYuan .sy.zip. Los cuadernos y los documentos anidados se convierten en carpetas, y las etiquetas, las referencias de bloque, los avisos, las fórmulas matemáticas, las tablas y los recursos vienen con ellos.",
     "onenote": "El .onepkg de OneNote para Windows: File > Export > Notebook > OneNote Package. También sirve un archivo de sección (.one) o una carpeta de cuaderno comprimida en un .zip. Las secciones y los grupos de secciones se convierten en carpetas, y las subpáginas, las tareas pendientes, las etiquetas de nota, las tablas, los enlaces entre páginas, las imágenes y los archivos adjuntos vienen con ellos.",
     "upnote": "En UpNote: Settings > Backup > Backup now, y luego comprime en un .zip todo lo que hay en la carpeta de backup. Conserva los cuadernos, las etiquetas, las notas fijadas, los enlaces entre notas, el formato y los adjuntos. Las exportaciones nota a nota desde las apps de móvil también funcionan: elige \"Export to HTML\".",
@@ -125,21 +132,60 @@
     "browserBookmarks": "El archivo de marcadores (.html) que sale de \"Export bookmarks\" en tu navegador, o el .zip que escribe Safari. Chrome, Firefox, Safari, Edge, Opera, Brave y Vivaldi contienen el mismo archivo. Las carpetas y las fechas vienen con él.",
     "vcard": "El archivo .vcf que exporta tu agenda: iPhone y Mac mediante iCloud o Contactos, Android, Contactos de Google. Cada tarjeta se importa, fotos incluidas, e importar el mismo archivo dos veces omite a las personas que ya tienes.",
     "bitwarden": "Exportación sin cifrar de la caja fuerte de Bitwarden (Tools > Export vault > .json, o .zip (with attachments)). Inicios de sesión, tarjetas, claves SSH, notas seguras, códigos TOTP, passkeys y adjuntos vienen todos.",
-    "browserPasswords": "El archivo de contraseñas (.csv) de Chrome, Edge, Brave, Opera, Vivaldi, Firefox o Safari, o el .zip que escribe Safari. Cada fila se convierte en un inicio de sesión. Borra el archivo cuando termines - lleva tus contraseñas en texto plano."
+    "browserPasswords": "El archivo de contraseñas (.csv) de Chrome, Edge, Brave, Opera, Vivaldi, Firefox o Safari, o el .zip que escribe Safari. Cada fila se convierte en un inicio de sesión. Borra el archivo cuando termines - lleva tus contraseñas en texto plano.",
+    "gpx": "Importa rutas de senderismo, carrera, ciclismo o puntos de referencia (.gpx, o varios en un .zip) desde Garmin, Komoot, AllTrails, OsmAnd o apps del Apple Watch. Cada ruta se convierte en una nota con mapa interactivo, distancia, desnivel y fecha.",
+    "strava": "En Strava, solicita tu archivo en Settings > My Account > Download or Delete Your Account y suelta aquí el .zip, o suelta una sola actividad .gpx. Conserva títulos, fechas, etiquetas deportivas, descripciones y rutas GPX.",
+    "googleMaps": "Importa Saved Places de Google Takeout (Saved Places.json, Saved/*.csv o el .zip de Takeout) o un .kml/.kmz de Google My Maps. Cada lista guardada se convierte en una carpeta de notas ubicadas en tu mapa de Lugares.",
+    "organicMaps": "Exporta una lista de marcadores o una ruta desde Organic Maps como .kmz, .kml o .gpx y suéltala aquí. Conserva las carpetas de tus listas, las notas de cada punto y las rutas en el mapa de Lugares.",
+    "kmlGeoJson": "Importa archivos de mapa universales (.kml, .kmz, .geojson o .zip) desde Google Earth, uMap, QGIS o planificadores de viaje. Trae tanto puntos como líneas de ruta a tus notas y a tu mapa de Lugares.",
+    "spreadsheets": "Importa archivos .xlsx, .ods, .csv o .tsv (o un .zip con ellos) desde Excel, Google Sheets, LibreOffice, OpenOffice o Apple Numbers. Cada hoja se convierte en una nota con una tabla, manteniendo activas las fórmulas compatibles y usando los resultados guardados para el resto.",
+    "documents": "Importa archivos .docx u .odt (o un .zip con ellos, incluido Google Drive Takeout) desde Word, Google Docs, LibreOffice, OpenOffice o Apple Pages. Conserva encabezados, formato, listas, enlaces, tablas e imágenes."
   },
   "sourceLabel": {
     "privacynotes": "Copia de seguridad completa de PrivacyNotes",
     "browserBookmarks": "Marcadores del navegador",
     "browserPasswords": "Contraseñas del navegador",
     "vcard": "Contactos (vCard)",
-    "markdownFolder": "Archivos Markdown"
+    "markdownFolder": "Archivos Markdown",
+    "gpx": "Rutas GPX",
+    "kmlGeoJson": "KML y GeoJSON",
+    "spreadsheets": "Hojas de cálculo",
+    "documents": "Documentos"
   },
   "restorePick": {
     "intro": "Restaura una copia de seguridad de PrivacyNotes que exportaste antes.",
     "fullBackupTitle": "Copia de seguridad completa (.zip)",
     "fullBackupDesc": "Restaura notas, diarios, elementos de la bóveda, tareas, imágenes, audio y archivos. Una nota que ya tienes se conserva, o se actualiza si la copia de seguridad contiene una versión más reciente.",
     "encryptedBackupTitle": "Copia de seguridad cifrada (.pnbackup, .pnbackupz)",
-    "encryptedBackupDesc": "Restaura una copia de seguridad cifrada con la clave de tu frase. Un .pnbackupz lo devuelve todo, archivos incluidos; un .pnbackup solo contiene texto y metadatos. Las copias de seguridad de otro dispositivo o cuenta pedirán la frase de recuperación de esa copia."
+    "encryptedBackupDesc": "Restaura una copia de seguridad cifrada con la clave de tu frase. Un .pnbackupz lo devuelve todo, archivos incluidos; un .pnbackup solo contiene texto y metadatos. Las copias de seguridad de otro dispositivo o cuenta pedirán la frase de recuperación de esa copia.",
+    "settingsBackupTitle": "Solo ajustes (.json)",
+    "settingsBackupDesc": "Restaura una copia guardada de tus ajustes. Sustituye tu apariencia, editor, disposición, barra lateral, barra de formato, disposición de Inicio y temas personalizados actuales sin tocar notas, carpetas ni bloqueos."
+  },
+  "settingsBackup": {
+    "label": "Copia de seguridad de ajustes",
+    "previewTitle": "Revisa antes de restaurar",
+    "exportedAt": "Guardada {{when}}",
+    "includes": "Ajustes incluidos",
+    "overwriteWarning": "Restaurar sustituye tus ajustes de personalización actuales en este dispositivo y sincroniza las preferencias de la cuenta con tus otros dispositivos. Tus notas, carpetas, PIN, bloqueo de la app y enlaces privados de calendario no cambian.",
+    "restoreButton": "Restaurar ajustes",
+    "restoring": "Restaurando ajustes…",
+    "restoredToast": "Ajustes restaurados.",
+    "exportedToast": "Copia de seguridad de ajustes guardada.",
+    "invalidJson": "Este archivo no es un JSON válido. Elige una copia de seguridad de ajustes exportada desde PrivacyNotes.",
+    "wrongFormat": "Este archivo no es una copia de seguridad de ajustes de PrivacyNotes. Usa Copia de seguridad completa o Copia de seguridad cifrada para restaurar notas.",
+    "newerVersion": "Esta copia de seguridad de ajustes se guardó con una versión más reciente de PrivacyNotes. Actualiza la app y vuelve a intentarlo.",
+    "emptyFile": "Esta copia de seguridad de ajustes no contiene ajustes que restaurar.",
+    "tooLarge": "Este archivo es demasiado grande para ser una copia de seguridad de ajustes.",
+    "groups": {
+      "design": "Apariencia, temas e iconos",
+      "editor": "Editor y preferencias de escritura",
+      "layout": "Disposición, barra lateral y listas",
+      "toolbar": "Barra de formato",
+      "home": "Disposición de Inicio",
+      "dates": "Preferencias de fecha, hora y calendario",
+      "trackers": "Preferencias de registros y check-ins",
+      "language": "Idioma y atajos"
+    }
   },
   "restoreForeign": {
     "title": "Desbloquear con otra frase de recuperación",
@@ -232,6 +278,9 @@
     "intro": "Tus datos son tuyos. Expórtalos cuando quieras, gratis.",
     "manualIntro": "Una copia de todo, hecha ahora. Guárdala en un lugar seguro.",
     "fullBackupHeading": "Copia de seguridad completa",
+    "settingsOnlyHeading": "Solo ajustes",
+    "settingsBackupTitle": "Copia de seguridad de ajustes (.json)",
+    "settingsBackupDesc": "Tu apariencia, editor, disposición, barra lateral, barra de formato, disposición de Inicio y temas personalizados, sin notas, archivos, PIN ni enlaces privados de calendario. JSON plano, portátil entre dispositivos.",
     "portableHeading": "Exportación portátil",
     "vaultOnlyHeading": "Solo bóveda",
     "zipBackupTitle": "Todo, sin cifrar (.zip)",
@@ -248,6 +297,8 @@
     "textBackupDesc": "Todo el contenido de texto y los metadatos como JSON plano. Sin imágenes ni archivos. Guárdalo en un sitio de confianza - esto no está cifrado.",
     "vaultExportTitle": "Exportación de la bóveda (.json)",
     "vaultExportDesc": "Inicios de sesión, tarjetas y claves SSH en formato compatible con Bitwarden. Importable por la mayoría de gestores de contraseñas. Texto plano - manéjalo con cuidado.",
+    "placesExportTitle": "Lugares y rutas (.geojson)",
+    "placesExportDesc": "Cada nota con lugar y ruta GPS en formato estándar GeoJSON, lista para QGIS, uMap o cualquier visor de mapas. Los elementos protegidos con PIN y la papelera quedan fuera.",
     "bookmarksOnlyHeading": "Solo marcadores",
     "bookmarksExportTitle": "Archivo de marcadores (.html)",
     "bookmarksExportDesc": "El archivo de marcadores estándar que lee cualquier navegador. Impórtalo en Chrome, Firefox, Safari o Edge con tus carpetas intactas.",

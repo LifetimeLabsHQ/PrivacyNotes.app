@@ -62,7 +62,7 @@ export function LandingCli({ kicker }: { kicker: ReactNode }) {
     ['app', <Plugs key="p" />, t('cli.tabApp')],
   ];
   const facts: [ReactNode, string][] = [
-    [<LockSimple key="l" />, t('shell:cli.factAddTitle')],
+    [<LockSimple key="l" />, t('cli.factScope')],
     [<ShieldCheck key="e" />, t('shell:cli.factEncTitle')],
     [<FolderSimple key="f" />, t('cli.factFolder')],
     [<BracketsCurly key="j" />, t('cli.factJson')],

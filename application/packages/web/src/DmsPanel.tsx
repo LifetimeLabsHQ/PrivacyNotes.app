@@ -9,6 +9,7 @@ import { intlLocale } from './languages';
 import { RowTitle, ROW_TITLE, SETTINGS_HELP } from './settingsUI';
 import { Switch } from './Switch';
 import { Button, Callout, HelpChip, Modal, ModalFooter, Select, StatTile } from './ui';
+import { loadLocalSettings, updateLocalSettings } from './userSettings';
 
 /**
  * Settings > ID & Sync > Dead man's switch: the toggle, the period, and the
@@ -19,7 +20,17 @@ import { Button, Callout, HelpChip, Modal, ModalFooter, Select, StatTile } from 
 // Spec: docs/internal/specs/dead-mans-switch.md (section 4, default 12 months)
 const DEFAULT_PERIOD: DmsPeriod = 12;
 
-export function DmsPanel() {
+/**
+ * `ownFiles`: the account's files are in its own storage (a developer build only; docs/contrib/own-storage.md, O6).
+ * `ownNotes`: its notes are too (step 3, S10): turning the switch on then writes `dmsWipesStorage` into the sealed
+ * settings, the person's own word that a device may empty the storage when the switch fires, and turning it off clears it.
+ * `armStorage`: what to write for the switch's new state, as the file layer's chooser says for this device
+ * (ownStorageUse.ts, `storageArmingNow`): true or false, or null to write nothing. A device that cannot reach the
+ * storage gets null: its settings are an object in the storage it cannot write, so an arming written here would
+ * reach no other device. The panel then says where the switch can be armed for the storage. Without it nothing is
+ * written for an account whose notes are in its storage.
+ */
+export function DmsPanel({ ownFiles = false, ownNotes = false, armStorage }: { ownFiles?: boolean; ownNotes?: boolean; armStorage?: (switchOn: boolean) => boolean | null }) {
   const { t } = useTranslation('settings');
   const { auth, supabase } = useAuth();
   const pubkey = auth.status === 'authenticated' ? auth.pubkey : null;
@@ -29,6 +40,10 @@ export function DmsPanel() {
   const [busy, setBusy] = useState(false);
   const [period, setPeriod] = useState<DmsPeriod>(DEFAULT_PERIOD);
   const [confirming, setConfirming] = useState(false);
+  /** S10: this device holds the arming for the storage. */
+  const [storageArmed, setStorageArmed] = useState(() => (loadLocalSettings().dmsWipesStorage === true));
+  /** S10: this device cannot write the arming (its store is closed), whatever the switch is set to. */
+  const armElsewhere = ownNotes && (armStorage ? armStorage(true) === null : true);
 
   useEffect(() => {
     if (!pubkey) return;
@@ -64,7 +79,15 @@ export function DmsPanel() {
     }
     setBusy(true);
     try {
-      setStatus(await setDms(supabase, pubkey, months));
+      const next = await setDms(supabase, pubkey, months);
+      // S10: only after our server took the change, only as the person's own act here, and only what the
+      // chooser says for this device: one whose store is closed writes nothing.
+      const arm = armStorage ? armStorage(next.months !== null) : ownNotes ? null : false;
+      if (arm !== null) {
+        updateLocalSettings((s) => ((s.dmsWipesStorage ?? false) === arm ? s : { ...s, dmsWipesStorage: arm }));
+        setStorageArmed(arm);
+      }
+      setStatus(next);
       setFailed(false);
     } catch {
       setFailed(true);
@@ -130,6 +153,18 @@ export function DmsPanel() {
           />
           <StatTile label={t('dms.timerLabel')} value={periodLabel(status.months)} sub={t('dms.timerSub')} />
         </div>
+      )}
+      {/* O6 (fig 14): the switch runs on our server, which never holds the storage's secret. */}
+      {ownFiles && !ownNotes && (
+        <Callout tone="warning" className="mt-2" title={t('ownStorage:app.dmsTitle')}>{t('ownStorage:app.dmsBody')}</Callout>
+      )}
+      {/* S10: with the notes in the storage a device of the account empties it, on the person's arming alone. */}
+      {ownNotes && (
+        <Callout tone="warning" className="mt-2" title={t('ownStorage:app.dmsTitleNotes')}>
+          <p>{t('ownStorage:app.dmsBodyNotes')}</p>
+          {on && !storageArmed && !armElsewhere && <p className="mt-2">{t('ownStorage:app.dmsArmAgain')}</p>}
+          {armElsewhere && <p className="mt-2">{t('ownStorage:app.dmsArmElsewhere')}</p>}
+        </Callout>
       )}
       {failed && <Callout tone="danger" className="mt-2">{t('dms.loadError')}</Callout>}
       <HelpChip surface="dms" />

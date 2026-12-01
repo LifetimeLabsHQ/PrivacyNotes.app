@@ -18,6 +18,7 @@ import { parseAnytype } from './anytype';
 import { parseSiyuan } from './siyuan';
 import { parseOneNote } from './onenote';
 import { parseCapacities } from './capacities';
+import { parseCraft } from './craft';
 import { parseBear } from './bear';
 import { parseUpNote } from './upnote';
 import { parseAppleNotes } from './appleNotes';
@@ -45,6 +46,9 @@ import { parseRaindrop } from './raindrop';
 import { parseVcard } from './vcard';
 import { parseGoogleCalendar } from './googleCalendar';
 import { parseExcalidraw } from './excalidraw';
+import { parseGoogleMaps, parseGpx, parseKmlGeoJson, parseOrganicMaps, parseStrava } from './places';
+import { parseSpreadsheets } from './spreadsheets';
+import { parseDocuments } from './documents';
 
 /** Display names for the markdown-app aliases below. Brand names, so they are
  *  not translated; the row's DESCRIPTION comes from the catalog. */
@@ -238,6 +242,91 @@ export const IMPORTERS: ImporterEntry[] = [
     descKey: 'sourceDesc.obsidianCanvas',
     fileTypes: '.canvas, .zip',
     guide: null,
+  },
+  {
+    id: 'gpx',
+    label: 'GPX tracks',
+    description:
+      'Import hikes, runs, rides, or waypoint files (.gpx, or several zipped together) from Garmin, Komoot, AllTrails, OsmAnd, or Apple Watch apps. Each track becomes a note with an interactive route map, distance, elevation and date.',
+    accept: '.gpx,.zip',
+    enabled: true,
+    sourceTag: 'gpx',
+    parse: parseGpx,
+    group: 'places',
+    icon: { src: '/help/icons/gpx.svg' },
+    labelKey: 'sourceLabel.gpx',
+    descKey: 'sourceDesc.gpx',
+    fileTypes: '.gpx, .zip',
+    guide: null,
+    sortKey: '0',
+  },
+  {
+    id: 'strava',
+    label: 'Strava',
+    description:
+      'In Strava, request your archive under Settings > My Account > Download or Delete Your Account and drop the .zip here, or drop a single .gpx activity. Keeps titles, dates, sport tags, descriptions and GPX trails.',
+    accept: '.zip,.gpx',
+    enabled: true,
+    sourceTag: 'strava',
+    parse: parseStrava,
+    group: 'places',
+    icon: { src: '/help/icons/strava.svg' },
+    labelKey: null,
+    descKey: 'sourceDesc.strava',
+    fileTypes: '.zip, .gpx',
+    guide: null,
+    sortKey: '1',
+  },
+  {
+    id: 'google-maps',
+    label: 'Google Maps',
+    description:
+      'Import Saved Places from Google Takeout (Saved Places.json, Saved/*.csv, or the Takeout .zip) or a Google My Maps .kml/.kmz. Each saved list becomes a folder of pinned notes on your Places map.',
+    accept: '.json,.geojson,.csv,.kml,.kmz,.zip',
+    enabled: true,
+    sourceTag: 'google-maps',
+    parse: parseGoogleMaps,
+    group: 'places',
+    icon: { src: '/help/icons/google-maps.svg' },
+    labelKey: null,
+    descKey: 'sourceDesc.googleMaps',
+    fileTypes: '.json, .csv, .kml, .kmz, .zip',
+    guide: null,
+    sortKey: '2',
+  },
+  {
+    id: 'organic-maps',
+    label: 'Organic Maps',
+    description:
+      'Export a bookmark list or track from Organic Maps as .kmz, .kml or .gpx and drop it here. Keeps your list folders, pin notes and routes on the Places map.',
+    accept: '.kmz,.kml,.gpx,.zip',
+    enabled: true,
+    sourceTag: 'organic-maps',
+    parse: parseOrganicMaps,
+    group: 'places',
+    icon: { src: '/help/icons/organic-maps.svg' },
+    labelKey: null,
+    descKey: 'sourceDesc.organicMaps',
+    fileTypes: '.kmz, .kml, .gpx',
+    guide: null,
+    sortKey: '3',
+  },
+  {
+    id: 'kml-geojson',
+    label: 'KML & GeoJSON',
+    description:
+      'Import universal map files (.kml, .kmz, .geojson, or .zip) from Google Earth, uMap, QGIS or trip planners. Brings in both point pins and route lines into notes and your Places map.',
+    accept: '.kml,.kmz,.geojson,.json,.zip',
+    enabled: true,
+    sourceTag: 'map',
+    parse: parseKmlGeoJson,
+    group: 'places',
+    icon: { src: '/help/icons/kml-geojson.svg' },
+    labelKey: 'sourceLabel.kmlGeoJson',
+    descKey: 'sourceDesc.kmlGeoJson',
+    fileTypes: '.kml, .kmz, .geojson',
+    guide: null,
+    sortKey: '4',
   },
   {
     id: 'evernote',
@@ -648,6 +737,22 @@ export const IMPORTERS: ImporterEntry[] = [
     guide: 'capacities',
   },
   {
+    id: 'craft',
+    label: 'Craft',
+    description:
+      'In Craft, open All Docs, click the ... menu and choose Export as Markdown (free on every plan) or Export as TextBundle (Plus), then drop the .zip here. Rebuilds folders, converts highlights, toggles, callouts, math and internal links into note-links, and brings images, files, daily notes and task lists along.',
+    accept: '.zip,.textpack,.md',
+    enabled: true,
+    sourceTag: 'craft',
+    parse: parseCraft,
+    group: 'notes',
+    icon: { src: '/help/icons/craft.svg' },
+    labelKey: null,
+    descKey: 'sourceDesc.craft',
+    fileTypes: '.zip, .textpack, .md',
+    guide: 'craft',
+  },
+  {
     id: 'siyuan',
     label: 'SiYuan',
     description:
@@ -751,6 +856,42 @@ export const IMPORTERS: ImporterEntry[] = [
     guide: 'markdown',
     counted: true,
   },
+  {
+    id: 'spreadsheets',
+    label: 'Spreadsheets',
+    description:
+      'Import .xlsx, .ods, .csv, or .tsv files (or a .zip of them) from Excel, Google Sheets, LibreOffice, OpenOffice, or Apple Numbers. Each sheet becomes a note with a table, keeping supported formulas live and falling back to saved results for the rest.',
+    accept:
+      '.xlsx,.ods,.csv,.tsv,.xls,.zip,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet,application/vnd.ms-excel,application/zip',
+    enabled: true,
+    sourceTag: 'spreadsheet',
+    parse: parseSpreadsheets,
+    group: 'notes',
+    icon: { src: '/help/icons/spreadsheets.svg' },
+    labelKey: 'sourceLabel.spreadsheets',
+    descKey: 'sourceDesc.spreadsheets',
+    fileTypes: '.xlsx, .ods, .csv, .tsv, .zip',
+    guide: null,
+    searchKeywords: 'excel google sheets libreoffice calc openoffice numbers spreadsheet table csv tsv xlsx ods',
+  },
+  {
+    id: 'documents',
+    label: 'Document files',
+    description:
+      'Import .docx or .odt files (or a .zip of them, including Google Drive Takeout) from Word, Google Docs, LibreOffice, OpenOffice, or Apple Pages. Keeps headings, formatting, lists, links, tables, and images.',
+    accept:
+      '.docx,.odt,.doc,.zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/msword,application/zip',
+    enabled: true,
+    sourceTag: 'document',
+    parse: parseDocuments,
+    group: 'notes',
+    icon: { src: '/help/icons/documents.svg' },
+    labelKey: 'sourceLabel.documents',
+    descKey: 'sourceDesc.documents',
+    fileTypes: '.docx, .odt, .zip',
+    guide: null,
+    searchKeywords: 'word microsoft word google docs libreoffice writer openoffice pages document docx odt takeout',
+  },
 ];
 
 const COUNTED_SOURCE_IDS: ReadonlySet<string> = new Set(
@@ -770,7 +911,7 @@ export function sourceLabel(
   return imp.labelKey ? t(imp.labelKey) : imp.label;
 }
 
-export type PickerSectionKey = 'notes' | 'tasks' | 'drawings' | 'calendar' | 'bookmarks' | 'passwords';
+export type PickerSectionKey = 'notes' | 'tasks' | 'drawings' | 'places' | 'calendar' | 'bookmarks' | 'passwords';
 
 /** Structured picker tile identity (`aliasKey` is `null` for direct importer and Webcal cards). */
 export interface PickerCardKey {
@@ -794,6 +935,7 @@ export type PickerCard =
       /** Settings-search marker override for aliases with their own description (`import.alias.<key>`). */
       aliasSetting: string | null;
       sortKey: string;
+      searchKeywords?: string;
     }
   | {
       kind: 'webcal';
@@ -817,6 +959,7 @@ const SECTION_OF_GROUP: ReadonlyMap<ImporterGroup, PickerSectionKey> = new Map<I
   ['files', 'notes'],
   ['tasks', 'tasks'],
   ['drawings', 'drawings'],
+  ['places', 'places'],
   ['calendar', 'calendar'],
   ['contacts', 'calendar'],
   ['bookmarks', 'bookmarks'],
@@ -827,6 +970,7 @@ const PICKER_SECTIONS: readonly { key: PickerSectionKey; titleKey: string }[] = 
   { key: 'notes', titleKey: 'shell:tagsRail.notes' },
   { key: 'tasks', titleKey: 'shell:tagsRail.tasks' },
   { key: 'drawings', titleKey: 'shell:tagsRail.drawings' },
+  { key: 'places', titleKey: 'importPick.groupPlaces' },
   { key: 'calendar', titleKey: 'importPick.groupCalendar' },
   { key: 'bookmarks', titleKey: 'shell:tagsRail.bookmarks' },
   { key: 'passwords', titleKey: 'shell.tabVault' },
@@ -868,6 +1012,7 @@ export function buildPickerGroups(
         guide: imp.guide,
         aliasSetting: null,
         sortKey: imp.sortKey ?? imp.label.toLowerCase(),
+        ...(imp.searchKeywords ? { searchKeywords: imp.searchKeywords } : {}),
       });
     }
 
@@ -922,7 +1067,13 @@ export function filterPickerCards(
     .map((g) => ({
       ...g,
       cards: g.cards.filter(
-        (c) => Boolean(match(c.label) || match(c.fileTypes) || match(g.title)),
+        (c) =>
+          Boolean(
+            match(c.label) ||
+              match(c.fileTypes) ||
+              match(g.title) ||
+              (c.kind === 'importer' && c.searchKeywords && match(c.searchKeywords)),
+          ),
       ),
     }))
     .filter((g) => g.cards.length > 0);

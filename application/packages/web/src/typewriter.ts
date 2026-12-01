@@ -4,9 +4,9 @@
 // footerLines.ts, on the homepage (React) and on the static pages (the
 // /footer-lines.js bundle). It is plain DOM with no framework and no i18n, so
 // the static pages can run it, and a change to the rhythm or to an exit lands
-// everywhere at once. Each surface brings its own lines and its own `look`
-// (class names), because the app paints with Tailwind and the static pages
-// cannot load it.
+// everywhere at once. Colors flow through CSS custom properties (--tw-accent,
+// --tw-ink, --tw-muted, --tw-danger) with app theme defaults so every surface
+// shares the same motion without duplicating keyframes.
 //
 // Lines are intentionally short so the typewriter never feels laborious on
 // slow connections. The pool is shuffled per mount so nobody always sees the
@@ -26,18 +26,17 @@ function shuffle<T>(arr: T[]): T[] {
 
 // Cadence tuned for the waits users actually sit through (phrase
 // sign-in, OAuth setup): a full type-hold-clear cycle on an average
-// 34-char line is about 2.3 s. The previous 45/20/1400 cadence took ~3.7 s
-// per line, which read as sluggish exactly when the app felt slowest.
-// The clear is one of the short exits below, under half a second.
+// 34-char line is about 2.3 s. The clear is one of the six exits below.
 const TYPE_MS = 30;
 const HOLD_MS = 900;
 
 // ── How a line leaves (every surface) ───────────────────────────
 // Six short exits, none of them a letter-by-letter Backspace (which took a
 // long line one to two seconds), each matched to what its line says (owner,
-// 2026-10-22): select all and delete, encrypt away (a scanner leaves cipher
-// behind it), word by word, fold into a hash, shred, or strike through. With
-// reduced motion every line uses select and delete, because the others move.
+// 2026-10-22): select sweep and snap cut, luminous cipher beam that vaporizes
+// behind it, kinetic word pullback, pinch-to-digest hex pill, cross-cut
+// shredder slot, or ink redaction slash and wipe. With reduced motion every
+// line uses select and delete without motion.
 
 type Exit = 'select' | 'encrypt' | 'words' | 'hash' | 'shred' | 'strike';
 /** The fallback when a catalog does not line up with the lists below. */
@@ -65,20 +64,84 @@ export const LOADING_EXITS: Exit[] = [
   'words', 'hash', 'words', 'select', 'strike', 'select', 'words', 'hash', 'words',
 ];
 
-const SELECT_MS = 420;
+const SELECT_HOLD_MS = 370;
+const SELECT_CUT_MS = 140;
 const SCAN_MS = 14;
-const SCAN_REST_MS = 140;
-const SCAN_FADE_MS = 300;
-const WORD_MS = 60;
-const HASH_FRAME_MS = 70;
+const ENCRYPT_TRAIL = 9;
+const SCAN_TAIL_MS = 210;
+const WORD_POP_MS = 36;
+const HASH_RATIOS = [0.68, 0.44, 0.28];
+const HASH_FRAME_MS = 65;
 const HASH_LENGTH = 8;
-const HASH_HOLD_MS = 320;
-const SHRED_PER_FRAME = 4;
-const SHRED_FRAME_MS = 22;
-const SHRED_FALL_MS = 380;
-const STRIKE_MS = 550;
+const HASH_HOLD_MS = 440;
+const HASH_OUT_MS = 200;
+const SHRED_OPEN_MS = 110;
+const SHRED_PER_FRAME = 3;
+const SHRED_FRAME_MS = 16;
+const SHRED_FALL_MS = 260;
+const SHRED_CLOSE_MS = 160;
+const STRIKE_HOLD_MS = 440;
+const STRIKE_WIPE_MS = 250;
 const CIPHER = '#%&$@*+=<>/|{}[]01';
 const HEX = '0123456789abcdef';
+
+/**
+ * Shared styles for the razor caret, ink character arrival, and all six exits.
+ * Included verbatim in `FOOTER_LINES_CSS` for static pages and injected once
+ * into `document.head` by `ensureTypewriterStyle()` for the app.
+ */
+export const TYPEWRITER_CSS = `.pn-tw-caret{display:inline;padding-inline-end:2px;margin-inline-start:2px;border-radius:2px;background:var(--tw-accent,rgb(var(--pn-accent)));box-shadow:0 0 8px color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 45%,transparent);transition:opacity 120ms ease}
+.pn-tw-caret-blink{animation:pn-tw-breathe 1.05s cubic-bezier(.4,0,.2,1) infinite}
+.pn-tw-caret-off{opacity:0;animation:none}
+@keyframes pn-tw-breathe{0%,100%{opacity:1}50%{opacity:.12}}
+.pn-tw-ink{display:inline;animation:pn-tw-ink-in 95ms cubic-bezier(.22,1,.36,1) both}
+@keyframes pn-tw-ink-in{from{opacity:0;filter:blur(1.2px)}to{opacity:1;filter:blur(0)}}
+.pn-tw-sel{display:inline-block;position:relative;padding:0 3px;border-radius:4px;transition:opacity 120ms ease,transform 130ms cubic-bezier(.4,0,1,1),filter 120ms ease}
+.pn-tw-sel-bg{position:absolute;inset:-1px 0;border-radius:4px;background:color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 22%,transparent);border:1px solid color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 34%,transparent);transform-origin:right center;animation:pn-tw-sel-sweep 190ms cubic-bezier(.16,1,.3,1) both;pointer-events:none}
+[dir=rtl] .pn-tw-sel-bg{transform-origin:left center}
+.pn-tw-sel-txt{position:relative;z-index:1;color:var(--tw-ink,rgb(var(--pn-text)));transition:color 160ms ease}
+.pn-tw-sel-cut{opacity:0;transform:scale(.95);filter:blur(2px)}
+@keyframes pn-tw-sel-sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.pn-tw-strike{display:inline-block;position:relative;clip-path:inset(-4px -4px -4px -4px);transition:clip-path 240ms cubic-bezier(.55,0,.2,1),transform 240ms cubic-bezier(.55,0,.2,1),opacity 200ms ease}
+.pn-tw-strike-txt{display:inline-block;animation:pn-tw-strike-dim 220ms ease both}
+.pn-tw-strike-bar{position:absolute;left:-3px;right:-3px;top:52%;height:1.75px;border-radius:2px;background:var(--tw-danger,rgb(var(--pn-danger)));transform-origin:left center;animation:pn-tw-strike-draw 230ms cubic-bezier(.22,1,.36,1) both}
+[dir=rtl] .pn-tw-strike-bar{transform-origin:right center}
+.pn-tw-strike-wipe{clip-path:inset(-4px -4px -4px 104%);transform:translateX(8px);opacity:0}
+[dir=rtl] .pn-tw-strike-wipe{clip-path:inset(-4px 104% -4px -4px);transform:translateX(-8px)}
+@keyframes pn-tw-strike-draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes pn-tw-strike-dim{to{opacity:.42;filter:blur(.35px)}}
+.pn-tw-enc-ch{display:inline-block;white-space:pre;transition:opacity 210ms cubic-bezier(.4,0,1,1),transform 210ms cubic-bezier(.4,0,1,1),filter 210ms ease,color 90ms ease}
+.pn-tw-enc-head{color:var(--tw-ink,rgb(var(--pn-text)));background:color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 28%,transparent);border-radius:3px;box-shadow:0 0 10px color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 50%,transparent);transform:translateY(-.5px)}
+.pn-tw-enc-trail{color:var(--tw-accent,rgb(var(--pn-accent)));text-shadow:0 0 6px color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 35%,transparent)}
+.pn-tw-enc-cipher{color:color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 72%,var(--tw-muted,rgb(var(--pn-text-muted))))}
+.pn-tw-enc-gone{opacity:0;transform:translateY(-3px) scale(.88);filter:blur(2.5px)}
+.pn-tw-hash{display:inline-flex;align-items:center;justify-content:center;position:relative;transition:letter-spacing 220ms cubic-bezier(.4,0,.2,1),opacity 190ms ease,transform 210ms cubic-bezier(.4,0,.2,1),filter 190ms ease}
+.pn-tw-hash-pinch{letter-spacing:-.16em;color:var(--tw-accent,rgb(var(--pn-accent)))}
+.pn-tw-hash-pill{letter-spacing:.04em;padding:1px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 42%,transparent);background:color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 14%,transparent);color:var(--tw-ink,rgb(var(--pn-text)));font-size:.92em;overflow:hidden;animation:pn-tw-hash-lock 240ms cubic-bezier(.22,1,.36,1) both}
+.pn-tw-hash-pill::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 20%,color-mix(in srgb,var(--tw-ink,rgb(var(--pn-text))) 22%,transparent) 50%,transparent 80%);transform:translateX(-120%);animation:pn-tw-hash-sheen 360ms cubic-bezier(.22,1,.36,1) 40ms forwards}
+.pn-tw-hash-out{opacity:0;transform:scale(.86);filter:blur(3px)}
+@keyframes pn-tw-hash-lock{0%{transform:scale(1.12);opacity:.7}100%{transform:scale(1);opacity:1}}
+@keyframes pn-tw-hash-sheen{to{transform:translateX(120%)}}
+.pn-tw-shred{display:inline-block;position:relative;padding-bottom:3px;clip-path:inset(-30% -8px 0px -8px)}
+.pn-tw-shred-slot{position:absolute;left:-6px;right:-6px;bottom:0;height:1.5px;border-radius:2px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--tw-ink,rgb(var(--pn-text))) 45%,transparent) 15%,color-mix(in srgb,var(--tw-ink,rgb(var(--pn-text))) 45%,transparent) 85%,transparent);transform:scaleX(0);opacity:0;transition:transform 160ms cubic-bezier(.22,1,.36,1),opacity 140ms ease}
+.pn-tw-shred-slot-open{transform:scaleX(1);opacity:1}
+.pn-tw-shred-ch{display:inline-block;white-space:pre;transition:transform 260ms cubic-bezier(.55,.05,.85,.25),opacity 220ms ease-in}
+.pn-tw-shred-fed{opacity:0}
+.pn-tw-word{display:inline-block;white-space:pre;vertical-align:bottom;transition:opacity 130ms ease-out,transform 140ms cubic-bezier(.4,0,1,1),filter 130ms ease-out}
+.pn-tw-word-pop{color:var(--tw-ink,rgb(var(--pn-text)));background:color-mix(in srgb,var(--tw-accent,rgb(var(--pn-accent))) 16%,transparent);border-radius:3px}
+.pn-tw-word-out{opacity:0;transform:translateX(-8px) scale(.92);filter:blur(2px)}
+[dir=rtl] .pn-tw-word-out{transform:translateX(8px) scale(.92)}
+@media (prefers-reduced-motion:reduce){.pn-tw-caret-blink,.pn-tw-ink,.pn-tw-sel-bg,.pn-tw-strike-txt,.pn-tw-strike-bar,.pn-tw-hash-pill,.pn-tw-hash-pill::after{animation:none!important}.pn-tw-caret,.pn-tw-sel,.pn-tw-strike,.pn-tw-enc-ch,.pn-tw-hash,.pn-tw-shred-slot,.pn-tw-shred-ch,.pn-tw-word{transition:none!important}}`;
+
+/** Injects `TYPEWRITER_CSS` into `<head>` once per document (idempotent). */
+export function ensureTypewriterStyle(): void {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.querySelector('style[data-pn-tw]')) return;
+  const style = document.createElement('style');
+  style.setAttribute('data-pn-tw', '');
+  style.textContent = TYPEWRITER_CSS;
+  document.head.append(style);
+}
 
 type Line = { text: string; exit?: Exit };
 
@@ -92,37 +155,36 @@ export function buildPool(lines: string[], loadingOnly: string[] = []): Line[] {
   return shuffle([...withExits(lines, LINE_EXITS), ...withExits(loadingOnly, LOADING_EXITS)]);
 }
 
+function reducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
 function exitFor(line: Line | undefined): Exit {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'select';
+  if (reducedMotion()) return 'select';
   return line?.exit ?? RANDOM_EXITS[Math.floor(Math.random() * RANDOM_EXITS.length)] ?? 'select';
+}
+
+function cipherChar(c: string): string {
+  return c === ' ' ? ' ' : CIPHER[Math.floor(Math.random() * CIPHER.length)] ?? '#';
 }
 
 /** One cipher sign per letter, fixed for the whole scan; spaces stay, so the words keep their shape. */
 export function cipherOf(line: string): string[] {
-  return Array.from(line, (c) => (c === ' ' ? ' ' : CIPHER[Math.floor(Math.random() * CIPHER.length)] ?? '#'));
-}
-
-/** How long the hash is at `frame`: the line shrinks by a third a frame, down to a short hash. */
-function hashLength(lineLength: number, frame: number): number {
-  return Math.max(HASH_LENGTH, Math.floor(lineLength * 0.62 ** frame));
+  return Array.from(line, cipherChar);
 }
 
 function hex(length: number): string {
   return Array.from({ length }, () => HEX[Math.floor(Math.random() * HEX.length)]).join('');
 }
 
-/** The line without its last word, the way Option+Backspace takes it. */
-function dropLastWord(line: string): string {
-  const cut = line.trimEnd().lastIndexOf(' ');
-  return cut <= 0 ? '' : line.slice(0, cut);
-}
-
-/** A random drop order and tilt for each letter of a shredded line. */
+/** Sweeping cross-cut order (left-to-right with slight jitter) and gentle alternating tilts. */
 function shredPlan(length: number): { order: number[]; tilt: number[] } {
-  const order = shuffle(Array.from({ length }, (_, i) => i));
+  const weights = Array.from({ length }, (_, i) => i + (Math.random() * 5 - 2.5));
+  const sorted = Array.from({ length }, (_, i) => i).sort((a, b) => (weights[a] ?? 0) - (weights[b] ?? 0));
   const rank: number[] = [];
-  order.forEach((letter, k) => { rank[letter] = k; });
-  return { order: rank, tilt: Array.from({ length }, () => Math.random() * 60 - 30) };
+  sorted.forEach((letter, k) => { rank[letter] = k; });
+  const tilt = Array.from({ length }, (_, i) => (i % 2 === 0 ? 1 : -1) * (4 + Math.random() * 6));
+  return { order: rank, tilt };
 }
 
 // ── The human rhythm (lock screen, site footer) ─────────────────
@@ -154,24 +216,6 @@ function keyDelay(prev: string, next: string): number {
 
 // ── The engine ──────────────────────────────────────────────────
 
-/** Class names a surface paints the line with. Geometry and motion stay here. */
-export type TypewriterLook = {
-  /** Always on the caret: its color. */
-  caret: string;
-  /** The idle blink of a person's caret. */
-  caretBlink: string;
-  /** The machine caret's pulse. */
-  caretPulse: string;
-  /** A line selected before Delete. */
-  select: string;
-  /** A line struck through. */
-  strike: string;
-  /** Letters already turned to cipher. */
-  cipher: string;
-  /** The letter the scanner is on. */
-  scanner: string;
-};
-
 export type Typewriter = {
   setPaused(paused: boolean): void;
   setRunning(running: boolean): void;
@@ -190,13 +234,13 @@ export type Typewriter = {
  */
 export function mountTypewriter(host: HTMLElement, opts: {
   pool: Line[];
-  look: TypewriterLook;
   human?: boolean;
   paused?: boolean;
   running?: boolean;
   once?: boolean;
 }): Typewriter {
-  const { pool, look, human = false, once = false } = opts;
+  ensureTypewriterStyle();
+  const { pool, human = false, once = false } = opts;
   let paused = opts.paused ?? false;
   let running = opts.running ?? true;
   let lineIdx = 0;
@@ -209,6 +253,8 @@ export function mountTypewriter(host: HTMLElement, opts: {
   let frame = 0;
   let shred: { order: number[]; tilt: number[] } = { order: [], tilt: [] };
   let cipher: string[] = [];
+  let hashDigest = '';
+  let wordTokens: string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const lineEl = document.createElement('span');
@@ -218,61 +264,227 @@ export function mountTypewriter(host: HTMLElement, opts: {
   // is a break opportunity, so a line that just fit pushed the caret alone
   // onto the next row. The joiner keeps it on the last word's row.
   caret.textContent = '\u2060';
-  caret.style.cssText = 'padding-inline-end:0.5ch;margin-inline-start:1px';
   host.replaceChildren(lineEl, caret);
 
-  // The letter spans of an encrypt or shred exit, built once per line so
-  // their transitions run between frames.
-  let built: 'plain' | 'encrypt' | 'shred' = 'plain';
+  type BuiltMode = 'plain' | 'typing' | 'select' | 'strike' | 'encrypt' | 'hash' | 'shred' | 'words';
+  let built: BuiltMode = 'plain';
   let builtFor = '';
+  let typedShown = '';
+
+  function hideCaret(leaving: boolean): boolean {
+    if (!leaving) return false;
+    if (exit === 'select') return frame >= 1;
+    if (exit === 'words') return false;
+    return true;
+  }
 
   function render() {
-    // A real caret stays solid while keys go down and blinks only when idle.
     const leaving = !paused && phase === 'exiting' && text.length > 0;
     const busy = !paused && (phase === 'typing' || leaving);
-    const motion = paused || done ? '' : human ? (busy ? '' : look.caretBlink) : look.caretPulse;
-    caret.className = motion ? `${look.caret} ${motion}` : look.caret;
+    const caretHidden = hideCaret(leaving);
+    const blink = !paused && !done && !caretHidden && (!busy || (!human && phase === 'holding'));
+    caret.className = caretHidden
+      ? 'pn-tw-caret pn-tw-caret-off'
+      : blink
+        ? 'pn-tw-caret pn-tw-caret-blink'
+        : 'pn-tw-caret';
 
-    const mode = leaving && exit === 'encrypt' ? 'encrypt' : leaving && exit === 'shred' ? 'shred' : 'plain';
-    if (mode === 'plain') {
-      if (built !== 'plain') { lineEl.style.cssText = ''; built = 'plain'; }
-      lineEl.className = !leaving ? '' : exit === 'select' ? look.select : exit === 'strike' ? look.strike : '';
-      lineEl.textContent = leaving && frame > 0 && exit === 'hash' ? hex(hashLength(text.length, frame)) : text;
+    // ── Typing & holding ────────────────────────────────────────
+    if (!leaving) {
+      if (paused || reducedMotion() || text.length === 0) {
+        if (built !== 'plain' || lineEl.textContent !== text) {
+          lineEl.className = '';
+          lineEl.textContent = text;
+          built = 'plain';
+          typedShown = text;
+        }
+        return;
+      }
+      if (phase === 'holding' && built === 'typing' && typedShown === text) {
+        return;
+      }
+      if (built !== 'typing') {
+        lineEl.className = '';
+        lineEl.replaceChildren();
+        built = 'typing';
+        typedShown = '';
+      }
+      // Sync character spans incrementally so only newly typed letters run the ink arrival.
+      if (text.startsWith(typedShown)) {
+        for (let i = typedShown.length; i < text.length; i++) {
+          const ch = document.createElement('span');
+          ch.className = 'pn-tw-ink';
+          ch.textContent = text[i] ?? '';
+          lineEl.append(ch);
+        }
+      } else if (typedShown.startsWith(text)) {
+        while (lineEl.childNodes.length > text.length) lineEl.lastChild?.remove();
+      } else {
+        lineEl.replaceChildren(...Array.from(text, (c) => {
+          const ch = document.createElement('span');
+          ch.className = 'pn-tw-ink';
+          ch.textContent = c;
+          return ch;
+        }));
+      }
+      typedShown = text;
       return;
     }
-    if (built !== mode || builtFor !== text) {
-      lineEl.className = '';
-      lineEl.style.cssText = mode === 'encrypt' ? `transition:opacity ${SCAN_FADE_MS}ms` : '';
-      lineEl.replaceChildren(...Array.from(text, (c) => {
-        const letter = document.createElement('span');
-        letter.textContent = c;
-        if (mode === 'shred') {
-          letter.style.cssText = `display:inline-block;white-space:pre;transition:transform ${SHRED_FALL_MS}ms ease-in,opacity ${SHRED_FALL_MS}ms ease-in`;
+
+    // ── Exits ───────────────────────────────────────────────────
+    if (exit === 'select') {
+      if (built !== 'select' || builtFor !== text) {
+        const wrap = document.createElement('span');
+        wrap.className = 'pn-tw-sel';
+        const bg = document.createElement('span');
+        bg.className = 'pn-tw-sel-bg';
+        const txt = document.createElement('span');
+        txt.className = 'pn-tw-sel-txt';
+        txt.textContent = text;
+        wrap.append(bg, txt);
+        lineEl.replaceChildren(wrap);
+        built = 'select';
+        builtFor = text;
+      }
+      const wrap = lineEl.firstElementChild as HTMLElement | null;
+      if (wrap) wrap.className = frame >= 1 ? 'pn-tw-sel pn-tw-sel-cut' : 'pn-tw-sel';
+      return;
+    }
+
+    if (exit === 'strike') {
+      if (built !== 'strike' || builtFor !== text) {
+        const wrap = document.createElement('span');
+        wrap.className = 'pn-tw-strike';
+        const txt = document.createElement('span');
+        txt.className = 'pn-tw-strike-txt';
+        txt.textContent = text;
+        const bar = document.createElement('span');
+        bar.className = 'pn-tw-strike-bar';
+        wrap.append(txt, bar);
+        lineEl.replaceChildren(wrap);
+        built = 'strike';
+        builtFor = text;
+      }
+      const wrap = lineEl.firstElementChild as HTMLElement | null;
+      if (wrap) wrap.className = frame >= 1 ? 'pn-tw-strike pn-tw-strike-wipe' : 'pn-tw-strike';
+      return;
+    }
+
+    if (exit === 'hash') {
+      if (built !== 'hash' || builtFor !== text) {
+        const wrap = document.createElement('span');
+        wrap.className = 'pn-tw-hash pn-tw-hash-pinch';
+        lineEl.replaceChildren(wrap);
+        built = 'hash';
+        builtFor = text;
+      }
+      const wrap = lineEl.firstElementChild as HTMLElement | null;
+      if (!wrap) return;
+      if (frame < HASH_RATIOS.length) {
+        const len = Math.max(10, Math.floor(text.length * (HASH_RATIOS[frame] ?? 0.3)));
+        wrap.className = 'pn-tw-hash pn-tw-hash-pinch';
+        wrap.textContent = hex(len);
+      } else if (frame === HASH_RATIOS.length) {
+        wrap.className = 'pn-tw-hash pn-tw-hash-pill';
+        wrap.textContent = hashDigest;
+      } else {
+        wrap.className = 'pn-tw-hash pn-tw-hash-pill pn-tw-hash-out';
+      }
+      return;
+    }
+
+    if (exit === 'encrypt') {
+      if (built !== 'encrypt' || builtFor !== text) {
+        lineEl.replaceChildren(...Array.from(text, (c) => {
+          const letter = document.createElement('span');
+          letter.className = 'pn-tw-enc-ch';
+          letter.textContent = c;
+          return letter;
+        }));
+        built = 'encrypt';
+        builtFor = text;
+      }
+      const letters = lineEl.children;
+      const chars = Array.from(text);
+      for (let i = 0; i < chars.length; i++) {
+        const letter = letters[i];
+        if (!letter) continue;
+        const orig = chars[i] ?? '';
+        if (i === frame) {
+          letter.className = 'pn-tw-enc-ch pn-tw-enc-head';
+          letter.textContent = cipherChar(orig);
+        } else if (i === frame - 1 || i === frame - 2) {
+          letter.className = 'pn-tw-enc-ch pn-tw-enc-trail';
+          letter.textContent = cipherChar(orig);
+        } else if (i < frame - 2 && i >= frame - ENCRYPT_TRAIL) {
+          letter.className = 'pn-tw-enc-ch pn-tw-enc-cipher';
+          letter.textContent = cipher[i] ?? orig;
+        } else if (i < frame - ENCRYPT_TRAIL) {
+          letter.className = 'pn-tw-enc-ch pn-tw-enc-cipher pn-tw-enc-gone';
+          letter.textContent = cipher[i] ?? orig;
         }
-        return letter;
+      }
+      return;
+    }
+
+    if (exit === 'shred') {
+      if (built !== 'shred' || builtFor !== text) {
+        const box = document.createElement('span');
+        box.className = 'pn-tw-shred';
+        for (const c of Array.from(text)) {
+          const letter = document.createElement('span');
+          letter.className = 'pn-tw-shred-ch';
+          letter.textContent = c;
+          box.append(letter);
+        }
+        const slot = document.createElement('span');
+        slot.className = 'pn-tw-shred-slot pn-tw-shred-slot-open';
+        box.append(slot);
+        lineEl.replaceChildren(box);
+        built = 'shred';
+        builtFor = text;
+      }
+      const box = lineEl.firstElementChild as HTMLElement | null;
+      if (!box) return;
+      const letters = box.children;
+      const count = Array.from(text).length;
+      const slot = letters[count] as HTMLElement | undefined;
+      const batches = Math.ceil(count / SHRED_PER_FRAME);
+      if (slot) {
+        slot.className = frame <= batches ? 'pn-tw-shred-slot pn-tw-shred-slot-open' : 'pn-tw-shred-slot';
+      }
+      if (frame >= 1) {
+        const dropped = frame * SHRED_PER_FRAME;
+        for (let i = 0; i < count; i++) {
+          const letter = letters[i] as HTMLElement | undefined;
+          if (!letter) continue;
+          if ((shred.order[i] ?? 0) < dropped) {
+            letter.className = 'pn-tw-shred-ch pn-tw-shred-fed';
+            letter.style.transform = `translateY(1.35em) rotate(${(shred.tilt[i] ?? 0).toFixed(1)}deg) scaleY(1.12)`;
+          }
+        }
+      }
+      return;
+    }
+
+    // words: kinetic Option+Backspace pullback
+    if (built !== 'words' || builtFor !== text) {
+      lineEl.replaceChildren(...wordTokens.map((tok) => {
+        const w = document.createElement('span');
+        w.className = 'pn-tw-word';
+        w.textContent = tok;
+        return w;
       }));
-      built = mode;
+      built = 'words';
       builtFor = text;
     }
-    const letters = lineEl.children;
-    if (mode === 'encrypt') {
-      // The scanner: cipher behind it, the letter it is on lit.
-      lineEl.style.opacity = frame > text.length ? '0' : '1';
-      Array.from(text, (c, i) => {
-        const letter = letters[i];
-        if (!letter) return;
-        letter.textContent = i < frame ? (cipher[i] ?? c) : c;
-        letter.className = i < frame ? look.cipher : i === frame ? look.scanner : '';
-      });
-      return;
+    const removed = Math.floor(frame / 2);
+    const keep = wordTokens.length - removed;
+    while (lineEl.children.length > keep) lineEl.lastElementChild?.remove();
+    const active = lineEl.lastElementChild as HTMLElement | null;
+    if (active) {
+      active.className = frame % 2 === 0 ? 'pn-tw-word pn-tw-word-pop' : 'pn-tw-word pn-tw-word-out';
     }
-    Array.from(text, (_, i) => {
-      const letter = letters[i] as HTMLElement | undefined;
-      if (!letter) return;
-      const fallen = (shred.order[i] ?? 0) < frame * SHRED_PER_FRAME;
-      letter.style.transform = fallen ? `translateY(1.6em) rotate(${shred.tilt[i] ?? 0}deg)` : '';
-      letter.style.opacity = fallen ? '0' : '1';
-    });
   }
 
   function later(ms: number, step: () => void) {
@@ -325,8 +537,10 @@ export function mountTypewriter(host: HTMLElement, opts: {
       const read = human ? Math.min(1800 + current.length * 40, 4000) : HOLD_MS;
       return later(read, () => {
         const how = exitFor(line);
-        if (how === 'shred') shred = shredPlan(current.length);
+        if (how === 'shred') shred = shredPlan(Array.from(current).length);
         if (how === 'encrypt') cipher = cipherOf(current);
+        if (how === 'hash') hashDigest = `0x${hex(HASH_LENGTH)}`;
+        if (how === 'words') wordTokens = current.match(/\S+\s*/g) ?? [current];
         exit = how;
         frame = 0;
         phase = 'exiting';
@@ -335,41 +549,43 @@ export function mountTypewriter(host: HTMLElement, opts: {
 
     // exiting: the line leaves the way its exit says.
     if (text.length === 0) {
-      return later(human ? 450 : 80, () => {
+      return later(human ? 320 : 100, () => {
         frame = 0;
         lineIdx += 1;
         phase = 'typing';
       });
     }
     if (exit === 'select') {
-      // Cmd+A shows the selection for a beat, then Delete takes it all.
-      return later(SELECT_MS, () => { text = ''; });
-    }
-    if (exit === 'encrypt') {
-      // A scanner crosses the line and leaves cipher behind it; the line
-      // rests a beat as cipher, fades, and goes.
-      if (frame < text.length) return later(SCAN_MS, () => { frame += 1; });
-      if (frame === text.length) return later(SCAN_REST_MS, () => { frame += 1; });
-      return later(SCAN_FADE_MS, () => { text = ''; });
-    }
-    if (exit === 'hash') {
-      // The line folds into ever shorter hex, rests as a short hash, then goes.
-      return hashLength(text.length, frame) > HASH_LENGTH
-        ? later(HASH_FRAME_MS, () => { frame += 1; })
-        : later(HASH_HOLD_MS, () => { text = ''; });
-    }
-    if (exit === 'shred') {
-      // A few letters drop at a time; the line is gone once the last has fallen.
-      return frame * SHRED_PER_FRAME < text.length
-        ? later(SHRED_FRAME_MS, () => { frame += 1; })
-        : later(SHRED_FALL_MS, () => { text = ''; });
+      if (frame === 0) return later(SELECT_HOLD_MS, () => { frame = 1; });
+      return later(SELECT_CUT_MS, () => { text = ''; });
     }
     if (exit === 'strike') {
-      // Crossed out for a beat, then gone.
-      return later(STRIKE_MS, () => { text = ''; });
+      if (frame === 0) return later(STRIKE_HOLD_MS, () => { frame = 1; });
+      return later(STRIKE_WIPE_MS, () => { text = ''; });
     }
-    // words: Option+Backspace, a whole word at a time.
-    return later(human ? 80 : WORD_MS, () => { text = dropLastWord(text); });
+    if (exit === 'encrypt') {
+      const total = Array.from(text).length + ENCRYPT_TRAIL + 3;
+      if (frame < total) return later(SCAN_MS, () => { frame += 1; });
+      return later(SCAN_TAIL_MS, () => { text = ''; });
+    }
+    if (exit === 'hash') {
+      if (frame < HASH_RATIOS.length) return later(HASH_FRAME_MS, () => { frame += 1; });
+      if (frame === HASH_RATIOS.length) return later(HASH_HOLD_MS, () => { frame += 1; });
+      return later(HASH_OUT_MS, () => { text = ''; });
+    }
+    if (exit === 'shred') {
+      const batches = Math.ceil(Array.from(text).length / SHRED_PER_FRAME);
+      if (frame === 0) return later(SHRED_OPEN_MS, () => { frame = 1; });
+      if (frame < batches) return later(SHRED_FRAME_MS, () => { frame += 1; });
+      if (frame === batches) return later(SHRED_FALL_MS, () => { frame += 1; });
+      return later(SHRED_CLOSE_MS, () => { text = ''; });
+    }
+    // words: Option+Backspace pullback, accelerating word by word.
+    const removed = Math.floor(frame / 2);
+    if (frame % 2 === 0) return later(WORD_POP_MS, () => { frame += 1; });
+    const stepMs = Math.max(46, (human ? 105 : 85) - removed * 14);
+    if (removed + 1 < wordTokens.length) return later(stepMs, () => { frame += 1; });
+    return later(stepMs, () => { text = ''; });
   }
 
   render();

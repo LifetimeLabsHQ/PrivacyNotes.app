@@ -17,6 +17,7 @@ import { uploadsHeldForWifi } from './wifiOnly';
 import { fetchQuotaUsage, recalculateQuota } from './devices';
 import { markIfPending, sameBytes, settleUnlessClaimed } from './blobUploadRecovery';
 import { BlobError, blobBackend, uploadsHeldUntil, type BlobBackend } from './blobStore';
+import { ownStorageNow, usesOwnStorage, usesOwnStorageNow } from './ownStorageUse';
 
 export { isBlobQuotaError, isPermanentUploadError } from './blobStore';
 
@@ -56,6 +57,8 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
    * above row by row.
    */
   private sweepRunning = false;
+  /** A sweep asked for with queueIfRunning while one ran: it runs once more when that one ends. */
+  private sweepAgain = false;
   /** UUIDs whose object this instance already asked Storage about during a
    *  sweep, so a row that does not fit costs one probe per app start. */
   private probed = new Set<string>();
@@ -88,6 +91,33 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
     this.backend = blobBackend(supabase, pubkey);
     this.encryptionKey = encryptionKey;
     this.pubkey = pubkey;
+  }
+
+  /**
+   * Whether this account's files are in its own storage, where our cap does
+   * not reach: our quota calls skip it (docs/contrib/own-storage.md, section
+   * 5; PR 2b). A developer build only (decision 8).
+   */
+  inOwnStorage(): Promise<boolean> {
+    return usesOwnStorage(this.pubkey);
+  }
+
+  /** The same without waiting, for a screen that cannot wait (fig 9): false until it is known. */
+  inOwnStorageNow(): boolean {
+    return usesOwnStorageNow(this.pubkey);
+  }
+
+  /** For an account in its own storage, whether this device can reach it now (fig 9); null for an account in our store or one not known yet. */
+  ownStorageOpenNow(): boolean | null {
+    // A record our server did not answer says nothing of the storage: null, as for our store.
+    if (!usesOwnStorageNow(this.pubkey)) return null;
+    return ownStorageNow(this.pubkey)?.use === 'bucket';
+  }
+
+  /** adjust_blob_bytes, or nothing for an account in its own storage: a refusal at our cap would remove a file from the person's storage. */
+  protected async adjustBlobBytes(delta: number): Promise<{ error: { message: string; code?: string } | null; status: number }> {
+    if (await this.inOwnStorage()) return { error: null, status: 204 };
+    return this.supabase.rpc('adjust_blob_bytes', { delta });
   }
 
   /**
@@ -195,7 +225,8 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
     // The object is right. Whether its bytes were ever counted is unknown, so
     // ask the server to recount rather than posting the same delta a second
     // time. A recount that did not run leaves the row pending.
-    if (!await recalculateQuota(this.supabase)) {
+    // An account in its own storage has nothing of ours to recount.
+    if (!(await this.inOwnStorage()) && !await recalculateQuota(this.supabase)) {
       console.warn(`[${this.logName}] recovered blob not cleared - no server recount:`, uuid);
       return;
     }
@@ -299,10 +330,11 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
 
   /**
    * Retry uploads that were cached locally but never made it to the server.
-   * Called once on store init. Re-encrypts from cached data (the nonce is
+   * Called on store init, after a sync pass, and when own storage opens on
+   * this device (NotesView.tsx). Re-encrypts from cached data (the nonce is
    * random per call; the server does not care about the ciphertext).
    */
-  async processPendingUploads(): Promise<void> {
+  async processPendingUploads(opts: { queueIfRunning?: boolean } = {}): Promise<void> {
     // Blocked or held: pending rows survive and upload once the block lifts.
     // The day's upload limit holds them too, so no sweep asks before it ends.
     if (isDemoMode() || isServerWriteBlocked() || uploadsHeldForWifi() || uploadsHeldUntil(this.pubkey) !== null) return;
@@ -311,7 +343,12 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
     // previous sweep has finished walking the pending rows. Let the
     // running sweep own the pass rather than starting a second one that
     // would just re-race the uploading guard below.
-    if (this.sweepRunning) return;
+    // A caller whose news the running sweep may have missed (own storage that just opened on this device,
+    // NotesView) asks for one more pass after it.
+    if (this.sweepRunning) {
+      if (opts.queueIfRunning) this.sweepAgain = true;
+      return;
+    }
     this.sweepRunning = true;
     try {
       const pending = await this.dedup
@@ -325,8 +362,9 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
       // cannot fit are marked quotaBlocked and cost zero wire traffic.
       // isPro=true only shapes the fallback ceiling when every quota RPC
       // fails - it must never underestimate a Pro cap into false blocks.
+      // An account in its own storage is never held for our room.
       let freeBytes: number | null = null;
-      if (pending.length > 0) {
+      if (pending.length > 0 && !(await this.inOwnStorage())) {
         try {
           const q = await fetchQuotaUsage(this.supabase, true);
           freeBytes = Math.max(0, q.maxTotalBytes - q.totalBytes - q.imageBytes);
@@ -391,6 +429,10 @@ export abstract class BlobStoreBase<Cached extends { data: Uint8Array }> {
       }
     } finally {
       this.sweepRunning = false;
+      if (this.sweepAgain) {
+        this.sweepAgain = false;
+        void this.processPendingUploads().catch(() => { /* retried at the next pass */ });
+      }
     }
   }
 

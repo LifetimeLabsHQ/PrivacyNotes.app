@@ -13,7 +13,7 @@ import type { ALIGNMENT_VALUES } from './editorExtensions';
 import type { PopoverPos } from './usePopoverPosition';
 import { setCellFill } from './editorTables';
 import { noteFontStack, useTheme, type NoteFont } from './theme';
-import { TB_BTN_ACTIVE, TB_BTN_BASE, TB_BTN_REST, TB_ICON, normalizeCssColor, runOnCaretWord, smartToggleHeading } from './editorToolbarParts';
+import { TB_BTN_ACTIVE, TB_BTN_PLAIN, TB_BTN_REST, TB_ICON, normalizeCssColor, runOnCaretWord, smartToggleHeading } from './editorToolbarParts';
 
 // The panels the toolbar's popovers open. Each is portaled to document.body
 // so it escapes the toolbar's overflow clipping, and placed by the toolbar's
@@ -290,7 +290,7 @@ export function AlignPanel({ popoverRef, pos, onClose, editor, alignments, curre
               }
               onClose();
             }}
-            className={`${TB_BTN_BASE} ${currentAlign === value ? TB_BTN_ACTIVE : TB_BTN_REST}`}
+            className={`${TB_BTN_PLAIN} ${currentAlign === value ? TB_BTN_ACTIVE : TB_BTN_REST}`}
           >
             <Icon size={TB_ICON} />
           </button>

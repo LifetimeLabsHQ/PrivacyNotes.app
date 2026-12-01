@@ -5,7 +5,11 @@ import i18n, { activeLocale } from '../i18n';
 import { isNativeStoreBuild } from '../devices';
 import { appSizeSupported, appZoomSupported } from '../appZoom';
 import { captureBlockSupported } from '../privacyScreen';
+import { clearClipboardSupported } from '../clipboard';
+import { isPhoneAutofillShown } from '../phoneAutofillRelease';
+import { canUseHealthSync } from '../healthSyncRelease';
 import { commandLineShown } from '../cliRelease';
+import { ownRecordHere, ownStorageOpen } from '../ownStorageRelease';
 import { pluginsShown } from '../onDeviceAi';
 import { isDemoMode } from '../demo';
 import { exemptOpts } from '../i18nExempt';
@@ -15,7 +19,6 @@ import { SETTINGS_EYEBROW } from '../settingsUI';
 import { Button, EmptyState } from '../ui';
 import { siteHref } from '../siteLinks';
 import { isTouchOnly } from '../touchOnly';
-import { tabsFit } from '../notesView/useOpenTabs';
 import { SECTION_LABEL, TAB_LABEL, type SectionId, type SettingEntry } from './registry';
 import { searchSettings, type SettingHit } from './searchSettings';
 
@@ -32,14 +35,17 @@ function fromCatalog(lng: string, key: string): string | undefined {
 function isShown(entry: SettingEntry): boolean {
   if (entry.shownOn === 'storeBuild') return isNativeStoreBuild();
   if (entry.shownOn === 'keyboard') return !isTouchOnly();
-  if (entry.shownOn === 'paneLayout') return tabsFit();
   if (entry.shownOn === 'realAccount') return !isDemoMode();
   if (entry.shownOn === 'desktopApp') return appZoomSupported();
   if (entry.shownOn === 'appSize') return appSizeSupported();
   if (entry.shownOn === 'captureBlock') return captureBlockSupported();
+  if (entry.shownOn === 'clearClipboard') return clearClipboardSupported();
   if (entry.shownOn === 'commandLine') return commandLineShown();
   if (entry.shownOn === 'plugins') return pluginsShown();
   if (entry.shownOn === 'phoneApp') return canReadPosition();
+  if (entry.shownOn === 'phoneAutofill') return isPhoneAutofillShown();
+  if (entry.shownOn === 'healthSync') return canUseHealthSync();
+  if (entry.shownOn === 'ownStorageOpen') return ownStorageOpen() || ownRecordHere();
   return true;
 }
 

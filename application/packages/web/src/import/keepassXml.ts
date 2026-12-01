@@ -1,6 +1,7 @@
 import { serializeLoginBody } from '../LoginForm';
 import { domainFromUrlString } from '../favicon';
 import { newLoginField, withLoginExtras, type LoginField } from '../loginExtras';
+import { withVaultExpiry } from '../vaultExpiry';
 import { normalizeTag } from '../notesRepo';
 import { base64ToBytes } from '@notes/shared';
 import i18n from '../i18n';
@@ -31,8 +32,8 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
  * own tags become tags, as a foreign Bitwarden file's folders do. Extra URLs
  * (`KP2A_URL*`, `URL_*`) and custom strings become the login's extra URLs
  * and custom fields, a protected one hidden. The 2FA key comes from `otp`
- * or KeePass 2's own `TimeOtp-*` fields. An expiry date becomes a custom
- * field. Attachments become files: a login's in its Files section (the
+ * or KeePass 2's own `TimeOtp-*` fields. An expiry date on a login goes into
+ * `trackers.vaultExpiry` (secure notes keep it as a plain-text line). Attachments become files: a login's in its Files section (the
  * `files` key `importBlobs` rewrites), a secure note's as file links at the
  * end of its body. One past the largest upload, or one whose `Ref` names no
  * binary, stays behind with a line in the log; history stays behind too.
@@ -111,12 +112,13 @@ export async function parseKeePassXml(file: File, source: 'keepass' | 'keepassxc
       if (STANDARD.has(key) || EXTRA_URL.test(key) || (TIME_OTP.test(key) && otp)) continue;
       custom.push(newLoginField(v.secret ? 'hidden' : 'text', key, v.value));
     }
-    if (it.expires) custom.push(newLoginField('text', i18n.t('shell:vaultItem.fieldExpires'), it.expires.slice(0, 10)));
+    const expiryDay = it.expires ? it.expires.slice(0, 10) : null;
     const now = new Date().toISOString();
     const dates = { createdAt: it.created ?? it.changed ?? now, updatedAt: it.changed ?? it.created ?? now };
 
     const isLogin = !!(s('UserName') || s('Password') || urls.length || otp);
     if (!isLogin) {
+      if (expiryDay) custom.push(newLoginField('text', i18n.t('shell:vaultItem.fieldExpires'), expiryDay));
       secureNotes++;
       const extra = custom.map((f) => `${f.label}: ${f.value}`).join('\n');
       const body = [s('Notes'), extra].filter(Boolean).join('\n\n');
@@ -136,7 +138,8 @@ export async function parseKeePassXml(file: File, source: 'keepass' | 'keepassxc
       title = domainFromUrlString(urls[0] ?? '') || s('UserName');
       if (title) derived++;
     }
-    const trackers = withLoginExtras(undefined, { extraUrls: urls.slice(1), fields: custom });
+    const baseTrackers = withLoginExtras(undefined, { extraUrls: urls.slice(1), fields: custom });
+    const trackers = expiryDay ? withVaultExpiry(baseTrackers, { day: expiryDay }) : baseTrackers;
     const body = serializeLoginBody({ url: urls[0] ?? '', username: s('UserName'), password: s('Password'), totp: otp, notes: s('Notes') });
     notes.push({
       title,

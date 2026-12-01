@@ -36,7 +36,11 @@ function subscribe(cb: () => void): () => void {
   return () => listeners.delete(cb);
 }
 
-function setDeviceViewMode(next: ViewMode): void {
+export function readDeviceViewMode(): ViewMode | null {
+  return current;
+}
+
+export function setDeviceViewMode(next: ViewMode): void {
   if (current === next) return;
   current = next;
   try {
@@ -58,7 +62,9 @@ export function useViewMode(synced: ViewMode): [ViewMode, (next: ViewMode) => vo
  * Compact rows, stored on this device only, beside the layout and for the same
  * reason: a phone may want one line per item where a desktop does not. One
  * setting for every list pane; it changes the layout of an item, never what
- * it shows. The demo has its own key, as above.
+ * it shows. On by default: the key holds '0' while a device has turned them
+ * off, and a '1' from the time they were off by default still reads as on.
+ * The demo has its own key, as above.
  * Spec: docs/internal/plans/list-grid-parity.md (compact rows)
  */
 function compactKey(): string {
@@ -67,20 +73,24 @@ function compactKey(): string {
 
 function readCompact(): boolean {
   try {
-    return localStorage.getItem(compactKey()) === '1';
+    return localStorage.getItem(compactKey()) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
 let compact = readCompact();
 
+export function readDeviceCompactRows(): boolean {
+  return compact;
+}
+
 export function setDeviceCompactRows(next: boolean): void {
   if (compact === next) return;
   compact = next;
   try {
-    if (next) localStorage.setItem(compactKey(), '1');
-    else localStorage.removeItem(compactKey());
+    if (next) localStorage.removeItem(compactKey());
+    else localStorage.setItem(compactKey(), '0');
   } catch {
     // Storage blocked - the pick still holds for this session.
   }
@@ -89,7 +99,7 @@ export function setDeviceCompactRows(next: boolean): void {
 
 /** This device's compact rows setting. */
 export function useCompactRows(): boolean {
-  return useSyncExternalStore(subscribe, () => compact, () => false);
+  return useSyncExternalStore(subscribe, () => compact, () => true);
 }
 
 /**

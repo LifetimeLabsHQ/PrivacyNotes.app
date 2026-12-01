@@ -7,6 +7,7 @@
     "commandLock": "Lock the vault",
     "commandGenerate": "Generate a password and copy it",
     "commandSaveBookmark": "Save the page as a bookmark",
+    "commandSaveTabs": "Save open tabs as bookmarks",
     "commandNewNote": "Write a new note"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "New note from selection",
     "saveLinkBookmark": "Save link as bookmark",
     "saveLinkedPage": "Save linked page as note",
-    "fillLogin": "Fill login for this site",
-    "copyLogin": "Copy login for this site",
-    "addLogin": "Add a login for this site",
-    "generatePassword": "Generate a password"
+    "fillLogin": "Fill login",
+    "copyLogin": "Copy login",
+    "addLogin": "Add login",
+    "saveTabBookmark": "Save tab as bookmark",
+    "saveTabNote": "Save tab as note",
+    "saveOpenTabs": "Save open tabs",
+    "saveSelectedTabs": "Save selected tabs",
+    "saveTabsInBrand": "Save tabs in PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Space or comma between tags. The # is optional.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Connect this browser",
     "step1": "Open PrivacyNotes on this computer or use.privacynotes.app.",
-    "step2": "Open Settings > Extension and choose Make a code.",
+    "step2": "Open Settings > Downloads > Browser extension and choose Make a code.",
     "step3": "Paste the code here.",
     "codeLabel": "Code from the app",
     "paste": "Paste",
     "connect": "Connect",
     "badCode": "This code is not complete. Copy it again from the app.",
-    "usedCode": "This code is used up or older than 10 minutes. Make a new one in the app. Your connected browsers are in Settings > Extension.",
+    "usedCode": "This code is used up or older than 10 minutes. Make a new one in the app. Your connected browsers are in Settings > Downloads > Browser extension.",
     "offline": "Cannot reach PrivacyNotes. Check your connection and try again.",
     "connected": "Connected",
     "connectedClips": "Clips ready.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Public key copied",
     "autoLock": "Auto-lock",
     "lockHeader": "Lock the vault after",
+    "clearClipboard": "Clear clipboard",
     "unlockToCopy": "Unlock to copy",
     "omniboxDefault": "Search your PrivacyNotes vault for %s",
     "omniboxUnlock": "Unlock PrivacyNotes to search",
     "moreOptions": "More options",
-    "editNotSaved": "Your change to {{name}} never reached your Vault, so the login keeps its old values. Edit it again to save the change."
+    "editNotSaved": "Your change to {{name}} never reached your Vault, so the login keeps its old values. Edit it again to save the change.",
+    "editCustomFieldsHelp": "New fields are added at the next sync. Existing fields stay in PrivacyNotes.",
+    "customFieldTooLong": "Custom field name (max 200) or value (max 4,000) is too long."
+  },
+  "cards": {
+    "addTitle": "Add card",
+    "editTitle": "Edit card"
+  },
+  "ssh": {
+    "addTitle": "Add SSH key",
+    "editTitle": "Edit SSH key",
+    "generateEd25519": "Generate Ed25519 key pair",
+    "generating": "Generating...",
+    "generateUnsupported": "Ed25519 is not supported in this browser. Paste your keys manually.",
+    "privateKeyReplacePlaceholder": "Stored in PrivacyNotes Vault - paste or generate to replace",
+    "passphraseReplacePlaceholder": "Stored in PrivacyNotes Vault - type to replace",
+    "privateKeyEditHelp": "Your existing private key stays in PrivacyNotes unless you paste or generate a new one.",
+    "privateKeyRevealHint": "Click to enter or reveal private key",
+    "hidePrivateKey": "Hide private key",
+    "showPrivateKey": "Show private key",
+    "fingerprintCopied": "Fingerprint copied",
+    "privateKeyCopied": "Private key copied",
+    "passphraseCopied": "Passphrase copied"
   },
   "shortcuts": {
     "notSet": "Not set",
@@ -171,6 +199,8 @@
     "clearsIn": "Clears in {{seconds}} s",
     "copyFailed": "Could not copy",
     "loginSaved": "Login saved",
+    "cardSaved": "Card saved",
+    "sshSaved": "SSH key saved",
     "vaultNextSync": "Shows in your Vault at the next sync",
     "noteSaved": "Note saved",
     "notesNextSync": "Shows in Notes at the next sync",
@@ -219,6 +249,30 @@
     "title": "Folder & tags",
     "unlockToPick": "Unlock Vault to pick",
     "addTag": "Add tag...",
-    "proFolders": "Folders are a Pro feature. Open PrivacyNotes to upgrade."
+    "proFolders": "Folders are a Pro feature. Open PrivacyNotes to upgrade.",
+    "createInFolder": "Inside {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Save tabs",
+    "bookmarkAgain": "Bookmark again",
+    "emptyTitle": "No web tabs to save",
+    "emptyBody": "Open one or more website tabs in this window first.",
+    "collapsed_one": "{{count}} duplicate open tab collapsed",
+    "collapsed_other": "{{count}} duplicate open tabs collapsed",
+    "pinnedUnchecked": "Pinned tabs start unchecked",
+    "groupFolders": "File tab groups as folders",
+    "groupFoldersHelp": "Creates subfolders on sync: {{groups}}",
+    "groupFoldersPro": "Tab group folders are a Pro feature. Open PrivacyNotes to upgrade.",
+    "groupFoldersUnlock": "Unlock Vault to file tab groups as folders",
+    "closeTabs": "Close saved tabs",
+    "closeTabsHelp": "Closes checked tabs once saved; pinned tabs stay open.",
+    "saveButton_one": "Save {{count}} tab",
+    "saveButton_other": "Save {{count}} tabs",
+    "savedButton_one": "Saved {{count}} tab",
+    "savedButton_other": "Saved {{count}} tabs",
+    "noticeSaved_one": "{{count}} tab saved",
+    "noticeSaved_other": "{{count}} tabs saved",
+    "bookmarksNextSync": "Shows in Bookmarks at the next sync",
+    "failed": "Could not save these tabs. Try again."
   }
 }

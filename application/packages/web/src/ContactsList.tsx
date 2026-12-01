@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState } from './ui';
 import { ItemList, useContextTarget, useItemList } from './itemList';
@@ -216,7 +217,7 @@ export function ContactsList({
           moreItems={selectionMore}
         />
       ) : (
-      <div className="shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
+      <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
         <ListNav
           hiddenViews={hiddenViews}
           view="contacts"

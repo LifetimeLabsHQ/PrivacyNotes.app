@@ -59,9 +59,14 @@
     "copied": "Kopiert!",
     "copyField": "{{label}} kopieren",
     "reveal": "Anzeigen",
+    "largeType": "In großer Schrift anzeigen",
+    "largeTypeLower": "Kleinbuchstabe",
+    "largeTypeUpper": "Großbuchstabe",
+    "largeTypeDigit": "Ziffer",
+    "largeTypeSymbol": "Sonderzeichen",
     "fieldUrl": "URL",
     "fieldUser": "Benutzer",
-    "fieldPass": "Passwort",
+    "dropFilesHint": "Klicke zum Auswählen oder lege Dateien hier ab",
     "fieldName": "Name",
     "fieldNumber": "Nummer",
     "fieldExpires": "Ablauf",
@@ -79,7 +84,17 @@
     "expiryNeedsBoth": "Für den Ablauf braucht es Monat und Jahr, oder lass beide leer.",
     "customField": "Eigenes Feld",
     "fieldNeedsName": "Gib jedem eigenen Feld einen Namen.",
-    "saveFailed": "Speichern fehlgeschlagen. Deine Änderungen sind noch da."
+    "saveFailed": "Speichern fehlgeschlagen. Deine Änderungen sind noch da.",
+    "expired": "Abgelaufen",
+    "expiresToday": "Läuft heute ab",
+    "expiresIn_other": "Läuft in {{count}} Tagen ab",
+    "expiredHint": "Dieser Eintrag ist abgelaufen.",
+    "expiryOptional": "Optionales Ablaufdatum",
+    "expiryReminder": "Ablauferinnerung",
+    "expiryReminderDefault": "Standard ({{alert}})",
+    "expiryReminderNone": "Keine Erinnerung",
+    "clearExpiry": "Ablaufdatum entfernen",
+    "expiresIn_one": "Läuft in {{count}} Tag ab"
   },
   "fileTypes": {
     "audio": "Audio",
@@ -159,6 +174,9 @@
     "bookmarks": "Lesezeichen",
     "contacts": "Kontakte",
     "calendar": "Kalender"
+  },
+  "helpMenu": {
+    "learn": "Lernen"
   },
   "browseToggle": {
     "label": "Anzeigen nach",
@@ -241,8 +259,7 @@
     "endsAt": "Endet um",
     "noEnd": "Kein Ende",
     "removeFromCalendar": "Aus dem Kalender entfernen",
-    "makeEvent": "In <b>Termin</b> umwandeln, um es zu wiederholen",
-    "repeatRemoved": "Die Wiederholung wird entfernt"
+    "repeatRemoved": "Beim Umwandeln in ein Tagebuch wird die Wiederholung entfernt"
   },
   "selectionToolbar": {
     "exitSelection": "Auswahl beenden",
@@ -294,7 +311,7 @@
     "groupsByLetter": "Nach Anfangsbuchstabe gruppiert",
     "groupsNoneForSize": "Nicht verfügbar bei Sortierung nach Größe",
     "compactRows": "Kompakte Zeilen",
-    "compactRowsHint": "Ohne Symbol, weniger Abstand",
+    "compactRowsHint": "Ohne Symbol, kurzes Datum, weniger Abstand",
     "moodCalendar": "Stimmungen im Kalender zeigen"
   },
   "backfillPopover": {
@@ -481,7 +498,7 @@
     "quickAddPlaceholder": "Link einfügen oder eingeben…",
     "urlLabel": "Lesezeichen (URL)",
     "urlInvalid": "Gib eine Webadresse ein, z. B. example.com oder https://example.com/page.",
-    "urlDuplicate": "Ein anderes Lesezeichen hat diese URL bereits, die Änderung wurde nicht gespeichert.",
+    "urlDuplicate": "Ein anderes Lesezeichen hat diese URL bereits.",
     "copiedUrl": "Link kopiert",
     "emptyNone": "Noch keine Lesezeichen.",
     "emptyTitle": "Speichere die Seiten, die es wert sind",
@@ -620,7 +637,13 @@
   "tabStrip": {
     "label": "Offene Tabs",
     "close": "{{title}} schließen",
-    "moreTabs": "Weitere Tabs"
+    "moreTabs": "Weitere Tabs",
+    "buttonLabel_other": "{{count}} offene Tabs",
+    "newTab": "Neuer Tab",
+    "findNote": "Notiz finden",
+    "openInTabPrompt": "Notiz in neuem Tab öffnen...",
+    "empty": "Keine offenen Tabs",
+    "buttonLabel_one": "{{count}} offener Tab"
   },
   "shareInbox": {
     "saved": "In PrivacyNotes gespeichert",
@@ -657,6 +680,7 @@
   "spaces": {
     "label": "Bereich",
     "all": "Alle",
+    "allSpaces": "Alle Bereiche",
     "personal": "Privat",
     "work": "Arbeit",
     "moveToWork": "Nach <b>Arbeit</b> verschieben",
@@ -682,6 +706,7 @@
     "moveToNextWeek": "Auf nächste Woche verschieben",
     "deleteEvent": "Termin löschen",
     "openContact": "Kontakt öffnen",
+    "openVaultItem": "Tresor-Eintrag öffnen",
     "newOnDay": "Neuer Termin an diesem Tag",
     "showDay": "Diesen Tag anzeigen",
     "countFrom": "Tage ab hier zählen",
@@ -720,9 +745,11 @@
       "note": "Notizen",
       "task": "Aufgabenlisten",
       "journal": "Tagebucheinträge",
-      "contact": "Geburtstage und weitere Daten"
+      "contact": "Geburtstage und weitere Daten",
+      "vault": "Tresor-Ablaufdaten"
     },
     "birthdays": "Geburtstage",
+    "vaultExpiry": "{{name}} läuft ab",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} wird {{count}}",
     "birthdayAge_other": "{{name}} wird {{count}}",
@@ -761,11 +788,16 @@
     "allOccurrences": "Alle Termine der Serie",
     "label": "Wiederholen",
     "never": "Keine Wiederholung",
+    "dailySingle": "Jeden Tag",
     "daily_other": "Alle {{count}} Tage",
     "weekdays": "Jeden Werktag (Montag bis Freitag)",
+    "weeklySingle": "Jede Woche am {{days}}",
     "weekly_other": "Alle {{count}} Wochen am {{days}}",
+    "monthlyDaySingle": "Jeden Monat am {{day}}.",
     "monthlyDay_other": "Alle {{count}} Monate am {{day}}.",
+    "monthlyNthSingle": "Jeden Monat am {{nth}} {{weekday}}",
     "monthlyNth_other": "Alle {{count}} Monate am {{nth}} {{weekday}}",
+    "yearlySingle": "Jedes Jahr am {{date}}",
     "yearly_other": "Alle {{count}} Jahre am {{date}}",
     "withUntil": "{{rule}}, bis {{date}}",
     "withCount_other": "{{rule}}, {{count}}-mal",
@@ -799,11 +831,11 @@
     "apply": "Übernehmen",
     "times_one": "{{count}}-mal",
     "withCount_one": "{{rule}}, {{count}}-mal",
-    "yearly_one": "Jedes Jahr am {{date}}",
-    "monthlyNth_one": "Jeden Monat am {{nth}} {{weekday}}",
-    "monthlyDay_one": "Jeden Monat am {{day}}.",
-    "weekly_one": "Jede Woche am {{days}}",
-    "daily_one": "Jeden Tag"
+    "yearly_one": "Jedes {{count}}. Jahr am {{date}}",
+    "monthlyNth_one": "Jeden {{count}}. Monat am {{nth}} {{weekday}}",
+    "monthlyDay_one": "Jeden {{count}}. Monat am {{day}}.",
+    "weekly_one": "Jede {{count}}. Woche am {{days}}",
+    "daily_one": "Jeden {{count}}. Tag"
   },
   "alerts": {
     "label": "Erinnerung",
@@ -817,6 +849,7 @@
     "onDayAt": "Am Tag selbst um {{time}}",
     "daysBeforeAt_other": "{{count}} Tage vorher um {{time}}",
     "custom": "Eigene",
+    "specificDate": "Bestimmtes Datum",
     "max": "Bis zu fünf Erinnerungen.",
     "units": {
       "minutes": "Minuten",
@@ -828,6 +861,8 @@
     "remove": "{{alert}} entfernen",
     "reminder": "Erinnerung",
     "medication": "Medikamenten-Erinnerung",
+    "vaultExpiry": "Tresor-Eintrag läuft bald ab",
+    "expiresOn": "Läuft am {{date}} ab",
     "snooze": "In 10 Min. erinnern",
     "offOnPhone": "Erinnerungen sind auf diesem Handy ausgeschaltet",
     "turnOn": "Einschalten",
@@ -838,23 +873,47 @@
     "minutesBefore_one": "{{count}} Minute vorher"
   },
   "taskReminder": {
-    "set": "Erinnerung festlegen",
-    "edit": "Erinnerung bearbeiten",
+    "set": "Datum festlegen",
+    "edit": "Datum bearbeiten",
     "laterToday": "Später heute",
-    "pickDateTime": "Datum & Uhrzeit wählen",
+    "startDate": "Startdatum",
+    "dueDate": "Fälligkeitsdatum",
+    "onDueDate": "Am Fälligkeitsdatum",
+    "pickDateTime": "Datum wählen",
     "dateTime": "Datum & Uhrzeit",
-    "remove": "Erinnerung entfernen",
+    "remove": "Datum entfernen",
+    "filterLabel": "Nach Datum filtern",
+    "filterUpcoming": "Demnächst",
+    "noTasksToday": "Heute keine fälligen Aufgaben",
+    "noTasksUpcoming": "Keine anstehenden Aufgaben",
     "onSchedule": "Nach Zeitplan",
     "afterCompletion": "Nach Erledigung",
     "afterDone": "{{count}} {{unit}} nach Erledigung",
     "afterDoneHint": "Zählt ab dem Tag, an dem du diese Aufgabe abhakst.",
     "weekdaysShort": "Werktags",
+    "everyWeek": "Jede Woche",
     "everyWeeks_other": "Alle {{count}} Wochen",
+    "everyMonth": "Jeden Monat",
     "everyMonths_other": "Alle {{count}} Monate",
+    "everyYear": "Jedes Jahr",
     "everyYears_other": "Alle {{count}} Jahre",
-    "everyYears_one": "Jedes Jahr",
-    "everyMonths_one": "Jeden Monat",
-    "everyWeeks_one": "Jede Woche"
+    "everyYears_one": "Jedes {{count}}. Jahr",
+    "everyMonths_one": "Jeden {{count}}. Monat",
+    "everyWeeks_one": "Jede {{count}}. Woche"
+  },
+  "taskPriority": {
+    "set": "Priorität festlegen",
+    "edit": "Priorität ändern",
+    "clear": "Priorität entfernen",
+    "filterLabel": "Nach Priorität filtern",
+    "level": {
+      "1": "Hoch",
+      "2": "Mittel",
+      "3": "Niedrig"
+    }
+  },
+  "taskDone": {
+    "label": "Erledigt {{when}}"
   },
   "quickAdd": {
     "group": "Erstellen",
@@ -901,6 +960,13 @@
       "writeNote": "Notiz schreiben"
     },
     "keepAsText": "Als Text behalten",
+    "plainHint": "Keine Symbole nötig: {{words}}",
+    "plainHintApply": "Klicken, um normale Worte zu verwenden",
+    "appsHint": {
+      "label": "Du kommst aus einer anderen App?",
+      "detail": "Versteht auch Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian und todo.txt",
+      "sample": "Anna zum Kaffee treffen #freunde @13:00 t60m p1"
+    },
     "placeholder": "Titel, Tag, Uhrzeit, Wiederholung...",
     "example": "Probier: {{example}}",
     "examples": {
@@ -939,6 +1005,11 @@
         "examples": "1 Std. vorher · Erinnerung 10 Min.",
         "insert": "1 Std. vorher"
       },
+      "priority": {
+        "label": "Priorität",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Ordner und Tag",
         "examples": "/Reisen · #schule",
@@ -956,7 +1027,7 @@
       },
       "append": {
         "label": "Zu einer vorhandenen Liste oder Notiz hinzufügen",
-        "examples": "Milch, Eier >> Einkaufen · Bank anrufen >> Erledigungen",
+        "examples": "Milch, Eier >> Einkaufen · Zahnarzt morgen 9 Uhr p1 anrufen >> Erledigungen",
         "insert": "Milch, Eier >>"
       }
     },
@@ -1110,6 +1181,32 @@
     "turnOffTitle": "CLI ausschalten?",
     "turnOffHint": "Alle verbundenen Computer werden getrennt. Der Agent-Ordner bleibt als normaler Ordner bestehen, mit seinen Notizen.",
     "demoSignUp": "Registriere dich, um privacynotes zu verbinden",
+    "localTitle": "Notizen auf diesem Computer lesen und verwalten",
+    "localSub": "Erlaube privacynotes und KI-Apps, mit deinen Notizen zu arbeiten, solange PrivacyNotes geöffnet und entsperrt ist.",
+    "localStatusError": "Konnte nicht starten",
+    "localErrorTitle": "Lokaler Zugriff konnte auf diesem Computer nicht gestartet werden",
+    "localStoppedHint": "Der lokale Zugriff wurde nach wiederholten Zeitüberschreitungen gestoppt. Schalte ihn aus und wieder ein, um ihn neu zu starten.",
+    "localSeeHeading": "Was Agenten sehen dürfen",
+    "localAgentLocked": "Immer enthalten",
+    "localUnfiled": "Notizen außerhalb von Ordnern",
+    "localAddFolder": "Ordner hinzufügen...",
+    "localRemoveFolder": "{{name}} aus dem lokalen Zugriff entfernen",
+    "localSeeHelp": "Tresor-Einträge, Notizen hinter einer PIN und geschützte Bereiche werden nie geteilt. Ein geteilter Ordner erscheint zusammen mit den Namen der übergeordneten Ordner.",
+    "localDoHeading": "Was Agenten tun dürfen",
+    "localActRead": "Lesen",
+    "localActReadHelp": "Notizen in den Ordnern oben auflisten, durchsuchen und lesen. Immer aktiv, solange lokaler Zugriff an ist.",
+    "localActAdd": "Notizen hinzufügen",
+    "localActOrganize": "Verschieben und mit Tags versehen",
+    "localActEdit": "Notizen bearbeiten",
+    "localActEditHelp": "Ein Agent kann die Notiz, die du gerade geöffnet hast, nicht bearbeiten. Der Text vor den Änderungen eines Agenten bleibt im Verlauf der Notiz erhalten.",
+    "localActTrash": "In den Papierkorb verschieben",
+    "localActTrashHelp": "Der Papierkorb leert sich nach der Zeit, die in deiner Papierkorb-Einstellung festgelegt ist.",
+    "localNoticeAi": "Eine KI-App, die eine Notiz liest, kann ihren Text an das Unternehmen senden, das sie betreibt.",
+    "localNoticeUser": "Solange dies eingeschaltet ist, kann jedes Programm unter deinem Benutzerkonto auf diesem Computer darauf zugreifen.",
+    "localNoticeTray": "Im Infobereich bleibt PrivacyNotes entsperrt, daher bleibt dies verfügbar, bis du die App sperrst oder beendest.",
+    "localTrayHint": "Funktioniert, solange PrivacyNotes geöffnet und entsperrt ist. Schalte „Im Infobereich weiterlaufen lassen“ ein, damit es auch nach dem Schließen des Fensters verfügbar bleibt.",
+    "localOpenSystem": "Systemeinstellungen öffnen",
+    "localActivityEmpty": "Noch keine lokale Aktivität.",
     "statusConnected_one": "{{count}} Computer verbunden"
   },
   "extensionConnect": {

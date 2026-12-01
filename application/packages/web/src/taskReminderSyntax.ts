@@ -1,26 +1,37 @@
+import { nextFence, type Fence } from './markdownFence';
 import { dayNumber, daysInMonth, isTime, shiftDay, weekdayOf } from './schedule';
 
 /**
- * Inline Markdown syntax and recurrence math for per-checkbox reminders.
+ * Inline Markdown syntax and recurrence math for per-checkbox dates and reminders.
  *
  * Stored directly on the checkbox line as `:remind[<spec>]`, sibling of
  * `:icon[name]` (editorIconSyntax.ts):
- *   - One-time:          `:remind[2026-11-26 09:00]`
- *   - Fixed schedule:    `:remind[2026-11-26 09:00 daily]`
- *                        `:remind[2026-11-26 09:00 weekdays]`
- *                        `:remind[2026-11-26 09:00 weekly]`
- *                        `:remind[2026-11-26 09:00 weekly mon,thu]`
- *                        `:remind[2026-11-26 09:00 monthly]`
- *                        `:remind[2026-11-26 09:00 yearly]`
- *                        `:remind[2026-11-26 09:00 every 2w mon,thu]`
- *   - After completion:  `:remind[2026-11-26 09:00 +7d]`
- *                        `:remind[2026-11-26 09:00 +2w]`
- *                        `:remind[2026-11-26 09:00 +1m]`
- *                        `:remind[2026-11-26 09:00 +1y]`
+ *   - Date only (no alert):       `:remind[2026-11-26]`
+ *                                 `:remind[2026-11-24..2026-11-26]`
+ *                                 `:remind[2026-11-26 weekly]`
+ *                                 `:remind[2026-11-26 +7d]`
+ *   - One-time alert on due day:  `:remind[2026-11-26 09:00]`
+ *                                 `:remind[2026-11-24..2026-11-26 09:00]`
+ *   - Separate alert date & time: `:remind[2026-11-26 @2026-11-25 09:00]`
+ *                                 `:remind[2026-11-24..2026-11-26 @2026-11-25 09:00]`
+ *   - Fixed schedule:             `:remind[2026-11-26 09:00 daily]`
+ *                                 `:remind[2026-11-26 09:00 weekdays]`
+ *                                 `:remind[2026-11-26 09:00 weekly]`
+ *                                 `:remind[2026-11-26 09:00 weekly mon,thu]`
+ *                                 `:remind[2026-11-26 09:00 monthly]`
+ *                                 `:remind[2026-11-26 09:00 yearly]`
+ *                                 `:remind[2026-11-26 09:00 every 2w mon,thu]`
+ *   - After completion:           `:remind[2026-11-26 09:00 +7d]`
+ *                                 `:remind[2026-11-26 09:00 +2w]`
+ *                                 `:remind[2026-11-26 09:00 +1m]`
+ *                                 `:remind[2026-11-26 09:00 +1y]`
  *
  * Leaf module: no TipTap, DOM, or i18n imports so boot-path readers
  * (`tasks.ts`, `notesViewUtils.ts`, `taskReminders.ts`, importers) stay light.
  */
+
+/** Longest start-to-due span a checkbox carries (matches MAX_SPAN_DAYS in schedule.ts). */
+const MAX_TASK_SPAN_DAYS = 366;
 
 export type TaskRepeatUnit = 'd' | 'w' | 'm' | 'y';
 export type TaskScheduleEvery = 'day' | 'week' | 'month' | 'year';
@@ -40,18 +51,22 @@ export type TaskRepeat =
     };
 
 export type TaskReminder = {
-  /** Local floating ISO day `YYYY-MM-DD`. */
+  /** Local floating ISO due day `YYYY-MM-DD`. */
   day: string;
-  /** Local floating 24h time `HH:MM`. */
-  time: string;
+  /** Optional local floating ISO start day `YYYY-MM-DD`, strictly before `day`. */
+  start?: string;
+  /** Local floating 24h alert time `HH:MM`. Omitted for a quiet date-only task (no alert). */
+  time?: string;
+  /** Optional separate local floating ISO alert day `YYYY-MM-DD` (only when `time` is set and different from `day`). */
+  alertDay?: string;
   repeat?: TaskRepeat;
 };
 
-/** Global regex matching `:remind[...]` tokens in a line or body (bounded to 64 inner chars). */
-export const TASK_REMINDER_RE = /:remind\[([a-z0-9: +,-]{10,64})\]/g;
+/** Global regex matching `:remind[...]` tokens in a line or body (bounded to 96 inner chars). */
+export const TASK_REMINDER_RE = /:remind\[([a-z0-9: +,.@-]{10,96})\]/g;
 
 /** Anchored regex for parsing at the start of a slice (markdown-it inline rule). */
-export const TASK_REMINDER_HEAD_RE = /^:remind\[([a-z0-9: +,-]{10,64})\]/;
+export const TASK_REMINDER_HEAD_RE = /^:remind\[([a-z0-9: +,.@-]{10,96})\]/;
 
 const WEEKDAY_NAMES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 const WEEKDAY_BY_NAME: Record<string, number> = {
@@ -146,15 +161,34 @@ function parseRepeatTail(tail: string): TaskRepeat | null {
 /** Parse the inner payload of `:remind[<spec>]`, or null when invalid. */
 export function parseTaskReminderSpec(spec: string): TaskReminder | null {
   const clean = spec.trim();
-  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})(?: (.+))?$/.exec(clean);
+  const m = /^(\d{4}-\d{2}-\d{2})(?:\.\.(\d{4}-\d{2}-\d{2}))?(?: (?:@(\d{4}-\d{2}-\d{2}) )?(\d{2}:\d{2}))?(?: (.+))?$/.exec(clean);
   if (!m) return null;
-  const day = m[1]!;
-  const time = m[2]!;
-  if (!isValidIsoDay(day) || !isTime(time)) return null;
-  if (m[3] === undefined) return { day, time };
-  const repeat = parseRepeatTail(m[3]);
+  let start: string | undefined;
+  let day: string;
+  if (m[2] !== undefined) {
+    start = m[1]!;
+    day = m[2];
+    if (!isValidIsoDay(start) || !isValidIsoDay(day)) return null;
+    if (start >= day || dayNumber(day) - dayNumber(start) > MAX_TASK_SPAN_DAYS) return null;
+  } else {
+    day = m[1]!;
+    if (!isValidIsoDay(day)) return null;
+  }
+  const rawAlertDay = m[3];
+  const time = m[4];
+  if (rawAlertDay !== undefined && !isValidIsoDay(rawAlertDay)) return null;
+  if (time !== undefined && !isTime(time)) return null;
+  const alertDay = time !== undefined && rawAlertDay && rawAlertDay !== day ? rawAlertDay : undefined;
+  const base: TaskReminder = {
+    day,
+    ...(start ? { start } : {}),
+    ...(time !== undefined ? { time } : {}),
+    ...(alertDay ? { alertDay } : {}),
+  };
+  if (m[5] === undefined) return base;
+  const repeat = parseRepeatTail(m[5]);
   if (!repeat) return null;
-  return { day, time, repeat };
+  return { ...base, repeat };
 }
 
 /** Format a TaskRepeat into its compact canonical suffix. */
@@ -182,7 +216,17 @@ function formatTaskRepeatToken(repeat: TaskRepeat): string {
 
 /** Canonical inner payload for `:remind[<spec>]`. */
 export function formatTaskReminderSpec(r: TaskReminder): string {
-  const base = `${r.day} ${r.time}`;
+  const validStart =
+    r.start && r.start < r.day && dayNumber(r.day) - dayNumber(r.start) <= MAX_TASK_SPAN_DAYS
+      ? r.start
+      : undefined;
+  const datePart = validStart ? `${validStart}..${r.day}` : r.day;
+  const alertPart = r.time
+    ? r.alertDay && r.alertDay !== r.day
+      ? `@${r.alertDay} ${r.time}`
+      : r.time
+    : '';
+  const base = alertPart ? `${datePart} ${alertPart}` : datePart;
   return r.repeat ? `${base} ${formatTaskRepeatToken(r.repeat)}` : base;
 }
 
@@ -200,6 +244,35 @@ export function extractTaskReminder(text: string): TaskReminder | null {
     if (parsed) return parsed;
   }
   return null;
+}
+
+const OPEN_TASK_LINE = /^\s*[-*+]\s+\[ \]\s?(.*)$/;
+const QUOTE_STRIP = /^(?:>[ \t]?)*/;
+
+/**
+ * Extract every unchecked task line that carries a valid `:remind[...]` token
+ * outside code fences. Leaf helper so `calendarIndex` and `isOnCalendar`
+ * (`notesViewUtils.ts`) can index dated tasks without importing `tasks.ts`.
+ */
+export function extractDatedOpenTasksFromBody(
+  body: string | null | undefined,
+): Array<{ lineIdx: number; text: string; reminder: TaskReminder }> {
+  if (!body || !body.includes(':remind[')) return [];
+  const lines = body.split(/\r?\n/);
+  const out: Array<{ lineIdx: number; text: string; reminder: TaskReminder }> = [];
+  let fence: Fence | null = null;
+  for (let i = 0; i < lines.length; i++) {
+    const stripped = lines[i]!.replace(QUOTE_STRIP, '');
+    const step = nextFence(fence, stripped, Infinity);
+    fence = step.fence;
+    if (step.isFence || fence !== null) continue;
+    const m = OPEN_TASK_LINE.exec(stripped);
+    if (!m) continue;
+    const text = (m[1] ?? '').replace(/&nbsp;/g, ' ').trim();
+    const reminder = extractTaskReminder(text);
+    if (reminder) out.push({ lineIdx: i, text, reminder });
+  }
+  return out;
 }
 
 /** Strip every valid `:remind[...]` token from text (leaves invalid text untouched). */
@@ -320,10 +393,37 @@ export function nextTaskReminderDay(r: TaskReminder, completedOn: string): strin
   return nextScheduledDay(r.day, r.repeat, completedOn);
 }
 
-/** The next TaskReminder when a repeating task is completed on `completedOn`. */
+/** The next TaskReminder when a repeating task is completed on `completedOn`.
+ *  Preserves start-to-due duration and any separate alert-day lead/lag offset. */
 export function nextTaskReminder(r: TaskReminder, completedOn: string): TaskReminder | null {
   const day = nextTaskReminderDay(r, completedOn);
-  return day ? { ...r, day } : null;
+  if (!day) return null;
+  const next: TaskReminder = { ...r, day };
+  if (r.start && r.start < r.day) {
+    const span = dayNumber(r.day) - dayNumber(r.start);
+    next.start = shiftDay(day, -span);
+  }
+  if (r.time && r.alertDay && r.alertDay !== r.day) {
+    const offset = dayNumber(r.alertDay) - dayNumber(r.day);
+    const shifted = shiftDay(day, offset);
+    if (shifted !== day) next.alertDay = shifted;
+    else delete next.alertDay;
+  }
+  return next;
+}
+
+/** Quick-pick quiet date presets (Today, Tomorrow, Next week). */
+export function taskDatePresets(
+  now: Date = new Date(),
+): Array<{ key: 'today' | 'tomorrow' | 'nextWeek'; day: string }> {
+  const today = isoOf(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const dow = weekdayOf(today); // 0=Sun..6=Sat
+  const daysToMon = dow === 0 ? 1 : 8 - dow;
+  return [
+    { key: 'today', day: today },
+    { key: 'tomorrow', day: shiftDay(today, 1) },
+    { key: 'nextWeek', day: shiftDay(today, daysToMon) },
+  ];
 }
 
 /** Quick-pick reminder presets (Later today, Tomorrow, Next week). */

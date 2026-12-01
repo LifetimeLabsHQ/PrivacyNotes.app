@@ -81,7 +81,8 @@ const APPIMAGE_SINGLE_VARS: &[&str] = &[
     "PYTHONDONTWRITEBYTECODE",
 ];
 
-/// AppImage runtime metadata variables that must never leak to host launchers.
+/// AppImage runtime metadata variables that must never leak to host launchers,
+/// plus stale activation/startup tokens inherited from this app's own launch.
 const APPIMAGE_META_VARS: &[&str] = &[
     "APPDIR",
     "APPIMAGE",
@@ -90,7 +91,51 @@ const APPIMAGE_META_VARS: &[&str] = &[
     "APPIMAGE_EXTRACT_AND_RUN",
     "PN_HOST_ENV_SAVED",
     "PN_SET_WEBKIT_DISABLE_DMABUF",
+    "XDG_ACTIVATION_TOKEN",
+    "DESKTOP_STARTUP_ID",
 ];
+
+/// Fresh focus-handoff tokens minted by the focused app window on Linux right
+/// before spawning a URL launcher so Wayland compositors (`xdg-activation-v1`)
+/// and X11 window managers (`_NET_ACTIVE_WINDOW` / `_TIME<ts>`) raise the
+/// browser to the foreground instead of opening the page behind the app (#1027).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct LinuxActivationToken {
+    pub xdg_activation_token: Option<String>,
+    pub desktop_startup_id: Option<String>,
+}
+
+impl LinuxActivationToken {
+    /// Non-empty token value for `org.freedesktop.portal.OpenURI`'s
+    /// `activation_token` option (prefers Wayland `XDG_ACTIVATION_TOKEN`).
+    pub fn portal_token(&self) -> Option<&str> {
+        self.xdg_activation_token
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .or_else(|| self.desktop_startup_id.as_deref().filter(|s| !s.is_empty()))
+    }
+}
+
+/// Appends fresh Linux focus-handoff tokens onto a cleaned launcher environment.
+pub fn apply_activation_env(
+    env: &mut Vec<(OsString, OsString)>,
+    activation: &LinuxActivationToken,
+) {
+    if let Some(tok) = activation
+        .xdg_activation_token
+        .as_deref()
+        .filter(|s| !s.is_empty())
+    {
+        env.push((OsString::from("XDG_ACTIVATION_TOKEN"), OsString::from(tok)));
+    }
+    if let Some(id) = activation
+        .desktop_startup_id
+        .as_deref()
+        .filter(|s| !s.is_empty())
+    {
+        env.push((OsString::from("DESKTOP_STARTUP_ID"), OsString::from(id)));
+    }
+}
 
 fn is_appimage_path_entry(entry: &str, appdir: Option<&str>) -> bool {
     if entry.is_empty() {
@@ -228,12 +273,18 @@ where
 }
 
 #[cfg(target_os = "linux")]
-fn spawn_clean_command(cmd: &mut std::process::Command) -> std::io::Result<()> {
+fn spawn_clean_command(
+    cmd: &mut std::process::Command,
+    activation: Option<&LinuxActivationToken>,
+) -> std::io::Result<()> {
     use std::os::unix::process::CommandExt as _;
     use std::process::Stdio;
     use std::time::{Duration, Instant};
 
-    let env = clean_host_env(std::env::vars_os());
+    let mut env = clean_host_env(std::env::vars_os());
+    if let Some(tok) = activation {
+        apply_activation_env(&mut env, tok);
+    }
     cmd.env_clear()
         .envs(env)
         .stdin(Stdio::null())
@@ -279,7 +330,10 @@ fn spawn_clean_command(cmd: &mut std::process::Command) -> std::io::Result<()> {
 }
 
 #[cfg(target_os = "linux")]
-fn open_uri_with_portal(uri: &str) -> crate::Result<()> {
+fn open_uri_with_portal(
+    uri: &str,
+    activation: Option<&LinuxActivationToken>,
+) -> crate::Result<()> {
     use zbus::zvariant::{OwnedObjectPath, Value};
 
     #[zbus::proxy(
@@ -299,28 +353,36 @@ fn open_uri_with_portal(uri: &str) -> crate::Result<()> {
 
     let connection = zbus::blocking::Connection::session()?;
     let proxy = OpenUriPortalProxyBlocking::new(&connection)?;
-    let _handle = proxy.open_uri("", uri, HashMap::new())?;
+    let mut options: HashMap<&str, Value<'_>> = HashMap::new();
+    if let Some(tok) = activation.and_then(LinuxActivationToken::portal_token) {
+        options.insert("activation_token", Value::from(tok));
+    }
+    let _handle = proxy.open_uri("", uri, options)?;
     Ok(())
 }
 
 #[cfg(target_os = "linux")]
-fn open_linux<P: AsRef<OsStr>, S: AsRef<str>>(path: P, with: Option<S>) -> crate::Result<()> {
+pub(crate) fn open_linux<P: AsRef<OsStr>, S: AsRef<str>>(
+    path: P,
+    with: Option<S>,
+    activation: Option<&LinuxActivationToken>,
+) -> crate::Result<()> {
     let target = path.as_ref();
     if let Some(program) = with {
         let mut cmd = ::open::with_command(target, program.as_ref());
-        return spawn_clean_command(&mut cmd).map_err(Into::into);
+        return spawn_clean_command(&mut cmd, activation).map_err(Into::into);
     }
 
     let mut last_err: Option<std::io::Error> = None;
     for mut cmd in ::open::commands(target) {
-        match spawn_clean_command(&mut cmd) {
+        match spawn_clean_command(&mut cmd, activation) {
             Ok(()) => return Ok(()),
             Err(err) => last_err = Some(err),
         }
     }
 
     if let Some(uri) = target.to_str().filter(|s| url::Url::parse(s).is_ok()) {
-        if open_uri_with_portal(uri).is_ok() {
+        if open_uri_with_portal(uri, activation).is_ok() {
             return Ok(());
         }
     }
@@ -333,7 +395,7 @@ fn open_linux<P: AsRef<OsStr>, S: AsRef<str>>(path: P, with: Option<S>) -> crate
 pub(crate) fn open<P: AsRef<OsStr>, S: AsRef<str>>(path: P, with: Option<S>) -> crate::Result<()> {
     #[cfg(target_os = "linux")]
     {
-        open_linux(path, with)
+        open_linux(path, with, None)
     }
     #[cfg(not(target_os = "linux"))]
     {

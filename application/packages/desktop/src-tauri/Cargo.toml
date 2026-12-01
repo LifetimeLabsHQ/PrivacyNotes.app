@@ -1,6 +1,6 @@
 [package]
 name = "privacynotes"
-version = "0.864.3"
+version = "0.921.8"
 description = "PrivacyNotes - private notes, encrypted on your device"
 authors = ["Lifetime Labs LLC <hi@lifetimelabs.dev>"]
 homepage = "https://privacynotes.app"
@@ -56,7 +56,7 @@ serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 url = "2"
-tokio = { version = "1", features = ["net", "time"] }
+tokio = { version = "1", features = ["net", "time", "io-util", "sync", "macros"] }
 # Certificates are checked offline against the Mozilla root list on every
 # platform: a platform verifier may download a missing issuer certificate
 # from an address the site names, which no address check covers.
@@ -69,6 +69,12 @@ sha2 = "0.10"
 # A backup piece from Android's web view arrives as base64 text
 # (backup_dest_chunk). Already in the tree through tauri; this names it.
 base64 = "0.22"
+# HMAC-SHA256 for the signature of a request to a person's own S3 storage,
+# made on this side so the secret never reaches the web view
+# (src/own_storage/sigv4.rs). In the tree on every target through rustls's
+# ring provider; Linux named it already, this names it everywhere.
+# Spec: docs/contrib/own-storage.md (PR 4, rule 16)
+ring = "0.17"
 
 # Self-updater is desktop-only (macOS/Windows/Linux). iOS/Android update
 # through their app stores, and the plugin won't compile for those targets.
@@ -124,6 +130,9 @@ image = { version = "0.25", default-features = false, features = ["avif-native",
 # only with the X server's current time. Both are in the tree through Tauri.
 gtk = "0.18"
 gdkx11 = "0.18"
+# src/lib.rs gate_script_dialogs: the web view's own prompt() box stays shut
+# (own-storage.md, PR 4, rule 13). In the tree through wry.
+webkit2gtk = "2.0"
 # src/device_key_linux.rs: the device key in the Secret Service over D-Bus,
 # and HMAC-SHA256 for its per-handle secret. Both are in the tree already
 # (zbus through the notification and opener plugins, ring through rustls).
@@ -131,9 +140,9 @@ gdkx11 = "0.18"
 zbus = "5"
 ring = "0.17"
 
-[target.'cfg(target_os = "macos")'.dependencies]
-# geteuid, for the single-instance rendezvous owner check in lib.rs.
-# Already in the tree through tao and wry; this names it directly.
+[target.'cfg(unix)'.dependencies]
+# geteuid, for the single-instance rendezvous owner check in lib.rs and peer UID
+# check in bridge.rs (macOS and Linux). Already in the tree through tao/wry/tokio.
 libc = "0.2"
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
@@ -171,6 +180,18 @@ windows = { version = "0.62", features = [
   # src/biometric.rs, the device key: DPAPI (CryptProtectData) seals the
   # secret that wraps the stored phrase to this Windows account.
   "Win32_Security_Cryptography",
+  # src/own_storage/prompt_win.rs: the own storage prompt, a window the app
+  # draws in its own look: GDI for its text, GDI+ for its smooth corners, the
+  # main window disabled under it, its size at the window's DPI, its field's
+  # name for screen readers (oleacc's dynamic annotation).
+  # Spec: docs/contrib/own-storage.md (PR 4, rule 12)
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_GdiPlus",
+  "Win32_System_LibraryLoader",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Controls",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input_KeyboardAndMouse",
   "Win32_System_Com",
   "Win32_System_WinRT",
   # src/biometric.rs, tpm_missing: the TPM service says whether this PC has a
@@ -188,6 +209,15 @@ windows = { version = "0.62", features = [
   # (HKCU\Environment), then WM_SETTINGCHANGE tells running programs.
   # Spec: docs/internal/plans/agent-cli.md (section 3.7)
   "Win32_System_Registry",
+  # src/pasteboard.rs: secret clipboard writes with history-exclusion formats
+  # and sequence-number-checked auto-clear.
+  "Win32_System_DataExchange",
+  "Win32_System_Memory",
+  # src/bridge.rs: current-user DACL for the local CLI/MCP named pipe.
+  # Spec: docs/internal/plans/cli-local-access.md (section 4.1)
+  "Win32_Security",
+  "Win32_Security_Authorization",
+  "Win32_System_Threading",
 ] }
 windows-future = "0.3"
 # src/lib.rs disable_browser_accelerator_keys: the WebView2 settings interface
@@ -211,6 +241,13 @@ tauri-plugin-biometric = "2"
 # Kotlin, reached from src/biometric.rs only.
 # Spec: docs/internal/plans/biometric-key-binding.md (section 8.2)
 tauri-plugin-biometric-key = { path = "plugins/biometric-key" }
+# Phone Health Sync (Health Connect on Android). Unconditional dep on Android
+# so Tauri's Gradle settings stay consistent across clean checkouts; inside
+# android/build.gradle.kts, PN_ENABLE_HEALTH_SYNC=1 switches between src/enabled
+# (Health Connect SDK + manifest) and src/disabled (zero-dep stub). Reached from
+# src/health_sync.rs only; build.rs lists zero commands.
+# Spec: docs/internal/plans/health-sync.md (section 5.1)
+tauri-plugin-health-sync = { path = "plugins/health-sync" }
 
 # Native in-app purchase: StoreKit (iOS) + Google Play Billing (Android) via one
 # plugin. The notarized DMG / Windows / Linux never compile it. The macOS App
@@ -228,6 +265,10 @@ tauri-plugin-geolocation = "2.5"
 # src/backup_dest.rs only; desktop writes the folder with std::fs.
 # Spec: docs/internal/plans/auto-backup.md (section 7)
 tauri-plugin-backup-folder = { path = "plugins/backup-folder" }
+# Phone Autofill & Passkeys bridge (iOS + Android). Reached from src/fill_copy.rs
+# only; build.rs lists zero commands so no capability grants it to the web view.
+# Spec: docs/internal/plans/mobile-password-manager.md (section 4.1)
+tauri-plugin-phone-autofill = { path = "plugins/phone-autofill" }
 
 # In-app OAuth presentation (ASWebAuthenticationSession). iOS only: App Review
 # guideline 4 rejects sign-in that bounces through the external browser
@@ -239,6 +280,10 @@ tauri-plugin-backup-folder = { path = "plugins/backup-folder" }
 # Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.2)
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-auth-session = { path = "plugins/auth-session" }
+# Phone Health Sync (Apple Health / HealthKit on iOS). Optional behind the
+# `health-sync` feature so unlaunched builds link zero HealthKit symbols.
+# Spec: docs/internal/plans/health-sync.md (section 5.1)
+tauri-plugin-health-sync = { path = "plugins/health-sync", optional = true }
 
 # swift-rs compiles the Swift half of every Tauri iOS plugin. Xcode 27 keeps a
 # Swift package's C entry points internal, and 1.0.8 re-exports them for each
@@ -254,11 +299,16 @@ swift-rs = { path = "patches/swift-rs" }
 # when it is delivered or tapped. It also adds `open_settings`, which opens
 # the OS page for this app's notifications on Android and iOS. On Android it
 # keeps a record of each reminder on screen and shows it again, without sound,
-# after an app update, which removes an app's notifications (beta issue #808).
-# It also maps `sound: "default"` to the OS default notification sound on iOS
-# and desktop, and enables vibration on Android's default channel (issue #892).
-# A release that carries both fixes still needs the command, sound mapping,
-# and Android changes before the patch can go.
+# after an app update (beta issue #808) or device restart, and persists
+# single-scheduled reminders in `show()` so future alarms survive reboots too
+# (issue #1000). It also attaches `notification.id` and queues cold-start taps
+# until JS listens (issue #949), maps `sound: "default"` to the OS default
+# notification sound on iOS and desktop, and enables vibration on Android's
+# default channel (issue #892).
+# On Android an action's `input: true` makes no reply box: what a person types
+# there would come back to the page, beside the prompt for a storage secret
+# (own-storage.md, PR 4, rule 13). A release that carries both fixes still
+# needs the command, sound mapping, and Android changes before the patch can go.
 tauri-plugin-notification = { path = "patches/tauri-plugin-notification" }
 # patches/tauri-plugin-single-instance is 2.5.2 with the macOS socket moved
 # from the shared `/tmp` into the app's own data folder, where another account
@@ -274,8 +324,18 @@ tauri-plugin-single-instance = { path = "patches/tauri-plugin-single-instance" }
 tauri-plugin-opener = { path = "patches/tauri-plugin-opener" }
 
 [features]
-default = []
+default = ["health-sync", "own-storage"]
 devtools = ["tauri/devtools"]
+health-sync = ["dep:tauri-plugin-health-sync"]
+# A person's own storage, native side (src/own_storage): its commands (Windows,
+# macOS, Linux, Android), and the two shell changes that exist only for its
+# prompt (rule 13): the page's own file pickers off on Windows, and no reply
+# box in an Android notification. Off in a release build until the setting
+# opens (release A of the opening order turns it on); the test builds of own
+# storage turn it on. The Android half also needs the Gradle property
+# ownStorage=true (ORG_GRADLE_PROJECT_ownStorage=true), since Gradle starts
+# before Cargo. Spec: docs/contrib/own-storage.md (PR 4, decision 8)
+own-storage = []
 
 # A byte range over a `str` panics when it ends inside a character, and with
 # `panic = "abort"` below that ends the process. Launch arguments, file names

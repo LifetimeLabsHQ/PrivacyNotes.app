@@ -108,12 +108,12 @@ export function appSizeSupported(): boolean {
   return appZoomSupported() || isPhoneBuild();
 }
 
-function isAppZoom(v: unknown): v is AppZoom {
+export function isAppZoom(v: unknown): v is AppZoom {
   return typeof v === 'number' && (APP_ZOOM_LEVELS as readonly number[]).includes(v);
 }
 
 /** The stored level. Anything unrecognised means the default. */
-function getStoredAppZoom(): AppZoom {
+export function getStoredAppZoom(): AppZoom {
   try {
     const raw = Number(localStorage.getItem(KEY));
     return isAppZoom(raw) ? raw : DEFAULT_APP_ZOOM;
@@ -162,8 +162,12 @@ function snapshot(): AppZoom {
 export function applyAppZoom(level: AppZoom): void {
   activeAppZoom = level;
   try { localStorage.setItem(KEY, String(level)); } catch { /* private mode */ }
-  if (appZoomSupported()) void pushToWebview(level).catch(() => { /* no webview */ });
-  else if (isPhoneBuild()) pushToViewport(level);
+  if (appZoomSupported()) {
+    if (__PN_BUILD_PLATFORM__ === 'darwin' && typeof document !== 'undefined') {
+      document.documentElement.style.setProperty('--pn-mac-zoom', String(level));
+    }
+    void pushToWebview(level).catch(() => { /* no webview */ });
+  } else if (isPhoneBuild()) pushToViewport(level);
   notify();
 }
 

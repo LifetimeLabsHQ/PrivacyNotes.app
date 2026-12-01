@@ -59,9 +59,14 @@
     "copied": "Скопировано!",
     "copyField": "Копировать: {{label}}",
     "reveal": "Показать",
+    "largeType": "Показать крупным шрифтом",
+    "largeTypeLower": "Строчная",
+    "largeTypeUpper": "Заглавная",
+    "largeTypeDigit": "Цифра",
+    "largeTypeSymbol": "Символ",
     "fieldUrl": "URL",
     "fieldUser": "Пользователь",
-    "fieldPass": "Пароль",
+    "dropFilesHint": "Нажмите, чтобы выбрать, или перетащите файлы сюда",
     "fieldName": "Имя",
     "fieldNumber": "Номер",
     "fieldExpires": "Действует до",
@@ -79,7 +84,18 @@
     "expiryNeedsBoth": "Для срока действия нужны и месяц, и год, или оставьте оба поля пустыми.",
     "customField": "Своё поле",
     "fieldNeedsName": "Дайте название каждому своему полю.",
-    "saveFailed": "Не удалось сохранить. Ваши изменения никуда не делись."
+    "saveFailed": "Не удалось сохранить. Ваши изменения никуда не делись.",
+    "expired": "Срок истёк",
+    "expiresToday": "Истекает сегодня",
+    "expiresIn_many": "Истекает через {{count}} дней",
+    "expiresIn_one": "Истекает через {{count}} день",
+    "expiredHint": "Срок действия этого элемента истёк.",
+    "expiryOptional": "Срок действия (необязательно)",
+    "expiryReminder": "Напоминание об истечении срока",
+    "expiryReminderDefault": "По умолчанию ({{alert}})",
+    "expiryReminderNone": "Без напоминания",
+    "clearExpiry": "Убрать срок действия",
+    "expiresIn_few": "Истекает через {{count}} дня"
   },
   "fileTypes": {
     "audio": "Аудио",
@@ -161,6 +177,9 @@
     "bookmarks": "Закладки",
     "contacts": "Контакты",
     "calendar": "Календарь"
+  },
+  "helpMenu": {
+    "learn": "Обучение"
   },
   "browseToggle": {
     "label": "Просматривать по",
@@ -246,8 +265,7 @@
     "endsAt": "Окончание в",
     "noEnd": "Нет",
     "removeFromCalendar": "Убрать из календаря",
-    "makeEvent": "Превратить в <b>Событие</b>, чтобы повторять",
-    "repeatRemoved": "Повтор убран"
+    "repeatRemoved": "При преобразовании в дневник повтор удаляется"
   },
   "selectionToolbar": {
     "exitSelection": "Выйти из выделения",
@@ -299,7 +317,7 @@
     "groupsByLetter": "Сгруппировано по первой букве",
     "groupsNoneForSize": "Недоступно при сортировке по размеру",
     "compactRows": "Компактные строки",
-    "compactRowsHint": "Без значка, меньше отступов",
+    "compactRowsHint": "Без значка, короткая дата, меньше отступов",
     "moodCalendar": "Показывать настроение в календаре"
   },
   "backfillPopover": {
@@ -495,7 +513,7 @@
     "quickAddPlaceholder": "Вставьте или введите ссылку…",
     "urlLabel": "Закладка (URL)",
     "urlInvalid": "Введите веб-адрес, например example.com или https://example.com/page.",
-    "urlDuplicate": "Этот URL уже есть в другой закладке, поэтому изменение не сохранено.",
+    "urlDuplicate": "Этот URL уже есть в другой закладке.",
     "copiedUrl": "Ссылка скопирована",
     "emptyNone": "Закладок пока нет.",
     "emptyTitle": "Сохраняйте сайты, которые стоит сохранить",
@@ -640,7 +658,14 @@
   "tabStrip": {
     "label": "Открытые вкладки",
     "close": "Закрыть {{title}}",
-    "moreTabs": "Ещё вкладки"
+    "moreTabs": "Ещё вкладки",
+    "buttonLabel_many": "{{count}} открытых вкладок",
+    "buttonLabel_one": "{{count}} открытая вкладка",
+    "newTab": "Новая вкладка",
+    "findNote": "Найти заметку",
+    "openInTabPrompt": "Откройте заметку в новой вкладке...",
+    "empty": "Нет открытых вкладок",
+    "buttonLabel_few": "{{count}} открытые вкладки"
   },
   "shareInbox": {
     "saved": "Сохранено в PrivacyNotes",
@@ -677,6 +702,7 @@
   "spaces": {
     "label": "Пространство",
     "all": "Все",
+    "allSpaces": "Все пространства",
     "personal": "Личное",
     "work": "Работа",
     "moveToWork": "Переместить в пространство «<b>Работа</b>»",
@@ -702,6 +728,7 @@
     "moveToNextWeek": "Перенести на следующую неделю",
     "deleteEvent": "Удалить событие",
     "openContact": "Открыть контакт",
+    "openVaultItem": "Открыть элемент Сейфа",
     "newOnDay": "Новое событие в этот день",
     "showDay": "Показать этот день",
     "countFrom": "Посчитать дни отсюда",
@@ -744,9 +771,11 @@
       "note": "Заметки",
       "task": "Списки задач",
       "journal": "Записи в дневнике",
-      "contact": "Дни рождения и даты"
+      "contact": "Дни рождения и даты",
+      "vault": "Сроки действия в Сейфе"
     },
     "birthdays": "Дни рождения",
+    "vaultExpiry": "Истекает срок: {{name}}",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}}: исполняется {{count}} год",
     "birthdayAge_few": "{{name}}: исполняется {{count}} года",
@@ -788,11 +817,16 @@
     "allOccurrences": "Все повторения",
     "label": "Повтор",
     "never": "Не повторяется",
+    "dailySingle": "Каждый день",
     "daily_one": "Раз в {{count}} день",
     "weekdays": "Каждый будний день (с понедельника по пятницу)",
+    "weeklySingle": "Каждую неделю: {{days}}",
     "weekly_one": "Раз в {{count}} неделю: {{days}}",
+    "monthlyDaySingle": "Каждый месяц, {{day}}-го числа",
     "monthlyDay_one": "Раз в {{count}} месяц, {{day}}-го числа",
+    "monthlyNthSingle": "Каждый месяц, в {{nth}} неделю: {{weekday}}",
     "monthlyNth_one": "Раз в {{count}} месяц, в {{nth}} неделю: {{weekday}}",
+    "yearlySingle": "Каждый год, {{date}}",
     "yearly_one": "Раз в {{count}} год, {{date}}",
     "withUntil": "{{rule}}, до {{date}}",
     "withCount_one": "{{rule}}, {{count}} раз",
@@ -855,6 +889,7 @@
     "onDayAt": "В тот же день в {{time}}",
     "daysBeforeAt_one": "За {{count}} день в {{time}}",
     "custom": "Настроить",
+    "specificDate": "Конкретная дата",
     "max": "Не больше пяти напоминаний.",
     "units": {
       "minutes": "минут",
@@ -866,6 +901,8 @@
     "remove": "Убрать {{alert}}",
     "reminder": "Напоминание",
     "medication": "Напоминание о лекарстве",
+    "vaultExpiry": "Скоро истечёт срок элемента Сейфа",
+    "expiresOn": "Истекает {{date}}",
     "snooze": "Отложить на 10 мин",
     "offOnPhone": "Напоминания на этом телефоне выключены",
     "turnOn": "Включить",
@@ -881,26 +918,50 @@
     "minutesBefore_many": "За {{count}} минут"
   },
   "taskReminder": {
-    "set": "Задать напоминание",
-    "edit": "Изменить напоминание",
+    "set": "Задать дату",
+    "edit": "Изменить дату",
     "laterToday": "Позже сегодня",
-    "pickDateTime": "Выбрать дату и время",
+    "startDate": "Дата начала",
+    "dueDate": "Срок",
+    "onDueDate": "В день срока",
+    "pickDateTime": "Выбрать дату",
     "dateTime": "Дата и время",
-    "remove": "Убрать напоминание",
+    "remove": "Убрать дату",
+    "filterLabel": "Фильтр по дате",
+    "filterUpcoming": "Предстоящие",
+    "noTasksToday": "На сегодня задач нет",
+    "noTasksUpcoming": "Предстоящих задач нет",
     "onSchedule": "По расписанию",
     "afterCompletion": "После выполнения",
     "afterDone": "Через {{count}} {{unit}} после выполнения",
     "afterDoneHint": "Отсчитывается со дня, когда вы отмечаете эту задачу выполненной.",
     "weekdaysShort": "Будни",
+    "everyWeek": "Каждую неделю",
     "everyWeeks_many": "Раз в {{count}} недель",
     "everyWeeks_one": "Раз в {{count}} неделю",
+    "everyMonth": "Каждый месяц",
     "everyMonths_many": "Раз в {{count}} месяцев",
     "everyMonths_one": "Раз в {{count}} месяц",
+    "everyYear": "Каждый год",
     "everyYears_many": "Раз в {{count}} лет",
     "everyYears_one": "Раз в {{count}} год",
     "everyYears_few": "Раз в {{count}} года",
     "everyMonths_few": "Раз в {{count}} месяца",
     "everyWeeks_few": "Раз в {{count}} недели"
+  },
+  "taskPriority": {
+    "set": "Задать приоритет",
+    "edit": "Изменить приоритет",
+    "clear": "Убрать приоритет",
+    "filterLabel": "Фильтр по приоритету",
+    "level": {
+      "1": "Высокий",
+      "2": "Средний",
+      "3": "Низкий"
+    }
+  },
+  "taskDone": {
+    "label": "Выполнено {{when}}"
   },
   "quickAdd": {
     "group": "Создать",
@@ -949,6 +1010,13 @@
       "writeNote": "Написать заметку"
     },
     "keepAsText": "Оставить как текст",
+    "plainHint": "Символы не нужны: {{words}}",
+    "plainHintApply": "Нажмите, чтобы использовать обычные слова",
+    "appsHint": {
+      "label": "Переходите из другого приложения?",
+      "detail": "Также понимает Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian и todo.txt",
+      "sample": "Выпить кофе с Анной #друзья @13:00 t60m p1"
+    },
     "placeholder": "Название, день, время, повтор...",
     "example": "Попробуйте: {{example}}",
     "examples": {
@@ -987,6 +1055,11 @@
         "examples": "за 1 ч · напоминание 10 мин",
         "insert": "за 1 ч"
       },
+      "priority": {
+        "label": "Приоритет",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Папка и тег",
         "examples": "/Путешествия · #учёба",
@@ -1004,7 +1077,7 @@
       },
       "append": {
         "label": "Добавить в существующий список или заметку",
-        "examples": "молоко, яйца >> Продукты · позвонить в банк >> Дела",
+        "examples": "молоко, яйца >> Продукты · позвонить стоматологу завтра 9:00 p1 >> Дела",
         "insert": "молоко, яйца >>"
       }
     },
@@ -1163,6 +1236,32 @@
     "turnOffTitle": "Выключить CLI?",
     "turnOffHint": "Все подключённые компьютеры будут отключены. Папка Agent останется обычной папкой со своими заметками.",
     "demoSignUp": "Зарегистрируйтесь, чтобы подключить privacynotes",
+    "localTitle": "Чтение и управление заметками на этом компьютере",
+    "localSub": "Позвольте privacynotes и ИИ-приложениям работать с вашими заметками, пока PrivacyNotes открыт и разблокирован.",
+    "localStatusError": "Не удалось запустить",
+    "localErrorTitle": "Не удалось запустить локальный доступ на этом компьютере",
+    "localStoppedHint": "Локальный доступ остановлен после нескольких тайм-аутов. Выключите и снова включите его, чтобы перезапустить.",
+    "localSeeHeading": "Что видят агенты",
+    "localAgentLocked": "Всегда включена",
+    "localUnfiled": "Заметки вне папок",
+    "localAddFolder": "Добавить папку...",
+    "localRemoveFolder": "Убрать «{{name}}» из локального доступа",
+    "localSeeHelp": "Элементы Сейфа, заметки под PIN-кодом и защищённые разделы никогда не передаются. Общая папка показывается вместе с названиями родительских папок.",
+    "localDoHeading": "Что могут делать агенты",
+    "localActRead": "Чтение",
+    "localActReadHelp": "Просмотр списка, поиск и чтение заметок в папках выше. Всегда включено, пока включён локальный доступ.",
+    "localActAdd": "Добавлять заметки",
+    "localActOrganize": "Перемещать и добавлять теги",
+    "localActEdit": "Редактировать заметки",
+    "localActEditHelp": "Агент не может редактировать открытую у вас заметку. Текст до правок агента сохраняется в «Истории» заметки.",
+    "localActTrash": "Перемещать в корзину",
+    "localActTrashHelp": "Корзина очищается сама по истечении срока, заданного в настройках корзины.",
+    "localNoticeAi": "ИИ-приложение, прочитавшее заметку, может отправить её текст компании, которая его обслуживает.",
+    "localNoticeUser": "Пока это включено, любая программа, запущенная под вашей учётной записью на этом компьютере, может этим пользоваться.",
+    "localNoticeTray": "В трее PrivacyNotes остаётся разблокированным, поэтому доступ сохраняется, пока вы не заблокируете приложение или не выйдете из него.",
+    "localTrayHint": "Работает, пока PrivacyNotes открыт и разблокирован. Включите «Оставаться в трее», чтобы доступ сохранялся после закрытия окна.",
+    "localOpenSystem": "Открыть раздел «Система»",
+    "localActivityEmpty": "Локальной активности пока нет.",
     "statusConnected_few": "Подключено {{count}} компьютера",
     "statusConnected_many": "Подключено {{count}} компьютеров"
   },

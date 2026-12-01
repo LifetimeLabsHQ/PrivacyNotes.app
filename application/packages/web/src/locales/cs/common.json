@@ -19,6 +19,9 @@
     "add": "Přidat",
     "clearSearch": "Vymazat hledání"
   },
+  "pro": {
+    "feature": "Funkce Pro"
+  },
   "state": {
     "loading": "Načítání...",
     "saving": "Ukládání...",
@@ -55,7 +58,58 @@
   "hotkeys": {
     "heading": "Nápověda ke klávesovým zkratkám",
     "typingNote": "Většina zkratek se ignoruje, když píšeš do textového pole, takže běžné klávesy jako J a K pořád píšou J a K.",
-    "cheatSheet": "Přehled k vytištění"
+    "cheatSheet": "Přehled k vytištění",
+    "desktopMore": "Desktopová aplikace má víc zkratek: karty, sekce a nové položky.",
+    "groups": {
+      "navigation": "Navigace",
+      "drawTools": "Nástroje",
+      "drawEditing": "Úpravy"
+    },
+    "actions": {
+      "quickSwitcher": "Otevřít Ninja: najdi, přidej nebo spusť cokoli",
+      "focusSearch": "Přejít do hledání",
+      "commandMode": "Příkazy (nebo napiš > do hledání)",
+      "moveInList": "Posun dolů / nahoru v seznamu",
+      "listStep": "Předchozí / další v seznamu",
+      "history": "Zpět / vpřed v historii",
+      "goToSection": "Sekce postranního panelu 1 až 9",
+      "switchSpace": "Přepnout prostor: Osobní / Práce (Pro)",
+      "movePanes": "Další / předchozí panel",
+      "clearSearch": "Zrušit hledání / filtry / zavřít poznámku",
+      "newMenu": "Nová položka, pak její písmeno",
+      "quickAdd": "Rychlé přidání: název se dnem a časem",
+      "calendarKeys": "Kalendář: dnes / den / týden / měsíc / nová událost",
+      "vaultKeys": "Trezor: uživatel/heslo/2FA/URL/otevřít/velké písmo/upravit",
+      "moveToTrash": "Smazat / s potvrzením",
+      "selectSeveral": "Vybrat více položek",
+      "selectRange": "Vybrat rozsah (během výběru)",
+      "openInTab": "Otevřít na kartě (nebo prostřední klik)",
+      "closeTab": "Zavřít kartu",
+      "nextTab": "Další / předchozí karta",
+      "findInNote": "Najít v poznámce (dalším stiskem zavřít)",
+      "toggleOutline": "Zobrazit nebo skrýt osnovu",
+      "toggleConnections": "Zobrazit nebo skrýt propojení",
+      "insertLink": "Vložit odkaz (při úpravách)",
+      "markdownView": "Zapnout / vypnout zobrazení Markdown",
+      "invisibles": "Zapnout / vypnout netisknutelné znaky",
+      "insertDate": "Vložit datum / datum a čas",
+      "undoRedo": "Vrátit zpět / znovu",
+      "headings": "Nadpisy",
+      "indentOutdent": "Zvětšit / zmenšit odsazení seznamu",
+      "insertCallout": "Callout ([! na prázdném řádku)",
+      "openSettings": "Nastavení / nápověda ke klávesnici",
+      "toggleSidebar": "Zobrazit nebo skrýt boční panel",
+      "toggleTheme": "Přepnout světlý / tmavý režim",
+      "appZoom": "Zvětšit / zmenšit aplikaci",
+      "zenMode": "Zen (Pro) / Celá obrazovka",
+      "drawHand": "Posouvat plátno (ruka)",
+      "drawEditText": "Upravit text / dokončit úpravy",
+      "drawGroup": "Seskupit / zrušit seskupení",
+      "drawZoom": "Přiblížit / oddálit",
+      "drawZoomReset": "Obnovit přiblížení / přizpůsobit obsahu",
+      "drawSearch": "Hledat v kresbě",
+      "drawHelp": "Zobrazit tento seznam"
+    }
   },
   "palette": {
     "label": "Příkazy",
@@ -182,8 +236,13 @@
   "sshKeyForm": {
     "label": "Popisek",
     "labelPlaceholder": "např. nasazovací klíč pro GitHub",
+    "host": "Uživatel / hostitel",
+    "hostPlaceholder": "např. ubuntu@192.168.1.100",
+    "copyHost": "Kopírovat uživatele / hostitele",
     "publicKey": "Public key",
     "copyPublicKey": "Kopírovat veřejný klíč",
+    "fingerprint": "Otisk klíče",
+    "copyFingerprint": "Kopírovat otisk",
     "privateKey": "Private key",
     "copyPrivateKey": "Kopírovat privátní klíč",
     "downloadPublicKey": "Stáhnout veřejný klíč",

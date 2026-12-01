@@ -63,7 +63,7 @@ const LOCALES_DIR = path.resolve(__dirname, 'src/locales');
 const ORIGIN = 'https://privacynotes.app';
 
 /** Locales with static Help pages. English first: it is the fallback. */
-const HELP_LOCALES = ['en', 'de', 'fr', 'it', 'es', 'nl', 'pl', 'pt-PT', 'pt-BR', 'ja', 'ko', 'zh-TW', 'ca', 'cs', 'sk', 'tr', 'sv', 'ar', 'uk', 'ru', 'th'] as const;
+const HELP_LOCALES = ['en', 'de', 'fr', 'it', 'es', 'nl', 'pl', 'pt-PT', 'pt-BR', 'ja', 'ko', 'zh-CN', 'zh-TW', 'ca', 'cs', 'sk', 'tr', 'sv', 'ar', 'uk', 'ru', 'th'] as const;
 type HelpLocale = (typeof HELP_LOCALES)[number];
 
 /** `dir="rtl"` for RTL locales, empty string otherwise - splice straight into `<html lang="${locale}"${htmlDir(locale)}>`. */
@@ -730,12 +730,12 @@ function icon(d: string, size: number): string {
  * pasting twelve words into someone else's chat box. The box says it too.
  */
 function askPrompt(locale: HelpLocale): string {
-  return `Answer my questions about PrivacyNotes using only its help center, its changelog and its security documentation.
+  return `Answer my questions about PrivacyNotes using only its help center, its changelog, its roadmap and its security documentation.
 
 Start here: ${ORIGIN}/llms-index.txt
 It lists every question with the page that answers it. Fetch the one or two that match mine.
 If you can only make one request, fetch ${ORIGIN}/llms-full.txt instead.
-If you cannot fetch a .txt or .md file, read ${ORIGIN}${helpPath(locale)}, ${ORIGIN}/changelog and ${REPO_URL} instead.
+If you cannot fetch a .txt or .md file, read ${ORIGIN}${helpPath(locale)}, ${ORIGIN}/changelog, ${ORIGIN}/roadmap and ${REPO_URL} instead.
 
 For what changed, or where something moved, fetch ${ORIGIN}/changelog.md.
 
@@ -792,6 +792,10 @@ function askAiBlock(p: Record<string, string>, locale: HelpLocale, sections: Sec
     .filter(Boolean)
     .map((st) => `<li>${esc(st)}</li>`)
     .join('\n');
+  const prompt = askPrompt(locale);
+  const encoded = encodeURIComponent(prompt);
+  const copyOpenLink = (name: string, href: string) =>
+    `<a class="btn-ok-ghost js-ask-copy-open" href="${href}" target="_blank" rel="noopener noreferrer" title="${esc(fill(p.askCopyOpenTitle, { app: name }))}" data-copied="${esc(fill(p.askCopyOpenCopied, { app: name }))}"><span class="lbl">${esc(name)}</span><span aria-hidden="true">&#8599;</span></a>`;
   return `<div class="ask" id="ask">
 <div class="ask-head">
 <span class="ask-ico">${icon(SPARKLE_PATH, 18)}</span>
@@ -803,9 +807,19 @@ function askAiBlock(p: Record<string, string>, locale: HelpLocale, sections: Sec
 <ol class="ask-steps">
 ${steps}
 </ol>
+<div class="ask-launch">
+<span class="ask-launch-lbl">${esc(p.askOpenIn)}</span>
+${copyOpenLink('Lumo', 'https://lumo.proton.me')}
+${copyOpenLink('Mistral Vibe', 'https://chat.mistral.ai')}
+${copyOpenLink('Duck.ai', 'https://duck.ai')}
+<a class="btn-ok-ghost" href="https://chatgpt.com/?q=${encoded}" target="_blank" rel="noopener noreferrer">ChatGPT<span aria-hidden="true">&#8599;</span></a>
+<a class="btn-ok-ghost" href="https://claude.ai/new?q=${encoded}" target="_blank" rel="noopener noreferrer">Claude<span aria-hidden="true">&#8599;</span></a>
+<a class="btn-ok-ghost" href="https://grok.com/?q=${encoded}" target="_blank" rel="noopener noreferrer">Grok<span aria-hidden="true">&#8599;</span></a>
+${copyOpenLink('Gemini', 'https://gemini.google.com/app')}
+</div>
 <details class="ask-more">
 <summary><span class="sum-lbl">${esc(p.askShow)}</span>${copyButton(p, 'ask-copy', p.askCopyShort)}</summary>
-<pre id="ask-prompt">${esc(askPrompt(locale))}</pre>
+<pre id="ask-prompt">${esc(prompt)}</pre>
 <div class="ask-act">${copyButton(p, 'ask-copy-full', p.askCopy)}</div>
 </details>
 <p class="askwarn">${icon(SHIELD_PATH, 15)}<span>${esc(p.askWarn)}</span></p>
@@ -889,8 +903,8 @@ function feedbackBlock(prompt: string): string {
   return `<div class="feedback">
 <p>${esc(prompt)}</p>
 <div class="fb-links">
-<a class="btn btn-ghost" href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues" target="_blank" rel="noopener noreferrer"><svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></svg>GitHub</a>
 <a class="btn btn-ghost" href="https://www.reddit.com/r/PrivacyNotes/" target="_blank" rel="noopener noreferrer"><svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M248,104a32,32,0,0,0-52.94-24.19c-16.75-8.9-36.76-14.28-57.66-15.53l5.19-31.17,17.72,2.72a24,24,0,1,0,2.87-15.74l-26-4a8,8,0,0,0-9.11,6.59L121.2,64.16c-21.84.94-42.82,6.38-60.26,15.65a32,32,0,0,0-42.59,47.74A59,59,0,0,0,16,144c0,21.93,12,42.35,33.91,57.49C70.88,216,98.61,224,128,224s57.12-8,78.09-22.51C228,186.35,240,165.93,240,144a59,59,0,0,0-2.35-16.45A32.16,32.16,0,0,0,248,104ZM72,128a16,16,0,1,1,16,16A16,16,0,0,1,72,128Zm91.75,55.07a76.18,76.18,0,0,1-71.5,0,8,8,0,1,1,7.5-14.14,60.18,60.18,0,0,0,56.5,0,8,8,0,1,1,7.5,14.14ZM168,144a16,16,0,1,1,16-16A16,16,0,0,1,168,144Z"/></svg>Reddit</a>
+<a class="btn btn-ghost" href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues" target="_blank" rel="noopener noreferrer"><svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,104v8a56.06,56.06,0,0,1-48.44,55.47A39.8,39.8,0,0,1,176,192v40a8,8,0,0,1-8,8H104a8,8,0,0,1-8-8V216H72a40,40,0,0,1-40-40A24,24,0,0,0,8,152a8,8,0,0,1,0-16,40,40,0,0,1,40,40,24,24,0,0,0,24,24H96v-8a39.8,39.8,0,0,1,8.44-24.53A56.06,56.06,0,0,1,56,112v-8a58.14,58.14,0,0,1,7.69-28.32A59.78,59.78,0,0,1,69.07,28,8,8,0,0,1,76,24a59.75,59.75,0,0,1,48,24h24a59.75,59.75,0,0,1,48-24,8,8,0,0,1,6.93,4,59.74,59.74,0,0,1,5.37,47.68A58,58,0,0,1,216,104Z"/></svg>GitHub</a>
 <a class="btn btn-ghost" href="https://x.com/PrivacyNotesApp" target="_blank" rel="noopener noreferrer"><svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M215,219.85a8,8,0,0,1-7,4.15H160a8,8,0,0,1-6.75-3.71l-40.49-63.63L53.92,221.38a8,8,0,0,1-11.84-10.76l61.77-68L41.25,44.3A8,8,0,0,1,48,32H96a8,8,0,0,1,6.75,3.71l40.49,63.63,58.84-64.72a8,8,0,0,1,11.84,10.76l-61.77,67.95,62.6,98.38A8,8,0,0,1,215,219.85Z"/></svg>X.com</a>
 <a class="btn btn-ghost" href="https://mastodon.social/@privacynotes" target="_blank" rel="noopener noreferrer"><svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M184,32H72A40,40,0,0,0,32,72V192a40,40,0,0,0,40,40h88a8,8,0,0,0,0-16H72a24,24,0,0,1-24-24v-8H184a40,40,0,0,0,40-40V72A40,40,0,0,0,184,32Zm0,104a8,8,0,0,1-16,0V104a16,16,0,0,0-32,0v32a8,8,0,0,1-16,0V104a16,16,0,0,0-32,0v32a8,8,0,0,1-16,0V104a32,32,0,0,1,56-21.13A32,32,0,0,1,184,104Z"/></svg>Mastodon</a>
 <a class="btn btn-ghost" href="https://www.youtube.com/@PrivacyNotesApp" target="_blank" rel="noopener noreferrer"><svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M234.33,69.52a24,24,0,0,0-14.49-16.4C185.56,39.88,131,40,128,40s-57.56-.12-91.84,13.12a24,24,0,0,0-14.49,16.4C19.08,79.5,16,97.74,16,128s3.08,48.5,5.67,58.48a24,24,0,0,0,14.49,16.41C69,215.56,120.4,216,127.34,216h1.32c6.94,0,58.37-.44,91.18-13.11a24,24,0,0,0,14.49-16.41c2.59-10,5.67-28.22,5.67-58.48S236.92,79.5,234.33,69.52Zm-73.74,65-40,28A8,8,0,0,1,108,156V100a8,8,0,0,1,12.59-6.55l40,28a8,8,0,0,1,0,13.1Z"/></svg>YouTube</a>
@@ -918,6 +932,11 @@ function feedbackBlock(prompt: string): string {
  */
 const CONTENT_BASELINE = '2026-08-26';
 const CONTENT_UPDATED: Record<string, string> = {
+  'ninja-dates': '2026-11-29',
+  'ninja-short-syntax': '2026-11-29',
+  'ninja-add-to-list': '2026-11-29',
+  'ninja-quick-add': '2026-11-27',
+  'tasks': '2026-11-27',
   'slash-commands': '2026-11-25',
   'paste-screenshots': '2026-11-25',
   'image-quality': '2026-11-24',
@@ -931,15 +950,11 @@ const CONTENT_UPDATED: Record<string, string> = {
   'feature-requests': '2026-11-15',
   'backup-strategy': '2026-11-11',
   'trackers-in-backup': '2026-11-11',
-  'ninja-quick-add': '2026-10-23',
-  'ninja-dates': '2026-10-23',
-  'ninja-add-to-list': '2026-10-23',
   'ninja': '2026-10-23',
   'no-ai': '2026-10-23',
   'search-local': '2026-10-23',
   'offline': '2026-10-23',
   'calendar': '2026-10-23',
-  'tasks': '2026-10-23',
   'bookmarks': '2026-10-31',
   'save-page-as-note': '2026-10-31',
   'browser-extension': '2026-11-10',
@@ -1165,6 +1180,9 @@ const TOPIC_ICON: Record<string, string> = {
   /** Phosphor HardDrives, bold: the Storage & files topic. */
   storageFiles:
     'M208,36H48A20,20,0,0,0,28,56V200a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V56A20,20,0,0,0,208,36Zm-4,24v56H52V60ZM52,196V140H204v56ZM160,88a16,16,0,1,1,16,16A16,16,0,0,1,160,88Zm32,80a16,16,0,1,1-16-16A16,16,0,0,1,192,168Z',
+  /** Phosphor Cloud, bold: the Self-hosting topic. */
+  selfHosting:
+    'M160,36A92.09,92.09,0,0,0,79,84.36,68,68,0,1,0,72,220h88a92,92,0,0,0,0-184Zm0,160H72a44,44,0,0,1-1.82-88A91.86,91.86,0,0,0,68,128a12,12,0,0,0,24,0,68,68,0,1,1,68,68Z',
   /** Phosphor Pill, bold: the Medications topic. */
   medications:
     'M219.26,36.77a57.28,57.28,0,0,0-81,0L36.77,138.26a57.26,57.26,0,0,0,81,81L219.26,117.74A57.33,57.33,0,0,0,219.26,36.77ZM100.78,202.26a33.26,33.26,0,1,1-47-47L96,113l47,47Zm101.5-101.49L160,143,113,96l42.27-42.26a33.26,33.26,0,0,1,47,47Zm-9.77-25.26a12,12,0,0,1,0,17l-24,24a12,12,0,1,1-17-17l24-24A12,12,0,0,1,192.51,75.51Z',
@@ -1313,7 +1331,7 @@ summary:hover .q{color:var(--accent)}
 .chev{flex:0 0 auto;width:10px;height:10px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(45deg);transition:transform .15s ease;margin-top:-4px}
 details[open] .chev{transform:rotate(-135deg);margin-top:4px}
 .a{padding:0 0 22px}
-.a p{margin:0 0 12px;font-size:var(--fs-row);color:var(--muted)}\n.cbx{display:flex;flex-wrap:wrap;align-items:center;gap:9px 10px;margin:0 0 12px;padding:9px 10px 9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--rail)}\n.cbx code{flex:1 1 210px;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);line-height:1.5;color:var(--fg);word-break:break-all}\n.cbx .btn-ok{flex:none;margin-inline-start:auto}\n.lst{margin:0 0 14px;padding-inline-start:19px;list-style:disc}\n.lst li{margin:0 0 7px;font-size:var(--fs-row);color:var(--muted);line-height:1.65}\n.lst strong{color:var(--fg)}\n.lst code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);color:var(--fg);word-break:break-all;direction:ltr;unicode-bidi:isolate}\n.bdg{display:block;width:max-content;max-width:100%;margin:0 0 14px;transition:opacity .15s ease}\n.bdg:hover{opacity:.82}\n.bdg img{display:block;height:48px;width:auto}\n.dlb{display:inline-flex;align-items:center;gap:8px;width:max-content;max-width:100%;margin:0 0 14px;padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:var(--rail);color:var(--fg);font-size:var(--fs-body);font-weight:500;text-decoration:none;transition:border-color .15s ease}\n.dlb:hover{border-color:var(--accent);text-decoration:none}\n.dlb .ic{display:flex;flex:none;color:var(--accent)}
+.a p{margin:0 0 12px;font-size:var(--fs-row);color:var(--muted)}\n.cbx{display:flex;flex-wrap:wrap;align-items:center;gap:9px 10px;margin:0 0 12px;padding:9px 10px 9px 13px;border:1px solid var(--line);border-radius:9px;background:var(--rail)}\n.cbx code{flex:1 1 210px;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);line-height:1.5;color:var(--fg);word-break:break-all}\n.cbx .btn-ok{flex:none;margin-inline-start:auto}\n.lst{margin:0 0 14px;padding-inline-start:19px;list-style:disc}\n.lst li{margin:0 0 7px;font-size:var(--fs-row);color:var(--muted);line-height:1.65}\n.lst strong{color:var(--fg)}\n.lst code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-compact);color:var(--fg);overflow-wrap:anywhere;direction:ltr;unicode-bidi:isolate}\n.bdg{display:block;width:max-content;max-width:100%;margin:0 0 14px;transition:opacity .15s ease}\n.bdg:hover{opacity:.82}\n.bdg img{display:block;height:48px;width:auto}\n.dlb{display:inline-flex;align-items:center;gap:8px;width:max-content;max-width:100%;margin:0 0 14px;padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:var(--rail);color:var(--fg);font-size:var(--fs-body);font-weight:500;text-decoration:none;transition:border-color .15s ease}\n.dlb:hover{border-color:var(--accent);text-decoration:none}\n.dlb .ic{display:flex;flex:none;color:var(--accent)}
 .a p:last-child{margin-bottom:0}
 /* Inline code and menu paths inside prose. Code is a literal the reader
    types or pastes, so it reads as a monospace chip; a menu path is a place
@@ -1364,7 +1382,11 @@ ${MENU_PATH_CSS}
 .ask-steps li{counter-increment:askstep;position:relative;padding-inline-start:31px;margin:0 0 8px;font-size:var(--fs-body);line-height:1.5;color:var(--fg)}
 .ask-steps li:last-child{margin-bottom:0}
 .ask-steps li::before{content:counter(askstep);position:absolute;inset-inline-start:0;top:0;width:20px;height:20px;border-radius:99px;background:var(--ok);color:var(--ok-bg);font-size:var(--fs-small);font-weight:700;display:flex;align-items:center;justify-content:center}
-.ask-more{margin:16px 0 0}
+.ask-launch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:15px 0 0}
+.ask-launch-lbl{font-size:var(--fs-compact);font-weight:600;color:var(--muted)}
+.btn-ok-ghost{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border:1px solid var(--ok-line);border-radius:8px;background:var(--bg);color:var(--ok);font-size:var(--fs-compact);font-weight:600;line-height:1;white-space:nowrap;text-decoration:none;transition:border-color .13s ease}
+.btn-ok-ghost:hover{border-color:var(--ok);text-decoration:none}
+.ask-more{margin:14px 0 0}
 .ask-more summary{display:inline-flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
 .ask-more summary::-webkit-details-marker{display:none}
 .sum-lbl{display:inline-flex;align-items:center;gap:8px;padding:0 14px;height:32px;border:1px solid var(--ok);border-radius:8px;font-size:var(--fs-compact);font-weight:600;color:var(--ok)}
@@ -1748,13 +1770,13 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,Bli
 /* minmax(0,1fr), never bare 1fr: the dot leaders are one long nowrap glyph
    run, and a bare 1fr track's auto minimum honors that intrinsic width,
    pushing the second column off the sheet. */
-.s-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10mm;align-items:start;margin-top:22px}
+.s-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10mm;align-items:start;margin-top:18px}
 .s-col{min-width:0}
 /* The row padding and the group gap are what keep the sheet on ONE A4
    page; the longer column sets the height. Measure with a real print
    (headless Chrome, --print-to-pdf) after a row is added. */
-.s-g{margin:0 0 20px}
-.s-g h2{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1E40AF;margin:0 0 6px}
+.s-g{margin:0 0 16px}
+.s-g h2{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1E40AF;margin:0 0 4px}
 .s-row{display:flex;align-items:center;gap:9px;padding:2px 0;border-top:1px solid #e7e9ec;font-size:var(--fs-small);color:#3d434a}
 .s-g h2+.s-row{border-top:0}
 .s-lbl{flex:0 1 auto}
@@ -1778,7 +1800,7 @@ ${keySetCss('.sheet', 's-row')}
 .hk-pick:disabled{opacity:.45;cursor:default}
 .hk-pick[aria-pressed="true"]{background:var(--line);color:var(--fg)}
 kbd.s-cap{display:inline-flex;min-width:20px;height:20px;padding:0 5px;align-items:center;justify-content:center;border:1px solid #d5d9de;border-bottom-width:2px;border-radius:5px;background:#f5f6f8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:600;color:#15171a}
-.s-foot{margin-top:6px;padding-top:14px;border-top:1px solid #e7e9ec}
+.s-foot{margin-top:4px;padding-top:10px;border-top:1px solid #e7e9ec}
 .s-foot p{margin:0 0 6px;font-size:var(--fs-meta);color:#5b6168}
 .s-foot p:last-child{margin-bottom:0}
 /* Zero page margin on purpose: the browser prints its own header/footer

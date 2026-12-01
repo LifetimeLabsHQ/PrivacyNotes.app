@@ -23,8 +23,14 @@
     "guideAria": "Importguide för {{app}}",
     "guideLabel": "Guide",
     "searchPlaceholder": "Hitta din app",
+    "groupPlaces": "Platser och spår",
     "groupCalendar": "Kalender och kontakter",
-    "noMatch": "Ingen app matchar. De flesta anteckningsappar kan exportera Markdown-filer, och Markdown-filer kan importeras här."
+    "noMatch": "Ingen app matchar. De flesta anteckningsappar kan exportera Markdown-filer, och Markdown-filer kan importeras här.",
+    "healthGroup": "Hälsa och träning",
+    "healthDetail": "Synk på enheten",
+    "healthDescIos": "Importera dina tidigare steg, sömn, vilopuls, blodtryck, vikt, vatten, koffein och träningspass från Apple Health direkt på den här telefonen.",
+    "healthDescAndroid": "Importera dina tidigare steg, sömn, vilopuls, blodtryck, vikt, vatten, koffein och träningspass från Health Connect direkt på den här telefonen.",
+    "healthOpenAction": "Ställ in hälsoimport"
   },
   "folderImport": {
     "tagLabel": "Tagga även anteckningar efter mapp",
@@ -117,6 +123,7 @@
     "joplin": "Filen .jex från File > Export all > ”JEX - Joplin Export File”. Anteckningsböcker blir mappar, och taggar, att göra-punkter, anteckningslänkar och bilagor följer med.",
     "anytype": "Any-Block v1 JSON-.zip:en från utrymmets inställningar > Export, med filer och arkiverade objekt medtagna. Samlingar blir mappar, och taggar, uppgifter, informationsrutor, hopfällbara block, tabeller, anteckningslänkar och filer följer med.",
     "capacities": ".zip-filen från Capacities: Settings > Full Export > Manual Full Export, med media medtagna. Objekttyper blir mappar, och taggar, egenskaper, datum, länkar mellan objekt, tabeller, bilder och filer följer med.",
+    "craft": "Öppna All Docs i Craft, klicka på menyn ... och välj Export as Markdown (gratis i alla planer) eller Export as TextBundle (Plus), och släpp sedan .zip-filen här. Bygger upp mapparna igen, gör om markeringar, toggles, informationsrutor, matematik och interna länkar till anteckningslänkar, och tar med bilder, filer, dagliga anteckningar och uppgiftslistor.",
     "siyuan": "Data.zip från SiYuan-menyn > Data migration > Data.zip > Export, eller en anteckningsbok exporterad som SiYuan .sy.zip. Anteckningsböcker och nästlade dokument blir mappar, och taggar, blockreferenser, informationsrutor, matematik, tabeller och resurser följer med.",
     "onenote": ".onepkg-filen från OneNote för Windows: File > Export > Notebook > OneNote Package. En avsnittsfil (.one) eller en zippad anteckningsboksmapp fungerar också. Avsnitt och avsnittsgrupper blir mappar, och undersidor, att göra-punkter, OneNote-taggar, tabeller, sidlänkar, bilder och bifogade filer följer med.",
     "upnote": "I UpNote: Settings > Backup > Backup now, zippa sedan allt i mappen med säkerhetskopian. Behåller anteckningsböcker, taggar, fästa anteckningar, anteckningslänkar, formatering och bilagor. Export av enskilda anteckningar från mobilapparna fungerar också - välj ”Export to HTML”.",
@@ -125,21 +132,60 @@
     "browserBookmarks": "Bokmärkesfilen (.html) från \"Export bookmarks\" i din webbläsare, eller .zip:en som Safari skriver. Chrome, Firefox, Safari, Edge, Opera, Brave och Vivaldi innehåller alla samma fil. Mappar och datum följer med.",
     "vcard": ".vcf-filen som din adressbok exporterar: iPhone och Mac via iCloud eller Kontakter, Android, Google Kontakter. Varje kort kommer med, foton inräknade, och att importera samma fil två gånger hoppar över personerna du redan har.",
     "bitwarden": "Okrypterad valvexport från Bitwarden (Tools > Export vault > .json, eller .zip (with attachments)). Inloggningar, kort, SSH-nycklar, säkra anteckningar, TOTP-koder, passkeys och bilagor följer med.",
-    "browserPasswords": "Lösenordsfilen (.csv) från Chrome, Edge, Brave, Opera, Vivaldi, Firefox eller Safari, eller .zip:en som Safari skriver. Varje rad blir en inloggning. Radera filen när du är klar - den innehåller dina lösenord i klartext."
+    "browserPasswords": "Lösenordsfilen (.csv) från Chrome, Edge, Brave, Opera, Vivaldi, Firefox eller Safari, eller .zip:en som Safari skriver. Varje rad blir en inloggning. Radera filen när du är klar - den innehåller dina lösenord i klartext.",
+    "gpx": "Importera vandringar, löprundor, cykelturer eller vägpunktsfiler (.gpx, eller flera zippade tillsammans) från Garmin, Komoot, AllTrails, OsmAnd eller Apple Watch-appar. Varje spår blir en anteckning med en interaktiv ruttkarta, distans, höjd och datum.",
+    "strava": "I Strava begär du ditt arkiv under Settings > My Account > Download or Delete Your Account och släpper .zip-filen här, eller släpper ett enskilt .gpx-pass. Behåller titlar, datum, sporttaggar, beskrivningar och GPX-spår.",
+    "googleMaps": "Importera Saved Places från Google Takeout (Saved Places.json, Saved/*.csv eller Takeout-.zip:en) eller en .kml/.kmz från Google My Maps. Varje sparad lista blir en mapp med fästa anteckningar på kartan Platser.",
+    "organicMaps": "Exportera en bokmärkeslista eller ett spår från Organic Maps som .kmz, .kml eller .gpx och släpp den här. Behåller dina listmappar, nålanteckningar och rutter på kartan Platser.",
+    "kmlGeoJson": "Importera allmänna kartfiler (.kml, .kmz, .geojson eller .zip) från Google Earth, uMap, QGIS eller reseplanerare. Hämtar in både punktnålar och ruttlinjer till anteckningar och kartan Platser.",
+    "spreadsheets": "Importera .xlsx-, .ods-, .csv- eller .tsv-filer (eller en .zip med dem) från Excel, Google Sheets, LibreOffice, OpenOffice eller Apple Numbers. Varje blad blir en anteckning med en tabell, där formler som stöds fortsätter fungera och sparade resultat behålls för resten.",
+    "documents": "Importera .docx- eller .odt-filer (eller en .zip med dem, inklusive Google Drive Takeout) från Word, Google Docs, LibreOffice, OpenOffice eller Apple Pages. Behåller rubriker, formatering, listor, länkar, tabeller och bilder."
   },
   "sourceLabel": {
     "privacynotes": "Fullständig säkerhetskopia av PrivacyNotes",
     "browserBookmarks": "Webbläsarbokmärken",
     "browserPasswords": "Lösenord från webbläsaren",
     "vcard": "Kontakter (vCard)",
-    "markdownFolder": "Markdown-filer"
+    "markdownFolder": "Markdown-filer",
+    "gpx": "GPX-spår",
+    "kmlGeoJson": "KML och GeoJSON",
+    "spreadsheets": "Kalkylark",
+    "documents": "Dokumentfiler"
   },
   "restorePick": {
     "intro": "Återställ en PrivacyNotes-säkerhetskopia som du exporterat tidigare.",
     "fullBackupTitle": "Fullständig säkerhetskopia (.zip)",
     "fullBackupDesc": "Återställ anteckningar, dagböcker, valvobjekt, uppgifter, bilder, ljud och filer. En anteckning du redan har behålls, eller uppdateras om säkerhetskopian har en nyare version av den.",
     "encryptedBackupTitle": "Krypterad säkerhetskopia (.pnbackup, .pnbackupz)",
-    "encryptedBackupDesc": "Återställ en krypterad säkerhetskopia med din frasnyckel. En .pnbackupz tar tillbaka allt, filer inräknade; en .pnbackup innehåller bara text och metadata. Säkerhetskopior från en annan enhet eller ett annat konto ber om den säkerhetskopians återställningsfras."
+    "encryptedBackupDesc": "Återställ en krypterad säkerhetskopia med din frasnyckel. En .pnbackupz tar tillbaka allt, filer inräknade; en .pnbackup innehåller bara text och metadata. Säkerhetskopior från en annan enhet eller ett annat konto ber om den säkerhetskopians återställningsfras.",
+    "settingsBackupTitle": "Endast inställningar (.json)",
+    "settingsBackupDesc": "Återställ en sparad ögonblicksbild av inställningarna. Ersätter ditt nuvarande utseende, redigerare, layout, sidofält, verktygsfält, Hem-layout och egna teman utan att röra anteckningar, mappar eller lås."
+  },
+  "settingsBackup": {
+    "label": "Säkerhetskopia av inställningar",
+    "previewTitle": "Granska innan du återställer",
+    "exportedAt": "Sparad {{when}}",
+    "includes": "Inställningar som ingår",
+    "overwriteWarning": "Återställningen ersätter dina nuvarande anpassningar på den här enheten och synkar kontoinställningarna till dina andra enheter. Dina anteckningar, mappar, PIN-kod, applås och privata kalenderlänkar ändras inte.",
+    "restoreButton": "Återställ inställningar",
+    "restoring": "Återställer inställningar…",
+    "restoredToast": "Inställningarna har återställts.",
+    "exportedToast": "Säkerhetskopian av inställningarna har sparats.",
+    "invalidJson": "Den här filen är inte giltig JSON. Välj en säkerhetskopia av inställningar som exporterats från PrivacyNotes.",
+    "wrongFormat": "Den här filen är inte en säkerhetskopia av PrivacyNotes-inställningar. Använd Fullständig säkerhetskopia eller Krypterad säkerhetskopia för att återställa anteckningar.",
+    "newerVersion": "Den här säkerhetskopian av inställningar sparades av en nyare version av PrivacyNotes. Uppdatera appen och försök igen.",
+    "emptyFile": "Den här säkerhetskopian innehåller inga inställningar att återställa.",
+    "tooLarge": "Den här filen är för stor för att vara en säkerhetskopia av inställningar.",
+    "groups": {
+      "design": "Utseende, teman och ikoner",
+      "editor": "Redigerare och skrivinställningar",
+      "layout": "Layout, sidofält och listor",
+      "toolbar": "Formatfält",
+      "home": "Hem-layout",
+      "dates": "Inställningar för datum, tid och kalender",
+      "trackers": "Inställningar för mätvärden och incheckning",
+      "language": "Språk och snabbtangenter"
+    }
   },
   "restoreForeign": {
     "title": "Lås upp med en annan återställningsfras",
@@ -232,6 +278,9 @@
     "intro": "Dina data är dina. Exportera när du vill, gratis.",
     "manualIntro": "En kopia av allt, gjord nu. Förvara den på ett säkert ställe.",
     "fullBackupHeading": "Fullständig säkerhetskopia",
+    "settingsOnlyHeading": "Endast inställningar",
+    "settingsBackupTitle": "Säkerhetskopia av inställningar (.json)",
+    "settingsBackupDesc": "Ditt utseende, redigerare, layout, sidofält, verktygsfält, Hem-layout och egna teman, utan anteckningar, filer, PIN-koder eller privata kalenderlänkar. Vanlig JSON som går att flytta mellan enheter.",
     "portableHeading": "Portabel export",
     "vaultOnlyHeading": "Endast valvet",
     "zipBackupTitle": "Allt, inte krypterat (.zip)",
@@ -248,6 +297,8 @@
     "textBackupDesc": "Allt textinnehåll och all metadata som vanlig JSON. Inga bilder eller filer. Förvara den någonstans du litar på - den här är inte krypterad.",
     "vaultExportTitle": "Valvexport (.json)",
     "vaultExportDesc": "Inloggningar, kort och SSH-nycklar i Bitwarden-kompatibelt format. Kan importeras av de flesta lösenordshanterare. Klartext - hantera varsamt.",
+    "placesExportTitle": "Platser och spår (.geojson)",
+    "placesExportDesc": "Varje platsmärkt anteckning och GPS-rutt i standardformatet GeoJSON, redo för QGIS, uMap eller valfri kartvisare. PIN-skyddade objekt och papperskorgen utelämnas.",
     "bookmarksOnlyHeading": "Endast bokmärken",
     "bookmarksExportTitle": "Bokmärkesfil (.html)",
     "bookmarksExportDesc": "Standardfilen för bokmärken som varje webbläsare läser. Importera den till Chrome, Firefox, Safari eller Edge med mapparna kvar.",

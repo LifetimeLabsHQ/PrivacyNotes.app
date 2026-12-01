@@ -282,7 +282,7 @@ export function ColumnsControls({
         const label = meta.count ? t(meta.labelKey, { count: meta.count }) : t(meta.labelKey);
         const active = snap?.preset === preset.id;
         return (
-          <HoverLabel key={preset.id} label={label} position="below">
+          <HoverLabel key={preset.id} label={label} pro={preset.pro && !isPro} position="below">
             <button
               type="button"
               aria-label={label}

@@ -23,6 +23,35 @@ import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
 import { base64ToBytes, bytesToBase64, bytesToBase64url, bytesToHex } from './crypto.js';
 import { parseSitePasskey, type SitePasskey } from './sitePasskey.js';
 
+const ANDROID_CERT_APP_RE = /^androidapp:\/\/[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+#sha256:[0-9a-f]{64}$/;
+const ANDROID_APK_KEY_HASH_RE = /^android:apk-key-hash:[A-Za-z0-9_-]{43}$/;
+
+/** True for a cert-bound Android app URI accepted in `extraUrls` / `addExtraUrls` (D10). */
+export function isAndroidAppUrl(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 4096 && (
+    ANDROID_CERT_APP_RE.test(value) || ANDROID_APK_KEY_HASH_RE.test(value)
+  );
+}
+
+/**
+ * True for a login that only an Android app vouches for: it names a
+ * cert-bound app and no web address. A passkey on it was made by that app,
+ * whose claim to the RP ID nothing checks (no Digital Asset Links fetch), so
+ * it is offered to that app alone, never to a web page or an iOS app. Adding
+ * the site's address to the login opts it back in.
+ * Spec: docs/internal/plans/mobile-password-manager.md (decision D10)
+ */
+export function isAppBoundLogin(urls: readonly string[]): boolean {
+  let app = false;
+  for (const raw of urls) {
+    const url = raw.trim();
+    if (!url) continue;
+    if (isAndroidAppUrl(url)) app = true;
+    else if (!/^android(?:app)?:/i.test(url)) return false;
+  }
+  return app;
+}
+
 export type { SitePasskey } from './sitePasskey.js';
 // The site passkeys' authenticator runs only in the extension, so it is on
 // this entry, never on the app's barrel.
@@ -47,26 +76,44 @@ export function deriveInboxKeyPair(seed: Uint8Array): InboxKeyPair {
 }
 
 /** The row kinds the inbox carries. A reader leaves any other kind alone.
- *  `loginedit` is every change the extension makes to a login, passkeys
- *  included; `login` stays the v1 add and never carries a passkey.
- *  Spec: docs/contrib/passkeys.md (P28, section 6) */
-export type InboxKind = 'clip' | 'picture' | 'login' | 'note' | 'loginedit' | 'keyhalf';
+ *  `loginedit`, `logineditplus`, `cardedit` and `sshedit` are every change the
+ *  extension makes to an existing vault item; `login`, `loginplus`, `card` and
+ *  `ssh` are new items. `loginplus` and `logineditplus` carry the extended login
+ *  fields (`extraUrls`/`setExtraUrls`, `fields`/`addFields`, `pinned`,
+ *  `pinProtected`) so older apps leave them waiting instead of dropping fields.
+ *  Spec: docs/contrib/passkeys.md (P28, section 6); docs/internal/plans/phone-autofill-and-extension-parity.md (Track B2) */
+export type InboxKind =
+  | 'clip'
+  | 'picture'
+  | 'tabs'
+  | 'login'
+  | 'loginplus'
+  | 'note'
+  | 'loginedit'
+  | 'logineditplus'
+  | 'card'
+  | 'cardedit'
+  | 'ssh'
+  | 'sshedit'
+  | 'keyhalf';
+export type VaultEditKind = 'loginedit' | 'logineditplus' | 'cardedit' | 'sshedit';
+const EDIT_INBOX_KINDS: ReadonlySet<string> = new Set<VaultEditKind>(['loginedit', 'logineditplus', 'cardedit', 'sshedit']);
 
 export const INBOX_VERSION = 1;
 /**
- * A `loginedit` row is sealed as version 2. An app of 0.782.0 or older reads
- * only version 1 and leaves any other row for a newer app, so it never applies
- * a login edit, and a login edit needs no release floor. `clip-inbox` refuses a
- * `loginedit` row of version 1, so a stolen token cannot post one an old app
- * would apply. A newer app still opens a version 1 `loginedit` row (from a
- * development build) and checks its proof as for version 2.
+ * A vault edit row (`loginedit`, `cardedit`, `sshedit`) is sealed as version 2.
+ * An app of 0.782.0 or older reads only version 1 and leaves any other row for a
+ * newer app, so it never applies a login edit, and a login edit needs no release
+ * floor. `clip-inbox` refuses a version 1 edit row, so a stolen token cannot post
+ * one an old app would apply. A newer app still opens a version 1 `loginedit` row
+ * (from a development build) and checks its proof as for version 2.
  * Spec: docs/contrib/passkeys.md (section 16, finding 1)
  */
 export const LOGINEDIT_INBOX_VERSION = 2;
 
 /** The version a row of `kind` is sealed as. */
 function sealVersion(kind: InboxKind): number {
-  return kind === 'loginedit' ? LOGINEDIT_INBOX_VERSION : INBOX_VERSION;
+  return EDIT_INBOX_KINDS.has(kind) ? LOGINEDIT_INBOX_VERSION : INBOX_VERSION;
 }
 
 /**
@@ -80,7 +127,7 @@ export const SIGNED_INBOX_VERSION = 3;
 /** True when this app opens a row of `kind` sealed as `version`; any other row
  *  waits for a newer app. A signed row opens only through inboxSigned.ts. */
 export function inboxVersionKnown(kind: string, version: number | null): boolean {
-  return version === INBOX_VERSION || version === SIGNED_INBOX_VERSION || (kind === 'loginedit' && version === LOGINEDIT_INBOX_VERSION);
+  return version === INBOX_VERSION || version === SIGNED_INBOX_VERSION || (EDIT_INBOX_KINDS.has(kind) && version === LOGINEDIT_INBOX_VERSION);
 }
 
 /** What a sealed row is bound to: a ciphertext moved to another account, id
@@ -195,6 +242,13 @@ function uuidFromMac(mac: Uint8Array): string {
 export function inboxItemId(inboxSecret: Uint8Array, rowId: string): string {
   const idKey = hkdf(sha256, inboxSecret, undefined, utf8.encode('privacynotes-clip-item-id-v1'), 32);
   return uuidFromMac(hmac(sha256, idKey, utf8.encode(rowId)));
+}
+
+/** Deterministic item id for the `index`-th bookmark inside a `tabs` batch row,
+ *  so two apps adopting the same batch create one bookmark per tab. */
+export function inboxTabItemId(inboxSecret: Uint8Array, rowId: string, index: number): string {
+  const idKey = hkdf(sha256, inboxSecret, undefined, utf8.encode('privacynotes-clip-item-id-v1'), 32);
+  return uuidFromMac(hmac(sha256, idKey, utf8.encode(`${rowId}:${index}`)));
 }
 
 // ------------------------------------------------------------------
@@ -398,6 +452,27 @@ export function loginEditProofOk(mac: string, p: Uint8Array, account: string, ro
   return diff === 0;
 }
 
+/**
+ * Proof that an unlocked extension made a vault edit row (`loginedit`, `cardedit`,
+ * or `sshedit`) for an existing item. `loginedit` keeps its frozen v1 derivation;
+ * `cardedit` and `sshedit` bind the kind into both the HKDF label and MAC input so
+ * a proof for one vault kind never verifies under another.
+ */
+export function vaultEditProof(p: Uint8Array, account: string, kind: VaultEditKind, rowId: string, item: string): string {
+  if (kind === 'loginedit') return loginEditProof(p, account, rowId, item);
+  const key = hkdf(sha256, p, undefined, utf8.encode('privacynotes-ext-vaultedit-proof-v1'), 32);
+  return bytesToBase64url(hmac(sha256, key, utf8.encode(`${account}:${kind}:${rowId}:${item}`)));
+}
+
+/** Whether `mac` is the proof of this vault edit row under P, in constant time. */
+export function vaultEditProofOk(mac: string, p: Uint8Array, account: string, kind: VaultEditKind, rowId: string, item: string): boolean {
+  const want = vaultEditProof(p, account, kind, rowId, item);
+  if (mac.length !== want.length) return false;
+  let diff = 0;
+  for (let i = 0; i < want.length; i++) diff |= mac.charCodeAt(i) ^ want.charCodeAt(i);
+  return diff === 0;
+}
+
 function xor32(a: Uint8Array, b: Uint8Array): Uint8Array {
   if (a.length !== 32 || b.length !== 32) throw new Error('logins key halves are 32 bytes');
   const out = new Uint8Array(32);
@@ -469,6 +544,13 @@ export function joinLoginsKey(kext: Uint8Array, ksrv: Uint8Array): Uint8Array {
 // The apps treat every field as hostile until their own shape check passed.
 // ------------------------------------------------------------------
 
+/** Request to create (or reuse by name) a folder on app sync (Pro). */
+export interface InboxNewFolder {
+  name: string;
+  /** Optional existing parent folder id; absent or null means root. */
+  parentId?: string | null;
+}
+
 /** A clip row: a note (or a selection) from the clip engine, or a bookmark. */
 export interface InboxClip {
   v: 1;
@@ -494,10 +576,80 @@ export interface InboxClip {
   tags?: string[];
   /** Optional folder id chosen in the extension (Pro); older apps ignore this field. */
   folder?: string;
+  /** Optional new folder to create on app sync (Pro); older apps ignore this field. */
+  newFolder?: InboxNewFolder;
   clippedAt: string;
 }
 
+/** One open browser tab inside a `tabs` batch row (GitHub #998). */
+export interface InboxTabItem {
+  url: string;
+  title: string;
+  /** Optional browser tab group title when filing tab groups as subfolders (Pro). */
+  group?: string;
+}
+
+/** A batch of open browser tabs saved in one sealed row (kind `tabs`, GitHub #998). */
+export interface InboxTabs {
+  v: 1;
+  id: string;
+  tabs: InboxTabItem[];
+  tags?: string[];
+  /** Existing folder id chosen in the extension (Pro). */
+  folder?: string;
+  /** Optional new folder to create on app sync (Pro). */
+  newFolder?: InboxNewFolder;
+  /** When true (Pro), file each grouped tab into a subfolder named for its browser tab group. */
+  groupFolders?: boolean;
+  clippedAt: string;
+}
+
+export const INBOX_TABS_LIMITS = {
+  tabs: 200,
+  title: 1000,
+  url: 4096,
+  folderName: 200,
+  groupName: 200,
+  tags: 20,
+} as const;
+
+/** One custom field carried in an inbox payload (login, card, or SSH key). */
+export interface InboxCustomField {
+  label: string;
+  value: string;
+  type: 'text' | 'hidden' | 'question';
+}
+
+export const INBOX_CUSTOM_FIELD_LIMITS = { count: 50, label: 200, value: 4000 } as const;
+
+/** Validate an optional inbox custom fields list; absent means empty, malformed returns null. */
+export function parseInboxCustomFields(value: unknown): InboxCustomField[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > INBOX_CUSTOM_FIELD_LIMITS.count) return null;
+  const out: InboxCustomField[] = [];
+  for (const raw of value) {
+    const f = raw as Record<string, unknown> | null;
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+    if (typeof f.label !== 'string' || f.label.length > INBOX_CUSTOM_FIELD_LIMITS.label) return null;
+    if (typeof f.value !== 'string' || f.value.length > INBOX_CUSTOM_FIELD_LIMITS.value) return null;
+    if (f.type !== 'text' && f.type !== 'hidden' && f.type !== 'question') return null;
+    if (f.value && !f.label.trim()) return null;
+    out.push({ label: f.label, value: f.value, type: f.type });
+  }
+  return out;
+}
+
 /** A login made in the extension; the app adopts it into the vault. */
+/** Validate a calendar ISO day (`YYYY-MM-DD`), rejecting impossible dates like Feb 30. */
+export function isIsoExpiryDay(v: unknown): v is string {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const y = Number(v.slice(0, 4));
+  const m = Number(v.slice(5, 7));
+  const d = Number(v.slice(8, 10));
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  return d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
 export interface InboxLogin {
   v: 1;
   id: string;
@@ -509,23 +661,36 @@ export interface InboxLogin {
    *  older extension sends none. */
   totp?: string;
   notes?: string;
+  /** Optional custom fields chosen in the extension; older apps ignore this field. */
+  fields?: InboxCustomField[];
+  /** Optional expiration date (`YYYY-MM-DD`); older apps ignore this field. */
+  expires?: string;
+  /** Optional pinned (starred) flag; older apps ignore this field. */
+  pinned?: boolean;
+  /** Optional Require PIN to view flag (applied only if the account has a PIN). */
+  pinProtected?: boolean;
   /** Optional tags chosen in the extension; older apps ignore this field. */
   tags?: string[];
   /** Optional folder id chosen in the extension (Pro); older apps ignore this field. */
   folder?: string;
+  /** Optional new folder to create on app sync (Pro); older apps ignore this field. */
+  newFolder?: InboxNewFolder;
+  /** Additional websites or cert-bound Android app URIs (max 20); older apps ignore this field.
+   *  Spec: docs/internal/plans/mobile-password-manager.md (section 3.3 #4, 4.4) */
+  extraUrls?: string[];
 }
 
-/** The fields an edit from the extension may set: what the copy shows, never
- *  the notes or custom fields it does not carry.
+/** The fields an edit from the extension may set: what the copy shows
+ *  (including notes when carried in the copy).
  *  Spec: docs/contrib/passkeys.md (P31) */
-export const LOGIN_EDIT_FIELDS = ['name', 'url', 'username', 'password', 'totp'] as const;
+export const LOGIN_EDIT_FIELDS = ['name', 'url', 'username', 'password', 'totp', 'notes'] as const;
 export type LoginEditField = (typeof LOGIN_EDIT_FIELDS)[number];
 
 /** The limits of a `loginedit` row, the ones the app holds a `login` row to
  *  (its `parseLogin`: 1000 characters a text field, 4096 a URL), and at most
  *  this many passkeys in one edit.
  *  Spec: docs/contrib/passkeys.md (section 6, sized like InboxLogin) */
-export const INBOX_LOGINEDIT_LIMITS = { text: 1000, url: 4096, passkeys: 10 } as const;
+export const INBOX_LOGINEDIT_LIMITS = { text: 1000, url: 4096, notes: 10_000, passkeys: 10, extraUrls: 20 } as const;
 
 /**
  * A change the extension makes to a login, or a new login with a passkey:
@@ -555,6 +720,33 @@ export interface InboxLoginEdit {
    *  posted again after the server forgot its settled id (0132).
    *  Spec: docs/contrib/passkeys.md (section 6, beta #140 item 1) */
   queuedAt?: number;
+  /** Additive cert-bound phone app URIs (`androidapp://<pkg>#sha256:<hex>` or
+   *  `android:apk-key-hash:<b64url>`) merged into `trackers.login.extraUrls`.
+   *  Older apps ignore this top-level field.
+   *  Spec: docs/internal/plans/mobile-password-manager.md (section 3.3 #4) */
+  addExtraUrls?: string[];
+  /** Replaces the login's web `extraUrls` list (from browser extension Edit Login)
+   *  while preserving any non-web `androidapp://` / `android:apk-key-hash:` entries.
+   *  Older apps ignore this top-level field.
+   *  Spec: docs/internal/plans/mobile-password-manager.md (section 3.3 #4, 4.4) */
+  setExtraUrls?: string[];
+  /** Local phone outbox `F`-keyed proof binding the full edit payload.
+   *  Required on local `loginedit` rows before mutating an existing login.
+   *  Spec: docs/internal/plans/mobile-password-manager.md (section 3.3 #4, D7) */
+  phoneProof?: string;
+  /** Optional top-level pin toggle; older apps ignore unknown top-level fields. */
+  pinned?: boolean;
+  /** One-way PIN protection enablement; `false` is refused so an extension
+   *  can never un-gate a PIN-protected item. */
+  pinProtected?: true;
+  /** Additive custom fields appended to `trackers.login.fields` (used when
+   *  existing fields were omitted from the copy). */
+  addFields?: InboxCustomField[];
+  /** Full replacement of `text`/`hidden` custom fields on `trackers.login.fields`
+   *  (including `[]` when all fields are removed). Mutually exclusive with `addFields`. */
+  setFields?: InboxCustomField[];
+  /** Optional expiration date update (`YYYY-MM-DD` to set, `null` to clear). */
+  setExpires?: string | null;
 }
 
 const ITEM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -600,9 +792,12 @@ export function parseInboxLoginEdit(value: unknown, rowId: string): InboxLoginEd
       const url = editUrl(v);
       if (url === null) return null;
       edit.set.url = url;
+    } else if (key === 'notes') {
+      if (!isBoundedString(v, INBOX_LOGINEDIT_LIMITS.notes)) return null;
+      edit.set.notes = v;
     } else {
       if (!editText(v)) return null;
-      edit.set[key as Exclude<LoginEditField, 'url'>] = v;
+      edit.set[key as Exclude<LoginEditField, 'url' | 'notes'>] = v;
     }
   }
   const add = r.addPasskeys === undefined ? [] : r.addPasskeys;
@@ -629,8 +824,408 @@ export function parseInboxLoginEdit(value: unknown, rowId: string): InboxLoginEd
     if (typeof r.queuedAt !== 'number' || !Number.isSafeInteger(r.queuedAt) || r.queuedAt < 0) return null;
     edit.queuedAt = r.queuedAt;
   }
+  if (r.addExtraUrls !== undefined) {
+    if (!Array.isArray(r.addExtraUrls) || r.addExtraUrls.length > INBOX_LOGINEDIT_LIMITS.extraUrls) return null;
+    const seen = new Set<string>();
+    const urls: string[] = [];
+    for (const raw of r.addExtraUrls) {
+      if (!isAndroidAppUrl(raw)) return null;
+      if (!seen.has(raw)) {
+        seen.add(raw);
+        urls.push(raw);
+      }
+    }
+    if (urls.length) edit.addExtraUrls = urls;
+  }
+  if (r.setExtraUrls !== undefined) {
+    if (!Array.isArray(r.setExtraUrls) || r.setExtraUrls.length > INBOX_LOGINEDIT_LIMITS.extraUrls) return null;
+    const seen = new Set<string>();
+    const urls: string[] = [];
+    for (const raw of r.setExtraUrls) {
+      const normalized = typeof raw === 'string' ? editUrl(raw.trim()) : null;
+      if (!normalized) return null;
+      if (!seen.has(normalized)) {
+        seen.add(normalized);
+        urls.push(normalized);
+      }
+    }
+    edit.setExtraUrls = urls;
+  }
+  if (r.phoneProof !== undefined) {
+    if (typeof r.phoneProof !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(r.phoneProof)) return null;
+    edit.phoneProof = r.phoneProof;
+  }
+  if (r.pinned !== undefined) {
+    if (typeof r.pinned !== 'boolean') return null;
+    edit.pinned = r.pinned;
+  }
+  if (r.pinProtected !== undefined) {
+    if (r.pinProtected !== true) return null;
+    edit.pinProtected = true;
+  }
+  if (r.addFields !== undefined && r.setFields !== undefined) return null;
+  if (r.addFields !== undefined) {
+    const fields = parseInboxCustomFields(r.addFields);
+    if (!fields) return null;
+    if (fields.length) edit.addFields = fields;
+  }
+  if (r.setFields !== undefined) {
+    const fields = parseInboxCustomFields(r.setFields);
+    if (!fields) return null;
+    edit.setFields = fields;
+  }
+  if (r.setExpires !== undefined) {
+    if (r.setExpires !== null && !isIsoExpiryDay(r.setExpires)) return null;
+    edit.setExpires = r.setExpires;
+  }
   if (edit.item && !edit.base) return null;
-  if (!Object.keys(edit.set).length && !edit.addPasskeys.length) return null;
+  if (
+    !Object.keys(edit.set).length &&
+    !edit.addPasskeys.length &&
+    !edit.addExtraUrls?.length &&
+    edit.setExtraUrls === undefined &&
+    edit.pinned === undefined &&
+    edit.pinProtected !== true &&
+    !edit.addFields?.length &&
+    edit.setFields === undefined &&
+    edit.setExpires === undefined
+  ) {
+    return null;
+  }
+  return edit;
+}
+
+// ── Cards and SSH keys through the sealed inbox ──────────────────────
+
+export const INBOX_CARD_LIMITS = { text: 1000, number: 32, cvv: 8, billingZip: 64, notes: 10_000 } as const;
+
+export interface InboxCard {
+  v: 1;
+  id: string;
+  name: string;
+  cardholderName: string;
+  cardNumber: string;
+  expMonth: string;
+  expYear: string;
+  cvv: string;
+  billingZip?: string;
+  notes?: string;
+  fields?: InboxCustomField[];
+  pinned?: boolean;
+  pinProtected?: boolean;
+  tags?: string[];
+  folder?: string;
+  newFolder?: InboxNewFolder;
+}
+
+export const CARD_EDIT_FIELDS = ['name', 'cardholderName', 'cardNumber', 'expMonth', 'expYear', 'cvv', 'billingZip', 'notes'] as const;
+export type CardEditField = (typeof CARD_EDIT_FIELDS)[number];
+
+export interface InboxCardEdit {
+  v: 1;
+  id: string;
+  item: string;
+  set: Partial<Record<CardEditField, string>>;
+  pinned?: boolean;
+  pinProtected?: true;
+  addFields?: InboxCustomField[];
+  setFields?: InboxCustomField[];
+  proof?: { tag: string; mac: string };
+  queuedAt?: number;
+}
+
+const EXP_MONTH_RE = /^(0[1-9]|1[0-2])$/;
+const EXP_YEAR_RE = /^(\d{2}|\d{4})$/;
+export const isBoundedString = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+const validExpMonth = (v: unknown): v is string => v === '' || (typeof v === 'string' && EXP_MONTH_RE.test(v));
+const validExpYear = (v: unknown): v is string => v === '' || (typeof v === 'string' && EXP_YEAR_RE.test(v));
+
+function parseEditProof(raw: unknown): { tag: string; mac: string } | null {
+  const pr = raw as Record<string, unknown> | null;
+  if (!pr || typeof pr !== 'object' || Array.isArray(pr)) return null;
+  if (typeof pr.tag !== 'string' || !/^[0-9a-f]{1,64}$/.test(pr.tag)) return null;
+  if (typeof pr.mac !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(pr.mac)) return null;
+  return { tag: pr.tag, mac: pr.mac };
+}
+
+/** Shared shape check for a `card` inbox row. */
+export function parseInboxCard(value: unknown, rowId: string): InboxCard | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
+  if (!isBoundedString(r.name, INBOX_CARD_LIMITS.text) || !isBoundedString(r.cardholderName, INBOX_CARD_LIMITS.text)) return null;
+  if (!isBoundedString(r.cardNumber, INBOX_CARD_LIMITS.number) || !isBoundedString(r.cvv, INBOX_CARD_LIMITS.cvv)) return null;
+  if (!validExpMonth(r.expMonth) || !validExpYear(r.expYear)) return null;
+  if (Boolean(r.expMonth) !== Boolean(r.expYear)) return null;
+  const billingZip = r.billingZip === undefined ? '' : r.billingZip;
+  const notes = r.notes === undefined ? '' : r.notes;
+  if (!isBoundedString(billingZip, INBOX_CARD_LIMITS.billingZip) || !isBoundedString(notes, INBOX_CARD_LIMITS.notes)) return null;
+  const fields = parseInboxCustomFields(r.fields);
+  if (!fields) return null;
+  if (r.pinned !== undefined && typeof r.pinned !== 'boolean') return null;
+  if (r.pinProtected !== undefined && typeof r.pinProtected !== 'boolean') return null;
+  const tags = parseInboxTags(r.tags);
+  if (tags === null) return null;
+  const folder = parseInboxFolder(r.folder);
+  if (folder === null) return null;
+  const newFolder = parseInboxNewFolder(r.newFolder);
+  if (newFolder === null) return null;
+  if (!r.name && !r.cardholderName && !r.cardNumber && !r.cvv && !billingZip && !notes && !fields.length) return null;
+  return {
+    v: 1,
+    id: rowId,
+    name: r.name,
+    cardholderName: r.cardholderName,
+    cardNumber: r.cardNumber,
+    expMonth: r.expMonth,
+    expYear: r.expYear,
+    cvv: r.cvv,
+    ...(billingZip ? { billingZip } : {}),
+    ...(notes ? { notes } : {}),
+    ...(fields.length ? { fields } : {}),
+    ...(r.pinned === true ? { pinned: true } : {}),
+    ...(r.pinProtected === true ? { pinProtected: true } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(folder ? { folder } : {}),
+    ...(newFolder ? { newFolder } : {}),
+  };
+}
+
+/** Shared shape check for a `cardedit` inbox row. */
+export function parseInboxCardEdit(value: unknown, rowId: string): InboxCardEdit | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
+  if (typeof r.item !== 'string' || !ITEM_ID.test(r.item)) return null;
+  const set = r.set === undefined ? {} : r.set;
+  if (!set || typeof set !== 'object' || Array.isArray(set)) return null;
+  const cleanSet: Partial<Record<CardEditField, string>> = {};
+  for (const [key, v] of Object.entries(set)) {
+    if (!(CARD_EDIT_FIELDS as readonly string[]).includes(key)) return null;
+    if (key === 'cardNumber') {
+      if (!isBoundedString(v, INBOX_CARD_LIMITS.number)) return null;
+      cleanSet.cardNumber = v;
+    } else if (key === 'expMonth') {
+      if (!validExpMonth(v)) return null;
+      cleanSet.expMonth = v;
+    } else if (key === 'expYear') {
+      if (!validExpYear(v)) return null;
+      cleanSet.expYear = v;
+    } else if (key === 'cvv') {
+      if (!isBoundedString(v, INBOX_CARD_LIMITS.cvv)) return null;
+      cleanSet.cvv = v;
+    } else if (key === 'billingZip') {
+      if (!isBoundedString(v, INBOX_CARD_LIMITS.billingZip)) return null;
+      cleanSet.billingZip = v;
+    } else if (key === 'notes') {
+      if (!isBoundedString(v, INBOX_CARD_LIMITS.notes)) return null;
+      cleanSet.notes = v;
+    } else {
+      if (!isBoundedString(v, INBOX_CARD_LIMITS.text)) return null;
+      cleanSet[key as 'name' | 'cardholderName'] = v;
+    }
+  }
+  const hasMonth = cleanSet.expMonth !== undefined;
+  const hasYear = cleanSet.expYear !== undefined;
+  if (hasMonth !== hasYear) return null;
+  if (hasMonth && Boolean(cleanSet.expMonth) !== Boolean(cleanSet.expYear)) return null;
+  const edit: InboxCardEdit = {
+    v: 1,
+    id: rowId,
+    item: r.item,
+    set: cleanSet,
+  };
+  if (r.pinned !== undefined) {
+    if (typeof r.pinned !== 'boolean') return null;
+    edit.pinned = r.pinned;
+  }
+  if (r.pinProtected !== undefined) {
+    if (r.pinProtected !== true) return null;
+    edit.pinProtected = true;
+  }
+  if (r.addFields !== undefined && r.setFields !== undefined) return null;
+  if (r.addFields !== undefined) {
+    const fields = parseInboxCustomFields(r.addFields);
+    if (!fields) return null;
+    if (fields.length) edit.addFields = fields;
+  }
+  if (r.setFields !== undefined) {
+    const fields = parseInboxCustomFields(r.setFields);
+    if (!fields) return null;
+    edit.setFields = fields;
+  }
+  if (r.proof !== undefined) {
+    const proof = parseEditProof(r.proof);
+    if (!proof) return null;
+    edit.proof = proof;
+  }
+  if (r.queuedAt !== undefined) {
+    if (typeof r.queuedAt !== 'number' || !Number.isSafeInteger(r.queuedAt) || r.queuedAt < 0) return null;
+    edit.queuedAt = r.queuedAt;
+  }
+  if (!Object.keys(edit.set).length && edit.pinned === undefined && edit.pinProtected !== true && !edit.addFields?.length && edit.setFields === undefined) {
+    return null;
+  }
+  return edit;
+}
+
+export const INBOX_SSH_LIMITS = { text: 1000, publicKey: 16_384, privateKey: 65_536, passphrase: 1000, notes: 10_000 } as const;
+
+export interface InboxSshKey {
+  v: 1;
+  id: string;
+  name: string;
+  label: string;
+  host?: string;
+  publicKey: string;
+  privateKey: string;
+  passphrase: string;
+  notes?: string;
+  fields?: InboxCustomField[];
+  /** Optional expiration date (`YYYY-MM-DD`). */
+  expires?: string;
+  pinned?: boolean;
+  pinProtected?: boolean;
+  tags?: string[];
+  folder?: string;
+  newFolder?: InboxNewFolder;
+}
+
+export const SSH_EDIT_FIELDS = ['name', 'label', 'host', 'publicKey', 'privateKey', 'passphrase', 'notes'] as const;
+export type SshEditField = (typeof SSH_EDIT_FIELDS)[number];
+
+export interface InboxSshKeyEdit {
+  v: 1;
+  id: string;
+  item: string;
+  set: Partial<Record<SshEditField, string>>;
+  pinned?: boolean;
+  pinProtected?: true;
+  addFields?: InboxCustomField[];
+  setFields?: InboxCustomField[];
+  /** Optional expiration date update (`YYYY-MM-DD` to set, `null` to clear). */
+  setExpires?: string | null;
+  proof?: { tag: string; mac: string };
+  queuedAt?: number;
+}
+
+/** Shared shape check for an `ssh` inbox row. */
+export function parseInboxSshKey(value: unknown, rowId: string): InboxSshKey | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
+  if (
+    !isBoundedString(r.name, INBOX_SSH_LIMITS.text) ||
+    !isBoundedString(r.label, INBOX_SSH_LIMITS.text) ||
+    !isBoundedString(r.publicKey, INBOX_SSH_LIMITS.publicKey) ||
+    !isBoundedString(r.privateKey, INBOX_SSH_LIMITS.privateKey) ||
+    !isBoundedString(r.passphrase, INBOX_SSH_LIMITS.passphrase)
+  ) return null;
+  const host = r.host === undefined ? '' : r.host;
+  if (!isBoundedString(host, INBOX_SSH_LIMITS.text)) return null;
+  const notes = r.notes === undefined ? '' : r.notes;
+  if (!isBoundedString(notes, INBOX_SSH_LIMITS.notes)) return null;
+  const fields = parseInboxCustomFields(r.fields);
+  if (!fields) return null;
+  let expires: string | undefined;
+  if (r.expires !== undefined && r.expires !== '') {
+    if (!isIsoExpiryDay(r.expires)) return null;
+    expires = r.expires;
+  }
+  if (r.pinned !== undefined && typeof r.pinned !== 'boolean') return null;
+  if (r.pinProtected !== undefined && typeof r.pinProtected !== 'boolean') return null;
+  const tags = parseInboxTags(r.tags);
+  if (tags === null) return null;
+  const folder = parseInboxFolder(r.folder);
+  if (folder === null) return null;
+  const newFolder = parseInboxNewFolder(r.newFolder);
+  if (newFolder === null) return null;
+  if (!r.name && !r.label && !host && !r.publicKey && !r.privateKey && !r.passphrase && !notes && !fields.length && !expires) return null;
+  return {
+    v: 1,
+    id: rowId,
+    name: r.name,
+    label: r.label,
+    ...(host ? { host } : {}),
+    publicKey: r.publicKey,
+    privateKey: r.privateKey,
+    passphrase: r.passphrase,
+    ...(notes ? { notes } : {}),
+    ...(fields.length ? { fields } : {}),
+    ...(expires ? { expires } : {}),
+    ...(r.pinned === true ? { pinned: true } : {}),
+    ...(r.pinProtected === true ? { pinProtected: true } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(folder ? { folder } : {}),
+    ...(newFolder ? { newFolder } : {}),
+  };
+}
+
+/** Shared shape check for an `sshedit` inbox row. */
+export function parseInboxSshKeyEdit(value: unknown, rowId: string): InboxSshKeyEdit | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
+  if (typeof r.item !== 'string' || !ITEM_ID.test(r.item)) return null;
+  const set = r.set === undefined ? {} : r.set;
+  if (!set || typeof set !== 'object' || Array.isArray(set)) return null;
+  const cleanSet: Partial<Record<SshEditField, string>> = {};
+  for (const [key, v] of Object.entries(set)) {
+    if (!(SSH_EDIT_FIELDS as readonly string[]).includes(key)) return null;
+    if (key === 'publicKey') {
+      if (!isBoundedString(v, INBOX_SSH_LIMITS.publicKey)) return null;
+      cleanSet.publicKey = v;
+    } else if (key === 'privateKey') {
+      if (!isBoundedString(v, INBOX_SSH_LIMITS.privateKey)) return null;
+      cleanSet.privateKey = v;
+    } else if (key === 'passphrase') {
+      if (!isBoundedString(v, INBOX_SSH_LIMITS.passphrase)) return null;
+      cleanSet.passphrase = v;
+    } else if (key === 'notes') {
+      if (!isBoundedString(v, INBOX_SSH_LIMITS.notes)) return null;
+      cleanSet.notes = v;
+    } else {
+      if (!isBoundedString(v, INBOX_SSH_LIMITS.text)) return null;
+      cleanSet[key as 'name' | 'label' | 'host'] = v;
+    }
+  }
+  const edit: InboxSshKeyEdit = {
+    v: 1,
+    id: rowId,
+    item: r.item,
+    set: cleanSet,
+  };
+  if (r.pinned !== undefined) {
+    if (typeof r.pinned !== 'boolean') return null;
+    edit.pinned = r.pinned;
+  }
+  if (r.pinProtected !== undefined) {
+    if (r.pinProtected !== true) return null;
+    edit.pinProtected = true;
+  }
+  if (r.addFields !== undefined && r.setFields !== undefined) return null;
+  if (r.addFields !== undefined) {
+    const fields = parseInboxCustomFields(r.addFields);
+    if (!fields) return null;
+    if (fields.length) edit.addFields = fields;
+  }
+  if (r.setFields !== undefined) {
+    const fields = parseInboxCustomFields(r.setFields);
+    if (!fields) return null;
+    edit.setFields = fields;
+  }
+  if (r.setExpires !== undefined) {
+    if (r.setExpires !== null && !isIsoExpiryDay(r.setExpires)) return null;
+    edit.setExpires = r.setExpires;
+  }
+  if (r.proof !== undefined) {
+    const proof = parseEditProof(r.proof);
+    if (!proof) return null;
+    edit.proof = proof;
+  }
+  if (r.queuedAt !== undefined) {
+    if (typeof r.queuedAt !== 'number' || !Number.isSafeInteger(r.queuedAt) || r.queuedAt < 0) return null;
+    edit.queuedAt = r.queuedAt;
+  }
+  if (!Object.keys(edit.set).length && edit.pinned === undefined && edit.pinProtected !== true && !edit.addFields?.length && edit.setFields === undefined && edit.setExpires === undefined) {
+    return null;
+  }
   return edit;
 }
 
@@ -649,6 +1244,8 @@ export interface InboxNote {
   from?: InboxNoteFrom;
   /** The folder id chosen in the Ninja box or the browser extension (`from: 'quick' | 'browser'`). */
   folder?: string;
+  /** Optional new folder to create on app sync (Pro, `from: 'browser'`). */
+  newFolder?: InboxNewFolder;
 }
 
 export type InboxNoteFrom = 'browser' | 'quick';
@@ -676,6 +1273,71 @@ export function parseInboxFolder(value: unknown): string | undefined | null {
   if (value === undefined) return undefined;
   if (typeof value !== 'string' || value.length === 0 || value.length > 200) return null;
   return value;
+}
+
+/** Validate an optional inbox `newFolder` create request: absent means undefined; invalid returns null. */
+export function parseInboxNewFolder(value: unknown): InboxNewFolder | undefined | null {
+  if (value === undefined) return undefined;
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  if (typeof v.name !== 'string') return null;
+  const name = v.name.replace(/[\x00-\x1f\x7f]/g, '').trim();
+  if (!name || name.length > INBOX_TABS_LIMITS.folderName) return null;
+  let parentId: string | null | undefined;
+  if (v.parentId !== undefined && v.parentId !== null) {
+    if (typeof v.parentId !== 'string' || v.parentId.length === 0 || v.parentId.length > 200) return null;
+    parentId = v.parentId;
+  }
+  return parentId ? { name, parentId } : { name };
+}
+
+function validWebUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > INBOX_TABS_LIMITS.url) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Shared shape check for a `tabs` inbox row (GitHub #998). */
+export function parseInboxTabs(value: unknown, rowId: string): InboxTabs | null {
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || v.v !== 1 || v.id !== rowId) return null;
+  if (!Array.isArray(v.tabs) || v.tabs.length === 0 || v.tabs.length > INBOX_TABS_LIMITS.tabs) return null;
+  const tabs: InboxTabItem[] = [];
+  for (const raw of v.tabs) {
+    const t = raw as Record<string, unknown> | null;
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
+    const url = validWebUrl(t.url);
+    if (!url || typeof t.title !== 'string' || t.title.length > INBOX_TABS_LIMITS.title) return null;
+    let group: string | undefined;
+    if (t.group !== undefined) {
+      if (typeof t.group !== 'string' || t.group.length > INBOX_TABS_LIMITS.groupName) return null;
+      const clean = t.group.replace(/[\x00-\x1f\x7f]/g, '').trim();
+      if (clean) group = clean;
+    }
+    tabs.push(group ? { url, title: t.title, group } : { url, title: t.title });
+  }
+  const tags = parseInboxTags(v.tags);
+  if (tags === null) return null;
+  const folder = parseInboxFolder(v.folder);
+  if (folder === null) return null;
+  const newFolder = parseInboxNewFolder(v.newFolder);
+  if (newFolder === null) return null;
+  if (v.groupFolders !== undefined && typeof v.groupFolders !== 'boolean') return null;
+  if (typeof v.clippedAt !== 'string' || Number.isNaN(Date.parse(v.clippedAt))) return null;
+  return {
+    v: 1,
+    id: rowId,
+    tabs,
+    ...(tags.length ? { tags } : {}),
+    ...(folder ? { folder } : {}),
+    ...(newFolder ? { newFolder } : {}),
+    ...(v.groupFolders === true ? { groupFolders: true } : {}),
+    clippedAt: v.clippedAt,
+  };
 }
 
 /** A note's title when none is given: the first `# ` heading, else the first
@@ -706,6 +1368,10 @@ export function parseInboxNote(value: unknown, rowId: string): InboxNote | null 
   // a value this one does not know is dropped the same way.
   if (v.from === 'browser' || v.from === 'quick') note.from = v.from;
   if ((note.from === 'quick' || note.from === 'browser') && typeof v.folder === 'string' && v.folder.length > 0 && v.folder.length <= 200) note.folder = v.folder;
+  if (note.from === 'browser' && v.newFolder !== undefined) {
+    const nf = parseInboxNewFolder(v.newFolder);
+    if (nf) note.newFolder = nf;
+  }
   return note;
 }
 
@@ -761,11 +1427,12 @@ export function loginsFingerprint(idKey: Uint8Array, text: string): string {
 
 /**
  * One row of the vault copy, as an app writes it and the extension reads it:
- * only what the extension shows. Never an item's notes or custom fields, a
- * card's billing address, an SSH key's private key or passphrase, a note's
- * text. Version 2 added the kinds beside the login and the pinned flag; an
- * extension skips a kind or a version it does not know, so an older add-on
- * keeps working on a newer copy, with fewer rows.
+ * only what the extension shows (including a card's billing ZIP, an SSH key's
+ * label, and each vault item's notes and custom fields when they fit the row
+ * limits). Never an SSH key's private key or passphrase, or a note's text.
+ * Version 2 added the kinds beside the login and the pinned flag; an extension
+ * skips a kind or a version it does not know, so an older add-on keeps working
+ * on a newer copy, with fewer rows.
  * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, the copy)
  */
 export const COPY_VERSION = 2;
@@ -780,7 +1447,19 @@ interface CopyEntryBase {
   /** The app's star (Pinned). */
   pinned: boolean;
 }
-export interface LoginCopyEntry extends CopyEntryBase {
+/** Optional notes and custom fields carried on login, card, and SSH copy rows.
+ *  When an item's notes or custom fields exceed copy bounds or hold unknown
+ *  types, the corresponding `*Omitted` flag is set so Edit mode preserves the
+ *  app's values instead of overwriting them. */
+interface CopyVaultExtras {
+  /** Marker emitted by apps that include notes/fields in copy rows; rows without it come from older apps and are treated as omitted. */
+  extrasV?: 1;
+  notes?: string;
+  notesOmitted?: true;
+  fields?: InboxCustomField[];
+  fieldsOmitted?: true;
+}
+export interface LoginCopyEntry extends CopyEntryBase, CopyVaultExtras {
   kind: 'login';
   username: string;
   password: string;
@@ -790,8 +1469,10 @@ export interface LoginCopyEntry extends CopyEntryBase {
    *  so the copy stays version 2 and an older extension ignores it.
    *  Spec: docs/contrib/passkeys.md (P23, section 5.3) */
   passkeys?: SitePasskey[];
+  /** Optional expiration date (`YYYY-MM-DD`); older extensions ignore it. */
+  expires?: string;
 }
-export interface CardCopyEntry extends CopyEntryBase {
+export interface CardCopyEntry extends CopyEntryBase, CopyVaultExtras {
   kind: 'card';
   holder: string;
   number: string;
@@ -800,14 +1481,22 @@ export interface CardCopyEntry extends CopyEntryBase {
   cvv: string;
   /** Visa, Mastercard and so on, as the app detects it; empty when unknown. */
   network: string;
+  /** Optional billing ZIP / postal code; older extensions ignore this field. */
+  billingZip?: string;
 }
-export interface SshKeyCopyEntry extends CopyEntryBase {
+export interface SshKeyCopyEntry extends CopyEntryBase, CopyVaultExtras {
   kind: 'ssh';
+  /** Optional key label; older extensions ignore this field. Never privateKey or passphrase. */
+  label?: string;
+  /** Optional user / host target (e.g. ubuntu@192.168.1.100); older extensions ignore it. */
+  host?: string;
   publicKey: string;
   /** `SHA256:<base64>` of the key blob, as ssh-keygen prints it; empty when the key does not parse. */
   fingerprint: string;
   /** ED25519, RSA, ECDSA; empty when unknown. */
   keyType: string;
+  /** Optional expiration date (`YYYY-MM-DD`); older extensions ignore it. */
+  expires?: string;
 }
 export interface BookmarkCopyEntry extends CopyEntryBase {
   kind: 'bookmark';
@@ -841,6 +1530,10 @@ export interface OrganizerCopyEntry {
   folders: OrganizerFolder[];
   /** Most-used tags from unlocked, non-trashed notes. */
   tags: string[];
+  /** Synced base email for the username generator's + plus-address mode. */
+  aliasEmail?: string;
+  /** Synced catch-all domain for the username generator's catch-all mode. */
+  aliasDomain?: string;
   /** Deterministic space padding to 4 KiB steps so small changes hide from server size observation. */
   pad?: string;
 }
@@ -896,7 +1589,19 @@ export function parseOrganizerEntry(value: unknown): OrganizerCopyEntry | null {
     seenTags.add(raw);
     tags.push(raw);
   }
-  return { v: COPY_VERSION, kind: 'organizer', item: ORGANIZER_ITEM_ID, name: '', pinned: false, folders, tags };
+  const aliasEmail = str(r.aliasEmail) ? r.aliasEmail.trim().slice(0, 254) : '';
+  const aliasDomain = str(r.aliasDomain) ? r.aliasDomain.trim().slice(0, 254) : '';
+  return {
+    v: COPY_VERSION,
+    kind: 'organizer',
+    item: ORGANIZER_ITEM_ID,
+    name: '',
+    pinned: false,
+    folders,
+    tags,
+    ...(aliasEmail ? { aliasEmail } : {}),
+    ...(aliasDomain ? { aliasDomain } : {}),
+  };
 }
 
 const str = (v: unknown): v is string => typeof v === 'string';
@@ -917,6 +1622,30 @@ function sitePasskeys(value: unknown): SitePasskey[] {
   return out;
 }
 
+function parseCopyVaultExtras(r: Record<string, unknown>): CopyVaultExtras {
+  // Copy rows written by apps before `extrasV` carry neither `extrasV: 1` nor
+  // notes/fields; treat them as omitted so an updated extension never wipes
+  // existing app notes or custom fields on edit.
+  if (r.extrasV !== 1) {
+    return { notesOmitted: true, fieldsOmitted: true };
+  }
+  const out: CopyVaultExtras = { extrasV: 1 };
+  if (r.notesOmitted === true) {
+    out.notesOmitted = true;
+  } else if (r.notes !== undefined && r.notes !== '') {
+    if (isBoundedString(r.notes, INBOX_CARD_LIMITS.notes)) out.notes = r.notes;
+    else out.notesOmitted = true;
+  }
+  if (r.fieldsOmitted === true) {
+    out.fieldsOmitted = true;
+  } else if (r.fields !== undefined) {
+    const parsed = parseInboxCustomFields(r.fields);
+    if (parsed === null) out.fieldsOmitted = true;
+    else if (parsed.length) out.fields = parsed;
+  }
+  return out;
+}
+
 /**
  * The extension's shape check on an opened row: a row that is not exactly one
  * of the kinds above, with every field of its kind, is left out, never shown
@@ -929,7 +1658,10 @@ export function parseCopyEntry(value: unknown): CopyEntry | null {
   switch (r.kind) {
     case 'login': {
       if (!str(r.username) || !str(r.password) || !str(r.totp) || !strs(r.urls)) return null;
-      const login: LoginCopyEntry = { ...base, kind: 'login', username: r.username, password: r.password, totp: r.totp, urls: r.urls };
+      const login: LoginCopyEntry = {
+        ...base, ...parseCopyVaultExtras(r), kind: 'login', username: r.username, password: r.password, totp: r.totp, urls: r.urls,
+        ...(isIsoExpiryDay(r.expires) ? { expires: r.expires } : {}),
+      };
       // The login stays when its passkeys do not hold: only those go.
       const passkeys = sitePasskeys(r.passkeys);
       if (passkeys.length) login.passkeys = passkeys;
@@ -937,10 +1669,18 @@ export function parseCopyEntry(value: unknown): CopyEntry | null {
     }
     case 'card':
       if (!str(r.holder) || !str(r.number) || !str(r.expMonth) || !str(r.expYear) || !str(r.cvv) || !str(r.network)) return null;
-      return { ...base, kind: 'card', holder: r.holder, number: r.number, expMonth: r.expMonth, expYear: r.expYear, cvv: r.cvv, network: r.network };
+      return {
+        ...base, ...parseCopyVaultExtras(r), kind: 'card', holder: r.holder, number: r.number, expMonth: r.expMonth, expYear: r.expYear, cvv: r.cvv, network: r.network,
+        ...(str(r.billingZip) && r.billingZip ? { billingZip: r.billingZip } : {}),
+      };
     case 'ssh':
       if (!str(r.publicKey) || !str(r.fingerprint) || !str(r.keyType)) return null;
-      return { ...base, kind: 'ssh', publicKey: r.publicKey, fingerprint: r.fingerprint, keyType: r.keyType };
+      return {
+        ...base, ...parseCopyVaultExtras(r), kind: 'ssh', publicKey: r.publicKey, fingerprint: r.fingerprint, keyType: r.keyType,
+        ...(str(r.label) && r.label ? { label: r.label } : {}),
+        ...(str(r.host) && r.host ? { host: r.host } : {}),
+        ...(isIsoExpiryDay(r.expires) ? { expires: r.expires } : {}),
+      };
     case 'bookmark':
       if (!str(r.url) || !(r.note === null || str(r.note)) || !str(r.savedAt)) return null;
       return { ...base, kind: 'bookmark', url: r.url, note: r.note, savedAt: r.savedAt };

@@ -292,6 +292,9 @@
     "collapse": "收合區段",
     "expand": "展開區段"
   },
+  "completedTasks": {
+    "title": "已完成"
+  },
   "math": {
     "sourceLabel": "LaTeX 原始碼"
   },
@@ -373,6 +376,8 @@
     "columnCount_other": "{{count}} 欄",
     "cardCount_other": "{{count}} 張卡片",
     "addColumn": "新增欄",
+    "syncDone": "將已勾選的移至已完成",
+    "doneColumn": "已完成欄",
     "removeBoard": "移除看板",
     "moveTo": "移至"
   },

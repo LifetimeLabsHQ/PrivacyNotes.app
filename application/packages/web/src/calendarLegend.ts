@@ -26,11 +26,15 @@ function deviceList(key: string) {
     listeners.forEach((l) => l());
   };
   const useRaw = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, read);
-  return { set, useRaw };
+  return { read, set, useRaw };
 }
 
 const hiddenKinds = deviceList('privacynotes.calendarHiddenKinds');
 const shownTrackers = deviceList('privacynotes.calendarTrackers');
+
+export function readHiddenKinds(): DayKind[] {
+  return hiddenKinds.read().split(',').filter(Boolean) as DayKind[];
+}
 
 export function useHiddenKinds(): Set<DayKind> {
   const raw = hiddenKinds.useRaw();
@@ -38,6 +42,10 @@ export function useHiddenKinds(): Set<DayKind> {
 }
 export function setHiddenKinds(kinds: readonly DayKind[]): void {
   hiddenKinds.set(kinds);
+}
+
+export function readCalendarTrackers(): string[] {
+  return shownTrackers.read().split(',').filter(Boolean);
 }
 
 /** The trackers the Calendar shows on its days, in the order they were switched on. */

@@ -63,6 +63,8 @@ export interface VaultStorageBreakdown {
   notesCount: number;
   /** Trashed notes plus blobs referenced ONLY by trashed notes. */
   trashBytes: number;
+  /** The text of trashed notes alone (UTF-8 bytes): trashBytes without the blobs. */
+  trashNotesBytes: number;
   trashCount: number;
   /** Exact sum: filesBytes + notesBytes + trashBytes. */
   totalBytes: number;
@@ -187,6 +189,7 @@ export function computeVaultStorage(
   let notesBytes = 0;
   let notesCount = 0;
   let trashBytes = 0;
+  let trashNotesBytes = 0;
   let trashCount = 0;
 
   const blobs = new Map<string, BlobRecord>();
@@ -204,6 +207,7 @@ export function computeVaultStorage(
 
     if (location === 'trash') {
       trashBytes += textBytes;
+      trashNotesBytes += textBytes;
       trashCount += 1;
     } else {
       notesBytes += textBytes;
@@ -410,6 +414,7 @@ export function computeVaultStorage(
     notesBytes,
     notesCount,
     trashBytes,
+    trashNotesBytes,
     trashCount,
     totalBytes: filesBytes + notesBytes + trashBytes,
     largest: allItems.slice(0, largestLimit),

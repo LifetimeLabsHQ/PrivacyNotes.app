@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CaretDown, Folder } from '../icons';
 import { FolderGlyph } from '../looks/LookGlyph';
-import { IconUpgrade, RowChip } from '../ui';
+import { HoverLabel, IconUpgrade, RowChip } from '../ui';
 import type { LocalNote } from '../db';
 import {
   applyFolderPlacement,
@@ -118,6 +118,7 @@ export function useFolderActions({
       incoming: FolderDef[],
       originalIds?: ReadonlyMap<string, string>,
       rootParent: string | null = null,
+      space?: Space,
     ): { idMap: Map<string, string>; created: string[] } => {
       if (incoming.length === 0) return { idMap: new Map(), created: [] };
       // Reconciled against the tree the updater is handed, never against a
@@ -132,7 +133,7 @@ export function useFolderActions({
         idMap = merged.idMap;
         created = merged.created;
         return { ...prev, folders: validateFolders(merged.folders) };
-      });
+      }, space);
       return { idMap, created };
     },
     [mutateFolders]
@@ -398,25 +399,27 @@ export function useFolderActions({
     const name = noteFolder ? noteFolder.name : t('shell:folders.chipUnfiled');
     if (note.locked === 1) return <RowChip icon={glyph} empty={!noteFolder}>{name}</RowChip>;
     return (
-      <RowChip
-        icon={glyph}
-        empty={!noteFolder}
-        onClick={() =>
-          setFolderPicker({ mode: 'note', noteIds: [note.id], currentFolderId: note.folderId ?? null })
-        }
-        label={t('shell:contextMenu.moveToFolder')}
-        trailing={
-          <>
-            <CaretDown size={9} className="shrink-0 opacity-70" />
-            {/* Same trailing gold rocket the Folders segment carries in the
-                sidebar rail. Only the demo reaches it: the demo unlocks folders
-                as a teaser and still labels them Pro. */}
-            {!isPro && <span className="shrink-0 inline-flex"><IconUpgrade size={11} /></span>}
-          </>
-        }
-      >
-        {name}
-      </RowChip>
+      <HoverLabel label={t('shell:contextMenu.moveToFolder')} pro={!isPro} position="below" className="inline-flex shrink-0">
+        <RowChip
+          icon={glyph}
+          empty={!noteFolder}
+          onClick={() =>
+            setFolderPicker({ mode: 'note', noteIds: [note.id], currentFolderId: note.folderId ?? null })
+          }
+          label={t('shell:contextMenu.moveToFolder')}
+          trailing={
+            <>
+              <CaretDown size={9} className="shrink-0 opacity-70" />
+              {/* Same trailing gold rocket the Folders segment carries in the
+                  sidebar rail. Only the demo reaches it: the demo unlocks folders
+                  as a teaser and still labels them Pro. */}
+              {!isPro && <span className="shrink-0 inline-flex"><IconUpgrade size={11} /></span>}
+            </>
+          }
+        >
+          {name}
+        </RowChip>
+      </HoverLabel>
     );
   };
 

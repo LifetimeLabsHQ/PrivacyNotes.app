@@ -27,6 +27,7 @@ export interface GraphViewState {
   colorBy: GraphViewColorBy;
   showNotes: boolean;
   showJournals: boolean;
+  showCheckIns: boolean;
   showMissing: boolean;
   showOrphans: boolean;
   showSuggested: boolean;
@@ -66,6 +67,7 @@ export const DEFAULT_GRAPH_VIEW_STATE: GraphViewState = {
   colorBy: 'looks',
   showNotes: true,
   showJournals: true,
+  showCheckIns: false,
   showMissing: true,
   showOrphans: true,
   showSuggested: true,
@@ -119,6 +121,7 @@ function normalizeGraphViewState(raw: Partial<GraphViewState> | Record<string, u
     colorBy: normalizeColorBy(r.colorBy),
     showNotes: typeof r.showNotes === 'boolean' ? r.showNotes : DEFAULT_GRAPH_VIEW_STATE.showNotes,
     showJournals: typeof r.showJournals === 'boolean' ? r.showJournals : DEFAULT_GRAPH_VIEW_STATE.showJournals,
+    showCheckIns: typeof r.showCheckIns === 'boolean' ? r.showCheckIns : DEFAULT_GRAPH_VIEW_STATE.showCheckIns,
     showMissing: typeof r.showMissing === 'boolean' ? r.showMissing : DEFAULT_GRAPH_VIEW_STATE.showMissing,
     showOrphans: typeof r.showOrphans === 'boolean' ? r.showOrphans : DEFAULT_GRAPH_VIEW_STATE.showOrphans,
     showSuggested: typeof r.showSuggested === 'boolean' ? r.showSuggested : DEFAULT_GRAPH_VIEW_STATE.showSuggested,
@@ -235,6 +238,7 @@ export function graphViewStatesEqual(a: GraphViewState, b: GraphViewState): bool
     na.colorBy !== nb.colorBy ||
     na.showNotes !== nb.showNotes ||
     na.showJournals !== nb.showJournals ||
+    na.showCheckIns !== nb.showCheckIns ||
     na.showMissing !== nb.showMissing ||
     na.showOrphans !== nb.showOrphans ||
     na.showSuggested !== nb.showSuggested ||

@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "匯出你的 Craft 空間",
+      "metaTitle": "如何匯出 Craft 筆記 - PrivacyNotes",
+      "lead": "把你的 Craft 空間匯出成 Markdown 或 TextBundle，PrivacyNotes 就會重建你的資料夾、把 Craft 連結轉成筆記連結、轉換螢光標示、摺疊區塊和標註，並匯入你的圖片與檔案。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Craft 的「All Docs」三點選單在右側展開，顯示「Show Daily Notes」、「Import」、「Export as Markdown」和「Export as TextBundle」。",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "把整個空間匯出成 Markdown",
+          "steps": [
+            "開啟網頁版或桌面版 Craft，點按左側邊欄的「All Docs」。",
+            "點按文件清單右上角的三點選單 (...)。",
+            "選擇「Export as Markdown」。每個 Craft 方案都能免費使用，它會把你的資料夾、筆記、圖片和附加的檔案打包成一個封存檔。",
+            "Craft 完成匯出檔後，點按「Download」並儲存 .zip 檔。如果 Craft 網頁版儲存的檔案沒有副檔名（檔名只有「zip」），請把它重新命名成以 .zip 結尾。",
+            "把那個 .zip 原封不動地拖進 PrivacyNotes，不用解壓縮。"
+          ],
+          "p": [
+            "如果你使用 Craft Plus 並且已經匯出成 TextBundle，把那個 .zip 或 .textpack 檔拖到同一個 Craft 項目上就行。從「Share > Export > Markdown (.md)」匯出的單一文件也能單獨匯入，不過單一檔案的匯出檔裡，圖片仍然是遠端連結。"
+          ]
+        },
+        {
+          "h": "選 Markdown 或 TextBundle，不要選 PDF 或 Word",
+          "p": [
+            "PDF、圖片和 MS Word 匯出會把你的文件壓平，並丟失頁面之間的連結。請從「All Docs」選擇「Export as Markdown」，這樣你的資料夾階層、圖片、PDF 和其他附件才會一起打包在 .assets 資料夾裡。"
+          ]
+        },
+        {
+          "h": "哪些內容會跟著過來",
+          "p": [
+            "資料夾會依你原本的整理方式重建成巢狀結構，位於「Unsorted」的文件則會放在最上層。Craft 會把子頁面和卡片內嵌在標題底下，所以它們的文字會留在上層筆記裡。",
+            "標題、粗體、斜體、刪除線、行內程式碼、Craft 的螢光標示（::text::）、帶有語言的程式碼區塊、行內與區塊數學公式、表格、巢狀清單、分隔線和核取清單都會過來。摺疊區塊會轉成可摺疊的標註，「Block decorations」會轉成標註區塊，[Craft 的內部連結會變成筆記連結](/tw/help/note-links)，行內 #標籤 仍是標籤，圖片、PDF、音訊和其他附加的檔案則會匯入你的儲存空間。",
+            "有內容的「Daily Notes」會依日曆上的那一天匯入成日誌紀錄，有內容的「Task inbox」或「Task logbook」則會匯入成任務清單。Craft 的匯出檔不含加星號的狀態，也不含「Recently Deleted」裡的文件。"
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "匯出你的 Anytype 空間",

@@ -4,9 +4,26 @@ import { blockStartFor, numberBlocks, type NumberedBlock } from './lineNumbers';
 
 type Placed = { line: number; top: number; height: number; el: HTMLElement };
 
+/** Minimum vertical separation between two gutter labels so adjacent inline
+ *  or side-by-side boxes never paint numbers on top of each other. */
+const MIN_GUTTER_ROW_GAP = 14;
+
 /** The box a block's first line is drawn in: a table row's first cell, a
- *  cell's first paragraph. */
+ *  cell's first paragraph, a Kanban board's title row, or a columns block's
+ *  first column line. */
 function firstLineBox(el: HTMLElement): HTMLElement {
+  if (el.classList.contains('pn-callout-kanban')) {
+    return (
+      el.querySelector<HTMLElement>(
+        ':scope > .pn-callout-content > div > .pn-callout-title, :scope > .pn-callout-title, :scope > .pn-kanban-placeholder',
+      ) ?? el
+    );
+  }
+  if (el.classList.contains('pn-columns')) {
+    const first = el.querySelector<HTMLElement>('.pn-columns-col > *');
+    if (first) return firstLineBox(first);
+    return el;
+  }
   const cell = el instanceof HTMLTableRowElement ? el.cells[0] ?? el : el;
   const inner = cell.matches('td, th') ? cell.querySelector<HTMLElement>('p') : null;
   return inner ?? cell;
@@ -74,7 +91,7 @@ export function BlockLineNumbers({ editor, text, tap, caretLine, gap }: {
           ? box.right - (parseFloat(cs.paddingRight) || 0) - origin.left + gap
           : box.left + (parseFloat(cs.paddingLeft) || 0) - origin.left - gap,
       });
-      setPlaced(blocksRef.current.flatMap(({ line, el }) => {
+      const measured = blocksRef.current.flatMap(({ line, el }) => {
         if (!el.isConnected) return [];
         const target = firstLineBox(el);
         if (target.getClientRects().length === 0) return [];
@@ -84,7 +101,15 @@ export function BlockLineNumbers({ editor, text, tap, caretLine, gap }: {
         const height = Math.min(r.height, parseFloat(tcs.lineHeight) || fontSize * 1.5) || 24;
         const top = r.top - origin.top + (parseFloat(tcs.paddingTop) || 0) + (parseFloat(tcs.borderTopWidth) || 0);
         return [{ line, top, height, el }];
-      }));
+      });
+      measured.sort((a, b) => a.top - b.top || a.line - b.line);
+      const deduped: Placed[] = [];
+      for (const item of measured) {
+        const prev = deduped[deduped.length - 1];
+        if (prev && item.top - prev.top < MIN_GUTTER_ROW_GAP) continue;
+        deduped.push(item);
+      }
+      setPlaced(deduped);
     };
     const schedule = () => {
       cancelAnimationFrame(frame);

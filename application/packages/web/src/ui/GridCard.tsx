@@ -45,7 +45,9 @@ export function GridCard({
             <div className="ms-auto flex shrink-0 items-center gap-2">
               {headerEnd}
               {link && (
-                <button type="button" onClick={link.onClick} className="shrink-0 text-small text-accent hover:underline">
+                // Under a finger the word's 16px line takes a wider, taller
+                // press (an unseen box around it): the look stays the same.
+                <button type="button" onClick={link.onClick} className="relative shrink-0 text-small text-accent hover:underline [@media(hover:none)]:before:absolute [@media(hover:none)]:before:-inset-x-2 [@media(hover:none)]:before:-top-3 [@media(hover:none)]:before:-bottom-2 [@media(hover:none)]:before:content-['']">
                   {link.label}
                 </button>
               )}

@@ -17,6 +17,7 @@ import { createProtomapsStyle, ensureMapLibreReady, isMapAbortEvent } from '../m
 import { canReadPosition, readCurrentPosition } from '../currentPosition';
 import { openExternal } from '../openExternal';
 import { isLookColor } from '../itemStyles';
+import { trackBounds, type GeoTrack } from '../geoTrack';
 import { kindLookColor } from './GraphCanvas';
 import {
   CornersOut,
@@ -38,6 +39,7 @@ export interface PlacesMapItem {
   exact: boolean;
   initials?: string;
   colorKey?: string | null;
+  track?: GeoTrack;
 }
 
 interface GraphPlacesMapLabels {
@@ -50,6 +52,10 @@ interface GraphPlacesMapLabels {
   mapFailed: string;
   osmCredit: string;
   retry?: string;
+  /** The hints of the two-finger mode a card's map runs in (`compact`). */
+  gestureCtrl?: string;
+  gestureMac?: string;
+  gestureTouch?: string;
   locateError?: (error: 'denied' | 'off' | 'timeout') => string;
 }
 
@@ -66,6 +72,10 @@ interface GraphPlacesMapProps {
   onSelectCoLocated?: (items: PlacesMapItem[]) => void;
   onVisibleIdsChange?: (visibleIds: Set<string>) => void;
   onUserMove?: () => void;
+  /** A small box (a Home card): the failed state is its message and Retry
+   *  alone, where the pane's glyph and title were cut by the box, and the
+   *  map leaves the page its scroll (MapLibre's cooperative gestures). */
+  compact?: boolean;
   labels: GraphPlacesMapLabels;
 }
 
@@ -111,8 +121,79 @@ function boundsForItems(items: readonly PlacesMapItem[]): LngLatBounds {
   const bounds = new LngLatBounds();
   for (const item of items) {
     bounds.extend([item.lng, item.lat]);
+    if (item.track) {
+      const tb = trackBounds(item.track);
+      if (tb) {
+        bounds.extend([tb.minLng, tb.minLat]);
+        bounds.extend([tb.maxLng, tb.maxLat]);
+      }
+    }
   }
   return bounds;
+}
+
+const TRACKS_SOURCE_ID = 'pn-places-tracks';
+const TRACKS_HALO_LAYER_ID = 'pn-places-tracks-halo';
+const TRACKS_LINE_LAYER_ID = 'pn-places-tracks-line';
+
+function buildTracksGeoJson(items: readonly PlacesMapItem[], selectedId: string | null) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: items
+      .filter((item) => item.track && item.track.points.length >= 2)
+      .map((item) => ({
+        type: 'Feature' as const,
+        properties: {
+          id: item.id,
+          selected: item.id === selectedId ? 1 : 0,
+        },
+        geometry: {
+          type: 'LineString' as const,
+          coordinates: item.track!.points.map((pt) => [pt[1], pt[0]]),
+        },
+      })),
+  };
+}
+
+function syncTracksOverlay(map: MapLibreMap, items: readonly PlacesMapItem[], selectedId: string | null, dark: boolean): void {
+  if (!map.getStyle()) return;
+  const data = buildTracksGeoJson(items, selectedId);
+  const existing = map.getSource(TRACKS_SOURCE_ID) as { setData?: (d: unknown) => void } | undefined;
+  const color = dark ? '#60a5fa' : '#2563eb';
+  if (existing && typeof existing.setData === 'function') {
+    existing.setData(data);
+    if (map.getLayer(TRACKS_HALO_LAYER_ID)) map.setPaintProperty(TRACKS_HALO_LAYER_ID, 'line-color', color);
+    if (map.getLayer(TRACKS_LINE_LAYER_ID)) map.setPaintProperty(TRACKS_LINE_LAYER_ID, 'line-color', color);
+    return;
+  }
+  if (data.features.length === 0) return;
+  try {
+    map.addSource(TRACKS_SOURCE_ID, { type: 'geojson', data });
+    map.addLayer({
+      id: TRACKS_HALO_LAYER_ID,
+      type: 'line',
+      source: TRACKS_SOURCE_ID,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': color,
+        'line-width': ['case', ['==', ['get', 'selected'], 1], 9, 6],
+        'line-opacity': ['case', ['==', ['get', 'selected'], 1], 0.32, 0.14],
+      },
+    });
+    map.addLayer({
+      id: TRACKS_LINE_LAYER_ID,
+      type: 'line',
+      source: TRACKS_SOURCE_ID,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': color,
+        'line-width': ['case', ['==', ['get', 'selected'], 1], 4, 2.5],
+        'line-opacity': ['case', ['==', ['get', 'selected'], 1], 0.98, 0.68],
+      },
+    });
+  } catch {
+    // Style may still be transitioning during a theme swap.
+  }
 }
 
 function isInBounds(bounds: LngLatBounds, lng: number, lat: number): boolean {
@@ -260,6 +341,7 @@ export default function GraphPlacesMap({
   onSelectCoLocated,
   onVisibleIdsChange,
   onUserMove,
+  compact = false,
   labels,
 }: GraphPlacesMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -277,6 +359,10 @@ export default function GraphPlacesMap({
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const darkRef = useRef(dark);
+  darkRef.current = dark;
   const focusItemIdRef = useRef(effectiveFocusId);
   focusItemIdRef.current = effectiveFocusId;
   const focusKeyRef = useRef(effectiveFocusKey);
@@ -392,8 +478,15 @@ export default function GraphPlacesMap({
         zoom: initialZoom,
         attributionControl: false,
         scrollZoom: true,
+        // In a card the map must not take the page's scroll: one finger and
+        // the plain wheel scroll the page, two fingers or Ctrl/Cmd with the
+        // wheel move and zoom the map, and a hint says so (as in a note).
+        cooperativeGestures: compact,
         locale: {
           'Map.Title': labels.mapLabel,
+          ...(labels.gestureCtrl ? { 'CooperativeGesturesHandler.WindowsHelpText': labels.gestureCtrl } : {}),
+          ...(labels.gestureMac ? { 'CooperativeGesturesHandler.MacHelpText': labels.gestureMac } : {}),
+          ...(labels.gestureTouch ? { 'CooperativeGesturesHandler.MobileHelpText': labels.gestureTouch } : {}),
         },
         dragRotate: false,
         pitchWithRotate: false,
@@ -416,8 +509,26 @@ export default function GraphPlacesMap({
       map.on('load', () => {
         loaded = true;
         if (timer !== undefined) clearTimeout(timer);
+        if (map) syncTracksOverlay(map, itemsRef.current, selectedIdRef.current, darkRef.current);
         scheduleClusterUpdateRef.current();
         emitVisibleIdsRef.current();
+      });
+
+      map.on('style.load', () => {
+        if (map) syncTracksOverlay(map, itemsRef.current, selectedIdRef.current, darkRef.current);
+      });
+      map.on('styledata', () => {
+        if (map && !map.getSource(TRACKS_SOURCE_ID)) {
+          syncTracksOverlay(map, itemsRef.current, selectedIdRef.current, darkRef.current);
+        }
+      });
+
+      map.on('click', TRACKS_LINE_LAYER_ID, (ev) => {
+        const id = ev.features?.[0]?.properties?.['id'];
+        if (typeof id === 'string') {
+          ev.originalEvent?.stopPropagation?.();
+          onSelectItemRef.current(id);
+        }
       });
 
       map.on('dragstart', () => {
@@ -529,7 +640,15 @@ export default function GraphPlacesMap({
     if (!didInitialFitRef.current && items.length > 0) {
       const focusTarget = effectiveFocusId ? items.find((item) => item.id === effectiveFocusId) : undefined;
       if (focusTarget) {
-        map.jumpTo({ center: [focusTarget.lng, focusTarget.lat], zoom: FOCUS_ZOOM });
+        const tb = focusTarget.track ? trackBounds(focusTarget.track) : null;
+        if (tb && (tb.minLat !== tb.maxLat || tb.minLng !== tb.maxLng)) {
+          map.fitBounds(
+            [[tb.minLng, tb.minLat], [tb.maxLng, tb.maxLat]],
+            { padding: 72, maxZoom: 15, duration: 0 },
+          );
+        } else {
+          map.jumpTo({ center: [focusTarget.lng, focusTarget.lat], zoom: FOCUS_ZOOM });
+        }
         lastFocusedKeyRef.current = effectiveFocusKey;
       } else {
         fitItemsOnMap(map, items, false);
@@ -551,6 +670,13 @@ export default function GraphPlacesMap({
     emitVisibleIdsRef.current();
   }, [items, effectiveFocusId, effectiveFocusKey, placesLoaded, mapFailed]);
 
+  // Keep route polylines synced with visible items, selection, and theme.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mapFailed) return;
+    syncTracksOverlay(map, items, selectedId, dark);
+  }, [items, selectedId, dark, mapFailed]);
+
   // Fly smoothly to a newly requested focus item (including re-focusing the same pin via nonce).
   useEffect(() => {
     if (!effectiveFocusId || !effectiveFocusKey) {
@@ -565,11 +691,19 @@ export default function GraphPlacesMap({
     lastFocusedKeyRef.current = effectiveFocusKey;
     didInitialFitRef.current = true;
     didPostLoadFitRef.current = true;
-    map.flyTo({
-      center: [target.lng, target.lat],
-      zoom: FOCUS_ZOOM,
-      duration: 600,
-    });
+    const tb = target.track ? trackBounds(target.track) : null;
+    if (tb && (tb.minLat !== tb.maxLat || tb.minLng !== tb.maxLng)) {
+      map.fitBounds(
+        [[tb.minLng, tb.minLat], [tb.maxLng, tb.maxLat]],
+        { padding: 72, maxZoom: 15, duration: 600 },
+      );
+    } else {
+      map.flyTo({
+        center: [target.lng, target.lat],
+        zoom: FOCUS_ZOOM,
+        duration: 600,
+      });
+    }
   }, [effectiveFocusId, effectiveFocusKey, items, mapFailed]);
 
   async function handleLocateMe() {
@@ -614,12 +748,14 @@ export default function GraphPlacesMap({
 
   if (mapFailed) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-surface-2 p-6">
+      <div className={`flex h-full w-full items-center justify-center bg-surface-2 ${compact ? 'overflow-y-auto p-2' : 'p-6'}`}>
         <div className="w-full max-w-md space-y-4">
-          <EmptyState
-            icon={<MapPin weight="duotone" aria-hidden="true" />}
-            title={labels.mapLabel}
-          />
+          {!compact && (
+            <EmptyState
+              icon={<MapPin weight="duotone" aria-hidden="true" />}
+              title={labels.mapLabel}
+            />
+          )}
           <Callout
             tone="danger"
             action={

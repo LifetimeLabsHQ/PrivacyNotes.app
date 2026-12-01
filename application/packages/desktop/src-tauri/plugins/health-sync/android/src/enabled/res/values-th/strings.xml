@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect และ PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes อ่านเฉพาะตัววัดสุขภาพที่คุณเปิดใช้โดยชัดเจนเท่านั้น (เช่น ก้าวเดิน การนอน อัตราการเต้นหัวใจขณะพัก ความดันโลหิต น้ำหนัก น้ำดื่ม คาเฟอีน หรือการออกกำลังกาย) เพื่อเติมข้อมูลในตัวติดตามบันทึกประจำวันของคุณ\n\nข้อมูลสุขภาพของคุณถูกอ่านและเข้ารหัสบนอุปกรณ์ของคุณ PrivacyNotes ไม่เคยเขียนข้อมูลลงใน Health Connect ไม่เคยขายหรือแชร์ข้อมูลสุขภาพ และไม่เคยนำไปใช้เพื่อการโฆษณา</string>
+    <string name="pn_hs_rationale_policy">นโยบายความเป็นส่วนตัว</string>
+    <string name="pn_hs_rationale_close">ปิด</string>
+</resources>

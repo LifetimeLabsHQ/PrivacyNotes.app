@@ -155,8 +155,11 @@ function matchesOne(e: KeyPress, b: KeyBinding, typing: boolean, apple: boolean,
   // digit needs Num Lock (Ctrl+Insert shares its key), and Alt plus a
   // keypad digit is a Windows Alt code.
   if (isDigit) return e.code === `Digit${b.key}` || (e.code === `Numpad${b.key}` && e.key === b.key);
-  // The space bar types " ", so a binding names it 'Space'.
-  if (b.key === 'Space') return e.key === ' ';
+  // The space bar types " " on US/QWERTY, but Shift+Space produces a
+  // non-breaking space (\u00A0 or \u202F) on layouts such as Bépo and French
+  // AFNOR (#1042). Every keyboard has one physical Space bar (code 'Space'),
+  // and AltGr+Space ("_" on Bépo) is already filtered out above.
+  if (b.key === 'Space') return e.key === ' ' || e.code === 'Space';
   return e.key === b.key;
 }
 

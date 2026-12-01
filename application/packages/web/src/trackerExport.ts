@@ -6,6 +6,7 @@ import {
   EMOTION_TAGS,
   HABIT_IDS,
   type ActivityLevel,
+  type BloodGlucoseUnit,
   type CustomTrackerTemplate,
   type FactorDef,
   type JournalTrackerData,
@@ -13,6 +14,7 @@ import {
   type CaffeineUnit,
   type WaterUnit,
   type WeightUnit,
+  bloodGlucoseToDisplay,
   bloodPressureText,
   caffeineToDisplay,
   hasBloodPressure,
@@ -23,7 +25,7 @@ import {
 
 /** The units a person reads their numbers in. Each one left out is the
  *  unit the number is stored in. */
-export type TrackerUnits = { weightUnit?: WeightUnit; waterUnit?: WaterUnit; caffeineUnit?: CaffeineUnit };
+export type TrackerUnits = { weightUnit?: WeightUnit; waterUnit?: WaterUnit; caffeineUnit?: CaffeineUnit; bloodGlucoseUnit?: BloodGlucoseUnit };
 
 /** Water, stored in glasses, in the person's unit: "6 glasses", "1.5 L". */
 export function waterText(glasses: number, unit: WaterUnit = 'glasses'): string {
@@ -62,6 +64,12 @@ export function caffeineText(cups: number, unit: CaffeineUnit = 'cups'): string 
     : `${shown} ${i18n.t('trackers:units.caffeine.mg')}`;
 }
 
+/** Blood glucose, stored in mg/dL, in the person's unit: "95 mg/dL", "5.3 mmol/L". */
+export function bloodGlucoseText(mgdL: number, unit: BloodGlucoseUnit = 'mgdL'): string {
+  const shown = bloodGlucoseToDisplay(mgdL, unit);
+  return `${shown} ${i18n.t(`trackers:units.bloodGlucose.${unit}`)}`;
+}
+
 /**
  * Journal tracker values as readable label/value pairs, for the export
  * formats a person READS rather than re-imports (HTML, print).
@@ -95,15 +103,17 @@ export interface TrackerRow {
  *  their own under the title, so they are never tracker rows. The place on
  *  the note is an object and would be skipped anyway; it is named so the next
  *  reader sees it is not a tracker value. */
-const SKIP_KEYS = new Set<string>(['backfilled', 'weekReflection', 'customTrackers', 'factors', 'habits', CLIP_SOURCE_KEY, LOCATION_KEY, ...SCHEDULE_KEYS]);
+const SKIP_KEYS = new Set<string>(['backfilled', 'weekReflection', 'healthSync', 'customTrackers', 'factors', 'habits', CLIP_SOURCE_KEY, LOCATION_KEY, ...SCHEDULE_KEYS]);
 
 interface SleepValue {
-  quality: SleepQuality;
+  quality?: SleepQuality;
   hours?: number;
 }
 
 function isSleep(v: unknown): v is SleepValue {
-  return typeof v === 'object' && v !== null && 'quality' in v;
+  if (typeof v !== 'object' || v === null) return false;
+  const s = v as Record<string, unknown>;
+  return typeof s.quality === 'string' || (typeof s.hours === 'number' && Number.isFinite(s.hours));
 }
 
 /**
@@ -163,18 +173,22 @@ export function trackerRows(
   }
 
   if (isSleep(d.sleep)) {
-    const quality = t(`sleep.quality.${d.sleep.quality}`);
-    add('sleep', d.sleep.hours != null
-      ? `${quality} (${sleepHoursText(d.sleep.hours)})`
-      : quality);
+    const quality = d.sleep.quality ? t(`sleep.quality.${d.sleep.quality}`) : null;
+    const hours = d.sleep.hours != null ? sleepHoursText(d.sleep.hours) : null;
+    add('sleep', quality && hours ? `${quality} (${hours})` : (quality ?? hours));
   }
 
   add('sleepScore', d.sleepScore != null ? `${d.sleepScore}` : null);
   add('heartRate', d.heartRate != null ? `${d.heartRate}${t('units.bpm')}` : null);
+  add('hrv', d.hrv != null ? `${d.hrv} ${t('units.ms')}` : null);
   add('bloodPressure', hasBloodPressure(d.bloodPressure) ? `${bloodPressureText(d.bloodPressure)} ${t('units.mmHg')}` : null);
+  add('bloodOxygen', d.bloodOxygen != null ? `${d.bloodOxygen}${t('units.percent')}` : null);
+  add('respiratoryRate', d.respiratoryRate != null ? `${d.respiratoryRate} ${t('units.breathsPerMin')}` : null);
+  add('bloodGlucose', d.bloodGlucose != null ? bloodGlucoseText(d.bloodGlucose, units.bloodGlucoseUnit) : null);
   add('activity', d.activity ? t(`activity.level.${d.activity as ActivityLevel}`) : null);
   add('energy', d.energy != null ? `${d.energy}/10` : null);
   add('focus', d.focus != null ? `${d.focus}/10` : null);
+  add('mindfulness', d.mindfulness != null ? `${d.mindfulness} ${t('units.min')}` : null);
   add('pain', d.pain != null ? `${d.pain}/10` : null);
   add('social', d.social != null ? `${d.social}/5` : null);
   add('steps', d.steps != null ? `${d.steps}` : null);
@@ -182,6 +196,7 @@ export function trackerRows(
   add('weight', d.weight != null
     ? `${weightToDisplay(d.weight, weightUnit)}${t(`units.${weightUnit}`)}`
     : null);
+  add('bodyFat', d.bodyFat != null ? `${d.bodyFat}${t('units.percent')}` : null);
   add('water', d.water != null ? waterText(d.water, units.waterUnit) : null);
   add('caffeine', d.caffeine != null ? caffeineText(d.caffeine, units.caffeineUnit) : null);
   add('screenTime', d.screenTime != null ? `${d.screenTime}${t('units.hoursSuffix')}` : null);
@@ -207,9 +222,10 @@ export function trackerRows(
   // is printed under its own name rather than dropped, so a new value is
   // never invisible in an export just because this file has not caught up.
   const known = new Set([
-    'mood', 'emotions', 'sleep', 'sleepScore', 'heartRate', 'bloodPressure', 'activity', 'energy',
-    'focus', 'pain', 'social', 'steps', 'weight', 'water', 'caffeine',
-    'screenTime', 'medications',
+    'mood', 'emotions', 'sleep', 'sleepScore', 'heartRate', 'hrv', 'bloodPressure',
+    'bloodOxygen', 'respiratoryRate', 'bloodGlucose', 'activity', 'energy',
+    'focus', 'mindfulness', 'pain', 'social', 'steps', 'weight', 'bodyFat',
+    'water', 'caffeine', 'screenTime', 'medications',
   ]);
   for (const [key, value] of Object.entries(trackers)) {
     if (known.has(key) || SKIP_KEYS.has(key)) continue;

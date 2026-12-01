@@ -117,8 +117,9 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         let taskLists: [CatalogTaskList]?
         let folders: [CatalogFolder]?
         let tags: [String]?
+        let clipPictures: Bool?
 
-        static let empty = ShareCatalog(v: 1, foldersUnlocked: false, taskLists: [], folders: [], tags: [])
+        static let empty = ShareCatalog(v: 1, foldersUnlocked: false, taskLists: [], folders: [], tags: [], clipPictures: nil)
     }
 
     private let card = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
@@ -137,6 +138,8 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
     private var filesSummaryLabel: UILabel?
     private var journalHintLabel: UILabel?
     private var taskListButton: UIButton?
+    private var clipPicturesRow: UIView?
+    private var clipPicturesSwitch: UISwitch?
     private var folderButton: UIButton?
     private var tagsRow: UIView?
     private var tagsChipsStack: UIStackView?
@@ -148,6 +151,8 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
     private var availableTargets: [ShareTarget] = []
     private var selectedTarget: ShareTarget = .note
     private var catalog: ShareCatalog = .empty
+    private var hasCatalog = false
+    private var saveClipPictures = true
     private var selectedTaskListId: String?
     private var selectedFolderId: String?
     private var selectedTags: [String] = []
@@ -249,6 +254,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         let sharedNote = texts.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
         let loadedCatalog = Self.readCatalog(inboxInfo.group)
         let lastPick = Self.readLastPick(inboxInfo.group)
+        let initialClipPictures = Self.readClipPictures(inboxInfo.group, catalog: loadedCatalog.catalog, catalogDate: loadedCatalog.modified)
 
         // 1. Single web link (no files).
         if urls.count == 1 && imageProviders.isEmpty && otherFileProviders.isEmpty {
@@ -261,8 +267,10 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
                 staged: [],
                 tooLarge: 0,
                 inboxInfo: inboxInfo,
-                catalog: loadedCatalog,
-                lastPick: lastPick
+                catalog: loadedCatalog.catalog,
+                hasCatalog: loadedCatalog.present,
+                lastPick: lastPick,
+                clipPictures: initialClipPictures
             )
             presentUnifiedSheet()
             return
@@ -277,8 +285,10 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
                     staged: [],
                     tooLarge: 0,
                     inboxInfo: inboxInfo,
-                    catalog: loadedCatalog,
-                    lastPick: lastPick
+                    catalog: loadedCatalog.catalog,
+                    hasCatalog: loadedCatalog.present,
+                    lastPick: lastPick,
+                    clipPictures: initialClipPictures
                 )
                 presentUnifiedSheet()
                 return
@@ -308,8 +318,10 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
                 staged: staged,
                 tooLarge: tooLarge,
                 inboxInfo: inboxInfo,
-                catalog: loadedCatalog,
-                lastPick: lastPick
+                catalog: loadedCatalog.catalog,
+                hasCatalog: loadedCatalog.present,
+                lastPick: lastPick,
+                clipPictures: initialClipPictures
             )
             presentUnifiedSheet()
             return
@@ -338,8 +350,10 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
                 staged: staged,
                 tooLarge: tooLarge,
                 inboxInfo: inboxInfo,
-                catalog: loadedCatalog,
-                lastPick: lastPick
+                catalog: loadedCatalog.catalog,
+                hasCatalog: loadedCatalog.present,
+                lastPick: lastPick,
+                clipPictures: initialClipPictures
             )
             presentUnifiedSheet()
             return
@@ -357,7 +371,9 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         tooLarge: Int,
         inboxInfo: (group: URL, inbox: URL, limit: Int),
         catalog: ShareCatalog,
-        lastPick: String?
+        hasCatalog: Bool,
+        lastPick: String?,
+        clipPictures: Bool
     ) {
         self.activePayload = payload
         self.availableTargets = payload.targets
@@ -368,6 +384,8 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         self.stagedTooLarge = tooLarge
         self.stagedLimit = inboxInfo.limit
         self.catalog = catalog
+        self.hasCatalog = hasCatalog
+        self.saveClipPictures = clipPictures
         let knownTaskIds = Set((catalog.taskLists ?? []).map { $0.id })
         self.selectedTaskListId = (lastPick != nil && knownTaskIds.contains(lastPick!)) ? lastPick : nil
         self.selectedFolderId = nil
@@ -569,6 +587,10 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         orgDivider.translatesAutoresizingMaskIntoConstraints = false
         orgDivider.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale).isActive = true
 
+        // Save pictures toggle (Clip page mode)
+        let picturesRow = buildClipPicturesRow()
+        clipPicturesRow = picturesRow
+
         // Task list pull-down menu button (Task mode)
         let taskBtn = Self.makeMenuButton()
         taskListButton = taskBtn
@@ -581,7 +603,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         let tagsContainer = buildTagsRow()
         tagsRow = tagsContainer
 
-        let orgStack = UIStackView(arrangedSubviews: [taskBtn, fldBtn, tagsContainer])
+        let orgStack = UIStackView(arrangedSubviews: [picturesRow, taskBtn, fldBtn, tagsContainer])
         orgStack.axis = .vertical
         orgStack.spacing = 8
         orgStack.translatesAutoresizingMaskIntoConstraints = false
@@ -737,6 +759,70 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         btn.showsMenuAsPrimaryAction = true
         btn.translatesAutoresizingMaskIntoConstraints = false
         return btn
+    }
+
+    private func buildClipPicturesRow() -> UIView {
+        let row = UIView()
+        row.backgroundColor = .secondarySystemBackground
+        row.layer.cornerRadius = 8
+        row.layer.cornerCurve = .continuous
+        row.isHidden = true
+        row.translatesAutoresizingMaskIntoConstraints = false
+
+        let icon = UIImageView(image: UIImage(systemName: "photo", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)))
+        icon.tintColor = .tintColor
+        icon.contentMode = .scaleAspectFit
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        icon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        icon.translatesAutoresizingMaskIntoConstraints = false
+
+        let label = UILabel()
+        let titleText = Self.localized("savePictures", fallback: "Save pictures")
+        label.text = titleText
+        label.font = .preferredFont(forTextStyle: .subheadline)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .label
+        label.numberOfLines = 0
+        label.translatesAutoresizingMaskIntoConstraints = false
+
+        let toggle = UISwitch()
+        toggle.isOn = saveClipPictures
+        toggle.accessibilityLabel = titleText
+        toggle.setContentHuggingPriority(.required, for: .horizontal)
+        toggle.setContentCompressionResistancePriority(.required, for: .horizontal)
+        toggle.addTarget(self, action: #selector(clipPicturesChanged(_:)), for: .valueChanged)
+        toggle.translatesAutoresizingMaskIntoConstraints = false
+        clipPicturesSwitch = toggle
+
+        let hStack = UIStackView(arrangedSubviews: [icon, label, toggle])
+        hStack.axis = .horizontal
+        hStack.alignment = .center
+        hStack.spacing = 8
+        hStack.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(hStack)
+
+        NSLayoutConstraint.activate([
+            hStack.topAnchor.constraint(equalTo: row.topAnchor, constant: 6),
+            hStack.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -6),
+            hStack.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 10),
+            hStack.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -10),
+        ])
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(clipPicturesRowTapped(_:)))
+        row.addGestureRecognizer(tap)
+        return row
+    }
+
+    @objc private func clipPicturesChanged(_ sender: UISwitch) {
+        saveClipPictures = sender.isOn
+    }
+
+    @objc private func clipPicturesRowTapped(_ sender: UITapGestureRecognizer) {
+        guard let toggle = clipPicturesSwitch else { return }
+        if toggle.bounds.contains(sender.location(in: toggle)) { return }
+        let next = !toggle.isOn
+        toggle.setOn(next, animated: true)
+        saveClipPictures = next
     }
 
     private func buildTagsRow() -> UIView {
@@ -949,10 +1035,14 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         let isFiles = target == .files
         let isTask = target == .task
         let isJournal = target == .journal
+        let isUrl: Bool
+        if case .url = payload { isUrl = true } else { isUrl = false }
+        let isClip = isUrl && target == .clip
 
         fieldsContainer?.isHidden = isFiles
         filesSummaryLabel?.isHidden = !isFiles
         journalHintLabel?.isHidden = !isJournal
+        clipPicturesRow?.isHidden = !isClip
 
         switch payload {
         case .url:
@@ -1034,6 +1124,8 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
         let taskListId = target == .task ? selectedTaskListId : nil
         let folderId = (target != .task && target != .journal) ? selectedFolderId : nil
         let tags = target == .task ? [] : selectedTags
+        let clipPictures = saveClipPictures
+        let canPersistMeta = hasCatalog
         let files = stagedFiles
         stagedFiles = []
         let tooLarge = stagedTooLarge
@@ -1047,6 +1139,9 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
             if target == .task, let groupDir {
                 Self.writeLastPick(taskListId, in: groupDir)
             }
+            if target == .clip, canPersistMeta, let groupDir {
+                Self.writeClipPictures(clipPictures, in: groupDir)
+            }
             var written = 0
             switch payload {
             case .url(let url, _, _):
@@ -1057,6 +1152,7 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
                 ]
                 if !title.isEmpty { fields["title"] = title }
                 if target != .task && !text.isEmpty { fields["text"] = text }
+                if target == .clip { fields["clipPictures"] = clipPictures }
                 if let taskListId { fields["taskListId"] = taskListId }
                 if let folderId { fields["folderId"] = folderId }
                 if !tags.isEmpty { fields["tags"] = tags }
@@ -1203,13 +1299,46 @@ final class ShareViewController: UIViewController, UITextFieldDelegate, UITextVi
     }
 
     /// Non-PIN organizer metadata written by the app while App Lock is off.
-    private static func readCatalog(_ group: URL) -> ShareCatalog {
+    private static func readCatalog(_ group: URL) -> (catalog: ShareCatalog, present: Bool, modified: Date?) {
         let url = group.appendingPathComponent("ShareMeta", isDirectory: true).appendingPathComponent("ShareCatalog.json")
         guard let data = try? Data(contentsOf: url),
               let parsed = try? JSONDecoder().decode(ShareCatalog.self, from: data),
               parsed.v == 1
-        else { return .empty }
-        return parsed
+        else { return (.empty, false, nil) }
+        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        return (parsed, true, modified)
+    }
+
+    private static func readClipPictures(_ group: URL, catalog: ShareCatalog, catalogDate: Date?) -> Bool {
+        let url = group.appendingPathComponent("ShareMeta", isDirectory: true).appendingPathComponent("ShareClipPictures")
+        var fileValue: Bool?
+        var fileDate: Date?
+        if let text = try? String(contentsOf: url, encoding: .utf8) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed == "0" { fileValue = false }
+            else if trimmed == "1" { fileValue = true }
+            if fileValue != nil {
+                fileDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            }
+        }
+        if let fileValue {
+            if let fileDate, let catalogDate, fileDate >= catalogDate { return fileValue }
+            if catalog.clipPictures == nil { return fileValue }
+        }
+        return catalog.clipPictures ?? true
+    }
+
+    private static func writeClipPictures(_ on: Bool, in group: URL) {
+        let meta = group.appendingPathComponent("ShareMeta", isDirectory: true)
+        let target = meta.appendingPathComponent("ShareClipPictures")
+        try? FileManager.default.createDirectory(at: meta, withIntermediateDirectories: true, attributes: protectedFolder)
+        var excluded = URLResourceValues()
+        excluded.isExcludedFromBackup = true
+        var metaURL = meta
+        try? metaURL.setResourceValues(excluded)
+        if let data = (on ? "1" : "0").data(using: .utf8) {
+            try? data.write(to: target, options: [.atomic, .completeFileProtection])
+        }
     }
 
     private static func readLastPick(_ group: URL) -> String? {

@@ -28,9 +28,17 @@ struct Request<'a> {
 }
 
 #[derive(Serialize)]
-/// The handle alone: `delete` and `deviceOpen`.
+/// The handle alone: `delete`.
 struct DeleteRequest<'a> {
     handle: &'a str,
+}
+
+#[derive(Serialize)]
+/// The device key's purpose, and the handle for `deviceOpen`.
+struct DeviceRequest<'a> {
+    purpose: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    handle: Option<&'a str>,
 }
 
 /// What a create answers: the handle the web side stores and the secret (hex).
@@ -43,6 +51,36 @@ pub struct Created {
 #[derive(Deserialize)]
 struct Opened {
     secret: String,
+}
+
+/// The own storage prompt's words, as the sheet lays them out: the heading,
+/// one line, a warning (empty for none), the storage as labelled rows, the
+/// field's label (empty for a Yes or No), the line under it and the button.
+#[derive(Serialize)]
+pub struct PromptWords<'a> {
+    pub title: &'a str,
+    pub lead: &'a str,
+    pub warning: &'a str,
+    pub labels: Vec<&'a str>,
+    pub values: Vec<&'a str>,
+    pub field: &'a str,
+    pub note: &'a str,
+    pub action: &'a str,
+}
+
+#[derive(Serialize)]
+struct PromptRequest<'a> {
+    #[serde(flatten)]
+    words: &'a PromptWords<'a>,
+    confirm: bool,
+}
+
+#[derive(Deserialize)]
+struct Prompted {
+    #[serde(default)]
+    secret: Option<String>,
+    #[serde(default)]
+    yes: Option<bool>,
 }
 
 /// The code a rejection carries (`unsupported`, `cancelled`, `gone`,
@@ -76,14 +114,44 @@ impl<R: Runtime> BiometricKey<R> {
     /// secret. No prompt.
     /// Spec: docs/internal/plans/device-bound-phrase-key.md (section 3)
     pub fn device_create(&self) -> Result<Created, String> {
-        self.0.run_mobile_plugin("deviceCreate", ()).map_err(code_of)
+        self.device_create_for("wrap")
     }
 
     /// The secret of a device-key handle. No prompt.
     pub fn device_open(&self, handle: &str) -> Result<String, String> {
+        self.device_open_for("wrap", handle)
+    }
+
+    /// A device key of a purpose: `wrap` (the stored phrase) or `own-storage`,
+    /// a key of its own whose handles the wrap never opens.
+    pub fn device_create_for(&self, purpose: &str) -> Result<Created, String> {
+        self.0.run_mobile_plugin("deviceCreate", DeviceRequest { purpose, handle: None }).map_err(code_of)
+    }
+
+    pub fn device_open_for(&self, purpose: &str, handle: &str) -> Result<String, String> {
         self.0
-            .run_mobile_plugin::<Opened>("deviceOpen", DeleteRequest { handle })
+            .run_mobile_plugin::<Opened>("deviceOpen", DeviceRequest { purpose, handle: Some(handle) })
             .map(|opened| opened.secret)
+            .map_err(code_of)
+    }
+
+    /// The prompt for a storage secret: a sheet of the app's own from the
+    /// bottom of the activity, with one password field. The secret, or None
+    /// on a cancel.
+    /// Spec: docs/contrib/own-storage.md (PR 4, rule 12)
+    pub fn secret_prompt(&self, words: &PromptWords<'_>) -> Result<Option<String>, String> {
+        self.0
+            .run_mobile_plugin::<Prompted>("secretPrompt", PromptRequest { words, confirm: false })
+            .map(|prompted| prompted.secret)
+            .map_err(code_of)
+    }
+
+    /// The same sheet asking Yes or No, with no field: true on Confirm.
+    /// Spec: docs/contrib/own-storage.md (PR 4, rules 2 and 12)
+    pub fn confirm_prompt(&self, words: &PromptWords<'_>) -> Result<bool, String> {
+        self.0
+            .run_mobile_plugin::<Prompted>("secretPrompt", PromptRequest { words, confirm: true })
+            .map(|prompted| prompted.yes == Some(true))
             .map_err(code_of)
     }
 

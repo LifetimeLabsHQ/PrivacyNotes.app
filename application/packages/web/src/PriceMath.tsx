@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Check } from './icons';
 import { Brand } from './Brand';
-import { COMPARE_YEARS, STACK_CHECKED, STACK_GROUPS } from './pricing';
+import { COMPARE_YEARS, PRO_PRICE, STACK_CHECKED, STACK_GROUPS } from './pricing';
 import { intlLocale } from './languages';
 import { formatInstant } from './intlFormat';
 
@@ -93,7 +93,17 @@ export function usePriceMath(proPrice: number) {
     });
   }
   return {
-    heading: (
+    heading: proPrice < PRO_PRICE ? (
+      <Trans
+        i18nKey="landing:comparison.headingLiveEarly"
+        values={{ amount: usd(Math.round(yearly)), full: usd(PRO_PRICE), pro: usd(proPrice) }}
+        components={{
+          cost: <span className="text-[var(--wl-cost)] tabular-nums" />,
+          free: <span className="text-accent" />,
+          was: <span className="line-through text-[var(--wl-muted)] opacity-75 font-bold" />,
+        }}
+      />
+    ) : (
       <Trans
         i18nKey="landing:comparison.headingLive"
         values={{ amount: usd(Math.round(yearly)), pro: usd(proPrice) }}

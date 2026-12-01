@@ -42,14 +42,61 @@ use objc2::sel;
 #[cfg(target_os = "macos")]
 use objc2::{AnyThread, DefinedClass};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
+#[cfg(target_os = "macos")]
+use std::cell::RefCell;
+use std::sync::Mutex;
 
 const FOOTER_INSET_X: f64 = 56.7; // 20mm in points, matching export.ts @page margins
+const MARGIN_TOP_PT: f64 = 51.02; // 18mm in points, matching export.ts @page top margin
 const FOOTER_FONT_SIZE: f64 = 9.0;
 const FOOTER_GRAY: f64 = 0.42; // #6a6a6a, matching export.ts
 
-thread_local! {
-    static ACTIVE_PAGE_NUMBERS: RefCell<Option<PrintPageNumbers>> = const { RefCell::new(None) };
+/// Shared across threads: AppKit's `NSPrintOperation` defaults to
+/// `canSpawnSeparateThread = YES` on `WKWebView`, so `drawPageBorderWithSize:`
+/// and `printOperationDidRun:` execute on a background printing thread rather
+/// than the main thread where `present()` sets this up.
+static ACTIVE_PAGE_NUMBERS: Mutex<Option<PrintPageNumbers>> = Mutex::new(None);
+/// Optional `#rrggbb` page background fill for the outer `@page` margins on
+/// macOS/iOS when page numbers move the 18mm/20mm margins off `.page` onto
+/// `@page` (WebKit ignores `@page { background }` and clips `body::before`
+/// inside those margins).
+static ACTIVE_PAGE_BG: Mutex<Option<(f64, f64, f64)>> = Mutex::new(None);
+
+fn set_active_page_numbers(pn: Option<PrintPageNumbers>) {
+    *ACTIVE_PAGE_NUMBERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = pn;
+}
+
+fn active_page_numbers() -> Option<PrintPageNumbers> {
+    ACTIVE_PAGE_NUMBERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+fn set_active_page_bg(bg: Option<(f64, f64, f64)>) {
+    *ACTIVE_PAGE_BG
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = bg;
+}
+
+fn active_page_bg() -> Option<(f64, f64, f64)> {
+    *ACTIVE_PAGE_BG
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+
+fn parse_hex_rgb(raw: &str) -> Option<(f64, f64, f64)> {
+    let hex = raw.trim().strip_prefix('#')?;
+    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let r = u8::from_str_radix(hex.get(0..2)?, 16).ok()? as f64 / 255.0;
+    let g = u8::from_str_radix(hex.get(2..4)?, 16).ok()? as f64 / 255.0;
+    let b = u8::from_str_radix(hex.get(4..6)?, 16).ok()? as f64 / 255.0;
+    Some((r, g, b))
 }
 
 fn format_page_label(pn: &PrintPageNumbers, page: isize, total: isize) -> String {
@@ -133,7 +180,9 @@ pub fn print(
     html: String,
     job_name: String,
     page_numbers: Option<PrintPageNumbers>,
+    page_bg: Option<String>,
 ) -> Result<(), String> {
+    let parsed_bg = page_bg.as_deref().and_then(parse_hex_rgb);
     app.run_on_main_thread(move || {
         let Some(webview) = build_webview() else {
             eprintln!("print: WKWebView is unavailable");
@@ -149,7 +198,7 @@ pub fn print(
                 baseURL: std::ptr::null_mut::<AnyObject>(),
             ];
         }
-        print_when_loaded(webview, job_name, page_numbers);
+        print_when_loaded(webview, job_name, page_numbers, parsed_bg);
     })
     .map_err(|e| e.to_string())
 }
@@ -178,6 +227,7 @@ fn print_when_loaded(
     webview: Retained<AnyObject>,
     job_name: String,
     page_numbers: Option<PrintPageNumbers>,
+    page_bg: Option<(f64, f64, f64)>,
 ) {
     let Some(class) = AnyClass::get(c"NSTimer") else {
         return;
@@ -200,7 +250,7 @@ fn print_when_loaded(
         unsafe {
             let _: () = msg_send![timer, invalidate];
         }
-        present(webview, &job_name, page_numbers);
+        present(webview, &job_name, page_numbers, page_bg);
     });
 
     unsafe {
@@ -296,8 +346,80 @@ unsafe impl Encode for PrintRange {
 const BORDER_SUBCLASS: &std::ffi::CStr = c"PNPrintBorderView";
 
 #[cfg(target_os = "macos")]
+type MacosBeginPageFn = unsafe extern "C" fn(&AnyObject, Sel, NSRect, NSPoint);
+
+#[cfg(target_os = "macos")]
+static ORIG_MACOS_BEGIN_PAGE: std::sync::OnceLock<MacosBeginPageFn> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "macos")]
+unsafe fn fill_macos_rect(rect: NSRect, rgb: (f64, f64, f64)) {
+    let (Some(color_class), Some(path_class)) =
+        (AnyClass::get(c"NSColor"), AnyClass::get(c"NSBezierPath"))
+    else {
+        return;
+    };
+    let color: Retained<AnyObject> = msg_send![
+        color_class,
+        colorWithSRGBRed: rgb.0,
+        green: rgb.1,
+        blue: rgb.2,
+        alpha: 1.0f64
+    ];
+    let _: () = msg_send![&*color, setFill];
+    let _: () = msg_send![path_class, fillRect: rect];
+}
+
+#[cfg(target_os = "macos")]
+extern "C" fn begin_page_in_rect(this: &AnyObject, cmd: Sel, rect: NSRect, placement: NSPoint) {
+    if let Some(orig) = ORIG_MACOS_BEGIN_PAGE.get() {
+        unsafe { orig(this, cmd, rect, placement); }
+    }
+    // Paint the full content clip rect BEFORE WebKit renders the page so
+    // half-empty trailing pages never show white below the end of <body>.
+    if let Some(bg) = active_page_bg() {
+        let bleed = 4.0;
+        let padded = NSRect::new(
+            NSPoint::new(rect.origin.x - bleed, rect.origin.y - bleed),
+            NSSize::new(rect.size.width + bleed * 2.0, rect.size.height + bleed * 2.0),
+        );
+        unsafe { fill_macos_rect(padded, bg); }
+    }
+}
+
+#[cfg(target_os = "macos")]
+unsafe fn fill_macos_margin_strips(border_size: NSSize, rgb: (f64, f64, f64)) {
+    // AppKit drawPageBorderWithSize: uses unflipped coordinates (origin at bottom-left).
+    // Fill the four outer @page margins (18mm top, 20mm sides/bottom) with a 1.5pt
+    // inward bleed so subpixel rounding never leaves a hairline seam against the
+    // content rect already filled in beginPageInRect:atPlacement:.
+    let bleed = 1.5;
+    let side = FOOTER_INSET_X + bleed;
+    let top = MARGIN_TOP_PT + bleed;
+    let strips = [
+        NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(border_size.width, side)),
+        NSRect::new(
+            NSPoint::new(0.0, (border_size.height - top).max(0.0)),
+            NSSize::new(border_size.width, top),
+        ),
+        NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(side, border_size.height)),
+        NSRect::new(
+            NSPoint::new((border_size.width - side).max(0.0), 0.0),
+            NSSize::new(side, border_size.height),
+        ),
+    ];
+    for rect in strips {
+        fill_macos_rect(rect, rgb);
+    }
+}
+
+#[cfg(target_os = "macos")]
 extern "C" fn draw_page_border(_this: &AnyObject, _cmd: Sel, border_size: NSSize) {
-    let pn = ACTIVE_PAGE_NUMBERS.with(|cell| cell.borrow().clone());
+    let pn = active_page_numbers();
+    if pn.is_some() {
+        if let Some(bg) = active_page_bg() {
+            unsafe { fill_macos_margin_strips(border_size, bg); }
+        }
+    }
     let Some(pn) = pn else {
         return;
     };
@@ -311,7 +433,7 @@ extern "C" fn draw_page_border(_this: &AnyObject, _cmd: Sel, border_size: NSSize
         }
         let page: isize = msg_send![cur, currentPage];
         let range: PrintRange = msg_send![cur, pageRange];
-        let total = range.length as isize;
+        let total = (range.location + range.length).saturating_sub(1) as isize;
         let label = NSString::from_str(&format_page_label(&pn, page, total));
         let Some(attrs) = footer_attributes(&pn) else {
             return;
@@ -336,9 +458,17 @@ unsafe fn attach_border_footer(view: *mut AnyObject) {
         existing
     } else {
         let base: &AnyClass = (*view).class();
+        if let Some(method) = base.instance_method(sel!(beginPageInRect:atPlacement:)) {
+            let imp = method.implementation();
+            let _ = ORIG_MACOS_BEGIN_PAGE.set(std::mem::transmute::<objc2::runtime::Imp, MacosBeginPageFn>(imp));
+        }
         let Some(mut builder) = ClassBuilder::new(BORDER_SUBCLASS, base) else {
             return;
         };
+        builder.add_method(
+            sel!(beginPageInRect:atPlacement:),
+            begin_page_in_rect as extern "C" fn(_, _, _, _),
+        );
         builder.add_method(
             sel!(drawPageBorderWithSize:),
             draw_page_border as extern "C" fn(_, _, _),
@@ -352,7 +482,12 @@ unsafe fn attach_border_footer(view: *mut AnyObject) {
 /// menu is the "Save as PDF" half of what the menu item promises, so one panel
 /// covers both.
 #[cfg(target_os = "macos")]
-fn present(webview: Retained<AnyObject>, job_name: &str, page_numbers: Option<PrintPageNumbers>) {
+fn present(
+    webview: Retained<AnyObject>,
+    job_name: &str,
+    page_numbers: Option<PrintPageNumbers>,
+    page_bg: Option<(f64, f64, f64)>,
+) {
     let Some(window) = print_window(&webview) else {
         eprintln!("print: the app has no window to hang the print sheet on");
         return;
@@ -389,10 +524,9 @@ fn present(webview: Retained<AnyObject>, job_name: &str, page_numbers: Option<Pr
         let title = NSString::from_str(job_name);
         let _: () = msg_send![&*operation, setJobTitle: &*title];
 
-        ACTIVE_PAGE_NUMBERS.with(|cell| {
-            *cell.borrow_mut() = page_numbers.clone();
-        });
-        if page_numbers.is_some() {
+        set_active_page_numbers(page_numbers.clone());
+        set_active_page_bg(page_bg);
+        if page_numbers.is_some() || page_bg.is_some() {
             let print_view: *mut AnyObject = msg_send![&*operation, view];
             attach_border_footer(print_view);
         }
@@ -422,7 +556,7 @@ objc2::define_class!(
     // SAFETY: NSObject has no subclassing requirements, and PrintDone
     // implements no Drop of its own.
     #[unsafe(super(objc2_foundation::NSObject))]
-    #[ivars = RefCell<Option<Retained<AnyObject>>>]
+    #[ivars = Mutex<Option<Retained<AnyObject>>>]
     /// Unparents the throwaway webview once the print UI is finished with it.
     ///
     /// AppKit does not retain a `didRunSelector` target, so every instance is
@@ -441,12 +575,23 @@ objc2::define_class!(
             _success: Bool,
             _context: *mut std::ffi::c_void,
         ) {
-            ACTIVE_PAGE_NUMBERS.with(|cell| {
-                *cell.borrow_mut() = None;
-            });
-            if let Some(webview) = self.ivars().borrow_mut().take() {
+            set_active_page_numbers(None);
+            set_active_page_bg(None);
+            let webview = self
+                .ivars()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take();
+            if let Some(webview) = webview {
                 unsafe {
-                    let _: () = msg_send![&*webview, removeFromSuperview];
+                    // didRun may fire on AppKit's background printing thread;
+                    // detach the view on the main thread where AppKit expects it.
+                    let _: () = msg_send![
+                        &*webview,
+                        performSelectorOnMainThread: sel!(removeFromSuperview),
+                        withObject: std::ptr::null_mut::<AnyObject>(),
+                        waitUntilDone: Bool::NO,
+                    ];
                 }
             }
         }
@@ -456,13 +601,16 @@ objc2::define_class!(
 #[cfg(target_os = "macos")]
 impl PrintDone {
     fn new(webview: Retained<AnyObject>) -> Retained<Self> {
-        let this = Self::alloc().set_ivars(RefCell::new(Some(webview)));
+        let this = Self::alloc().set_ivars(Mutex::new(Some(webview)));
         unsafe { msg_send![super(this), init] }
     }
 
     /// True while this instance still owns a webview, i.e. before its callback.
     fn pending(&self) -> bool {
-        self.ivars().borrow().is_some()
+        self.ivars()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
     }
 }
 
@@ -499,9 +647,42 @@ unsafe impl Encode for IosEdgeInsets {
 const IOS_RENDERER_CLASS: &std::ffi::CStr = c"PNPageNumberRenderer";
 
 #[cfg(target_os = "ios")]
+type IosDrawPageFn = unsafe extern "C" fn(&AnyObject, Sel, isize, NSRect);
+
+#[cfg(target_os = "ios")]
+static ORIG_IOS_DRAW_PAGE: std::sync::OnceLock<IosDrawPageFn> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "ios")]
+extern "C" fn draw_ios_page(this: &AnyObject, cmd: Sel, page_index: isize, printable_rect: NSRect) {
+    // Fill the full paper rect BEFORE UIPrintPageRenderer draws WebKit content
+    // and the footer so margins and half-empty trailing pages are seamlessly tinted.
+    if let Some(rgb) = active_page_bg() {
+        unsafe {
+            if let (Some(color_class), Some(path_class)) =
+                (AnyClass::get(c"UIColor"), AnyClass::get(c"UIBezierPath"))
+            {
+                let color: Retained<AnyObject> = msg_send![
+                    color_class,
+                    colorWithRed: rgb.0,
+                    green: rgb.1,
+                    blue: rgb.2,
+                    alpha: 1.0f64
+                ];
+                let _: () = msg_send![&*color, setFill];
+                let paper: NSRect = msg_send![this, paperRect];
+                let path: Retained<AnyObject> = msg_send![path_class, bezierPathWithRect: paper];
+                let _: () = msg_send![&*path, fill];
+            }
+        }
+    }
+    if let Some(orig) = ORIG_IOS_DRAW_PAGE.get() {
+        unsafe { orig(this, cmd, page_index, printable_rect); }
+    }
+}
+
+#[cfg(target_os = "ios")]
 extern "C" fn draw_ios_footer(this: &AnyObject, _cmd: Sel, page_index: isize, footer_rect: NSRect) {
-    let pn = ACTIVE_PAGE_NUMBERS.with(|cell| cell.borrow().clone());
-    let Some(pn) = pn else {
+    let Some(pn) = active_page_numbers() else {
         return;
     };
     unsafe {
@@ -519,31 +700,41 @@ extern "C" fn draw_ios_footer(this: &AnyObject, _cmd: Sel, page_index: isize, fo
 }
 
 #[cfg(target_os = "ios")]
-unsafe fn build_ios_renderer(formatter: &AnyObject) -> Option<Retained<AnyObject>> {
+unsafe fn build_ios_renderer(formatter: &AnyObject, has_page_numbers: bool) -> Option<Retained<AnyObject>> {
     let cls = if let Some(existing) = AnyClass::get(IOS_RENDERER_CLASS) {
         existing
     } else {
         let base = AnyClass::get(c"UIPrintPageRenderer")?;
+        if let Some(method) = base.instance_method(sel!(drawPageAtIndex:inRect:)) {
+            let imp = method.implementation();
+            let _ = ORIG_IOS_DRAW_PAGE.set(std::mem::transmute::<objc2::runtime::Imp, IosDrawPageFn>(imp));
+        }
         let mut builder = ClassBuilder::new(IOS_RENDERER_CLASS, base)?;
+        builder.add_method(
+            sel!(drawPageAtIndex:inRect:),
+            draw_ios_page as extern "C" fn(_, _, _, _),
+        );
         builder.add_method(
             sel!(drawFooterForPageAtIndex:inRect:),
             draw_ios_footer as extern "C" fn(_, _, _, _),
         );
         builder.register()
     };
-    // iOS UIViewPrintFormatter ignores CSS @page margins, so when page numbers
-    // move the 20mm margin off .page onto @page we supply the matching insets
-    // natively here (18mm top, 20mm sides, plus 44pt footer band).
-    let insets = IosEdgeInsets {
-        top: 51.0,
-        left: FOOTER_INSET_X,
-        bottom: 12.0,
-        right: FOOTER_INSET_X,
-    };
-    let _: () = msg_send![formatter, setPerPageContentInsets: insets];
+    if has_page_numbers {
+        // iOS UIViewPrintFormatter ignores CSS @page margins, so when page numbers
+        // move the 20mm margin off .page onto @page we supply the matching insets
+        // natively here (18mm top, 20mm sides, plus 44pt footer band).
+        let insets = IosEdgeInsets {
+            top: 51.0,
+            left: FOOTER_INSET_X,
+            bottom: 12.0,
+            right: FOOTER_INSET_X,
+        };
+        let _: () = msg_send![formatter, setPerPageContentInsets: insets];
+    }
     let renderer: Retained<AnyObject> = msg_send![cls, new];
     let _: () = msg_send![&*renderer, setHeaderHeight: 0.0f64];
-    let _: () = msg_send![&*renderer, setFooterHeight: 44.0f64];
+    let _: () = msg_send![&*renderer, setFooterHeight: if has_page_numbers { 44.0f64 } else { 0.0f64 }];
     let _: () = msg_send![
         &*renderer,
         addPrintFormatter: formatter,
@@ -556,7 +747,12 @@ unsafe fn build_ios_renderer(formatter: &AnyObject) -> Option<Retained<AnyObject
 /// to stay alive and parented until the completion block says otherwise - it is
 /// what the print formatter renders from.
 #[cfg(target_os = "ios")]
-fn present(webview: Retained<AnyObject>, job_name: &str, page_numbers: Option<PrintPageNumbers>) {
+fn present(
+    webview: Retained<AnyObject>,
+    job_name: &str,
+    page_numbers: Option<PrintPageNumbers>,
+    page_bg: Option<(f64, f64, f64)>,
+) {
     unsafe {
         let Some(class) = AnyClass::get(c"UIPrintInteractionController") else {
             return;
@@ -577,11 +773,10 @@ fn present(webview: Retained<AnyObject>, job_name: &str, page_numbers: Option<Pr
         }
 
         let formatter: Retained<AnyObject> = msg_send![&*webview, viewPrintFormatter];
-        ACTIVE_PAGE_NUMBERS.with(|cell| {
-            *cell.borrow_mut() = page_numbers.clone();
-        });
-        if page_numbers.is_some() {
-            if let Some(renderer) = build_ios_renderer(&formatter) {
+        set_active_page_numbers(page_numbers.clone());
+        set_active_page_bg(page_bg);
+        if page_numbers.is_some() || page_bg.is_some() {
+            if let Some(renderer) = build_ios_renderer(&formatter, page_numbers.is_some()) {
                 let _: () = msg_send![&*controller, setPrintPageRenderer: &*renderer];
             } else {
                 let _: () = msg_send![&*controller, setPrintFormatter: &*formatter];
@@ -598,9 +793,8 @@ fn present(webview: Retained<AnyObject>, job_name: &str, page_numbers: Option<Pr
         // the block drops the last reference and deallocates it.
         let done = RcBlock::new(
             move |_controller: *mut AnyObject, _completed: Bool, _error: *mut AnyObject| {
-                ACTIVE_PAGE_NUMBERS.with(|cell| {
-                    *cell.borrow_mut() = None;
-                });
+                set_active_page_numbers(None);
+                set_active_page_bg(None);
                 let _: () = msg_send![&*webview, removeFromSuperview];
             },
         );
@@ -643,5 +837,57 @@ fn is_pad() -> bool {
         let device: Retained<AnyObject> = msg_send![class, currentDevice];
         let idiom: isize = msg_send![&*device, userInterfaceIdiom];
         idiom == 1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn active_page_numbers_visible_from_background_print_thread() {
+        let setting = PrintPageNumbers {
+            placement: "right".to_owned(),
+            format: "of".to_owned(),
+        };
+        set_active_page_numbers(Some(setting));
+        let seen = std::thread::spawn(active_page_numbers)
+            .join()
+            .expect("worker thread panicked");
+        set_active_page_numbers(None);
+
+        let seen = seen.expect("secondary print thread must read active page numbers");
+        assert_eq!(seen.placement, "right");
+        assert_eq!(seen.format, "of");
+        assert!(active_page_numbers().is_none());
+    }
+
+    #[test]
+    fn formats_labels_and_alignments() {
+        let of = PrintPageNumbers {
+            placement: "left".to_owned(),
+            format: "of".to_owned(),
+        };
+        let num = PrintPageNumbers {
+            placement: "right".to_owned(),
+            format: "number".to_owned(),
+        };
+        assert_eq!(format_page_label(&of, 2, 5), "2 / 5");
+        assert_eq!(format_page_label(&of, 2, 0), "2");
+        assert_eq!(format_page_label(&num, 2, 5), "2");
+        assert_eq!(alignment_for(&of), 0);
+        assert_eq!(alignment_for(&num), 2);
+    }
+
+    #[test]
+    fn parses_hex_rgb_strictly() {
+        let (r, g, b) = parse_hex_rgb("#ece6fe").expect("valid hex");
+        assert!((r - 236.0 / 255.0).abs() < 1e-6);
+        assert!((g - 230.0 / 255.0).abs() < 1e-6);
+        assert!((b - 254.0 / 255.0).abs() < 1e-6);
+        assert!(parse_hex_rgb("ece6fe").is_none());
+        assert!(parse_hex_rgb("#fff").is_none());
+        assert!(parse_hex_rgb("#zzzzzz").is_none());
+        assert!(parse_hex_rgb("").is_none());
     }
 }

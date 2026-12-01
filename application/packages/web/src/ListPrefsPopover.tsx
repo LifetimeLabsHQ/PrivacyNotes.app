@@ -8,7 +8,7 @@ import { Switch } from './Switch';
 import { ViewModeContext, setDeviceCompactRows, useCompactRows } from './viewMode';
 import { ViewModeToggle } from './ViewModeToggle';
 import { setJournalCalendarMood, setJournalCalendarShown, useJournalCalendarMood, useJournalCalendarShown } from './JournalCalendar';
-import { ArrowsInLineVertical, Folder, Pulse, Pill, Article, Calendar, Rows, Clock, Smiley, HardDrive, PencilSimpleSlash, Shield, SortAscending, SortDescending, Tag, TextAlignJustify } from './icons';
+import { ArrowsInLineVertical, CheckSquare, Folder, LinkSimple, Paperclip, Pulse, Pill, Article, Calendar, Rows, Clock, Smiley, HardDrive, PencilSimpleSlash, Shield, SortAscending, SortDescending, Tag, TextAlignJustify } from './icons';
 import { CloseButton, Select } from './ui';
 import {
   scopedPrefs,
@@ -37,10 +37,10 @@ import {
  *   - OTHER: Show read-only / Show protected
  * Every switch carries an accent icon, as the menus across the app do.
  *
- * Two pillar-specific switches deliberately do NOT live here: Files' "Show
- * notes with attachments" and Bookmarks' "Show links from notes". Each pillar
- * already draws its own inline row for it under the search bar, and one switch
- * in two places is one place too many (2026-08-25).
+ * The switch for what a pillar also finds inside other items (Files, Tasks,
+ * Bookmarks) is the first row of OTHER, and this menu is its one place: the
+ * row each of those panes drew under its search is gone, so the list starts
+ * sooner (ui-patterns.md section 220).
  *
  * Edits the copy the pane in front of you READS - `pillar`, defaulting to the
  * shared Global copy. This used to write Global unconditionally while every
@@ -115,6 +115,17 @@ type Props = {
   /** Label for the created sort option, which Journals reads as the day each
    *  entry is for. Defaults to "Date created". */
   createdLabel?: string;
+};
+
+/** What a pillar also finds inside other items, and the switch that shows it. */
+const IN_OTHER_ITEMS: Partial<Record<Pillar, {
+  key: 'showAttachedNotes' | 'showNoteTasks' | 'showNoteLinks';
+  label: 'filesList.showNotesWithAttachments' | 'listPrefs.showNoteTasks' | 'listPrefs.showNoteLinks';
+  icon: React.ReactNode;
+}>> = {
+  files: { key: 'showAttachedNotes', label: 'filesList.showNotesWithAttachments', icon: <Paperclip aria-hidden="true" className="shrink-0" /> },
+  tasks: { key: 'showNoteTasks', label: 'listPrefs.showNoteTasks', icon: <CheckSquare aria-hidden="true" className="shrink-0" /> },
+  bookmarks: { key: 'showNoteLinks', label: 'listPrefs.showNoteLinks', icon: <LinkSimple aria-hidden="true" className="shrink-0" /> },
 };
 
 /** The menu's width (w-72) and its gap to the list pane. */
@@ -245,6 +256,7 @@ export function ListPrefsPopover({
     writePrefs({ ...prefs, groupBy: next, showGroups: next !== 'none' });
   }
 
+  const inOtherItems = IN_OTHER_ITEMS[pillar];
   const groupSelectId = useId();
   const groupBy = resolveGroupBy(prefs);
   const activeGroupChoice: GroupBy =
@@ -481,6 +493,14 @@ export function ListPrefsPopover({
           {t('listPrefs.other')}
         </div>
         <div className="space-y-0.5">
+          {inOtherItems && (
+            <ToggleRow
+              label={t(inOtherItems.label)}
+              icon={inOtherItems.icon}
+              checked={prefs[inOtherItems.key]}
+              onChange={(v) => update(inOtherItems.key, v)}
+            />
+          )}
           <ToggleRow
             label={t('listPrefs.showReadOnly')}
             icon={<IconPencilSlash />}

@@ -318,7 +318,7 @@ function hashDomain(domain: string): number {
 // the hash across redirects.
 // Slug list mirrors LOCALE_TO_SLUG in src/localeRoutes.ts by hand: the Worker
 // is a separate bundle and does not import app code. Add new slugs here too.
-const FAQ_TO_HELP = /^\/((?:de|fr|it|es|nl|pl|pt|br|ja|ko|tw|ca|cs|tr|sv|ar|en)\/)?faq(\/.*)?$/;
+const FAQ_TO_HELP = /^\/((?:de|fr|it|es|nl|pl|pt|br|ja|ko|cn|tw|ca|cs|sk|tr|sv|ar|uk|ru|th|en)\/)?faq(\/.*)?$/;
 
 // Every path the client-side app answers for. main.tsx branches on exactly
 // /burn, /checkout and /crypto-checkout, and reads /note as a shortcut to one item before it
@@ -352,6 +352,7 @@ const LOCALE_SLUGS = new Set([
   '/br',
   '/ja',
   '/ko',
+  '/cn',
   '/tw',
   '/ca',
   '/cs',
@@ -936,7 +937,9 @@ interface SourceRow {
 }
 
 let sourcesCache: { at: number; rows: SourceRow[] } | null = null;
-const SOURCES_TTL_MS = 5 * 60 * 1000;
+let sourcesFailedAt = 0;
+const SOURCES_TTL_MS = 60 * 60 * 1000;
+const SOURCES_FAIL_TTL_MS = 60 * 1000;
 /**
  * How long a page waits for the list. The function answered in under 2 s in
  * a normal quarter hour but once took 24 s (logs, 2026-11-17), and a page
@@ -948,9 +951,10 @@ const SOURCES_TIMEOUT_MS = 3000;
 async function loadSources(): Promise<SourceRow[]> {
   const now = Date.now();
   if (sourcesCache && now - sourcesCache.at < SOURCES_TTL_MS) return sourcesCache.rows;
+  if (sourcesFailedAt > 0 && now - sourcesFailedAt < SOURCES_FAIL_TTL_MS) return sourcesCache?.rows ?? [];
   try {
     const res = await fetch(SOURCES_URL, {
-      cf: { cacheTtl: 300, cacheEverything: true },
+      cf: { cacheTtl: 3600, cacheEverything: true },
       signal: AbortSignal.timeout(SOURCES_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(String(res.status));
@@ -961,8 +965,10 @@ async function loadSources(): Promise<SourceRow[]> {
       (r) => typeof r?.slug === 'string' && /^[a-z0-9-]{1,32}$/.test(r.slug) && Array.isArray(r.hosts),
     );
     sourcesCache = { at: now, rows };
+    sourcesFailedAt = 0;
     return rows;
   } catch (err) {
+    sourcesFailedAt = now;
     console.error(`campaign-sources: ${err instanceof Error ? err.message : 'error'}`);
     // Serve a stale list rather than nothing: a placement that worked a
     // minute ago should keep working through a blip.
@@ -1056,6 +1062,10 @@ function localeSlugFor(request: Request): string {
   const header = request.headers.get('Accept-Language') ?? '';
   const first = header.split(',')[0]?.trim().toLowerCase() ?? '';
   if (!first) return '/en';
+  if (first === 'pt-br') return '/br';
+  if (first === 'pt' || first.startsWith('pt-')) return '/pt';
+  if (first.startsWith('zh-hant') || first === 'zh-tw' || first === 'zh-hk' || first === 'zh-mo') return '/tw';
+  if (first === 'zh' || first.startsWith('zh-')) return '/cn';
   if (LOCALE_SLUGS.has(`/${first}`)) return `/${first}`;
   const two = first.split('-')[0] ?? '';
   return LOCALE_SLUGS.has(`/${two}`) ? `/${two}` : '/en';

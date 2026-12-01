@@ -46,6 +46,12 @@ android {
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        // Own storage's native side, as the Cargo feature `own-storage` (Gradle starts before
+        // Cargo, so the build passes it twice: ORG_GRADLE_PROJECT_ownStorage=true). The patched
+        // notification plugin reads it (no reply box) and the biometric-key plugin's secret sheet
+        // refuses to open without it, so a build with only the Cargo feature fails closed.
+        // Spec: docs/contrib/own-storage.md (PR 4, decision 8)
+        resValue("bool", "privacynotes_own_storage", (project.findProperty("ownStorage") != "false").toString())
     }
     signingConfigs {
         create("release") {
@@ -84,6 +90,8 @@ android {
     }
     buildFeatures {
         buildConfig = true
+        // The resValue above (own storage's flag); AGP 9 leaves custom resource values off by default.
+        resValues = true
     }
 }
 

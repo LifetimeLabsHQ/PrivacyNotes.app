@@ -29,7 +29,7 @@ export interface NoteLocation {
 }
 
 /** Five decimals is about a metre: finer than a phone fix, short enough to read. */
-function round5(n: number): number {
+export function round5(n: number): number {
   const r = Math.round(n * 1e5) / 1e5;
   return r === 0 ? 0 : r;
 }

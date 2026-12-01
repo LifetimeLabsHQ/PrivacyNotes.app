@@ -134,7 +134,8 @@
     "superFailed_other": "Super 노트 {{count}}개를 읽을 수 없었어요. 아무것도 잃지 않도록 일반 텍스트로 가져왔어요.",
     "sheetFailed_other": "스프레드시트 {{count}}개를 읽을 수 없었어요. 아무것도 잃지 않도록 일반 텍스트로 가져왔어요.",
     "authFailed_other": "인증 노트 {{count}}개를 읽을 수 없었어요. 아무것도 잃지 않도록 일반 텍스트로 가져왔어요.",
-    "missingFiles_other": "업로드된 파일 {{count}}개가 백업에 없어요. Standard Notes 백업에는 파일 내용이 절대 들어가지 않기 때문이에요. 각 노트에 파일이 있던 자리가 표시돼 있어요. Standard Notes에서 파일을 다운로드해 다시 추가하세요."
+    "missingFiles_other": "업로드된 파일 {{count}}개가 백업에 없어요. Standard Notes 백업에는 파일 내용이 절대 들어가지 않기 때문이에요. 각 노트에 파일이 있던 자리가 표시돼 있어요. Standard Notes에서 파일을 다운로드해 다시 추가하세요.",
+    "emptyTags_other": "노트가 없는 태그 {{count}}개를 건너뛰었어요. PrivacyNotes에서는 노트에 붙은 태그만 표시돼요."
   },
   "anytype": {
     "notAnytype": "Anytype 내보내기 파일이 아니에요. Anytype에서 공간 설정을 열고 Export를 선택한 다음, JSON 형식의 Any-Block을 골라 zip을 여기에 놓으세요.",
@@ -584,5 +585,58 @@
     "missingAttachments_other": "항목이 가리키는 사진 또는 첨부 파일 {{count}}개가 백업에 없어서 건너뛰었어요. 함께 가져오려면 \"Do not backup attachments\" 체크를 해제하고 백업을 다시 만드세요.",
     "noAttachmentsInXml_other": "사진 또는 첨부 파일 {{count}}개는 가져오지 않았어요. DiaroBackup.xml 파일만으로는 미디어가 담기지 않아요. 함께 가져오려면 전체 .zip 백업을 놓으세요.",
     "skipped_other": "날짜를 읽을 수 없는 항목 {{count}}개를 건너뛰었어요."
+  },
+  "places": {
+    "readingGeo": "지도 파일을 읽는 중...",
+    "doctypeRefused": "이 XML 파일에는 DOCTYPE 선언이 포함되어 있어 안전을 위해 거부했어요.",
+    "notGpx": "올바른 GPX 파일이 아니에요. .gpx 파일이나 .gpx 파일이 들어 있는 .zip을 선택하세요.",
+    "noGpxInZip": "그 .zip 압축 파일 안에서 .gpx 파일을 찾지 못했어요.",
+    "notStrava": "Strava 활동이나 GPX 트랙을 찾지 못했어요. Strava 아카이브 .zip(activities.csv 또는 .gpx 포함)이나 단일 .gpx 파일을 선택하세요.",
+    "notGoogleMaps": "Google 지도 장소를 찾지 못했어요. Google Takeout의 Saved Places.json이나 Saved 목록 .csv, Google 내 지도 .kml/.kmz 또는 Takeout .zip을 선택하세요.",
+    "notOrganicMaps": "Organic Maps 북마크나 트랙을 찾지 못했어요. 북마크 목록을 .kmz, .kml 또는 .gpx로 내보내 여기에 놓으세요.",
+    "notKmlGeoJson": "올바른 KML, KMZ 또는 GeoJSON 지도 파일이 아니에요.",
+    "noGeoItems": "이 파일에서 좌표가 있는 트랙이나 장소를 찾지 못했어요.",
+    "importedTracks_other": "경로 지도와 위치 핀을 포함해 GPS 트랙 {{count}}개를 가져왔어요.",
+    "importedPlaces_other": "장소 지도에 핀으로 표시된 장소 {{count}}개를 가져왔어요.",
+    "rebuiltFolders_other": "목록 {{count}}개를 폴더로 다시 구성했어요 ({{filed}}).",
+    "skippedNoCoords_other": "좌표가 없는 항목 {{count}}개를 건너뛰었어요.",
+    "skippedInvalid_other": "읽을 수 없는 트랙이나 지점 {{count}}개를 건너뛰었어요.",
+    "stravaUnsupportedTracks_other": "활동 {{count}}개가 바이너리 .fit 또는 .tcx 트랙 파일을 사용해서 경로 지도 없이 제목, 날짜, 통계, 설명만 가져왔어요.",
+    "googleCsvNoCoords_other": "Google 지도 CSV 행 {{count}}개의 링크에 좌표가 없어서 Google 지도 링크가 담긴 노트로 가져왔어요."
+  },
+  "spreadsheets": {
+    "legacyXls": "구형 .xls 파일은 지원하지 않아요. Excel, Google Sheets 또는 LibreOffice에서 파일을 열어 .xlsx나 .csv로 저장하세요.",
+    "encrypted": "이 스프레드시트는 비밀번호로 보호되어 있어 읽을 수 없어요. 비밀번호를 해제하거나 암호화되지 않은 .xlsx, .ods, .csv로 내보내세요.",
+    "unsupportedFile": "이 파일을 스프레드시트로 읽을 수 없어요. .xlsx, .ods, .csv, .tsv 또는 스프레드시트가 담긴 .zip을 놓으세요.",
+    "invalidXml": "이 스프레드시트 파일이 손상되었거나 읽을 수 없는 것 같아요.",
+    "emptyFile": "이 파일에서 스프레드시트 데이터를 찾지 못했어요.",
+    "importedSheets_other": "시트 {{count}}개를 표로 가져왔어요.",
+    "keptFormulas_other": "살아 있는 표 수식 {{count}}개를 유지했어요.",
+    "keptCellColors_other": "시트 {{count}}개에서 셀 배경색을 편집기 팔레트에 맞췄어요.",
+    "rebuiltFolders_other": "스프레드시트에서 폴더 {{count}}개를 다시 구성했어요 ({{filed}}).",
+    "formulaFallback_other": "편집기가 계산하지 않는 스프레드시트 함수를 쓰는 수식 {{count}}개는 저장된 결과값을 유지했어요.",
+    "largeSheet_other": "시트 {{count}}개에 행이 {{rows}}개를 넘어요. 아주 큰 표는 편집기에서 다소 느리게 느껴질 수 있어요.",
+    "skippedEmptySheets_other": "빈 시트 {{count}}개를 건너뛰었어요.",
+    "skippedLegacyXls_other": "구형 .xls 파일 {{count}}개를 건너뛰었어요. 가져오려면 .xlsx나 .csv로 저장하세요.",
+    "skippedEncrypted_other": "비밀번호로 보호된 스프레드시트 {{count}}개를 건너뛰었어요.",
+    "sparseGapCollapsed_other": "시트 {{count}}개의 큰 빈 여백을 줄여서 표로 깔끔하게 맞추었어요."
+  },
+  "documents": {
+    "legacyDoc": "구형 .doc 파일은 지원하지 않아요. Word, Google Docs 또는 LibreOffice에서 파일을 열어 .docx나 .odt로 저장하세요.",
+    "encrypted": "이 문서는 비밀번호로 보호되어 있어 읽을 수 없어요. 비밀번호를 해제하거나 암호화되지 않은 .docx나 .odt로 내보내세요.",
+    "unsupportedFile": "이 파일을 문서로 읽을 수 없어요. .docx, .odt 또는 문서가 담긴 .zip을 놓으세요.",
+    "invalidXml": "이 문서 파일이 손상되었거나 읽을 수 없는 것 같아요.",
+    "emptyFile": "이 파일에서 문서 내용을 찾지 못했어요.",
+    "rebuiltFolders_other": "문서에서 폴더 {{count}}개를 다시 구성했어요 ({{filed}}).",
+    "skippedLegacyDoc_other": "구형 .doc 파일 {{count}}개를 건너뛰었어요. 가져오려면 .docx나 .odt로 저장하세요.",
+    "skippedEncrypted_other": "비밀번호로 보호된 문서 {{count}}개를 건너뛰었어요."
+  },
+  "craft": {
+    "notCraft": "이 파일에서 Craft 문서를 찾지 못했어요. Craft에서 All Docs를 열고 ... 메뉴를 클릭한 다음 Export as Markdown(또는 Export as TextBundle)을 선택하고 .zip을 여기에 놓으세요.",
+    "folders_other": "Craft 공간에서 폴더 {{count}}개를 다시 만들었어요.",
+    "callouts_other": "Craft 블록 장식 {{count}}개를 콜아웃으로 변환했어요.",
+    "toggles_other": "Craft 토글 {{count}}개를 접기 블록으로 변환했어요.",
+    "taskLists_other": "Craft 할 일 목록 {{count}}개를 가져왔어요.",
+    "deadLinks_other": "내부 링크 {{count}}개가 이 내보내기 밖의 Craft 문서를 가리켜서 제목을 그대로 노트 링크로 남겼어요."
   }
 }

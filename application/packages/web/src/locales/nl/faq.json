@@ -17,7 +17,7 @@
     "copyLink": "Link naar dit antwoord kopiëren",
     "openAnswer": "Open dit antwoord",
     "copied": "Link gekopieerd",
-    "feedbackPrompt": "Staat je vraag hier niet bij? Neem contact op:",
+    "feedbackPrompt": "Nog een vraag? Stel hem op Reddit. Een bug gevonden of mis je een functie? Open een issue op GitHub.",
     "sourcesTitle": "Lees de broncode",
     "sourcesNote": "Onze broncode en documentatie staan op GitHub, in het Engels.",
     "docsRail": "Documentatie",
@@ -25,9 +25,12 @@
     "askMini": "Vraag het liever je AI-agent",
     "askBody": "Je krijgt binnen enkele seconden antwoord in plaats van op ons te wachten. Je assistent leest alle {{total}} antwoorden en elke importgids in één keer, en kan ze dus combineren, doorvragen op jouw vraag en het in jouw woorden uitleggen. Wij zien er niets van, want wij hebben geen chatbot.",
     "askStep1": "Kopieer de prompt.",
-    "askStep2": "Plak hem in ChatGPT, Claude, Gemini of een andere AI-assistent.",
+    "askStep2": "Plak hem in Lumo, Mistral Vibe, Duck.ai, ChatGPT, Claude, Gemini of een andere AI-assistent.",
     "askStep3": "Stel je vraag, in je eigen taal.",
     "askStep4": "Houd die chat open. De volgende keer vraag je meteen.",
+    "askOpenIn": "Meteen openen in:",
+    "askCopyOpenTitle": "Kopieert de prompt en opent {{app}} - plak hem daar",
+    "askCopyOpenCopied": "Gekopieerd, plak in {{app}}",
     "askCopy": "AI-prompt kopiëren",
     "askCopyShort": "Kopiëren",
     "askCopied": "Gekopieerd",
@@ -62,6 +65,7 @@
     "accountRecovery": "Account & herstel",
     "syncDevices": "Synchronisatie & apparaten",
     "storageFiles": "Opslag & bestanden",
+    "selfHosting": "Zelf hosten",
     "yourData": "Je gegevens",
     "backupRestore": "Back-up & herstellen",
     "pricingPro": "Prijzen & Pro",
@@ -139,9 +143,9 @@
     "phrase-vs-password": {
       "q": "Waarom een herstelzin in plaats van een gebruikersnaam en wachtwoord?",
       "a": [
-        "Het voelt in het begin misschien achterstevoren, maar één herstelzin is de sterkere constructie. Bij een gebruikersnaam en wachtwoord is de gebruikersnaam geen geheim (die duikt op in elk datalek), dus rust alle veiligheid op het wachtwoord, en door mensen gekozen wachtwoorden halen gemiddeld zo'n 30 tot 40 bits entropie. [Jouw herstelzin is gegarandeerd 128 bits of meer](/nl/help/twelve-word-phrase), gegenereerd door je apparaat, nooit door een mens gekozen, en nooit hergebruikt van een andere site.",
+        "Het voelt in het begin misschien achterstevoren, maar één herstelzin is de sterkere constructie. Bij een gebruikersnaam en wachtwoord is de gebruikersnaam geen geheim (die duikt op in elk datalek), dus rust alle veiligheid op het wachtwoord, en door mensen gekozen wachtwoorden halen gemiddeld zo'n 30 tot 40 bits entropie. [Jouw herstelzin is gegarandeerd 128 bits, of 256 met 24 woorden](/nl/help/twelve-word-phrase), gegenereerd door je apparaat, nooit door een mens gekozen, en nooit hergebruikt van een andere site.",
         "Bovendien is er bij ons geen wachtwoord dat we kunnen verliezen. Een wachtwoordlogin betekent dat de server minstens een wachtwoordhash bewaart, en die kan lekken, gekraakt of gephisht worden. [Bij eigen beheer](/nl/help/threat-model-levels) verlaat jouw herstelzin je apparaat nooit, tenzij je [een passkey om mee aan te melden](/nl/help/passkey-sign-in) toevoegt: dan bewaart de server een kopie die alleen die passkey opent (met een passkey-wachtwoord dat je op je apparaat instelt als je passkey-app er een nodig heeft - noch het passkey-geheim noch dat wachtwoord bereikt onze server). De herstelzin leidt je versleutelingssleutels lokaal af, en de server ziet uitsluitend versleutelde gegevens. Hij bewaart alleen een hash van een aanmeldgegeven dat je apparaat uit de herstelzin afleidt; die hash kan niet worden teruggerekend naar de herstelzin en opent geen enkele notitie, en er is geen wachtwoordherstel dat een aanvaller kan misbruiken.",
-        "Als het typen van je herstelzin onhandig voelt, kun je de herstelzin met één tik in je wachtwoordmanager opslaan (Instellingen > Beveiliging > Herstelzin), en dan voelt aanmelden als elke andere login. Heb je liever een vertrouwde manier? [Aanmelden met Google, Apple of GitHub kan ook](/nl/help/signup-options): onder de motorkap krijg je nog steeds een herstelzin, en jij kiest of die op je apparaat blijft of dat wij hem voor je bewaren."
+        "Als het typen van je herstelzin onhandig voelt, kun je de herstelzin met één tik in een aparte wachtwoordmanager opslaan (Instellingen > Beveiliging > Herstelzin), en dan voelt aanmelden als elke andere login. Heb je liever een vertrouwde manier? [Aanmelden met Google, Apple of GitHub kan ook](/nl/help/signup-options): onder de motorkap krijg je nog steeds een herstelzin, en jij kiest of die op je apparaat blijft of dat wij hem voor je bewaren."
       ]
     },
     "threat-model-levels": {
@@ -165,10 +169,9 @@
     "twelve-word-phrase": {
       "q": "Is een herstelzin van 12 woorden veilig genoeg? Waarom geen 24 woorden zoals bij Bitcoin-wallets?",
       "a": [
-        "Ja, 12 woorden is genoeg. [Een BIP-39-herstelzin van 12 woorden](/nl/help/bip39-wordlist) bevat 128 bits entropie. 128 bits kraken met brute kracht is geen \"we hebben een grotere computer nodig\"-probleem, het is een \"meer energie dan de mensheid produceert\"-probleem. Er bestaat geen realistische aanval die 128 bits breekt maar strandt op 256.",
-        "De vergelijking met Bitcoin laat juist zien waarom 24 woorden vooral marketing is: Bitcoin-sleutels leven op de secp256k1-curve, die zelf maar zo'n 128 bits veiligheid biedt. Een zin van 24 woorden stopt 256 bits entropie in een slot dat nog steeds maar zo'n 128 bits werk kost om te breken. Daarom staan veel grote wallets standaard nog altijd op 12 woorden.",
-        "PrivacyNotes mikt van begin tot eind op datzelfde niveau van 128 bits: je herstelzin gaat door een sleutelafleidingsfunctie, en de versleuteling die hij beschermt (XChaCha20-Poly1305) is daarop afgestemd. Een herstelzin van 24 woorden zou twee keer zoveel schrijf- en typwerk betekenen zonder enige praktische veiligheid toe te voegen, dus blijven we bij 12.",
-        "Wat telt is waar je de herstelzin bewaart, niet uit hoeveel woorden hij bestaat. Zet hem in een wachtwoordmanager, typ hem nergens anders, en 12 woorden overleven ons allemaal."
+        "Ja, 12 woorden is genoeg, en 24 woorden is beschikbaar als je extra marge wilt. [Een BIP-39-herstelzin van 12 woorden](/nl/help/bip39-wordlist) bevat 128 bits entropie. 128 bits kraken met brute kracht is geen \"we hebben een grotere computer nodig\"-probleem, het is een \"meer energie dan de mensheid produceert\"-probleem. Er bestaat geen realistische aanval die 128 bits breekt maar strandt op 256.",
+        "Een herstelzin van 24 woorden bevat 256 bits. Dat verdubbelt wat je opschrijft en typt, en past dus beter bij een herstelzin die je in een aparte wachtwoordmanager bewaart in plaats van op papier. Kies deze lengte bij het aanmaken van je account met \"Gebruik in plaats daarvan 24 woorden\", of stap later over in Instellingen > Beveiliging > Herstelzin: elk ander apparaat vraagt daarna één keer om de nieuwe herstelzin.",
+        "Wat het meest telt is waar je de herstelzin bewaart, niet uit hoeveel woorden hij bestaat. Bewaar hem op papier of in een aparte wachtwoordmanager (niet in de Kluis van PrivacyNotes), typ hem nergens anders in, en beide lengtes overleven ons allemaal."
       ]
     },
     "guess-phrase": {
@@ -183,14 +186,14 @@
       "q": "Kan iemand anders dezelfde herstelzin krijgen als ik?",
       "a": [
         "Nee, in de praktijk niet. Je apparaat kiest je herstelzin willekeurig uit een enorm aantal mogelijke herstelzinnen. Zelfs als iedereen op aarde een account zou maken, zijn twee gelijke herstelzinnen minder waarschijnlijk dan twee keer op rij een jackpot van 1 op 300 miljoen winnen. Door diezelfde getallen [kan niemand je herstelzin raden](/nl/help/guess-phrase).",
-        "Je Account-ID komt voort uit de herstelzin. [Verwijder je dus een account](/nl/help/delete-account) en meld je je opnieuw aan met dezelfde herstelzin, dan krijg je een nieuwe, lege kluis met dezelfde Account-ID. Niets uit de verwijderde kluis komt terug. [Ben je overgestapt naar een nieuwe herstelzin](/nl/help/phrase-compromised), haal de oude dan uit je wachtwoordmanager, zodat je je nooit per ongeluk bij het oude account aanmeldt."
+        "Je Account-ID komt voort uit de herstelzin. [Verwijder je dus een account](/nl/help/delete-account) en meld je je opnieuw aan met dezelfde herstelzin, dan krijg je een nieuwe, lege kluis met dezelfde Account-ID. Niets uit de verwijderde kluis komt terug. [Ben je overgestapt naar een nieuwe herstelzin](/nl/help/phrase-compromised), haal de oude dan uit je aparte wachtwoordmanager, zodat je je nooit per ongeluk bij het oude account aanmeldt."
       ]
     },
     "enable-2fa": {
       "q": "Hoe zet ik tweefactorauthenticatie (2FA) aan?",
       "a": [
         "Zet de optionele aanmelding in twee stappen aan via Instellingen > Beveiliging > 2FA. Scan de QR-code met een authenticator-app of voer de instelsleutel handmatig in. Bewaar de 2FA-reservesleutel buiten PrivacyNotes, bevestig de opgeslagen kopie en voer een actuele code in om af te ronden.",
-        "Na het instellen heb je voor een nieuwe serversessie je herstelzin of [een gekoppelde provider](/nl/help/connected-logins) nodig, gevolgd door een authenticatorcode. Als je 2FA aanzet, worden de browserextensie en de opdrachtregel losgekoppeld: koppel de extensie opnieuw via Instellingen > Extensie, en de opdrachtregel via Instellingen > CLI. Bij eigen beheer heb je nog steeds je herstelzin nodig om notities te ontsleutelen. Beheer providers via Instellingen > Account > Accounts; koppelen [verandert het sleutelbeheer niet](/nl/help/threat-model-levels).",
+        "Na het instellen heb je voor een nieuwe serversessie je herstelzin of [een gekoppelde provider](/nl/help/connected-logins) nodig, gevolgd door een authenticatorcode. Als je 2FA aanzet, worden de browserextensie en de opdrachtregel losgekoppeld: koppel de extensie opnieuw via Instellingen > Downloads > Browserextensie, en de opdrachtregel via Instellingen > CLI. Bij eigen beheer heb je nog steeds je herstelzin nodig om notities te ontsleutelen. Beheer providers via Instellingen > Account > Accounts; koppelen [verandert het sleutelbeheer niet](/nl/help/threat-model-levels).",
         "[Ben je je authenticator kwijt](/nl/help/lost-2fa), voeg dan de opgeslagen 2FA-reservesleutel toe aan een andere authenticator-app. Als je beide kwijtraakt, kunnen we de toegang tot de server niet herstellen. Notities die al ontgrendeld zijn op een apparaat blijven leesbaar en exporteerbaar. Aanmelden in twee stappen voegt geen versleuteling toe en beschermt geen apparaat dat al ontgrendeld is."
       ]
     },
@@ -220,7 +223,7 @@
       "q": "Gebruikt PrivacyNotes AI op mijn notities?",
       "a": [
         "Geen enkele AI leest je notities tenzij je dat aanzet, en wat je schrijft gaat nooit naar een AI-dienst. Er is geen chatbot, geen AI op onze servers en geen training op je inhoud. Ninja en zoeken zijn gewone code op je apparaat. [Je notities zijn altijd versleuteld, op je apparaat en onderweg naar de server](/nl/help/what-can-you-see), en een AI in de cloud zou ze uit die versleuteling halen, dus er gaat nooit een notitie naartoe.",
-        "De uitzonderingen zijn optionele plug-ins in Instellingen > Plug-ins, en die draaien alleen op je apparaat. Slimme verbanden vindt notities met dezelfde betekenis. Tekst in afbeeldingen leest de tekst in een afbeelding, scan of pdf. Notities vertalen vertaalt een notitie. Spraak naar tekst zet een opname om in tekst. Je zet elke plug-in zelf aan. Hij wordt één keer gedownload, of gebruikt de engine die in je apparaat zit, en werkt daarna zonder verbinding; Verwijderen haalt hem van het apparaat. Een plug-in verandert nooit uit zichzelf een notitie: je ziet eerst het resultaat en kiest zelf of je het toevoegt. Niets wat hij over een notitie uitrekent wordt opgeslagen of verstuurd."
+        "De uitzonderingen zijn optionele plug-ins in Instellingen > Downloads > Plug-ins, en die draaien alleen op je apparaat. Slimme verbanden vindt notities met dezelfde betekenis. Tekst in afbeeldingen leest de tekst in een afbeelding, scan of pdf. Notities vertalen vertaalt een notitie. Spraak naar tekst zet een opname om in tekst. Je zet elke plug-in zelf aan. Hij wordt één keer gedownload, of gebruikt de engine die in je apparaat zit, en werkt daarna zonder verbinding; Verwijderen haalt hem van het apparaat. Een plug-in verandert nooit uit zichzelf een notitie: je ziet eerst het resultaat en kiest zelf of je het toevoegt. Niets wat hij over een notitie uitrekent wordt opgeslagen of verstuurd."
       ]
     },
     "vibe-coded": {
@@ -259,9 +262,9 @@
     "lost-phrase": {
       "q": "Ik ben mijn herstelzin kwijt. Kunnen jullie mijn account herstellen?",
       "a": [
-        "Ben je nog op een apparaat aangemeld: ja, dan kun je hem zelf terughalen. Open Instellingen > Beveiliging > Herstelzin en sla hem nu meteen op in je wachtwoordmanager.",
+        "Ben je nog op een apparaat aangemeld: ja, dan kun je hem zelf terughalen. Open Instellingen > Beveiliging > Herstelzin en bewaar hem nu meteen op papier of in een aparte wachtwoordmanager.",
         "Heb je geen aangemeld apparaat en geen herstelzin, dan [hangt het ervan af wie de sleutel heeft](/nl/help/threat-model-levels). Liet je ons hem bewaren toen je je registreerde met Google, Apple of GitHub, meld je dan aan met die login en je bent weer binnen. Bij eigen beheer kan alleen [een passkey om mee aan te melden](/nl/help/passkey-sign-in) die je hebt toegevoegd (plus het bijbehorende passkey-wachtwoord, als je er een hebt ingesteld) dat: anders bereikt je herstelzin onze servers nooit, dus er valt niets te resetten en geen supportticket kan helpen. Elke dienst die je versleutelde gegevens na een totaal verlies wél kan herstellen, heeft je sleutels in handen.",
-        "De oplossing kost tien seconden: bewaar de herstelzin in een wachtwoordmanager op de dag dat je je account aanmaakt. Is hij al weg en betaal je voor een opslaguitbreiding, dan factureert Paddle je rechtstreeks en kan Paddle die stopzetten zonder je herstelzin: zie [een uitbreiding wijzigen of stopzetten](/nl/help/manage-storage-addon)."
+        "De oplossing kost tien seconden: bewaar de herstelzin op papier of in een aparte wachtwoordmanager (buiten de Kluis van PrivacyNotes) op de dag dat je je account aanmaakt. Is hij al weg en betaal je voor een opslaguitbreiding, dan factureert Paddle je rechtstreeks en kan Paddle die stopzetten zonder je herstelzin: zie [een uitbreiding wijzigen of stopzetten](/nl/help/manage-storage-addon)."
       ]
     },
     "lost-2fa": {
@@ -275,7 +278,7 @@
     "oauth-recovery": {
       "q": "Ik meld me aan met Google, Apple of GitHub. Wat als ik de toegang tot dat account verlies?",
       "a": [
-        "Je hebt onder de motorkap nog steeds een herstelzin, en [die herstelzin alleen meldt je op elk apparaat aan](/nl/help/add-second-device) - Google, Apple of GitHub is niet nodig. Open Instellingen > Beveiliging > Herstelzin en sla hem op in je wachtwoordmanager.",
+        "Je hebt onder de motorkap nog steeds een herstelzin, en [die herstelzin alleen meldt je op elk apparaat aan](/nl/help/add-second-device) - Google, Apple of GitHub is niet nodig. Open Instellingen > Beveiliging > Herstelzin en bewaar hem op papier of in een aparte wachtwoordmanager.",
         "Doe dat één keer en het verliezen van je Google-, Apple- of GitHub-account kost je niets: meld je gewoon aan met de herstelzin."
       ]
     },
@@ -360,7 +363,7 @@
       "q": "Welke bestanden kan ik bijvoegen, en hoe groot mogen ze zijn?",
       "a": [
         "[Elk bestandstype: afbeeldingen](/nl/help/image-quality), pdf's, audio, archieven, wat je er ook in sleept. Elk bestand is altijd versleuteld, op je apparaat en onderweg naar de server, net als notitietekst, en de weergave Bestanden verzamelt alle bijlagen op één plek.",
-        "De limiet per bestand is 5 MB op het gratis plan en 50 MB op Pro. Bestanden tellen mee voor je totale syncopslag (50 MB gratis, 500 MB op Pro, [uit te breiden tot 5,5 GB met opslaguitbreidingen](/nl/help/storage-addons)), en [de opslagbalk](/nl/help/storage-usage) bij Instellingen > Opslag laat altijd zien hoe je ervoor staat."
+        "De limiet per bestand is 5 MB op het gratis plan en 50 MB op Pro. Bestanden tellen mee voor je totale syncopslag (50 MB gratis, 1 GB op Pro, [uit te breiden tot 101 GB met opslaguitbreidingen](/nl/help/storage-addons)), en [de opslagbalk](/nl/help/storage-usage) bij Instellingen > Opslag laat altijd zien hoe je ervoor staat."
       ]
     },
     "vault": {
@@ -397,14 +400,14 @@
       "q": "Wat is gratis en wat is Pro?",
       "a": [
         "Gratis is het volledige product, geen voorproefje: notities, taken, dagboek en kluis, allemaal versleuteld op je apparaat, offline gebruik, importeren en exporteren - [op maximaal 2 apparaten](/nl/help/device-limit) met 50 MB syncopslag.",
-        "[Pro is een eenmalige aankoop](/nl/help/one-time-pricing) die daar een onbeperkt aantal apparaten aan toevoegt, plus [500 MB syncopslag (uit te breiden)](/nl/help/storage-addons), [versiegeschiedenis van notities](/nl/help/note-history), [grotere bijlagen](/nl/help/attachment-limits), [notities vergrendelen en met een PIN beveiligen](/nl/help/locked-vs-protected), [uitgebreide welzijnsanalyse](/nl/help/statistics), [zen-modus](/nl/help/zen-mode) en [alle kleurenthema's](/nl/help/appearance)."
+        "[Pro is een eenmalige aankoop](/nl/help/one-time-pricing) die daar een onbeperkt aantal apparaten aan toevoegt, plus [1 GB syncopslag (uit te breiden)](/nl/help/storage-addons), [versiegeschiedenis van notities](/nl/help/note-history), [grotere bijlagen](/nl/help/attachment-limits), [notities vergrendelen en met een PIN beveiligen](/nl/help/locked-vs-protected), [uitgebreide welzijnsanalyse](/nl/help/statistics), [zen-modus](/nl/help/zen-mode) en [alle kleurenthema's](/nl/help/appearance)."
       ]
     },
     "one-time-pricing": {
       "q": "Hoe kan een eenmalige betaling een syncdienst voor altijd bekostigen?",
       "a": [
         "Omdat de dienst met opzet goedkoop te draaien is. De app is local-first en notities zijn kleine versleutelde blobs, dus de server doet weinig meer dan ze bewaren en tussen je apparaten doorgeven. Geen analyse van wat je schrijft, geen pixels of trackers van derden, geen AI die op onze servers draait, geen supportafdeling.",
-        "De enige kostenpost die wél groeit met de tijd is opslag, en die is navenant geprijsd: opslag boven de inbegrepen 500 MB is [een kleine jaarlijkse uitbreiding](/nl/help/storage-addons). Eenmalige kosten reken je één keer, terugkerende kosten keren terug. Het model hoeft alleen zichzelf te bedruipen, en dat doet het."
+        "De enige kostenpost die wél groeit met de tijd is opslag, en die is navenant geprijsd: opslag boven de inbegrepen 1 GB is [een kleine jaarlijkse uitbreiding](/nl/help/storage-addons). Eenmalige kosten reken je één keer, terugkerende kosten keren terug. Het model hoeft alleen zichzelf te bedruipen, en dat doet het."
       ]
     },
     "discounts": {
@@ -424,7 +427,7 @@
     "storage-addons": {
       "q": "Hoe werken opslaguitbreidingen?",
       "a": [
-        "Pro bevat 500 MB versleutelde syncopslag. Heb je meer nodig, dan kun je daar opslaguitbreidingen bovenop stapelen: 1 GB voor $4,80 per jaar, 2 GB voor $8,40, of 5 GB voor $18, tot in totaal 5,5 GB. Opslaguitbreidingen zijn de enige terugkerende aankoop in het product, omdat opslag het enige is dat ons elke maand dat je het gebruikt geld kost.",
+        "Pro bevat 1 GB versleutelde syncopslag. Heb je meer nodig, dan kun je daar opslaguitbreidingen bovenop stapelen: 10 GB voor $18 per jaar, 50 GB voor $48, of 100 GB voor $84, tot in totaal 101 GB. Opslaguitbreidingen zijn de enige terugkerende aankoop in het product, omdat opslag het enige is dat ons elke maand dat je het gebruikt geld kost.",
         "Alles regel je bij Instellingen > Opslag: stap over naar een groter pakket (je betaalt alleen het verschil naar rato) of [zeg het op wanneer je wilt](/nl/help/manage-storage-addon) en houd de ruimte tot de periode die je betaald hebt afloopt. Pro zelf blijft hoe dan ook voor altijd van jou."
       ]
     },
@@ -496,7 +499,7 @@
     "languages": {
       "q": "Welke talen spreekt de app?",
       "a": [
-        "Engels, Duits, Frans, Italiaans, Spaans, Nederlands, Pools, Tsjechisch, Slowaaks, Catalaans, Turks, Zweeds, Oekraïens, Russisch, Japans, Koreaans, traditioneel Chinees, Thai, Arabisch en Portugees, in zowel de Europese als de Braziliaanse variant. De app volgt standaard je systeemtaal, of je zet er op elk apparaat expliciet een vast bij Instellingen > Taal.",
+        "Engels, Duits, Frans, Italiaans, Spaans, Nederlands, Pools, Tsjechisch, Slowaaks, Catalaans, Turks, Zweeds, Oekraïens, Russisch, Japans, Koreaans, vereenvoudigd Chinees, traditioneel Chinees, Thai, Arabisch en Portugees, in zowel de Europese als de Braziliaanse variant. De app volgt standaard je systeemtaal, of je zet er op elk apparaat expliciet een vast bij Instellingen > Taal.",
         "[Vertalingen zijn gratis voor iedereen](/nl/help/translation-quality), geen Pro-extraatje. Er staan meer talen op de planning; ontbreekt die van jou, laat het ons weten op [GitHub](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues) of [Reddit](https://www.reddit.com/r/PrivacyNotes/)."
       ]
     },
@@ -525,7 +528,8 @@
       "q": "Hoe werken taken?",
       "a": [
         "Elke regel die je als - [ ] schrijft, in welke notitie dan ook, wordt een taak, en de weergave Taken in de zijbalk verzamelt ze allemaal op één plek. Een taak daar afvinken werkt de notitie bij waarin hij staat, en een taak openen springt naar die notitie. Er is geen aparte takendatabase om bij te houden: taken zijn gewoon regels in je notities, versleuteld net als al het andere.",
-        "Het snelinvoervak boven aan Taken voegt toe aan een notitie die Quick Tasks heet (bij het eerste gebruik voor je aangemaakt), zodat een losse to-do vastleggen één toetsaanslag kost en geen archiveerbeslissing. Diezelfde weergave biedt drie indelingen (Hybride, Gebundeld, Lijst), een schakelaar voor afgeronde taken en zoeken in taken, en de knop + in de weergave Alles kan meteen een taaknotitie starten. Typ vanaf elke plek `melk, eieren >> boodsch` in Ninja om [taken aan een lijst toe te voegen zonder haar te openen](/nl/help/ninja-add-to-list)."
+        "Losse selectievakjes kunnen een prioriteit krijgen (`P1` Hoog, `P2` Gemiddeld, `P3` Laag) en een [herinnering of herhaling](/nl/help/reminders). Beweeg over een selectievakje om op het vlag- of belpictogram te klikken, gebruik `/priority` of `/remind`, of typ `p1 `, `!high ` of `!1 ` direct op de regel van een selectievakje. Ook hele takenlijsten kunnen een prioriteit krijgen via hun \"...\"-menu of via [Ninja](/nl/help/ninja-quick-add), en in Taken kun je op prioriteit filteren zodra er taken met een prioriteit zijn.",
+        "Het snelinvoervak bovenaan Taken (en in de Taken-widget op Home) voegt toe aan een notitie die Quick Tasks heet (bij het eerste gebruik voor je aangemaakt) en begrijpt zowel gewone woorden als [bekende korte notaties voor snel toevoegen](/nl/help/ninja-short-syntax), waarbij datums, tijden, herhalingen en prioriteiten automatisch inline chips voor herinneringen en prioriteiten worden. Diezelfde weergave biedt lijst- en rasterindelingen, een schakelaar voor afgeronde taken en zoeken in taken, en de knop + in de weergave Alles kan meteen een takennotitie starten. Typ vanaf elke plek `melk, eieren >> boodsch` in Ninja om [taken aan een lijst toe te voegen zonder die te openen](/nl/help/ninja-add-to-list)."
       ]
     },
     "journal": {
@@ -552,16 +556,17 @@
       ]
     },
     "command-line": {
-      "q": "Kan ik notities toevoegen vanaf de opdrachtregel (CLI) of met een AI-agent?",
+      "q": "Kan ik PrivacyNotes gebruiken vanaf de opdrachtregel (CLI) of met een AI-agent?",
       "a": [
-        "Ja, met `privacynotes`, de PrivacyNotes-opdrachtregelinterface (CLI). Alles wat in een terminal draait kan het gebruiken: je eigen scripts, geplande taken en AI-codeeragents. Pipe Markdown erin, voeg een titel en tags toe, en de notitie komt in de Agent-map van je notities, op al je apparaten na hun volgende synchronisatie. `privacynotes` kan alleen notities toevoegen: het kan de notities die je hebt niet openen, wijzigen of verwijderen. Het vereist [Node.js](https://nodejs.org/en/download) 20 of nieuwer en is onderdeel van Pro.",
-        "Om het in te stellen open je Instellingen > CLI in de desktop-app en kies je Inschakelen. Kies Installeren, dat de opdracht `privacynotes` op deze computer zet, en daarna Code maken. Voer in een nieuwe terminal `privacynotes login` uit en plak de code. Sla daarna je eerste notitie op:",
+        "Ja, met `privacynotes`, de PrivacyNotes-opdrachtregelinterface (CLI). Alles wat in een terminal draait kan het gebruiken: je eigen scripts, geplande taken en AI-codeeragents. Het vereist [Node.js](https://nodejs.org/en/download) 20 of nieuwer en is onderdeel van Pro.",
+        "Standaard verbindt `privacynotes` via een cloud-inbox waar alleen notities aan toegevoegd kunnen worden: pipe Markdown erin, voeg een titel en tags toe, en de notitie komt in je Agent-map op al je apparaten na hun volgende synchronisatie, ook als de app gesloten is. In de desktop-app kun je voor één computer ook optioneel **Lokale toegang** aanzetten via Instellingen > CLI, zodat `privacynotes` notities kan opsommen, doorzoeken, lezen, ordenen, bewerken en naar de prullenbak verplaatsen zolang PrivacyNotes open en ontgrendeld is.",
+        "Om de cloudverbinding in te stellen open je Instellingen > CLI in de desktop-app en kies je Inschakelen. Kies Installeren, dat de opdracht `privacynotes` op deze computer zet, en daarna Code maken. Voer in een nieuwe terminal `privacynotes login` uit en plak de code. Sla daarna je eerste notitie op:",
         "`echo \"# Hello\" | privacynotes save`",
-        "`privacynotes` heeft weinig opdrachten, omdat het één taak doet. Elke opdracht toont een korte kaart voor een mens, of met `--json` één regel JSON voor een script:",
-        "- `privacynotes login` verbindt deze computer met een eenmalige code uit Instellingen > CLI. Plak de code, of pipe hem erin.\n- `privacynotes save note.md` voegt een notitie toe uit een bestand, en `privacynotes save` alleen leest Markdown die erin gepiped wordt. `--title` stelt de titel in, anders wordt de eerste `#`-kop of de eerste regel gebruikt. `--tag work,ideas` voegt tags toe.\n- `privacynotes status` toont de verbinding die op deze computer is opgeslagen en welke notitie als laatste is opgeslagen. Het vraagt het niet aan de server: nadat je de computer in Instellingen > CLI hebt verwijderd, blijft hij als verbonden staan tot een opslag wordt geweigerd.\n- `privacynotes logout` koppelt deze computer los.\n- `privacynotes mcp` draait de opdracht als hulpmiddel voor een AI-app zonder terminal, zie [MCP](/nl/help/mcp).\n- `privacynotes help` (of `privacynotes --help`) toont elke opdracht en optie, en `privacynotes --version` toont de versie.",
-        "Met een AI-codeeragent verbind je `privacynotes` één keer op de computer waar de agent draait, en vraag je het daarna in gewone woorden: \"Sla dit plan op in mijn PrivacyNotes met privacynotes save, met de tag project.\" De agent kan `privacynotes --help` lezen voor de details, schrijft de Markdown en pipet die erin. Dezelfde opdracht werkt in je eigen scripts en geplande taken:",
+        "Om lokale toegang aan te zetten op een desktopcomputer (werkt ook bij kluizen die alleen lokaal staan) schakel je **Notities lezen en beheren op deze computer** in bij Instellingen > CLI, kies je welke mappen agents mogen zien en kies je welke acties ze mogen uitvoeren (Lezen, Notities toevoegen, Verplaatsen en taggen, Notities bewerken, Naar prullenbak). Kluisitems, notities achter een PIN en beveiligde secties worden nooit gedeeld, en lokale toegang kan de prullenbak niet legen. Elke opdracht toont een korte kaart voor een mens, of JSON met `--json` voor een script:",
+        "- `privacynotes login` verbindt de cloud-inbox van deze computer met een eenmalige code uit Instellingen > CLI. Plak de code, of pipe hem erin.\n- `privacynotes save note.md` voegt een notitie toe uit een bestand, en `privacynotes save` alleen leest Markdown die erin gepiped wordt. `--title` stelt de titel in, `--tag work,ideas` voegt tags toe en `--folder Work` kiest een map wanneer lokale toegang aan staat.\n- `privacynotes ls`, `privacynotes search QUERY`, `privacynotes cat ID`, `privacynotes folders` en `privacynotes tags` bladeren door en lezen notities binnen het bereik van je lokale toegang.\n- `privacynotes mv ID... --to F` en `privacynotes tag ID... --add a,b --remove c` ordenen tot 100 notities tegelijk.\n- `privacynotes edit ID --base REV [FILE]` vervangt de tekst van een notitie alleen als de revisie nog klopt (of `--append` voegt toe aan het einde). Bewerkingen worden geweigerd zolang de notitie open staat in PrivacyNotes, en de tekst van vóór de bewerking blijft bewaard in de Geschiedenis van de notitie.\n- `privacynotes rm ID...` en `privacynotes restore ID...` verplaatsen notities naar of uit de prullenbak.\n- `privacynotes status` toont zowel de status van je cloudverbinding als die van lokale toegang (werkt zonder `privacynotes login`).\n- `privacynotes logout` koppelt het cloud-inbox-token van deze computer los.\n- `privacynotes mcp` draait de opdracht als MCP-server voor een AI-app zonder terminal, zie [MCP](/nl/help/mcp).\n- `privacynotes help` (of `privacynotes --help`) toont elke opdracht en optie, en `privacynotes --version` toont de versie.",
+        "Met een AI-codeeragent verbind je `privacynotes` één keer op de computer waar de agent draait, en vraag je het daarna in gewone woorden: \"Sla dit plan op in mijn PrivacyNotes met privacynotes save, met de tag project\" of \"Zoek in mijn Werk-notities naar lanceringstaken.\" Dezelfde opdracht werkt in je eigen scripts en geplande taken:",
         "- `git log --oneline -20 | privacynotes save --title \"Recent commits\"` slaat je laatste commits op.\n- `pbpaste | privacynotes save --tag inbox` slaat op wat je hebt gekopieerd, op een Mac.\n- `privacynotes save --tag daily report.md` in een nachtelijke taak slaat een gegenereerd rapport op.\n- Een toets die je kiest in de instellingen van je systeem kan ook `privacynotes save` uitvoeren, zie [Kan ik een notitie toevoegen met een sneltoets, zonder de app te openen?](/nl/help/quick-note-shortcut)",
-        "Een notitie bevat maximaal 700 KB Markdown, 20 tags en een titel van 200 tekens, en `privacynotes` controleert dit voordat het verstuurt. Het stopt met 0 als de notitie is opgeslagen, 1 als de server hem weigert, 2 bij ongeldige invoer, 3 als de computer niet verbonden is en 4 als er geen netwerk is, zodat een script kan reageren. Een opgeslagen notitie wacht, verzegeld, tot een van je apps opent; gebeurt dat binnen 90 dagen niet, of verwijder je eerst de computer, dan wordt hij verwijderd. Om een computer los te koppelen kies je Verwijderen naast die computer in Instellingen > CLI. Wat de opdracht en een agent kunnen zien staat in [Kunnen de opdrachtregeltool of een AI-agent mijn notities lezen?](/nl/help/cli-security)."
+        "Een notitie bevat maximaal 700 KB Markdown, 20 tags en een titel van 200 tekens. Met exitcodes kunnen scripts netjes reageren: 0 klaar, 1 geweigerd, 2 ongeldige invoer, 3 niet verbonden of app onbereikbaar, 4 time-out of geen netwerk, 5 conflict of notitie open in de app. Een via de cloud opgeslagen notitie wacht, verzegeld, tot een van je apps opent; gebeurt dat binnen 90 dagen niet, of verwijder je eerst de computer, dan wordt hij verwijderd. Wat de opdracht en een agent kunnen zien staat in [Kunnen de opdrachtregeltool of een AI-agent mijn notities lezen?](/nl/help/cli-security)."
       ]
     },
     "quick-note-shortcut": {
@@ -574,12 +579,13 @@
       ]
     },
     "mcp": {
-      "q": "Kan een AI-app notities opslaan in PrivacyNotes via MCP?",
+      "q": "Kan een AI-app werken met PrivacyNotes via MCP?",
       "a": [
-        "Ja. MCP (Model Context Protocol) is de standaardmanier waarop AI-apps hulpmiddelen aansluiten, en `privacynotes`, de PrivacyNotes-opdrachtregelinterface, kan als zo'n hulpmiddel draaien. Voeg het één keer toe en vraag in elke chat in gewone woorden: \"Sla een samenvatting van deze chat op in mijn notities, met de tag meeting.\" De app roept de save_note-tool van `privacynotes` aan, en de notitie komt in de Agent-map van je notities, op al je apparaten na hun volgende synchronisatie. De tool kan alleen notities toevoegen, dus [een chat kan de notities die je hebt niet openen, wijzigen of verwijderen](/nl/help/no-ai). Het is onderdeel van Pro.",
-        "[Stel eerst de opdracht `privacynotes` in](/nl/help/command-line) op dezelfde computer en verbind het met `privacynotes login`. Open daarna de MCP-instellingen van je AI-app, een instellingenscherm of een bestand zoals mcp.json, voeg dit item toe onder `mcpServers` en start de app opnieuw:",
+        "Ja. MCP (Model Context Protocol) is de standaardmanier waarop AI-apps hulpmiddelen aansluiten, en `privacynotes`, de PrivacyNotes-opdrachtregelinterface, draait als lokale MCP-server. Voeg het één keer toe en vraag in elke chat in gewone woorden: \"Sla een samenvatting van deze chat op in mijn notities, met de tag meeting.\" Als alleen de cloudverbinding aan staat, voegt `save_note` notities toe aan je Agent-map en kan het bestaande notities niet openen, wijzigen of verwijderen. Het is onderdeel van Pro.",
+        "Als je in de desktop-app op die computer ook **Lokale toegang** aanzet bij Instellingen > CLI, krijgt de MCP-server tools om te lezen en te beheren zolang PrivacyNotes open en ontgrendeld is: `list_notes`, `search_notes`, `read_note`, `list_folders`, `list_tags`, `move_notes`, `tag_notes`, `edit_note`, `trash_notes` en `restore_notes`. Elke tool respecteert de mappen en actieschakelaars die je hebt gekozen, geeft nooit kluisitems, met een PIN beveiligde notities of beveiligde secties vrij, en vertelt de AI-app in gewone woorden als een actie uit staat of als de app gesloten is.",
+        "[Installeer eerst de opdracht `privacynotes`](/nl/help/command-line) via Instellingen > CLI (en verbind het met `privacynotes login` als je notities in de cloud wilt opslaan terwijl de app gesloten is). Open daarna de MCP-instellingen van je AI-app, een instellingenscherm of een bestand zoals mcp.json, voeg dit item toe onder `mcpServers` en start de app opnieuw:",
         "`\"privacynotes\": { \"command\": \"privacynotes\", \"args\": [\"mcp\"] }`",
-        "De tool neemt de Markdown aan, en eventueel een titel en tags, met dezelfde limieten als `privacynotes save`: 700 KB, 20 tags en een titel van 200 tekens. Als iets een opslag tegenhoudt, vertelt de tool dat in woorden aan de app, zodat de app het aan jou kan vertellen: de opdracht is nog niet verbonden, de notitie is te groot, of de server heeft hem geweigerd.",
+        "Elke notitie die je een AI-app laat lezen, kan door die app worden verstuurd naar het AI-bedrijf erachter, dus deel alleen de mappen die de app mag zien ([meer over CLI-beveiliging](/nl/help/cli-security)).",
         "Als de app zegt dat hij `privacynotes` niet kan starten, geef dan het volledige pad op als opdracht: het pad dat `which privacynotes` toont, of `where privacynotes` op Windows. Apps die je start vanuit het Dock of het Startmenu zien vaak niet de paden die je terminal ziet. De opdracht vereist [Node.js](https://nodejs.org/en/download) 20 of nieuwer op die computer."
       ]
     },
@@ -587,14 +593,15 @@
       "q": "Is er een browserextensie voor PrivacyNotes?",
       "a": [
         "Ja, voor op Chromium en Firefox gebaseerde browsers op een computer, en ze is gratis. Ze slaat de pagina die je leest op als notitie, met de hoofdtekst en de afbeeldingen, of als bladwijzer, ze schrijft een nieuwe notitie van jezelf, en ze kan de logins, kaarten, SSH-sleutels en bladwijzers van de site waarop je zit tonen. Kopieer een waarde met één klik, of kies Invullen (of druk op Alt+Shift+L) en de extensie typt de login voor die site in de pagina. Ze vult nooit zelf formulieren in.",
-        "Open Instellingen > Extensie, voeg de extensie toe vanuit de winkel van je browser, kies wat ze mag doen en kies dan Code maken. Kopieer de eenmalige code en plak hem in de extensie. Om haar te verwijderen, kies je Verwijderen naast de extensie onder Browserextensies op dezelfde pagina. Een extensie gebruikt geen apparaatplek. Een gratis account verbindt één browser; Pro verbindt er tot 10. [Hoe ze je notities veilig houdt](/nl/help/browser-extension-security)."
+        "Open Instellingen > Downloads > Browserextensie, voeg de extensie toe vanuit de winkel van je browser, kies wat ze mag doen en kies dan Code maken. Kopieer de eenmalige code en plak hem in de extensie. Om haar te verwijderen, kies je Verwijderen naast de extensie onder Browserextensies op dezelfde pagina. Een extensie gebruikt geen apparaatplek. Een gratis account verbindt één browser; Pro verbindt er tot 10. [Hoe ze je notities veilig houdt](/nl/help/browser-extension-security)."
       ]
     },
     "cli-security": {
       "q": "Kunnen de opdrachtregeltool of een AI-agent mijn notities lezen?",
       "a": [
-        "Nee. De opdracht `privacynotes` heeft een token dat alleen notities kan toevoegen en een publieke sleutel die alleen een notitie voor jouw account kan verzegelen, nooit de sleutel waarmee je notities opengaan. Een notitie wordt versleuteld op de computer waarop de opdracht draait en wacht, verzegeld, op de server tot een van je apps hem opent en in de Agent-map zet. Een agent, of wie dan ook die het token kopieert, kan dus notities toevoegen, maar kan de notities die je hebt niet openen, wijzigen of verwijderen.",
-        "Het token staat in een bestand dat alleen jouw gebruikersaccount op die computer kan lezen. Om één computer meteen af te sluiten kies je Verwijderen naast die computer in Instellingen > CLI; Uitzetten koppelt ze allemaal los. De server ziet dat er een notitie binnenkwam, wanneer, en de grootte naar boven afgerond. De details staan in ons [dreigingsmodel](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Standaard niet. Als alleen de cloudverbinding aan staat, heeft `privacynotes` een token dat alleen notities kan toevoegen en een publieke sleutel die alleen een notitie voor jouw account kan verzegelen, nooit de sleutel waarmee je notities opengaan. Een notitie wordt versleuteld op de computer waarop de opdracht draait en wacht, verzegeld, op de server tot een van je apps hem opent en in de Agent-map zet.",
+        "Op een desktopcomputer kun je optioneel **Lokale toegang** aanzetten bij Instellingen > CLI (standaard uit, per computer, nooit gesynchroniseerd). Zolang die aan staat en PrivacyNotes open en ontgrendeld is (ook in het systeemvak), kan `privacynotes` notities opsommen, doorzoeken, lezen, ordenen, bewerken of naar de prullenbak verplaatsen binnen de mappen en acties die je toestaat, door dat aan de desktop-app te vragen via een lokale socket die beperkt is tot jouw gebruikersaccount. `privacynotes` heeft nog steeds geen sleutel die notities opent en slaat zelf geen notities op. Kluisitems, notities achter een PIN en beveiligde secties worden nooit gedeeld, en de prullenbak kan niet worden geleegd.",
+        "Zolang lokale toegang aan staat, kan elk programma dat onder jouw gebruikersaccount op die computer draait er gebruik van maken, en een AI-app die een notitie leest kan de tekst versturen naar het bedrijf erachter. Zet het op elk moment uit bij Instellingen > CLI, of verwijder daar een met de cloud verbonden computer. De volledige beveiligingsgrenzen staan in ons [dreigingsmodel](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "browser-extension-security": {
@@ -698,9 +705,9 @@
     "phrase-compromised": {
       "q": "Mijn herstelzin is gelekt. Wat moet ik doen?",
       "a": [
-        "Beschouw de kluis als verbrand. Een herstelzin kan niet worden gewijzigd of gerouleerd, want de herstelzin is de sleutel waarmee alles versleuteld is - dus de oplossing is overstappen naar een verse kluis. Exporteer eerst, in het oude account, alles: Instellingen > Back-up > Handmatig > \"Alles, niet versleuteld (.zip)\".",
-        "Meld je af, maak een nieuwe kluis aan (nieuwe 12 woorden), en breng de export terug via Instellingen > Back-up > Herstellen > \"Volledige back-up (.zip)\". [Verwijder daarna het oude account](/nl/help/delete-account) vanaf een apparaat dat er nog op aangemeld is: Instellingen > Account > \"Account & gegevens verwijderen...\". Dat wist de gesynchroniseerde gegevens en sluit iedereen buiten die de oude herstelzin heeft. Meldde je je aan met Google, Apple of GitHub, verwijder dan eerst het oude account en meld je daarna opnieuw aan met hetzelfde Google-, Apple- of GitHub-account om de nieuwe kluis te starten.",
-        "Twee dingen eerst: [zeg een lopende opslaguitbreiding op](/nl/help/manage-storage-addon), want het verwijderen vereist dat, en houd er rekening mee dat [Pro bij het account blijft waarop het is gekocht](/nl/help/pro-after-leak) in plaats van mee te gaan naar de nieuwe kluis. Bewaar de nieuwe herstelzin daarna in een wachtwoordmanager en nergens anders: meer preventie is er niet nodig."
+        "Wijzig hem direct via Instellingen > Beveiliging > Herstelzin met \"Herstelzin wijzigen\". De app maakt een nieuwe herstelzin, de gelekte herstelzin werkt nergens meer, en je notities, bestanden, geschiedenis, Pro en Account-ID blijven behouden. Elk ander apparaat vraagt één keer om de nieuwe herstelzin, en verbonden browsers en de opdrachtregel maken opnieuw verbinding.",
+        "Vink in de eerste stap elke gekoppelde aanmeldmethode of 2FA-factor uit die je niet herkent: die wordt bij de wijziging verwijderd. [Zet daarna 2FA aan](/nl/help/enable-2fa) als dat uit staat, want iemand met de gelekte herstelzin zou hem anders eerder kunnen wijzigen, en met 2FA aan heeft die ook je telefoon nodig. Kijk bij Instellingen > Account > \"Geregistreerde apparaten\" en [verwijder een apparaat](/nl/help/remove-device) dat je niet kent.",
+        "Gegevens die vóór de wijziging zijn geschreven worden op de achtergrond opnieuw versleuteld, op elk van je apparaten dat de nieuwe herstelzin heeft. Bewaar de nieuwe herstelzin op papier of in een aparte wachtwoordmanager en nergens anders."
       ]
     },
     "lost-device": {
@@ -708,6 +715,13 @@
       "a": [
         "Open vanaf een aangemeld apparaat Instellingen > Account > \"Geregistreerde apparaten\" en [verwijder het verloren apparaat](/nl/help/remove-device). Zodra dat apparaat de volgende keer online komt, wordt het afgemeld en worden de lokale gegevens gewist, binnen ongeveer een minuut na het volgende gebruik. Het blijft 72 uur zichtbaar onder \"Onlangs verwijderd\" zodat je kunt bevestigen dat het echt weg is.",
         "Zet de app-vergrendeling (PIN of biometrie) aan op alles wat draagbaar is, en laat het schermslot van je besturingssysteem aan staan. Een apparaat wist zichzelf zodra het opnieuw verbindt, dus tot dat moment staan die lokale drempels tussen een verloren telefoon en je notities. De echte sleutel is de herstelzin: wie die heeft, kan zich opnieuw aanmelden. Vermoed je dat de herstelzin zelf gelekt is, volg dan liever het [draaiboek bij een gelekte herstelzin](/nl/help/phrase-compromised)."
+      ]
+    },
+    "own-storage-lost-device": {
+      "q": "Ik ben een apparaat kwijt dat mijn eigen opslag gebruikte. Wat moet ik doen?",
+      "a": [
+        "[Verwijder het apparaat](/nl/help/lost-device) zoals bij elk ander verloren apparaat. Maak daarna een nieuwe sleutel of een nieuw wachtwoord aan bij je opslagprovider, verwijder daar de oude sleutel, en kies \"Nieuwe sleutel gebruiken\" of \"Nieuw wachtwoord gebruiken\" op de kaart van je opslag bij Instellingen > Opslag > Eigen opslag. Het verloren apparaat bewaarde het geheim van je opslag, en alleen een nieuw geheim bij de provider sluit het buiten je opslag.",
+        "Alleen je herstelzin wijzigen is hiervoor niet genoeg, omdat het geheim van je opslag onze server nooit bereikt. Notities, afbeeldingen en bestanden die op het verloren apparaat nog stonden te wachten om te uploaden, gaan ermee verloren - bijvoorbeeld op een telefoon die niet in de buurt was van een NAS die je alleen thuis kunt bereiken. Wat al in je opslag staat, blijft daar staan."
       ]
     },
     "device-limit": {
@@ -758,6 +772,13 @@
       "a": [
         "Nee. Synchronisatie houdt elk apparaat gelijk, dus als een notitie op één apparaat wordt verwijderd, is hij op alle apparaten weg. Een vergissing, een bug of een gestolen apparaat kan notities overal tegelijk wissen, en synchronisatie kan ze niet teruggeven.",
         "Een back-up is een kopie van een eerdere dag waar synchronisatie niet aan komt. [Automatische back-ups](/nl/help/automatic-backups) schrijven die kopie in een map die je kiest en bewaren meerdere dagen aan kopieën. Bevat een back-up veel minder items dan de vorige, en bevatte die er 20 of meer, dan bewaart PrivacyNotes de oudere kopieën tot je bevestigt, zodat een kluis die per ongeluk is leeggemaakt je goede back-ups niet verdringt."
+      ]
+    },
+    "own-storage-backup": {
+      "q": "Maakt PrivacyNotes een back-up van mijn eigen opslag?",
+      "a": [
+        "Nee. Je bent zelf verantwoordelijk voor je opslag: we kunnen hem niet repareren of herstellen, en onze back-upkopie dekt hem niet. Als je opslag een notitieversie, een afbeelding of een bestand verliest, is het daar weg tot een van je apparaten die het nog hebben het opnieuw uploadt. [Automatische back-ups](/nl/help/automatic-backups) blijven werken, dus houd die aan.",
+        "\"Mijn opslag controleren\" bij Instellingen > Opslag > Eigen opslag somt de notities en bestanden op die in je opslag ontbreken en biedt aan om terug te zetten wat dit apparaat nog heeft. Je opslag bewaart uit zichzelf ook gegevens: in een bucket die oude versies bewaart, staan die na een verwijdering en na een wijziging van je herstelzin nog in je opslag tot je ze in de console van je provider verwijdert, en Nextcloud bewaart verwijderde en vervangen bestanden in zijn prullenbak en versies totdat ze verlopen."
       ]
     },
     "backup-cloud-folder": {
@@ -823,11 +844,19 @@
         "Open daarna Instellingen > Back-up > Herstellen, kies \"Versleutelde back-up (.pnbackup, .pnbackupz)\" en kies het nieuwste bestand uit [je back-upmap](/nl/help/automatic-backups). Het herstel voegt toe wat het account mist en laat staan wat er al is ([hoe een herstel werkt](/nl/help/restore-backup)). Een versleutelde back-up opent alleen in het account dat hem heeft gemaakt."
       ]
     },
+    "restore-own-storage": {
+      "q": "Hoe herstel ik mijn notities vanuit mijn eigen opslag?",
+      "a": [
+        "Kies in de desktop-apps (macOS, Windows en Linux) of de iPhone- en Android-apps op het startscherm van een apparaat zonder account voor \"Herstellen vanuit mijn opslag\". Daarvoor zijn je herstelzin, het adres van je opslag en het bijbehorende geheim nodig, en niets van ons: de app leest alleen uit je opslag en vraagt onze servers niets.",
+        "De app vraagt om het geheim in een eigen venster, dat je opslag noemt en geen account: lees het adres voordat je typt. De kluis blijft op dat apparaat tot je je aanmeldt. Als je een PIN gebruikte, stel die dan opnieuw in: hij staat niet in je opslag. De geschiedenis blijft ongelezen in je opslag staan.",
+        "Een notitie die kwijt is of niet opent wordt overgeslagen en meegeteld. Na een wijziging van je herstelzin moet minstens één van je apparaten sindsdien hebben gesynchroniseerd om te kunnen herstellen. Het Account-ID bij Instellingen > ID & Sync slaat alleen het zoeken naar je map over en opent niets wat je herstelzin niet opent."
+      ]
+    },
     "backup-lost-phrase": {
       "q": "Ik ben mijn herstelzin kwijt. Kunnen mijn back-ups me nog helpen?",
       "a": [
         "Nee, niet als niemand je opnieuw kan aanmelden. Een versleutelde back-up opent alleen met de sleutel van je herstelzin, dus met eigen beheer en zonder herstelzin kan niemand hem openen, wij ook niet. Heb je ons je sleutel laten bewaren toen je je aanmeldde met Google, Apple of GitHub, meld je dan aan met die login, en je back-ups openen weer zoals eerst ([herstelzin kwijt](/nl/help/lost-phrase)).",
-        "Een met de hand gemaakte \"Alles, niet versleuteld (.zip)\" is het enige bestand dat in een nieuw account herstelt, omdat hij geen herstelzin nodig heeft. De beste oplossing kost tien seconden: bewaar je herstelzin vandaag in een wachtwoordmanager."
+        "Een met de hand gemaakte \"Alles, niet versleuteld (.zip)\" is het enige bestand dat in een nieuw account herstelt, omdat hij geen herstelzin nodig heeft. De beste oplossing kost tien seconden: bewaar je herstelzin vandaag op papier of in een aparte wachtwoordmanager."
       ]
     },
     "restore-backup": {
@@ -861,7 +890,7 @@
     "upload-failed": {
       "q": "Waarom is het uploaden van mijn bestand mislukt?",
       "a": [
-        "De foutmelding noemt welk plafond je raakte. Per bestand: 5 MB op het gratis plan, 50 MB op Pro, [100 MB met een opslaguitbreiding](/nl/help/storage-addons). In totaal: alles wat je synchroniseert moet in de opslag van je account passen (50 MB gratis, 500 MB op Pro, meer met uitbreidingen), dus een vol quotum laat een upload mislukken, zelfs als het bestand klein is. Elk bestandstype is toegestaan.",
+        "De foutmelding noemt welk plafond je raakte. Per bestand: 5 MB op het gratis plan, 50 MB op Pro, [100 MB met een opslaguitbreiding](/nl/help/storage-addons). In totaal: alles wat je synchroniseert moet in de opslag van je account passen (50 MB gratis, 1 GB op Pro, meer met uitbreidingen), dus een vol quotum laat een upload mislukken, zelfs als het bestand klein is. Elk bestandstype is toegestaan.",
         "Bekijk de opslagbalk in de weergave Bestanden of onder Instellingen > Opslag, en kies dan de goedkoopste oplossing: [maak ruimte vrij](/nl/help/storage-usage), upgrade, of verklein het bestand (telefoonfoto's zijn vaak originelen van meerdere MB; [een gecomprimeerde JPEG](/nl/help/image-quality) is een fractie van de grootte). Een upload die mislukt doordat er geen verbinding is, blijft bewaard en gaat niet verloren: het bestand blijft op dit apparaat en gaat vanzelf omhoog zodra je weer online bent, en tot die tijd telt Instellingen > ID & Sync het als wachtend."
       ]
     },
@@ -878,6 +907,13 @@
         "Alleen de kopie op de server. Als de knop aanstaat en geen van je apparaten online komt, en er geen gekoppelde browserextensie of opdrachtregel wordt gebruikt, gedurende de periode die je hebt gekozen, ergens tussen 1 maand en 5 jaar, verwijdert de server je versleutelde notities, hun geschiedenis, je bestanden en je instellingen. Na afloop van de periode wacht hij nog twee weken voordat hij iets verwijdert (in zeldzame gevallen tot drie weken, als veel accounts tegelijk aan de beurt zijn), als veiligheidsmarge: een apparaat dat in die tijd online komt, houdt de verwijdering nog tegen. Je account blijft bestaan, dus je herstelzin meldt je nog steeds aan, en Pro blijft bestaan. Een eventueel opslagabonnement blijft ook bestaan en wordt gewoon verlengd. Je krijgt geen waarschuwing per e-mail, en de verwijdering kan niet ongedaan worden gemaakt. Versleutelde kopieën van de verwijderde bestanden kunnen tot 40 dagen in onze bestandsprullenbak en back-ups blijven staan.",
         "Je apparaten houden hun notities. Als een apparaat na een verwijdering weer online komt, stopt het met synchroniseren en vraagt het je eerst iets: download een back-up van alles wat erop staat, die je later kunt [herstellen](/nl/help/restore-backup), en verwijder daarna de notities van dat apparaat. Het meldt zich af, en bij de volgende aanmelding begin je in het lege account. Een bestand dat dit apparaat nooit heeft geopend, kan al van de server verdwenen zijn; de back-up vermeldt het dan als ontbrekend. Houd de app op elk apparaat up-to-date, want een oudere versie kan het niet eerst vragen.",
         "Zet hem aan via Instellingen > ID & Sync > \"Dodemansknop\" en kies de periode. Als je de app online opent op een van je apparaten, of een gekoppelde browserextensie of opdrachtregel gebruikt, begint de tijd opnieuw, dus verwijder een opdrachtregel die zelf opslaat, anders wacht de knop erop. De datum bij \"Verwijdert op\" in dat tabblad toont de vroegste dag waarop de verwijdering kan plaatsvinden, de twee weken meegerekend. Zet de knop op elk moment uit om hem te stoppen."
+      ]
+    },
+    "own-storage-dead-mans-switch": {
+      "q": "Wat doet de dodemansknop met mijn eigen opslag?",
+      "a": [
+        "Die maakt hem leeg, via je apparaten. Onze server kan niet bij je opslag, dus als de knop afgaat verwijdert de server zijn eigen kant, en het eerste van je apparaten dat daarna online komt verwijdert de notities, geschiedenis, instellingen en bestanden van dit account in je opslag. Een apparaat doet dat alleen als zijn eigen instellingen zeggen dat je de knop hebt aangezet terwijl je notities daar stonden, en onze server kan die instellingen niet schrijven. Komt geen van je apparaten online, dan blijft je versleutelde inhoud in je opslag staan.",
+        "Zet de knop dus aan in een desktop-app (macOS, Windows of Linux) of de iPhone- of Android-app: een apparaat dat niet bij je opslag kan, kan dat niet instellen. Heb je hem aangezet voordat je notities verhuisden, dan vraagt Instellingen > ID & Sync > \"Dodemansknop\" je om hem uit en weer aan te zetten. Elk apparaat biedt nog steeds een back-up van zijn eigen kopie aan voordat het die verwijdert, net als bij [wat de knop verwijdert](/nl/help/dead-mans-switch)."
       ]
     },
     "leaving": {
@@ -1027,7 +1063,7 @@
       "q": "Wat gebeurt er als ik mijn browsergegevens of cookies wis?",
       "a": [
         "De web-app bewaart je notities in de opslag van je browser, dus sitegegevens voor PrivacyNotes wissen veegt de lokale kopie weg en meldt je af. Alles wat al gesynchroniseerd was, is veilig: meld je aan met je herstelzin en het komt terug. Wat nog niet gesynchroniseerd was, is weg, omdat wij er nooit een kopie van hadden.",
-        "Doe daarom twee dingen. Controleer of de voettekst \"Gesynchroniseerd\" zegt voordat je iets wist, en bewaar je herstelzin in een wachtwoordmanager, want een geleegde browser kan er niet netjes om vragen. [De desktop- en mobiele apps](/nl/help/platforms) hebben er niets mee te maken: [die hebben hun eigen opslag](/nl/help/data-on-disk), waar een browseropruiming nooit aankomt."
+        "Doe daarom twee dingen. Controleer of de voettekst \"Gesynchroniseerd\" zegt voordat je iets wist, en bewaar je herstelzin op papier of in een aparte wachtwoordmanager, want een geleegde browser kan er niet netjes om vragen. [De desktop- en mobiele apps](/nl/help/platforms) hebben er niets mee te maken: [die hebben hun eigen opslag](/nl/help/data-on-disk), waar een browseropruiming nooit aankomt."
       ]
     },
     "phrase-not-saved": {
@@ -1097,8 +1133,8 @@
     "pro-after-leak": {
       "q": "Mijn herstelzin is gelekt. Raak ik Pro kwijt?",
       "a": [
-        "Pro blijft bij het account waarop je het hebt gekocht, en dat account hoort bij je herstelzin. Lekt de herstelzin en stap je over naar een nieuwe kluis, dan verhuist Pro niet mee, en niemand kan het met de hand overzetten, wij ook niet. De app waarschuwt hiervoor bij de registratie en nog een keer voordat je je afmeldt.",
-        "Heb je Pro in de afgelopen 30 dagen gekocht, dan kun je een [volledige terugbetaling](/nl/help/refunds) krijgen en het opnieuw kopen op de nieuwe kluis. Elke terugbetaling kost ons transactiekosten, dus bewaar die alsjeblieft voor een echt lek. Hoe je je notities verhuist en de oude kluis sluit, staat in [wat te doen als je herstelzin gelekt is](/nl/help/phrase-compromised). Bewaar de nieuwe herstelzin in een wachtwoordmanager en typ hem nergens anders in."
+        "Nee. Wijzig de herstelzin via Instellingen > Beveiliging > Herstelzin met \"Herstelzin wijzigen\", en Pro blijft behouden, omdat het bij je account hoort en niet bij de woorden. Je notities, bestanden, opslaguitbreidingen en Account-ID blijven ook behouden.",
+        "De stappen en wat je daarna moet controleren staan in [wat te doen als je herstelzin gelekt is](/nl/help/phrase-compromised). Zet [2FA](/nl/help/enable-2fa) aan na de wijziging, en bewaar de nieuwe herstelzin op papier of in een aparte wachtwoordmanager en typ hem nergens anders in."
       ]
     },
     "business-use": {
@@ -1121,6 +1157,57 @@
       "a": [
         "De ruimte komt ongeveer een dag na het verwijderen terug. Een verwijderd bestand blijft meetellen [voor je quotum](/nl/help/storage-usage) totdat het versleutelde bestand zelf uit de opslag is verwijderd, op de server net zo goed als op dit apparaat. Is dat gebeurd en toont de balk nog het oude getal, druk dan op het vernieuwpictogram ernaast: dat telt opnieuw vanaf de server. Een apparaat dat offline was, houdt zijn eigen laatste telling tot het bijgewerkt is.",
         "Dat wachten op het versleutelde bestand is bewust. Een bestand uit de opslag verwijderen is definitief, er is geen prullenbak om het uit terug te vissen. Een apparaat dat nog niet klaar is met synchroniseren heeft een onvolledig beeld van je notities en zou een afbeelding kunnen verwijderen die een andere notitie nog toont. Daarom wacht een bestand minstens 24 uur, en haalt alleen een apparaat met een schoon afgeronde synchronisatie het weg. Tot die tijd telt het nog mee, dus verwijder op tijd als je dicht bij je limiet zit."
+      ]
+    },
+    "own-storage": {
+      "q": "Kan ik mijn notities en bestanden bewaren in mijn eigen S3-bucket of WebDAV-map?",
+      "a": [
+        "Ja, met Pro, zonder extra kosten. Instellingen > Opslag > Eigen opslag verplaatst je notities, hun geschiedenis, je instellingen, je afbeeldingen en je bestanden naar opslag die je zelf kiest, versleuteld op je apparaat. Het werkt met [compatibele S3- en WebDAV-providers](/nl/help/own-storage-supported). Wij blijven aanmelden, synchronisatie en updates verzorgen, en [een klein deel blijft bij ons](/nl/help/own-storage-what-moves).",
+        "Je hebt een bucket of map nodig, liefst een lege, [een eigen sleutel of gebruiker](/nl/help/own-storage-providers) die daar mag lezen, schrijven, opsommen en verwijderen, en een https-adres met [een openbaar certificaat](/nl/help/own-storage-certificate). De instelling test je opslag, kopieert daarna alles en controleert elk item voordat je account overschakelt. Het werkt in de desktop-apps (macOS, Windows en Linux) en de iPhone- en Android-apps. De app benadert je opslag rechtstreeks, nooit via een systeemproxy, dus een netwerk dat verkeer alleen via een proxy naar buiten laat blokkeert het."
+      ]
+    },
+    "own-storage-supported": {
+      "q": "Welke opslagproviders werken met eigen opslag?",
+      "a": [
+        "Elke S3-compatibele bucket of WebDAV-server die overschrijfbeveiliging ondersteunt, werkt. De ingebouwde installatietest controleert dit automatisch voordat er iets wordt verplaatst:",
+        "- **S3-compatibel:** Cloudflare R2, Amazon S3, Hetzner, Wasabi, Scaleway, OVHcloud, RustFS en SeaweedFS.\n- **WebDAV:** Nextcloud, Synology WebDAV Server en Apache.\n- **Niet compatibel:** Backblaze B2, Garage, nginx en rclone WebDAV slaan overschrijfbeveiliging over en worden geweigerd om gegevensverlies te voorkomen.\n- **Cloudopslag voor consumenten:** iCloud, Google Drive, Dropbox en OneDrive bieden geen standaard S3- of WebDAV-opslag.\n- **Proton Drive:** Nog niet ondersteund vanwege beperkingen aan de kant van Proton: hun SDK is beperkt tot persoonlijk, niet-commercieel gebruik en vereist sleutels voor het hele account in plaats van een sleutel voor één map.",
+        "Wil je een versleutelde kopie in een cloudopslag voor consumenten, laat dan op desktop [automatische back-ups naar een gesynchroniseerde map](/nl/help/backup-cloud-folder) wijzen. Zie [de instelling per provider](/nl/help/own-storage-providers) voor de rechten."
+      ]
+    },
+    "own-storage-what-moves": {
+      "q": "Wat verhuist er naar mijn eigen opslag, en wat blijft bij PrivacyNotes?",
+      "a": [
+        "Je notities, hun geschiedenis, je instellingen, je afbeeldingen en je bestanden verhuizen versleuteld mee. Onze server bewaart je account, je apparaten en Pro, en een kleine index per notitie: de ID, versie, bewerkingstijd en of hij is verwijderd. Waar je opslag staat (het adres, de bucket of map, de sleutel-ID of gebruikersnaam) wordt ook bij ons opgeslagen, vergrendeld met een sleutel uit je herstelzin. [Het geheim van je opslag bereikt ons nooit](/nl/help/own-storage-secret). Je PIN blijft versleuteld bij ons.",
+        "De browserextensie, de opdrachtregel en burn-notities blijven werken: hun kleine versleutelde synchronisatiekopieën en inbox blijven op servers van PrivacyNotes staan terwijl je notities, geschiedenis, instellingen en bestanden in je eigen opslag staan. Onze kopieën van je notities en bestanden worden een week na de verhuizing verwijderd, elk pas nadat een van je apparaten heeft gecontroleerd dat het in je opslag staat."
+      ]
+    },
+    "own-storage-devices": {
+      "q": "Waarom toont een apparaat geen notities nadat ik naar mijn eigen opslag ben verhuisd?",
+      "a": [
+        "Dat apparaat kan je opslag niet bereiken. De web-app kan dat nog niet, dus zodra je notities in je opslag staan toont ze een melding in plaats van je notities, hun geschiedenis en je instellingen. De desktop-apps (macOS, Windows en Linux) en de iPhone- en Android-apps kunnen het wel. Vóór de verhuizing noemt de instelling elk van je apparaten dat dit niet kan.",
+        "Wat zo'n apparaat al heeft blijft erop staan, achter de melding, en er wordt niets meer van naar PrivacyNotes gestuurd. De melding biedt een back-up van alles, inclusief bewerkingen die het nooit heeft verstuurd, die je kunt [herstellen](/nl/help/restore-backup) in een app die je opslag wel kan bereiken. Aanmelden, de apparatenlijst en het plan en de facturering blijven daar gewoon werken."
+      ]
+    },
+    "own-storage-secret": {
+      "q": "Waar moet ik de geheime sleutel of het wachtwoord van mijn eigen opslag bewaren?",
+      "a": [
+        "Op een veilige plek buiten PrivacyNotes, zoals op papier of in een aparte wachtwoordmanager (niet in de Kluis van PrivacyNotes). Wij krijgen het nooit. Elk apparaat vraagt er één keer om en bewaart het lokaal, dus elk nieuw apparaat vraagt er opnieuw om, en wij kunnen het niet aan je teruggeven.",
+        "Als je het kwijtraakt, maak dan een nieuwe sleutel of een nieuw wachtwoord aan bij je provider. Kies daarna op de kaart van je opslag bij Instellingen > Opslag > Eigen opslag voor \"Nieuwe sleutel gebruiken\" of \"Nieuw wachtwoord gebruiken\". Elk ander apparaat bevestigt de wijziging en vraagt er één keer om. Bij S3 hoort bij een nieuwe sleutel een nieuwe sleutel-ID.",
+        "De app vraagt alleen om het geheim in een eigen venster, dat je opslag en je account noemt: lees het adres dat daarin staat voordat je typt. Al het andere dat om het geheim van je opslag vraagt, inclusief een veld op de pagina zelf, is niet de app."
+      ]
+    },
+    "own-storage-providers": {
+      "q": "Hoe stel ik Nextcloud, Synology of een bucket in voor PrivacyNotes?",
+      "a": [
+        "Geef PrivacyNotes een eigen login die maar bij één plek kan. Maak op Nextcloud een gebruiker speciaal voor PrivacyNotes aan en een app-wachtwoord daarvoor, want een app-wachtwoord van je eigen gebruiker kan bij al je bestanden, agenda's en contacten. Gebruik op Synology een gebruiker die geen beheerder is, met rechten op slechts één gedeelde map. Maak voor een bucket een access key aan die alleen in die bucket mag lezen, schrijven, opsommen en verwijderen en verder niets. Maak op Amazon S3 een IAM-gebruiker aan waarvan het beleid alleen die bucket noemt, en daarna een access key ervoor.",
+        "Twee accounts in één bucket blijven alleen gescheiden door sleutels die elk alleen bij de map van één account kunnen, want een sleutel voor de hele bucket kan bij allebei. Geef elk account dus een eigen bucket, of op WebDAV een eigen gebruiker. Maak op WebDAV eerst de map aan en gebruik het volledige adres ervan, zoals `https://cloud.example.net/remote.php/dav/files/anna/PrivacyNotes/`. Op Synology ziet dat eruit als `https://<name>.synology.me:5006/<shared folder>/`."
+      ]
+    },
+    "own-storage-certificate": {
+      "q": "Mijn NAS gebruikt een eigen certificaat. Hoe krijg ik er een dat de app accepteert?",
+      "a": [
+        "De app accepteert alleen certificaten van openbare certificaatautoriteiten. Een NAS met het certificaat waarmee hij is geleverd mislukt bij de test met \"Je NAS gebruikt een eigen certificaat, dat de app niet kan controleren.\", en dat geldt ook voor een certificaat van een eigen lokale certificaatautoriteit. Op drie manieren kom je aan een openbaar certificaat:",
+        "- Het gratis adres dat de fabrikant van je NAS aanbiedt, met een Let's Encrypt-certificaat (Synology, QNAP). Dat wordt via DNS gecontroleerd en heeft geen open poort nodig.\n- Een Tailscale-naam, met HTTPS ingeschakeld in je tailnet. Elk apparaat dat dit gebruikt moet in je tailnet zitten, en de naam van het apparaat verschijnt in de openbare certificaatlogs. `tailscale serve` vernieuwt het certificaat vanzelf; een `tailscale cert`-bestand moet je met de hand vernieuwen voordat het verloopt.\n- Een eigen domein, met een certificaat van Let's Encrypt. Voor de gebruikelijke controle moet poort 80 openstaan."
       ]
     },
     "spoiler-text": {
@@ -1153,6 +1240,17 @@
         "Dit zijn de functies, en ze zijn te combineren met `+`, `-`, `*`, `/`, `^` voor een macht en haakjes:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` en `COUNT` werken over een bereik, zoals in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` en `LOG` werken op één waarde, zoals in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` en `PHI` zijn constanten, en `RAND` geeft een willekeurig getal\n- `=B7-B2` trekt de ene cel van de andere af, en `=SUM(B2:B10)*0.2` neemt een percentage van een totaal",
         "Klik op een cel die een antwoord toont en de formule komt terug, klaar om te wijzigen. Je notitie bewaart de formule zelf, nooit het resultaat, dus een export en elke andere Markdown-app tonen `=SUM(B2:B10)` precies zoals je het schreef."
+      ]
+    },
+    "gpx-tracks": {
+      "q": "Kan ik GPS-tracks, routes of GPX-bestanden aan een notitie toevoegen?",
+      "a": [
+        "Ja. Sleep een `.gpx`-, `.kml`-, `.kmz`- of `.geojson`-bestand rechtstreeks in een notitie, of kies **Kaart / GPS-track** in het menu Invoegen op de opmaakbalk en schakel over naar **Track / route**. Open voor grote archieven uit Strava, Google Maps, Organic Maps of een map met GPX-bestanden Instellingen > Overzetten > Importeren.",
+        "Om alle ondersteunde grafieken en statistieken in één keer uit te proberen, download je het voorbeeld-GPX-bestand en sleep je het in een notitie (of importeer je het via Instellingen > Overzetten > Importeren).",
+        "[Voorbeeld-GPX-track (.gpx)](/help/gpx-track-example.gpx)",
+        "PrivacyNotes tekent de route op een zelf gehoste kaart (`maps.privacynotes.app`) en toont alleen de statistieken en grafieken die in je bestand staan:",
+        "- Afstand, bewogen en verstreken tijd, gemiddeld en maximaal tempo of snelheid, en stijging en daling\n- Interactieve grafieken waar je overheen kunt bewegen of slepen om een live stip langs de route te verplaatsen: Hoogte, Tempo / Snelheid, Hartslag en Vermogen\n- Tussentijden per kilometer of per mijl die elk deel op de kaart markeren als je erop klikt\n- Cadans, omgevingstemperatuur, calorieën en benoemde waypoint-chips wanneer die in het bestand staan",
+        "Wissel tussen **Metrisch (km, m, °C)** en **Imperiaal (mi, ft, °F)** bij Instellingen > Agenda > Datum en tijd. Tracks worden opgeslagen in standaard Markdown-codeblokken en op je apparaat versleuteld samen met de rest van je notitie, en je kunt elke track op elk moment weer exporteren naar een `.gpx`-bestand."
       ]
     },
     "statistics": {
@@ -1202,23 +1300,34 @@
     "ninja-quick-add": {
       "q": "Hoe voeg ik een afspraak of taak toe door een zin te typen?",
       "a": [
-        "Druk op Cmd+K of Ctrl+K, typ `+` en de zin, bijvoorbeeld `+Tandarts vr 15:00 1 uur vooraf`, en druk op Enter. Ninja leest de dag, de tijd, een duur, een herhaling en een melding, en de rest wordt de titel. Elk onderdeel dat hij heeft gelezen, verschijnt als chip voordat je op Enter drukt, zodat je het resultaat eerst ziet. Druk overal op Q om het vak te openen met `+` al getypt.",
-        "Zet `taak`, `notitie` of `dagboek` voorop of achteraan om het soort te kiezen; zonder krijg je een afspraak. `/Reizen` zet het in een map, `#school` voegt een tag toe en `@werk` bergt het op in een ruimte. Om een woord als tekst te houden, zet je het tussen aanhalingstekens (`\"vrijdag\" feest`) of klik je op de chip. Zie [de datums die Ninja begrijpt](/nl/help/ninja-dates). Ninja en de agenda zijn gratis, en [meldingen gaan af met Pro](/nl/help/reminders)."
+        "Druk op Cmd+K of Ctrl+K, typ `+` en de zin, bijvoorbeeld `+Tandarts vr 15:00 1 uur vooraf`, en druk op Enter. Ninja leest de dag, de tijd, een duur, een herhaling, een melding en een prioriteit, en de rest wordt de titel. Elk onderdeel dat hij heeft gelezen, verschijnt als chip voordat je op Enter drukt, zodat je het resultaat eerst ziet. Druk overal op Q om het vak te openen met `+` al getypt.",
+        "Zet `taak`, `notitie` of `dagboek` voorop of achteraan om het soort te kiezen; zonder krijg je een afspraak (of een takenlijst wanneer je een prioriteit typt zonder datum). `/Reizen` zet het in een map, `#school` voegt een tag toe, `@werk` bergt het op in een ruimte, en `high priority` of `p1` stelt de prioriteit in. Kom je uit een andere app? [Ninja begrijpt ook korte notaties voor snel toevoegen uit Super Productivity, Todoist, TickTick, Obsidian en meer](/nl/help/ninja-short-syntax), en vertaalt ze terwijl je typt naar gewone woorden. Om een woord als tekst te houden, zet je het tussen aanhalingstekens (`\"vrijdag\" feest`) of klik je op de chip. Zie [de datums die Ninja begrijpt](/nl/help/ninja-dates). Ninja en de agenda zijn gratis, en [meldingen gaan af met Pro](/nl/help/reminders)."
       ]
     },
     "ninja-dates": {
       "q": "Welke datums en tijden kan ik in Ninja typen?",
       "a": [
-        "Ninja leest datums zoals je ze tegen een mens zou zeggen. Typ alleen een datum, zoals `morgen` of `31 okt`, en de eerste rij opent de agenda op die dag. Na `+` bepalen dezelfde woorden de dag van een nieuw item:",
-        "- Dagen: `vanavond`, `deze zaterdag`, `overmorgen`, `over 3 dagen`, `31 okt`, `2026-12-24`\n- Tijden en duur: `12 uur`, `15:00`, `9-17`, `15:00 gedurende 30 min`, `gedurende 3 dagen`\n- Perioden: `vr tot zo`, `20-25 okt`\n- Herhalingen: `elke werkdag`, `elke andere vrijdag`, `elke vrijdag tot 20 dec`, `elke maandag 10 keer`\n- Meldingen: `1 uur vooraf`, `melding 1 dag en 1 uur`",
-        "Een datum in cijfers volgt de **Datumnotatie** in Instellingen > Datum en tijd, dus `12/24` leest eerst de maand of eerst de dag, zoals jij het instelt. Een jaar blijft een jaar: `31 okt 2027` is nooit 20:27. De datumwoorden volgen de taal van de app, en het woord `add` werkt als `+`, in het Engels en in je eigen taal. [Ninja is gratis](/nl/help/ninja)."
+        "Ninja leest datums zoals je ze tegen een mens zou zeggen. Typ alleen een datum, zoals `morgen` of `31 okt`, en de eerste rij opent de agenda op die dag. Na `+` plannen dezelfde woorden een nieuw item in, en vóór `>>` [stellen ze een inline herinnering of herhaling op een taak in](/nl/help/ninja-add-to-list) (om 09:00 als je geen tijd invult):",
+        "- Dagen: `vanavond`, `deze zaterdag`, `overmorgen`, `over 3 dagen`, `31 okt`, `2026-12-24`\n- Tijden en duur: `12 uur`, `15:00`, `9-17`, `15:00 gedurende 30 min`, `gedurende 3 dagen`\n- Perioden: `vr tot zo`, `20-25 okt`\n- Herhalingen: `elke werkdag`, `elke andere vrijdag`, `laatste vrijdag van elke maand`, `elke vrijdag tot 20 dec`, `elke maandag 10 keer`\n- Afspraakmeldingen: `1 uur vooraf`, `melding 1 dag en 1 uur`",
+        "Een datum in cijfers volgt de **Datumnotatie** in Instellingen > Agenda > Datum en tijd, dus `12/24` leest eerst de maand of eerst de dag, zoals jij het instelt. Een jaar blijft een jaar: `31 okt 2027` is nooit 20:27. De datumwoorden volgen de taal van de app, en het woord `add` werkt als `+`, in het Engels en in je eigen taal. Gebruik je liever symboolnotaties uit een andere app? Zie [ondersteunde syntaxis voor snel toevoegen](/nl/help/ninja-short-syntax). [Ninja is gratis](/nl/help/ninja), en [herinneringen gaan af met Pro](/nl/help/reminders)."
+      ]
+    },
+    "ninja-short-syntax": {
+      "q": "Begrijpt Ninja de syntaxis voor snel toevoegen uit Todoist, Super Productivity, TickTick of andere apps?",
+      "a": [
+        "Ja - en je hoeft er niets van uit je hoofd te leren. Ninja is gemaakt om gewone, natuurlijke woorden in jouw taal te begrijpen, zonder syntaxis om te onthouden. Maar als je vingers al korte notaties uit een andere app gewend zijn, begrijpen Ninja (`Cmd+K` of `Q`), toevoegen aan lijsten met `>>` en het snelinvoervak in Taken die ook - en laten ze er tijdens het typen rustig de versie in gewone woorden onder zien.",
+        "`+Koffie met Anna #vrienden @13:00 t60m p1`",
+        "Die regel maakt vandaag een item aan van 13:00 tot 14:00, met de tag `#vrienden` en prioriteit Hoog (`P1`) - en Ninja fluistert er direct onder `Geen symbolen nodig: 13:00 gedurende 60m hoge prioriteit`. Klik op die tip om over te schakelen naar gewone woorden, of klik op een chip om dat woord toch in de titel te houden.",
+        "**Ondersteunde syntaxis per app:**",
+        "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (datum), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (duur), `+Map`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` of `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Map`, `#tag`, natuurlijke datums\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, natuurlijke datums en tijden\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Map`, natuurlijke datums en tijden\n- **Obsidian Tasks:** `#tag`, prioriteit (`🔺` / `⏫` Hoog, `🔼` Gemiddeld, `🔽` Laag), datums (`📅` / `🛫` / `⏳ 2026-12-12`), herhalingen (`🔁 every week`)\n- **todo.txt:** vooraan `(A)` / `(B)` / `(C)`, `+Map`, `due:2026-12-12`, `t:2026-12-12`",
+        "E-mailadressen (`max@example.com`), codes met hoofdletters (`Fix P1`), bestandstypen (`mp3`) en leestekens (`Klaar!`) blijven ongemoeid in je titel staan. Alles draait lokaal op je apparaat. [Ninja](/nl/help/ninja) en prioriteiten zijn gratis, en [taakherinneringen](/nl/help/reminders) zijn onderdeel van Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Hoe voeg ik taken aan een lijst toe zonder haar te openen?",
       "a": [
-        "Typ in Ninja de taken, dan `>>` en de naam van de lijst, en druk op Enter: `melk, eieren >> boodsch` voegt twee taken toe aan het einde van je lijst Boodschappen, en je blijft waar je bent. Een paar letters van de naam zijn genoeg. Een naam die nog geen lijst heeft, maakt die lijst met de taken erin. In een notitie of dagboeknotitie komt de tekst als alinea terecht.",
-        "Komma's splitsen de taken, en aanhalingstekens houden een komma vast, dus `\"sokken, warme\", oplader` maakt er twee. Een melding bevestigt wat is toegevoegd, en als die lijst open is, haalt één keer Ongedaan maken het terug. Ninja schrijft nooit in [een item achter je PIN](/nl/help/locked-vs-protected), een alleen-lezen item of een Kanbanbord. [Taken](/nl/help/tasks) en Ninja zijn gratis."
+        "Typ in Ninja de taken, dan `>>` en de naam van de lijst, en druk op Enter: `melk, eieren >> boodsch` voegt twee taken toe aan je lijst Boodschappen zonder je notitie te verlaten. Een paar letters van de naam zijn genoeg, en een nieuwe naam maakt die lijst voor je aan. In een takenlijst worden [datums, tijden, herhalingen](/nl/help/ninja-dates) en prioriteiten (zoals `Tandarts bellen morgen 9:00 p1 >> Klusjes`) voorvertoond en opgeslagen als inline chips voor herinneringen en prioriteiten (09:00 als je geen tijd opgeeft). In een notitie of dagboeknotitie komt de tekst als alinea terecht.",
+        "Komma's splitsen de taken, en aanhalingstekens houden een komma vast, dus `\"sokken, warme\", oplader` maakt er twee. Een melding bevestigt wat is toegevoegd, en als die lijst open is, haalt één keer Ongedaan maken het terug. Ninja schrijft nooit in [een item achter je PIN](/nl/help/locked-vs-protected), een alleen-lezen item of een Kanbanbord. [Taken](/nl/help/tasks), prioriteiten en Ninja zijn gratis; voor [taakherinneringen](/nl/help/reminders) heb je Pro nodig."
       ]
     },
     "window-zoom": {
@@ -1238,7 +1347,7 @@
     "date-format": {
       "q": "Kan ik de datumnotatie aanpassen?",
       "a": [
-        "Ja, bij Instellingen > Datum en tijd. **Datumnotatie** biedt Automatisch, Dag eerst, Maand eerst en Jaar eerst (ISO), en **Tijdnotatie** biedt Automatisch, 24 uur en 12 uur. Automatisch volgt de taal van de app en de regio van elk apparaat, en je keuze geldt op al je apparaten.",
+        "Ja, bij Instellingen > Agenda > Datum en tijd. **Datumnotatie** biedt Automatisch, Dag eerst, Maand eerst en Jaar eerst (ISO), en **Tijdnotatie** biedt Automatisch, 24 uur en 12 uur. Automatisch volgt de taal van de app en de regio van elk apparaat, en je keuze geldt op al je apparaten.",
         "[Dagboeknotities krijgen hun titel van de datum](/nl/help/journal), en **Dagboektitels** op dezelfde plek biedt kant-en-klare notaties in jouw datumnotatie, of **Eigen patroon** om er zelf een te bouwen uit tokens zoals `YYYY`, `MMMM` en `ddd`, waarbij woorden tussen vierkante haken blijven zoals je ze typt. Een nieuw patroon geldt alleen voor nieuwe notities. Om de datum van vandaag in een notitie te zetten, druk je op Cmd+; op een Mac of Ctrl+; op Windows en Linux, en met Shift erbij komt ook de tijd erin. Dit is allemaal gratis."
       ]
     },
@@ -1246,7 +1355,7 @@
       "q": "Kan ik een takenlijst leegmaken, sorteren of herschikken?",
       "a": [
         "Ja. Het \"...\"-menu van de notitie heeft **Alle items uitvinken** om een lijst opnieuw te gebruiken, **Afgevinkte items verwijderen** om de afgeronde weg te halen, en **Items sorteren op status** om afgevinkte items onder de rest te zetten. Elke optie verschijnt alleen als die iets zou veranderen. Verwijderen vraagt eerst om bevestiging, en sorteren en alles uitvinken maak je ongedaan met Cmd+Z of Ctrl+Z. Onderaan de notitie staat je voortgang, zoals \"3 van 6 afgevinkt\".",
-        "Om zelf de volgorde te bepalen, sleep je de greep aan het eind van een item. Ingesprongen items gaan mee, en Escape annuleert het slepen. De greep verschijnt op een computer als je eroverheen beweegt, en blijft op een touchscreen licht zichtbaar. Een afgevinkt item schuift standaard onder de niet-afgevinkte items in zijn lijst; zet dat uit met **Afgevinkte items omlaag verplaatsen** bij Instellingen > Editor. Dit is allemaal gratis."
+        "Om zelf de volgorde te bepalen, sleep je de greep aan het eind van een item. Ingesprongen items gaan mee, en Escape annuleert het slepen. De greep verschijnt op een computer als je eroverheen beweegt, en blijft op een touchscreen licht zichtbaar. Een afgevinkt item schuift standaard onder de niet-afgevinkte items in zijn lijst; wijzig dat naar **Op zijn plek houden** of **Gegroepeerd** (in een inklapbare sectie Voltooid) onder **Bij afvinken** bij Instellingen > Taken. Dit is allemaal gratis."
       ]
     },
     "find-in-note": {
@@ -1281,7 +1390,7 @@
       "q": "Werken herinneringen uit de agenda als de app gesloten is?",
       "a": [
         "Op een telefoon wel: tot 64 meldingen, tot 400 dagen vooruit, worden aan de telefoon zelf doorgegeven, dus ze gaan af terwijl PrivacyNotes gesloten is; als je de app opent en ontgrendelt, worden er meer doorgegeven. In de desktop-app gaat een herinnering af zolang de app draait, en in een browser zolang PrivacyNotes in een tabblad open is. Elk apparaat plant zijn herinneringen op basis van de items die het bewaart, dus er komt geen herinnering van de server, en de titel, tijd en dag van een item synchroniseren alleen binnen het versleutelde item.",
-        "Voeg een melding toe via de rij Melding in de weergave Planning van een item, tot vijf per item, en stel de standaarden in onder Instellingen > Datum en tijd > Agenda, waar ook \"Titels tonen in herinneringen\" staat. [Een item achter je PIN](/nl/help/locked-vs-protected) gaat altijd af als \"Herinnering\" met de tijd, en dat geldt ook voor elke melding die is ingepland terwijl de app-vergrendeling aan staat. Een melding die werd doorgegeven voordat de vergrendeling aan stond, kan haar titel houden tot ze afgaat. Herinneringen horen bij Pro; [de agenda zelf is gratis](/nl/help/calendar)."
+        "Voeg een melding toe via de rij Melding in de weergave Planning van een item, tot vijf per item, en stel de standaarden in onder Instellingen > Agenda. Ook \"Titels tonen in herinneringen\" staat daar, met chips per type zodat je kunt kiezen welke meldingen namen op je vergrendelscherm tonen (Kluisitems en medicijnen blijven standaard verborgen). [Een item achter je PIN](/nl/help/locked-vs-protected) gaat altijd af als \"Herinnering\" met de tijd, en dat geldt ook voor elke melding die is ingepland terwijl de app-vergrendeling aan staat. Een melding die werd doorgegeven voordat de vergrendeling aan stond, kan haar titel houden tot ze afgaat. Herinneringen horen bij Pro; [de agenda zelf is gratis](/nl/help/calendar)."
       ]
     },
     "calendar-time-zones": {
@@ -1372,8 +1481,8 @@
     "medication-reminder-privacy": {
       "q": "Toont een medicatieherinnering de naam van het medicijn?",
       "a": [
-        "Nee. Elke medicatieherinnering zegt \"Medicatieherinnering\" en de tijd, welk medicijn het ook is, zodat een vergrendeld scherm of een lijst met meldingen nooit laat zien wat je neemt. Dit geldt ook als \"Titels tonen in herinneringen\" aanstaat [voor je agenda-items](/nl/help/reminders).",
-        "Op een telefoon worden de herinneringstijden vooraf aan de telefoon doorgegeven, zodat ze afgaan terwijl de app gesloten is, en die meldingen bevatten alleen die tekst en de tijd. Een tik op een melding opent de app bij de check-in van vandaag, waar je de dosis markeert."
+        "Standaard niet. Medicatieherinneringen zeggen \"Medicatieherinnering\" en de tijd, zodat een vergrendelscherm of meldingslijst niet laat zien wat je inneemt. Wil je dat de naam van het medicijn wel wordt getoond, zet dan de chip **Medicatie** aan onder Instellingen > Agenda > Titels tonen in herinneringen [voor je meldingen](/nl/help/reminders); zolang de app-vergrendeling aan staat, blijven meldingen algemeen.",
+        "Op een telefoon worden de herinneringstijden vooraf aan de telefoon doorgegeven, zodat ze afgaan terwijl de app gesloten is. Een tik op een melding opent de app bij de check-in van vandaag, waar je de dosis markeert."
       ]
     },
     "medication-supply": {

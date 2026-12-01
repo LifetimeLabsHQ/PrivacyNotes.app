@@ -170,3 +170,47 @@ fn preserves_non_appimage_deb_environment_and_user_fontconfig() {
         Some("1")
     );
 }
+
+#[test]
+fn strips_stale_launch_tokens_and_applies_fresh_activation_env() {
+    let inherited = vec![
+        ("DISPLAY", ":0"),
+        ("WAYLAND_DISPLAY", "wayland-0"),
+        ("XDG_ACTIVATION_TOKEN", "stale-from-app-launch"),
+        ("DESKTOP_STARTUP_ID", "stale_TIME1"),
+    ];
+
+    let mut env = tauri_plugin_opener::clean_host_env(inherited);
+    let cleaned = to_map(env.clone());
+    assert!(!cleaned.contains_key("XDG_ACTIVATION_TOKEN"));
+    assert!(!cleaned.contains_key("DESKTOP_STARTUP_ID"));
+
+    let fresh = tauri_plugin_opener::LinuxActivationToken {
+        xdg_activation_token: Some("fresh-wl-token".to_owned()),
+        desktop_startup_id: Some("fresh-wl-token".to_owned()),
+    };
+    assert_eq!(fresh.portal_token(), Some("fresh-wl-token"));
+
+    tauri_plugin_opener::apply_activation_env(&mut env, &fresh);
+    let with_fresh = to_map(env);
+    assert_eq!(
+        with_fresh.get("XDG_ACTIVATION_TOKEN").map(String::as_str),
+        Some("fresh-wl-token")
+    );
+    assert_eq!(
+        with_fresh.get("DESKTOP_STARTUP_ID").map(String::as_str),
+        Some("fresh-wl-token")
+    );
+
+    let x11_only = tauri_plugin_opener::LinuxActivationToken {
+        xdg_activation_token: None,
+        desktop_startup_id: Some("privacynotes-10-1_TIME12345".to_owned()),
+    };
+    assert_eq!(x11_only.portal_token(), Some("privacynotes-10-1_TIME12345"));
+
+    let empty = tauri_plugin_opener::LinuxActivationToken {
+        xdg_activation_token: Some(String::new()),
+        desktop_startup_id: None,
+    };
+    assert_eq!(empty.portal_token(), None);
+}

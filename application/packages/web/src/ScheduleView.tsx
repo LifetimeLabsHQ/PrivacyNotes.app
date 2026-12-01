@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
-import { BellSimple, CalendarX, CalendarDots, Check, Clock, Repeat as RepeatGlyph, Sun, X, ArrowRight } from './icons';
+import { useTranslation } from 'react-i18next';
+import { BellSimple, CalendarBlank, CalendarPlus, CalendarX, CalendarDots, Check, Clock, Repeat as RepeatGlyph, Sun, X, ArrowRight } from './icons';
 import type { LocalNote } from './db';
 import { MonthGrid } from './MonthGrid';
 import { formatDay, toLocalIso, weekdayDate, weekdayLabel } from './intlFormat';
@@ -42,11 +42,14 @@ import { TimeInput } from './TimeInput';
 /**
  * The Schedule view of the "..." menu: the day on the grid, then the rows a
  * type gets. An event: Ends, All day, Starts and Ends at, Repeat, Alert. A
- * note or a task list: the same, with "Convert to Event to repeat it" in
- * place of Repeat, and Remove from calendar. A journal entry: Entry date, All
- * day, the times and Alert. Repeat, Ends and Alert open their own views
- * inside the same menu, as Color does. Every change goes through `onEdit`,
- * which asks "Change this item?" on a repeating event.
+ * task list: Start date (optional, turns the schedule into a Start -> Due span),
+ * All day, Time, Repeat, Alert (with optional specific-date reminder), and
+ * Remove from calendar. A note: All day, Time (Ends and Ends at stay hidden
+ * unless the item already carries one), Repeat, Alert, and Remove from calendar.
+ * A journal entry: Entry date, All day, Time and Alert. Repeat, Ends, Start
+ * date and Alert open their own views inside the same menu, as Color does.
+ * Every change goes through `onEdit`, which asks "Change this item?" on a
+ * repeating item opened on a calendar occurrence.
  * Spec: docs/internal/specs/calendar-pillar-spec.md (steps 4, 6 and 7, section 4.4)
  */
 
@@ -61,14 +64,12 @@ export type MenuUi = {
 type Props = {
   ui: MenuUi;
   note: LocalNote;
-  /** The occurrence a repeating event was opened on. */
+  /** The occurrence a repeating item was opened on. */
   occurrence: string | null;
   journalDays?: JournalDays;
   onSetJournalDate?: (day: string) => void;
   onSetNoteDate?: (day: string | null) => void;
   onEdit: (edit: ScheduleEdit) => void;
-  /** Opens Convert to, where a note becomes an event. */
-  onMakeEvent: () => void;
   /** Alerts open (Pro, or the demo). */
   alertsUnlocked: boolean;
   /** Draw the Pro mark (not Pro, the demo included). */
@@ -79,7 +80,7 @@ type Props = {
   initialSub?: 'ends' | 'repeat' | 'alerts';
 };
 
-type Sub = 'main' | 'ends' | 'repeat' | 'repeatCustom' | 'alerts';
+type Sub = 'main' | 'start' | 'starts' | 'due' | 'ends' | 'repeat' | 'repeatCustom' | 'alerts';
 
 const NO_DAYS: ReadonlySet<string> = new Set();
 const TIME_FIELD = 'w-[5.5rem] h-8 rounded-md border border-divider bg-track px-2 text-body text-pn tabular-nums text-center focus:border-accent outline-none';
@@ -90,7 +91,7 @@ function TimeField({ day, value, onCommit, onDraft, label, className = TIME_FIEL
 }
 
 export default function ScheduleView({
-  ui, note, occurrence, journalDays, onSetJournalDate, onSetNoteDate, onEdit, onMakeEvent,
+  ui, note, occurrence, journalDays, onSetJournalDate, onSetNoteDate, onEdit,
   alertsUnlocked, showPro, onUpgrade, onBack, initialSub,
 }: Props) {
   const { t } = useTranslation('shell');
@@ -100,11 +101,16 @@ export default function ScheduleView({
 
   const journal = note.type === 'journal';
   const event = note.type === 'event';
+  const task = note.type === 'task';
   const s = scheduleOf(note.trackers as Record<string, unknown> | undefined, note.type, journal ? entryDayOf(note) : journalDateOf(note));
   // The day the view shows: the occurrence a series was opened on.
   const shownDay = s ? (occurrence && s.repeat ? occurrence : s.day) : null;
   const len = s?.end ? dayNumber(s.end) - dayNumber(s.day) : 0;
   const shownEnd = shownDay && len > 0 ? shiftDay(shownDay, len) : null;
+  // On a task list, a single date is the Due date; when a span is set,
+  // journalDate is Start date and dateEnd is Due date.
+  const shownStart = task && shownEnd ? shownDay : null;
+  const shownDue = task ? (shownEnd ?? shownDay) : null;
 
   function pickDay(day: string) {
     if (journal) {
@@ -113,6 +119,16 @@ export default function ScheduleView({
     }
     if (!shownDay) {
       onSetNoteDate?.(day);
+      return;
+    }
+    if (task && shownStart) {
+      if (day > shownStart) {
+        if (day !== shownDue) onEdit({ end: day });
+      } else if (day === shownStart) {
+        onEdit({ end: null });
+      } else {
+        onEdit({ shiftDays: dayNumber(day) - dayNumber(shownStart), end: null });
+      }
       return;
     }
     if (day !== shownDay) onEdit({ shiftDays: dayNumber(day) - dayNumber(shownDay) });
@@ -135,19 +151,104 @@ export default function ScheduleView({
     const shiftDays = dayNumber(day) - dayNumber(shownDay);
     onEdit({
       ...(shiftDays ? { shiftDays } : {}),
+      ...(task && shownStart ? { end: null } : {}),
       time,
       ...(alerts ? { alerts } : {}),
     });
+  }
+
+  if (sub === 'start' && task && shownDay && shownDue) {
+    return (
+      <>
+        <BackRow title={t('taskReminder.startDate')} onBack={() => setSub('main')} />
+        <div className="px-3 pt-3 pb-2">
+          <MonthGrid
+            wide
+            marked={NO_DAYS}
+            selected={shownStart ?? shownDue}
+            range={shownStart ? { start: shownStart, end: shownDue } : undefined}
+            initialMonth={shownStart ?? shownDue}
+            onPick={(day) => {
+              if (day < shownDue) {
+                onEdit({ shiftDays: dayNumber(day) - dayNumber(shownDay), end: shownDue });
+              } else {
+                onEdit({ shiftDays: dayNumber(day) - dayNumber(shownDay), end: null });
+              }
+              setSub('main');
+            }}
+          />
+        </div>
+        <Group>
+          <ActionItem
+            label={t('noteOptionsMenu.noDate')}
+            icon={<CalendarDots aria-hidden="true" />}
+            value={!shownStart ? <Check aria-hidden="true" /> : undefined}
+            onClick={() => {
+              if (shownStart) onEdit({ shiftDays: dayNumber(shownDue) - dayNumber(shownDay), end: null });
+              setSub('main');
+            }}
+          />
+        </Group>
+      </>
+    );
+  }
+
+  if (sub === 'due' && task && shownDay && shownDue) {
+    return (
+      <>
+        <BackRow title={t('taskReminder.dueDate')} onBack={() => setSub('main')} />
+        <div className="px-3 pt-3 pb-2">
+          <MonthGrid
+            wide
+            marked={NO_DAYS}
+            selected={shownDue}
+            range={shownStart ? { start: shownStart, end: shownDue } : undefined}
+            initialMonth={shownDue}
+            onPick={(day) => {
+              pickDay(day);
+              setSub('main');
+            }}
+          />
+        </div>
+      </>
+    );
+  }
+
+  if (sub === 'starts' && event && shownDay) {
+    return (
+      <>
+        <BackRow title={t('noteOptionsMenu.starts')} onBack={() => setSub('main')} />
+        <div className="px-3 pt-3 pb-2">
+          <MonthGrid
+            wide
+            marked={NO_DAYS}
+            selected={shownDay}
+            range={shownEnd ? { start: shownDay, end: shownEnd } : undefined}
+            initialMonth={shownDay}
+            onPick={(day) => {
+              if (shownEnd && day < shownEnd) {
+                onEdit({ shiftDays: dayNumber(day) - dayNumber(shownDay), end: shownEnd });
+              } else if (day !== shownDay) {
+                onEdit({ shiftDays: dayNumber(day) - dayNumber(shownDay), ...(shownEnd ? { end: null } : {}) });
+              }
+              setSub('main');
+            }}
+          />
+        </div>
+      </>
+    );
   }
 
   if (sub === 'ends' && shownDay) {
     return (
       <>
         <BackRow title={t('noteOptionsMenu.ends')} onBack={() => setSub('main')} />
-        <div className="flex justify-center px-2 pt-3 pb-2">
+        <div className="px-3 pt-3 pb-2">
           <MonthGrid
+            wide
             marked={NO_DAYS}
             selected={shownEnd ?? shownDay}
+            range={shownEnd ? { start: shownDay, end: shownEnd } : undefined}
             initialMonth={shownEnd ?? shownDay}
             onPick={(day) => {
               onEdit({ end: day > shownDay ? day : null });
@@ -243,76 +344,101 @@ export default function ScheduleView({
           })}
         </div>
       )}
-      <div className="flex justify-center px-2 pt-3 pb-2">
+      <div className="px-3 pt-3 pb-2">
         <MonthGrid
           key={note.id}
+          wide
           marked={journal ? (journalDays ?? NO_DAYS) : NO_DAYS}
-          selected={shownDay ?? undefined}
-          initialMonth={shownDay ?? undefined}
+          selected={(task ? shownDue : shownDay) ?? undefined}
+          range={shownDay && shownEnd ? { start: shownDay, end: shownEnd } : undefined}
+          initialMonth={(task ? shownDue : shownDay) ?? undefined}
           onPick={pickDay}
         />
       </div>
-      {s && shownDay && (
-        <Group>
-          {!journal && (
-            <ActionItem
-              label={t('noteOptionsMenu.ends')}
-              icon={<ArrowRight aria-hidden="true" />}
-              value={shownEnd ? formatDay(shownEnd, 'weekdayDate') : t('noteOptionsMenu.sameDay')}
-              chevron
-              onClick={() => setSub('ends')}
+      {s && shownDay && (() => {
+        const showEndTime = event || !!s.timeEnd;
+        const timeRowLabel = showEndTime ? t('noteOptionsMenu.starts') : t('quickAdd.syntax.time.label');
+        return (
+          <Group>
+            {task && (
+              <>
+                <ActionItem
+                  label={t('taskReminder.startDate')}
+                  icon={<CalendarBlank aria-hidden="true" />}
+                  value={shownStart ? formatDay(shownStart, 'weekdayDate') : t('noteOptionsMenu.noDate')}
+                  chevron
+                  onClick={() => setSub('start')}
+                />
+                <ActionItem
+                  label={t('taskReminder.dueDate')}
+                  icon={<CalendarPlus aria-hidden="true" />}
+                  value={shownDue ? formatDay(shownDue, 'weekdayDate') : t('noteOptionsMenu.noDate')}
+                  chevron
+                  onClick={() => setSub('due')}
+                />
+              </>
+            )}
+            {!journal && !task && event && (
+              <ActionItem
+                label={t('noteOptionsMenu.starts')}
+                icon={<CalendarBlank aria-hidden="true" />}
+                value={formatDay(shownDay, 'weekdayDate')}
+                chevron
+                onClick={() => setSub('starts')}
+              />
+            )}
+            {!journal && !task && (event || !!shownEnd) && (
+              <ActionItem
+                label={t('noteOptionsMenu.ends')}
+                icon={<ArrowRight aria-hidden="true" />}
+                value={shownEnd ? formatDay(shownEnd, 'weekdayDate') : t('noteOptionsMenu.sameDay')}
+                chevron
+                onClick={() => setSub('ends')}
+              />
+            )}
+            <ToggleItem
+              label={t('shell:calendar.allDay')}
+              icon={<Sun aria-hidden="true" />}
+              checked={!s.time}
+              onClick={() => onEdit(s.time ? { time: null } : event ? { time: '09:00', timeEnd: '10:00' } : { time: '09:00' })}
             />
-          )}
-          <ToggleItem
-            label={t('shell:calendar.allDay')}
-            icon={<Sun aria-hidden="true" />}
-            checked={!s.time}
-            onClick={() => onEdit(s.time ? { time: null } : { time: '09:00', timeEnd: '10:00' })}
-          />
-          {s.time && (
-            <div className="px-4 py-1.5 flex items-center gap-3 text-body text-pn">
-              <Clock aria-hidden="true" className="shrink-0 text-accent" />
-              <span className="flex-1 min-w-0 truncate">{t('noteOptionsMenu.starts')}</span>
-              <TimeField day={shownDay} value={s.time} label={t('noteOptionsMenu.starts')} onCommit={(time) => onEdit({ time })} />
-            </div>
-          )}
-          {s.time && (
-            <div className="px-4 py-1.5 flex items-center gap-3 text-body text-pn">
-              <span className="shrink-0 w-4" />
-              <span className="flex-1 min-w-0 truncate">{t('noteOptionsMenu.endsAt')}</span>
-              <TimeField day={shownDay} value={s.timeEnd} label={t('noteOptionsMenu.endsAt')} onCommit={(timeEnd) => onEdit({ timeEnd })} />
-            </div>
-          )}
-          {event && (
+            {s.time && (
+              <div className="px-4 py-1.5 flex items-center gap-3 text-body text-pn">
+                <Clock aria-hidden="true" className="shrink-0 text-accent" />
+                <span className="flex-1 min-w-0 truncate">{timeRowLabel}</span>
+                <TimeField day={shownDay} value={s.time} label={timeRowLabel} onCommit={(time) => onEdit({ time })} />
+              </div>
+            )}
+            {s.time && showEndTime && (
+              <div className="px-4 py-1.5 flex items-center gap-3 text-body text-pn">
+                <span className="shrink-0 w-4" />
+                <span className="flex-1 min-w-0 truncate">{t('noteOptionsMenu.endsAt')}</span>
+                <TimeField day={shownDay} value={s.timeEnd} label={t('noteOptionsMenu.endsAt')} onCommit={(timeEnd) => onEdit({ timeEnd })} />
+              </div>
+            )}
+            {!journal && (
+              <ActionItem
+                label={t('repeat.label')}
+                icon={<RepeatGlyph aria-hidden="true" />}
+                value={s.repeat ? describeRepeat(s.repeat, s.day, t) : t('repeat.never')}
+                chevron
+                onClick={() => setSub('repeat')}
+              />
+            )}
             <ActionItem
-              label={t('repeat.label')}
-              icon={<RepeatGlyph aria-hidden="true" />}
-              value={s.repeat ? describeRepeat(s.repeat, s.day, t) : t('repeat.never')}
-              chevron
-              onClick={() => setSub('repeat')}
+              label={t('alerts.label')}
+              icon={<BellSimple aria-hidden="true" />}
+              pro={showPro}
+              value={alertsUnlocked ? alertsSummary(s.alerts, shownDay, t) : undefined}
+              chevron={alertsUnlocked}
+              onClick={() => {
+                if (!alertsUnlocked) { onUpgrade(); return; }
+                setSub('alerts');
+              }}
             />
-          )}
-          {(note.type === 'note' || note.type === 'task') && (
-            <ActionItem
-              label={<Trans i18nKey="shell:noteOptionsMenu.makeEvent" components={{ b: <b className="font-semibold" /> }} />}
-              icon={<RepeatGlyph aria-hidden="true" />}
-              chevron
-              onClick={onMakeEvent}
-            />
-          )}
-          <ActionItem
-            label={t('alerts.label')}
-            icon={<BellSimple aria-hidden="true" />}
-            pro={showPro}
-            value={alertsUnlocked ? alertsSummary(s.alerts, shownDay, t) : undefined}
-            chevron={alertsUnlocked}
-            onClick={() => {
-              if (!alertsUnlocked) { onUpgrade(); return; }
-              setSub('alerts');
-            }}
-          />
-        </Group>
-      )}
+          </Group>
+        );
+      })()}
       {(note.type === 'note' || note.type === 'task') && s && (
         <Group>
           <ActionItem
@@ -334,7 +460,7 @@ function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; 
   const { BackRow, Group, ActionItem } = ui;
   const allDayAt = alerts.find((a): a is { days: number; at: string } => 'days' in a)?.at ?? '09:00';
   const presets: Alert[] = timed ? TIMED_ALERTS.map((before) => ({ before })) : ALL_DAY_ALERTS.map((days) => ({ days, at: allDayAt }));
-  const key = (a: Alert) => ('before' in a ? `b${a.before}` : `d${a.days}@${a.at}`);
+  const key = (a: Alert) => ('before' in a ? `b${a.before}` : 'on' in a ? `o${a.on}@${a.at}` : `d${a.days}@${a.at}`);
   const held = new Set(alerts.map(key));
   const custom = alerts.filter((a) => !presets.some((p) => key(p) === key(a)));
   const full = alerts.length >= MAX_ALERTS;
@@ -344,6 +470,11 @@ function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; 
   // The time still being typed: Add follows it, since a click on Add first
   // blurs the field and commits it (#833).
   const [typedAt, setTypedAt] = useState<string | null>(null);
+  const [pickDate, setPickDate] = useState(false);
+  const [specDay, setSpecDay] = useState(day);
+  const [specAt, setSpecAt] = useState(allDayAt);
+  const [typedSpecAt, setTypedSpecAt] = useState<string | null>(null);
+  useEffect(() => (pickDate ? pushEscapeHandler(() => setPickDate(false)) : undefined), [pickDate]);
   const set = (next: Alert[]) => {
     if (next.length > alerts.length) askForRemindersOnce();
     onChange([...next].sort((a, b) => alertOrder(a) - alertOrder(b)));
@@ -357,6 +488,47 @@ function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; 
   const taken = held.has(key(candidate));
   function addCustom() {
     if (!taken && !full) set([...alerts, candidate]);
+  }
+  const specCandidate: Alert = { on: specDay, at: typedSpecAt ?? (isTime(specAt) ? specAt : '09:00') };
+  const specTaken = held.has(key(specCandidate));
+  function addSpecificDate() {
+    if (!specTaken && !full) {
+      set([...alerts, specCandidate]);
+      setPickDate(false);
+    }
+  }
+  if (pickDate) {
+    return (
+      <>
+        <BackRow title={t('alerts.specificDate')} onBack={() => setPickDate(false)} />
+        <div className="px-3 pt-3 pb-2">
+          <MonthGrid
+            wide
+            marked={NO_DAYS}
+            selected={specDay}
+            initialMonth={specDay}
+            onPick={setSpecDay}
+          />
+        </div>
+        <div className="px-4 py-2.5 flex flex-col gap-2 text-compact text-pn">
+          <div className="flex items-center gap-2">
+            <span className="shrink-0 text-pn-muted">{t('alerts.at')}</span>
+            <TimeField
+              day={specDay}
+              value={specAt}
+              label={t('alerts.at')}
+              onCommit={(v) => v && setSpecAt(v)}
+              onDraft={setTypedSpecAt}
+              className="w-[5.25rem] shrink-0 rounded-md border border-divider bg-track px-2 py-1.5 text-body text-pn tabular-nums text-center focus:border-accent outline-none"
+            />
+            <Button action="add" disabled={full || specTaken} onClick={addSpecificDate} className="flex-1 min-w-0 justify-center whitespace-nowrap">
+              {t('common:actions.add')}
+            </Button>
+          </div>
+          {full && <span className="text-small text-pn-muted">{t('alerts.max')}</span>}
+        </div>
+      </>
+    );
   }
   return (
     <>
@@ -388,6 +560,18 @@ function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; 
             onClick={() => set(alerts.filter((x) => key(x) !== key(a)))}
           />
         ))}
+        <ActionItem
+          label={t('alerts.specificDate')}
+          icon={<CalendarDots aria-hidden="true" />}
+          disabled={full}
+          chevron
+          onClick={() => {
+            setSpecDay(day);
+            setSpecAt(allDayAt);
+            setTypedSpecAt(null);
+            setPickDate(true);
+          }}
+        />
       </Group>
       {/* The custom alert in two balanced full-width rows: amount + unit on
           row 1 (so longer translations never clip), and on row 2 the all-day
@@ -522,8 +706,8 @@ function CustomRepeat({ ui, day, current, onBack, onApply }: { ui: MenuUi; day: 
             </label>
           ))}
           {ends === 'on' && (
-            <div className="flex justify-center pt-1">
-              <MonthGrid marked={NO_DAYS} selected={until} initialMonth={until} onPick={(d) => setUntil(d < day ? day : d)} />
+            <div className="pt-1">
+              <MonthGrid wide marked={NO_DAYS} selected={until} initialMonth={until} onPick={(d) => setUntil(d < day ? day : d)} />
             </div>
           )}
         </div>

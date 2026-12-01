@@ -298,6 +298,9 @@
     "collapse": "Fäll ihop avsnittet",
     "expand": "Fäll ut avsnittet"
   },
+  "completedTasks": {
+    "title": "Slutförda"
+  },
   "math": {
     "sourceLabel": "LaTeX-kod"
   },
@@ -381,6 +384,8 @@
     "cardCount_one": "{{count}} kort",
     "cardCount_other": "{{count}} kort",
     "addColumn": "Lägg till kolumn",
+    "syncDone": "Flytta avbockade till Klart",
+    "doneColumn": "Kolumnen Klart",
     "removeBoard": "Ta bort tavla",
     "moveTo": "Flytta till"
   },

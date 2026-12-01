@@ -135,6 +135,10 @@ export function installTouchTooltips(): () => void {
     el.className = `pn-touch-tip pointer-events-none select-none fixed z-[80] flex items-center gap-2 max-w-[min(280px,calc(100vw-16px))] shadow-lg ${TIP_SKIN}`;
     const text = document.createElement('span');
     text.textContent = label;
+    if (host.dataset.pnTouchTipPro === 'only') {
+      // theme-ok: gold on the dark tooltip pill
+      text.className = 'font-semibold text-amber-300';
+    }
     el.appendChild(text);
     if (host.dataset.pnTouchTipPro === '1') {
       const pro = document.createElement('span');

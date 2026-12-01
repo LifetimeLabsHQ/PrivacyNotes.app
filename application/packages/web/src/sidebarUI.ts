@@ -47,4 +47,4 @@ export const SIDEBAR_DROP_INSIDE = 'bg-accent/10 ring-1 ring-accent dark:bg-acce
  * Spec: docs/internal/design/ui-patterns.md section 53 (sidebar rows)
  */
 export const SIDEBAR_ROW_MENU_BUTTON =
-  'shrink-0 inline-flex items-center justify-center w-6 h-6 rounded text-pn-muted hover:text-accent hover:bg-pn/10 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity [@media(hover:none)]:opacity-100 [@media(hover:none)]:self-stretch [@media(hover:none)]:h-auto [@media(hover:none)]:relative [@media(hover:none)]:after:absolute [@media(hover:none)]:after:inset-y-0 [@media(hover:none)]:after:-inset-x-2.5';
+  'shrink-0 inline-flex items-center justify-center w-6 h-6 rounded text-pn-muted hover:text-accent hover:bg-pn/10 opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:self-stretch [@media(hover:none)]:h-auto [@media(hover:none)]:relative [@media(hover:none)]:after:absolute [@media(hover:none)]:after:inset-y-0 [@media(hover:none)]:after:-inset-x-2.5';

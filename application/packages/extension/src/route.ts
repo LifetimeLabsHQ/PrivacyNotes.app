@@ -10,11 +10,12 @@ import { browser } from 'wxt/browser';
 export const ROUTE_KEY = 'popupRoute';
 
 export interface PopupRoute {
-  view: 'addLogin' | 'generator' | 'search' | 'note';
+  view: 'addLogin' | 'generator' | 'search' | 'note' | 'saveTabs';
   /** The page the menu was opened on: a popup that falls back to a window
    *  has no active tab of its own. */
   url: string;
-  /** The words to search for with `search`; the text to start from with `note`. */
+  /** The words to search for with `search`; the text to start from with `note`;
+   *  `'selected'` with `saveTabs` to pre-filter to highlighted tabs. */
   query?: string;
   at: number;
 }

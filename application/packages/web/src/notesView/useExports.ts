@@ -14,6 +14,8 @@ import type { ImageStore } from '../imageStore';
 import type { AttachmentStore } from '../attachmentStore';
 import type { UserSettings } from '../userSettings';
 import { isChunkLoadError, prefetchChunk } from '../chunkLoad';
+import { proUnlocked } from '../demo';
+import type { ParsedSettingsBackup } from '../settingsBackup';
 import { pictureDataUrl } from '../drawing/pictures';
 import { parseScene, toExcalidrawFile } from '../drawing/scene';
 
@@ -44,7 +46,7 @@ export function useExports({
   setExportProgress,
 }: {
   supabase: SupabaseClient;
-  auth: { encryptionKey: Uint8Array };
+  auth: { encryptionKey: Uint8Array; isPro?: boolean };
   userSettings: UserSettings;
   mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
   imageStoreRef: MutableRefObject<ImageStore | null>;
@@ -118,11 +120,16 @@ export function useExports({
         ex.describeMissing,
       );
     });
+  const noteColorSettings = () => ({
+    itemStyles: userSettings.itemStyles,
+    tintNotes: userSettings.tintNotes,
+    noteColorStyle: userSettings.noteColorStyle,
+  });
   const exportSingleHtml = (n: LocalNote) =>
     runExport('html', async () => {
       const ex = await loadExport();
       reportMissing(
-        await ex.exportSingleHtml(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current),
+        await ex.exportSingleHtml(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, noteColorSettings()),
         ex.describeMissing,
       );
     });
@@ -194,7 +201,7 @@ export function useExports({
   };
   const exportAllHtmlZip = (ns: LocalNote[], fileStem?: string) =>
     runBulkExport('html-zip', (ex) => ex.HTML_ARCHIVE_STEPS, async (signal, onProgress) =>
-      (await loadExport()).exportAllHtmlZip(ns, imageStoreRef.current, userSettings.folders, onProgress, attachmentStoreRef.current, signal, fileStem));
+      (await loadExport()).exportAllHtmlZip(ns, imageStoreRef.current, userSettings.folders, onProgress, attachmentStoreRef.current, signal, fileStem, noteColorSettings()));
   const exportAllJson = (ns: LocalNote[]) =>
     runExport('json', async () => (await loadExport()).exportAllJson(ns, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons));
   const exportEncryptedBackup = (ns: LocalNote[]) =>
@@ -219,7 +226,7 @@ export function useExports({
       (await loadExport()).exportDrawingsZip(ns, imageStoreRef.current, onProgress, signal));
   const printNote = (n: LocalNote, titleOnly = false) =>
     runExport('pdf', async () =>
-      (await loadExport()).printNote(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly));
+      (await loadExport()).printNote(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings()));
   const importEncryptedBackup = async (file: File, foreignPhrase?: string): Promise<{ imported: number; updated: number; unchanged: number }> => {
     // The restore matches the backup's notes by id against this device's
     // copy, so it waits for this device's first clean pull (pullState.ts).
@@ -300,8 +307,42 @@ export function useExports({
         trackerSetup: settings.trackerSetup,
       }),
     );
+  const exportSettingsBackup = async (): Promise<boolean> => {
+    let saved = false;
+    await runExport('json', async () => {
+      const { exportSettingsBackupFile } = await import('../settingsBackup');
+      const res = await exportSettingsBackupFile(userSettings);
+      saved = res.saved;
+    });
+    return saved;
+  };
+  const restoreSettingsBackup = async (parsed: ParsedSettingsBackup): Promise<void> => {
+    const gate = restoreGateNow();
+    if (gate !== 'open') throw new Error(i18n.t(RESTORE_WAIT_LINE[gate]));
+    const releaseLockReload = holdLockReload();
+    try {
+      const { applyAccountSettingsBackup, applyDeviceSettingsBackup } = await import('../settingsBackup');
+      let nextCustomThemes = userSettings.customThemes;
+      let nextThemeIcons = userSettings.themeIcons;
+      mutateSettings((prev) => {
+        const next = applyAccountSettingsBackup(prev, parsed);
+        nextCustomThemes = next.customThemes;
+        nextThemeIcons = next.themeIcons;
+        return next;
+      });
+      await applyDeviceSettingsBackup(parsed, {
+        allowProThemes: proUnlocked(Boolean(auth.isPro)),
+        customThemes: nextCustomThemes,
+        themeIcons: nextThemeIcons,
+      });
+    } finally {
+      releaseLockReload();
+    }
+  };
   return {
     mergeRestoredSettings,
+    exportSettingsBackup,
+    restoreSettingsBackup,
     exportSingleMarkdown,
     exportSingleHtml,
     exportDrawing,

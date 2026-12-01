@@ -19,6 +19,9 @@
     "add": "Ekle",
     "clearSearch": "Aramayı temizle"
   },
+  "pro": {
+    "feature": "Pro özelliği"
+  },
   "state": {
     "loading": "Yükleniyor...",
     "saving": "Kaydediliyor...",
@@ -53,7 +56,58 @@
   "hotkeys": {
     "heading": "Kısayol yardımı",
     "typingNote": "Bir metin alanına yazarken çoğu kısayol yok sayılır, böylece J ve K gibi normal tuşlar yine J ve K yazar.",
-    "cheatSheet": "Yazdırılabilir kısayol kartı"
+    "cheatSheet": "Yazdırılabilir kısayol kartı",
+    "desktopMore": "Masaüstü uygulamasında daha fazla kısayol var: sekmeler, bölümler ve yeni öğeler.",
+    "groups": {
+      "navigation": "Gezinme",
+      "drawTools": "Araçlar",
+      "drawEditing": "Düzenleme"
+    },
+    "actions": {
+      "quickSwitcher": "Ninja'yı aç: her şeyi bul, ekle veya çalıştır",
+      "focusSearch": "Aramaya odaklan",
+      "commandMode": "Komutlar (veya aramaya > yazın)",
+      "moveInList": "Listede aşağı / yukarı git",
+      "listStep": "Listede önceki / sonraki",
+      "history": "Geçmişte geri / ileri",
+      "goToSection": "Kenar çubuğu bölümü 1 ile 9 arası",
+      "switchSpace": "Alan değiştir: Kişisel / İş (Pro)",
+      "movePanes": "Sonraki / önceki bölme",
+      "clearSearch": "Aramayı / filtreleri temizle / notu kapat",
+      "newMenu": "Yeni öğe, ardından harfi",
+      "quickAdd": "Hızlı ekle: gün ve saatle bir başlık",
+      "calendarKeys": "Takvim: bugün / gün / hafta / ay / yeni",
+      "vaultKeys": "Kasa: kullanıcı/parola/2FA/URL/aç/büyük/düzenle",
+      "moveToTrash": "Sil / sor",
+      "selectSeveral": "Birden çok öğe seç",
+      "selectRange": "Bir aralık seç (seçim sırasında)",
+      "openInTab": "Sekmede aç (veya orta tıklama)",
+      "closeTab": "Sekmeyi kapat",
+      "nextTab": "Sonraki / önceki sekme",
+      "findInNote": "Notta bul (kapatmak için tekrar basın)",
+      "toggleOutline": "Ana hattı göster veya gizle",
+      "toggleConnections": "Bağlantıları göster veya gizle",
+      "insertLink": "Bağlantı ekle (düzenlerken)",
+      "markdownView": "Markdown görünümü açık / kapalı",
+      "invisibles": "Görünmez karakterler açık / kapalı",
+      "insertDate": "Tarih / tarih ve saat ekle",
+      "undoRedo": "Geri al / yinele",
+      "headings": "Başlıklar",
+      "indentOutdent": "Listede girintiyi artır / azalt",
+      "insertCallout": "Bilgi kutusu (boş satırda [!)",
+      "openSettings": "Ayarlar / klavye yardımı",
+      "toggleSidebar": "Kenar çubuğunu göster veya gizle",
+      "toggleTheme": "Açık / koyu mod arasında geçiş yap",
+      "appZoom": "Uygulamayı büyüt / küçült",
+      "zenMode": "Zen (Pro) / Tam ekran",
+      "drawHand": "Tuvali kaydır (el)",
+      "drawEditText": "Metni düzenle / düzenlemeyi bitir",
+      "drawGroup": "Grupla / grubu çöz",
+      "drawZoom": "Yakınlaştır / uzaklaştır",
+      "drawZoomReset": "Yakınlaştırmayı sıfırla / sığdır",
+      "drawSearch": "Çizimde ara",
+      "drawHelp": "Bu listeyi göster"
+    }
   },
   "palette": {
     "label": "Komutlar",
@@ -176,8 +230,13 @@
   "sshKeyForm": {
     "label": "Etiket",
     "labelPlaceholder": "örn. GitHub dağıtım anahtarı",
+    "host": "Kullanıcı / ana bilgisayar",
+    "hostPlaceholder": "örn. ubuntu@192.168.1.100",
+    "copyHost": "Kullanıcı / ana bilgisayarı kopyala",
     "publicKey": "Public key",
     "copyPublicKey": "Genel anahtarı kopyala",
+    "fingerprint": "Anahtar parmak izi",
+    "copyFingerprint": "Parmak izini kopyala",
     "privateKey": "Private key",
     "copyPrivateKey": "Özel anahtarı kopyala",
     "downloadPublicKey": "Genel anahtarı indir",

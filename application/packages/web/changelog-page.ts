@@ -105,7 +105,7 @@ function esc(s: string): string {
  * when a rename leaves an old item's path as prose.
  */
 const PAST_LABELS = {
-  categories: ['Appearance', 'Journals', 'Date & Language'],
+  categories: ['Appearance', 'Journals', 'Date & Language', 'Extension', 'Plugins', 'Date & Time'],
   ui: ['Your Phrase', 'Text and layout'],
 };
 

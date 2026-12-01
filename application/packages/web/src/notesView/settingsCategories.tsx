@@ -1,21 +1,26 @@
 import type { FormatBarBoardProps } from '../FormatBarBoard';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { lazyModal } from '../chunkLoad';
+import { lazyModal, lazyPart } from '../chunkLoad';
 import type { TFunction } from 'i18next';
 import type { AuthState } from '../auth';
 import type { AttachmentStore } from '../attachmentStore';
 import type { LocalNote } from '../db';
 import { journalOn } from '../notesViewUtils';
 import type { FolderDef } from '../folders';
+import type { Space } from '../spaces';
+import type { ParsedSettingsBackup } from '../settingsBackup';
 import type { ImportTarget } from '../import/destination';
 import type { ImportTab } from '../import/ImportModal';
 import type { ImageStore } from '../imageStore';
 import type { AppearancePane } from '../AppearanceSheet';
 import { exemptOpts } from '../i18nExempt';
 import { appZoomSupported } from '../appZoom';
-import { Archive, Calendar, ChartBar, CreditCard, Database, Desktop, Info, Keyboard, Question, Repeat, ListBullets, Palette, Heartbeat, PencilLine, Plug, PuzzlePiece, Shield, TerminalWindow, Toolbox, Translate, User, type Icon } from '../icons';
+import { Archive, Calendar, ChartBar, CheckSquare, CreditCard, Database, Desktop, DownloadSimple, Info, Key, Keyboard, Question, Repeat, ListBullets, Palette, Heartbeat, PencilLine, Shield, TerminalWindow, Toolbox, Translate, User, type Icon } from '../icons';
 import { proUnlocked } from '../demo';
+import { FREE_BASE_STORAGE_BYTES, PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { commandLineShown } from '../cliRelease';
+import type { BridgeRuntimeStatus } from '../bridge/bridgeHost';
+import { isPhoneAutofillShown } from '../phoneAutofillRelease';
 import { pluginsShown } from '../onDeviceAi';
 import { setPairHidden } from '../dismissedSuggestions';
 import { suggestionPairKey } from '../relatedLoader';
@@ -28,10 +33,13 @@ import { weekReflectionFor } from '../notesViewUtils';
 import type { View } from '../views';
 import type { SettingsCategory } from '../SettingsShell';
 import { StoragePane } from './StoragePane';
+import { ownStorageOpen } from '../ownStorageRelease';
 import type { SectionId } from '../settingsSearch/registry';
 import { siteHref } from '../siteLinks';
 import { loadLocalSettings, settingsBinder, withCredentialChanges, type UserSettings } from '../userSettings';
 import { applyNoteColorChoice, noteColorChoice } from '../itemStyles';
+import type { HealthMetricId } from '../healthSyncTypes';
+import type { HealthSyncActions } from '../HealthSyncSection';
 import type { ViewMode } from '../viewMode';
 import { setDeviceLabel } from '../deviceLabels';
 import type { ThemeBuilderTarget } from './useThemeBuilder';
@@ -46,7 +54,10 @@ export const AboutModal = lazyModal(() => import('../AboutModal').then((m) => m.
 const HotkeysPane = lazyModal(() => import('../HotkeysPane').then((m) => m.HotkeysPane));
 export const FeedbackModal = lazyModal(() => import('../FeedbackModal').then((m) => m.FeedbackModal));
 const BrowserPane = lazyModal(() => import('../BrowserPane').then((m) => m.BrowserPane));
+const DownloadsPane = lazyModal(() => import('../DownloadsPane').then((m) => m.DownloadsPane));
 const CommandLinePane = lazyModal(() => import('../CommandLinePane').then((m) => m.CommandLinePane));
+// Settings > Storage > Your own storage, behind the flag of decision 8 (own-storage.md).
+const OwnStorageTab = lazyModal(() => import('../OwnStorageTab').then((m) => m.default));
 export const SecurityModal = lazyModal(() => import('../SecurityModal').then((m) => m.SecurityModal));
 export const PasswordGeneratorModal = lazyModal(() => import('../PasswordGenerator').then((m) => m.PasswordGeneratorModal));
 export const SyncOptionsModal = lazyModal(() => import('../SyncOptionsModal').then((m) => m.SyncOptionsModal));
@@ -55,6 +66,7 @@ export const NoteHistoryModal = lazyModal(() => import('../NoteHistoryModal').th
 export const ImportModal = lazyModal(() => import('../import/ImportModal').then((m) => m.ImportModal));
 export const MediaViewer = lazyModal(() => import('../MediaViewer').then((m) => m.MediaViewer));
 export const PicturePicker = lazyModal(() => import('../PicturePicker').then((m) => m.PicturePicker));
+export const PdfEditorModal = lazyModal(() => import('../pdf/PdfEditorModal').then((m) => m.PdfEditorModal));
 // The settings window itself, so a failed load is retried as a whole.
 export const SettingsShell = lazyModal(() => import('../SettingsWindow').then((m) => m.SettingsWindow));
 export const AppearanceSheet = lazyModal(() => import('../AppearanceSheet').then((m) => m.AppearanceSheet));
@@ -64,7 +76,9 @@ const LanguageSheet = lazyModal(() => import('../LanguageSheet').then((m) => m.L
 const DateSheet = lazyModal(() => import('../LanguageSheet').then((m) => m.DateSheet));
 const CalendarSettings = lazyModal(() => import('../CalendarSettings').then((m) => m.CalendarSettings));
 const DateTimePane = lazyModal(() => import('../DateTimePane').then((m) => m.DateTimePane));
+const NinjaEventsTab = lazyPart(() => import('../NinjaGuideTab').then((m) => m.NinjaEventsTab));
 const SystemPane = lazyModal(() => import('../SystemPane').then((m) => m.SystemPane));
+const PhoneAutofillPane = lazyModal(() => import('../security/PhoneAutofillSection').then((m) => m.PhoneAutofillPane));
 const PluginsPane = lazyModal(() => import('../plugins/PluginsPane').then((m) => m.PluginsPane));
 const TrackerSettingsPane = lazyModal(() => import('../TrackerConfig').then((m) => m.TrackerSettingsPane));
 
@@ -81,7 +95,7 @@ export const SETTINGS_SECTION_ICONS: Record<SectionId, Icon> = {
   me: User,
   design: Palette,
   editor: PencilLine,
-  plugins: Plug,
+  tasks: CheckSquare,
   formatBar: Toolbox,
   lists: ListBullets,
   trackers: Heartbeat,
@@ -89,7 +103,8 @@ export const SETTINGS_SECTION_ICONS: Record<SectionId, Icon> = {
   date: Calendar,
   hotkeys: Keyboard,
   system: Desktop,
-  browser: PuzzlePiece,
+  autofill: Key,
+  downloads: DownloadSimple,
   commandLine: TerminalWindow,
   about: Info,
   help: Question,
@@ -131,6 +146,8 @@ export function buildSettingsCategories({
   createImportFolder,
   undoImportedFolders,
   mergeRestoredSettings,
+  exportSettingsBackup,
+  restoreSettingsBackup,
   applyImportedTagColors,
   exportAllMarkdownZip,
   exportAllHtmlZip,
@@ -159,6 +176,8 @@ export function buildSettingsCategories({
   storageLimitBytes,
   vaultStorage,
   displayStorageUsedBytes,
+  ownFilesHere,
+  ownNotesHere,
   storageReport,
   onResolveStorageImageSizes,
   onOpenTrashFromSettings,
@@ -167,6 +186,10 @@ export function buildSettingsCategories({
   onRefreshStorage,
   updateAvailable,
   unsyncedLocal,
+  preselectHealthMetric,
+  onConsumePreselectHealthMetric,
+  healthSyncActions,
+  bridgeState,
 }: {
   t: TFunction;
   notes: LocalNote[];
@@ -205,6 +228,7 @@ export function buildSettingsCategories({
     incoming: FolderDef[],
     originalIds?: ReadonlyMap<string, string>,
     rootParent?: string | null,
+    space?: Space,
   ) => { idMap: Map<string, string>; created: string[] };
   importTarget: ImportTarget | undefined;
   createImportFolder: (name: string) => { id: string; created: boolean } | null;
@@ -214,6 +238,8 @@ export function buildSettingsCategories({
     settings: { itemStyles?: unknown; customThemes?: unknown; factors?: unknown; customHabits?: unknown },
     savedToFinal: ReadonlyMap<string, string>,
   ) => void;
+  exportSettingsBackup: () => Promise<boolean>;
+  restoreSettingsBackup: (parsed: ParsedSettingsBackup) => Promise<void>;
   exportAllMarkdownZip: (ns: LocalNote[]) => Promise<void>;
   exportAllHtmlZip: (ns: LocalNote[]) => Promise<void>;
   exportAllJson: (ns: LocalNote[]) => Promise<void>;
@@ -253,6 +279,10 @@ export function buildSettingsCategories({
   /** Display byte total for the Storage ring (falls back to server quota until
    *  initial sync lands). */
   displayStorageUsedBytes?: number;
+  /** The account's files are in its own storage (a developer build only; docs/contrib/own-storage.md, section 5). */
+  ownFilesHere?: boolean;
+  /** Step 3: its notes, their history and its settings are there too (a developer build only). */
+  ownNotesHere?: boolean;
   /** Server + local storage totals for ID & Sync's Support report. */
   storageReport?: { serverNotesBytes: number; serverFilesBytes: number; localBytes?: number };
   /** Resolve any uncached remote image sizes when Storage > Usage opens. */
@@ -267,13 +297,27 @@ export function buildSettingsCategories({
   updateAvailable?: string | null;
   /** True when the vault is local-only or never-synced with Sync paused. */
   unsyncedLocal?: boolean;
+  /** Optional metric pre-selected when opening Health Sync from Door 1. */
+  preselectHealthMetric?: HealthMetricId;
+  /** Clears `preselectHealthMetric` once consumed so switching Tracker tabs never re-adds it. */
+  onConsumePreselectHealthMetric?: () => void;
+  /** Manual sync/backfill actions wired from NotesView for Health Sync. */
+  healthSyncActions?: HealthSyncActions;
+  /** Live desktop bridge status + listener sync hook for Settings > CLI. */
+  bridgeState?: {
+    status: BridgeRuntimeStatus;
+    error: string | null;
+    activityTick: number;
+    syncListener: (opts?: { manual?: boolean }) => Promise<void>;
+  };
 }): SettingsCategory[] {
   const bind = settingsBinder(userSettings, mutateSettings);
   // Design, Editor and Lists are three panes of one sheet, one Settings
   // entry each. Spec: docs/internal/design/ui-patterns.md (section 135)
-  const appearancePane = (pane: AppearancePane, initialTab?: string, onOpenPlugins?: () => void) => (
+  const appearancePane = (pane: AppearancePane, initialTab?: string, onOpenPlugins?: () => void, onOpenNinjaActions?: () => void) => (
     <AppearanceSheet
       onOpenPlugins={onOpenPlugins}
+      onOpenNinjaActions={onOpenNinjaActions}
       embedded
       pane={pane}
       initialTab={initialTab}
@@ -291,7 +335,7 @@ export function buildSettingsCategories({
       onViewOrderChange={bind('viewOrder').onChange}
       noteColors={noteColorChoice(userSettings.tintNotes, userSettings.noteColorStyle)}
       onNoteColorsChange={(next) => mutateSettings((prev) => applyNoteColorChoice(prev, next))}
-      onOpenUpgrade={(trigger) => { setShowSettings(false); setShowUpgrade({ trigger: trigger ?? 'theme' }); }}
+      onOpenUpgrade={(trigger) => setShowUpgrade({ trigger: trigger ?? 'theme' })}
       onClose={() => setShowSettings(false)}
       customThemes={userSettings.customThemes}
       themeIcons={userSettings.themeIcons}
@@ -309,7 +353,7 @@ export function buildSettingsCategories({
   };
 
   // Transfer and Backup are two pages of one window, each with its own tabs.
-  const importPane = (section: 'transfer' | 'backup', initialTab?: string) => (
+  const importPane = (section: 'transfer' | 'backup', initialTab?: string, onOpenHealthSync?: () => void) => (
     <ImportModal
       // Both pages draw this component in the same place: without the key,
       // React keeps one page's open tab when the other opens.
@@ -318,6 +362,7 @@ export function buildSettingsCategories({
       onClose={() => setShowSettings(false)}
       section={section}
       initialTab={initialTab as ImportTab | undefined}
+      onOpenHealthSync={onOpenHealthSync}
       notes={allNotes}
       calendarFeeds={calendarFeeds}
       onImportFolders={mergeImportedFolders}
@@ -331,6 +376,18 @@ export function buildSettingsCategories({
       onExportAllJson={exportAllJson}
       onExportEncrypted={exportEncryptedBackup}
       onExportEncryptedZip={(ns) => void exportEncryptedFullBackup(ns)}
+      onExportSettingsBackup={async () => {
+        const saved = await exportSettingsBackup();
+        if (!saved) return;
+        setImportToast(t('importExport:settingsBackup.exportedToast'));
+        window.setTimeout(() => setImportToast(null), 4000);
+      }}
+      onRestoreSettingsBackup={async (parsed) => {
+        await restoreSettingsBackup(parsed);
+        setImportToast(t('importExport:settingsBackup.restoredToast'));
+        void runSync();
+        window.setTimeout(() => setImportToast(null), 4000);
+      }}
       decryptFullBackup={decryptFullBackup}
       onExportVault={exportVault}
       onExportBookmarks={exportBookmarks}
@@ -344,7 +401,7 @@ export function buildSettingsCategories({
         factors: userSettings.factors,
         medications: userSettings.medications,
         isPro: auth.isPro,
-        onOpenUpgrade: () => { setShowSettings(false); setShowUpgrade({ trigger: null }); },
+        onOpenUpgrade: () => setShowUpgrade({ trigger: null }),
       }}
       onImportEncrypted={importEncryptedBackup}
       onBlobsRestored={() => {
@@ -407,7 +464,7 @@ export function buildSettingsCategories({
                     onOpenNote(entry.id);
                   }}
                   isPro={auth.isPro}
-                  onOpenUpgrade={() => { setShowSettings(false); setShowUpgrade({ trigger: null }); }}
+                  onOpenUpgrade={() => setShowUpgrade({ trigger: null })}
                   onClose={() => setShowSettings(false)}
                   {...weekReflectionFor(notes, isNoteLocked, (text) => void saveWeekReflection(text))}
                 />
@@ -418,7 +475,7 @@ export function buildSettingsCategories({
               label: t('settings.importLabel'),
               group: t('settings.groupYourNotes'),
               icon: railIcon('import'),
-              render: ({ initialTab }) => importPane('transfer', initialTab),
+              render: ({ initialTab, navigate }) => importPane('transfer', initialTab, () => navigate('trackers', 'health')),
             },
             {
               id: 'backup',
@@ -435,7 +492,7 @@ export function buildSettingsCategories({
               render: ({ initialTab, navigate }) => (
                 <StoragePane
                   initialTab={initialTab}
-                  storage={({ openUsage, openImages }) => (
+                  storage={({ openUsage, openImages, openOwn }) => (
                     <SyncOptionsModal
                       embedded
                       tab="storage"
@@ -446,16 +503,19 @@ export function buildSettingsCategories({
                       vaultUsedBytes={displayStorageUsedBytes}
                       localStorageBytes={vaultStorage.totalBytes}
                       storageReport={storageReport}
+                      onOpenOwnStorage={openOwn}
                       onOpenSync={() => navigate('me', 'overview')}
                       onClose={() => setShowSettings(false)}
-                      onOpenUpgrade={() => { setShowSettings(false); setShowUpgrade({ trigger: 'storage' }); }}
+                      onOpenUpgrade={() => setShowUpgrade({ trigger: 'storage' })}
                       onSignOut={handleSignOutClick}
                     />
                   )}
                   usage={
                     <StorageUsagePane
                       breakdown={vaultStorage}
-                      maxBytes={(auth.localOnly || unsyncedLocal) ? null : (storageLimitBytes ?? (proUnlocked(auth.isPro) ? 500_000_000 : 50_000_000))}
+                      filesElsewhere={ownFilesHere}
+                      notesElsewhere={ownNotesHere}
+                      maxBytes={(auth.localOnly || unsyncedLocal) ? null : (storageLimitBytes ?? (proUnlocked(auth.isPro) ? PRO_BASE_STORAGE_BYTES : FREE_BASE_STORAGE_BYTES))}
                       isPro={auth.isPro}
                       localOnly={auth.localOnly === true || Boolean(unsyncedLocal)}
                       onOpenNote={onOpenNote}
@@ -477,12 +537,14 @@ export function buildSettingsCategories({
                       spaceSaver={userSettings.imageSpaceSaver}
                       spaceSaverLevel={userSettings.imageSpaceSaverLevel}
                       stripMetadata={userSettings.imageStripMetadata}
+                      photoLocation={userSettings.imagePhotoLocation}
                       contactCeiling={userSettings.imageContactCeiling}
-                      storageLimitBytes={storageLimitBytes ?? (proUnlocked(auth.isPro) ? 500_000_000 : 50_000_000)}
+                      storageLimitBytes={storageLimitBytes ?? (proUnlocked(auth.isPro) ? PRO_BASE_STORAGE_BYTES : FREE_BASE_STORAGE_BYTES)}
                       onChange={(field, value) => mutateSettings((prev) => ({ ...prev, [field]: value }))}
                       onSpaceSaverLevelChange={(level) => mutateSettings((prev) => ({ ...prev, imageSpaceSaverLevel: level }))}
                     />
                   }
+                  own={({ openUsage }) => <OwnStorageTab onOpenSync={() => navigate('me', 'overview')} isPro={auth.isPro} onUpgrade={() => setShowUpgrade({ trigger: 'storage' })} onShowLargest={openUsage} canStart={ownStorageOpen()} />}
                 />
               ),
             },
@@ -498,28 +560,16 @@ export function buildSettingsCategories({
               label: t('settings.editorLabel'),
               group: t('settings.groupPreferences'),
               icon: railIcon('editor'),
-              render: ({ initialTab, navigate }) => appearancePane('editor', initialTab, () => navigate('plugins')),
+              render: ({ initialTab, navigate }) => appearancePane('editor', initialTab, () => navigate('downloads', 'plugins')),
             },
-            // Spec: docs/internal/plans/plugins.md (section 5)
-            ...(pluginsShown() ? [{
-              id: 'plugins',
-              label: t('settings.pluginsLabel'),
+            {
+              id: 'tasks',
+              label: t('shell:tagsRail.tasks'),
               group: t('settings.groupPreferences'),
-              icon: railIcon('plugins'),
-              render: () => (
-                <PluginsPane
-                  isPro={auth.isPro}
-                  onUpgrade={(trigger: UpgradeTrigger) => { setShowSettings(false); setShowUpgrade({ trigger }); }}
-                  linkSuggestions={userSettings.linkSuggestions}
-                  onLinkSuggestionsChange={bind('linkSuggestions').onChange}
-                  notes={notes}
-                  folders={userSettings.folders}
-                  dismissed={userSettings.dismissedSuggestions}
-                  onNotDuplicates={(a: string, b: string) => mutateSettings((prev) => ({ ...prev, dismissedSuggestions: setPairHidden(prev.dismissedSuggestions, suggestionPairKey(a, b), true) }))}
-                  onOpenNotes={(ids: string[]) => { setShowSettings(false); openNotesFromSettings(ids); }}
-                />
-              ),
-            }] : []),
+              icon: railIcon('tasks'),
+              render: ({ initialTab, navigate }) =>
+                appearancePane('tasks', initialTab, undefined, isTouchOnly() ? undefined : () => navigate('hotkeys', 'ninja')),
+            },
             {
               id: 'formatBar',
               label: t('settings.formatBarLabel'),
@@ -539,7 +589,7 @@ export function buildSettingsCategories({
               label: t('settings.trackersLabel'),
               group: t('settings.groupPreferences'),
               icon: railIcon('trackers'),
-              render: ({ initialTab }) => (
+              render: ({ initialTab, navigate }) => (
                 <TrackerSettingsPane
                   initialTab={initialTab}
                   settings={userSettings.trackerSettings}
@@ -551,7 +601,11 @@ export function buildSettingsCategories({
                   medications={userSettings.medications}
                   onMedicationsChange={bind('medications').onChange}
                   isPro={auth.isPro}
-                  onOpenUpgrade={() => { setShowSettings(false); setShowUpgrade({ trigger: null }); }}
+                  onOpenUpgrade={() => setShowUpgrade({ trigger: null })}
+                  onOpenReminderTitles={() => navigate('date', 'calendar', 'calendar.reminderTitles')}
+                  preselectHealthMetric={preselectHealthMetric}
+                  onConsumePreselectHealthMetric={onConsumePreselectHealthMetric}
+                  healthSyncActions={healthSyncActions}
                 />
               ),
             },
@@ -566,10 +620,10 @@ export function buildSettingsCategories({
             },
             {
               id: 'date',
-              label: t('settings.dateLabel'),
+              label: t('settings.calendarLabel'),
               group: t('settings.groupPreferences'),
               icon: railIcon('date'),
-              render: ({ initialTab }) => (
+              render: ({ initialTab, navigate }) => (
                 <DateTimePane
                   initialTab={initialTab}
                   format={
@@ -586,6 +640,8 @@ export function buildSettingsCategories({
                       onDateOrderChange={bind('dateOrder').onChange}
                       clock={userSettings.clock}
                       onClockChange={bind('clock').onChange}
+                      measurementUnits={userSettings.measurementUnits}
+                      onMeasurementUnitsChange={bind('measurementUnits').onChange}
                     />
                   }
                   calendar={
@@ -598,6 +654,13 @@ export function buildSettingsCategories({
                       showPro={!auth.isPro}
                       onUpgrade={() => setShowUpgrade({ trigger: 'alerts' })}
                       feeds={calendarFeeds}
+                    />
+                  }
+                  ninja={
+                    <NinjaEventsTab
+                      setting="date.ninja"
+                      onOpenQuickTasks={() => navigate('tasks', 'ninja')}
+                      onOpenAllActions={isTouchOnly() ? undefined : () => navigate('hotkeys', 'ninja')}
                     />
                   }
                 />
@@ -628,7 +691,7 @@ export function buildSettingsCategories({
                   onSyncNow={runSync}
                   onOpenNote={onOpenNote}
                   onClose={() => setShowSettings(false)}
-                  onOpenUpgrade={() => { setShowSettings(false); setShowUpgrade({ trigger: null }); }}
+                  onOpenUpgrade={() => setShowUpgrade({ trigger: null })}
                   onSignOut={handleSignOutClick}
                 />
               ),
@@ -682,7 +745,7 @@ export function buildSettingsCategories({
                   onOpenAutoBackup={() => navigate('backup', 'automatic')}
                   autoVerify={settingsAutoVerify}
                   onClose={() => setShowSettings(false)}
-                  onOpenUpgrade={() => { setShowSettings(false); setShowUpgrade({ trigger: null }); }}
+                  onOpenUpgrade={() => setShowUpgrade({ trigger: null })}
                   onSignOut={handleSignOutClick}
                 />
               ),
@@ -693,7 +756,13 @@ export function buildSettingsCategories({
               label: t('landing:about.tabs.hotkeys'),
               group: t('settings:devices.thisDevice'),
               icon: railIcon('hotkeys'),
-              render: ({ initialTab }: { initialTab?: string }) => <HotkeysPane initialTab={initialTab} />,
+              render: ({ initialTab, navigate }: { initialTab?: string; navigate: (id: string, tab?: string) => void }) => (
+                <HotkeysPane
+                  initialTab={initialTab}
+                  onOpenTasksNinja={() => navigate('tasks', 'ninja')}
+                  onOpenCalendarNinja={() => navigate('date', 'ninja')}
+                />
+              ),
             }]),
             // How the desktop app runs on this computer: login, tray, the Ninja hotkey, Open with.
             // Spec: docs/internal/plans/ninja-anywhere-694.md (section 7)
@@ -704,14 +773,56 @@ export function buildSettingsCategories({
               icon: railIcon('system'),
               render: () => <SystemPane />,
             }] : []),
-            // Spec: docs/internal/plans/browser-extension-build.md (section 6)
+            // Phone Autofill & Passkeys (iOS & Android only): own top-level entry under This device.
+            // Spec: docs/internal/plans/mobile-password-manager.md (section 6)
+            ...(isPhoneAutofillShown() ? [{
+              id: 'autofill',
+              label: t('security:phoneAutofill.heading'),
+              group: t('settings:devices.thisDevice'),
+              icon: railIcon('autofill'),
+              render: ({ navigate }: { navigate: (id: string, tab?: string) => void }) => (
+                <PhoneAutofillPane
+                  phrase={auth.phrase}
+                  pubkey={auth.pubkey}
+                  isPro={auth.isPro}
+                  onOpenPin={() => navigate('security', 'pin')}
+                />
+              ),
+            }] : []),
+            // Settings > Downloads: Browser extension, Plugins, and native Apps on three tabs.
+            // Spec: docs/internal/plans/browser-extension-build.md (section 6), docs/internal/plans/plugins.md (section 5)
             {
-              id: 'browser',
-              label: t('shell:apps.railLabel'),
-              title: t('shell:apps.title'),
+              id: 'downloads',
+              label: t('shell:tagsRail.downloads'),
               group: t('settings.groupBrand'),
-              icon: railIcon('browser'),
-              render: ({ navigate }) => <BrowserPane extensionKeys={extensionKeys} isPro={auth.isPro} onUpgrade={() => setShowUpgrade({ trigger: 'browsers' })} onOpenSync={() => navigate('me', 'overview')} />,
+              icon: railIcon('downloads'),
+              badgeTip: updateAvailable ? t('common:updateToast.available') : undefined,
+              render: ({ initialTab, navigate }) => (
+                <DownloadsPane
+                  initialTab={initialTab}
+                  extension={
+                    <BrowserPane
+                      extensionKeys={extensionKeys}
+                      isPro={auth.isPro}
+                      onUpgrade={() => setShowUpgrade({ trigger: 'browsers' })}
+                      onOpenSync={() => navigate('me', 'overview')}
+                    />
+                  }
+                  plugins={pluginsShown() ? (
+                    <PluginsPane
+                      isPro={auth.isPro}
+                      onUpgrade={(trigger: UpgradeTrigger) => setShowUpgrade({ trigger })}
+                      linkSuggestions={userSettings.linkSuggestions}
+                      onLinkSuggestionsChange={bind('linkSuggestions').onChange}
+                      notes={notes}
+                      folders={userSettings.folders}
+                      dismissed={userSettings.dismissedSuggestions}
+                      onNotDuplicates={(a: string, b: string) => mutateSettings((prev) => ({ ...prev, dismissedSuggestions: setPairHidden(prev.dismissedSuggestions, suggestionPairKey(a, b), true) }))}
+                      onOpenNotes={(ids: string[]) => { setShowSettings(false); openNotesFromSettings(ids); }}
+                    />
+                  ) : undefined}
+                />
+              ),
             },
             // Spec: docs/internal/plans/agent-cli.md (sections 3.6, C2, C9)
             ...(commandLineShown() ? [{
@@ -727,8 +838,12 @@ export function buildSettingsCategories({
                   mutateSettings={mutateSettings}
                   createFolder={createImportFolder}
                   isPro={auth.isPro}
+                  account={auth.pubkey}
+                  notes={allNotes}
+                  bridgeState={bridgeState}
                   onUpgrade={() => setShowUpgrade({ trigger: 'cli' })}
                   onOpenSync={() => navigate('me', 'overview')}
+                  onOpenSystem={() => navigate('system')}
                 />
               ),
             }] : []),

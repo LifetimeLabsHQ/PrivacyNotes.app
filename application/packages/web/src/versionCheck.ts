@@ -39,12 +39,12 @@ export function compareSemver(a: string, b: string): number {
 
 async function fetchServerVersion(): Promise<string | null> {
   try {
-    // Cache-bust both the browser cache and Cloudflare's edge cache -
-    // /version.json is a tiny JSON blob, refetching it is fine.
     const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
       ? AbortSignal.timeout(FETCH_TIMEOUT_MS)
       : undefined;
-    const res = await fetch(`${VERSION_URL}?t=${Date.now()}`, {
+    // public/_headers sets Cache-Control: no-cache on /version.json and
+    // wrangler.jsonc serves it directly from Assets; no query string needed.
+    const res = await fetch(VERSION_URL, {
       cache: 'no-store',
       headers: { 'cache-control': 'no-cache' },
       signal,
@@ -74,6 +74,7 @@ export function startVersionPolling(onNewer: (serverVersion: string) => void): (
 
   async function check(): Promise<void> {
     if (cancelled || inFlight) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     inFlight = true;
     try {
       const server = await fetchServerVersion();

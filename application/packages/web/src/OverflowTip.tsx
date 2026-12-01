@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { usePointMenuPosition } from './usePopoverPosition';
 import { TIP_SKIN } from './HoverLabel';
 
@@ -18,10 +19,15 @@ import { TIP_SKIN } from './HoverLabel';
  */
 
 const HOVER_DELAY_MS = 500;
+/** An end-anchored tip starts this far inside the content's end edge, so it
+ *  reads as hanging off the content, not floating beside it. */
+const END_OVERLAP_PX = 6;
 
 export function OverflowTip({
   text,
   always = false,
+  anchor = 'start',
+  portal = false,
   className,
   children,
 }: {
@@ -30,19 +36,34 @@ export function OverflowTip({
    *  icon-only tab inside a strip whose scroll would cut a CSS tip. It then
    *  shows with no delay, like a HoverLabel. */
   always?: boolean;
+  /** Where the tip starts under the content: at its start edge, or at its
+   *  end edge and on from there (`end`), which keeps the tip off the line
+   *  under the content, such as the next task of a list. */
+  anchor?: 'start' | 'end';
+  /** Draw the tip on the page's top layer. For content inside a faded
+   *  parent (a checked task at 60%): opacity makes a layer of its own, so a
+   *  tip left inside it is see-through and the next row paints over it. */
+  portal?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const wrapRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | null>(null);
-  const [point, setPoint] = useState<{ x: number; y: number } | null>(null);
+  const [point, setPoint] = useState<{ x: number; y: number; back?: boolean } | null>(null);
   const pos = usePointMenuPosition(point, tipRef);
 
   const show = () => {
     const el = always ? wrapRef.current : wrapRef.current?.querySelector('.truncate');
     if (!el || (!always && el.scrollWidth <= el.clientWidth)) return;
     const r = el.getBoundingClientRect();
+    if (anchor === 'end') {
+      // From the end edge on: in right-to-left that is leftward, so the tip
+      // is drawn back from its point by its own width.
+      const rtl = getComputedStyle(el).direction === 'rtl';
+      setPoint({ x: rtl ? r.left + END_OVERLAP_PX : r.right - END_OVERLAP_PX, y: r.bottom + 4, back: rtl });
+      return;
+    }
     setPoint({ x: r.left, y: r.bottom + 4 });
   };
 
@@ -84,23 +105,28 @@ export function OverflowTip({
       onBlurCapture={cancel}
     >
       {children}
-      {point && (
-        <span
-          ref={tipRef}
-          role="tooltip"
-          // w-max: its own width, up to the cap. A fixed box near the right
-          // edge otherwise shrinks to the room left there and wraps against
-          // the edge before the clamp can move it.
-          style={{
-            top: pos?.top ?? point.y,
-            left: pos?.left ?? point.x,
-            visibility: pos ? 'visible' : 'hidden',
-          }}
-          className={`fixed z-[60] pointer-events-none ${TIP_SKIN} w-max max-w-[280px] whitespace-normal break-words`}
-        >
-          {text}
-        </span>
-      )}
+      {point && (portal && typeof document !== 'undefined' ? createPortal(tip(point), document.body) : tip(point))}
     </span>
   );
+
+  function tip(at: { x: number; y: number; back?: boolean }) {
+    return (
+      <span
+        ref={tipRef}
+        role="tooltip"
+        // w-max: its own width, up to the cap. A fixed box near the right
+        // edge otherwise shrinks to the room left there and wraps against
+        // the edge before the clamp can move it.
+        style={{
+          top: pos?.top ?? at.y,
+          left: pos?.left ?? at.x,
+          translate: at.back ? '-100% 0' : undefined,
+          visibility: pos ? 'visible' : 'hidden',
+        }}
+        className={`fixed ${portal ? 'z-[100]' : 'z-[60]'} pointer-events-none ${TIP_SKIN} w-max max-w-[280px] whitespace-normal break-words`}
+      >
+        {text}
+      </span>
+    );
+  }
 }

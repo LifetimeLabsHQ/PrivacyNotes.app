@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom';
+import { TOUCH_ROW } from '../touchTarget';
 import type { Space } from '../spaces';
 import type { TrackerSetupTab } from '../TrackerConfig';
 import type { SpaceMove } from '../NoteOptionsMenu';
@@ -5,7 +7,7 @@ import { lazy, Suspense, useCallback, useContext, useDeferredValue, useEffect, u
 import type { UpgradeTrigger } from '../UpgradeModal';
 import type { CSSProperties, Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowUUpLeft as Undo2Icon, ArrowUUpRight as Redo2Icon, X, ArrowLeft, ArrowRight, ArrowCounterClockwise, Trash, DotsThreeOutlineVertical, MarkdownLogo, TextAa, ArticleMedium, Paragraph, PushPin, BookOpen, MagnifyingGlass, FrameCorners, ArrowCircleUp, ArrowCircleDown, CalendarDots, CalendarPlus } from '../icons';
+import { ArrowUUpLeft as Undo2Icon, ArrowUUpRight as Redo2Icon, X, ArrowLeft, ArrowRight, ArrowCounterClockwise, Trash, DotsThreeOutlineVertical, MarkdownLogo, TextAa, ArticleMedium, MagnifyingGlass, Hash, FrameCorners, ArrowCircleUp, ArrowCircleDown, CalendarDots, CalendarPlus, MapPin, Repeat } from '../icons';
 import type { AuthState } from '../auth';
 import { captureAnchor, followAnchor, type ViewAnchor } from '../viewSwitchAnchor';
 import { noteAnchor, rememberNoteAnchor } from './listPlace';
@@ -16,7 +18,8 @@ import { Editor, type EditorHandle } from '../Editor';
 import { FormatBarContext } from '../formatBarContext';
 import { MarkdownSourceEditor, type MarkdownSourceHandle } from '../MarkdownSourceEditor';
 import { useSplitView } from '../useSplitView';
-import { LineNumbersToggle } from '../sourcePreviewButtons';
+import { useFooterDividerPref } from '../editorPrefs';
+import { StatusLineMenu } from './StatusLineMenu';
 // Split view loads on demand, off the boot path.
 const SourcePreviewPane = lazy(() => import('../SourcePreviewPane').then((m) => ({ default: m.SourcePreviewPane })));
 import { TagInput, type TagInputHandle } from '../TagInput';
@@ -25,13 +28,15 @@ import { NoteOptionsMenu, type NoteColorInfo, type NoteOptionsView } from '../No
 import { EventCard, type ScheduleRow } from '../EventCard';
 import { convertPatch, traitsOf, type ConvertTarget } from '../noteTypes';
 import type { NoteOwnColor } from '../itemStyles';
+import type { TaskPriority } from '../taskPrioritySyntax';
 import { ProtectedNoteGate } from '../ProtectedNoteGate';
 import { parseLinkBody, linkDomain } from '../linkBody';
 import { BookmarkItem, type BookmarkClip } from '../BookmarkItem';
 import { ContactItem } from '../ContactItem';
 import { NoteLinkOpenContext } from '../detailPane';
 import { DrawingItem } from '../drawing/DrawingItem';
-import { useHasPhoneBar, useIsPhoneLayout } from '../useIsMobile';
+import { useHasDesktopFooter, useHasFinePointer, useHasPhoneBar, useIsPhoneLayout } from '../useIsMobile';
+import { useSuggestChipsOn } from '../plugins/SuggestChips';
 import { HoverLabel } from '../HoverLabel';
 import type { NoteJump } from './AppFooter';
 import { EditorSlotPill } from '../EditorSlotPill';
@@ -46,7 +51,7 @@ import type { FileUse, LinkIndex } from '../connectionsIndex';
 import { ConnectionsPill } from '../ConnectionsPill';
 import { linkInsertPoint, suggestionPairKey } from '../relatedLoader';
 import { setPairHidden } from '../dismissedSuggestions';
-import { scheduleOf } from '../schedule';
+import { dayNumber, scheduleOf, shiftDay } from '../schedule';
 import { formatDay } from '../intlFormat';
 import { timeLabel } from '../JournalCalendar';
 import { typeGlyph } from '../NoteRow';
@@ -54,21 +59,23 @@ import type { View } from '../views';
 import { WordCount } from '../WordCount';
 import { storedNoteBytes } from '../sync';
 import { TrackerPills } from '../TrackerPills';
-import { APP_KEYS, keyText, matchesKey } from '../shortcutMatch';
+import { APP_KEYS, bindingKeyText, keyText, matchesKey } from '../shortcutMatch';
 import { editorCommands, registerEditorCommand } from '../editorCommands';
 import type { JournalTrackerData } from '../trackerTypes';
+import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { ShareMenu } from './ShareMenu';
 import { NoteQuickActions, HeaderDivider, type QuickActionsTier } from './NoteQuickActions';
 import { canTranslate, noteActionGuards, protectionFromForm, type NoteActionGuardDeps } from '../noteActionGuards';
 import { WeekInReview } from './WeekInReview';
 import { isImeComposing } from '../imeComposing';
-import { Banner } from '../ui';
+import { Banner, Button, Callout, FeedbackButton } from '../ui';
 import { convertTypedSymbol, undoTypedSymbol, type TypedSymbolChange } from '../typedSymbols';
 import type { JournalDays } from '../notesViewUtils';
 import type { ScheduleEdit } from '../schedule';
 import { NoteStateRow, noteStates } from '../readOnlyNotice';
 import { NoteLocationChip } from './NoteLocationChip';
-import { readLocation } from '../noteLocation';
+import { formatCoordinates, LOCATION_KEY, makeLocation, readLocation, type NoteLocation } from '../noteLocation';
+import { activeLocale } from '../i18n';
 import type { GraphLens } from '../graph/GraphModal';
 import { lazyPart } from '../chunkLoad';
 import { canOpenFullScreen, fullScreenContentWidth, type FullScreenScale } from '../fullScreen';
@@ -90,10 +97,14 @@ type Authed = Extract<AuthState, { status: 'authenticated' }>;
  * Spec: docs/internal/design/ui-patterns.md (section 80)
  */
 const HEADER_BTN_BASE =
-  'shrink-0 flex items-center justify-center h-8 rounded-md transition disabled:opacity-30 disabled:cursor-not-allowed';
+  `shrink-0 flex items-center justify-center h-8 rounded-md transition disabled:opacity-30 disabled:cursor-not-allowed ${TOUCH_ROW} [@media(hover:none)]:min-w-9 sm:[@media(hover:none)]:min-w-11`;
 const HEADER_BTN_REST =
   'text-pn-soft enabled:active:scale-95 enabled:[@media(hover:hover)]:hover:text-accent enabled:[@media(hover:hover)]:hover:bg-pn/10';
 const HEADER_BTN = `${HEADER_BTN_BASE} w-8 ${HEADER_BTN_REST}`;
+/** Compact touch width for the phone "#" tag-row opener (32x44 on phones,
+ *  44x44 from sm up, 32x32 under a mouse) so the title keeps its room. */
+const HEADER_BTN_TAG =
+  `shrink-0 flex items-center justify-center h-8 w-8 rounded-md transition disabled:opacity-30 disabled:cursor-not-allowed ${TOUCH_ROW} [@media(hover:none)]:min-w-8 sm:[@media(hover:none)]:min-w-11 ${HEADER_BTN_REST}`;
 /**
  * The same button, 24px wide instead of 32. For a PAIR that reads as one
  * control - previous and next - where two full squares plus the gap between
@@ -264,6 +275,8 @@ interface NoteEditorMenuActions {
   setJournalDate: (id: string, day: string) => Promise<void>;
   /** Attach a note or a task list to a day (`YYYY-MM-DD`), or take it away (null). */
   setNoteDate: (id: string, day: string | null) => Promise<void>;
+  /** Set or clear whole-item priority (`trackers.priority`). */
+  setNotePriority: (id: string, priority: TaskPriority | null) => Promise<void>;
   /** The days that hold a journal entry, for the Entry date calendar. */
   journalDays: JournalDays;
   /** Trash the open note through the shared confirm modal. */
@@ -426,6 +439,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
   const [notesDock, setNotesDock] = useState<HTMLDivElement | null>(null);
   const [footerPinned, setFooterPinned] = useState(readFooterPinned);
+  const footerDivider = useFooterDividerPref();
   /** The name the contact form's draft spells, while it is still being typed.
    *  The title field shows it in grey below, so a new contact wears its name at
    *  the top before it has a title to wear. Nothing writes it: the form buffers
@@ -503,7 +517,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
       handleTagsChange, handleTrackersChange, handleTrackersPatch, handleVaultSave,
     },
     noteMenu: {
-      noteColor, onSetNoteColor, onOpenColorSettings, onOpenOnDeviceAi, onPickNoteIcon, handleToggleStar, handleToggleArchive, setJournalDate, setNoteDate,
+      noteColor, onSetNoteColor, onOpenColorSettings, onOpenOnDeviceAi, onPickNoteIcon, handleToggleStar, handleToggleArchive, setJournalDate, setNoteDate, setNotePriority,
       journalDays, requestTrash, handleRestore, handleDuplicate, translateNote, splitNote, onOverSyncLimit, canUncheckAllTasks,
       handleUncheckAllTasks, canDeleteCheckedTasks, handleDeleteCheckedTasks,
       canSortTasksByStatus, handleSortTasksByStatus, handleSetLocked, handleSetPinProtected,
@@ -643,6 +657,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   }, [selectedEditorMode]);
   // Split view and line numbers, shared with the Markdown folder's file pane.
   const phoneLayout = useIsPhoneLayout();
+  const footerScreen = useHasDesktopFooter();
   const { split, first: previewFirst, lineNumbers, sourceControls, formattedControls } = useSplitView({
     pane: paneEl,
     // Two items side by side keep the screen at two columns: no preview
@@ -702,11 +717,17 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     showFsPageNumbers || showEditorPageNumbers,
     `${selected.id}:${inFullScreen ? fullScreen.scale : selectedEditorMode}`,
   );
+  const formattedPage = scrollPage ? formatPageNumber(scrollPage.current, scrollPage.total, pageNumbers.format) : '';
   const editorPageBadge = showEditorPageNumbers && scrollPage ? (
-    <span className="shrink-0 select-none text-small text-pn-muted tabular-nums whitespace-nowrap">
-      {t('editor.pageNumber', { value: formatPageNumber(scrollPage.current, scrollPage.total, pageNumbers.format) })}
+    <span
+      className="shrink-0 select-none text-small text-pn-muted tabular-nums whitespace-nowrap"
+      aria-label={t('editor.pageNumber', { value: formattedPage })}
+    >
+      <span className="hidden @[34rem]/status:inline">{t('editor.pageNumber', { value: formattedPage })}</span>
+      <span className="@[34rem]/status:hidden" aria-hidden="true">{formattedPage}</span>
     </span>
   ) : null;
+  const hasCenterPage = pageNumbers.placement === 'center' && !!editorPageBadge;
 
   // Tab from the title or the tag field lands in whichever body is mounted.
   // False when none is, so the caller lets the browser's own Tab run.
@@ -760,6 +781,94 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   // The note whose place popover is open, so it closes when another note opens.
   // Spec: docs/internal/specs/note-location.md (section 4)
   const [locationOpenFor, setLocationOpenFor] = useState<string | null>(null);
+  const [photoPlaceOffer, setPhotoPlaceOffer] = useState<{ noteId: string; location: NoteLocation; named: boolean } | null>(null);
+  useEffect(() => {
+    setPhotoPlaceOffer((cur) => (cur && cur.noteId !== selected.id ? null : cur));
+  }, [selected.id]);
+
+  const handlePhotoGps = useCallback((gps: { lat: number; lng: number }) => {
+    const noteId = selected.id;
+    if (selected.locked === 1 || view === 'trash' || !traits.tagRow) return;
+    if (readLocation(selected.trackers as Record<string, unknown> | undefined)) return;
+    const baseLoc = makeLocation(gps.lat, gps.lng);
+    if (!baseLoc) return;
+    setPhotoPlaceOffer({ noteId, location: baseLoc, named: false });
+    // Resolve the nearest town/landmark offline on-device so the banner shows a friendly place name.
+    void import('../placeSearch')
+      .then(async (m) => {
+        const list = await m.loadPlaces(activeLocale());
+        const near = m.nearestPlace(list, gps.lat, gps.lng);
+        if (!near) return;
+        const labeled = makeLocation(gps.lat, gps.lng, near.name);
+        if (!labeled) return;
+        setPhotoPlaceOffer((cur) => (cur && cur.noteId === noteId ? { noteId, location: labeled, named: true } : cur));
+      })
+      .catch(() => { /* keep coordinates fallback */ });
+  }, [selected.id, selected.locked, selected.trackers, traits.tagRow, view]);
+  // The tag row draws only when it holds something, read from the note's data
+  // and never from what the row happens to render: a tag, a folder (where
+  // folders are unlocked), a place, the place popover open for this note (so
+  // "Add place" in the "..." menu finds its anchor), or the touch undo and
+  // redo pair. While suggestion chips can arrive, the row always draws: a row
+  // that appeared mid-sentence would push the text down. Once shown for any
+  // reason, the "#" button included, it stays for the visit, so removing the
+  // last tag never takes the field away under the caret.
+  // Spec: docs/internal/design/ui-patterns.md section 218
+  const finePointer = useHasFinePointer();
+  const suggestChipsOn = useSuggestChipsOn();
+  const [tagRowLatched, setTagRowLatched] = useState<string | null>(null);
+  const folderChip = folderChipFor(selected);
+  const touchHistoryInRow = !finePointer && !barHasHistory && selected.locked !== 1;
+  const tagRowHolds = selected.tags.length > 0
+    || (!!folderChip && !!selected.folderId)
+    || !!readLocation(selected.trackers as Record<string, unknown> | undefined)
+    || locationOpenFor === selected.id
+    || touchHistoryInRow
+    || suggestChipsOn;
+  const tagRowPlace = !zenMode && !inFullScreen && view !== 'trash' && traits.tagRow;
+  const tagRowShown = tagRowPlace && (tagRowHolds || tagRowLatched === selected.id);
+  // The latch is for one visit: opening another item clears it, so coming
+  // back to a note with nothing in its row finds no row (the pane is kept
+  // per side, not per note, so the state would otherwise outlive the visit).
+  useEffect(() => {
+    setTagRowLatched((cur) => (cur === selected.id ? cur : null));
+  }, [selected.id]);
+  useEffect(() => {
+    if (tagRowPlace && tagRowHolds) setTagRowLatched(selected.id);
+  }, [tagRowPlace, tagRowHolds, selected.id]);
+  const tagRowEl = useRef<HTMLDivElement | null>(null);
+  // One stable ref for the row: an inline one would detach and attach on
+  // every render, and the measurer behind setStickyTagRow would start over.
+  const tagRowRef = useCallback((node: HTMLDivElement | null) => {
+    tagRowEl.current = node;
+    setStickyTagRow(node);
+  }, [setStickyTagRow]);
+  // The "#" in the header: the door to a row that is not drawn. It mounts the
+  // row and puts the caret in its field inside the same tap, which is what a
+  // phone needs to raise its keyboard: a focus one frame later is no longer
+  // the person's gesture.
+  const openTagRow = () => {
+    flushSync(() => setTagRowLatched(selected.id));
+    tagInputRef.current?.focus();
+  };
+  // "Add place" in the "..." menu opens the place chip's popover, which hangs
+  // from the chip in the tag row. So the row is there first, and in view: on
+  // a phone it scrolls with the note, and a popover hung from a row above
+  // the screen would open where nobody sees it.
+  const addLocation = () => {
+    flushSync(() => setTagRowLatched(selected.id));
+    tagRowEl.current?.scrollIntoView({ block: 'nearest' });
+    setLocationOpenFor(selected.id);
+  };
+  // The format bar's switch sits in the header (it must not leave with the
+  // row), where the tag row offered it: not on a locked note, in the trash,
+  // in zen (which has its own) or in full screen. A compact header hands it
+  // to the "..." menu, the way it hands Share over (pattern 80).
+  const toolbarSwitch = tagRowPlace && selected.locked !== 1;
+  // The row can be opened: its place is here, it is not drawn, and the note
+  // is not read-only (which shows its row as text, and only when it holds
+  // something).
+  const canOpenTagRow = tagRowPlace && !tagRowShown && selected.locked !== 1;
   // The Schedule row the event card asked for (Repeat, Alert, Ends).
   const [scheduleSub, setScheduleSub] = useState<'ends' | 'repeat' | 'alerts' | undefined>(undefined);
   const openScheduleAt = (row: ScheduleRow) => {
@@ -992,7 +1101,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
           markdown-toolbar + Exit Zen toggles sit at the row's end. */}
       {/* data-pn-dock-header: the docked Settings panel starts below it (#741). */}
       {!inFullScreen && (
-      <div data-pn-dock-header className={`flex justify-center min-h-11 sm:min-h-14 py-1.5 sm:py-0 sm:h-14 border-b border-divider shrink-0 select-none`}>
+      <div {...MAC_DRAG_PROPS} data-pn-dock-header className={`pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 [@media(hover:none)]:py-0 sm:py-0 sm:h-14 border-b border-divider shrink-0 select-none`}>
         <div
           ref={setHeaderRow}
           // min-w-0 is load-bearing twice over. A flex item defaults to
@@ -1003,7 +1112,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
           // width NotesView measures was the row's own minimum rather than
           // the space available, so no group ever dropped. More icons made
           // the floor higher, which is the wrong way round.
-          className="flex items-center gap-2 px-4 sm:px-6 pn-content-col min-w-0"
+          className="flex items-center gap-0.5 sm:gap-2 px-2 sm:px-6 pn-content-col min-w-0"
           data-split={split ? '' : undefined}
         >
         <button
@@ -1042,8 +1151,10 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
         )}
         {/* Browser-style Back and Forward through opened items (GitHub #968).
             Hidden on a compact phone header where the back-to-list arrow sits
-            beside the title. Mirrored in RTL so Back still points startward. */}
-        {!headerCompact && (
+            beside the title, and hidden in Calendar view where BackRow ("Back
+            to calendar") already sits directly above the header (#995).
+            Mirrored in RTL so Back still points startward. */}
+        {!headerCompact && view !== 'calendar' && (
           <div className={`shrink-0 flex items-center ${!gridMode && !props.onCloseSide ? 'md:-ms-2' : ''}`}>
             <HoverLabel label={t('common:palette.commands.historyBack')} keys={keyText('historyBack')} position="below-start">
               <button
@@ -1118,8 +1229,11 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
             if (e.key === 'Enter') { e.preventDefault(); return; }
             // Tab from title → tag input (skipping the star/trash
             // buttons so the flow is title → tags → body).
+            // A row that is not drawn opens for it, so the flow is the same
+            // on a note with nothing in its row.
             if (e.key === 'Tab' && !e.shiftKey) {
               if (tagInputRef.current) tagInputRef.current.focus();
+              else if (canOpenTagRow) openTagRow();
               else if (!focusBody()) return;
               e.preventDefault();
             }
@@ -1150,9 +1264,9 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
             !titleFocused
               ? {
                   maskImage:
-                    'linear-gradient(to right, #000 90%, transparent)',
+                    'linear-gradient(to right, #000 calc(100% - 14px), transparent)',
                   WebkitMaskImage:
-                    'linear-gradient(to right, #000 90%, transparent)',
+                    'linear-gradient(to right, #000 calc(100% - 14px), transparent)',
                 }
               : undefined
           }
@@ -1164,7 +1278,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
           // breakpoint). Matching metrics is the only fix that holds
           // across the responsive title sizes; font-normal + muted
           // color keep it visually quiet.
-          className="pn-note-title flex-1 min-w-0 bg-transparent text-title sm:text-heading lg:text-display font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-hidden leading-tight whitespace-nowrap [&::-webkit-scrollbar]:hidden"
+          className="pn-note-title flex-1 min-w-0 bg-transparent text-title sm:text-heading lg:text-display font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         />
         {/* Shortcuts into the "..." menu, which keeps every one of these
             rows at every width. They appear only on a header row wide
@@ -1188,6 +1302,24 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
             for. It leaves in zen and on a compact header, where the "..."
             strip carries it instead.
             Spec: docs/internal/design-decisions.md (share holds the header) */}
+        {/* The door to a tag row that is not drawn, first of the end group:
+            it is the next stop after the title, by Tab as by eye, and the
+            tip names that key. Out of the Tab order itself, since Tab from
+            the title already lands in the row's field.
+            Spec: docs/internal/design/ui-patterns.md section 218 */}
+        {canOpenTagRow && (
+          <HoverLabel label={t('shell:tagsRail.tags')} keys={bindingKeyText({ key: 'Tab' })} position="below">
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={openTagRow}
+              aria-label={t('shell:tagsRail.tags')}
+              className={HEADER_BTN_TAG}
+            >
+              <Hash size={HEADER_ICON} aria-hidden="true" />
+            </button>
+          </HoverLabel>
+        )}
         {view === 'trash' ? (
           <>
             {/* Trash actions - labeled so "Restore" vs "Delete
@@ -1253,8 +1385,14 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
         {view !== 'trash' && !zenMode && headerShowCalendar && traits.dated && (() => {
           const s = scheduleOf(selected.trackers as Record<string, unknown> | undefined, selected.type, traits.dated === 'entry' ? entryDayOf(selected) : undefined);
           const day = s ? (schedule.occurrence && s.repeat ? schedule.occurrence : s.day) : null;
+          const endDay = day && s?.end ? shiftDay(day, dayNumber(s.end) - dayNumber(s.day)) : null;
+          const dayText = day
+            ? endDay
+              ? `${formatDay(day, 'weekdayDate')} - ${formatDay(endDay, 'weekdayDate')}`
+              : formatDay(day, 'weekdayDate')
+            : '';
           const label = day
-            ? [formatDay(day, 'weekdayDate'), s?.time ? timeLabel(day, s.time) : ''].filter(Boolean).join(' · ')
+            ? [dayText, s?.time ? timeLabel(day, s.time) : ''].filter(Boolean).join(' · ')
             : t('shell:calendar.addToCalendar');
           // An event draws its schedule in the card above the body instead.
           if (day && selected.type === 'event') return null;
@@ -1266,6 +1404,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
               <button type="button" onClick={openSchedule} aria-label={`${scheduleName}: ${label}`} className={`${HEADER_BTN_BASE} gap-1.5 px-2 ${HEADER_BTN_REST} text-compact tabular-nums whitespace-nowrap`}>
                 <CalendarDots aria-hidden="true" className={typeGlyph('event').color} />
                 {label}
+                {s?.repeat && <Repeat size={13} aria-hidden="true" className="shrink-0 text-accent" />}
               </button>
             </HoverLabel>
           ) : (
@@ -1327,6 +1466,28 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
             zen those three render nothing, so this is still the row's last
             item there. Anchored relative so the popover opens under the
             button. */}
+        {/* The formatting-bar toggle, in both views: the Markdown view has a
+            bar of its own, and the way between the two views sits at the end
+            of each bar. The slot never changes its control (GitHub #493).
+            Spec: docs/internal/specs/editor-mode-toggle.md */}
+        {toolbarSwitch && !headerCompact && (
+          <HoverLabel label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')} position="below-end">
+            <button
+              type="button"
+              tabIndex={isMobile ? -1 : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={toggleToolbar}
+              aria-label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')}
+              aria-pressed={toolbarVisible}
+              className={`${HEADER_BTN_BASE} w-8 ${toolbarVisible ? 'text-accent-strong bg-accent/15' : HEADER_BTN_REST}`}
+            >
+              {/* 20, not the row's 18: the markdown mark's ink is roughly
+                  2:1.25 inside a square viewBox, so at the shared size it
+                  reads visibly lighter than the solid glyphs beside it. */}
+              <MarkdownLogo size={20} aria-hidden="true" />
+            </button>
+          </HoverLabel>
+        )}
         <div className="relative shrink-0">
           <HoverLabel label={t('shell:noteOptionsMenu.noteOptions')} position="below-end">
             <button
@@ -1338,7 +1499,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
               className={
                 zenMode
                   ? (showNoteOptions ? ZEN_BTN_ON : ZEN_BTN_REST)
-                  : `${HEADER_BTN_BASE} w-8 ${showNoteOptions ? 'text-accent-strong bg-accent/15' : HEADER_BTN_REST}`
+                  : `${HEADER_BTN_BASE} w-8 -me-1 sm:me-0 ${showNoteOptions ? 'text-accent-strong bg-accent/15' : HEADER_BTN_REST}`
               }
           >
             <DotsThreeOutlineVertical size={HEADER_ICON} aria-hidden="true" />
@@ -1370,6 +1531,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
               // compact header hide the header's copy, so those are where
               // the cell earns its place.
               {...(share === 'menu' ? { onShare: () => setShowShareMenu(true) } : {})}
+              {...(toolbarSwitch && headerCompact ? { toolbar: { on: toolbarVisible, onToggle: toggleToolbar } } : {})}
               onTrash={() => requestTrash([selected.id])}
               initialView={optionsStartView}
               onConvertType={(target) => void convertNoteType(target)}
@@ -1378,6 +1540,9 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
                 : {})}
               {...(traits.dated === 'schedule' && view !== 'trash'
                 ? { onSetNoteDate: (day: string | null) => void setNoteDate(selected.id, day) }
+                : {})}
+              {...(view !== 'trash' && selected.locked !== 1 && !isNoteLocked(selected)
+                ? { onSetPriority: (priority: TaskPriority | null) => void setNotePriority(selected.id, priority) }
                 : {})}
               schedule={{
                 occurrence: schedule.occurrence,
@@ -1397,7 +1562,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
               // the chip edits one it has.
               {...(view !== 'trash' && !zenMode && !readOnlyText && !isNoteLocked(selected) && !readLocation(selected.trackers as Record<string, unknown> | undefined)
                 && traits.tagRow
-                ? { onAddLocation: () => setLocationOpenFor(selected.id) }
+                ? { onAddLocation: addLocation }
                 : {})}
               {...(canSwitchEditorMode
                 ? { editorMode: selectedEditorMode, onToggleEditorMode: toggleEditorMode }
@@ -1593,6 +1758,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
             onPinProtectedChange={setProtectionFromForm}
             isPro={auth.isPro}
             onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })}
+            defaultVaultAlert={userSettings.calendar.alertVaultExpiry}
           />
           )}
         </div>
@@ -1663,8 +1829,13 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
           )}
           {/* A read-only note keeps its folder and tags in view, as text that
               does not change here (GitHub #706). */}
-          {!zenMode && !inFullScreen && view !== 'trash' && traits.tagRow && (
-            <div ref={setStickyTagRow} className="pn-tagrow sticky top-0 z-20 bg-surface-1/95 backdrop-blur">
+          {tagRowShown && (
+            // Under 768 px, and on any short screen, the row scrolls with the
+            // note instead of sticking under the title: the tags sit at the
+            // note's top as a page's heading does, and the reader gets the
+            // room back on the first scroll. The measurer (stickyTagRow in
+            // NotesView) writes a zero offset while the row does not stick.
+            <div ref={tagRowRef} className="pn-tagrow sticky top-0 z-20 bg-surface-1/95 backdrop-blur max-md:static [@media(max-height:500px)]:static">
             <TagInput
               key={`tags-${selected.id}`}
               ref={tagInputRef}
@@ -1676,7 +1847,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
               offers={suggestChipsFor(selected)}
               leading={(
                 <>
-                  {folderChipFor(selected)}
+                  {folderChip}
                   <NoteLocationChip
                     trackers={selected.trackers as Record<string, unknown> | undefined}
                     readOnly={selected.locked === 1}
@@ -1690,98 +1861,72 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
                 </>
               )}
               readOnly={selected.locked === 1}
-              trailing={selected.locked === 1 ? undefined : (
-                // Undo/redo and the toolbar toggle are all TipTap
-                // controls: they go through editorRef, and the
-                // formatting bar itself renders inside Editor.
-                //
-                // The cluster used to be hidden entirely in markdown mode,
-                // back when everything in it drove TipTap. Only the
-                // formatting-bar toggle still does: undo and redo fall
-                // through to the textarea's own native history (see
-                // handleHistory in NotesView.tsx), and the reading width is
-                // a CSS variable on the content column, which the source
-                // view wears too. So the one dead control gives its slot to
-                // the way back to formatted text, and the rest stay.
-                // Spec: docs/internal/specs/editor-mode-toggle.md
-                (
-                <div className="ml-auto flex items-center gap-1.5 shrink-0">
-                  {/* What is left in this row acts on the two rows around
-                      it, not on the note body: undo and redo, then the
-                      toggle for the formatting bar directly below and the
-                      reading width the bar sits across. Everything that
-                      acts on the BODY moved into the slot above it (see
-                      bodyControls further down). */}
-                  {/* Undo and redo are for the devices with no keyboard to
-                      press. On a pointer device Ctrl+Z and Ctrl+Shift+Z do
-                      the same job without spending a place in the row, and
-                      the pair was the only thing left in this cluster that a
-                      shortcut already covered. The hover query is the test
-                      because it answers what the device HAS, where a width
-                      breakpoint only guesses.
-                      Spec: docs/internal/design-decisions.md (share holds the header) */}
-                  <div className={`flex items-center gap-0.5 [@media(hover:hover)_and_(pointer:fine)]:hidden ${barHasHistory ? 'hidden' : ''}`}>
-                    <HoverLabel label={t('editor.undo')} keys={keyText('undo')} position="below">
-                      <button
-                        type="button"
-                        tabIndex={isMobile ? -1 : undefined}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => handleHistory('undo')}
-                        aria-label={t('editor.undo')}
-                        className={HEADER_BTN}
-                      >
-                        <Undo2Icon size={HEADER_ICON} />
-                      </button>
-                    </HoverLabel>
-                    <HoverLabel label={t('editor.redo')} keys={keyText('redo')} position="below">
-                      <button
-                        type="button"
-                        tabIndex={isMobile ? -1 : undefined}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => handleHistory('redo')}
-                        aria-label={t('editor.redo')}
-                        className={HEADER_BTN}
-                      >
-                        <Redo2Icon size={HEADER_ICON} />
-                      </button>
-                    </HoverLabel>
-                  </div>
-                  <div className={`[@media(hover:hover)_and_(pointer:fine)]:hidden ${barHasHistory ? 'hidden' : ''}`}>
-                    <HeaderDivider />
-                  </div>
-                  <div className="flex items-center gap-0.5">
-                    {/* The formatting-bar toggle, in both views: the Markdown
-                        view has a bar of its own, and the way between the two
-                        views sits at the end of each bar. The slot never
-                        changes its control (GitHub #493).
-                        Spec: docs/internal/specs/editor-mode-toggle.md */}
-                    <HoverLabel label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')} position="below-end">
-                      <button
-                        type="button"
-                        tabIndex={isMobile ? -1 : undefined}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={toggleToolbar}
-                        aria-label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')}
-                        aria-pressed={toolbarVisible}
-                        className={`${HEADER_BTN_BASE} w-8 ${toolbarVisible ? 'text-accent-strong bg-accent/15' : HEADER_BTN_REST}`}
-                      >
-                        {/* 20, not the row's 18: the markdown mark's ink is
-                            roughly 2:1.25 inside a square viewBox, so at the
-                            shared size it reads visibly lighter than the
-                            solid glyphs beside it. */}
-                        <MarkdownLogo size={20} aria-hidden="true" />
-                      </button>
-                    </HoverLabel>
-                    {/* The reading width is not here. It only ever appeared
-                        past a 56rem pane, it is a taste somebody sets once,
-                        and Settings > Editor carries the same axis at
-                        every width. Zen keeps its own copy, because zen has
-                        no settings sheet to reach. */}
-                  </div>
+              trailing={touchHistoryInRow ? (
+                // Undo and redo are for the devices with no keyboard to
+                // press, and only where this note shows no format bar to
+                // carry them (barHasHistory). On a pointer device Ctrl+Z and
+                // Ctrl+Shift+Z do the same job without spending a place in
+                // the row. They go through editorRef; in the Markdown view
+                // they fall through to the textarea's own history
+                // (handleHistory in NotesView.tsx).
+                // Spec: docs/internal/design-decisions.md (share holds the header)
+                <div className="ml-auto flex items-center gap-0.5 shrink-0">
+                  <HoverLabel label={t('editor.undo')} keys={keyText('undo')} position="below">
+                    <button
+                      type="button"
+                      tabIndex={isMobile ? -1 : undefined}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleHistory('undo')}
+                      aria-label={t('editor.undo')}
+                      className={HEADER_BTN}
+                    >
+                      <Undo2Icon size={HEADER_ICON} />
+                    </button>
+                  </HoverLabel>
+                  <HoverLabel label={t('editor.redo')} keys={keyText('redo')} position="below-end">
+                    <button
+                      type="button"
+                      tabIndex={isMobile ? -1 : undefined}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleHistory('redo')}
+                      aria-label={t('editor.redo')}
+                      className={HEADER_BTN}
+                    >
+                      <Redo2Icon size={HEADER_ICON} />
+                    </button>
+                  </HoverLabel>
                 </div>
-                )
-              )}
+              ) : undefined}
             />
+            </div>
+          )}
+          {!zenMode && !inFullScreen && view !== 'trash' && photoPlaceOffer && photoPlaceOffer.noteId === selected.id && !readLocation(selected.trackers as Record<string, unknown> | undefined) && (
+            <div className="px-4 sm:px-6 pt-2">
+              <Callout
+                tone="info"
+                action={(
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="primary"
+                      icon={<MapPin aria-hidden="true" />}
+                      onClick={() => {
+                        const loc = photoPlaceOffer.location;
+                        setPhotoPlaceOffer(null);
+                        void handleTrackersPatch(selected.id, { [LOCATION_KEY]: loc } as JournalTrackerData);
+                      }}
+                    >
+                      {t('location.add')}
+                    </Button>
+                    <Button action="cancel" onClick={() => setPhotoPlaceOffer(null)}>
+                      {t('common:updateToast.dismiss')}
+                    </Button>
+                  </div>
+                )}
+              >
+                {photoPlaceOffer.named && photoPlaceOffer.location.label
+                  ? t('location.photoPlacePrompt', { place: photoPlaceOffer.location.label })
+                  : t('location.photoPlacePromptCoords', { place: formatCoordinates(photoPlaceOffer.location, 2) })}
+              </Callout>
             </div>
           )}
           {!zenMode && !inFullScreen && view !== 'trash' && selected.type === 'event' && (() => {
@@ -1859,6 +2004,10 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
                 value={selected.body}
                 noSpellcheck={noteSpellOff}
                 place={readLocation(selected.trackers as Record<string, unknown> | undefined)}
+                onSetNotePlace={selected.locked === 1 || view === 'trash'
+                  ? undefined
+                  : (loc) => handleTrackersPatch(selected.id, { [LOCATION_KEY]: loc } as JournalTrackerData)}
+                onPhotoGps={handlePhotoGps}
                 onChange={session.onChange}
                 readOnly={inFullScreen || view === 'trash' || readOnlyText}
                 onFocusChange={(focused) => {
@@ -1886,6 +2035,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
                 sourcePreview={canSwitchEditorMode && !props.onCloseSide ? formattedControls : undefined}
                 lineNumbers={lineNumbers}
                 sinkCheckedTasks={userSettings.sinkCheckedTasks}
+                groupCheckedTasks={userSettings.groupCheckedTasks}
                 typedSymbols={userSettings.typedSymbols}
                 placeholder={selected.type === 'event' ? t('editor:eventPlaceholder') : undefined}
                 allTags={tagCounts.tags}
@@ -1920,7 +2070,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
                 inert={!noteJump.scrolling}
                 onMouseEnter={() => noteJump.keepShown(true)}
                 onMouseLeave={() => noteJump.keepShown(false)}
-                className={`sticky ${footerPinned ? 'bottom-12' : 'bottom-3'} z-[5] mt-auto hidden [@media(min-width:768px)_and_(min-height:501px)]:flex h-0 items-end justify-end overflow-visible pointer-events-none transition-opacity duration-200 motion-reduce:transition-none ${noteJump.scrolling ? 'opacity-100' : 'opacity-0'}`}
+                className={`sticky ${footerPinned ? 'bottom-11' : 'bottom-3'} z-[5] mt-auto hidden [@media(min-width:768px)_and_(min-height:501px)]:flex h-0 items-end justify-end overflow-visible pointer-events-none transition-opacity duration-200 motion-reduce:transition-none ${noteJump.scrolling ? 'opacity-100' : 'opacity-0'}`}
               >
                 <EditorSlotPill
                   label={t(noteJump.toTop ? 'footer.goToTop' : 'footer.goToEnd')}
@@ -1931,58 +2081,19 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
               </div>
             )}
             {!zenMode && !inFullScreen && (
-              // Pinned, the row sticks to the pane's bottom edge on screens
-              // with the desktop footer, so the counts stay in view in a long
-              // note; the jump pill above moves up to clear it. Its fill is the pane's own, so it reads as no band; a note that does not scroll keeps it in place. Phones keep
-              // it at the end of the note: a fixed bar over the keyboard
-              // costs too much height there.
-              <div className={`mt-auto pt-4 shrink-0 flex items-start justify-between gap-3 ${footerPinned && bodyOverflows ? PINNED_FOOTER : ''}`}>
+              // A quiet hairline separates the counts row from the note body so
+              // the two never blend on short screens or when the row is pinned
+              // over scrolling text (GitHub #1031). The spacer above guarantees
+              // breathing room after the last paragraph while still pushing the
+              // row to the bottom on short notes.
+              <>
+              <div className="mt-auto h-4 shrink-0" aria-hidden="true" />
+              <div className={`@container/status shrink-0 border-t ${footerDivider ? 'border-divider/60' : 'border-transparent'} pt-2 ${hasCenterPage ? 'grid grid-cols-[1fr_auto_1fr]' : 'flex justify-between'} items-start gap-3 ${footerPinned && bodyOverflows ? PINNED_FOOTER : ''}`}>
                 <div className="min-w-0 flex items-start gap-1.5">
                   {pageNumbers.placement === 'left' && editorPageBadge && (
                     <span className="shrink-0 inline-flex items-center me-1.5">
                       {editorPageBadge}
                     </span>
-                  )}
-                  {/* Invisible characters toggle. Only meaningful over the
-                      rich-text editor - the markdown source view is a plain
-                      textarea with nothing to decorate. The tip opens away
-                      from this edge: position="end" maps to `start-full`
-                      under the hood, which is the side the tip grows
-                      toward, not where it sits (see the header comment in
-                      HoverLabel.tsx) - and it mirrors under RTL by design.
-                      It has to open outward because this is the first
-                      element in the row. */}
-                  {selectedEditorMode !== 'markdown' && (
-                    <HoverLabel
-                      label={invisibles ? t('editor.invisiblesHide') : t('editor.invisiblesShow')}
-                      keys={keyText('invisibles')}
-                      position="end"
-                    >
-                      {/* h-4 matches the text-small line box next to it, so the
-                          icon centers on the counter's first line instead of
-                          hanging off the top of it - `items-start` on the row
-                          aligns boxes, and a bare SVG is a shorter box than a
-                          16px line. Size 14 is the 12px text beside it plus
-                          2px; duotone keeps the extra size from reading as
-                          heavier than the counter. */}
-                      <button
-                        type="button"
-                        onClick={() => setInvisibles(!invisibles)}
-                        aria-pressed={invisibles}
-                        aria-label={invisibles ? t('editor.invisiblesHide') : t('editor.invisiblesShow')}
-                        className={`shrink-0 h-4 flex items-center text-accent transition ${
-                          invisibles ? '' : 'opacity-70 hover:opacity-100'
-                        }`}
-                      >
-                        {/* Accent in both states - the control is the one
-                            colored thing in a row of grey metadata, so it
-                            reads as a control rather than as a stray glyph.
-                            On/off is carried by weight (fill vs duotone),
-                            the same active convention the rest of the app
-                            uses, plus a slight opacity lift on hover. */}
-                        <Paragraph weight={invisibles ? 'fill' : 'duotone'} />
-                      </button>
-                    </HoverLabel>
                   )}
                   <WordCount
                     body={session.liveBody}
@@ -1990,57 +2101,33 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
                     onSplit={splitNote && view !== 'trash' ? () => splitNote(selected) : undefined}
                     onOverLimit={() => onOverSyncLimit(selected.id)}
                   />
-                  {/* Page numbers quick toggle, left of the pin icon (#944).
-                      Light weight and muted/accent state match the pin and
-                      line-numbers toggles; turning on from Off defaults to
-                      bottom center. */}
-                  <HoverLabel label={showEditorPageNumbers ? t('fullScreen.hidePageNumbers') : t('fullScreen.showPageNumbers')}>
-                    <button
-                      type="button"
-                      onClick={() => mutateSettings((prev) => ({
+                  {/* The view switches of this line, behind one "...": invisible
+                      characters (the formatted view only), page numbers, line
+                      numbers, the optional divider line, and pinning the bar. */}
+                  <StatusLineMenu
+                    invisibles={selectedEditorMode !== 'markdown' ? { on: invisibles, toggle: () => setInvisibles(!invisibles) } : undefined}
+                    pageNumbers={{
+                      on: showEditorPageNumbers,
+                      toggle: () => mutateSettings((prev) => ({
                         ...prev,
                         pageNumbers: toggleEditorPageNumbersSetting(readPageNumbers(prev.pageNumbers)),
-                      }))}
-                      aria-pressed={showEditorPageNumbers}
-                      aria-label={showEditorPageNumbers ? t('fullScreen.hidePageNumbers') : t('fullScreen.showPageNumbers')}
-                      className={`shrink-0 h-4 flex items-center hover:text-accent transition ${showEditorPageNumbers ? 'text-accent' : 'text-pn-muted'}`}
-                    >
-                      <BookOpen weight="light" size={15} />
-                    </button>
-                  </HoverLabel>
-                  {/* Pin, after the counts it holds in view. Grey like the
-                      counts when off: a heavy pin outshouts the text it
-                      sits beside. Light in both states (fill and duotone read too heavy); on is accent.
-                      Only on a note that scrolls, like the find magnifier:
-                      on a short one the counts are always in view. */}
-                  {bodyOverflows && <HoverLabel label={footerPinned ? t('editor.footerUnpin') : t('editor.footerPin')}>
-                    <button
-                      type="button"
-                      onClick={() => { setFooterPinned(!footerPinned); writeFooterPinned(!footerPinned); }}
-                      aria-pressed={footerPinned}
-                      aria-label={footerPinned ? t('editor.footerUnpin') : t('editor.footerPin')}
-                      className={`shrink-0 h-4 hidden [@media(min-width:768px)_and_(min-height:501px)]:flex items-center hover:text-accent transition ${footerPinned ? 'text-accent' : 'text-pn-muted'}`}
-                    >
-                      {/* 14: the pin's glyph fills its box, so at the 17px of the
-                          glyphs beside it it read as the largest (owner,
-                          2026-11-20). Every footer glyph is sized to about
-                          11.5px of ink. */}
-                      <PushPin weight="light" size={14} />
-                    </button>
-                  </HoverLabel>}
+                      })),
+                    }}
+                    pin={bodyOverflows && footerScreen ? { on: footerPinned, toggle: () => { setFooterPinned(!footerPinned); writeFooterPinned(!footerPinned); } } : undefined}
+                  />
                 </div>
-                {pageNumbers.placement === 'center' && editorPageBadge && (
+                {hasCenterPage && (
                   <div className="shrink-0 flex items-center justify-center">
                     {editorPageBadge}
                   </div>
                 )}
-                <div className="shrink-0 flex items-start gap-3">
-                <LineNumbersToggle />
+                <div className="shrink-0 flex items-start justify-end gap-3">
                 {view !== 'trash' && !readOnlyText && (
                   <button
                     type="button"
                     onClick={toggleEditorMode}
-                    className="shrink-0 select-none inline-flex items-center gap-1.5 text-small text-pn-muted hover:text-pn-soft transition group/mode"
+                    aria-label={selectedEditorMode === 'markdown' ? t('editor.showFormatted') : t('editor:formatBar.items.markdownView')}
+                    className="shrink-0 h-4 select-none inline-flex items-center gap-1.5 text-small text-pn-muted hover:text-pn-soft transition group/mode"
                   >
                     {/* The same two glyphs the note options menu shows for this
                         toggle, and the same state decides which: one control in
@@ -2048,9 +2135,10 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
                         invisible-characters glyph at the other end of this
                         footer, and after its label rather than before it, so
                         both glyphs sit on the footer's outer edges and the two
-                        blocks of text face each other. The underline moves onto
-                        the label alone, so the glyph is not dragged into it. */}
-                    <span className="group-hover/mode:underline">
+                        blocks of text face each other. Below 34rem the text
+                        label hides so the status bar stays on one line on
+                        phones and narrow panes. */}
+                    <span className="hidden @[34rem]/status:inline whitespace-nowrap group-hover/mode:underline">
                       {selectedEditorMode === 'markdown' ? t('editor.showFormatted') : t('editor:formatBar.items.markdownView')}
                     </span>
                     {selectedEditorMode === 'markdown'
@@ -2061,6 +2149,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
                 {pageNumbers.placement === 'right' && editorPageBadge}
                 </div>
               </div>
+              </>
             )}
           </div>
           </div>

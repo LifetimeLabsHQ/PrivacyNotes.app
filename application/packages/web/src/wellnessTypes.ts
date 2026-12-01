@@ -11,7 +11,7 @@ import type { JournalTrackerData } from './trackerTypes';
 
 export type TrackerKind = 'scale' | 'measure' | 'yesno' | 'ordinal' | 'set' | 'medication';
 type TrackerSource = 'builtin' | 'custom' | 'medication';
-type TrackerUnit = 'h' | 'bpm' | 'mmHg' | 'kg' | 'lb' | 'steps' | 'glasses' | 'cups' | 'l' | 'oz' | 'mg';
+type TrackerUnit = 'h' | 'bpm' | 'ms' | 'min' | '%' | 'breathsPerMin' | 'mmHg' | 'mgdL' | 'mmolL' | 'kg' | 'lb' | 'steps' | 'glasses' | 'cups' | 'l' | 'oz' | 'mg';
 /** A logged value: a number, a yes or no, a level id, a medication status, or a tag set. */
 export type TrackerValue = number | boolean | string | readonly string[];
 

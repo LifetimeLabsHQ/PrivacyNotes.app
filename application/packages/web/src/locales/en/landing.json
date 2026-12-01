@@ -83,7 +83,7 @@
       "file2": "beach.heic",
       "file3": "voice-memo.m4a",
       "file4": "lease.pdf",
-      "storage": "46 MB of 500 MB"
+      "storage": "46 MB of 1 GB"
     },
     "calendar": {
       "ev4": "Ana's birthday",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI, for AI agents",
     "heading": "Your AI agents write. Your notes keep it.",
-    "intro": "Ask your AI agent to save the plan it just wrote. Let a script drop tonight's report. Say \"save this\" in an AI chat. The PrivacyNotes command line, privacynotes, puts each one in your Agent folder, on all your devices, encrypted on your computer.",
+    "intro": "Ask your AI agent to save a plan, let a script drop tonight's report, or say \"save this\" in an AI chat. Out of the box, privacynotes is add-only into your Agent folder, encrypted on your computer. Turn on optional local access on your desktop app to also search, read, organize, edit, and trash notes in the folders you choose.",
     "tabsLabel": "Three ways to use privacynotes",
     "tabScript": "A script",
     "tabAgent": "An AI coding agent",
@@ -153,7 +153,8 @@
     "earlier": "earlier",
     "sampleNote1": "Stand-up Monday",
     "sampleNote2": "Reading list",
-    "factFolder": "One folder",
+    "factScope": "Add-only or scoped local access",
+    "factFolder": "Folder & action controls",
     "factJson": "JSON for scripts",
     "useHeading": "What people save with privacynotes",
     "usePlanTitle": "Plans from your coding agent",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "Alfred for your notes.",
     "tileLead": "Fast at executing orders.",
-    "tileBlurb": "Press {{key}} and type. A few letters jump anywhere, + makes anything in plain words, > runs a command. Your hands never leave the keyboard.",
+    "tileBlurb": "Press {{key}} and type. Jump anywhere, run commands, or add tasks and events in plain words with zero syntax to learn. Already used to Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian, or todo.txt? Ninja speaks those shortcuts too.",
     "chipDates": "Dates in plain words",
+    "chipSyntax": "Popular quick-add syntax",
     "chipAppend": ">> into any list",
     "chipTab": "Tab for the menu",
     "chipTags": "Tags and folders",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "The math",
     "headingLive": "Your apps cost <cost>{{amount}}</cost> a year.<br />Ours starts <free>free</free>. Pro is <free>{{pro}}, once</free>.",
+    "headingLiveEarly": "Your apps cost <cost>{{amount}}</cost> a year.<br />Ours starts <free>free</free>. Pro is <was>{{full}}</was> <free>{{pro}}, once</free>.",
     "pick": "Tap what you pay for today",
     "group": {
       "mood": "Mood and wellness",
@@ -441,7 +444,7 @@
     "usKicker": "All of it in one app, encrypted on your device.",
     "usFreeBig": "free forever",
     "usProOnce": "once, yours for life",
-    "usProLine": "Every device, 50 versions of each note, PIN-locked notes, wellness insights and 10x the storage. More space from ${{price}} a year, the only thing we bill yearly."
+    "usProLine": "Every device, 50 versions of each note, PIN-locked notes, wellness insights and 1 GB of storage (20x free). More space from ${{price}} a year, the only thing we bill yearly."
   },
   "extras": {
     "kicker": "And also",
@@ -553,7 +556,7 @@
   },
   "trust": {
     "openSourceHeading": "Open Source",
-    "openSourceLink": "Read the source at GitHub.com",
+    "openSourceLink": "Read the source on GitHub",
     "openSourceBody": "The app and the encryption inside it are published, so anyone can check how your notes are encrypted.",
     "dataStorageHeading": "Data Storage",
     "dataStorageBody": "Encrypted notes, journals and the rest stored in Zurich, <flag/> Switzerland. New pictures and files from the current app stored in the EU.",
@@ -563,11 +566,14 @@
   },
   "feedback": {
     "title": "Send feedback",
-    "intro": "Bugs and feature requests go to GitHub, so we can track every one.",
+    "checkFirstTitle": "Looking for a feature or answer? Check first",
+    "checkFirstBody": "Many requests are already built or planned. Search the Help center, or ask your AI agent with the prompt provided in the help center.",
+    "helpAndAi": "Help center & AI prompt",
+    "intro": "Still missing something or found a bug? Bugs and feature requests go to GitHub. Questions belong on Reddit.",
     "labelReportBug": "Report a bug",
     "descReportBug": "Your version filled in",
-    "descGithub": "Ideas, questions, translations",
-    "followHeading": "Follow along",
+    "descGithub": "Feature requests, translations",
+    "followHeading": "Ask on Reddit & follow along",
     "outro": "Found a security issue? Use the <contact>private security contact on GitHub</contact>, not a public issue."
   },
   "rate": {

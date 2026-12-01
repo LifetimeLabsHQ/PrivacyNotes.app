@@ -78,6 +78,11 @@ function subscribe(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
+/** Snapshot of this device's starred quick-menu themes per mode. */
+export function readQuickThemeMarks(): Marks {
+  return { light: [...marks.light], dark: [...marks.dark] };
+}
+
 export function useQuickThemeMarks(): Marks {
   return useSyncExternalStore(subscribe, () => marks, () => marks);
 }

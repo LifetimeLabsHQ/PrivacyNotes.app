@@ -106,12 +106,26 @@ const blobOnlyHere = (r: { pendingUpload?: number }) => r.pendingUpload === 1 ||
  * asks when it cannot finish (signOutUpload.ts), and the Danger zone does
  * not push it.
  */
+let extraUnsyncedCounter: (() => Promise<number>) | null = null;
+
+/** Registers a phone-only unsynced item counter (e.g. pending VaultInbox rows)
+ *  without pulling mobile IPC modules into desktop sub-windows. */
+export function registerExtraUnsyncedCounter(counter: (() => Promise<number>) | null): void {
+  extraUnsyncedCounter = counter;
+}
+
 export async function countOnlyOnThisDevice(): Promise<OnlyOnThisDevice> {
   if (isDemoMode()) return NOTHING;
   const notes = await countUnsyncedNotes();
   const images = await db.imageDedup.filter(blobOnlyHere).count();
   const attachments = await db.attachmentDedup.filter(blobOnlyHere).count();
-  return { notes, files: images + attachments, unopened: await countUnopenedCopiesHere() };
+  let extra = 0;
+  if (extraUnsyncedCounter) {
+    try {
+      extra = await extraUnsyncedCounter();
+    } catch { /* ignore */ }
+  }
+  return { notes: notes + extra, files: images + attachments, unopened: await countUnopenedCopiesHere() };
 }
 
 /**

@@ -150,29 +150,15 @@ function katexWoff2Only(): Plugin {
 }
 
 // Phosphor ships all six icon weights inside every icon's defs module and
-// offers no import path that selects one, so 550+ icons cost six weights
-// each. We render `bold` (the sitewide IconDefaults default), `fill`,
-// `duotone`, and `regular` (Phosphor's own fallback for anything rendered
-// outside the provider). `thin` and `light` are stripped by default (saving
-// ~60 kB gz for `light` alone), except for the specific icons listed in
-// PHOSPHOR_KEEP_WEIGHTS (each costs ~0.2 kB gz). `tools/lint-house-rules.mjs`
-// reads both constants from this file and fails if `src/` renders a dropped
-// weight on an icon not kept here.
-//
-// This rewrites a third-party module, so it validates the shape on every
-// file and throws on a mismatch: a Phosphor bump that changes the defs
-// format fails the build instead of silently rendering blank icons. Build
-// only, so dev keeps the untouched library.
+// offers no import path that selects one. Settings > Design lets the user
+// pick any stroke weight (`thin`, `light`, `regular`, `bold`), while active
+// states use `fill` and empty states use `duotone`, so every weight stays in
+// the build. Keep `PHOSPHOR_DROP_WEIGHTS` and `PHOSPHOR_KEEP_WEIGHTS` wired
+// for `tools/lint-house-rules.mjs` in case weights are ever trimmed again.
 // Spec: docs/contrib/bundle-size.md (Phosphor icon weights)
 const PHOSPHOR_WEIGHTS = ['thin', 'light', 'regular', 'bold', 'fill', 'duotone'] as const;
-const PHOSPHOR_DROP_WEIGHTS: readonly string[] = ['thin', 'light'];
-const PHOSPHOR_KEEP_WEIGHTS: Record<string, readonly string[]> = {
-  ArticleMedium: ['light'],
-  BookOpen: ['light'],
-  Hash: ['light'],
-  PushPin: ['light'],
-  TextAa: ['light'],
-};
+const PHOSPHOR_DROP_WEIGHTS: readonly string[] = [];
+const PHOSPHOR_KEEP_WEIGHTS: Record<string, readonly string[]> = {};
 
 function phosphorTrimWeights(): Plugin {
   let sawAnyDef = false;
@@ -913,6 +899,8 @@ export default defineConfig({
   // Spec: docs/contrib/gotchas.md (an iPad reports a Mac user agent)
   define: {
     __PN_BUILD_PLATFORM__: JSON.stringify(process.env.TAURI_ENV_PLATFORM ?? ''),
+    __PN_ENABLE_PHONE_AUTOFILL__: JSON.stringify(process.env.PN_ENABLE_PHONE_AUTOFILL === '1'),
+    __PN_ENABLE_HEALTH_SYNC__: JSON.stringify(process.env.PN_ENABLE_HEALTH_SYNC === '1'),
     // The About tab shows only the newest release and links to /changelog
     // for the rest, so the app bundle carries one entry, not the history.
     __PN_LATEST_RELEASE__: JSON.stringify((({ version, date, title }) => ({ version, date, title }))(PUBLIC_CHANGELOG[0])),
@@ -1026,7 +1014,9 @@ export default defineConfig({
               // loads only when an update policy has a signature to check, and
               // the passkey password KDF (passkeyKdf.js, with scrypt), which
               // loads only when adding or opening a non-PRF sign-in passkey.
-              test: /[\\/](?:packages|node_modules)[\\/]shared[\\/]dist[\\/](?!extension\.js|inboxSigned\.js|minisign\.js|passkeyKdf\.js)/,
+              // So is the S3 signer (sigv4.js), which only the web dev build of
+              // a person's own bucket loads (own-storage.md, 7.4).
+              test: /[\\/](?:packages|node_modules)[\\/]shared[\\/]dist[\\/](?!extension\.js|inboxSigned\.js|minisign\.js|passkeyKdf\.js|phoneFill\.js|sigv4\.js)/,
             },
           ],
         },

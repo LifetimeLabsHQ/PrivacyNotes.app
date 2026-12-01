@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { VERSION } from './version';
-import { ArrowClockwise, ArrowSquareOut, Bug, ChatCircle, Check, Code, Database, GithubLogo, Globe, Info, Link, MapTrifold, Scales, Sparkle, Star, Tag } from './icons';
-import { bugReportUrl } from './bugReportUrl';
+import { ArrowClockwise, ArrowSquareOut, Bug, ChatCircle, Check, Code, Database, GithubLogo, Globe, Info, MapTrifold, Scales, Sparkle, Star, Tag } from './icons';
+import { bugReportUrl, versionCopyText } from './bugReportUrl';
 import { useCopyToClipboard } from './clipboard';
 import { detectPlatform } from './devices';
 import {
@@ -13,14 +13,14 @@ import {
   SCOOP_SWITCH_CMD,
   useDesktopUpdateState,
 } from './DesktopUpdater';
-import { FOLLOW_LINKS, GITHUB_NEW_ISSUE } from './followLinks';
+import { FOLLOW_LINKS, GITHUB_ISSUES } from './followLinks';
 import { HelpChip } from './HelpChip';
 import { usesOfficialServer } from './hosts';
 import { LinksList } from './LinksList';
 import { RateOutro, useRateLinks } from './rateLinks';
 import { siteHref } from './siteLinks';
 import { EYEBROW_ICON_ROW, EyebrowGlyph, SETTINGS_EYEBROW, SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI';
-import { Button, Callout, FeedbackButton, Modal, ProgressBar, StatusLine } from './ui';
+import { Button, Callout, CopyButton, FeedbackButton, Modal, ProgressBar, StatusLine } from './ui';
 import { Brand } from './Brand';
 import { SwissFlag } from './SwissFlag';
 import { formatDay } from './intlFormat';
@@ -46,10 +46,6 @@ const ALL_TABS: { id: Tab; setting: string; labelKey: string; icon: ReactNode }[
 /* ------------------------------------------------------------------ */
 /*  Icons                                                             */
 /* ------------------------------------------------------------------ */
-
-function LinkIcon() {
-  return <Link />;
-}
 
 function ExternalLinkIcon() {
   return <ArrowSquareOut />;
@@ -213,7 +209,10 @@ function AboutTab() {
               <EyebrowGlyph icon={Tag} />
               {t('about.versionHeading')}
             </h3>
-            <p className="font-mono text-pn-soft">v{VERSION}</p>
+            <div className="flex items-center gap-1.5">
+              <p className="font-mono text-pn-soft">v{VERSION}</p>
+              <CopyButton value={versionCopyText()} label={t('common:actions.copy')} position="end" />
+            </div>
           </div>
           <div>
             {/* Reuses the retired tab's label rather than carrying a second key
@@ -238,45 +237,50 @@ function AboutTab() {
       </section>
 
       <section className="border-t border-divider pt-5">
-        <h3 data-setting="about.openSource" className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}>
-            <EyebrowGlyph icon={Code} />
-          {t('trust.openSourceHeading')}
-        </h3>
-        <a
-          href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-small text-accent hover:underline"
-        >
-          <LinkIcon />
-          {t('trust.openSourceLink')}
-        </a>
-        <p className="text-help text-pn-soft mt-1 leading-relaxed">
-          {t('trust.openSourceBody')}
-        </p>
-      </section>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div>
+            <h3 data-setting="about.openSource" className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}>
+              <EyebrowGlyph icon={Code} />
+              {t('trust.openSourceHeading')}
+            </h3>
+            <a
+              href="https://github.com/LifetimeLabsHQ/PrivacyNotes.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-small text-accent hover:underline"
+            >
+              <GithubLogo weight="fill" className="shrink-0" />
+              {t('trust.openSourceLink')}
+            </a>
+            <p className="text-help text-pn-soft mt-1.5 leading-relaxed">
+              {t('trust.openSourceBody')}
+            </p>
+          </div>
 
-      {/* Same split as the feedback window: bugs and requests go to GitHub,
-          and the channels below are for following along only. */}
-      <section className="border-t border-divider pt-5">
-        <h3 data-setting="about.feedback" className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}>
-            <EyebrowGlyph icon={ChatCircle} />
-          {t('about.feedbackHeading')}
-        </h3>
-        <p className="text-help text-pn-soft mb-3">{t('feedback.intro')}</p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          <a href={bugReportUrl()} target="_blank" rel="noopener noreferrer"
-            className="text-small text-accent hover:underline inline-flex items-center gap-1">
-            <Bug weight="fill" className="shrink-0" />
-            {t('feedback.labelReportBug')}
-          </a>
-          <a href={GITHUB_NEW_ISSUE} target="_blank" rel="noopener noreferrer"
-            className="text-small text-accent hover:underline inline-flex items-center gap-1">
-            <GithubLogo weight="fill" className="shrink-0" />
-            GitHub
-          </a>
+          {/* Same split as the feedback window: bugs and requests go to GitHub,
+              and the channels below are for following along only. */}
+          <div>
+            <h3 data-setting="about.feedback" className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}>
+              <EyebrowGlyph icon={ChatCircle} />
+              {t('about.feedbackHeading')}
+            </h3>
+            <p className="text-help text-pn-soft mb-2.5 leading-relaxed">{t('feedback.intro')}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <a href={bugReportUrl()} target="_blank" rel="noopener noreferrer"
+                className="text-small text-accent hover:underline inline-flex items-center gap-1">
+                <Bug weight="fill" className="shrink-0" />
+                {t('feedback.labelReportBug')}
+              </a>
+              <a href={GITHUB_ISSUES} target="_blank" rel="noopener noreferrer"
+                className="text-small text-accent hover:underline inline-flex items-center gap-1">
+                <GithubLogo weight="fill" className="shrink-0" />
+                GitHub
+              </a>
+            </div>
+          </div>
         </div>
-        <h4 className={`${SETTINGS_EYEBROW} mt-4 mb-2`}>{t('feedback.followHeading')}</h4>
+
+        <h4 className={`${SETTINGS_EYEBROW} mt-5 mb-2`}>{t('feedback.followHeading')}</h4>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {FOLLOW_LINKS.map((l) => (
             <a key={l.href} href={l.href} target="_blank" rel={l.rel}

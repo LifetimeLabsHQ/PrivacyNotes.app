@@ -59,9 +59,14 @@
     "copied": "Copiat!",
     "copyField": "Copia {{label}}",
     "reveal": "Mostra",
+    "largeType": "Mostra en lletra gran",
+    "largeTypeLower": "Minúscula",
+    "largeTypeUpper": "Majúscula",
+    "largeTypeDigit": "Xifra",
+    "largeTypeSymbol": "Símbol",
     "fieldUrl": "URL",
     "fieldUser": "Usuari",
-    "fieldPass": "Contrasenya",
+    "dropFilesHint": "Fes clic per triar fitxers o deixa'ls anar aquí",
     "fieldName": "Nom",
     "fieldNumber": "Número",
     "fieldExpires": "Caduca",
@@ -79,7 +84,17 @@
     "expiryNeedsBoth": "La caducitat necessita mes i any, o deixa tots dos camps buits.",
     "customField": "Camp personalitzat",
     "fieldNeedsName": "Posa nom a cada camp personalitzat.",
-    "saveFailed": "No s'ha pogut desar. Els teus canvis encara hi són."
+    "saveFailed": "No s'ha pogut desar. Els teus canvis encara hi són.",
+    "expired": "Caducat",
+    "expiresToday": "Caduca avui",
+    "expiresIn_other": "Caduca d'aquí a {{count}} dies",
+    "expiredHint": "Aquest element ha caducat.",
+    "expiryOptional": "Data de caducitat opcional",
+    "expiryReminder": "Recordatori de caducitat",
+    "expiryReminderDefault": "Per defecte ({{alert}})",
+    "expiryReminderNone": "Sense recordatori",
+    "clearExpiry": "Esborra la data de caducitat",
+    "expiresIn_one": "Caduca d'aquí a {{count}} dia"
   },
   "fileTypes": {
     "audio": "Àudio",
@@ -159,6 +174,9 @@
     "bookmarks": "Marcadors",
     "contacts": "Contactes",
     "calendar": "Calendari"
+  },
+  "helpMenu": {
+    "learn": "Aprèn"
   },
   "browseToggle": {
     "label": "Navega per",
@@ -241,8 +259,7 @@
     "endsAt": "Acaba a",
     "noEnd": "Cap",
     "removeFromCalendar": "Treu del calendari",
-    "makeEvent": "Converteix en <b>Esdeveniment</b> per repetir-ho",
-    "repeatRemoved": "La repetició s'elimina",
+    "repeatRemoved": "En convertir-la en Diari, se n'elimina la repetició",
     "tagCount_many": "{{count}} etiquetes"
   },
   "selectionToolbar": {
@@ -295,7 +312,7 @@
     "groupsByLetter": "Agrupats per la primera lletra",
     "groupsNoneForSize": "No disponible en ordenar per mida",
     "compactRows": "Files compactes",
-    "compactRowsHint": "Sense icona, menys espai",
+    "compactRowsHint": "Sense icona, data curta, menys espai",
     "moodCalendar": "Mostra l'estat d'ànim al calendari"
   },
   "backfillPopover": {
@@ -485,7 +502,7 @@
     "quickAddPlaceholder": "Enganxa o escriu un enllaç…",
     "urlLabel": "Marcador (URL)",
     "urlInvalid": "Escriu una adreça web, com example.com o https://example.com/page.",
-    "urlDuplicate": "Un altre marcador ja té aquest URL, així que el canvi no s'ha desat.",
+    "urlDuplicate": "Un altre marcador ja té aquest URL.",
     "copiedUrl": "Enllaç copiat",
     "emptyNone": "Encara no hi ha marcadors.",
     "emptyTitle": "Desa els llocs que val la pena conservar",
@@ -624,7 +641,13 @@
   "tabStrip": {
     "label": "Pestanyes obertes",
     "close": "Tanca {{title}}",
-    "moreTabs": "Més pestanyes"
+    "moreTabs": "Més pestanyes",
+    "buttonLabel_other": "{{count}} pestanyes obertes",
+    "newTab": "Pestanya nova",
+    "findNote": "Cerca una nota",
+    "openInTabPrompt": "Obre una nota en una pestanya nova...",
+    "empty": "Cap pestanya oberta",
+    "buttonLabel_one": "{{count}} pestanya oberta"
   },
   "shareInbox": {
     "saved": "Desat a PrivacyNotes",
@@ -661,6 +684,7 @@
   "spaces": {
     "label": "Espai",
     "all": "Tot",
+    "allSpaces": "Tots els espais",
     "personal": "Personal",
     "work": "Feina",
     "moveToWork": "Mou a <b>Feina</b>",
@@ -686,6 +710,7 @@
     "moveToNextWeek": "Mou a la setmana que ve",
     "deleteEvent": "Suprimeix l'esdeveniment",
     "openContact": "Obre el contacte",
+    "openVaultItem": "Obre l'element de la caixa forta",
     "newOnDay": "Esdeveniment nou en aquest dia",
     "showDay": "Mostra aquest dia",
     "countFrom": "Compta els dies des d'aquí",
@@ -724,9 +749,11 @@
       "note": "Notes",
       "task": "Llistes de tasques",
       "journal": "Entrades de diari",
-      "contact": "Aniversaris i dates"
+      "contact": "Aniversaris i dates",
+      "vault": "Caducitats de la caixa forta"
     },
     "birthdays": "Aniversaris",
+    "vaultExpiry": "{{name}} caduca",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} fa {{count}} any",
     "birthdayAge_other": "{{name}} fa {{count}} anys",
@@ -765,11 +792,16 @@
     "allOccurrences": "Totes les vegades",
     "label": "Repeteix",
     "never": "No es repeteix",
+    "dailySingle": "Cada dia",
     "daily_other": "Cada {{count}} dies",
     "weekdays": "Cada dia feiner (de dilluns a divendres)",
+    "weeklySingle": "Cada setmana: {{days}}",
     "weekly_other": "Cada {{count}} setmanes: {{days}}",
+    "monthlyDaySingle": "Cada mes el dia {{day}}",
     "monthlyDay_other": "Cada {{count}} mesos el dia {{day}}",
+    "monthlyNthSingle": "Cada mes el {{nth}} {{weekday}}",
     "monthlyNth_other": "Cada {{count}} mesos el {{nth}} {{weekday}}",
+    "yearlySingle": "Cada any el {{date}}",
     "yearly_other": "Cada {{count}} anys el {{date}}",
     "withUntil": "{{rule}}, fins al {{date}}",
     "withCount_other": "{{rule}}, {{count}} vegades",
@@ -803,11 +835,11 @@
     "apply": "Aplica",
     "times_one": "{{count}} vegada",
     "withCount_one": "{{rule}}, {{count}} vegada",
-    "yearly_one": "Cada any el {{date}}",
-    "monthlyNth_one": "Cada mes el {{nth}} {{weekday}}",
-    "monthlyDay_one": "Cada mes el dia {{day}}",
-    "weekly_one": "Cada setmana: {{days}}",
-    "daily_one": "Cada dia"
+    "yearly_one": "Cada {{count}} any el {{date}}",
+    "monthlyNth_one": "Cada {{count}} mes el {{nth}} {{weekday}}",
+    "monthlyDay_one": "Cada {{count}} mes el dia {{day}}",
+    "weekly_one": "Cada {{count}} setmana: {{days}}",
+    "daily_one": "Cada {{count}} dia"
   },
   "alerts": {
     "label": "Avís",
@@ -821,6 +853,7 @@
     "onDayAt": "El mateix dia a les {{time}}",
     "daysBeforeAt_other": "{{count}} dies abans a les {{time}}",
     "custom": "Personalitzat",
+    "specificDate": "Data concreta",
     "max": "Fins a cinc avisos.",
     "units": {
       "minutes": "minuts",
@@ -832,6 +865,8 @@
     "remove": "Elimina {{alert}}",
     "reminder": "Recordatori",
     "medication": "Recordatori de medicació",
+    "vaultExpiry": "Un element de la caixa forta caduca aviat",
+    "expiresOn": "Caduca el {{date}}",
     "snooze": "Posposa 10 min",
     "offOnPhone": "Els recordatoris estan desactivats en aquest mòbil",
     "turnOn": "Activa",
@@ -842,23 +877,47 @@
     "minutesBefore_one": "{{count}} minut abans"
   },
   "taskReminder": {
-    "set": "Defineix un recordatori",
-    "edit": "Edita el recordatori",
+    "set": "Defineix una data",
+    "edit": "Edita la data",
     "laterToday": "Més tard avui",
-    "pickDateTime": "Tria una data i una hora",
+    "startDate": "Data d'inici",
+    "dueDate": "Data de venciment",
+    "onDueDate": "El dia del venciment",
+    "pickDateTime": "Tria una data",
     "dateTime": "Data i hora",
-    "remove": "Elimina el recordatori",
+    "remove": "Elimina la data",
+    "filterLabel": "Filtra per data",
+    "filterUpcoming": "Properament",
+    "noTasksToday": "No hi ha cap tasca per avui",
+    "noTasksUpcoming": "No hi ha cap tasca propera",
     "onSchedule": "Segons programació",
     "afterCompletion": "Després de completar-la",
     "afterDone": "{{count}} {{unit}} després de completar-la",
     "afterDoneHint": "Compta a partir del dia en què marques aquesta tasca com a feta.",
     "weekdaysShort": "Dies feiners",
+    "everyWeek": "Cada setmana",
     "everyWeeks_other": "Cada {{count}} setmanes",
+    "everyMonth": "Cada mes",
     "everyMonths_other": "Cada {{count}} mesos",
+    "everyYear": "Cada any",
     "everyYears_other": "Cada {{count}} anys",
-    "everyYears_one": "Cada any",
-    "everyMonths_one": "Cada mes",
-    "everyWeeks_one": "Cada setmana"
+    "everyYears_one": "Cada {{count}} any",
+    "everyMonths_one": "Cada {{count}} mes",
+    "everyWeeks_one": "Cada {{count}} setmana"
+  },
+  "taskPriority": {
+    "set": "Defineix la prioritat",
+    "edit": "Canvia la prioritat",
+    "clear": "Esborra la prioritat",
+    "filterLabel": "Filtra per prioritat",
+    "level": {
+      "1": "Alta",
+      "2": "Mitjana",
+      "3": "Baixa"
+    }
+  },
+  "taskDone": {
+    "label": "Feta {{when}}"
   },
   "quickAdd": {
     "group": "Crea",
@@ -905,6 +964,13 @@
       "writeNote": "Escriu una nota"
     },
     "keepAsText": "Deixa-ho com a text",
+    "plainHint": "No calen símbols: {{words}}",
+    "plainHintApply": "Fes clic per fer servir paraules planeres",
+    "appsHint": {
+      "label": "Vens d'una altra app?",
+      "detail": "També entén Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian i todo.txt",
+      "sample": "Quedar amb l'Anna per un cafè #amics @13:00 t60m p1"
+    },
     "placeholder": "Títol, dia, hora, repetició...",
     "example": "Prova: {{example}}",
     "examples": {
@@ -943,6 +1009,11 @@
         "examples": "1 h abans · avís 10 min",
         "insert": "1 h abans"
       },
+      "priority": {
+        "label": "Prioritat",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Carpeta i etiqueta",
         "examples": "/Viatges · #escola",
@@ -960,7 +1031,7 @@
       },
       "append": {
         "label": "Afegeix a una llista o nota que ja tens",
-        "examples": "llet, ous >> Compra · truca al banc >> Encàrrecs",
+        "examples": "llet, ous >> Compra · truca al dentista demà 9:00 p1 >> Encàrrecs",
         "insert": "llet, ous >>"
       }
     },
@@ -1114,6 +1185,32 @@
     "turnOffTitle": "Vols desactivar la CLI?",
     "turnOffHint": "Tots els ordinadors connectats es desconnecten. La carpeta Agent es queda com una carpeta normal, amb les seves notes.",
     "demoSignUp": "Registra't per connectar privacynotes",
+    "localTitle": "Llegeix i gestiona notes en aquest ordinador",
+    "localSub": "Deixa que privacynotes i les apps d'IA treballin amb les teves notes mentre PrivacyNotes està obert i desbloquejat.",
+    "localStatusError": "No s'ha pogut iniciar",
+    "localErrorTitle": "No s'ha pogut iniciar l'accés local en aquest ordinador",
+    "localStoppedHint": "L'accés local s'ha aturat després de diversos temps d'espera exhaurits. Desactiva'l i torna'l a activar per reiniciar-lo.",
+    "localSeeHeading": "Què poden veure els agents",
+    "localAgentLocked": "Sempre inclosa",
+    "localUnfiled": "Notes fora de carpetes",
+    "localAddFolder": "Afegeix una carpeta...",
+    "localRemoveFolder": "Elimina {{name}} de l'accés local",
+    "localSeeHelp": "Els elements de la Caixa forta, les notes protegides amb PIN i les seccions protegides no es comparteixen mai. Una carpeta compartida es mostra amb els noms de les carpetes superiors.",
+    "localDoHeading": "Què poden fer els agents",
+    "localActRead": "Llegeix",
+    "localActReadHelp": "Llista, cerca i llegeix notes a les carpetes de dalt. Sempre activat mentre l'accés local estigui activat.",
+    "localActAdd": "Afegeix notes",
+    "localActOrganize": "Mou i etiqueta",
+    "localActEdit": "Edita notes",
+    "localActEditHelp": "Un agent no pot editar la nota que tens oberta. El text d'abans de les edicions d'un agent es conserva a l'Historial de la nota.",
+    "localActTrash": "Mou a la paperera",
+    "localActTrashHelp": "La paperera es buida sola passat el temps definit a la configuració de la paperera.",
+    "localNoticeAi": "Una app d'IA que llegeix una nota pot enviar-ne el text a l'empresa que la gestiona.",
+    "localNoticeUser": "Mentre això estigui activat, qualsevol programa que s'executi sota el teu compte en aquest ordinador el pot fer servir.",
+    "localNoticeTray": "A la safata, PrivacyNotes es manté desbloquejat, així que això continua disponible fins que bloquegis o surtis de l'app.",
+    "localTrayHint": "Funciona mentre PrivacyNotes està obert i desbloquejat. Activa Continua en execució a la safata del sistema per mantenir-lo disponible després de tancar la finestra.",
+    "localOpenSystem": "Obre la configuració del Sistema",
+    "localActivityEmpty": "Encara no hi ha activitat local.",
     "statusConnected_one": "{{count}} ordinador connectat"
   },
   "extensionConnect": {

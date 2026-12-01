@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowsClockwise } from './icons';
 import { HoverLabel } from './HoverLabel';
 import { formatBytes } from './formatBytes';
-import { QuotaRing } from './QuotaRing';
+import { QuotaRing, Ring, usedPct } from './QuotaRing';
+import { ListFoldRow, deviceFold } from './ListFoldRow';
+import { Badge } from './ui';
 
 /** formatBytes with the pointless trailing ".0" trimmed ("500.0 MB" →
- *  "500 MB") - this line has to fit a narrow list pane in one piece. */
+ *  "1 GB") - this line has to fit a narrow list pane in one piece. */
 function compactBytes(bytes: number): string {
   return formatBytes(bytes).replace(/\.0(\s)/, '$1');
 }
@@ -87,6 +89,38 @@ export function StorageBar({ label, usedBytes, maxBytes, onRefresh, onOpen }: Pr
           <QuotaRing compact="small" usedBytes={usedBytes} maxBytes={maxBytes} label={label_} />
         </div>
       </div>
+    </div>
+  );
+}
+
+// Folded by default, on this device only, like the Today row.
+const storageFold = deviceFold('storageOpen');
+
+/**
+ * The storage of the Files pane behind one row, so the list starts with files:
+ * folded, the row says the used and the total beside a small ring (amber over
+ * 80%, as the gauge); a click opens the gauge and what stands under it in
+ * place. Trash keeps its gauge open: it is there to say what emptying frees.
+ * Spec: docs/internal/design/ui-patterns.md section 204
+ */
+export function StorageFold({ label, usedBytes, maxBytes, children }: {
+  label: string;
+  usedBytes: number;
+  maxBytes: number;
+  children: ReactNode;
+}) {
+  const open = storageFold.useOpen();
+  const pct = usedPct(usedBytes, maxBytes);
+  return (
+    <div className={`shrink-0 ${open ? 'border-b border-divider' : ''}`}>
+      <ListFoldRow as="div" label={label} open={open} onToggle={() => storageFold.set(!open)} grid={false}>
+        {maxBytes > 0 && (
+          <Badge tone={pct > 80 ? 'warning' : 'neutral'} icon={<Ring pct={pct} stroke={13} radius={35} size={14} />}>
+            {compactBytes(usedBytes)} / {compactBytes(maxBytes)}
+          </Badge>
+        )}
+      </ListFoldRow>
+      {open && children}
     </div>
   );
 }

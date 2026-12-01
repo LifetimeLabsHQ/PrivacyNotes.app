@@ -7,6 +7,7 @@
     "commandLock": "Tresor sperren",
     "commandGenerate": "Passwort erzeugen und kopieren",
     "commandSaveBookmark": "Seite als Lesezeichen speichern",
+    "commandSaveTabs": "Offene Tabs als Lesezeichen speichern",
     "commandNewNote": "Neue Notiz schreiben"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Neue Notiz aus Auswahl",
     "saveLinkBookmark": "Link als Lesezeichen speichern",
     "saveLinkedPage": "Verlinkte Seite als Notiz speichern",
-    "fillLogin": "Login für diese Website ausfüllen",
-    "copyLogin": "Login für diese Website kopieren",
-    "addLogin": "Login für diese Website hinzufügen",
-    "generatePassword": "Passwort erzeugen"
+    "fillLogin": "Login ausfüllen",
+    "copyLogin": "Login kopieren",
+    "addLogin": "Login hinzufügen",
+    "saveTabBookmark": "Tab als Lesezeichen speichern",
+    "saveTabNote": "Tab als Notiz speichern",
+    "saveOpenTabs": "Offene Tabs speichern",
+    "saveSelectedTabs": "Ausgewählte Tabs speichern",
+    "saveTabsInBrand": "Tabs in PrivacyNotes speichern"
   },
   "note": {
     "tagsHelp": "Leerzeichen oder Komma zwischen Tags. Das # ist optional.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Diesen Browser verbinden",
     "step1": "Öffne PrivacyNotes auf diesem Computer oder use.privacynotes.app.",
-    "step2": "Öffne Einstellungen > Erweiterung und wähle Code erstellen.",
+    "step2": "Öffne Einstellungen > Downloads > Browser-Erweiterung und wähle Code erstellen.",
     "step3": "Füge den Code hier ein.",
     "codeLabel": "Code aus der App",
     "paste": "Einfügen",
     "connect": "Verbinden",
     "badCode": "Dieser Code ist unvollständig. Kopiere ihn noch einmal aus der App.",
-    "usedCode": "Dieser Code ist verbraucht oder älter als 10 Minuten. Erstelle in der App einen neuen. Deine verbundenen Browser findest du unter Einstellungen > Erweiterung.",
+    "usedCode": "Dieser Code ist verbraucht oder älter als 10 Minuten. Erstelle in der App einen neuen. Deine verbundenen Browser findest du unter Einstellungen > Downloads > Browser-Erweiterung.",
     "offline": "PrivacyNotes ist nicht erreichbar. Prüfe deine Verbindung und versuch es noch einmal.",
     "connected": "Verbunden",
     "connectedClips": "Clips bereit.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Öffentlicher Schlüssel kopiert",
     "autoLock": "Automatisch sperren",
     "lockHeader": "Tresor sperren nach",
+    "clearClipboard": "Zwischenablage leeren",
     "unlockToCopy": "Zum Kopieren entsperren",
     "omniboxDefault": "Deinen PrivacyNotes-Tresor nach %s durchsuchen",
     "omniboxUnlock": "PrivacyNotes zum Suchen entsperren",
     "moreOptions": "Weitere Optionen",
-    "editNotSaved": "Deine Änderung an {{name}} ist nie in deinem Tresor angekommen, deshalb behält der Login seine alten Werte. Bearbeite ihn noch einmal, um die Änderung zu speichern."
+    "editNotSaved": "Deine Änderung an {{name}} ist nie in deinem Tresor angekommen, deshalb behält der Login seine alten Werte. Bearbeite ihn noch einmal, um die Änderung zu speichern.",
+    "editCustomFieldsHelp": "Neue Felder werden bei der nächsten Synchronisierung hinzugefügt. Bestehende Felder bleiben in PrivacyNotes.",
+    "customFieldTooLong": "Name (max. 200) oder Wert (max. 4.000) des eigenen Felds ist zu lang."
+  },
+  "cards": {
+    "addTitle": "Karte hinzufügen",
+    "editTitle": "Karte bearbeiten"
+  },
+  "ssh": {
+    "addTitle": "SSH-Schlüssel hinzufügen",
+    "editTitle": "SSH-Schlüssel bearbeiten",
+    "generateEd25519": "Ed25519-Schlüsselpaar erzeugen",
+    "generating": "Wird erzeugt...",
+    "generateUnsupported": "Ed25519 wird in diesem Browser nicht unterstützt. Füge deine Schlüssel manuell ein.",
+    "privateKeyReplacePlaceholder": "Im PrivacyNotes-Tresor gespeichert - einfügen oder erzeugen zum Ersetzen",
+    "passphraseReplacePlaceholder": "Im PrivacyNotes-Tresor gespeichert - tippen zum Ersetzen",
+    "privateKeyEditHelp": "Dein bestehender privater Schlüssel bleibt in PrivacyNotes, sofern du keinen neuen einfügst oder erzeugst.",
+    "privateKeyRevealHint": "Klicken, um den privaten Schlüssel einzugeben oder anzuzeigen",
+    "hidePrivateKey": "Privaten Schlüssel verbergen",
+    "showPrivateKey": "Privaten Schlüssel anzeigen",
+    "fingerprintCopied": "Fingerabdruck kopiert",
+    "privateKeyCopied": "Privater Schlüssel kopiert",
+    "passphraseCopied": "Passphrase kopiert"
   },
   "shortcuts": {
     "notSet": "Nicht festgelegt",
@@ -171,6 +199,8 @@
     "clearsIn": "Wird in {{seconds}} s geleert",
     "copyFailed": "Kopieren fehlgeschlagen",
     "loginSaved": "Login gespeichert",
+    "cardSaved": "Karte gespeichert",
+    "sshSaved": "SSH-Schlüssel gespeichert",
     "vaultNextSync": "Erscheint bei der nächsten Synchronisierung in deinem Tresor",
     "noteSaved": "Notiz gespeichert",
     "notesNextSync": "Erscheint bei der nächsten Synchronisierung in Notizen",
@@ -219,6 +249,30 @@
     "title": "Ordner & Tags",
     "unlockToPick": "Tresor zum Auswählen entsperren",
     "addTag": "Tag hinzufügen...",
-    "proFolders": "Ordner sind eine Pro-Funktion. Öffne PrivacyNotes für das Upgrade."
+    "proFolders": "Ordner sind eine Pro-Funktion. Öffne PrivacyNotes für das Upgrade.",
+    "createInFolder": "In {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Tabs speichern",
+    "bookmarkAgain": "Erneut als Lesezeichen speichern",
+    "emptyTitle": "Keine Web-Tabs zum Speichern",
+    "emptyBody": "Öffne zuerst einen oder mehrere Website-Tabs in diesem Fenster.",
+    "collapsed_other": "{{count}} doppelte offene Tabs zusammengefasst",
+    "pinnedUnchecked": "Angepinnte Tabs sind anfangs nicht ausgewählt",
+    "groupFolders": "Tab-Gruppen als Ordner ablegen",
+    "groupFoldersHelp": "Erstellt beim Sync Unterordner: {{groups}}",
+    "groupFoldersPro": "Ordner für Tab-Gruppen sind eine Pro-Funktion. Öffne PrivacyNotes für das Upgrade.",
+    "groupFoldersUnlock": "Tresor entsperren, um Tab-Gruppen als Ordner abzulegen",
+    "closeTabs": "Gespeicherte Tabs schließen",
+    "closeTabsHelp": "Schließt ausgewählte Tabs nach dem Speichern; angepinnte Tabs bleiben offen.",
+    "saveButton_other": "{{count}} Tabs speichern",
+    "savedButton_other": "{{count}} Tabs gespeichert",
+    "noticeSaved_other": "{{count}} Tabs gespeichert",
+    "bookmarksNextSync": "Erscheint bei der nächsten Synchronisierung unter Lesezeichen",
+    "failed": "Diese Tabs konnten nicht gespeichert werden. Versuch es noch einmal.",
+    "noticeSaved_one": "{{count}} Tab gespeichert",
+    "savedButton_one": "{{count}} Tab gespeichert",
+    "saveButton_one": "{{count}} Tab speichern",
+    "collapsed_one": "{{count}} doppelter offener Tab zusammengefasst"
   }
 }

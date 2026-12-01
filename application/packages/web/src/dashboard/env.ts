@@ -63,7 +63,7 @@ export interface DashboardEnv {
   calendarCard: ReactNode;
   checkInCard: ReactNode;
   medicationCard: ReactNode;
-  toggleTask: (task: TaskItem, checked: boolean) => void;
+  toggleTask: (task: TaskItem, checked: boolean) => void | Promise<void>;
   openTaskSource: (task: TaskItem) => void;
   /** Append a quick task to Quick Tasks without leaving Home. */
   addQuickTask: (text: string) => Promise<boolean>;
@@ -91,6 +91,10 @@ export interface DashboardEnv {
   storageMaxBytes: number;
   storageNoteCount: number;
   storageFileCount: number;
+  /** The account's files are in its own storage (a developer build, own-storage.md): the ring counts the notes alone. */
+  storageFilesElsewhere?: boolean;
+  /** Step 3: its notes are there too, so nothing of the vault counts in the ring. */
+  storageNotesElsewhere?: boolean;
   linkIndex: LinkIndex;
   itemStyles: ItemStyles;
   folders: FolderDef[];

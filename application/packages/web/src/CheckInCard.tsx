@@ -11,6 +11,7 @@ import { MoodScale } from './MoodScale';
 import { Button, Snackbar } from './ui';
 import { TrackerPills } from './TrackerPills';
 import type { TrackerSetupTab } from './TrackerConfig';
+import type { HealthMetricId } from './healthSyncTypes';
 import { useToday } from './ListGroupHeader';
 import { formatDay } from './intlFormat';
 import { journalDateOf } from './notesViewUtils';
@@ -20,6 +21,7 @@ import { rainConfetti } from './confettiRain';
 import {
   BOOKKEEPING_KEYS,
   hasLoggedTrackers,
+  hasManualTrackers,
   type FactorDef,
   type JournalTrackerData,
   type MedicationTemplate,
@@ -86,7 +88,7 @@ type Props = {
   onOpenDay: (day: string) => void;
   onOpenSettings: () => void;
   /** Opens Settings > Trackers on a tab: the one tracker setup. */
-  onOpenTrackers: (tab: TrackerSetupTab) => void;
+  onOpenTrackers: (tab: TrackerSetupTab, metric?: HealthMetricId) => void;
   /** The app's context menu, so the gear's rows look like every other menu. */
   openMenu?: (
     e: { clientX: number; clientY: number; preventDefault: () => void; stopPropagation: () => void },
@@ -200,8 +202,10 @@ export function CheckInCard(p: Props) {
     return days;
   }, [p.notes]);
 
+  // On Home a one-line state keeps its tile; `pn-checkin-line` lets a phone,
+  // where nothing sits beside it, draw that tile one row tall (index.css).
   const shell = (children: ReactNode, line = false) => (
-    <Shell grid={p.grid} line={line && !p.home} rootRef={rootRef} onRoot={setRoot} style={p.style} className={p.className} center={p.home} reorderId={p.reorderId}>{children}{p.controls}</Shell>
+    <Shell grid={p.grid} line={line && !p.home} rootRef={rootRef} onRoot={setRoot} style={p.style} className={`${p.className ?? ''}${line && p.home ? ' pn-checkin-line' : ''}`} center={p.home} reorderId={p.reorderId}>{children}{p.controls}</Shell>
   );
 
   const noticeSnackbar = notice && (
@@ -232,6 +236,7 @@ export function CheckInCard(p: Props) {
   const own: JournalTrackerData = p.medicationCard ? rest : data;
   const mood = typeof data.mood === 'number' ? data.mood : null;
   const logged = hasLoggedTrackers(own as Record<string, unknown>, false);
+  const manualLogged = hasManualTrackers(own as Record<string, unknown>, false);
   const isToday = day === today;
   const dayLabel = formatDay(day, 'tile');
   const prompt = isToday ? t('checkIn.prompt') : t('checkIn.promptOn', { date: dayLabel });
@@ -327,6 +332,7 @@ export function CheckInCard(p: Props) {
   const calendar = calOpen && (
     <div className="mt-2 max-w-[300px]">
       <MonthGrid
+        wide
         marked={{ has: (d) => journalDays.has(d) }}
         selected={day}
         initialMonth={day}
@@ -342,8 +348,9 @@ export function CheckInCard(p: Props) {
       value={mood}
       onPick={(n) => void pick(n)}
       label={prompt}
-      // Full width in the band across a list; a grid tile keeps the cap.
-      className={p.grid ? 'w-full max-w-[420px]' : 'w-full'}
+      // Full width in the band across a list and in a Home card, whose size
+      // is the person's choice; a grid tile keeps the cap.
+      className={p.grid && !p.home ? 'w-full max-w-[420px]' : 'w-full'}
     />
   );
 
@@ -382,9 +389,12 @@ export function CheckInCard(p: Props) {
     </span>
   );
 
-  // Folded: what was logged, on one line. A tap opens the pass again.
-  if (!flowOpen && logged) {
-    const parts = checkInParts(own, p.trackerSettings, p.factors);
+  // Folded: what was logged, on one line. A tap opens the pass again. A day
+  // that holds only what the line cannot name (a custom tracker, such as a
+  // counter tapped on Home) stays at rest: its line was a lone check mark,
+  // and the question was gone before it was answered.
+  const parts = logged ? checkInParts(own, p.trackerSettings, p.factors) : [];
+  if (!flowOpen && manualLogged && (mood !== null || parts.length > 0)) {
     return shell(
       <>
         <div className="flex items-center gap-2 min-h-8">
@@ -394,7 +404,7 @@ export function CheckInCard(p: Props) {
             aria-label={t('checkIn.edit')}
             className="min-w-0 flex-1 flex items-center gap-2 text-start text-compact"
           >
-            {mood !== null && <MoodMark mood={mood} size={26} />}
+            {mood !== null && <MoodMark mood={mood} size={p.home ? 36 : 26} />}
             {streak ? (
               <span className="min-w-0 leading-tight">
                 <span className="block truncate font-semibold text-pn">{streakLabel}</span>
@@ -505,8 +515,14 @@ export function CheckInCard(p: Props) {
         </>
       ) : (
         // The prompt, the scale and the gear sit as one block in the middle
-        // of the card, the gear above the 10, like the calendar below it.
-        <div className={`@container/checkin group/checkin mx-auto my-auto w-full ${p.grid ? 'max-w-[420px]' : ''}`}>
+        // of the card, the gear above the 10, like the calendar below it. On
+        // Home the block takes the card's whole box, and the tiles grow with
+        // its height (`pn-checkin-rest` in index.css); it never asks Home
+        // for rows of its own (`data-fill-box`).
+        <div
+          data-fill-box={p.home ? '' : undefined}
+          className={`@container/checkin group/checkin w-full ${p.home ? 'pn-checkin-rest flex min-h-0 flex-1 flex-col justify-center' : `mx-auto my-auto ${p.grid ? 'max-w-[420px]' : ''}`}`}
+        >
           <div className="relative flex items-center gap-2 min-h-8">
             {promptLine}
             <span className="flex-1" />

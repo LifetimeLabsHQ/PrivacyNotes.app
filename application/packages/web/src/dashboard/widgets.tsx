@@ -5,23 +5,26 @@
  * `gatedKey` too, so a PIN window that closes hides the content at once.
  * Spec: docs/internal/specs/dashboard.md (section 5)
  */
-import { createContext, lazy, Suspense, useContext, useLayoutEffect, useMemo, useState } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NoteType } from '@notes/shared';
 import type { LocalNote } from '../db';
 import { VIEW_NOTE_TYPES, type View } from '../views';
 import NoteRow from '../NoteRow';
+import { ItemCounts } from '../listItem';
 import {
   Button, DeleteButton, EmptyState, IconButton, ProgressBar, QuotaRing, SettingsTabStrip, settingsTabClass, Spinner, StatusLine, TaskCheckbox, TextField,
 } from '../ui';
 import {
-  ArrowCounterClockwise, ArrowRight, ArrowsClockwise, BellSimple, Cake, CalendarDot, CalendarDots, CheckFat, FileImage, FileText, LockSimple, Minus, NotePencil, Plus, Sparkle,
+  ArrowCounterClockwise, ArrowRight, ArrowsClockwise, BellSimple, Cake, CalendarBlank, CalendarDot, CalendarDots, CheckFat, FileImage, FileText, Lock, LockSimple, Minus, NotePencil, Plus, Sparkle,
 } from '../icons';
 import type { DayKind } from '../notesViewUtils';
 import { editedAtOf, entryDayOf, journalOn, stripToPlainText, toLocalIso } from '../notesViewUtils';
 import type { TaskItem } from '../tasks';
+import { useDeferredTaskToggle } from '../useDeferredTaskToggle';
 import { formatTaskReminderLabel, isTaskReminderOverdue } from '../taskReminderText';
-import { sortTasksDueFirst } from './dashboardLayout';
+import { taskPriorityLabel, taskPriorityToneClass } from '../taskPrioritySyntax';
+import { placeInColumns, sortTasksDueFirst } from './dashboardLayout';
 import { contactBirthday, contactDisplayName, parseContactBody } from '../contactBody';
 import { computeStats, type Stats } from '../stats';
 import { milestoneLabel, milestoneProgress } from '../milestones';
@@ -66,6 +69,12 @@ const ROW_BUTTON = 'flex w-full min-w-0 gap-2 rounded-md px-1 py-0.5 text-start 
 
 /** Most rows a list widget hands to the page; what shows is what fits its box. */
 const MAX_ROWS = 30;
+/** The narrowest a column of rows is when a wide card lays them out in
+ *  columns: a title needs this much, so a card two Home columns wide keeps
+ *  one column and its titles whole. */
+const ROW_COL_MIN_PX = 400;
+/** The same for the short rows of Coming up: a time and a title. */
+const EVENT_COL_MIN_PX = 280;
 /** Below this height a tracker draws its sparkline, above it the chart. */
 const CHART_MIN = 80;
 /** Below this height a tracker draws no chart: bars this short read as a line. */
@@ -79,6 +88,9 @@ function useRowPrefs(): ListPrefs {
   return useMemo(() => ({ ...listPrefs, showPreview: false, longPreview: false, showTags: false, showDate: false }), [listPrefs]);
 }
 
+/** The room between two columns of rows in a wide card. */
+const FIT_COL_GAP_PX = 24;
+
 /**
  * Show only the rows that fit the card: a row that would cross the bottom of
  * the card's box (GridCard's `data-card-body`), and every row after it, is
@@ -89,20 +101,101 @@ function useRowPrefs(): ListPrefs {
  * hidden, the room left under the last one is shared out as
  * padding over the rows that show, so the list ends on the card's edge. It
  * runs again when the box's height or the rows change.
+ *
+ * With `minColPx`, a card wide enough for two columns of that width lays
+ * its rows out in columns (`placeInColumns`), as few rows to a column as
+ * shows them all, so a wide card fills its width where one column would
+ * leave most of it empty and hide rows that had room beside them.
+ * Spec: docs/internal/specs/dashboard.md (section 3, "Content fits its box")
  */
-function useFitRows(): (el: HTMLElement | null) => void {
+function useFitRows(minColPx?: number): (el: HTMLElement | null) => void {
   const [el, setEl] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     if (!el) return;
     const box = el.closest<HTMLElement>('[data-card-body]') ?? el;
+    const colsFor = () => (minColPx ? Math.max(1, Math.floor((el.clientWidth + FIT_COL_GAP_PX) / (minColPx + FIT_COL_GAP_PX))) : 1);
+    let drawnCols = 1;
     const fit = () => {
       const rows = [...el.children] as HTMLElement[];
       for (const row of rows) {
         row.style.visibility = '';
+        row.style.display = '';
         row.style.paddingBlock = '';
+        row.style.paddingTop = '';
+        row.style.gridColumn = '';
+        row.style.gridRow = '';
         delete row.dataset.fitLast;
       }
+      el.style.display = '';
+      el.style.gridTemplateColumns = '';
+      el.style.columnGap = '';
+      el.style.alignContent = '';
       const bottom = box.getBoundingClientRect().bottom + 0.5;
+      const cols = colsFor();
+      drawnCols = cols;
+      if (cols > 1 && rows.length > 1) {
+        // The rows' own heights, read in one column before the grid is on.
+        const heights = rows.map((row) => row.getBoundingClientRect().height);
+        const labels = rows.map((row) => row.dataset.fitLabel !== undefined);
+        const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
+        const room = bottom - el.getBoundingClientRect().top;
+        const shortest = Math.max(1, Math.min(...heights));
+        // The tracks' real height: a track is as tall as its tallest row.
+        const fits = (place: ([number, number] | null)[], tracks: number) => {
+          const tall = new Array<number>(tracks).fill(0);
+          place.forEach((at, i) => { if (at) tall[at[1]] = Math.max(tall[at[1]]!, heights[i]!); });
+          const used = tall.filter((h) => h > 0);
+          return used.reduce((sum, h) => sum + h, 0) + gap * Math.max(0, used.length - 1) <= room;
+        };
+        let tracks = Math.max(1, Math.min(rows.length, Math.floor((room + gap) / (shortest + gap))));
+        let place = placeInColumns(labels, cols, tracks);
+        while (tracks > 1 && !fits(place, tracks)) {
+          tracks--;
+          place = placeInColumns(labels, cols, tracks);
+        }
+        // As few rows to a column as still shows the same rows: the columns
+        // share the rows out, and none is full beside empty ones.
+        const count = (p: ([number, number] | null)[]) => p.filter(Boolean).length;
+        const shown = count(place);
+        for (let fewer = 1; fewer < tracks; fewer++) {
+          const even = placeInColumns(labels, cols, fewer);
+          if (count(even) === shown && fits(even, fewer)) {
+            tracks = fewer;
+            place = even;
+            break;
+          }
+        }
+        el.style.display = 'grid';
+        el.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        el.style.columnGap = `${FIT_COL_GAP_PX}px`;
+        el.style.alignContent = 'start';
+        rows.forEach((row, i) => {
+          const at = place[i];
+          if (!at) {
+            row.style.display = 'none';
+            return;
+          }
+          row.style.gridColumn = String(at[0] + 1);
+          row.style.gridRow = String(at[1] + 1);
+          // A label that opens a column has no day above it to stand off from.
+          if (labels[i] && at[1] === 0) row.style.paddingTop = '0px';
+          const next = place.slice(i + 1).find(Boolean);
+          if (!next || next[0] !== at[0]) row.dataset.fitLast = '';
+        });
+        // As in one column: when rows were hidden, the room left under the
+        // last track is shared out over the tracks.
+        const spare = (bottom - 0.5 - el.getBoundingClientRect().bottom) / tracks / 2;
+        if (shown < rows.length && spare > 0) {
+          const share = Math.min(4, spare);
+          rows.forEach((row, i) => {
+            const at = place[i];
+            if (!at) return;
+            const cs = getComputedStyle(row);
+            row.style.paddingBlock = `${parseFloat(cs.paddingTop) + share}px ${parseFloat(cs.paddingBottom) + share}px`;
+          });
+        }
+        return;
+      }
       let cut = false;
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i]!;
@@ -134,7 +227,7 @@ function useFitRows(): (el: HTMLElement | null) => void {
     if (typeof ResizeObserver === 'undefined') return;
     // A pane dragged wider changes the widths only: the rows are one line
     // each and the card's height is the layout's, so only a new height
-    // measures again.
+    // measures again, or a width that changes how many columns fit.
     const heights = new Map<Element, number>();
     const ro = new ResizeObserver((entries) => {
       let taller = false;
@@ -143,7 +236,7 @@ function useFitRows(): (el: HTMLElement | null) => void {
         if (heights.get(entry.target) !== h) taller = true;
         heights.set(entry.target, h);
       }
-      if (taller) fit();
+      if (taller || colsFor() !== drawnCols) fit();
     });
     ro.observe(box);
     ro.observe(el);
@@ -153,7 +246,7 @@ function useFitRows(): (el: HTMLElement | null) => void {
       ro.disconnect();
       mo.disconnect();
     };
-  }, [el]);
+  }, [el, minColPx]);
   return setEl;
 }
 
@@ -163,7 +256,7 @@ function Rows({ notes, prefs }: { notes: LocalNote[]; prefs?: ListPrefs }) {
   const rowPrefs = useRowPrefs();
   // The list shell, for its progressive reveal; a widget's rows are few.
   const list = useItemList([], notes.length);
-  const fit = useFitRows();
+  const fit = useFitRows(ROW_COL_MIN_PX);
   useLayoutEffect(() => fit(list.ref.current));
   return (
     <ItemList list={list} grid={false} className="-mx-3">
@@ -274,10 +367,13 @@ export function TodayWidget() {
   // and a second one must not be started beside it.
   const entry = useMemo(() => journalOn(env.listed, today), [env.listed, today]);
   const excerpt = useMemo(
-    () => (entry && env.pool.includes(entry) && !env.isNoteLocked(entry) ? stripToPlainText(entry.body).trim() : ''),
+    // One line break between paragraphs: the blank lines of the note's own
+    // spacing showed three paragraphs where the card holds six lines.
+    () => (entry && env.pool.includes(entry) && !env.isNoteLocked(entry) ? stripToPlainText(entry.body).trim().replace(/\n\s*\n+/g, '\n') : ''),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedKey tracks lock changes
     [entry, env.pool, env.gatedKey],
   );
+  const [setExcerptBox, excerptFade] = useScrollFade<HTMLSpanElement>();
   if (entry) {
     // An entry hidden by the list switches or PIN-gated shows only as its bare
     // row, never its body lines.
@@ -296,7 +392,9 @@ export function TodayWidget() {
         </span>
         {excerpt && (
           <span
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain text-compact leading-relaxed text-pn-muted whitespace-pre-line"
+            ref={setExcerptBox}
+            className={`min-h-0 flex-1 ${SCROLL_BOX} text-compact leading-relaxed text-pn-muted whitespace-pre-line`}
+            style={excerptFade}
             dir="auto"
           >
             {excerpt}
@@ -317,7 +415,7 @@ export function TodayWidget() {
 export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
   const { t } = useTranslation(['shell', 'common']);
   const env = useDashboardEnv();
-  const fit = useFitRows();
+  const fit = useFitRows(ROW_COL_MIN_PX);
   const [rootBox, setRootBox] = useState<HTMLElement | null>(null);
   const rootHeight = useElementHeight(rootBox);
   const compact = rootHeight > 0 && rootHeight < 100;
@@ -325,6 +423,26 @@ export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
   const [busy, setBusy] = useState(false);
   const shown = tasks.slice(0, MAX_ROWS);
   const todayIso = toLocalIso(new Date());
+  const lockedNoteIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const n of env.pool) {
+      if (n.locked === 1) ids.add(n.id);
+    }
+    return ids;
+  }, [env.pool]);
+  const isTaskReadOnly = useCallback(
+    (task: TaskItem) => lockedNoteIds.has(task.noteId),
+    [lockedNoteIds],
+  );
+  const { isPendingChecked, handleToggle, flushPending } = useDeferredTaskToggle(
+    shown,
+    env.toggleTask,
+    isTaskReadOnly,
+  );
+  const handleOpenTaskSource = useCallback((task: TaskItem) => {
+    flushPending(task.noteId);
+    env.openTaskSource(task);
+  }, [flushPending, env]);
 
   const submit = async () => {
     const clean = draft.trim();
@@ -346,31 +464,42 @@ export function TasksWidget({ tasks }: { tasks: TaskItem[] }) {
         ) : (
           <ul ref={fit} className="flex flex-col gap-0.5">
             {shown.map((task) => {
-              const overdue = task.reminder ? isTaskReminderOverdue(task.reminder) : false;
+              const checked = task.checked || isPendingChecked(task);
+              const readOnly = lockedNoteIds.has(task.noteId);
+              const overdue = task.reminder && !checked ? isTaskReminderOverdue(task.reminder) : false;
               return (
                 <li key={`${task.noteId}:${task.lineIdx}`} className="flex items-start gap-2 min-w-0">
                   <TaskCheckbox
-                    checked={task.checked}
-                    onChange={(e) => env.toggleTask(task, e.target.checked)}
-                    aria-label={t('shell:tasksList.markComplete')}
+                    checked={checked}
+                    data-pn-read-only-task={readOnly ? '1' : undefined}
+                    onChange={(e) => handleToggle(task, e.target.checked)}
+                    aria-label={checked ? t('shell:tasksList.markIncomplete') : t('shell:tasksList.markComplete')}
                     className="mt-1"
                   />
                   <button
                     type="button"
-                    onClick={() => env.openTaskSource(task)}
+                    onClick={() => handleOpenTaskSource(task)}
                     title={task.noteTitle}
                     className={`${ROW_BUTTON} flex-col gap-0`}
                   >
-                    <span className="block truncate">{stripToPlainText(task.text)}</span>
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      {task.priority && (
+                        <span className={`pn-task-priority-chip shrink-0 !cursor-default !py-0 !px-1.5 ${taskPriorityToneClass(task.priority)}${checked ? ' pn-task-priority-done' : ''}`}>
+                          <span>{taskPriorityLabel(task.priority)}</span>
+                        </span>
+                      )}
+                      <span className={`block truncate${checked ? ' pn-task-done-row' : ''}`}>{stripToPlainText(task.text)}</span>
+                    </span>
                     {!compact && (
                       <span className="flex items-center gap-1.5 min-w-0 text-meta text-pn-muted">
                         <span className="truncate">{task.noteTitle}</span>
                         {task.reminder && (
-                          <span className={`shrink-0 inline-flex items-center gap-0.5 ${overdue ? 'font-medium text-danger' : 'text-accent'}`}>
-                            <BellSimple aria-hidden="true" />
+                          <span className={`shrink-0 inline-flex items-center gap-0.5 ${checked ? 'text-pn-muted' : overdue ? 'font-medium text-danger' : task.reminder.time ? 'text-accent' : 'text-pn-soft'}`}>
+                            {task.reminder.time ? <BellSimple aria-hidden="true" /> : <CalendarBlank aria-hidden="true" />}
                             <span>{formatTaskReminderLabel(task.reminder, todayIso)}</span>
                           </span>
                         )}
+                        <ItemCounts counts={{ files: task.files, pictures: task.pictures }} muted={checked} />
                       </span>
                     )}
                   </button>
@@ -430,7 +559,7 @@ function dayLabel(day: string, today: string): string {
   return formatDay(day, 'weekdayDate');
 }
 
-const KIND_GLYPH: Record<DayKind, typeof CalendarDots> = { event: CalendarDots, task: CheckFat, contact: Cake, note: NotePencil, journal: NotePencil };
+const KIND_GLYPH: Record<DayKind, typeof CalendarDots> = { event: CalendarDots, task: CheckFat, contact: Cake, note: NotePencil, journal: NotePencil, vault: Lock };
 
 function KindGlyph({ kind }: { kind: DayKind }) {
   const Glyph = KIND_GLYPH[kind];
@@ -441,7 +570,7 @@ function KindGlyph({ kind }: { kind: DayKind }) {
 export function UpcomingWidget() {
   const { t } = useTranslation('shell');
   const env = useDashboardEnv();
-  const fit = useFitRows();
+  const fit = useFitRows(EVENT_COL_MIN_PX);
   const today = toLocalIso(new Date());
   const days = useMemo(() => {
     const out: { day: string; entries: ReturnType<typeof env.calendarDays.entriesOf>[number][] }[] = [];
@@ -465,7 +594,7 @@ export function UpcomingWidget() {
         return [
           <li key={day} data-fit-label="" className={`text-meta font-semibold text-pn-muted ${n > 0 ? 'pt-2' : ''}`}>{dayLabel(day, today)}</li>,
           ...rows.map((e) => (
-            <li key={`${day}:${e.id}:${e.occurrence ?? ''}`}>
+            <li key={`${day}:${e.id}:${e.occurrence ?? ''}:${e.taskLine ?? ''}`}>
               <button
                 type="button"
                 onClick={() => env.openCalendarItem(e.id, e.occurrence)}
@@ -528,7 +657,7 @@ export function BirthdaysWidget() {
 export function FilesWidget() {
   const { t } = useTranslation('shell');
   const env = useDashboardEnv();
-  const fit = useFitRows();
+  const fit = useFitRows(ROW_COL_MIN_PX);
   const files = useMemo(
     () => env.fileItemsOf(env.pool.filter((n) => !env.isNoteLocked(n))).slice(0, MAX_ROWS),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -978,10 +1107,13 @@ export function StorageWidget() {
     }
   };
 
-  const summary = t('shell:dashboard.storageSummary', {
+  const counts = t('shell:dashboard.storageSummary', {
     notes: fmt(env.storageNoteCount),
     files: fmt(env.storageFileCount),
   });
+  // With the files in their own storage (a developer build) the ring counts the notes alone, and says so as the
+  // other rings do; the counts stand when own storage's words did not load.
+  const summary = env.storageFilesElsewhere ? t(env.storageNotesElsewhere ? 'ownStorage:app.allHere' : 'ownStorage:app.quotaLabelNotes', { defaultValue: counts }) : counts;
 
   if (env.storageMaxBytes <= 0) {
     return (
@@ -1047,8 +1179,58 @@ export function NoteWidget({ note }: { note: LocalNote }) {
   // A note the list switches hide (read-only or protected off) shows as its
   // bare row too: the person chose not to see those in lists.
   if (locked || !MARKDOWN_NOTE_TYPES.includes(note.type) || !env.pool.includes(note)) return <Rows notes={[note]} />;
+  return <NoteScroll note={note} />;
+}
+
+/** A card's text box that scrolls inside the card. With a mouse the wheel
+ *  stays in it; under a finger its end hands the swipe on to Home, where a
+ *  card that held it was a patch of the phone's screen Home could not be
+ *  scrolled from. */
+const SCROLL_BOX = 'overflow-y-auto overscroll-contain [@media(hover:none)]:overscroll-auto';
+
+/** While more text waits past a scroll box's edge the lines there fade out,
+ *  where a line cut through the middle sat on the card's border or under its
+ *  head; at the start and the end of the text nothing fades. */
+function useScrollFade<T extends HTMLElement>(): [(el: T | null) => void, CSSProperties | undefined] {
+  const [box, setBox] = useState<T | null>(null);
+  const [ends, setEnds] = useState<'' | 'below' | 'above' | 'both'>('');
+  useLayoutEffect(() => {
+    if (!box) return;
+    const read = () => {
+      const above = box.scrollTop > 4;
+      const below = box.scrollHeight - box.scrollTop - box.clientHeight > 4;
+      setEnds(above && below ? 'both' : above ? 'above' : below ? 'below' : '');
+    };
+    read();
+    box.addEventListener('scroll', read, { passive: true });
+    // The editor loads on demand and lays its text out after it mounts.
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    const watch = () => {
+      ro?.disconnect();
+      ro?.observe(box);
+      for (const child of box.children) ro?.observe(child);
+      read();
+    };
+    watch();
+    const mo = new MutationObserver(watch);
+    mo.observe(box, { childList: true, subtree: true, characterData: true });
+    return () => {
+      box.removeEventListener('scroll', read);
+      ro?.disconnect();
+      mo.disconnect();
+    };
+  }, [box]);
+  if (!ends) return [setBox, undefined];
+  const fade = `linear-gradient(to bottom, ${ends === 'below' ? '#000' : 'transparent, #000 1.5rem'}, ${ends === 'above' ? '#000' : '#000 calc(100% - 2rem), transparent'})`;
+  return [setBox, { maskImage: fade, WebkitMaskImage: fade }];
+}
+
+/** The note's scrolling box. */
+function NoteScroll({ note }: { note: LocalNote }) {
+  const env = useDashboardEnv();
+  const [setBox, fade] = useScrollFade<HTMLDivElement>();
   return (
-    <div className="h-full overflow-y-auto overscroll-contain">
+    <div ref={setBox} className={`h-full ${SCROLL_BOX}`} style={fade}>
       <Suspense fallback={null}>
         <NotePreview key={`${note.id}:${note.updatedAt}`} note={note} everywhere={env.everywhere} isNoteLocked={env.isNoteLocked} onOpen={env.open} />
       </Suspense>

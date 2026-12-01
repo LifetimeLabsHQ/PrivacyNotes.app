@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pn_af_scrim">#A6000000</color>
+    <color name="pn_af_surface">#FF161614</color>
+    <color name="pn_af_surface_alt">#FF0E0E0D</color>
+    <color name="pn_af_tile_bg">#FF252420</color>
+    <color name="pn_af_tile_border">#FF3F3D37</color>
+    <color name="pn_af_tile_match_bg">#FF1F283A</color>
+    <color name="pn_af_tile_match_border">#FF4061A8</color>
+    <color name="pn_af_avatar_bg">#FF33312C</color>
+    <color name="pn_af_avatar_text">#FFE8E3DA</color>
+    <color name="pn_af_avatar_match_bg">#FF2C4475</color>
+    <color name="pn_af_avatar_match_text">#FFDBEAFE</color>
+    <color name="pn_af_cancel_bg">#FF23221F</color>
+    <color name="pn_af_cancel_border">#FF36342F</color>
+    <color name="pn_af_cancel_text">#FFD6D0C6</color>
+    <color name="pn_af_border">#FF35332F</color>
+    <color name="pn_af_input_border">#FF3C3A35</color>
+    <color name="pn_af_text">#FFFAF8F5</color>
+    <color name="pn_af_text_muted">#FFB5AFA5</color>
+    <color name="pn_af_brand_blue">#FF6787FF</color>
+    <color name="pn_af_accent">#FF3B82F6</color>
+    <color name="pn_af_accent_text">#FFFFFFFF</color>
+    <color name="pn_af_danger">#FFF87171</color>
+    <color name="pn_af_pill_bg">#FF1D355E</color>
+    <color name="pn_af_pill_border">#FF2E508A</color>
+    <color name="pn_af_pill_text">#FF93C5FD</color>
+    <color name="pn_af_ripple">#26FFFFFF</color>
+</resources>

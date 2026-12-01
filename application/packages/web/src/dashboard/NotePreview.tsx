@@ -33,7 +33,7 @@ export default function NotePreview({ note, everywhere, isNoteLocked, onOpen }: 
   const [editor, setEditor] = useState<TipTapEditor | null>(null);
   const noteTitles = useMemo(
     () => everywhere
-      .map((n) => ({ id: n.id, title: noteLinkName(n, isNoteLocked(n)), archived: n.archived === 1 }))
+      .map((n) => ({ id: n.id, title: noteLinkName(n, isNoteLocked(n)), type: n.type, archived: n.archived === 1 }))
       .filter((e) => e.title),
     [everywhere, isNoteLocked],
   );

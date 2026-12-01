@@ -21,16 +21,19 @@
 import { answeredHabitIds, customHabitsNow } from './habitList';
 import { useCallback, useContext, useEffect, useRef, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FunnelSimple, Gear, Plus } from './icons';
+import { FunnelSimple, Gear, Heartbeat, Plus } from './icons';
 import { TrackerFocusLinkContext } from './trackerFocusStore';
 import type { TrackerSetupTab } from './TrackerConfig';
-import { HoverLabel } from './HoverLabel';
+import { canUseHealthSync, healthSyncPlatform } from './healthSyncRelease';
+import { isHealthMetricId, type HealthMetricId } from './healthSyncTypes';
+import { HoverLabel, ProTip } from './HoverLabel';
 import { IconUpgrade } from './ui';
 import {
   BUILTIN_TRACKER_COLORS,
   EMOTION_TAGS,
   MOOD_ANCHORS,
   type ActivityLevel,
+  type BloodGlucoseUnit,
   type FactorDef,
   type JournalTrackerData,
   type MedicationTemplate,
@@ -39,7 +42,11 @@ import {
   type CaffeineUnit,
   type WaterUnit,
   type WeightUnit,
+  BLOOD_GLUCOSE_UNITS,
   CAFFEINE_UNITS,
+  bloodGlucoseInput,
+  bloodGlucoseToCanonical,
+  bloodGlucoseToDisplay,
   caffeineInput,
   caffeineToCanonical,
   caffeineToDisplay,
@@ -58,7 +65,7 @@ import {
   weightToDisplay,
   type CustomTrackerTemplate,
 } from './trackerTypes';
-import { caffeineText, sleepHoursText, waterText } from './trackerExport';
+import { bloodGlucoseText, caffeineText, sleepHoursText, waterText } from './trackerExport';
 import { TRACKER_ICONS } from './trackers/icons';
 import { ActivityPill } from './trackers/ActivityPill';
 import { CustomPill } from './trackers/CustomPill';
@@ -113,7 +120,7 @@ export interface TrackerPillsProps {
   split?: boolean;
   /** Opens Settings > Trackers, the one tracker setup, on a tab or a part
    *  of one. Without it the row offers no setup button. */
-  onOpenSetup?: (tab: TrackerSetupTab) => void;
+  onOpenSetup?: (tab: TrackerSetupTab, metric?: HealthMetricId) => void;
 }
 
 /** Compact pill - icon + short value. */
@@ -153,6 +160,10 @@ function extraSlot(node: ReactNode): ReactNode {
 /** The quick picks of the number trackers, fixed per tracker. */
 const QUICK_STEPS = [5000, 8000, 10000, 12000] as const;
 const QUICK_SCREEN_HOURS = [1, 2, 4, 6] as const;
+const QUICK_HRV = [25, 45, 65, 90] as const;
+const QUICK_BLOOD_OXYGEN = [95, 97, 98, 99] as const;
+const QUICK_RESPIRATORY_RATE = [12, 14, 16, 18] as const;
+const QUICK_MINDFULNESS = [5, 10, 15, 30] as const;
 
 function moodShort(v: number, t: (key: string) => string): string {
   return MOOD_ANCHORS[v] != null ? `${v} ${t(`mood.anchor.${v}`)}` : `${v}`;
@@ -209,6 +220,29 @@ export function TrackerPills({
     }
   }, [flow]);
   const isTouch = useIsTouchDevice();
+  const healthAvailable = canUseHealthSync();
+  const healthOs = healthSyncPlatform();
+  // Lazy-read Health Sync prefs only on phones with Health Sync offered so
+  // healthSyncPrefs stays off the boot path everywhere else.
+  const [healthSyncedMetrics, setHealthSyncedMetrics] = useState<readonly HealthMetricId[]>([]);
+  useEffect(() => {
+    if (!healthAvailable) return;
+    let alive = true;
+    let unsub: (() => void) | undefined;
+    void import('./healthSyncPrefs').then((m) => {
+      if (!alive) return;
+      const syncNow = () => {
+        const p = m.readHealthSyncPrefs();
+        setHealthSyncedMetrics(p.enabled ? p.metrics : []);
+      };
+      syncNow();
+      unsub = m.subscribeHealthSyncPrefs(syncNow);
+    });
+    return () => {
+      alive = false;
+      unsub?.();
+    };
+  }, [healthAvailable]);
   // Custom trackers are Pro, and purely local - the demo unlocks them so
   // visitors can build one. The PRO badge on "Custom" keys off isPro.
   const customUnlocked = proUnlocked(isPro);
@@ -252,6 +286,11 @@ export function TrackerPills({
   const caffeineShown = data.caffeine != null ? caffeineToDisplay(data.caffeine, caffeineUnit) : undefined;
   const caffeineLabel = data.caffeine != null ? caffeineText(data.caffeine, caffeineUnit) : '';
   const caffeineUnitOptions = CAFFEINE_UNITS.map((u) => ({ key: u, label: t(`units.caffeine.${u}`) }));
+  const bloodGlucoseUnit = trackerSettings.bloodGlucoseUnit ?? 'mgdL';
+  const bloodGlucoseIn = bloodGlucoseInput(bloodGlucoseUnit);
+  const bloodGlucoseShown = data.bloodGlucose != null ? bloodGlucoseToDisplay(data.bloodGlucose, bloodGlucoseUnit) : undefined;
+  const bloodGlucoseLabel = data.bloodGlucose != null ? bloodGlucoseText(data.bloodGlucose, bloodGlucoseUnit) : '';
+  const bloodGlucoseUnitOptions = BLOOD_GLUCOSE_UNITS.map((u) => ({ key: u, label: t(`units.bloodGlucose.${u}`) }));
   const waterUnit = trackerSettings.waterUnit ?? 'glasses';
   const waterIn = waterInput(waterUnit);
   // An empty number panel starts from the last value logged, in the unit shown.
@@ -260,6 +299,12 @@ export function TrackerPills({
   const stepsLast = useLastLogged((d) => d.steps);
   const screenLast = useLastLogged((d) => d.screenTime);
   const weightLast = useLastLogged((d) => (d.weight == null ? undefined : weightToDisplay(d.weight, weightUnit)));
+  const hrvLast = useLastLogged((d) => d.hrv);
+  const bloodOxygenLast = useLastLogged((d) => d.bloodOxygen);
+  const respiratoryRateLast = useLastLogged((d) => d.respiratoryRate);
+  const bloodGlucoseLast = useLastLogged((d) => (d.bloodGlucose == null ? undefined : bloodGlucoseToDisplay(d.bloodGlucose, bloodGlucoseUnit)));
+  const bodyFatLast = useLastLogged((d) => d.bodyFat);
+  const mindfulnessLast = useLastLogged((d) => d.mindfulness);
   const waterUnitOptions = WATER_UNITS.map((u) => ({ key: u, label: t(`units.water.${u}`) }));
   const waterShown = data.water != null ? waterToDisplay(data.water, waterUnit) : undefined;
   const waterLabel = data.water != null ? waterText(data.water, waterUnit) : '';
@@ -302,9 +347,12 @@ export function TrackerPills({
       pills.push({ key: 'habits', color: BUILTIN_TRACKER_COLORS.habits, icon: TRACKER_ICONS.habits, label: `${yes}/${trackerSettings.habits.length}`, toggle: 'habits' });
     }
     if (activeBuiltins.includes('sleep') && data.sleep) {
-      const sq = t(`sleep.quality.${data.sleep.quality as SleepQuality}`);
-      const sh = sleepHoursText(data.sleep.hours ?? 7.5);
-      pills.push({ key: 'sleep', color: BUILTIN_TRACKER_COLORS.sleep, icon: TRACKER_ICONS.sleep, label: `${sq} (${sh})`, toggle: 'sleep' });
+      const sq = data.sleep.quality ? t(`sleep.quality.${data.sleep.quality as SleepQuality}`) : null;
+      const sh = data.sleep.hours != null ? sleepHoursText(data.sleep.hours) : null;
+      const sLabel = sq && sh ? `${sq} (${sh})` : (sq ?? sh);
+      if (sLabel) {
+        pills.push({ key: 'sleep', color: BUILTIN_TRACKER_COLORS.sleep, icon: TRACKER_ICONS.sleep, label: sLabel, toggle: 'sleep' });
+      }
     }
     if (activeBuiltins.includes('sleepScore') && data.sleepScore != null) {
       pills.push({ key: 'sleepScore', color: BUILTIN_TRACKER_COLORS.sleepScore, icon: TRACKER_ICONS.sleepScore, label: `${data.sleepScore}`, toggle: 'sleepScore' });
@@ -312,8 +360,20 @@ export function TrackerPills({
     if (activeBuiltins.includes('heartRate') && data.heartRate != null) {
       pills.push({ key: 'heartRate', color: BUILTIN_TRACKER_COLORS.heartRate, icon: TRACKER_ICONS.heartRate, label: `${data.heartRate}${t('units.bpm')}`, toggle: 'heartRate' });
     }
+    if (activeBuiltins.includes('hrv') && data.hrv != null) {
+      pills.push({ key: 'hrv', color: BUILTIN_TRACKER_COLORS.hrv, icon: TRACKER_ICONS.hrv, label: `${data.hrv} ${t('units.ms')}`, toggle: 'hrv' });
+    }
     if (activeBuiltins.includes('bloodPressure') && hasBloodPressure(data.bloodPressure)) {
       pills.push({ key: 'bloodPressure', color: BUILTIN_TRACKER_COLORS.bloodPressure, icon: TRACKER_ICONS.bloodPressure, label: bloodPressureText(data.bloodPressure), toggle: 'bloodPressure' });
+    }
+    if (activeBuiltins.includes('bloodOxygen') && data.bloodOxygen != null) {
+      pills.push({ key: 'bloodOxygen', color: BUILTIN_TRACKER_COLORS.bloodOxygen, icon: TRACKER_ICONS.bloodOxygen, label: `${data.bloodOxygen}${t('units.percent')}`, toggle: 'bloodOxygen' });
+    }
+    if (activeBuiltins.includes('respiratoryRate') && data.respiratoryRate != null) {
+      pills.push({ key: 'respiratoryRate', color: BUILTIN_TRACKER_COLORS.respiratoryRate, icon: TRACKER_ICONS.respiratoryRate, label: `${data.respiratoryRate} ${t('units.breathsPerMin')}`, toggle: 'respiratoryRate' });
+    }
+    if (activeBuiltins.includes('bloodGlucose') && data.bloodGlucose != null) {
+      pills.push({ key: 'bloodGlucose', color: BUILTIN_TRACKER_COLORS.bloodGlucose, icon: TRACKER_ICONS.bloodGlucose, label: bloodGlucoseLabel, toggle: 'bloodGlucose' });
     }
     if (activeBuiltins.includes('activity') && data.activity) {
       pills.push({ key: 'activity', color: BUILTIN_TRACKER_COLORS.activity, icon: TRACKER_ICONS.activity, label: t(`activity.level.${data.activity as ActivityLevel}`), toggle: 'activity' });
@@ -324,11 +384,17 @@ export function TrackerPills({
     if (activeBuiltins.includes('focus') && data.focus != null) {
       pills.push({ key: 'focus', color: BUILTIN_TRACKER_COLORS.focus, icon: TRACKER_ICONS.focus, label: `${data.focus}/10`, toggle: 'focus' });
     }
+    if (activeBuiltins.includes('mindfulness') && data.mindfulness != null) {
+      pills.push({ key: 'mindfulness', color: BUILTIN_TRACKER_COLORS.mindfulness, icon: TRACKER_ICONS.mindfulness, label: `${data.mindfulness} ${t('units.min')}`, toggle: 'mindfulness' });
+    }
     if (activeBuiltins.includes('medication') && data.medications?.length) {
       pills.push({ key: 'meds', color: BUILTIN_TRACKER_COLORS.medication, icon: TRACKER_ICONS.medication, label: `${data.medications.length}`, toggle: 'medication' });
     }
     if (activeBuiltins.includes('weight') && data.weight != null) {
       pills.push({ key: 'weight', color: BUILTIN_TRACKER_COLORS.weight, icon: TRACKER_ICONS.weight, label: `${weightToDisplay(data.weight, weightUnit)}${t(`units.${weightUnit}`)}`, toggle: 'weight' });
+    }
+    if (activeBuiltins.includes('bodyFat') && data.bodyFat != null) {
+      pills.push({ key: 'bodyFat', color: BUILTIN_TRACKER_COLORS.bodyFat, icon: TRACKER_ICONS.bodyFat, label: `${data.bodyFat}${t('units.percent')}`, toggle: 'bodyFat' });
     }
     if (activeBuiltins.includes('steps') && data.steps != null) {
       pills.push({ key: 'steps', color: BUILTIN_TRACKER_COLORS.steps, icon: TRACKER_ICONS.steps, label: `${data.steps}`, toggle: 'steps' });
@@ -425,7 +491,9 @@ export function TrackerPills({
       readOnly={readOnly}
     />
   ));
-  if (activeBuiltins.includes('sleep')) add('sleep', !!data.sleep, (
+  // In the guided pass, treat sleep as filled only when quality is set so
+  // health-synced hours still prompt "How did you sleep?" with hours pre-filled.
+  if (activeBuiltins.includes('sleep')) add('sleep', Boolean(data.sleep?.quality), (
     <SleepPill
       key="sleep"
       value={data.sleep}
@@ -433,6 +501,7 @@ export function TrackerPills({
       onToggle={() => toggle('sleep')}
       onChange={(sleep) => update({ sleep })}
       readOnly={readOnly}
+      skipDefaultHours={healthAvailable && healthSyncedMetrics.includes('sleep')}
     />
   ));
   if (activeBuiltins.includes('sleepScore')) add('sleepScore', data.sleepScore != null, (
@@ -455,6 +524,26 @@ export function TrackerPills({
       readOnly={readOnly}
     />
   ));
+  if (activeBuiltins.includes('hrv')) add('hrv', data.hrv != null, (
+    <NumberInputPill
+      key="hrv"
+      id="hrv"
+      label={t('labels.hrv')}
+      prompt={t('hrv.prompt')}
+      value={data.hrv}
+      expanded={expanded === 'hrv'}
+      onToggle={() => toggle('hrv')}
+      onChange={(hrv) => update({ hrv })}
+      readOnly={readOnly}
+      unit={t('units.ms')}
+      placeholder="50"
+      min={1}
+      max={300}
+      step={1}
+      quick={QUICK_HRV}
+      start={hrvLast}
+    />
+  ));
   if (activeBuiltins.includes('bloodPressure')) add('bloodPressure', hasBloodPressure(data.bloodPressure), (
     <BloodPressurePill
       key="bloodPressure"
@@ -463,6 +552,69 @@ export function TrackerPills({
       onToggle={() => toggle('bloodPressure')}
       onChange={(bloodPressure) => update({ bloodPressure })}
       readOnly={readOnly}
+    />
+  ));
+  if (activeBuiltins.includes('bloodOxygen')) add('bloodOxygen', data.bloodOxygen != null, (
+    <NumberInputPill
+      key="bloodOxygen"
+      id="bloodOxygen"
+      label={t('labels.bloodOxygen')}
+      prompt={t('bloodOxygen.prompt')}
+      value={data.bloodOxygen}
+      filledText={data.bloodOxygen != null ? `${data.bloodOxygen}${t('units.percent')}` : undefined}
+      expanded={expanded === 'bloodOxygen'}
+      onToggle={() => toggle('bloodOxygen')}
+      onChange={(bloodOxygen) => update({ bloodOxygen })}
+      readOnly={readOnly}
+      unit={t('units.percent')}
+      placeholder="98"
+      min={50}
+      max={100}
+      step={1}
+      quick={QUICK_BLOOD_OXYGEN}
+      start={bloodOxygenLast}
+    />
+  ));
+  if (activeBuiltins.includes('respiratoryRate')) add('respiratoryRate', data.respiratoryRate != null, (
+    <NumberInputPill
+      key="respiratoryRate"
+      id="respiratoryRate"
+      label={t('labels.respiratoryRate')}
+      value={data.respiratoryRate}
+      expanded={expanded === 'respiratoryRate'}
+      onToggle={() => toggle('respiratoryRate')}
+      onChange={(respiratoryRate) => update({ respiratoryRate })}
+      readOnly={readOnly}
+      unit={t('units.breathsPerMin')}
+      placeholder="15"
+      min={4}
+      max={60}
+      step={0.5}
+      quick={QUICK_RESPIRATORY_RATE}
+      start={respiratoryRateLast}
+    />
+  ));
+  if (activeBuiltins.includes('bloodGlucose')) add('bloodGlucose', data.bloodGlucose != null, (
+    <NumberInputPill
+      key="bloodGlucose"
+      id="bloodGlucose"
+      label={t('labels.bloodGlucose')}
+      value={bloodGlucoseShown}
+      filledText={bloodGlucoseLabel}
+      expanded={expanded === 'bloodGlucose'}
+      onToggle={() => toggle('bloodGlucose')}
+      onChange={(v) => update({ bloodGlucose: v == null ? undefined : bloodGlucoseToCanonical(v, bloodGlucoseUnit) })}
+      readOnly={readOnly}
+      unit={t(`units.bloodGlucose.${bloodGlucoseUnit}`)}
+      unitOptions={bloodGlucoseUnitOptions}
+      activeUnit={bloodGlucoseUnit}
+      onUnitChange={(u) => onSettingsChange({ ...trackerSettings, bloodGlucoseUnit: u as BloodGlucoseUnit })}
+      placeholder={bloodGlucoseIn.placeholder}
+      min={bloodGlucoseIn.min}
+      max={bloodGlucoseIn.max}
+      step={bloodGlucoseIn.step}
+      quick={bloodGlucoseIn.quick}
+      start={bloodGlucoseLast}
     />
   ));
   if (activeBuiltins.includes('activity')) add('activity', !!data.activity, (
@@ -497,6 +649,26 @@ export function TrackerPills({
       onToggle={() => toggle('focus')}
       onChange={(focus) => update({ focus })}
       readOnly={readOnly}
+    />
+  ));
+  if (activeBuiltins.includes('mindfulness')) add('mindfulness', data.mindfulness != null, (
+    <NumberInputPill
+      key="mindfulness"
+      id="mindfulness"
+      label={t('labels.mindfulness')}
+      prompt={t('mindfulness.prompt')}
+      value={data.mindfulness}
+      expanded={expanded === 'mindfulness'}
+      onToggle={() => toggle('mindfulness')}
+      onChange={(mindfulness) => update({ mindfulness })}
+      readOnly={readOnly}
+      unit={t('units.min')}
+      placeholder="15"
+      min={1}
+      max={1440}
+      step={5}
+      quick={QUICK_MINDFULNESS}
+      start={mindfulnessLast}
     />
   ));
   if (activeBuiltins.includes('medication')) add('medication', !!data.medications?.length, (
@@ -536,6 +708,26 @@ export function TrackerPills({
       start={weightLast}
     />
   ));
+  if (activeBuiltins.includes('bodyFat')) add('bodyFat', data.bodyFat != null, (
+    <NumberInputPill
+      key="bodyFat"
+      id="bodyFat"
+      label={t('labels.bodyFat')}
+      prompt={t('bodyFat.prompt')}
+      value={data.bodyFat}
+      filledText={data.bodyFat != null ? `${data.bodyFat}${t('units.percent')}` : undefined}
+      expanded={expanded === 'bodyFat'}
+      onToggle={() => toggle('bodyFat')}
+      onChange={(bodyFat) => update({ bodyFat })}
+      readOnly={readOnly}
+      unit={t('units.percent')}
+      placeholder="20"
+      min={2}
+      max={75}
+      step={0.1}
+      start={bodyFatLast}
+    />
+  ));
   if (activeBuiltins.includes('steps')) add('steps', data.steps != null, (
     <NumberInputPill
       key="steps"
@@ -549,7 +741,7 @@ export function TrackerPills({
       unit={t('units.steps', { count: data.steps ?? 0 })}
       placeholder="8000"
       min={0}
-      max={100000}
+      max={250000}
       step={500}
       quick={QUICK_STEPS}
       start={stepsLast}
@@ -741,15 +933,17 @@ export function TrackerPills({
           the card's own gear. */}
       {!readOnly && card && setupGear}
       {!readOnly && !card && onOpenSetup && (
-        <button
-          type="button"
-          onClick={() => customUnlocked ? onOpenSetup('custom') : onOpenUpgrade?.()}
-          className="inline-flex items-center gap-1 rounded-md border border-dashed border-pn-muted/50 px-2 h-7 [@media(hover:none)]:h-8 text-small font-medium text-pn-muted hover:border-pn-muted hover:text-pn-soft transition-colors shrink-0"
-        >
-          <Plus />
-          {t('labels.custom')}
-          {!isPro && <IconUpgrade size={12} />}
-        </button>
+        <ProTip pro={!isPro} position="above" className="inline-flex shrink-0">
+          <button
+            type="button"
+            onClick={() => customUnlocked ? onOpenSetup('custom') : onOpenUpgrade?.()}
+            className="inline-flex items-center gap-1 rounded-md border border-dashed border-pn-muted/50 px-2 h-7 [@media(hover:none)]:h-8 text-small font-medium text-pn-muted hover:border-pn-muted hover:text-pn-soft transition-colors shrink-0"
+          >
+            <Plus />
+            {t('labels.custom')}
+            {!isPro && <IconUpgrade size={12} />}
+          </button>
+        </ProTip>
       )}
     </div>
   );
@@ -814,6 +1008,20 @@ export function TrackerPills({
       );
     })()}
     <div ref={setExpandEl} className={card ? '[&>div]:px-0 [&>div]:mt-2 [&>div]:max-w-[560px]' : ''} />
+    {/* Door 1: quiet contextual Health Sync offer under supported tracker pills
+        not yet synced on this phone (zero prompts at app launch). */}
+    {healthAvailable && healthOs && onOpenSetup && expanded && isHealthMetricId(expanded)
+      && !healthSyncedMetrics.includes(expanded) && (
+      <div className={`pb-3 ${card ? 'pt-2 max-w-[560px]' : 'px-4 sm:px-6 pt-1'}`} onPointerDown={(e) => e.stopPropagation()}>
+        <Button
+          variant="secondary"
+          icon={<Heartbeat aria-hidden="true" />}
+          onClick={() => onOpenSetup('health', expanded)}
+        >
+          {healthOs === 'ios' ? t('healthSync.pillOfferIos') : t('healthSync.pillOfferAndroid')}
+        </Button>
+      </div>
+    )}
     {/* Under the panel, so the step bar keeps its room for the step count. */}
     {flow?.extra && <div className="pt-2">{extraSlot(flow.extra)}</div>}
     </>

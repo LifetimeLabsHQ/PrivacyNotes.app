@@ -268,7 +268,7 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
       }
 
       if (this.ownershipLost()) return;
-      const { error: rpcErr, status: rpcStatus } = await this.supabase.rpc('adjust_blob_bytes', { delta: encrypted.length });
+      const { error: rpcErr, status: rpcStatus } = await this.adjustBlobBytes(encrypted.length);
       if (rpcErr) {
         const msg = rpcErr.message || '';
         recordSyncFault({ step: 'file-up', status: rpcStatus, code: rpcErr.code || undefined, ref: uuid });
@@ -416,7 +416,7 @@ export class ImageStore extends BlobStoreBase<{ data: Uint8Array }> {
     // files itself and ignores a negative report: the blob counts until the
     // sweep removes it from Storage. An older server decrements here.
     if (!this.ownershipLost() && totalSize > 0) {
-      this.supabase.rpc('adjust_blob_bytes', { delta: -totalSize })
+      this.adjustBlobBytes(-totalSize)
         .then(({ error: rpcErr }) => {
           if (rpcErr) console.warn('[imageStore] adjust_blob_bytes failed:', rpcErr.message);
         });

@@ -83,7 +83,7 @@
       "file2": "해변.heic",
       "file3": "음성-메모.m4a",
       "file4": "임대차계약서.pdf",
-      "storage": "500 MB 중 46 MB"
+      "storage": "1 GB 중 46 MB"
     },
     "calendar": {
       "ev4": "Ana 생일",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "AI 에이전트를 위한 PrivacyNotes CLI",
     "heading": "AI 에이전트가 쓰고, 노트가 간직해요.",
-    "intro": "AI 에이전트에게 방금 작성한 계획을 저장하라고 하세요. 스크립트가 오늘 밤의 보고서를 남기게 하세요. AI 채팅에서 \"이거 저장해 줘\"라고 말하세요. PrivacyNotes 명령줄인 privacynotes가 하나하나를 Agent 폴더에 넣어요. 모든 기기에서 보이고, 컴퓨터에서 암호화돼요.",
+    "intro": "AI 에이전트에게 계획을 저장하라고 하거나, 스크립트가 오늘 밤 보고서를 남기게 하거나, AI 채팅에서 \"이거 저장해 줘\"라고 말하세요. 기본적으로 privacynotes는 Agent 폴더에 추가 전용으로 작동하며 컴퓨터에서 암호화돼요. 데스크톱 앱에서 선택형 로컬 접근을 켜면 선택한 폴더에서 노트를 검색, 읽기, 정리, 편집하고 휴지통으로 이동할 수도 있어요.",
     "tabsLabel": "privacynotes를 쓰는 세 가지 방법",
     "tabScript": "스크립트",
     "tabAgent": "AI 코딩 에이전트",
@@ -153,7 +153,8 @@
     "earlier": "이전",
     "sampleNote1": "월요일 스탠드업",
     "sampleNote2": "읽을거리 목록",
-    "factFolder": "폴더 하나",
+    "factScope": "추가 전용 또는 범위 지정 로컬 접근",
+    "factFolder": "폴더 및 동작 제어",
     "factJson": "스크립트용 JSON",
     "useHeading": "사람들이 privacynotes로 저장하는 것",
     "usePlanTitle": "코딩 에이전트가 만든 계획",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "노트를 위한 Alfred.",
     "tileLead": "말씀만 하세요. 즉시 처리해요.",
-    "tileBlurb": "{{key}}를 누르고 입력하세요. 몇 글자면 어디로든 이동하고, +는 평소 말투로 무엇이든 만들고, >는 명령을 실행해요. 손은 키보드를 떠나지 않아요.",
+    "tileBlurb": "{{key}}를 누르고 입력하세요. 어디로든 이동하고, 명령을 실행하고, 외울 문법 없이 평소 말투로 할 일과 일정을 추가하세요. 이미 Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian 또는 todo.txt에 익숙한가요? Ninja는 그 단축 문법도 알아들어요.",
     "chipDates": "평소 말투로 날짜 입력",
+    "chipSyntax": "인기 빠른 추가 문법",
     "chipAppend": ">>로 아무 목록에나 추가",
     "chipTab": "Tab으로 메뉴 열기",
     "chipTags": "태그와 폴더",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "계산해 보면",
     "headingLive": "지금 쓰는 앱들, 1년에 <cost>{{amount}}</cost>.<br />저희 앱은 <free>무료</free>로 시작해요. Pro는 <free>{{pro}}, 한 번만</free> 내면 돼요.",
+    "headingLiveEarly": "지금 쓰는 앱들, 1년에 <cost>{{amount}}</cost>.<br />저희 앱은 <free>무료</free>로 시작해요. Pro는 <was>{{full}}</was> <free>{{pro}}, 한 번만</free> 내면 돼요.",
     "pick": "지금 돈을 내고 있는 앱을 탭하세요",
     "group": {
       "mood": "기분과 웰니스",
@@ -438,7 +441,7 @@
     "usKicker": "이 모든 게 앱 하나에, 기기에서 암호화돼요.",
     "usFreeBig": "평생 무료",
     "usProOnce": "한 번 결제, 평생 내 것",
-    "usProLine": "모든 기기, 노트마다 50개 버전, PIN으로 잠그는 노트, 웰니스 인사이트, 10배 저장 공간. 추가 공간은 연 ${{price}}부터이고, 저희가 매년 청구하는 건 이것뿐이에요."
+    "usProLine": "모든 기기, 노트마다 50개 버전, PIN으로 잠그는 노트, 웰니스 인사이트, 1 GB 저장 공간(무료의 20배). 추가 공간은 연 ${{price}}부터이고, 저희가 매년 청구하는 건 이것뿐이에요."
   },
   "extras": {
     "kicker": "그리고 또",
@@ -550,7 +553,7 @@
   },
   "trust": {
     "openSourceHeading": "오픈소스",
-    "openSourceLink": "GitHub.com에서 소스 읽기",
+    "openSourceLink": "GitHub에서 소스 읽기",
     "openSourceBody": "앱과 그 안의 암호화가 공개되어 있어서, 누구나 노트가 어떻게 암호화되는지 직접 확인할 수 있어요.",
     "dataStorageHeading": "데이터 저장",
     "dataStorageBody": "암호화된 노트, 저널 등은 <flag/> 스위스 취리히에 저장돼요. 최신 앱에서 추가한 새 이미지와 파일은 EU에 저장돼요.",
@@ -560,11 +563,14 @@
   },
   "feedback": {
     "title": "피드백 보내기",
-    "intro": "버그와 기능 제안은 GitHub에서 받아요. 그래야 하나도 놓치지 않고 챙길 수 있어요.",
+    "checkFirstTitle": "기능이나 답을 찾고 있나요? 먼저 확인하세요",
+    "checkFirstBody": "많은 요청이 이미 만들어졌거나 계획되어 있어요. 도움말 센터를 검색하거나, 도움말 센터에 있는 프롬프트로 AI 에이전트에게 물어보세요.",
+    "helpAndAi": "도움말 센터 및 AI 프롬프트",
+    "intro": "아직 부족한 기능이 있거나 버그를 발견했나요? 버그와 기능 제안은 GitHub로 보내 주세요. 질문은 Reddit에서 해 주세요.",
     "labelReportBug": "버그 신고",
     "descReportBug": "버전 정보 자동 입력",
-    "descGithub": "아이디어, 질문, 번역",
-    "followHeading": "소식 받아보기",
+    "descGithub": "기능 제안, 번역",
+    "followHeading": "Reddit에서 질문하고 소식 받아보기",
     "outro": "보안 문제를 발견했나요? 공개 이슈 대신 <contact>GitHub의 비공개 보안 연락처</contact>를 이용하세요."
   },
   "rate": {

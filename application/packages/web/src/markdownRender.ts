@@ -16,7 +16,8 @@ import DOMPurify, { type Config, type DOMPurify as DOMPurifyInstance } from 'dom
 import { joinParagraphLinesHtml } from './paragraphLines';
 import { parseFenceInfo, parseFenceSize } from './codeFenceInfo';
 import { DOODLE_FENCE, looksLikeDoodle } from './doodle/doodleFence';
-import { MAP_FENCE, formatCoordinates, osmUrl, parseMapFence } from './noteLocation';
+import { MAP_FENCE, formatCoordinates, osmUrl } from './noteLocation';
+import { formatTrackSummaryLine, parseMapFenceWithTrack } from './geoTrack';
 import type { LineSpacing } from './theme';
 import { faviconUrl } from './favicon';
 import { attachmentLinks, unescapeMarkdownText } from './fileNames';
@@ -30,10 +31,12 @@ import { noteLinkDisplayText } from './noteLinks';
 import { orderFootnotes, replaceMarkers, scanFootnotes } from './footnoteScan';
 import { isSameOriginPath } from './sameOriginPath';
 import { allowedImageSource } from './markdownFolder/assetSource';
-import { calloutColorOf, canonicalCalloutType, type CalloutType } from './calloutKeywords';
+import { calloutColorOf, canonicalCalloutType, COMPLETED_FOLD_META, parseKanbanMeta, type CalloutType } from './calloutKeywords';
 import { evaluateTable, formatFormulaValue, isFormulaText } from './tableFormula';
 import { INLINE_ICON_RE, inlineIconId } from './editorIconSyntax';
 import { formatTaskReminderSpec, parseTaskReminderSpec, TASK_REMINDER_RE } from './taskReminderSyntax';
+import { parseTaskPriority, TASK_PRIORITY_RE, taskPriorityLabel, type TaskPriority } from './taskPrioritySyntax';
+import { formatTaskDoneSpec, parseTaskDoneSpec, TASK_DONE_RE, type TaskDone } from './taskDoneSyntax';
 import { firstLetter, letterDirection, listNumerals, writesPersian } from './textDirection';
 import { escapeHtml } from './escapeHtml';
 import { findInlineTagSpansInText } from './inlineTags';
@@ -69,6 +72,10 @@ const CALLOUT_CARET_RIGHT = 'M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.
 // Phosphor bold-weight SVG paths for inline UI chips (reminders, attachments,
 // location cards) so exports and burn notes never rely on OS emoji glyphs.
 const BELL_ICON_PATH = 'M225.29,165.93C216.61,151,212,129.57,212,104a84,84,0,0,0-168,0c0,25.58-4.59,47-13.27,61.93A20.08,20.08,0,0,0,30.66,186,19.77,19.77,0,0,0,48,196H208a19.77,19.77,0,0,0,17.31-10A20.08,20.08,0,0,0,225.29,165.93ZM54.66,172C63.51,154,68,131.14,68,104a60,60,0,0,1,120,0c0,27.13,4.48,50,13.33,68ZM172,224a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h64A12,12,0,0,1,172,224Z';
+const CALENDAR_ICON_PATH = 'M208,28H188V24a12,12,0,0,0-24,0v4H92V24a12,12,0,0,0-24,0v4H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28ZM68,52a12,12,0,0,0,24,0h72a12,12,0,0,0,24,0h16V76H52V52ZM52,204V100H204V204Z';
+/** Phosphor CheckCircle, fill weight (the done stamp's chip in the editor). */
+const CHECK_CIRCLE_ICON_PATH = 'M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z';
+const FLAG_ICON_PATH = 'M42.76,46A12,12,0,0,0,32,58V224a12,12,0,0,0,24,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18.64A12,12,0,0,0,232,172V56a12,12,0,0,0-19.72-9.22c-26.71,22.29-50.24,10.65-76.85-2.51C104.26,28.86,70.51,12.17,42.76,46Z';
 const PAPERCLIP_ICON_PATH = 'M212.48,136.49l-82.06,82a60,60,0,0,1-84.85-84.88l98.16-97.89a40,40,0,0,1,56.56,56.59l-.17.16-95.8,92.22a12,12,0,1,1-16.64-17.3l95.71-92.12a16,16,0,0,0-22.7-22.56L62.53,150.57a36,36,0,0,0,50.93,50.91l82.06-82a12,12,0,0,1,17,17Z';
 const MAP_PIN_ICON_PATH = 'M128,60a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,60Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,124Zm0-112a92.1,92.1,0,0,0-92,92c0,77.36,81.64,135.4,85.12,137.83a12,12,0,0,0,13.76,0,259,259,0,0,0,42.18-39C205.15,170.57,220,136.37,220,104A92.1,92.1,0,0,0,128,12Zm31.3,174.71A249.35,249.35,0,0,1,128,216.89a249.35,249.35,0,0,1-31.3-30.18C80,167.37,60,137.31,60,104a68,68,0,0,1,136,0C196,137.31,176,167.37,159.3,186.71Z';
 const COPY_BOX_LANGUAGE = 'copy';
@@ -695,6 +702,19 @@ function renderInline(raw: string, opts?: { inlineTags?: boolean }): string {
     return stash(taskReminderPillHtml(parsed));
   });
 
+  // :p[1..3] - compact inline priority pill for exports and burn shares.
+  t = t.replace(TASK_PRIORITY_RE, (run: string, inner: string) => {
+    const level = parseTaskPriority(inner);
+    if (!level) return run;
+    return stash(taskPriorityPillHtml(level));
+  });
+
+  // :done[YYYY-MM-DD HH:MM] - when a task was ticked off, a quiet gray pill.
+  t = t.replace(TASK_DONE_RE, (run: string, inner: string) => {
+    const parsed = parseTaskDoneSpec(inner);
+    return parsed ? stash(taskDonePillHtml(parsed)) : run;
+  });
+
   // Note-links [[target]] or [[target|label]] - styled to match the editor's
   // underlined accent note-links (distinct from plain web links) even where
   // note-to-note navigation cannot work outside the app.
@@ -1293,11 +1313,34 @@ function taskCheckboxHtml(checked: boolean): string {
   return `<input type="checkbox" disabled${checked ? ' checked' : ''} style="${base}${checked ? `;${fill}` : ''}" />`;
 }
 
-/** Styled inline reminder pill shared by Markdown and aligned-HTML task exports. */
+/** Styled inline priority pill shared by Markdown and aligned-HTML task exports. */
+function taskPriorityPillHtml(level: TaskPriority): string {
+  const palette: Record<TaskPriority, { border: string; bg: string; fg: string }> = {
+    1: { border: 'rgba(220,38,38,0.35)', bg: 'rgba(220,38,38,0.1)', fg: '#b91c1c' },
+    2: { border: 'rgba(180,83,9,0.35)', bg: 'rgba(180,83,9,0.1)', fg: '#973c00' },
+    3: { border: 'rgba(30,64,175,0.28)', bg: 'rgba(30,64,175,0.1)', fg: '#1e40af' },
+  };
+  const c = palette[level];
+  const flag = inlineSvg([FLAG_ICON_PATH], '0.9em');
+  return `<span class="pn-task-priority pn-task-priority-${level}" style="display:inline-flex;align-items:center;gap:0.25em;padding:0.1em 0.45em;border-radius:999px;border:1px solid ${c.border};background:${c.bg};color:${c.fg};font-size:0.78em;font-weight:600;line-height:1.35;white-space:nowrap;vertical-align:0.04em;margin-inline-start:0.25em">${flag}<span>${taskPriorityLabel(level)}</span></span>`;
+}
+
+/** Styled inline date or reminder pill shared by Markdown and aligned-HTML task exports. */
 function taskReminderPillHtml(parsed: Parameters<typeof formatTaskReminderSpec>[0]): string {
   const text = escapeHtml(formatTaskReminderSpec(parsed));
+  if (!parsed.time) {
+    const cal = inlineSvg([CALENDAR_ICON_PATH], '0.95em');
+    return `<span class="pn-task-date" style="display:inline-flex;align-items:center;gap:0.3em;padding:0.1em 0.5em;border-radius:999px;border:1px solid rgba(115,115,115,0.28);background:rgba(115,115,115,0.1);color:#525252;font-size:0.8em;font-weight:500;line-height:1.35;white-space:nowrap;vertical-align:0.04em;margin-inline-start:0.25em">${cal}<span>${text}</span></span>`;
+  }
   const bell = inlineSvg([BELL_ICON_PATH], '0.95em');
   return `<span class="pn-task-reminder" style="display:inline-flex;align-items:center;gap:0.3em;padding:0.1em 0.5em;border-radius:999px;border:1px solid var(--pn-rem-border,rgba(30,64,175,0.28));background:var(--pn-rem-bg,rgba(30,64,175,0.1));color:var(--pn-rem-fg,#1e40af);font-size:0.8em;font-weight:500;line-height:1.35;white-space:nowrap;vertical-align:0.04em;margin-inline-start:0.25em">${bell}<span>${text}</span></span>`;
+}
+
+/** Gray "done" pill with a green check, shared by Markdown and aligned-HTML task exports. */
+function taskDonePillHtml(parsed: TaskDone): string {
+  const text = escapeHtml(formatTaskDoneSpec(parsed));
+  const check = `<span style="display:inline-flex;color:#16a34a">${inlineSvg([CHECK_CIRCLE_ICON_PATH], '0.95em')}</span>`;
+  return `<span class="pn-task-done-stamp" style="display:inline-flex;align-items:center;gap:0.3em;padding:0.1em 0.5em;border-radius:999px;background:rgba(115,115,115,0.12);color:#737373;font-size:0.8em;font-weight:500;line-height:1.35;white-space:nowrap;vertical-align:0.04em;margin-inline-start:0.25em">${check}<span>${text}</span></span>`;
 }
 
 /** Task text, styled per the checked task setting when done - sub-lists stay outside. */
@@ -1329,13 +1372,28 @@ function renderTaskListHtml(block: string): string | null {
     const para = holder?.querySelector('p');
     const align = sanitizeAlign(para?.style.textAlign ?? '');
     const rawInner = sanitizeEditorHtml((para ?? holder)?.innerHTML ?? '');
-    const inner = rawInner.replace(
-      /<span\b[^>]*\bdata-pn-task-reminder="([^"]*)"[^>]*><\/span>/gi,
-      (_m, attrVal: string) => {
-        const parsed = parseTaskReminderSpec(attrVal.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
-        return parsed ? taskReminderPillHtml(parsed) : '';
-      },
-    );
+    const inner = rawInner
+      .replace(
+        /<span\b[^>]*\bdata-pn-task-reminder="([^"]*)"[^>]*><\/span>/gi,
+        (_m, attrVal: string) => {
+          const parsed = parseTaskReminderSpec(attrVal.replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+          return parsed ? taskReminderPillHtml(parsed) : '';
+        },
+      )
+      .replace(
+        /<span\b[^>]*\bdata-pn-task-priority="([^"]*)"[^>]*><\/span>/gi,
+        (_m, attrVal: string) => {
+          const level = parseTaskPriority(attrVal);
+          return level ? taskPriorityPillHtml(level) : '';
+        },
+      )
+      .replace(
+        /<span\b[^>]*\bdata-pn-task-done="([^"]*)"[^>]*><\/span>/gi,
+        (_m, attrVal: string) => {
+          const parsed = parseTaskDoneSpec(attrVal);
+          return parsed ? taskDonePillHtml(parsed) : '';
+        },
+      );
     const justify =
       align === 'center' ? ';justify-content:center'
       : align === 'right' ? ';justify-content:flex-end'
@@ -1826,10 +1884,14 @@ function renderBlocks(text: string): string {
         fences.push(doodle);
         return `\x02F${idx}\x02`;
       }
-      const place = info.language === MAP_FENCE ? parseMapFence(code) : undefined;
-      if (place) {
+      const parsedMap = info.language === MAP_FENCE ? parseMapFenceWithTrack(code) : undefined;
+      if (parsedMap) {
+        const { place, track } = parsedMap;
         const at = formatCoordinates(place);
-        const text = place.label ? `${escapeHtml(place.label)} (${at})` : at;
+        const summary = track ? formatTrackSummaryLine(track) : '';
+        const text = place.label
+          ? (summary ? `${escapeHtml(place.label)} (${escapeHtml(summary)})` : `${escapeHtml(place.label)} (${at})`)
+          : (summary ? `${at} (${escapeHtml(summary)})` : at);
         const pin = inlineSvg([MAP_PIN_ICON_PATH], '16');
         fences.push(
           `<p class="pn-map-card"><a class="pn-map-link" href="${escapeHtml(osmUrl(place.lat, place.lng))}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:0.45em;padding:0.45em 0.8em;border-radius:8px;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));background:rgba(128,128,128,0.06);text-decoration:none">${pin}<span>${text}</span></a></p>`,
@@ -2085,8 +2147,10 @@ function renderBlocks(text: string): string {
           const kanbanGlyph = kanbanPaths
             ? `<span class="pn-kanban-glyph" style="display:inline-flex;align-items:center;opacity:0.65;flex-shrink:0" aria-hidden="true">${inlineSvg(kanbanPaths, '16')}</span>`
             : '';
+          const { checkboxes } = parseKanbanMeta(callout[2]);
+          const cbAttr = checkboxes ? '' : ' data-kanban-checkboxes="false"';
           out.push(
-            `<div class="pn-callout pn-callout-kanban"${dir} style="margin:1em 0;padding:0.55em 0.65em 0.65em;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));border-radius:10px;background:rgba(128,128,128,0.03)">` +
+            `<div class="pn-callout pn-callout-kanban"${cbAttr}${dir} style="margin:1em 0;padding:0.55em 0.65em 0.65em;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));border-radius:10px;background:rgba(128,128,128,0.03)">` +
               `<div class="pn-kanban-title" style="display:flex;align-items:center;gap:0.45em;padding:0.1em 0.15em 0.45em;font-weight:600;font-size:1.067em">${kanbanGlyph}<span>${titleHtml}</span></div>` +
               `<div class="pn-callout-body pn-kanban-body" style="${KANBAN_BODY_STYLE}">${bodyHtml}</div>` +
             `</div>`
@@ -2140,9 +2204,17 @@ function renderBlocks(text: string): string {
         // paper cannot be clicked.
         const folded = callout[3] === '-';
         const typedClass = typePaths ? ' pn-callout-typed' : '';
+        const isCompletedFold = canon === 'fold' && callout[2]?.toLowerCase() === COMPLETED_FOLD_META;
+        const completedCount = isCompletedFold
+          ? bodyMd.split('\n').filter((l) => /^[-*+]\s+\[[ xX]\]/.test(l)).length
+          : 0;
+        const completedClass = isCompletedFold ? ' pn-callout-completed' : '';
+        const completedSuffix = completedCount > 0
+          ? `<span class="pn-callout-count" style="font-weight:400;opacity:0.65;font-variant-numeric:tabular-nums"> (${completedCount})</span>`
+          : '';
         out.push(
-          `<details class="pn-callout pn-callout-${canon}${typedClass}"${folded ? '' : ' open'}${dir} style="${detailsStyle}">` +
-            `<summary class="pn-callout-summary" style="${summaryStyle}">${typeIcon}${caret}<span>${titleHtml}</span></summary>` +
+          `<details class="pn-callout pn-callout-${canon}${typedClass}${completedClass}"${folded ? '' : ' open'}${dir} style="${detailsStyle}">` +
+            `<summary class="pn-callout-summary" style="${summaryStyle}">${typeIcon}${caret}<span>${titleHtml}${completedSuffix}</span></summary>` +
             `<div class="pn-callout-body" style="${bodyStyle}">${bodyHtml}</div>` +
           `</details>`
         );

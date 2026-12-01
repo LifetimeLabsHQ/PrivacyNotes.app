@@ -5,10 +5,11 @@ import { orderNotesForGroup } from './ListGroupHeader';
 import type { ListPrefs } from './listPrefs';
 import { parseDay } from './localDate';
 import { getViewOrder } from './viewRows';
-import { compareNotes, deriveDisplayTitle, editedAtOf } from './notesViewUtils';
+import { compareNotes, deriveDisplayTitle, editedAtOf, fileCount, pictureCount, stripToPlainText } from './notesViewUtils';
+import { noteLinkKey, splitNoteLinkSegments } from './noteLinks';
 import { nextFence, type Fence } from './markdownFence';
 import { createNote, getNote, updateNoteFrom } from './notesRepo';
-import { textMatcher } from './textMatch';
+import { queryMatchesFields } from './textMatch';
 import { escapeMarkdownText, guardMarkdownLineStart } from './markdownEscape';
 import { activeLocale } from './languages';
 import {
@@ -17,6 +18,13 @@ import {
   replaceTaskReminderInText,
   type TaskReminder,
 } from './taskReminderSyntax';
+import { extractTaskDone, replaceTaskDoneInText, taskDoneNow, type TaskDone } from './taskDoneSyntax';
+import {
+  extractTaskPriority,
+  replaceTaskPriorityInText,
+  type TaskPriority,
+} from './taskPrioritySyntax';
+import { COMPLETED_FOLD_META, isColumnMarkedDone, parseKanbanMeta } from './calloutKeywords';
 
 /**
  * Tasks as a derived view over existing notes.
@@ -52,6 +60,8 @@ function matchTask(line: string): (RegExpMatchArray & { quote: string }) | null 
   return m ? Object.assign(m, { quote }) : null;
 }
 
+type TaskLink = { target: string; label?: string };
+
 export type TaskItem = {
   noteId: string;
   noteTitle: string;
@@ -62,7 +72,103 @@ export type TaskItem = {
   editedAt: string;
   /** Parsed inline `:remind[...]` reminder on this task line, if any. */
   reminder?: TaskReminder;
+  /** Parsed inline `:p[1..3]` priority on this task line, if any. */
+  priority?: TaskPriority;
+  /** Parsed inline `:done[...]` stamp: when this task was ticked off. */
+  done?: TaskDone;
+  /** Count of attached files (`pn:file/...` links) on or indented under this task. */
+  files?: number;
+  /** Count of inline pictures on or indented under this task. */
+  pictures?: number;
+  /** Note-links on or indented under this task (deduped, spoilers excluded). */
+  links?: TaskLink[];
 };
+
+const INDENT_TAB_WIDTH = 4;
+
+function quoteDepthOf(quote: string): number {
+  let depth = 0;
+  for (let i = 0; i < quote.length; i++) if (quote[i] === '>') depth++;
+  return depth;
+}
+
+function indentWidthOf(s: string): number {
+  let width = 0;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i]!;
+    if (ch === ' ') width += 1;
+    else if (ch === '\t') width += INDENT_TAB_WIDTH;
+    else break;
+  }
+  return width;
+}
+
+/**
+ * Extract note-links from a line that remain visible after markdown stripping
+ * (so links inside `||spoilers||`, code spans, `![[embeds]]`, or escaped `\[[`
+ * are excluded). Uses a private-use sentinel around `stripToPlainText`.
+ */
+function visibleNoteLinks(text: string): TaskLink[] {
+  if (!text || !text.includes('[[')) return [];
+  const raw = splitNoteLinkSegments(text);
+  const links: TaskLink[] = [];
+  let code = 0xe100;
+  while (text.includes(String.fromCharCode(code)) || text.includes(String.fromCharCode(code + 1))) {
+    code += 2;
+  }
+  const open = String.fromCharCode(code);
+  const close = String.fromCharCode(code + 1);
+  let masked = '';
+  for (const seg of raw) {
+    if (seg.kind === 'link') {
+      const idx = links.length;
+      links.push(seg.label ? { target: seg.target, label: seg.label } : { target: seg.target });
+      masked += `${open}${idx}${close}`;
+    } else {
+      masked += seg.text;
+    }
+  }
+  if (links.length === 0) return [];
+  const stripped = stripToPlainText(masked);
+  if (!stripped) return [];
+  const out: TaskLink[] = [];
+  let cursor = 0;
+  for (let at = stripped.indexOf(open, cursor); at !== -1; at = stripped.indexOf(open, cursor)) {
+    const end = stripped.indexOf(close, at + 1);
+    if (end === -1) break;
+    const link = links[Number(stripped.slice(at + 1, end))];
+    if (link) out.push(link);
+    cursor = end + 1;
+  }
+  return out;
+}
+
+/** Indented prose lines belonging to the task at `lineIdx` (stopping before any
+ *  nested task item, outer/sibling line, or enclosing blockquote exit). */
+function taskContinuationLines(
+  lines: string[],
+  prose: boolean[],
+  lineIdx: number,
+  taskQDepth: number,
+  taskIndent: number,
+): string[] {
+  const out: string[] = [];
+  for (let j = lineIdx + 1; j < lines.length; j++) {
+    const line = lines[j]!;
+    const q = line.match(QUOTE_PREFIX)![0];
+    const qDepth = quoteDepthOf(q);
+    const rest = line.slice(q.length);
+    if (rest.trim() === '') {
+      if (qDepth < taskQDepth) break;
+      continue;
+    }
+    if (qDepth !== taskQDepth) break;
+    if (indentWidthOf(rest) <= taskIndent) break;
+    if (prose[j] && matchTask(line)) break;
+    if (prose[j]) out.push(rest);
+  }
+  return out;
+}
 
 /**
  * Extract every task line from a single note body.
@@ -81,6 +187,26 @@ function extractTasksFromNote(note: LocalNote): TaskItem[] {
     if (!m) continue;
     const text = taskText(m[4]);
     const reminder = extractTaskReminder(text) ?? undefined;
+    const priority = extractTaskPriority(text) ?? undefined;
+    const done = extractTaskDone(text) ?? undefined;
+    const subLines = taskContinuationLines(lines, prose, i, quoteDepthOf(m.quote), indentWidthOf(m[1] ?? ''));
+    const mediaChunk = subLines.length > 0 ? `${m[4] ?? ''}\n${subLines.join('\n')}` : (m[4] ?? '');
+    const files = mediaChunk.includes('pn:file/') ? fileCount(mediaChunk) : 0;
+    const pictures = mediaChunk.includes('![') ? pictureCount(mediaChunk) : 0;
+    let links: TaskLink[] | undefined;
+    if (mediaChunk.includes('[[')) {
+      const seen = new Set<string>();
+      const found: TaskLink[] = [];
+      for (const candidate of [text, ...subLines]) {
+        for (const link of visibleNoteLinks(candidate)) {
+          const key = noteLinkKey(link.target);
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          found.push(link);
+        }
+      }
+      if (found.length > 0) links = found;
+    }
     out.push({
       noteId: note.id,
       noteTitle: title,
@@ -89,6 +215,11 @@ function extractTasksFromNote(note: LocalNote): TaskItem[] {
       checked: m[3] === 'x' || m[3] === 'X',
       editedAt: editedAtOf(note),
       ...(reminder ? { reminder } : {}),
+      ...(priority ? { priority } : {}),
+      ...(done ? { done } : {}),
+      ...(files > 0 ? { files } : {}),
+      ...(pictures > 0 ? { pictures } : {}),
+      ...(links ? { links } : {}),
     });
   }
   return out;
@@ -153,8 +284,8 @@ export function selectTaskNotes(
   if (!listPrefs.showProtected)
     matching = matching.filter((n) => n.pinProtected !== 1);
   if (q) {
-    const match = textMatcher(q);
-    matching = matching.filter((n) => match(n.title ?? '') || (!isGated(n) && match(n.body)));
+    const match = queryMatchesFields(q);
+    matching = matching.filter((n) => match(isGated(n) ? [n.title ?? '', ...n.tags] : [n.title ?? '', ...n.tags, n.body]));
   }
   const sorted = matching.slice().sort((a, b) => compareNotes(a, b, listPrefs));
   if (!q) {
@@ -174,15 +305,18 @@ export function selectTaskNotes(
 const taskText = (rest: string | undefined) => (rest ?? '').replace(/&nbsp;/g, ' ').trim();
 
 /**
- * Flip the checked state on a single task line. Returns the new body,
- * or null if the target line doesn't hold the task `text` anymore (e.g.
- * the user, or another device, edited the note between render and click).
+ * Flip the checked state on a single task line, writing `done` as its
+ * `:done[...]` stamp when ticking and taking the stamp off when unticking.
+ * Returns the new body, or null if the target line doesn't hold the task
+ * `text` anymore (e.g. the user, or another device, edited the note between
+ * render and click).
  */
-function setTaskCheckedInBody(
+export function setTaskCheckedInBody(
   body: string,
   lineIdx: number,
   checked: boolean,
   text: string,
+  done: TaskDone = taskDoneNow(),
 ): string | null {
   const lines = body.split(/\r?\n/);
   const line = lines[lineIdx];
@@ -190,7 +324,8 @@ function setTaskCheckedInBody(
   const m = matchTask(line);
   if (!m || taskText(m[4]) !== text) return null;
   const [, indent, marker, , rest] = m;
-  lines[lineIdx] = `${m.quote}${indent}${marker} [${checked ? 'x' : ' '}] ${rest ?? ''}`.replace(/\s+$/, '');
+  const stamped = replaceTaskDoneInText(rest ?? '', checked ? done : null);
+  lines[lineIdx] = `${m.quote}${indent}${marker} [${checked ? 'x' : ' '}] ${stamped}`.replace(/\s+$/, '');
   return lines.join('\n');
 }
 
@@ -228,18 +363,21 @@ export function canUncheckAllTasks(body: string): boolean {
   return tasks > 1 && checked;
 }
 
-/** The body with every task line unchecked; other lines are left as they are. */
+/** The body with every task line unchecked and its done stamp taken off;
+ *  other lines are left as they are. Any task-only Completed fold is unwrapped
+ *  back into the list above it so no Completed section is left full of open tasks. */
 function uncheckAllTasksInBody(body: string): string {
   const lines = body.split(/\r?\n/);
   const prose = outsideFences(lines);
-  return lines
+  const unchecked = lines
     .map((line, i) => {
       const m = prose[i] ? matchTask(line) : null;
       if (!m || m[3] === ' ') return line;
       const [, indent, marker, , rest] = m;
-      return `${m.quote}${indent}${marker} [ ] ${rest ?? ''}`.replace(/\s+$/, '');
+      return `${m.quote}${indent}${marker} [ ] ${replaceTaskDoneInText(rest ?? '', null)}`.replace(/\s+$/, '');
     })
     .join('\n');
+  return unwrapTaskOnlyCompletedFolds(unchecked);
 }
 
 /**
@@ -400,19 +538,27 @@ export function countTasks(body: string): { done: number; total: number } {
 /**
  * The body with every checked task removed, together with what hangs under it:
  * a checked parent takes its sub-tasks along, so nothing is left behind one
- * level up. Unchecked tasks keep their order.
+ * level up. Unchecked tasks keep their order. Any Completed fold left empty
+ * after its checked items are deleted is pruned too.
  */
 export function deleteCheckedTasksInBody(body: string): string {
-  return mapTaskLists(body, (items) => items.filter((it) => !it.checked));
+  return pruneEmptyCompletedFolds(mapTaskLists(body, (items) => items.filter((it) => !it.checked)));
 }
 
 /** The body with each task list in the order open first, checked after, and
- *  otherwise unchanged. */
-export function sortTasksByStatusInBody(body: string): string {
-  return mapTaskLists(body, (items) => [
+ *  otherwise unchanged. With `groupChecked`, checked top-level items move into
+ *  an adjacent collapsible Completed fold (`> [!fold|completed]- Completed`) and
+ *  unchecked items inside one move back out. */
+export function sortTasksByStatusInBody(
+  body: string,
+  groupChecked = false,
+  completedTitle = 'Completed',
+): string {
+  const sorted = mapTaskLists(body, (items) => [
     ...items.filter((it) => !it.checked),
     ...items.filter((it) => it.checked),
   ]);
+  return groupChecked ? sortGroupedCompletedFolds(sorted, completedTitle) : sorted;
 }
 
 /** Whether "Delete checked items" has work to do: one checked task is enough. */
@@ -421,8 +567,9 @@ export function canDeleteCheckedTasks(body: string): boolean {
 }
 
 /** Whether "Sort items by status" would change anything: some list holds an
- *  open task below a checked one. */
-export function canSortTasksByStatus(body: string): boolean {
+ *  open task below a checked one, or (when `groupChecked` is on) a top-level
+ *  checked task sits outside a Completed fold or an open task sits inside one. */
+export function canSortTasksByStatus(body: string, groupChecked = false): boolean {
   let unsorted = false;
   mapTaskLists(body, (items) => {
     let seenChecked = false;
@@ -432,7 +579,9 @@ export function canSortTasksByStatus(body: string): boolean {
     }
     return items;
   });
-  return unsorted;
+  if (unsorted) return true;
+  if (!groupChecked) return false;
+  return hasUngroupedStatusTasks(body);
 }
 
 /**
@@ -452,6 +601,618 @@ export function moveTaskToGroupEdgeInBody(body: string, lineIdx: number): string
     others.splice(lastOpen + 1, 0, items[self]!);
     return others;
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Collapsible Completed fold grouping (Markdown equivalent of        */
+/* moveTaskOnToggle in editorTasks.ts)                                */
+/* ------------------------------------------------------------------ */
+
+const COMPLETED_FOLD_OPEN = new RegExp(
+  `^>\\s?\\[!(?:fold|toggle|details|collapse)\\|${COMPLETED_FOLD_META}\\]([+-]?)(?:\\s?(.*))?$`,
+  'i',
+);
+const KANBAN_BOARD_OPEN = /^>\s?\[!kanban(?:\|([\w-]+))?\][+-]?/i;
+const KANBAN_COLUMN_OPEN = /^>\s?\[!column(?:\|([\w-]+))?\][+-]?/i;
+
+type MdBlock =
+  | { kind: 'taskList'; items: TaskNode[]; gaps: string[][]; start: number; end: number }
+  | { kind: 'completedFold'; header: string; body: string[]; start: number; end: number }
+  | { kind: 'quote'; isKanbanColumn: boolean; lines: string[]; start: number; end: number }
+  | { kind: 'blank'; lines: string[]; start: number; end: number }
+  | { kind: 'other'; lines: string[]; start: number; end: number };
+
+const quoteInner = (lines: string[]) => lines.map((l) => (l === '' ? '>' : `> ${l}`));
+const stripQuote = (lines: string[]) => lines.map((l) => l.replace(/^>[ \t]?/, ''));
+
+/** Parse a level's lines into contiguous blocks so top-level task lists and
+ *  their adjacent `> [!fold|completed]` folds can be inspected and rewritten
+ *  without index drift. */
+function parseMdBlocks(lines: string[], offset: number): MdBlock[] {
+  const blocks: MdBlock[] = [];
+  const prose = outsideFences(lines);
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]!;
+    if (line.trim() === '') {
+      const start = i;
+      while (i < lines.length && lines[i]!.trim() === '') i++;
+      blocks.push({ kind: 'blank', lines: lines.slice(start, i), start: offset + start, end: offset + i });
+      continue;
+    }
+    if (line.startsWith('>')) {
+      const start = i;
+      while (i < lines.length && lines[i]!.startsWith('>')) i++;
+      const raw = lines.slice(start, i);
+      if (COMPLETED_FOLD_OPEN.test(raw[0]!)) {
+        blocks.push({
+          kind: 'completedFold',
+          header: raw[0]!,
+          body: stripQuote(raw.slice(1)),
+          start: offset + start,
+          end: offset + i,
+        });
+      } else {
+        blocks.push({
+          kind: 'quote',
+          isKanbanColumn: KANBAN_COLUMN_OPEN.test(raw[0]!),
+          lines: raw,
+          start: offset + start,
+          end: offset + i,
+        });
+      }
+      continue;
+    }
+    if (prose[i] && TASK_LINE.test(line) && indentOf(line) === 0) {
+      const start = i;
+      const items: TaskNode[] = [];
+      const gaps: string[][] = [];
+      while (i < lines.length) {
+        const head = lines[i]!;
+        if (!TASK_LINE.test(head) || indentOf(head) !== 0) break;
+        const m = head.match(TASK_LINE)!;
+        const item: TaskNode = { head, rest: [], checked: m[3] !== ' ', line: offset + i };
+        i++;
+        while (i < lines.length) {
+          const next = lines[i]!;
+          if (next.trim() === '') {
+            let j = i + 1;
+            while (j < lines.length && lines[j]!.trim() === '') j++;
+            const after = lines[j];
+            const continues =
+              after != null &&
+              (indentOf(after) > 0 || (TASK_LINE.test(after) && indentOf(after) === 0));
+            if (!continues) break;
+            item.rest.push(...lines.slice(i, j));
+            i = j;
+            continue;
+          }
+          if (indentOf(next) <= 0) break;
+          item.rest.push(next);
+          i++;
+        }
+        let end = item.rest.length;
+        while (end > 0 && item.rest[end - 1]!.trim() === '') end--;
+        gaps.push(item.rest.slice(end));
+        item.rest = item.rest.slice(0, end);
+        items.push(item);
+      }
+      blocks.push({ kind: 'taskList', items, gaps, start: offset + start, end: offset + i });
+      continue;
+    }
+    const start = i;
+    i++;
+    blocks.push({ kind: 'other', lines: [line], start: offset + start, end: offset + i });
+  }
+  return blocks;
+}
+
+function renderTaskListBlock(items: TaskNode[], gaps: string[][]): string[] {
+  const out: string[] = [];
+  items.forEach((it, k) => {
+    out.push(it.head, ...it.rest);
+    if (k < items.length - 1) out.push(...(gaps[k] ?? []));
+  });
+  return out;
+}
+
+function renderMdBlocks(blocks: MdBlock[]): string[] {
+  const out: string[] = [];
+  for (const b of blocks) {
+    if (b.kind === 'taskList') out.push(...renderTaskListBlock(b.items, b.gaps));
+    else if (b.kind === 'completedFold') out.push(b.header, ...quoteInner(b.body));
+    else out.push(...b.lines);
+  }
+  return out;
+}
+
+/** Prepend `moved` task items to the top of a Completed fold's first task list
+ *  (or right at the top of its body if it has no task list yet). */
+function prependTasksToFoldBody(body: string[], moved: TaskNode[]): string[] {
+  const inner = parseMdBlocks(body, 0);
+  const firstList = inner.find((b): b is Extract<MdBlock, { kind: 'taskList' }> => b.kind === 'taskList');
+  if (firstList) {
+    firstList.items.unshift(...moved);
+    firstList.gaps.unshift(...moved.map(() => []));
+    return renderMdBlocks(inner);
+  }
+  const hasNonBlank = inner.some((b) => b.kind !== 'blank');
+  const next: MdBlock[] = [
+    { kind: 'taskList', items: [...moved], gaps: moved.map(() => []), start: 0, end: 0 },
+  ];
+  if (hasNonBlank) {
+    next.push({ kind: 'blank', lines: [''], start: 0, end: 0 });
+    next.push(...inner.filter((b, idx) => !(idx === 0 && b.kind === 'blank')));
+  }
+  return renderMdBlocks(next);
+}
+
+/** Insert `moved` unchecked items at the end of a task list's open items. */
+function insertOpenTasksIntoList(list: Extract<MdBlock, { kind: 'taskList' }>, moved: TaskNode[]) {
+  let lastOpen = -1;
+  list.items.forEach((it, k) => { if (!it.checked) lastOpen = k; });
+  list.items.splice(lastOpen + 1, 0, ...moved);
+  list.gaps.splice(lastOpen + 1, 0, ...moved.map(() => []));
+}
+
+/** Find the index of the next non-blank block, skipping at most one blank block. */
+function nextNonBlankIdx(blocks: MdBlock[], from: number): number {
+  let i = from + 1;
+  while (i < blocks.length && blocks[i]!.kind === 'blank') i++;
+  return i;
+}
+
+/** Find the index of the previous non-blank block, skipping blank blocks. */
+function prevNonBlankIdx(blocks: MdBlock[], from: number): number {
+  let i = from - 1;
+  while (i >= 0 && blocks[i]!.kind === 'blank') i--;
+  return i;
+}
+
+function moveTaskToGroupEdgeInLines(lines: string[], offset: number, targetLine: number): string[] {
+  return mapBlock(lines, offset, (items) => {
+    const self = items.findIndex((it) => it.line === targetLine);
+    if (self < 0) return items;
+    const others = items.filter((_, k) => k !== self);
+    let lastOpen = -1;
+    others.forEach((it, k) => { if (!it.checked) lastOpen = k; });
+    others.splice(lastOpen + 1, 0, items[self]!);
+    return others;
+  });
+}
+
+function groupTaskInLines(
+  lines: string[],
+  offset: number,
+  targetLine: number,
+  checked: boolean,
+  completedTitle: string,
+): string[] {
+  const blocks = parseMdBlocks(lines, offset);
+
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
+    if (targetLine < b.start || targetLine >= b.end) continue;
+
+    if (b.kind === 'quote') {
+      const inner = stripQuote(b.lines);
+      const nextInner = b.isKanbanColumn
+        ? moveTaskToGroupEdgeInLines(inner, b.start, targetLine)
+        : groupTaskInLines(inner, b.start, targetLine, checked, completedTitle);
+      b.lines = quoteInner(nextInner);
+      return renderMdBlocks(blocks);
+    }
+
+    if (b.kind === 'taskList') {
+      const self = b.items.findIndex((it) => it.line === targetLine);
+      if (self < 0) {
+        // Nested sub-task: sink within its own sub-list and never leave its parent.
+        return moveTaskToGroupEdgeInLines(lines, offset, targetLine);
+      }
+      if (!checked) {
+        // Unchecked inside an ordinary list: move to the open/done boundary in place.
+        return moveTaskToGroupEdgeInLines(lines, offset, targetLine);
+      }
+      const [moved] = b.items.splice(self, 1);
+      b.gaps.splice(self, 1);
+      const nextIdx = nextNonBlankIdx(blocks, i);
+      const nextBlock = nextIdx < blocks.length ? blocks[nextIdx]! : null;
+
+      if (nextBlock?.kind === 'completedFold') {
+        nextBlock.body = prependTasksToFoldBody(nextBlock.body, [moved!]);
+        if (b.items.length === 0) {
+          // Drop the now-empty list and the blank gap between it and the fold.
+          blocks.splice(i, nextIdx - i);
+        }
+        return renderMdBlocks(blocks);
+      }
+
+      const foldBlock: MdBlock = {
+        kind: 'completedFold',
+        header: `> [!fold|${COMPLETED_FOLD_META}]+ ${completedTitle}`,
+        body: [moved!.head, ...moved!.rest],
+        start: 0,
+        end: 0,
+      };
+      if (b.items.length === 0) {
+        blocks.splice(i, 1, foldBlock);
+      } else {
+        blocks.splice(i + 1, 0, { kind: 'blank', lines: [''], start: 0, end: 0 }, foldBlock);
+      }
+      return renderMdBlocks(blocks);
+    }
+
+    if (b.kind === 'completedFold') {
+      if (checked) {
+        // Checking an item already inside a Completed fold: keep it in the fold.
+        const nextBody = moveTaskToGroupEdgeInLines(b.body, b.start + 1, targetLine);
+        b.body = nextBody;
+        return renderMdBlocks(blocks);
+      }
+      const inner = parseMdBlocks(b.body, b.start + 1);
+      let moved: TaskNode | null = null;
+      for (let j = 0; j < inner.length; j++) {
+        const ib = inner[j]!;
+        if (ib.kind !== 'taskList') continue;
+        const self = ib.items.findIndex((it) => it.line === targetLine);
+        if (self < 0) continue;
+        moved = ib.items.splice(self, 1)[0]!;
+        ib.gaps.splice(self, 1);
+        if (ib.items.length === 0) inner.splice(j, 1);
+        break;
+      }
+      if (!moved) {
+        // Nested sub-task inside a checked parent inside Completed: keep inside parent.
+        b.body = moveTaskToGroupEdgeInLines(b.body, b.start + 1, targetLine);
+        return renderMdBlocks(blocks);
+      }
+
+      const foldStillHasContent = inner.some((ib) => ib.kind !== 'blank');
+      b.body = foldStillHasContent ? renderMdBlocks(inner) : [];
+
+      const prevIdx = prevNonBlankIdx(blocks, i);
+      const prevBlock = prevIdx >= 0 ? blocks[prevIdx]! : null;
+      if (prevBlock?.kind === 'taskList') {
+        insertOpenTasksIntoList(prevBlock, [moved]);
+        if (!foldStillHasContent) {
+          // Drop the blank gap between the list and the now-empty fold, plus the fold.
+          blocks.splice(prevIdx + 1, i - prevIdx);
+        }
+        return renderMdBlocks(blocks);
+      }
+
+      const freshList: MdBlock = {
+        kind: 'taskList',
+        items: [moved],
+        gaps: [[]],
+        start: 0,
+        end: 0,
+      };
+      if (!foldStillHasContent) {
+        blocks.splice(i, 1, freshList);
+      } else {
+        blocks.splice(i, 0, freshList, { kind: 'blank', lines: [''], start: 0, end: 0 });
+      }
+      return renderMdBlocks(blocks);
+    }
+  }
+
+  return lines;
+}
+
+/**
+ * Markdown twin of `moveTaskOnToggle(..., true)` in `editorTasks.ts`: moves a
+ * checked top-level task into an adjacent `> [!fold|completed]- Completed`
+ * fold, or moves an unchecked task back out of one into its list above.
+ */
+/** True when a Markdown task node is an empty Kanban placeholder (`- [ ] &nbsp;`). */
+function isEmptyTaskNode(node: TaskNode): boolean {
+  if (node.rest.length > 0) return false;
+  const m = node.head.match(TASK_LINE);
+  return !!m && taskText(m[4]) === '';
+}
+
+/**
+ * Markdown equivalent of `syncKanbanCardOnToggle` (kanban.ts): when `targetLine`
+ * is a top-level card on a Kanban board with Done-column sync enabled, moves
+ * that card to the top of the Done column when checked, or to the open group
+ * of the first non-Done column when unchecked from Done. Returns null when no
+ * cross-column move applies.
+ */
+function syncKanbanTaskInLines(
+  lines: string[],
+  offset: number,
+  targetLine: number,
+  checked: boolean,
+): string[] | null {
+  const blocks = parseMdBlocks(lines, offset);
+  for (const b of blocks) {
+    if (targetLine < b.start || targetLine >= b.end) continue;
+    if (b.kind !== 'quote') return null;
+    const boardMatch = b.lines[0]?.match(KANBAN_BOARD_OPEN);
+    if (!boardMatch) {
+      const inner = stripQuote(b.lines);
+      const nextInner = syncKanbanTaskInLines(inner, b.start, targetLine, checked);
+      if (!nextInner) return null;
+      b.lines = quoteInner(nextInner);
+      return renderMdBlocks(blocks);
+    }
+    if (!parseKanbanMeta(boardMatch[1] ?? null).syncDone) return null;
+
+    const boardInner = stripQuote(b.lines);
+    const boardBlocks = parseMdBlocks(boardInner, b.start);
+    type ColBlock = Extract<MdBlock, { kind: 'quote' }>;
+    const cols: { block: ColBlock; done: boolean }[] = [];
+    for (const cb of boardBlocks) {
+      if (cb.kind !== 'quote') continue;
+      const cm = cb.lines[0]?.match(KANBAN_COLUMN_OPEN);
+      if (cm) cols.push({ block: cb, done: isColumnMarkedDone(cm[1] ?? null) });
+    }
+    if (cols.length < 2) return null;
+    const srcIdx = cols.findIndex((c) => targetLine >= c.block.start && targetLine < c.block.end);
+    if (srcIdx < 0) return null;
+    const explicitDone = cols.findIndex((c) => c.done);
+    const doneIdx = explicitDone >= 0 ? explicitDone : cols.length - 1;
+    let dstIdx = -1;
+    if (checked && srcIdx !== doneIdx) dstIdx = doneIdx;
+    else if (!checked && srcIdx === doneIdx) dstIdx = doneIdx === 0 ? 1 : 0;
+    else return null;
+
+    const srcCol = cols[srcIdx]!.block;
+    const srcInner = stripQuote(srcCol.lines);
+    const srcBlocks = parseMdBlocks(srcInner, srcCol.start);
+    let moved: TaskNode | null = null;
+    for (let i = 0; i < srcBlocks.length; i++) {
+      const sb = srcBlocks[i]!;
+      if (sb.kind !== 'taskList') continue;
+      const self = sb.items.findIndex((it) => it.line === targetLine);
+      if (self < 0) continue;
+      moved = sb.items.splice(self, 1)[0]!;
+      sb.gaps.splice(self, 1);
+      if (sb.items.length === 0) {
+        const hasOtherContent = srcBlocks.some((other, idx) => idx > 0 && idx !== i && other.kind !== 'blank');
+        if (hasOtherContent) {
+          srcBlocks.splice(i, 1);
+        } else {
+          sb.items.push({ head: '- [ ] &nbsp;', rest: [], checked: false, line: -1 });
+          sb.gaps.push([]);
+        }
+      }
+      break;
+    }
+    if (!moved) return null;
+    srcCol.lines = quoteInner(renderMdBlocks(srcBlocks));
+
+    const dstCol = cols[dstIdx]!.block;
+    const dstInner = stripQuote(dstCol.lines);
+    const dstBlocks = parseMdBlocks(dstInner, dstCol.start);
+    const dstList = dstBlocks.find((db): db is Extract<MdBlock, { kind: 'taskList' }> => db.kind === 'taskList');
+    if (dstList) {
+      if (dstList.items.length === 1 && isEmptyTaskNode(dstList.items[0]!)) {
+        dstList.items.length = 0;
+        dstList.gaps.length = 0;
+      }
+      let at = checked ? 0 : dstList.items.length;
+      if (!checked) {
+        const firstDone = dstList.items.findIndex((it) => it.checked);
+        if (firstDone >= 0) at = firstDone;
+      }
+      dstList.items.splice(at, 0, moved);
+      dstList.gaps.splice(at, 0, []);
+    } else {
+      dstBlocks.push({ kind: 'taskList', items: [moved], gaps: [[]], start: 0, end: 0 });
+    }
+    dstCol.lines = quoteInner(renderMdBlocks(dstBlocks));
+
+    b.lines = quoteInner(renderMdBlocks(boardBlocks));
+    return renderMdBlocks(blocks);
+  }
+  return null;
+}
+
+export function syncKanbanTaskInBody(body: string, lineIdx: number, checked: boolean): string | null {
+  const next = syncKanbanTaskInLines(body.split(/\r?\n/), 0, lineIdx, checked);
+  return next ? next.join('\n') : null;
+}
+
+export function groupTaskInBody(
+  body: string,
+  lineIdx: number,
+  checked: boolean,
+  completedTitle = 'Completed',
+): string {
+  return groupTaskInLines(body.split(/\r?\n/), 0, lineIdx, checked, completedTitle).join('\n');
+}
+
+function pruneEmptyCompletedFoldsInLines(lines: string[]): string[] {
+  const blocks = parseMdBlocks(lines, 0);
+  const out: MdBlock[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
+    if (b.kind === 'quote') {
+      b.lines = quoteInner(pruneEmptyCompletedFoldsInLines(stripQuote(b.lines)));
+      out.push(b);
+      continue;
+    }
+    if (b.kind === 'completedFold') {
+      const hasContent = b.body.some((l) => l.trim() !== '');
+      if (!hasContent) {
+        // Drop a separating blank block immediately before the removed fold
+        // when it would become trailing or double-blank.
+        if (out.length > 0 && out[out.length - 1]!.kind === 'blank') {
+          const next = blocks[i + 1];
+          if (!next || next.kind === 'blank') out.pop();
+        }
+        continue;
+      }
+      out.push(b);
+      continue;
+    }
+    out.push(b);
+  }
+  return renderMdBlocks(out);
+}
+
+function pruneEmptyCompletedFolds(body: string): string {
+  return pruneEmptyCompletedFoldsInLines(body.split(/\r?\n/)).join('\n');
+}
+
+function unwrapTaskOnlyCompletedFoldsInLines(lines: string[]): string[] {
+  const blocks = parseMdBlocks(lines, 0);
+  const out: MdBlock[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
+    if (b.kind === 'quote') {
+      b.lines = quoteInner(unwrapTaskOnlyCompletedFoldsInLines(stripQuote(b.lines)));
+      out.push(b);
+      continue;
+    }
+    if (b.kind === 'completedFold') {
+      const inner = parseMdBlocks(b.body, 0);
+      const taskLists = inner.filter((ib): ib is Extract<MdBlock, { kind: 'taskList' }> => ib.kind === 'taskList');
+      const onlyTasks = taskLists.length > 0 && inner.every((ib) => ib.kind === 'taskList' || ib.kind === 'blank');
+      if (onlyTasks) {
+        const items = taskLists.flatMap((tl) => tl.items);
+        const gaps = taskLists.flatMap((tl) => tl.gaps);
+        const prevIdx = prevNonBlankIdx(out, out.length);
+        const prev = prevIdx >= 0 ? out[prevIdx]! : null;
+        if (prev?.kind === 'taskList') {
+          prev.items.push(...items);
+          prev.gaps.push(...gaps);
+          // Drop blank separator between prev taskList and the unwrapped fold.
+          out.splice(prevIdx + 1);
+        } else {
+          out.push({ kind: 'taskList', items, gaps, start: 0, end: 0 });
+        }
+        continue;
+      }
+    }
+    out.push(b);
+  }
+  return renderMdBlocks(out);
+}
+
+function unwrapTaskOnlyCompletedFolds(body: string): string {
+  return unwrapTaskOnlyCompletedFoldsInLines(body.split(/\r?\n/)).join('\n');
+}
+
+function hasUngroupedStatusTasksInLines(lines: string[]): boolean {
+  const blocks = parseMdBlocks(lines, 0);
+  for (const b of blocks) {
+    if (b.kind === 'taskList' && b.items.some((it) => it.checked)) return true;
+    if (b.kind === 'completedFold') {
+      const inner = parseMdBlocks(b.body, 0);
+      if (inner.some((ib) => ib.kind === 'taskList' && ib.items.some((it) => !it.checked))) return true;
+    }
+    if (b.kind === 'quote' && !b.isKanbanColumn) {
+      if (hasUngroupedStatusTasksInLines(stripQuote(b.lines))) return true;
+    }
+  }
+  return false;
+}
+
+function hasUngroupedStatusTasks(body: string): boolean {
+  return hasUngroupedStatusTasksInLines(body.split(/\r?\n/));
+}
+
+function sortGroupedCompletedFoldsInLines(lines: string[], completedTitle: string): string[] {
+  const blocks = parseMdBlocks(lines, 0);
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
+    if (b.kind === 'quote' && !b.isKanbanColumn) {
+      b.lines = quoteInner(sortGroupedCompletedFoldsInLines(stripQuote(b.lines), completedTitle));
+      continue;
+    }
+    if (b.kind === 'taskList') {
+      const checked = b.items.filter((it) => it.checked);
+      if (checked.length === 0) continue;
+      const open: TaskNode[] = [];
+      const openGaps: string[][] = [];
+      b.items.forEach((it, k) => {
+        if (!it.checked) {
+          open.push(it);
+          openGaps.push(b.gaps[k] ?? []);
+        }
+      });
+      b.items = open;
+      b.gaps = openGaps;
+      const nextIdx = nextNonBlankIdx(blocks, i);
+      const nextBlock = nextIdx < blocks.length ? blocks[nextIdx]! : null;
+      if (nextBlock?.kind === 'completedFold') {
+        nextBlock.body = prependTasksToFoldBody(nextBlock.body, checked);
+        if (b.items.length === 0) {
+          blocks.splice(i, nextIdx - i);
+          i--;
+        }
+      } else {
+        const foldBlock: MdBlock = {
+          kind: 'completedFold',
+          header: `> [!fold|${COMPLETED_FOLD_META}]+ ${completedTitle}`,
+          body: renderTaskListBlock(checked, checked.map(() => [])),
+          start: 0,
+          end: 0,
+        };
+        if (b.items.length === 0) {
+          blocks.splice(i, 1, foldBlock);
+        } else {
+          blocks.splice(i + 1, 0, { kind: 'blank', lines: [''], start: 0, end: 0 }, foldBlock);
+          i += 2;
+        }
+      }
+      continue;
+    }
+    if (b.kind === 'completedFold') {
+      const inner = parseMdBlocks(b.body, 0);
+      const reopened: TaskNode[] = [];
+      for (let j = inner.length - 1; j >= 0; j--) {
+        const ib = inner[j]!;
+        if (ib.kind !== 'taskList') continue;
+        const kept: TaskNode[] = [];
+        const keptGaps: string[][] = [];
+        ib.items.forEach((it, k) => {
+          if (!it.checked) reopened.unshift(it);
+          else {
+            kept.push(it);
+            keptGaps.push(ib.gaps[k] ?? []);
+          }
+        });
+        ib.items = kept;
+        ib.gaps = keptGaps;
+        if (ib.items.length === 0) inner.splice(j, 1);
+      }
+      if (reopened.length === 0) continue;
+      const foldStillHasContent = inner.some((ib) => ib.kind !== 'blank');
+      b.body = foldStillHasContent ? renderMdBlocks(inner) : [];
+      const prevIdx = prevNonBlankIdx(blocks, i);
+      const prevBlock = prevIdx >= 0 ? blocks[prevIdx]! : null;
+      if (prevBlock?.kind === 'taskList') {
+        insertOpenTasksIntoList(prevBlock, reopened);
+        if (!foldStillHasContent) {
+          blocks.splice(prevIdx + 1, i - prevIdx);
+          i = prevIdx;
+        }
+      } else {
+        const freshList: MdBlock = {
+          kind: 'taskList',
+          items: reopened,
+          gaps: reopened.map(() => []),
+          start: 0,
+          end: 0,
+        };
+        if (!foldStillHasContent) {
+          blocks.splice(i, 1, freshList);
+        } else {
+          blocks.splice(i, 0, freshList, { kind: 'blank', lines: [''], start: 0, end: 0 });
+          i += 2;
+        }
+      }
+    }
+  }
+  return renderMdBlocks(blocks);
+}
+
+function sortGroupedCompletedFolds(body: string, completedTitle: string): string {
+  return sortGroupedCompletedFoldsInLines(body.split(/\r?\n/), completedTitle).join('\n');
 }
 
 /**
@@ -476,8 +1237,13 @@ async function rewriteTasksInNote(
 export const deleteCheckedTasksInNote = (noteId: string, body: string, isGated: (n: LocalNote) => boolean) =>
   rewriteTasksInNote(noteId, body, isGated, deleteCheckedTasksInBody);
 
-export const sortTasksByStatusInNote = (noteId: string, body: string, isGated: (n: LocalNote) => boolean) =>
-  rewriteTasksInNote(noteId, body, isGated, sortTasksByStatusInBody);
+export const sortTasksByStatusInNote = (
+  noteId: string,
+  body: string,
+  isGated: (n: LocalNote) => boolean,
+  groupChecked = false,
+  completedTitle = 'Completed',
+) => rewriteTasksInNote(noteId, body, isGated, (b) => sortTasksByStatusInBody(b, groupChecked, completedTitle));
 
 /**
  * Append a new unchecked task line to the end of a body. If the body
@@ -512,10 +1278,19 @@ const TRAILING_BLANKS = /(?:\n+&nbsp;)+\s*$/;
  * ">>" (Spec: docs/internal/specs/quick-add-prefix.md). Tested in
  * tests/switcherQuery.test.ts.
  */
-export function appendLinesToBody(body: string, lines: string[], asTasks: boolean): string {
+export function appendLinesToBody(
+  body: string,
+  lines: string[],
+  asTasks: boolean,
+  opts?: { rawMarkdown?: boolean },
+): string {
   // Typed text, so it shows as typed: "5*3*2" stays a sum, "[[x]]" text, as
-  // the editor escapes what is typed in it.
-  const clean = lines.map((l) => l.trim()).filter(Boolean).map((l) => guardMarkdownLineStart(escapeMarkdownText(l)));
+  // the editor escapes what is typed in it. Pre-formatted lines from
+  // `quickAddToCheckboxLine` already escaped their text and carry `:p` / `:remind`.
+  const clean = lines
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => (opts?.rawMarkdown ? l : guardMarkdownLineStart(escapeMarkdownText(l))));
   if (!clean.length) return body;
   const tail = body.match(TRAILING_BLANKS)?.[0] ?? '';
   let out = body.slice(0, body.length - tail.length).replace(/\s+$/, '');
@@ -546,10 +1321,11 @@ export async function appendToNote(
   lines: string[],
   asTasks: boolean,
   isGated: (n: LocalNote) => boolean,
+  opts?: { rawMarkdown?: boolean },
 ): Promise<string | null> {
   const note = await getNote(id);
   if (!note || !takesTaskEdit(note, isGated)) return null;
-  return writeFromBody(id, body, appendLinesToBody(body, lines, asTasks));
+  return writeFromBody(id, body, appendLinesToBody(body, lines, asTasks, opts));
 }
 
 /**
@@ -592,7 +1368,8 @@ export function setTaskReminderInBody(
 /**
  * Rewrite a repeating task when ticked off in a Markdown body:
  *   1. The ticked item becomes `[x]` with its `:remind[...]` stripped (so the
- *      completed history entry no longer rings or duplicates the series).
+ *      completed history entry no longer rings or duplicates the series) and
+ *      `done` stamped on it as `:done[...]`, so the copies read as a history.
  *   2. A fresh unchecked `[ ]` copy is created with its `:remind[...]` advanced
  *      to the next occurrence and any nested sub-checkboxes reset to `[ ]`.
  *   3. With `sinkChecked`, the completed copy sinks to the top of the done
@@ -605,6 +1382,9 @@ export function completeRepeatingTaskInBody(
   expectedText: string,
   todayIso: string,
   sinkChecked = false,
+  done: TaskDone = taskDoneNow(),
+  groupChecked = false,
+  completedTitle = 'Completed',
 ): string | null {
   const lines = body.split(/\r?\n/);
   const line = lines[lineIdx];
@@ -617,6 +1397,7 @@ export function completeRepeatingTaskInBody(
   if (!next) return null;
 
   let changed = false;
+  let spawnedDoneLine = -1;
   const out = mapTaskLists(body, (items) => {
     const self = items.findIndex((it) => it.line === lineIdx);
     if (self < 0) return items;
@@ -624,16 +1405,17 @@ export function completeRepeatingTaskInBody(
     const headMatch = matchTask(orig.head);
     if (!headMatch) return items;
     const [, indent, marker, , rest] = headMatch;
-    const doneHead = `${headMatch.quote}${indent}${marker} [x] ${replaceTaskReminderInText(rest ?? '', null)}`.replace(/\s+$/, '');
-    const nextHead = `${headMatch.quote}${indent}${marker} [ ] ${replaceTaskReminderInText(rest ?? '', next)}`.replace(/\s+$/, '');
+    const doneHead = `${headMatch.quote}${indent}${marker} [x] ${replaceTaskDoneInText(replaceTaskReminderInText(rest ?? '', null), done)}`.replace(/\s+$/, '');
+    const nextHead = `${headMatch.quote}${indent}${marker} [ ] ${replaceTaskDoneInText(replaceTaskReminderInText(rest ?? '', next), null)}`.replace(/\s+$/, '');
     const doneNode: TaskNode = { ...orig, head: doneHead, checked: true };
     const nextRest = orig.rest.length ? uncheckAllTasksInBody(orig.rest.join('\n')).split('\n') : [];
     const nextNode: TaskNode = { ...orig, head: nextHead, rest: nextRest, checked: false };
     changed = true;
 
     const others = items.slice();
-    if (!sinkChecked) {
+    if (!sinkChecked || groupChecked) {
       others.splice(self, 1, nextNode, doneNode);
+      spawnedDoneLine = orig.line + 1 + nextRest.length;
       return others;
     }
     // Keep the new open occurrence in place and sink the completed copy to the
@@ -644,17 +1426,22 @@ export function completeRepeatingTaskInBody(
     others.splice(lastOpen + 1, 0, doneNode);
     return others;
   });
-  return changed ? out : null;
+  if (!changed) return null;
+  if (sinkChecked && groupChecked && spawnedDoneLine >= 0) {
+    return groupTaskInBody(out, spawnedDoneLine, true, completedTitle);
+  }
+  return out;
 }
 
 /**
  * Tick or untick one task line inside the note that holds it, through the
  * normal note write. When ticking a repeating task, spawns the next unchecked
  * occurrence with the advanced reminder date. With `sinkChecked`, the ticked
- * task moves to the edge of its list's open group, as it does when ticked in
- * the editor. Returns the body written, or null when nothing was: the note is
- * gone, it takes no edits (see `takesTaskEdit`), or the line no longer holds
- * the task the list was drawn from because the note changed.
+ * task moves to the edge of its list's open group (or, when `groupChecked` is
+ * also on, into a collapsible Completed section below its list), as it does
+ * when ticked in the editor. Returns the body written, or null when nothing
+ * was: the note is gone, it takes no edits (see `takesTaskEdit`), or the line
+ * no longer holds the task the list was drawn from because the note changed.
  * Tested in tests/lockGateWrites.test.ts and tests/taskWriteRace.test.ts.
  */
 export async function toggleTaskInNote(
@@ -662,18 +1449,75 @@ export async function toggleTaskInNote(
   checked: boolean,
   isGated: (n: LocalNote) => boolean,
   sinkChecked = false,
+  groupChecked = false,
+  completedTitle = 'Completed',
 ): Promise<string | null> {
   const todayIso = toLocalIso(new Date());
   const written = await updateNoteFrom(task.noteId, (current) => {
     if (!takesTaskEdit(current, isGated)) return null;
     if (checked && task.reminder?.repeat) {
-      const advanced = completeRepeatingTaskInBody(current.body, task.lineIdx, task.text, todayIso, sinkChecked);
+      const advanced = completeRepeatingTaskInBody(
+        current.body,
+        task.lineIdx,
+        task.text,
+        todayIso,
+        sinkChecked,
+        taskDoneNow(),
+        groupChecked,
+        completedTitle,
+      );
       if (advanced != null) return { body: advanced };
     }
     const flipped = setTaskCheckedInBody(current.body, task.lineIdx, checked, task.text);
     if (flipped == null) return null;
+    const kanbanSynced = syncKanbanTaskInBody(flipped, task.lineIdx, checked);
+    if (kanbanSynced != null) return { body: kanbanSynced };
     // The same move a tick makes in the editor, when the setting asks for it.
-    return { body: sinkChecked ? moveTaskToGroupEdgeInBody(flipped, task.lineIdx) : flipped };
+    if (!sinkChecked) return { body: flipped };
+    return {
+      body: groupChecked
+        ? groupTaskInBody(flipped, task.lineIdx, checked, completedTitle)
+        : moveTaskToGroupEdgeInBody(flipped, task.lineIdx),
+    };
+  });
+  return written?.body ?? null;
+}
+
+/**
+ * Rewrite one task line's priority token in a Markdown body. Returns the new
+ * body, or null if `lineIdx` no longer holds the task `text`.
+ */
+export function setTaskPriorityInBody(
+  body: string,
+  lineIdx: number,
+  expectedText: string,
+  priority: TaskPriority | null,
+): string | null {
+  const lines = body.split(/\r?\n/);
+  const line = lines[lineIdx];
+  if (line == null || !outsideFences(lines)[lineIdx]) return null;
+  const m = matchTask(line);
+  if (!m || taskText(m[4]) !== expectedText) return null;
+  const [, indent, marker, box, rest] = m;
+  const nextRest = replaceTaskPriorityInText(rest ?? '', priority);
+  lines[lineIdx] = `${m.quote}${indent}${marker} [${box}] ${nextRest}`.replace(/\s+$/, '');
+  return lines.join('\n');
+}
+
+/**
+ * Set, update, or remove a priority on one task line inside its parent note.
+ * Refuses read-only and PIN-gated notes, and guards against concurrent edits.
+ */
+export async function setTaskPriorityInNote(
+  task: TaskItem,
+  priority: TaskPriority | null,
+  isGated: (n: LocalNote) => boolean,
+): Promise<string | null> {
+  const written = await updateNoteFrom(task.noteId, (current) => {
+    if (!takesTaskEdit(current, isGated)) return null;
+    const next = setTaskPriorityInBody(current.body, task.lineIdx, task.text, priority);
+    if (next == null) return null;
+    return { body: next };
   });
   return written?.body ?? null;
 }

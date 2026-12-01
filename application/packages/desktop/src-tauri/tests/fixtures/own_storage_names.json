@@ -1,0 +1,42 @@
+{
+  "account": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+  "objects": [
+    {
+      "object": { "kind": "note", "id": "3fa9c21e-7b4d-4c1a-9e2f-0123456789ab", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01" },
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/n/3f/3fa9c21e-7b4d-4c1a-9e2f-0123456789ab.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01"
+    },
+    {
+      "object": { "kind": "history", "id": "3fa9c21e-7b4d-4c1a-9e2f-0123456789ab", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01" },
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/h/3f/3fa9c21e-7b4d-4c1a-9e2f-0123456789ab.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01"
+    },
+    {
+      "object": { "kind": "settings", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01" },
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/s/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01"
+    },
+    {
+      "object": { "kind": "list", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01" },
+      "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/i/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01"
+    }
+  ],
+  "folders": [
+    { "folder": { "kind": "notes" }, "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/n/" },
+    { "folder": { "kind": "notes", "shard": "3f" }, "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/n/3f/" },
+    { "folder": { "kind": "history", "shard": "00" }, "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/h/00/" },
+    { "folder": { "kind": "settings" }, "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/s/" },
+    { "folder": { "kind": "lists" }, "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01/i/" }
+  ],
+  "refused": [
+    { "object": { "kind": "note", "id": "3FA9C21E-7B4D-4C1A-9E2F-0123456789AB", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01" } },
+    { "object": { "kind": "note", "id": "3fa9c21e-7b4d-4c1a-9e2f-0123456789ab", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" } },
+    { "object": { "kind": "note", "id": "3fa9c21e-7b4d-4c1a-9e2f-0123456789ab", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb010" } },
+    { "object": { "kind": "history", "id": "3fa9c21e-7b4d-4c1a-9e2f-0123456789ab", "nonce": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB01" } },
+    { "object": { "kind": "settings", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0g" } },
+    { "object": { "kind": "list", "nonce": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/1" } },
+    { "folder": { "kind": "settings", "shard": "3f" } },
+    { "folder": { "kind": "notes", "shard": "3F" } },
+    { "folder": { "kind": "notes", "shard": "g1" } },
+    { "folder": { "kind": "history", "shard": "3" } },
+    { "folder": { "kind": "history", "shard": "3fa" } },
+    { "folder": { "kind": "notes", "shard": "../" } }
+  ]
+}

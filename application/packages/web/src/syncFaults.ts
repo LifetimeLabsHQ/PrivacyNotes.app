@@ -16,6 +16,7 @@ import { isDemoMode } from './demo';
 type SyncFaultStep =
   | 'pull' | 'push' | 'settings'
   | 'file-up' | 'file-down' | 'file-delete'
+  | 'bucket' // a person's own storage (docs/contrib/own-storage.md, section 6): never its address
   | 'device'; // registration and heartbeat
 
 export type SyncFault = {
@@ -39,7 +40,7 @@ const CODE_MAX = 40;
 const REF_LEN = 8;
 
 const STEPS: ReadonlySet<string> = new Set<SyncFaultStep>([
-  'pull', 'push', 'settings', 'file-up', 'file-down', 'file-delete', 'device',
+  'pull', 'push', 'settings', 'file-up', 'file-down', 'file-delete', 'bucket', 'device',
 ]);
 
 /** A short code: letters, digits, `_` and `-`, at most 40. A server body can
@@ -133,7 +134,7 @@ export function recordSyncFault(f: Omit<SyncFault, 'at' | 'n'>): void {
 /** A storage client error as a fault: its HTTP status and the service's
  *  code, or the error's class name when no response came back. */
 export function recordStorageFault(
-  step: 'file-up' | 'file-down' | 'file-delete',
+  step: 'file-up' | 'file-down' | 'file-delete' | 'bucket',
   error: { name?: string; status?: unknown; code?: unknown },
   ref?: string,
 ): void {

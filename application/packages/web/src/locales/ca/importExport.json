@@ -23,8 +23,14 @@
     "guideAria": "Guia d'importació per a {{app}}",
     "guideLabel": "Guia",
     "searchPlaceholder": "Cerca la teva app",
+    "groupPlaces": "Llocs i rutes",
     "groupCalendar": "Calendari i contactes",
-    "noMatch": "Cap app no coincideix. La majoria d'apps de notes poden exportar fitxers Markdown, i els fitxers Markdown es poden importar aquí."
+    "noMatch": "Cap app no coincideix. La majoria d'apps de notes poden exportar fitxers Markdown, i els fitxers Markdown es poden importar aquí.",
+    "healthGroup": "Salut i activitat física",
+    "healthDetail": "Sincronització al dispositiu",
+    "healthDescIos": "Importa l'historial de passos, son, freqüència cardíaca en repòs, pressió arterial, pes, aigua, cafeïna i entrenaments des d'Apple Health directament en aquest telèfon.",
+    "healthDescAndroid": "Importa l'historial de passos, son, freqüència cardíaca en repòs, pressió arterial, pes, aigua, cafeïna i entrenaments des de Health Connect directament en aquest telèfon.",
+    "healthOpenAction": "Configura la importació de salut"
   },
   "folderImport": {
     "tagLabel": "Etiqueta també les notes per carpeta",
@@ -117,6 +123,7 @@
     "joplin": "El fitxer .jex de File > Export all > \"JEX - Joplin Export File\". Les llibretes es converteixen en carpetes, i les etiquetes, les tasques pendents, els enllaços entre notes i els adjunts també hi vénen.",
     "anytype": "El .zip JSON d'Any-Block v1 de la configuració de l'espai > Export, amb els fitxers i els objectes arxivats inclosos. Les col·leccions es converteixen en carpetes, i les etiquetes, les tasques, els requadres destacats, les seccions plegables, les taules, els enllaços entre notes i els fitxers també hi vénen.",
     "capacities": "El .zip de Capacities: Settings > Full Export > Manual Full Export, amb els mitjans inclosos. Els tipus d'objecte es converteixen en carpetes, i les etiquetes, les propietats, les dates, els enllaços entre objectes, les taules, les imatges i els fitxers també hi vénen.",
+    "craft": "A Craft, obre All Docs, fes clic al menú ... i tria Export as Markdown (gratuït en tots els plans) o Export as TextBundle (Plus), i després deixa anar aquí el .zip. Reconstrueix les carpetes, converteix els ressaltats, les seccions plegables, els requadres destacats i les matemàtiques, transforma els enllaços interns en enllaços entre notes, i també hi vénen les imatges, els fitxers, les notes diàries i les llistes de tasques.",
     "siyuan": "El Data.zip del menú de SiYuan > Data migration > Data.zip > Export, o una llibreta exportada com a SiYuan .sy.zip. Les llibretes i els documents niats es converteixen en carpetes, i les etiquetes, les referències de bloc, els requadres destacats, les matemàtiques, les taules i els recursos també hi vénen.",
     "onenote": "El .onepkg de OneNote per a Windows: File > Export > Notebook > OneNote Package. També funciona un fitxer de secció (.one) o una carpeta de llibreta comprimida. Les seccions i els grups de seccions es converteixen en carpetes, i les subpàgines, les tasques pendents, les etiquetes de nota, les taules, els enllaços entre pàgines, les imatges i els fitxers adjunts també hi vénen.",
     "upnote": "A UpNote: Settings > Backup > Backup now, i després comprimeix tot el que hi ha a la carpeta de còpia de seguretat. Conserva les llibretes, les etiquetes, les notes fixades, els enllaços entre notes, el format i els adjunts. Les exportacions per nota des de les apps de mòbil també funcionen - tria «Export to HTML».",
@@ -125,21 +132,60 @@
     "browserBookmarks": "El fitxer d’adreces d’interès (.html) que surt de \"Export bookmarks\" al teu navegador, o el .zip que escriu Safari. Chrome, Firefox, Safari, Edge, Opera, Brave i Vivaldi contenen tots el mateix fitxer. Les carpetes i les dates hi vénen.",
     "vcard": "El fitxer .vcf que exporta la teva agenda: iPhone i Mac mitjançant iCloud o Contactes, Android, Contactes de Google. Cada targeta s'importa, fotos incloses, i importar el mateix fitxer dues vegades omet les persones que ja tens.",
     "bitwarden": "Exportació sense xifrar de la caixa forta de Bitwarden (Tools > Export vault > .json, o .zip (with attachments)). Inicis de sessió, targetes, claus SSH, notes segures, codis TOTP, claus d'accés i adjunts venen tots.",
-    "browserPasswords": "El fitxer de contrasenyes (.csv) de Chrome, Edge, Brave, Opera, Vivaldi, Firefox o Safari, o el .zip que escriu Safari. Cada fila es converteix en un inici de sessió. Esborra el fitxer quan acabis - conté les teves contrasenyes en text pla."
+    "browserPasswords": "El fitxer de contrasenyes (.csv) de Chrome, Edge, Brave, Opera, Vivaldi, Firefox o Safari, o el .zip que escriu Safari. Cada fila es converteix en un inici de sessió. Esborra el fitxer quan acabis - conté les teves contrasenyes en text pla.",
+    "gpx": "Importa fitxers d'excursions, curses, sortides en bici o punts de pas (.gpx, o diversos en un .zip) de Garmin, Komoot, AllTrails, OsmAnd o apps d'Apple Watch. Cada ruta es converteix en una nota amb un mapa interactiu del recorregut, distància, desnivell i data.",
+    "strava": "A Strava, demana el teu arxiu a Settings > My Account > Download or Delete Your Account i deixa anar el .zip aquí, o deixa anar una sola activitat .gpx. Conserva títols, dates, etiquetes d'esport, descripcions i rutes GPX.",
+    "googleMaps": "Importa Saved Places de Google Takeout (Saved Places.json, Saved/*.csv o el .zip de Takeout) o un .kml/.kmz de Google My Maps. Cada llista desada es converteix en una carpeta de notes amb ubicació al mapa de Llocs.",
+    "organicMaps": "Exporta una llista de marcadors o una ruta des d'Organic Maps com a .kmz, .kml o .gpx i deixa-la anar aquí. Conserva les carpetes de llistes, les notes amb ubicació i les rutes al mapa de Llocs.",
+    "kmlGeoJson": "Importa fitxers de mapa universals (.kml, .kmz, .geojson o .zip) de Google Earth, uMap, QGIS o planificadors de viatges. Porta tant els punts marcats com les línies de ruta a les notes i al mapa de Llocs.",
+    "spreadsheets": "Importa fitxers .xlsx, .ods, .csv o .tsv (o un .zip amb diversos) d'Excel, Google Sheets, LibreOffice, OpenOffice o Apple Numbers. Cada full es converteix en una nota amb una taula, mantenint vives les fórmules compatibles i conservant els resultats desats per a la resta.",
+    "documents": "Importa fitxers .docx o .odt (o un .zip amb diversos, inclòs Google Drive Takeout) de Word, Google Docs, LibreOffice, OpenOffice o Apple Pages. Conserva encapçalaments, format, llistes, enllaços, taules i imatges."
   },
   "sourceLabel": {
     "privacynotes": "Còpia de seguretat completa de PrivacyNotes",
     "browserBookmarks": "Marcadors del navegador",
     "browserPasswords": "Contrasenyes del navegador",
     "vcard": "Contactes (vCard)",
-    "markdownFolder": "Fitxers Markdown"
+    "markdownFolder": "Fitxers Markdown",
+    "gpx": "Rutes GPX",
+    "kmlGeoJson": "KML i GeoJSON",
+    "spreadsheets": "Fulls de càlcul",
+    "documents": "Fitxers de document"
   },
   "restorePick": {
     "intro": "Restaura una còpia de seguretat de PrivacyNotes que hagis exportat abans.",
     "fullBackupTitle": "Còpia de seguretat completa (.zip)",
     "fullBackupDesc": "Restaura notes, diaris, elements de la caixa forta, tasques, imatges, àudio i fitxers. Una nota que ja tens es conserva, o s'actualitza si la còpia de seguretat en conté una versió més recent.",
     "encryptedBackupTitle": "Còpia de seguretat xifrada (.pnbackup, .pnbackupz)",
-    "encryptedBackupDesc": "Restaura una còpia de seguretat xifrada amb la clau de la teva frase. Un .pnbackupz ho retorna tot, fitxers inclosos; un .pnbackup només conté text i metadades. Les còpies de seguretat d'un altre dispositiu o compte et demanaran la frase de recuperació d'aquella còpia."
+    "encryptedBackupDesc": "Restaura una còpia de seguretat xifrada amb la clau de la teva frase. Un .pnbackupz ho retorna tot, fitxers inclosos; un .pnbackup només conté text i metadades. Les còpies de seguretat d'un altre dispositiu o compte et demanaran la frase de recuperació d'aquella còpia.",
+    "settingsBackupTitle": "Només la configuració (.json)",
+    "settingsBackupDesc": "Restaura una còpia desada de la configuració. Substitueix l'aparença, l'editor, la disposició, la barra lateral, la barra de format, la disposició de l'Inici i els temes personalitzats actuals sense tocar les notes, les carpetes ni els bloquejos."
+  },
+  "settingsBackup": {
+    "label": "Còpia de seguretat de la configuració",
+    "previewTitle": "Revisa-ho abans de restaurar",
+    "exportedAt": "Desada {{when}}",
+    "includes": "Configuració inclosa",
+    "overwriteWarning": "En restaurar, se substitueix la configuració de personalització actual d'aquest dispositiu i les preferències del compte se sincronitzen amb els teus altres dispositius. Les teves notes, carpetes, el PIN, el bloqueig de l'app i els enllaços de calendari privats no canvien.",
+    "restoreButton": "Restaura la configuració",
+    "restoring": "S'està restaurant la configuració…",
+    "restoredToast": "S'ha restaurat la configuració.",
+    "exportedToast": "S'ha desat la còpia de seguretat de la configuració.",
+    "invalidJson": "Aquest fitxer no és un JSON vàlid. Tria una còpia de seguretat de la configuració exportada des de PrivacyNotes.",
+    "wrongFormat": "Aquest fitxer no és una còpia de seguretat de la configuració de PrivacyNotes. Fes servir Còpia de seguretat completa o Còpia de seguretat xifrada per restaurar notes.",
+    "newerVersion": "Aquesta còpia de seguretat de la configuració es va desar amb una versió més nova de PrivacyNotes. Actualitza l'app i torna-ho a provar.",
+    "emptyFile": "Aquesta còpia de seguretat de la configuració no conté cap configuració per restaurar.",
+    "tooLarge": "Aquest fitxer és massa gran per ser una còpia de seguretat de la configuració.",
+    "groups": {
+      "design": "Aparença, temes i icones",
+      "editor": "Preferències de l'editor i d'escriptura",
+      "layout": "Disposició, barra lateral i llistes",
+      "toolbar": "Barra de format",
+      "home": "Disposició de l'Inici",
+      "dates": "Preferències de data, hora i calendari",
+      "trackers": "Preferències de seguiments i del registre diari",
+      "language": "Idioma i dreceres"
+    }
   },
   "restoreForeign": {
     "title": "Desbloqueja amb una altra frase de recuperació",
@@ -238,6 +284,9 @@
     "intro": "Les teves dades són teves. Exporta-les quan vulguis, gratis.",
     "manualIntro": "Una còpia de tot, feta ara. Guarda-la en un lloc segur.",
     "fullBackupHeading": "Còpia de seguretat completa",
+    "settingsOnlyHeading": "Només la configuració",
+    "settingsBackupTitle": "Còpia de seguretat de la configuració (.json)",
+    "settingsBackupDesc": "La teva aparença, editor, disposició, barra lateral, barra de format, disposició de l'Inici i temes personalitzats, sense notes, fitxers, PIN ni enllaços de calendari privats. JSON pla, portable entre dispositius.",
     "portableHeading": "Exportació portable",
     "vaultOnlyHeading": "Només la caixa forta",
     "zipBackupTitle": "Tot, sense xifrar (.zip)",
@@ -254,6 +303,8 @@
     "textBackupDesc": "Tot el contingut de text i les metadades en JSON pla. Sense imatges ni fitxers. Desa-la en un lloc de confiança: no està xifrada.",
     "vaultExportTitle": "Exportació de la caixa forta (.json)",
     "vaultExportDesc": "Inicis de sessió, targetes i claus SSH en format compatible amb Bitwarden. La majoria de gestors de contrasenyes el poden importar. En text clar: tracta-la amb cura.",
+    "placesExportTitle": "Llocs i rutes (.geojson)",
+    "placesExportDesc": "Totes les notes amb ubicació i rutes GPS en format GeoJSON estàndard, a punt per a QGIS, uMap o qualsevol visor de mapes. Els elements protegits amb PIN i la paperera no s'hi inclouen.",
     "bookmarksOnlyHeading": "Només marcadors",
     "bookmarksExportTitle": "Fitxer de marcadors (.html)",
     "bookmarksExportDesc": "El fitxer de marcadors estàndard que llegeix qualsevol navegador. Importa'l al Chrome, Firefox, Safari o Edge amb les carpetes intactes.",

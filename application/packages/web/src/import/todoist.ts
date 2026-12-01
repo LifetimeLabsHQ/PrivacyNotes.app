@@ -10,6 +10,7 @@ import { zipEntryText } from './zipEntry';
 import { openZip } from './zipOpen';
 import { isTime } from '../schedule';
 import { isValidIsoDay, taskReminderMarkdown } from '../taskReminderSyntax';
+import { taskPriorityMarkdown } from '../taskPrioritySyntax';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:todoist.${key}`, options);
 
@@ -67,7 +68,7 @@ function extractLabels(content: string): string[] {
 
 function formatPriority(raw: string): string {
   const n = Number.parseInt(raw.trim(), 10);
-  if (n === 1 || n === 2 || n === 3) return `[P${n}]`;
+  if (n === 1 || n === 2 || n === 3) return taskPriorityMarkdown(n);
   return '';
 }
 
@@ -234,16 +235,23 @@ async function parseProjectCsv(src: CsvSource, fallbackIso: string): Promise<Pro
       const rawRemOffset = cell(row, 'reminder_offset').trim();
       const parsedRem = !isHeaderTask ? parseTodoistReminderDate(rawRemDate) : null;
       let reminderToken = '';
+      let dueAsToken = false;
       if (parsedRem) {
         reminderToken = taskReminderMarkdown(parsedRem);
         remindersImported++;
-      } else if (rawRemType || rawRemDate || rawRemOffset) {
-        remindersSkipped++;
+      } else {
+        if (rawRemType || rawRemDate || rawRemOffset) {
+          remindersSkipped++;
+        }
+        if (!isHeaderTask && isValidIsoDay(due)) {
+          reminderToken = taskReminderMarkdown({ day: due });
+          dueAsToken = true;
+        }
       }
 
       const meta: string[] = [];
       if (priority) meta.push(priority);
-      if (due) meta.push(`(${msg('dueValue', { value: due })})`);
+      if (due && !dueAsToken) meta.push(`(${msg('dueValue', { value: due })})`);
       if (duration) meta.push(`(${duration})`);
       if (deadline) meta.push(`(${msg('deadlineValue', { value: deadline })})`);
       if (reminderToken) meta.push(reminderToken);

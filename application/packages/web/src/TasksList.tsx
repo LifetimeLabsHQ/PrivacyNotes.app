@@ -1,4 +1,5 @@
-import { EmptyState, SETTINGS_EYEBROW, TaskCheckbox } from './ui';
+import { Badge, EmptyState, KindChips, SETTINGS_EYEBROW, TaskCheckbox, type KindChip } from './ui';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { itemGridClass, useContextTarget, useItemList } from './itemList';
@@ -6,9 +7,23 @@ import type { LocalNote } from './db';
 import { setPillarPrefs, type ListPrefs, type ListPrefsStore } from './listPrefs';
 import type { UserSettings } from './userSettings';
 import { selectTaskNotes, type TaskItem } from './tasks';
+import { noteLinkDisplayText } from './noteLinks';
+import { ItemCounts } from './listItem';
 import type { TaskReminder } from './taskReminderSyntax';
-import { formatTaskReminderLabel, formatTaskRepeatLabel, isTaskReminderOverdue } from './taskReminderText';
+import {
+  formatTaskAlertLabel,
+  formatTaskDateRangeLabel,
+  formatTaskReminderLabel,
+  formatTaskRepeatLabel,
+  isTaskReminderOverdue,
+  taskDoneDayLabel,
+  taskDoneFullLabel,
+} from './taskReminderText';
+import { taskPriorityLabel, taskPriorityToneClass, type TaskPriority } from './taskPrioritySyntax';
+import type { QuickTaskPreview } from './quickTaskLine';
+import { quotePart } from './switcherQuery';
 const TaskReminderPopover = lazy(() => import('./TaskReminderPopover'));
+const TaskPriorityPopover = lazy(() => import('./TaskPriorityPopover'));
 import { itemDragSelection } from './NoteRow';
 import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
 import { compareNotes, stripToPlainText, type DayIndex } from './notesViewUtils';
@@ -18,22 +33,23 @@ import { SelectionToolbar } from './SelectionToolbar';
 import { suppressShiftTextSelection } from './useMultiSelect';
 import { ListSearchInput } from './ListSearchInput';
 import { JournalCalendarCard, useJournalCalendarShown, type CalendarCardExtras } from './JournalCalendar';
+import { TodayRow, useTodayOpen } from './TodayRow';
 import type { Space } from './spaces';
 import { toLocalIso } from './intlFormat';
 import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips } from './ListFilterChips';
 import { ListPrefsPopover } from './ListPrefsPopover';
-import { BellSimple, CheckSquare, CheckFat, NotePencil, Eye, EyeSlash, Plus, PushPin, FunnelSimple, Repeat as RepeatGlyph, PILLAR_GLYPHS, NEW_GLYPHS } from './icons';
+import { BellSimple, CalendarBlank, CalendarDot, CalendarDots, CheckCircle, CheckSquare, CheckFat, Flag, NotePencil, Eye, EyeSlash, Plus, PushPin, FunnelSimple, Repeat as RepeatGlyph, PILLAR_GLYPHS, NEW_GLYPHS } from './icons';
 import { NewDropdown } from './NewButton';
 import { keyText } from './shortcutMatch';
 import type { View } from './views';
 import { ListNav } from './notesView/ListNav';
 import { ImportPromptEntry, importPromptFor, type ImportOffer } from './ImportPrompt';
-import { textMatcher } from './textMatch';
+import { queryMatchesFields } from './textMatch';
 import { isImeComposing } from './imeComposing';
-import { Switch } from './Switch';
-import { useListGroups } from './ListGroupHeader';
+import { useListGroups, useToday } from './ListGroupHeader';
 import { groupOptionsForView } from './listGroups';
 import { PullToSyncBar, usePullToSync } from './pullToSync';
+import { useDeferredTaskToggle } from './useDeferredTaskToggle';
 
 export interface TasksListProps {
   /** The view and space this list draws, so a return lands where it was;
@@ -75,12 +91,14 @@ export interface TasksListProps {
   isNoteLocked: (n: LocalNote) => boolean;
   onSetShowDoneTasks: (updater: boolean | ((v: boolean) => boolean)) => void;
   onSetTaskDraft: (v: string) => void;
-  onToggleTask: (task: TaskItem, checked: boolean) => void;
+  onToggleTask: (task: TaskItem, checked: boolean) => void | Promise<void>;
   onSetTaskReminder?: (task: TaskItem, reminder: TaskReminder | null) => void;
+  onSetTaskPriority?: (task: TaskItem, priority: TaskPriority | null) => void;
   alertsUnlocked?: boolean;
   showPro?: boolean;
   onUpgradeAlerts?: () => void;
   onOpenTaskSource: (task: TaskItem) => void;
+  onOpenNoteLink?: (target: string, sourceNoteId?: string) => void;
   onAddQuickTask: (text: string) => void;
   onNew: () => void;
   /** A new task that starts as a Kanban board. */
@@ -144,10 +162,12 @@ export default function TasksList({
   onSetTaskDraft,
   onToggleTask,
   onSetTaskReminder,
+  onSetTaskPriority,
   alertsUnlocked = true,
   showPro = false,
   onUpgradeAlerts,
   onOpenTaskSource,
+  onOpenNoteLink,
   onAddQuickTask,
   onNew,
   onNewKanban,
@@ -177,16 +197,62 @@ export default function TasksList({
   selectionMore,
   calendar,
 }: TasksListProps) {
+  // Parent notes by id. The aggregate groups tasks by note, so it orders
+  // and badges each group through the note it came from - same pinned
+  // -first, then sort-pref rule every other notes surface uses.
+  const notesById = useMemo(() => {
+    const m = new Map<string, LocalNote>();
+    for (const n of activeNotes) m.set(n.id, n);
+    return m;
+  }, [activeNotes]);
+
+  const isTaskReadOnly = useCallback(
+    (task: TaskItem) => notesById.get(task.noteId)?.locked === 1,
+    [notesById],
+  );
+  const {
+    isPendingChecked,
+    handleToggle: handleDeferredToggle,
+    flushPending,
+  } = useDeferredTaskToggle(allTasks, onToggleTask, isTaskReadOnly);
+
   const [reminderPicker, setReminderPicker] = useState<{ task: TaskItem } | null>(null);
   const reminderAnchorRef = useRef<HTMLElement | null>(null);
   const openTaskReminder = useCallback((task: TaskItem, anchor: HTMLElement) => {
+    flushPending(task.noteId);
     reminderAnchorRef.current = anchor;
     setReminderPicker({ task });
-  }, []);
-  const taskActions = useRef<TaskActions>({ onToggleTask, onOpenTaskSource, onOpenReminder: openTaskReminder });
+  }, [flushPending]);
+  const [priorityPicker, setPriorityPicker] = useState<{ task: TaskItem } | null>(null);
+  const priorityAnchorRef = useRef<HTMLElement | null>(null);
+  const openTaskPriority = useCallback((task: TaskItem, anchor: HTMLElement) => {
+    flushPending(task.noteId);
+    priorityAnchorRef.current = anchor;
+    setPriorityPicker({ task });
+  }, [flushPending]);
+  const handleOpenTaskSource = useCallback((task: TaskItem) => {
+    flushPending(task.noteId);
+    onOpenTaskSource(task);
+  }, [flushPending, onOpenTaskSource]);
+  const [priorityFilter, setPriorityFilter] = useState<'all' | '1' | '2' | '3'>('all');
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'upcoming'>('all');
+  const todayIso = useToday();
+  const taskActions = useRef<TaskActions>({
+    onToggleTask: handleDeferredToggle,
+    onOpenTaskSource: handleOpenTaskSource,
+    onOpenNoteLink,
+    onOpenReminder: openTaskReminder,
+    onOpenPriority: openTaskPriority,
+  });
   useLayoutEffect(() => {
-    taskActions.current = { onToggleTask, onOpenTaskSource, onOpenReminder: openTaskReminder };
-  }, [onToggleTask, onOpenTaskSource, openTaskReminder]);
+    taskActions.current = {
+      onToggleTask: handleDeferredToggle,
+      onOpenTaskSource: handleOpenTaskSource,
+      onOpenNoteLink,
+      onOpenReminder: openTaskReminder,
+      onOpenPriority: openTaskPriority,
+    };
+  }, [handleDeferredToggle, handleOpenTaskSource, onOpenNoteLink, openTaskReminder, openTaskPriority]);
   const { t: tr } = useTranslation('shell');
   const { t } = useTranslation('notes');
   const [showListPrefs, setShowListPrefs] = useState(false);
@@ -209,15 +275,108 @@ export default function TasksList({
       weekNumbers={calendar.weekNumbers}
     />
   ) : null;
+  // The week calendar waits behind the Today row, as in All and Notes, and
+  // opens with theirs. Spec: docs/internal/design/ui-patterns.md section 216
+  const todayOpen = useTodayOpen();
+  const todayRow = (
+    <TodayRow
+      cards={{ checkIn: false, medication: false, calendar: true, notes: [], isGated: isNoteLocked, medications: [] }}
+      open={todayOpen}
+      grid={viewMode === 'grid'}
+    />
+  );
 
-  // Parent notes by id. The aggregate groups tasks by note, so it orders
-  // and badges each group through the note it came from - same pinned
-  // -first, then sort-pref rule every other notes surface uses.
-  const notesById = useMemo(() => {
-    const m = new Map<string, LocalNote>();
-    for (const n of activeNotes) m.set(n.id, n);
-    return m;
-  }, [activeNotes]);
+  const visibleTasks = useMemo(
+    () => allTasks.filter((t) => {
+      const n = notesById.get(t.noteId);
+      if (n === undefined || isNoteLocked(n)) return false;
+      if (!listPrefs.showNoteTasks && n.type !== 'task') return false;
+      return showDoneTasks || !t.checked;
+    }),
+    [allTasks, notesById, isNoteLocked, listPrefs.showNoteTasks, showDoneTasks],
+  );
+
+  const filterCounts = useMemo(() => {
+    let today = 0;
+    let upcoming = 0;
+    let p1 = 0;
+    let p2 = 0;
+    let p3 = 0;
+    for (const t of visibleTasks) {
+      if (t.reminder) {
+        const activeFrom = t.reminder.start && t.reminder.start < t.reminder.day ? t.reminder.start : t.reminder.day;
+        if (activeFrom <= todayIso) today++;
+        else upcoming++;
+      }
+      if (t.priority === 1) p1++;
+      else if (t.priority === 2) p2++;
+      else if (t.priority === 3) p3++;
+    }
+    return { today, upcoming, p1, p2, p3 };
+  }, [visibleTasks, todayIso]);
+
+  const hasAnyPriority = filterCounts.p1 > 0 || filterCounts.p2 > 0 || filterCounts.p3 > 0;
+  const activePriorityFilter = hasAnyPriority ? priorityFilter : 'all';
+
+  const hasAnyDate = filterCounts.today > 0 || filterCounts.upcoming > 0;
+  const activeDateFilter = hasAnyDate ? dateFilter : 'all';
+
+  const dateKindChips = useMemo((): KindChip<'all' | 'today' | 'upcoming'>[] => [
+    { key: 'all', label: tr('filesList.filterAll'), Icon: null },
+    { key: 'today', label: tr('backfillPopover.today'), Icon: CalendarDot, count: filterCounts.today },
+    { key: 'upcoming', label: tr('taskReminder.filterUpcoming'), Icon: CalendarDots, count: filterCounts.upcoming },
+  ], [filterCounts.today, filterCounts.upcoming, tr]);
+
+  const priorityKindChips = useMemo((): KindChip<'all' | '1' | '2' | '3'>[] => [
+    { key: 'all', label: tr('filesList.filterAll'), Icon: null },
+    { key: '1', label: tr('taskPriority.level.1'), Icon: Flag, iconClass: 'text-danger', count: filterCounts.p1 },
+    { key: '2', label: tr('taskPriority.level.2'), Icon: Flag, iconClass: 'text-warning', count: filterCounts.p2 },
+    { key: '3', label: tr('taskPriority.level.3'), Icon: Flag, iconClass: 'text-accent', count: filterCounts.p3 },
+  ], [filterCounts.p1, filterCounts.p2, filterCounts.p3, tr]);
+
+  // Live preview of priority / reminder tokens typed in the quick-add task box.
+  // Loaded lazily on first keystroke so `quickAdd.ts` stays off the boot path.
+  const [quickTaskMod, setQuickTaskMod] = useState<typeof import('./quickTaskLine') | null>(null);
+  useEffect(() => {
+    if (!taskDraft.trim() || quickTaskMod) return;
+    let alive = true;
+    void import('./quickTaskLine').then((m) => { if (alive) setQuickTaskMod(m); });
+    return () => { alive = false; };
+  }, [taskDraft, quickTaskMod]);
+  const quickTaskPreview: QuickTaskPreview | null = useMemo(
+    () => (quickTaskMod && taskDraft.trim() ? quickTaskMod.previewQuickTaskInput(taskDraft, alertsUnlocked) : null),
+    [quickTaskMod, taskDraft, alertsUnlocked],
+  );
+
+  const matchesDateFilter = useCallback(
+    (t: TaskItem, df: 'all' | 'today' | 'upcoming') => {
+      if (df === 'all') return true;
+      if (!t.reminder) return false;
+      const activeFrom = t.reminder.start && t.reminder.start < t.reminder.day ? t.reminder.start : t.reminder.day;
+      return df === 'today' ? activeFrom <= todayIso : activeFrom > todayIso;
+    },
+    [todayIso],
+  );
+  const matchesPriorityFilter = (t: TaskItem, pf: 'all' | '1' | '2' | '3') =>
+    pf === 'all' || String(t.priority ?? '') === pf;
+
+  // Smart switch: allow combining Date + Priority when tasks match both, and
+  // auto-reset the other filter to All when a click would produce zero matches.
+  const handleDateFilterChange = useCallback((next: 'all' | 'today' | 'upcoming') => {
+    setDateFilter(next);
+    if (next !== 'all' && activePriorityFilter !== 'all') {
+      const hasMatch = visibleTasks.some((t) => matchesDateFilter(t, next) && matchesPriorityFilter(t, activePriorityFilter));
+      if (!hasMatch) setPriorityFilter('all');
+    }
+  }, [activePriorityFilter, visibleTasks, matchesDateFilter]);
+
+  const handlePriorityFilterChange = useCallback((next: 'all' | '1' | '2' | '3') => {
+    setPriorityFilter(next);
+    if (next !== 'all' && activeDateFilter !== 'all') {
+      const hasMatch = visibleTasks.some((t) => matchesDateFilter(t, activeDateFilter) && matchesPriorityFilter(t, next));
+      if (!hasMatch) setDateFilter('all');
+    }
+  }, [activeDateFilter, visibleTasks, matchesDateFilter]);
 
   // Group tasks by parent note for the Tasks view. The task lines of a note
   // the PIN guards right now are its content, so they stay out of the list
@@ -225,22 +384,17 @@ export default function TasksList({
   // opens the gate.
   const taskGroups = useMemo(() => {
     const q = search.trim();
-    const match = q ? textMatcher(q) : null;
+    const match = q ? queryMatchesFields(q) : null;
     const groups = new Map<
       string,
       { noteId: string; noteTitle: string; editedAt: string; tasks: TaskItem[] }
     >();
-    const openTasks = allTasks.filter((t) => {
-      const n = notesById.get(t.noteId);
-      if (n === undefined || isNoteLocked(n)) return false;
-      return listPrefs.showNoteTasks || n.type === 'task';
-    });
-    const doneFiltered = showDoneTasks
-      ? openTasks
-      : openTasks.filter((t) => !t.checked);
+    const dateFiltered = visibleTasks.filter(
+      (t) => matchesPriorityFilter(t, activePriorityFilter) && matchesDateFilter(t, activeDateFilter),
+    );
     const searchFiltered = match
-      ? doneFiltered.filter((t) => match(t.text) || match(t.noteTitle))
-      : doneFiltered;
+      ? dateFiltered.filter((t) => match([t.text, t.noteTitle]))
+      : dateFiltered;
     for (const t of searchFiltered) {
       const g = groups.get(t.noteId);
       if (g) {
@@ -261,7 +415,7 @@ export default function TasksList({
       if (na && nb) return compareNotes(na, nb, listPrefs);
       return a.editedAt < b.editedAt ? 1 : -1;
     });
-  }, [allTasks, showDoneTasks, search, notesById, listPrefs, isNoteLocked]);
+  }, [visibleTasks, activePriorityFilter, activeDateFilter, matchesDateFilter, search, notesById, listPrefs]);
 
   // Notes that belong in the Tasks pillar. Shared with NotesView, which
   // needs the identical list for multi-select - see selectTaskNotes.
@@ -399,10 +553,11 @@ export default function TasksList({
   // with thousands of checklist lines no longer builds all of them on open.
   // The scroll position across a hide and show of the pane (#186) rides
   // along; a new search or filter starts at the top.
-  const noteItemCount = grouping.entries ? grouping.entries.length : taskContainingNotes.length;
+  const showNoteBand = activeDateFilter === 'all';
+  const noteItemCount = showNoteBand ? (grouping.entries ? grouping.entries.length : taskContainingNotes.length) : 0;
   const taskLineCount = viewMode === 'grid' ? 0 : taskGroups.reduce((sum, g) => sum + g.tasks.length, 0);
   const revealTotal = noteItemCount + taskLineCount;
-  const list = useItemList([search, activeFolderName, activeTag, viewMode], revealTotal, place);
+  const list = useItemList([search, activeFolderName, activeTag, viewMode, activeDateFilter], revealTotal, place);
   const pull = usePullToSync(list.ref, true);
   const reveal = list.reveal;
   const revealedAll = reveal.visible >= revealTotal;
@@ -441,7 +596,7 @@ export default function TasksList({
           <HoverLabel label={tr('tasksList.openNote', { title: g.noteTitle })} position="above">
           <button
             onClick={() =>
-              void onOpenTaskSource({
+              void handleOpenTaskSource({
                 noteId: g.noteId,
                 noteTitle: g.noteTitle,
                 lineIdx: g.tasks[0]?.lineIdx ?? 0,
@@ -464,14 +619,20 @@ export default function TasksList({
           </button>
           </HoverLabel>
           <ul className="pb-2">
-            {g.tasks.slice(0, shown).map((t) => (
-              <TaskLine
-                key={`${t.noteId}:${t.lineIdx}`}
-                task={t}
-                editable={!!onSetTaskReminder && notesById.get(t.noteId)?.locked !== 1}
-                actions={taskActions}
-              />
-            ))}
+            {g.tasks.slice(0, shown).map((t) => {
+              const readOnly = notesById.get(t.noteId)?.locked === 1;
+              return (
+                <TaskLine
+                  key={`${t.noteId}:${t.lineIdx}`}
+                  task={t}
+                  pendingChecked={isPendingChecked(t)}
+                  readOnly={readOnly}
+                  editable={!!onSetTaskReminder && !readOnly}
+                  priorityEditable={!!onSetTaskPriority && !readOnly}
+                  actions={taskActions}
+                />
+              );
+            })}
           </ul>
         </div>
         );
@@ -491,11 +652,15 @@ export default function TasksList({
         <EmptyState compact>
           {search.trim()
             ? tr('notes:empty.noMatches')
-            : !listPrefs.showNoteTasks
-              ? tr('tasksList.noTaskListsYet')
-              : showDoneTasks
-                ? tr('tasksList.noTasksYet')
-                : tr('tasksList.noOpenTasks')}
+            : activeDateFilter === 'today'
+              ? tr('taskReminder.noTasksToday')
+              : activeDateFilter === 'upcoming'
+                ? tr('taskReminder.noTasksUpcoming')
+                : !listPrefs.showNoteTasks
+                  ? tr('tasksList.noTaskListsYet')
+                  : showDoneTasks
+                    ? tr('tasksList.noTasksYet')
+                    : tr('tasksList.noOpenTasks')}
         </EmptyState>
       ))}
       {ownGroups.map((g) => {
@@ -532,7 +697,7 @@ export default function TasksList({
           moreItems={selectionMore}
         />
       ) : (
-      <div className="shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
+      <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
         <ListNav
           hiddenViews={hiddenViews}
           view="tasks"
@@ -614,17 +779,6 @@ export default function TasksList({
         )}
       </div>
 
-      {/* Tasks-from-notes toggle - the Bookmarks pillar's inline row */}
-      <div className="shrink-0 px-4 py-2 border-b border-divider">
-        <Switch
-          label={tr('listPrefs.showNoteTasks')}
-          checked={listPrefs.showNoteTasks}
-          onChange={(on) => onListPrefsChange(setPillarPrefs(listPrefsStore, 'tasks', { ...listPrefs, showNoteTasks: on }))}
-          className="gap-2 select-none"
-          labelClassName="text-small text-pn-muted"
-        />
-      </div>
-
       {/* Row 4 -- Quick-add */}
       <div className="shrink-0 p-3 border-b border-divider">
         <div className="flex items-center gap-2 rounded-md bg-surface-2 border border-divider px-3 py-2 focus-within:border-accent">
@@ -647,7 +801,75 @@ export default function TasksList({
             className="flex-1 min-w-0 bg-transparent text-row focus:outline-none placeholder:text-pn-muted"
           />
         </div>
+        {quickTaskPreview && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-meta">
+            {quickTaskPreview.priority && (
+              <span className={`pn-task-priority-chip !cursor-default ${taskPriorityToneClass(quickTaskPreview.priority)}`}>
+                <Flag weight="fill" className="pn-task-priority-ico" aria-hidden="true" />
+                <span>{taskPriorityLabel(quickTaskPreview.priority)}</span>
+              </span>
+            )}
+            {quickTaskPreview.reminder && (
+              <span className={`${quickTaskPreview.reminder.time ? 'pn-task-reminder-chip' : 'pn-task-date-chip'} !cursor-default`}>
+                {quickTaskPreview.reminder.time
+                  ? <BellSimple className="pn-task-reminder-ico" aria-hidden="true" />
+                  : <CalendarBlank className="pn-task-reminder-ico" aria-hidden="true" />}
+                <span>{formatTaskReminderLabel(quickTaskPreview.reminder, quickTaskPreview.today)}</span>
+              </span>
+            )}
+            {quickTaskPreview.shownParts.map((part, idx) => (
+              <button
+                key={idx}
+                type="button"
+                title={tr('quickAdd.keepAsText')}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onSetTaskDraft(quotePart(taskDraft, part.text))}
+                className="rounded bg-accent/15 px-1.5 py-0.5 text-meta text-accent-strong hover:bg-accent/25 transition"
+              >
+                {part.text}
+              </button>
+            ))}
+            {quickTaskPreview.hint && quickTaskMod && (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => onSetTaskDraft(quickTaskMod.replaceShorthandWithPlain(taskDraft, quickTaskPreview.parsed))}
+                className="text-meta text-pn-muted hover:text-accent transition"
+              >
+                {tr('quickAdd.plainHint', { words: quickTaskPreview.hint })}
+              </button>
+            )}
+          </div>
+        )}
       </div>
+      {(hasAnyDate || hasAnyPriority) && viewMode !== 'grid' && (
+        <div className="shrink-0 px-3 py-1.5 border-b border-divider flex flex-col gap-1.5">
+          {hasAnyDate && (
+            <KindChips
+              bare
+              variant="surface"
+              expandActive
+              leadingIcon={{ Icon: CalendarBlank, label: tr('taskReminder.filterLabel') }}
+              kinds={dateKindChips}
+              value={activeDateFilter}
+              onChange={handleDateFilterChange}
+              tabIndex={mobileTabIndex}
+            />
+          )}
+          {hasAnyPriority && (
+            <KindChips
+              bare
+              variant="surface"
+              expandActive
+              leadingIcon={{ Icon: Flag, label: tr('taskPriority.filterLabel') }}
+              kinds={priorityKindChips}
+              value={activePriorityFilter}
+              onChange={handlePriorityFilterChange}
+              tabIndex={mobileTabIndex}
+            />
+          )}
+        </div>
+      )}
 
       {/* Content -- the tile grid, or the pane's one list shape */}
       <PullToSyncBar {...pull} />
@@ -657,7 +879,7 @@ export default function TasksList({
         className="flex-1 overflow-y-auto overscroll-y-contain"
         onMouseDown={suppressShiftTextSelection}
       >
-        {viewMode !== 'grid' && calendarCard && <ul>{calendarCard}</ul>}
+        {viewMode !== 'grid' && calendarCard && <ul>{todayRow}{todayOpen && calendarCard}</ul>}
         {viewMode === 'grid' ? (
           <>
             {taskContainingNotes.length === 0 && (filteredEmpty ?? (
@@ -671,7 +893,8 @@ export default function TasksList({
             ))}
             {(taskContainingNotes.length > 0 || importEntry || searchEntry || filterEntry) && (
               <ul className={itemGridClass(true)}>
-                {calendarCard}
+                {calendarCard && todayRow}
+                {todayOpen && calendarCard}
                 {taskNoteItems(true)}
                 {searchEntry}
                 {revealedAll && filterEntry}
@@ -681,7 +904,7 @@ export default function TasksList({
           </>
         ) : (
           <>
-            {taskContainingNotes.length > 0 && (
+            {showNoteBand && taskContainingNotes.length > 0 && (
               <div className="border-b border-divider">
                 <div className={`${SETTINGS_EYEBROW} px-4 pt-3 pb-1 !text-pn-muted`}>
                   {tr('tasksList.itemsWithTasks')}
@@ -691,7 +914,7 @@ export default function TasksList({
             )}
             {/* The heading names the groups under it, so it stays away when
                 there are none and the pane's own empty line stands alone. */}
-            {taskGroups.length > 0 && (
+            {showNoteBand && taskGroups.length > 0 && (
               <div className={`${SETTINGS_EYEBROW} px-4 pt-3 pb-1 !text-pn-muted`}>
                 {tr('tasksList.allTasks')}
               </div>
@@ -722,87 +945,239 @@ export default function TasksList({
           />
         </Suspense>
       )}
+      {priorityPicker && onSetTaskPriority && (
+        <Suspense fallback={null}>
+          <TaskPriorityPopover
+            open
+            anchorRef={priorityAnchorRef}
+            current={priorityPicker.task.priority ?? null}
+            onSave={(next) => void onSetTaskPriority(priorityPicker.task, next)}
+            onClose={() => setPriorityPicker(null)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
 
-type TaskActions = Pick<TasksListProps, 'onToggleTask' | 'onOpenTaskSource'> & {
+type TaskActions = Pick<TasksListProps, 'onToggleTask' | 'onOpenTaskSource' | 'onOpenNoteLink'> & {
   onOpenReminder: (task: TaskItem, anchor: HTMLElement) => void;
+  onOpenPriority: (task: TaskItem, anchor: HTMLElement) => void;
 };
 
-const TaskLine = memo(function TaskLine({ task: t, editable, actions }: {
+const TaskLine = memo(function TaskLine({ task: t, pendingChecked, readOnly, editable, priorityEditable, actions }: {
   task: TaskItem;
+  pendingChecked: boolean;
+  readOnly: boolean;
   editable: boolean;
+  priorityEditable: boolean;
   actions: React.RefObject<TaskActions>;
 }) {
   const { t: tr } = useTranslation('shell');
+  const checked = t.checked || pendingChecked;
   const reminder = t.reminder;
-  const todayIso = reminder ? toLocalIso(new Date()) : '';
+  const priority = t.priority;
+  const done = t.done;
+  const hasAttachments = (t.files ?? 0) > 0 || (t.pictures ?? 0) > 0;
+  const taskLinks = t.links;
+  const hasLinks = Boolean(taskLinks && taskLinks.length > 0);
+  const hasMeta = Boolean(priority || reminder || done || hasAttachments || hasLinks);
+  const plainText = useMemo(() => stripToPlainText(t.text), [t.text]);
+  const hasText = plainText.length > 0;
+  const todayIso = reminder || done ? toLocalIso(new Date()) : '';
+  const doneFull = done ? tr('taskDone.label', { when: taskDoneFullLabel(done) }) : '';
   const remLabel = reminder ? formatTaskReminderLabel(reminder, todayIso) : '';
   const repeatText = reminder?.repeat ? formatTaskRepeatLabel(reminder.repeat, tr) : '';
-  const overdue = reminder && !t.checked ? isTaskReminderOverdue(reminder) : false;
+  const overdue = reminder && !checked ? isTaskReminderOverdue(reminder) : false;
   return (
     <li
       className="pn-lazy-row group flex items-start gap-2.5 px-4 py-1.5 hover:bg-surface-1/60 transition"
     >
       <TaskCheckbox
-        checked={t.checked}
+        checked={checked}
+        data-pn-read-only-task={readOnly ? '1' : undefined}
         onChange={(event) => void actions.current.onToggleTask(t, event.target.checked)}
-        aria-label={t.checked ? tr('tasksList.markIncomplete') : tr('tasksList.markComplete')}
+        aria-label={checked ? tr('tasksList.markIncomplete') : tr('tasksList.markComplete')}
         className="mt-0.5"
       />
       <div className="flex-1 min-w-0">
-        <ClampedTaskText
-          text={t.text}
-          checked={t.checked}
-          onClick={() => void actions.current.onOpenTaskSource(t)}
-        />
-        {reminder && (
-          <div className="mt-1">
-            <button
-              type="button"
-              disabled={!editable}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (editable) actions.current.onOpenReminder(t, e.currentTarget);
-              }}
-              aria-label={`${tr('taskReminder.edit')}: ${remLabel}${repeatText ? `, ${repeatText}` : ''}`}
-              className={`pn-task-reminder-chip max-w-full text-meta${
-                t.checked
-                  ? ' pn-task-reminder-done'
-                  : overdue
-                    ? ' pn-task-reminder-overdue'
-                    : ''
-              }`}
-            >
-              <BellSimple className="shrink-0" aria-hidden="true" />
-              <span className="truncate">{remLabel}</span>
-              {repeatText && (
-                <>
-                  <span className="opacity-60" aria-hidden="true">·</span>
-                  <RepeatGlyph className="shrink-0" aria-hidden="true" />
-                  <span className="truncate">{repeatText}</span>
-                </>
-              )}
-            </button>
+        {(hasText || (!hasAttachments && !hasLinks)) && (
+          <ClampedTaskText
+            text={t.text}
+            plainText={plainText}
+            checked={checked}
+            onClick={() => void actions.current.onOpenTaskSource(t)}
+          />
+        )}
+        {hasMeta && (
+          <div className={`${hasText ? 'mt-1' : 'mt-0.5'} flex flex-wrap items-center gap-1.5`}>
+            {priority && (
+              <button
+                type="button"
+                disabled={!priorityEditable}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (priorityEditable) actions.current.onOpenPriority(t, e.currentTarget);
+                }}
+                aria-label={`${tr('taskPriority.edit')}: ${tr(`taskPriority.level.${priority}`)} (${taskPriorityLabel(priority)})`}
+                className={`pn-task-priority-chip ${taskPriorityToneClass(priority)}${checked ? ' pn-task-priority-done' : ''}`}
+              >
+                <Flag weight="fill" className="pn-task-priority-ico" aria-hidden="true" />
+                <span>{taskPriorityLabel(priority)}</span>
+              </button>
+            )}
+            {reminder && (() => {
+              const splitAlert = Boolean(reminder.time && (reminder.start || (reminder.alertDay && reminder.alertDay !== reminder.day)));
+              const overdueClass = checked
+                ? ' pn-task-reminder-done'
+                : overdue
+                  ? ' pn-task-reminder-overdue'
+                  : '';
+              if (splitAlert) {
+                const dateRangeLabel = formatTaskDateRangeLabel(reminder, todayIso);
+                const alertText = formatTaskAlertLabel(reminder, todayIso);
+                return (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!editable}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (editable) actions.current.onOpenReminder(t, e.currentTarget);
+                      }}
+                      aria-label={`${tr('taskReminder.edit')}: ${remLabel}${repeatText ? `, ${repeatText}` : ''}`}
+                      className={`pn-task-date-chip max-w-full text-meta${overdueClass}`}
+                    >
+                      <CalendarBlank className="shrink-0" aria-hidden="true" />
+                      <span className="truncate">{dateRangeLabel}</span>
+                      {repeatText && (
+                        <>
+                          <span className="opacity-60" aria-hidden="true">·</span>
+                          <RepeatGlyph className="shrink-0" aria-hidden="true" />
+                          <span className="truncate">{repeatText}</span>
+                        </>
+                      )}
+                    </button>
+                    {alertText && (
+                      <button
+                        type="button"
+                        disabled={!editable}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (editable) actions.current.onOpenReminder(t, e.currentTarget);
+                        }}
+                        aria-label={`${tr('taskReminder.edit')}: ${alertText}`}
+                        className={`pn-task-reminder-chip max-w-full text-meta${checked ? ' pn-task-reminder-done' : ''}`}
+                      >
+                        <BellSimple className="shrink-0" aria-hidden="true" />
+                        <span className="truncate">{alertText}</span>
+                      </button>
+                    )}
+                  </>
+                );
+              }
+              return (
+                <button
+                  type="button"
+                  disabled={!editable}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (editable) actions.current.onOpenReminder(t, e.currentTarget);
+                  }}
+                  aria-label={`${tr('taskReminder.edit')}: ${remLabel}${repeatText ? `, ${repeatText}` : ''}`}
+                  className={`${reminder.time ? 'pn-task-reminder-chip' : 'pn-task-date-chip'} max-w-full text-meta${overdueClass}`}
+                >
+                  {reminder.time
+                    ? <BellSimple className="shrink-0" aria-hidden="true" />
+                    : <CalendarBlank className="shrink-0" aria-hidden="true" />}
+                  <span className="truncate">{remLabel}</span>
+                  {repeatText && (
+                    <>
+                      <span className="opacity-60" aria-hidden="true">·</span>
+                      <RepeatGlyph className="shrink-0" aria-hidden="true" />
+                      <span className="truncate">{repeatText}</span>
+                    </>
+                  )}
+                </button>
+              );
+            })()}
+            {done && (
+              <HoverLabel label={doneFull} position="below" inline>
+                <span role="img" aria-label={doneFull}>
+                  <Badge icon={<CheckCircle weight="fill" className="text-success" aria-hidden="true" />}>
+                    {tr('taskDone.label', { when: taskDoneDayLabel(done, todayIso) })}
+                  </Badge>
+                </span>
+              </HoverLabel>
+            )}
+            {hasAttachments && (
+              <span className="inline-flex shrink-0 items-center gap-1.5">
+                <ItemCounts
+                  counts={{ files: t.files, pictures: t.pictures }}
+                  muted={checked}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void actions.current.onOpenTaskSource(t);
+                  }}
+                />
+              </span>
+            )}
+            {taskLinks?.map((link, idx) => {
+              const display = link.label || noteLinkDisplayText(link.target);
+              return (
+                <button
+                  key={`${link.target}-${idx}`}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    actions.current.onOpenNoteLink?.(link.target, t.noteId);
+                  }}
+                  className={`inline-flex items-center gap-1 max-w-full text-meta hover:underline underline-offset-2 transition ${
+                    checked
+                      ? 'text-pn-muted hover:text-pn'
+                      : 'text-accent hover:text-accent-hover'
+                  }`}
+                >
+                  <NotePencil className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">{display}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
-      {!reminder && editable && (
-        <HoverLabel label={tr('taskReminder.set')} position="below-end" className="shrink-0 mt-0.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              actions.current.onOpenReminder(t, e.currentTarget);
-            }}
-            aria-label={tr('taskReminder.set')}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-pn-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-50 hover:bg-accent/10 hover:text-accent transition"
-          >
-            <BellSimple aria-hidden="true" />
-          </button>
-        </HoverLabel>
-      )}
+      <div className="flex shrink-0 items-center gap-0.5 mt-0.5">
+        {!priority && priorityEditable && !checked && (
+          <HoverLabel label={tr('taskPriority.set')} position="below-end">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                actions.current.onOpenPriority(t, e.currentTarget);
+              }}
+              aria-label={tr('taskPriority.set')}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-pn-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-50 hover:bg-accent/10 hover:text-accent transition"
+            >
+              <Flag aria-hidden="true" />
+            </button>
+          </HoverLabel>
+        )}
+        {!reminder && editable && !checked && (
+          <HoverLabel label={tr('taskReminder.set')} position="below-end">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                actions.current.onOpenReminder(t, e.currentTarget);
+              }}
+              aria-label={tr('taskReminder.set')}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-pn-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-50 hover:bg-accent/10 hover:text-accent transition"
+            >
+              <CalendarBlank aria-hidden="true" />
+            </button>
+          </HoverLabel>
+        )}
+      </div>
     </li>
   );
 });
@@ -843,8 +1218,9 @@ function watchClamp(el: Element, measure: () => void): () => void {
   };
 }
 
-function ClampedTaskText({ text, checked, onClick }: {
+function ClampedTaskText({ text, plainText, checked, onClick }: {
   text: string;
+  plainText: string;
   checked: boolean;
   onClick: () => void;
 }) {
@@ -852,7 +1228,6 @@ function ClampedTaskText({ text, checked, onClick }: {
   const textRef = useRef<HTMLSpanElement>(null);
   const [clamped, setClamped] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const plainText = useMemo(() => stripToPlainText(text), [text]);
 
   // Detect whether the text overflows the clamp.
   const measure = useCallback(() => {
@@ -885,7 +1260,7 @@ function ClampedTaskText({ text, checked, onClick }: {
           className={expanded ? '' : 'line-clamp-2'}
           dir="auto"
         >
-          {text ? plainText : <span className="text-pn-muted italic">{tr('tasksList.empty')}</span>}
+          {plainText ? plainText : <span className="text-pn-muted italic">{tr('tasksList.empty')}</span>}
         </span>
       </button>
       {clamped && !expanded && (

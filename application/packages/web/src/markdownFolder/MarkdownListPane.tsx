@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { ListNav } from '../notesView/ListNav';
 import { ListPrefsPopover } from '../ListPrefsPopover';
 import MarkdownItem from './MarkdownItem';
@@ -39,7 +40,7 @@ import {
 import type { FileMeta } from './useTagIndex';
 import { MarkdownEmptyState } from './MarkdownEmptyState';
 import { LooksContext, NO_LOOKS } from '../looks/LookGlyph';
-import { textMatcher } from '../textMatch';
+import { textTermsMatcher } from '../textMatch';
 import { isImeComposing } from '../imeComposing';
 import type { OpenedMarkdownDir, OpenedMarkdownFile } from './types';
 
@@ -388,7 +389,7 @@ export function MarkdownListPane({
   const matches = useMemo(() => {
     if (!dir) return [];
     const q = filter.trim();
-    const match = q ? textMatcher(q) : null;
+    const match = q ? textTermsMatcher(q) : null;
     const filtered = dir.entries.filter((e) => {
       if (dirFilter !== null && !e.dir.startsWith(dirFilter)) return false;
       if (tagFilter !== null && !(tagsByPath.get(e.relPath)?.tags ?? []).includes(tagFilter)) return false;
@@ -445,7 +446,7 @@ export function MarkdownListPane({
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface-1">
       {selectionMode ? (
-        <div className="shrink-0 h-11 md:h-14 px-3 border-b border-divider flex items-center justify-between gap-1 bg-accent/5 dark:bg-accent/10">
+        <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-3 border-b border-divider flex items-center justify-between gap-1 bg-accent/5 dark:bg-accent/10">
           <IconButton
             label={t('markdown.exitSelection')}
             keys={keyText('escape')}
@@ -481,7 +482,7 @@ export function MarkdownListPane({
           </div>
         </div>
       ) : (
-        <div className="shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
+        <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
           <ListNav
             hiddenViews={hiddenViews}
             view="markdown"

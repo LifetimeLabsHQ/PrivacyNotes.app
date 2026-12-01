@@ -1,6 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { activeLocale, deviceLocaleTags, intlLocale } from './languages';
 import { toLocalIso } from './localDate';
+import {
+  isMeasurementUnits,
+  measurementUnitsSetting,
+  setMeasurementUnits,
+  useMeasurementUnits,
+  type MeasurementUnits,
+} from './measurementUnits';
 
 /**
  * Every date the app shows a person goes through this file: list rows,
@@ -140,6 +147,9 @@ export type WeekStart = (typeof WEEK_STARTS)[number];
 /** The weekday number, 0 = Sunday, of each fixed choice. */
 export const WEEK_START_DAY: Record<Exclude<WeekStart, 'auto'>, number> = { mon: 1, sun: 0, sat: 6 };
 
+// Its home is measurementUnits.ts, which carries no i18n.
+export { isMeasurementUnits, measurementUnitsSetting, useMeasurementUnits, type MeasurementUnits };
+
 export function isWeekStart(v: unknown): v is WeekStart {
   return typeof v === 'string' && (WEEK_STARTS as readonly string[]).includes(v);
 }
@@ -163,10 +173,24 @@ let weekStartPref: WeekStart = 'auto';
 let prefsVersion = 0;
 const prefsListeners = new Set<() => void>();
 
-/** Apply the synced date settings. Every formatter is rebuilt, and every
- *  memo that lists `useDateFormatKey()` formats again, without a remount. */
-export function setDatePrefs(order: DateOrder, clock: Clock, weekStart: WeekStart): void {
-  if (datePrefs.order === order && datePrefs.clock === clock && weekStartPref === weekStart) return;
+/** Apply the synced date and unit settings. Every formatter is rebuilt, and
+ *  every memo that lists `useDateFormatKey()` or `useMeasurementUnits()`
+ *  formats again, without a remount. */
+export function setDatePrefs(
+  order: DateOrder,
+  clock: Clock,
+  weekStart: WeekStart,
+  measurementUnits: MeasurementUnits = measurementUnitsSetting(),
+): void {
+  const unitsChanged = measurementUnitsSetting() !== measurementUnits;
+  if (unitsChanged) setMeasurementUnits(measurementUnits);
+  if (datePrefs.order === order && datePrefs.clock === clock && weekStartPref === weekStart) {
+    if (unitsChanged) {
+      prefsVersion++;
+      for (const cb of prefsListeners) cb();
+    }
+    return;
+  }
   datePrefs = { order, clock };
   weekStartPref = weekStart;
   resolvedDateLocale = undefined;

@@ -33,7 +33,7 @@ import {
   removeStoredPhrase,
 } from './biometric';
 import { isLivePhrase, signInStamp, signedOutSince, type SignInStamp } from './liveSignIn';
-import { LEGACY_PIN_WRAP_ITERATIONS } from './secretKind';
+import { LEGACY_PIN_WRAP_ITERATIONS, saltIsPasscode } from './secretKind';
 import { manualLockArmed } from './appReLock';
 import { persistStoredPhrase, readResumablePhrase } from './phraseAtRest';
 import {
@@ -43,10 +43,13 @@ import {
   credentialStamp,
   pinSurfaceOpen,
   recordOwnPinUpgrade,
+  restoreDuressPin,
+  snapshotDuressPin,
   stagePinHash,
   syncPinCache,
   takeHeldPinRehash,
   takeHeldPinWrapUpgrade,
+  type DuressPinSnapshot,
 } from './pin';
 import { isPinWrapWithheld, loadLocalSettings, settingsKeyEpoch, updateLocalSettings, type UserSettings } from './userSettings';
 import { accountKeyEpoch, epochOf } from './keyRing';
@@ -86,7 +89,7 @@ export async function clearPin(
   settings: UserSettings,
   phrase: string,
   current: () => boolean = () => true,
-): Promise<{ settings: UserSettings; wrotePhrase: boolean; since: SignInStamp } | null> {
+): Promise<{ settings: UserSettings; wrotePhrase: boolean; since: SignInStamp; priorDuress: DuressPinSnapshot } | null> {
   const since = signInStamp();
   // The phrase lands before the wrap goes, so a start in between still has
   // the wrap to open. The write can take a moment and can be refused.
@@ -97,6 +100,7 @@ export async function clearPin(
     if (lastDoor && hasPinWrappedPhrase() && !signedOutSince(since) && isLivePhrase(phrase)) removeStoredPhrase();
     return null;
   }
+  const priorDuress = snapshotDuressPin();
   removePinWrappedPhrase();
   const next = clearPinFromSettings(settings);
   // Somebody who just proved the phrase has no business sitting out a
@@ -106,7 +110,7 @@ export async function clearPin(
   next.pinWrapIV = null;
   next.pinWrapCiphertext = null;
   next.pinWrapIterations = null;
-  return { settings: next, wrotePhrase: lastDoor, since };
+  return { settings: next, wrotePhrase: lastDoor, since, priorDuress };
 }
 
 /**
@@ -121,10 +125,19 @@ export async function clearPin(
  */
 export async function restoreUnsavedClear(
   phrase: string,
-  cleared: { wrotePhrase: boolean; since: SignInStamp },
+  cleared: { wrotePhrase: boolean; since: SignInStamp; priorDuress?: DuressPinSnapshot },
 ): Promise<void> {
   const saved = loadLocalSettings();
   syncPinCache(saved);
+  if (
+    cleared.priorDuress &&
+    !signedOutSince(cleared.since) &&
+    saved.pinSalt &&
+    saved.pinHash &&
+    saltIsPasscode(saved.pinSalt) === saltIsPasscode(cleared.priorDuress.salt)
+  ) {
+    restoreDuressPin(cleared.priorDuress);
+  }
   await syncPinWrap(saved, phrase, settingsKeyEpoch());
   if (cleared.wrotePhrase && hasPinWrappedPhrase() && !signedOutSince(cleared.since) && isLivePhrase(phrase)) {
     removeStoredPhrase();

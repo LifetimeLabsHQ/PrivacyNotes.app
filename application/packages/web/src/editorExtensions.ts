@@ -14,3 +14,5 @@ export { clipboardRenderer, markdownForClipboard } from './editorClipboard';
 export { TypedSymbols } from './editorTypedSymbols';
 export { InlineIcon } from './editorIcon';
 export { TaskReminderNode } from './editorTaskReminder';
+export { TaskPriorityNode } from './editorTaskPriority';
+export { TaskDoneNode } from './editorTaskDone';

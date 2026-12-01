@@ -89,7 +89,7 @@ export function TranslateSheet({ request, noteId, isPro, onUpgrade, onClose }: {
           setFrom(null);
           return;
         }
-        const found = modelOfDetected(code);
+        const found = modelOfDetected(code, request.body, ui === 'zh-TW');
         if (!found) setUnknown(code);
         // The app language; for a note already in it, the last one used,
         // else English, else a language already on this device.

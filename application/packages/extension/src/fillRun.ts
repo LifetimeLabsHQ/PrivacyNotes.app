@@ -14,7 +14,7 @@ import { generateTotpCode, parseTotpInput, totpSecondsRemaining } from '@notes/s
 import { clippable } from './clipping';
 import { chooseFrame, type ProbedFrame } from './fill/choose';
 import type { FillApi, FillOutcome, FillPart, FillReason, FillRequest, FrameReport, FrameResult } from './fill/types';
-import { allEntries, copyLoginShortcut, isUnlocked } from './logins';
+import { allEntries, copyLoginShortcut, isUnlocked, lastPullAt, pull } from './logins';
 import { byLastFill, markFilled, nextFill, readLastFill, type Cycle } from './lastFill';
 import { loginsOf, matchLogins } from './match';
 import { flashBadge } from './queue';
@@ -203,17 +203,33 @@ export async function runFill(item: string, tabId: number): Promise<FillOutcome>
   }
 }
 
+const FILL_REFRESH_MIN_MS = 10_000;
+const FILL_REFRESH_WAIT_MS = 1_200;
+let lastFillRefresh = 0;
+
 /**
  * The login key: fill a login of this page. The first press fills the login
  * filled last here (else the first match); a press within `CYCLE_MS` of a
- * fill fills the next one, and the list wraps. Where the page has no field
- * for it, copy as the key always did (the username, then the password); with
- * no match, or several and nothing to fill, the window opens.
+ * fill fills the next one, and the list wraps. On a cache miss while unlocked,
+ * runs one bounded delta pull (10s throttle) before falling back. Where the
+ * page has no field for it, copy as the key always did (the username, then the
+ * password); with no match, or several and nothing to fill, the window opens.
  */
 export async function fillLoginShortcut(): Promise<void> {
   const tab = await activeTab();
-  const found = tab?.url && (await isUnlocked()) ? await allEntries() : null;
-  const matches = found && tab?.url ? matchLogins(loginsOf(found.entries), tab.url) : [];
+  const unlocked = tab?.url ? await isUnlocked() : false;
+  let found = tab?.url && unlocked ? await allEntries() : null;
+  let matches = found && tab?.url ? matchLogins(loginsOf(found.entries), tab.url) : [];
+  if (unlocked && tab?.url && matches.length === 0) {
+    const now = Date.now();
+    const synced = await lastPullAt();
+    if (now - lastFillRefresh >= FILL_REFRESH_MIN_MS && (!synced || now - synced >= FILL_REFRESH_MIN_MS)) {
+      lastFillRefresh = now;
+      await within(pull().catch(() => undefined), FILL_REFRESH_WAIT_MS, undefined);
+      found = await allEntries();
+      matches = found ? matchLogins(loginsOf(found.entries), tab.url) : [];
+    }
+  }
   if (matches.length && tab?.url && tab.id != null) {
     const order = matches.sort(byLastFill(await readLastFill())).map((e) => e.item);
     const prev = (await browser.storage.session.get(CYCLE_KEY))[CYCLE_KEY] as Cycle | undefined;

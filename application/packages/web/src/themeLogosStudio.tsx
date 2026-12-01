@@ -494,7 +494,257 @@ function ApricotMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   );
 }
 
+/**
+ * Christmas Light (`christmaslt0`, sidebar `#EAF1F8`):
+ * Plush crimson Santa hat with fluffy snow-white fur trim, pom-pom, tiny holly
+ * sprig, and a warm gold starlight sparkle.
+ */
+function ChristmasLightMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const red = `pn-xl-r-${uid}`;
+  const fur = `pn-xl-f-${uid}`;
+  const pom = `pn-xl-p-${uid}`;
+
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={red} x1="15%" y1="10%" x2="88%" y2="85%">
+          <stop offset="0%" stopColor="#EB263B" />
+          <stop offset="55%" stopColor="#C4162A" />
+          <stop offset="100%" stopColor="#8A0C1C" />
+        </linearGradient>
+        <linearGradient id={fur} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#DCE7F3" />
+        </linearGradient>
+        <radialGradient id={pom} cx="38%" cy="34%" r="65%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="75%" stopColor="#E6EEF7" />
+          <stop offset="100%" stopColor="#C4D3E3" />
+        </radialGradient>
+      </defs>
+      <path d="M22 24 L24 18 L26 24 L32 26 L26 28 L24 34 L22 28 L16 26 Z" fill="#D99B26" opacity="0.92" />
+      <path
+        d="M18 68 C22 34 41 16 65 18 C77 19 86 27 88 38 C80 35 72 37 68 43 C73 50 76 59 77 68 Z"
+        fill={`url(#${red})`}
+        stroke="#750A17"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M30 57 C34 36 47 25 63 24" fill="none" stroke="#FF8D98" strokeWidth="3.2" strokeLinecap="round" opacity="0.55" />
+      <path d="M62 63 C66 56 75 54 80 58 C76 64 69 66 62 64 Z" fill="#1F7A47" stroke="#114A2A" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="64" cy="63" r="3.4" fill="#E31B32" stroke="#7A0B18" strokeWidth="1.2" />
+      <rect x="11" y="64" width="72" height="19" rx="9.5" fill={`url(#${fur})`} stroke="#9BB0C7" strokeWidth="2.2" />
+      <path d="M20 71 Q32 68 44 71 Q58 68 72 71" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
+      <circle cx="84" cy="44" r="11" fill={`url(#${pom})`} stroke="#9BB0C7" strokeWidth="2.2" />
+      <circle cx="80.5" cy="40.5" r="3.2" fill="#FFFFFF" opacity="0.85" />
+    </svg>
+  );
+}
+
+/**
+ * Christmas Dark (`christmasdk0`, sidebar `#3A0E16`):
+ * Santa hat tuned for the deep velvet-crimson sidebar, with a soft winter-glow
+ * halo and bright snow-white fur trim so the silhouette pops cleanly.
+ */
+function ChristmasDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const glow = `pn-xd-g-${uid}`;
+  const red = `pn-xd-r-${uid}`;
+  const fur = `pn-xd-f-${uid}`;
+  const pom = `pn-xd-p-${uid}`;
+
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <defs>
+        <radialGradient id={glow} cx="50%" cy="54%" r="48%">
+          <stop offset="0%" stopColor="#FFE6EB" stopOpacity="0.24" />
+          <stop offset="100%" stopColor="#3A0E16" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={red} x1="15%" y1="10%" x2="88%" y2="85%">
+          <stop offset="0%" stopColor="#FF4F60" />
+          <stop offset="55%" stopColor="#D61C31" />
+          <stop offset="100%" stopColor="#990F20" />
+        </linearGradient>
+        <linearGradient id={fur} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#E6EDF7" />
+        </linearGradient>
+        <radialGradient id={pom} cx="38%" cy="34%" r="65%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="75%" stopColor="#EEF3FA" />
+          <stop offset="100%" stopColor="#CFDCEB" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="54" r="46" fill={`url(#${glow})`} />
+      <path d="M22 24 L24 18 L26 24 L32 26 L26 28 L24 34 L22 28 L16 26 Z" fill="#FFE082" opacity="0.96" />
+      <path
+        d="M18 68 C22 34 41 16 65 18 C77 19 86 27 88 38 C80 35 72 37 68 43 C73 50 76 59 77 68 Z"
+        fill={`url(#${red})`}
+        stroke="#FFD5DC"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path d="M30 57 C34 36 47 25 63 24" fill="none" stroke="#FFA8B2" strokeWidth="3" strokeLinecap="round" opacity="0.65" />
+      <path d="M62 63 C66 56 75 54 80 58 C76 64 69 66 62 64 Z" fill="#3AB56B" stroke="#185C34" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="64" cy="63" r="3.4" fill="#FF4F60" stroke="#7A0B18" strokeWidth="1.2" />
+      <rect x="11" y="64" width="72" height="19" rx="9.5" fill={`url(#${fur})`} stroke="#FFFFFF" strokeWidth="1.8" />
+      <circle cx="84" cy="44" r="11" fill={`url(#${pom})`} stroke="#FFFFFF" strokeWidth="1.8" />
+      <circle cx="80.5" cy="40.5" r="3.2" fill="#FFFFFF" opacity="0.9" />
+    </svg>
+  );
+}
+
+/**
+ * New Year's Eve (`newyearseve0`, sidebar `#0D091A`):
+ * Radiant champagne-gold midnight firework burst with warm rose-gold sparks and
+ * crisp four-point starlight twinkles against deep gala indigo.
+ */
+function NewYearsEveMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const aura = `pn-ny-a-${uid}`;
+  const core = `pn-ny-c-${uid}`;
+  const ray = `pn-ny-r-${uid}`;
+
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <defs>
+        <radialGradient id={aura} cx="52%" cy="48%" r="48%">
+          <stop offset="0%" stopColor="#F8CE5C" stopOpacity="0.46" />
+          <stop offset="55%" stopColor="#FF7A95" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#0D091A" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={core} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="55%" stopColor="#FFE699" />
+          <stop offset="100%" stopColor="#F8CE5C" />
+        </radialGradient>
+        <linearGradient id={ray} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFF4CC" />
+          <stop offset="55%" stopColor="#F8CE5C" />
+          <stop offset="100%" stopColor="#E69B38" />
+        </linearGradient>
+      </defs>
+      <circle cx="52" cy="48" r="46" fill={`url(#${aura})`} />
+      {/* Primary champagne-gold firework burst trails */}
+      <g stroke={`url(#${ray})`} strokeWidth="3.2" strokeLinecap="round">
+        <line x1="52" y1="48" x2="52" y2="14" />
+        <line x1="52" y1="48" x2="52" y2="82" />
+        <line x1="52" y1="48" x2="18" y2="48" />
+        <line x1="52" y1="48" x2="86" y2="48" />
+        <line x1="52" y1="48" x2="28" y2="24" />
+        <line x1="52" y1="48" x2="76" y2="72" />
+        <line x1="52" y1="48" x2="76" y2="24" />
+        <line x1="52" y1="48" x2="28" y2="72" />
+      </g>
+      {/* Secondary rose-champagne & mint-sparkle short rays */}
+      <g stroke="#FF8FA6" strokeWidth="2.3" strokeLinecap="round" opacity="0.92">
+        <line x1="52" y1="48" x2="39" y2="20" />
+        <line x1="52" y1="48" x2="65" y2="20" />
+        <line x1="52" y1="48" x2="80" y2="36" />
+        <line x1="52" y1="48" x2="80" y2="60" />
+        <line x1="52" y1="48" x2="65" y2="76" />
+        <line x1="52" y1="48" x2="39" y2="76" />
+        <line x1="52" y1="48" x2="24" y2="60" />
+        <line x1="52" y1="48" x2="24" y2="36" />
+      </g>
+      {/* Spark tips */}
+      <g fill="#FFF7DE">
+        <circle cx="52" cy="11" r="2.8" />
+        <circle cx="89" cy="48" r="2.6" />
+        <circle cx="52" cy="85" r="2.6" />
+        <circle cx="15" cy="48" r="2.6" />
+        <circle cx="78" cy="22" r="2.4" fill="#FFE082" />
+        <circle cx="26" cy="22" r="2.4" fill="#5CE8C8" />
+        <circle cx="78" cy="74" r="2.4" fill="#5CE8C8" />
+        <circle cx="26" cy="74" r="2.4" fill="#FF8FA6" />
+      </g>
+      {/* Twinkling four-point stars */}
+      <path d="M18 16 L20 10 L22 16 L28 18 L22 20 L20 26 L18 20 L12 18 Z" fill="#FFE8A3" />
+      <path d="M80 78 L81.5 73 L83 78 L88 79.5 L83 81 L81.5 86 L80 81 L75 79.5 Z" fill="#FFFFFF" opacity="0.92" />
+      {/* Luminous burst core */}
+      <circle cx="52" cy="48" r="10.5" fill={`url(#${core})`} />
+      <circle cx="52" cy="48" r="4.8" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+/**
+ * Carbon Cyan (`carboncyan00`, sidebar `#15191F`):
+ * Faceted dark carbon-graphite hexagon framing a glowing neon-cyan crystal cube
+ * with bright specular rim light so it reads cleanly against the dark slate bar.
+ */
+function CarbonCyanMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const glow = `pn-cc-g-${uid}`;
+  const body = `pn-cc-b-${uid}`;
+  const rim = `pn-cc-r-${uid}`;
+  const top = `pn-cc-t-${uid}`;
+  const left = `pn-cc-l-${uid}`;
+  const right = `pn-cc-rt-${uid}`;
+
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <defs>
+        <radialGradient id={glow} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#0AC8DC" stopOpacity="0.45" />
+          <stop offset="68%" stopColor="#0AC8DC" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#0AC8DC" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={body} x1="18%" y1="10%" x2="82%" y2="90%">
+          <stop offset="0%" stopColor="#28323E" />
+          <stop offset="52%" stopColor="#141920" />
+          <stop offset="100%" stopColor="#0B0E12" />
+        </linearGradient>
+        <linearGradient id={rim} x1="15%" y1="8%" x2="85%" y2="92%">
+          <stop offset="0%" stopColor="#7AF3FF" />
+          <stop offset="45%" stopColor="#0AC8DC" />
+          <stop offset="100%" stopColor="#066F82" />
+        </linearGradient>
+        <linearGradient id={top} x1="20%" y1="0%" x2="80%" y2="100%">
+          <stop offset="0%" stopColor="#B8FBFF" />
+          <stop offset="100%" stopColor="#1AD8EC" />
+        </linearGradient>
+        <linearGradient id={left} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#0AC8DC" />
+          <stop offset="100%" stopColor="#067787" />
+        </linearGradient>
+        <linearGradient id={right} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#0898AC" />
+          <stop offset="100%" stopColor="#04505E" />
+        </linearGradient>
+      </defs>
+      <circle cx="50" cy="50" r="48" fill={`url(#${glow})`} />
+      <polygon
+        points="50,7 87,28.5 87,71.5 50,93 13,71.5 13,28.5"
+        fill={`url(#${body})`}
+        stroke={`url(#${rim})`}
+        strokeWidth="3.6"
+        strokeLinejoin="round"
+      />
+      <polygon points="50,11 83,30 50,50 17,30" fill="#FFFFFF" fillOpacity="0.06" />
+      <line x1="50" y1="9" x2="50" y2="27" stroke="#3AE3F4" strokeWidth="2.2" strokeOpacity="0.55" />
+      <line x1="85" y1="70" x2="70" y2="61.5" stroke="#0AC8DC" strokeWidth="2.2" strokeOpacity="0.45" />
+      <line x1="15" y1="70" x2="30" y2="61.5" stroke="#0AC8DC" strokeWidth="2.2" strokeOpacity="0.45" />
+      <polygon points="50,25 71.5,37.5 50,50 28.5,37.5" fill={`url(#${top})`} />
+      <polygon points="28.5,37.5 50,50 50,75 28.5,62.5" fill={`url(#${left})`} />
+      <polygon points="71.5,37.5 50,50 50,75 71.5,62.5" fill={`url(#${right})`} />
+      <polyline
+        points="28.5,37.5 50,50 71.5,37.5"
+        fill="none"
+        stroke="#D9FEFF"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <line x1="50" y1="50" x2="50" y2="75" stroke="#7BF3FF" strokeWidth="1.8" strokeOpacity="0.7" strokeLinecap="round" />
+      <circle cx="50" cy="50" r="2.6" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
 export const STUDIO_THEME_LOGOS: Record<StudioThemeLogoId, ComponentType<ThemeLogoProps>> = {
+  carboncyan00: CarbonCyanMark,
   eink00000000: EInkMark,
   mono00000000: MonoMark,
   simpledark00: SimpleDarkMark,
@@ -508,4 +758,7 @@ export const STUDIO_THEME_LOGOS: Record<StudioThemeLogoId, ComponentType<ThemeLo
   lavender0000: LavenderMark,
   plum00000000: PlumMark,
   apricot00000: ApricotMark,
+  christmaslt0: ChristmasLightMark,
+  christmasdk0: ChristmasDarkMark,
+  newyearseve0: NewYearsEveMark,
 };

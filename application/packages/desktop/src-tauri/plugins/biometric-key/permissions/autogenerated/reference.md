@@ -136,4 +136,30 @@ Denies the open command without any pre-configured scope.
 
 </td>
 </tr>
+
+<tr>
+<td>
+
+`biometric-key:allow-secretPrompt`
+
+</td>
+<td>
+
+Enables the secretPrompt command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`biometric-key:deny-secretPrompt`
+
+</td>
+<td>
+
+Denies the secretPrompt command without any pre-configured scope.
+
+</td>
+</tr>
 </table>

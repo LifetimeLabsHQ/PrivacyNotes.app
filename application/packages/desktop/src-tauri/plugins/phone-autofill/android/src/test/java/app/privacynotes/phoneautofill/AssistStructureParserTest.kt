@@ -1,0 +1,510 @@
+package app.privacynotes.phoneautofill
+
+import android.text.InputType
+import android.view.View
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Anti-spoofing unit tests for AssistStructureParser covering Section 4.3
+ * and Section 7.1 item 5 invariants.
+ */
+class AssistStructureParserTest {
+    private val chromeCert = "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83"
+    private val bogusCert = "0000000000000000000000000000000000000000000000000000000000000000"
+
+    private fun loginFormNodes(
+        domain: String? = "github.com",
+        scheme: String? = "https",
+        secondDomain: String? = null,
+        pwVisibility: Int = View.VISIBLE,
+        pwWidth: Int = 200,
+        pwHeight: Int = 48,
+    ): List<ViewNodeSnapshot> {
+        val user = ViewNodeSnapshot(
+            id = "u",
+            webDomain = domain,
+            webScheme = scheme,
+            htmlTag = "input",
+            htmlAttrs = mapOf("type" to "text", "autocomplete" to "username"),
+            width = 200,
+            height = 48,
+        )
+        val pass = ViewNodeSnapshot(
+            id = "p",
+            visibility = pwVisibility,
+            webDomain = secondDomain ?: domain,
+            webScheme = scheme,
+            htmlTag = "input",
+            htmlAttrs = mapOf("type" to "password", "autocomplete" to "current-password"),
+            width = pwWidth,
+            height = pwHeight,
+        )
+        return listOf(ViewNodeSnapshot(id = "root", children = listOf(user, pass)))
+    }
+
+    @Test
+    fun verifiedBrowserHttpsMatchesOrigin() {
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = loginFormNodes("github.com", "https"),
+        )
+        assertNotNull(parsed)
+        assertTrue(parsed!!.isVerifiedBrowser)
+        assertEquals("https://github.com", parsed.webOrigin)
+        assertEquals("github.com", parsed.webHost)
+        assertEquals(1, parsed.usernameFields.size)
+        assertEquals(1, parsed.passwordFields.size)
+    }
+
+    @Test
+    fun spoofedChromePackageWithWrongCertIgnoresWebDomain() {
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = bogusCert,
+            roots = loginFormNodes("bank.example.com", "https"),
+        )
+        assertNotNull(parsed)
+        assertFalse(parsed!!.isVerifiedBrowser)
+        assertNull(parsed.webOrigin)
+        assertNull(parsed.webHost)
+    }
+
+    @Test
+    fun untrustedWebViewAppCannotSpoofWebDomain() {
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.evil.phishingapp",
+            callingCertSha256 = bogusCert,
+            roots = loginFormNodes("github.com", "https"),
+        )
+        assertNotNull(parsed)
+        assertFalse(parsed!!.isVerifiedBrowser)
+        assertNull(parsed.webOrigin)
+        assertNull(parsed.webHost)
+        assertEquals("com.evil.phishingapp", parsed.callingPackage)
+    }
+
+    @Test
+    fun verifiedBrowserRejectsInsecureHttpNonLocalhost() {
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = loginFormNodes("github.com", "http"),
+        )
+        assertNull(parsed)
+    }
+
+    @Test
+    fun verifiedBrowserAllowsHttpLocalhost() {
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = loginFormNodes("localhost", "http"),
+        )
+        assertNotNull(parsed)
+        assertEquals("http://localhost", parsed!!.webOrigin)
+    }
+
+    @Test
+    fun verifiedBrowserRejectsMixedDomainCrossOriginIframeForm() {
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = loginFormNodes(domain = "github.com", scheme = "https", secondDomain = "evil.example"),
+        )
+        assertNull(parsed)
+    }
+
+    @Test
+    fun invisibleAndZeroSizeFieldsAreRejected() {
+        val invisible = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = loginFormNodes(pwVisibility = View.INVISIBLE),
+        )
+        assertNotNull(invisible)
+        assertEquals(1, invisible!!.usernameFields.size)
+        assertEquals(0, invisible.passwordFields.size)
+
+        val zeroSize = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = loginFormNodes(pwWidth = 0, pwHeight = 0),
+        )
+        assertNotNull(zeroSize)
+        assertEquals(1, zeroSize!!.usernameFields.size)
+        assertEquals(0, zeroSize.passwordFields.size)
+
+        // Off-screen fields (positioned outside viewport) must be rejected
+        val offscreenTree = listOf(
+            ViewNodeSnapshot(
+                id = "root",
+                width = 1080,
+                height = 2400,
+                children = listOf(
+                    ViewNodeSnapshot(
+                        id = "u",
+                        left = 50,
+                        top = 100,
+                        width = 300,
+                        height = 50,
+                        webDomain = "github.com",
+                        webScheme = "https",
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "text", "autocomplete" to "username"),
+                    ),
+                    ViewNodeSnapshot(
+                        id = "offscreen_pw",
+                        left = 2000,
+                        top = 100,
+                        width = 300,
+                        height = 50,
+                        webDomain = "github.com",
+                        webScheme = "https",
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "password", "autocomplete" to "current-password"),
+                    ),
+                ),
+            )
+        )
+        val offscreenParsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = offscreenTree,
+            screenWidth = 1080,
+            screenHeight = 2400,
+        )
+        assertNotNull(offscreenParsed)
+        assertEquals(1, offscreenParsed!!.usernameFields.size)
+        assertEquals(0, offscreenParsed.passwordFields.size)
+
+        // Null webScheme rejected on API 28+ (allowNullScheme=false), permitted only on API 26-27
+        assertNull(
+            AssistStructureParser.parseSnapshots(
+                callingPackage = "com.android.chrome",
+                callingCertSha256 = chromeCert,
+                roots = loginFormNodes("github.com", null),
+                allowNullScheme = false,
+            )
+        )
+        assertNotNull(
+            AssistStructureParser.parseSnapshots(
+                callingPackage = "com.android.chrome",
+                callingCertSha256 = chromeCert,
+                roots = loginFormNodes("github.com", null),
+                allowNullScheme = true,
+            )
+        )
+    }
+
+    @Test
+    fun invisibleAncestorHidesAllDescendantFields() {
+        val hiddenTree = listOf(
+            ViewNodeSnapshot(
+                id = "hiddenParent",
+                visibility = View.GONE,
+                children = loginFormNodes(),
+            )
+        )
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = hiddenTree,
+        )
+        assertNull(parsed)
+    }
+
+    @Test
+    fun certBoundNativeAppMatchesOnlyMatchingCertDigest() {
+        val appCert = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        val items = listOf(
+            FillLoginEntry(
+                item = "pinned",
+                name = "Acme App",
+                pinned = false,
+                username = "alice",
+                password = "pw",
+                totp = "",
+                urls = listOf("androidapp://com.acme.app#sha256:$appCert"),
+            ),
+            FillLoginEntry(
+                item = "unpinned",
+                name = "Legacy Acme",
+                pinned = false,
+                username = "bob",
+                password = "pw2",
+                totp = "",
+                urls = listOf("androidapp://com.acme.app"),
+            ),
+        )
+
+        val exact = SiteMatcher.matchAndroidApp(items, "com.acme.app", appCert)
+        assertEquals(listOf("pinned"), exact.map { it.item })
+
+        val wrongCert = SiteMatcher.matchAndroidApp(items, "com.acme.app", bogusCert)
+        assertTrue(wrongCert.isEmpty())
+
+        val manual = SiteMatcher.matchUnpinnedAndroidApp(items, "com.acme.app")
+        assertEquals(listOf("unpinned"), manual.map { it.item })
+    }
+
+    @Test
+    fun nativeAndroidInputTypeAndHintsClassifyCleanly() {
+        val nativeForm = listOf(
+            ViewNodeSnapshot(
+                id = "u",
+                autofillHints = listOf(View.AUTOFILL_HINT_EMAIL_ADDRESS),
+                width = 300,
+                height = 50,
+            ),
+            ViewNodeSnapshot(
+                id = "p",
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                width = 300,
+                height = 50,
+            ),
+            ViewNodeSnapshot(
+                id = "o",
+                htmlTag = "input",
+                htmlAttrs = mapOf("autocomplete" to "one-time-code"),
+                width = 200,
+                height = 50,
+            ),
+        )
+        val parsed = AssistStructureParser.parseSnapshots("com.acme.native", bogusCert, nativeForm)
+        assertNotNull(parsed)
+        assertEquals(1, parsed!!.usernameFields.size)
+        assertEquals(1, parsed.passwordFields.size)
+        assertEquals(1, parsed.otpFields.size)
+    }
+
+    @Test
+    fun containerWithHintRedirectsToFirstAutofillableTextChild() {
+        val composeWrapper = listOf(
+            ViewNodeSnapshot(
+                id = "wrapper",
+                autofillType = View.AUTOFILL_TYPE_NONE,
+                autofillHints = listOf(View.AUTOFILL_HINT_USERNAME),
+                width = 400,
+                height = 80,
+                children = listOf(
+                    ViewNodeSnapshot(
+                        id = "inner_edit",
+                        autofillType = View.AUTOFILL_TYPE_TEXT,
+                        textValue = "alice@example.com",
+                        width = 380,
+                        height = 60,
+                    ),
+                ),
+            ),
+        )
+        val parsed = AssistStructureParser.parseSnapshots("com.acme.compose", bogusCert, composeWrapper)
+        assertNotNull(parsed)
+        assertEquals(1, parsed!!.usernameFields.size)
+        assertEquals("inner_edit", parsed.usernameFields.first().id)
+        assertEquals("alice@example.com", parsed.usernameFields.first().value)
+    }
+
+    @Test
+    fun focusedPartitionOriginScopingIgnoresUnrelatedIframesAndNeverMixesOrigins() {
+        // Page has a legitimate https://accounts.nintendo.com login form (focused),
+        // an unrelated about:blank/http ad iframe with no fillable fields, and a
+        // third-party captcha/widget iframe with an input. Focused origin wins cleanly
+        // and only fields from https://accounts.nintendo.com are returned.
+        val roots = listOf(
+            ViewNodeSnapshot(
+                id = "chrome_root",
+                width = 1080,
+                height = 2400,
+                children = listOf(
+                    ViewNodeSnapshot(
+                        id = "ad_frame",
+                        webDomain = "ads.example.com",
+                        webScheme = "http",
+                        width = 1080,
+                        height = 100,
+                    ),
+                    ViewNodeSnapshot(
+                        id = "login_frame",
+                        webDomain = "accounts.nintendo.com",
+                        webScheme = "https",
+                        width = 1080,
+                        height = 1200,
+                        children = listOf(
+                            ViewNodeSnapshot(
+                                id = "nintendo_user",
+                                isFocused = true,
+                                htmlTag = "input",
+                                htmlAttrs = mapOf("type" to "email", "autocomplete" to "username"),
+                                width = 800,
+                                height = 100,
+                            ),
+                            ViewNodeSnapshot(
+                                id = "nintendo_pass",
+                                htmlTag = "input",
+                                htmlAttrs = mapOf("type" to "password", "autocomplete" to "current-password"),
+                                width = 800,
+                                height = 100,
+                            ),
+                        ),
+                    ),
+                    ViewNodeSnapshot(
+                        id = "third_party_frame",
+                        webDomain = "captcha.example.org",
+                        webScheme = "https",
+                        width = 800,
+                        height = 300,
+                        children = listOf(
+                            ViewNodeSnapshot(
+                                id = "captcha_email",
+                                htmlTag = "input",
+                                htmlAttrs = mapOf("type" to "email", "name" to "email"),
+                                width = 400,
+                                height = 60,
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = roots,
+            screenWidth = 1080,
+            screenHeight = 2400,
+        )
+        assertNotNull(parsed)
+        assertEquals("https://accounts.nintendo.com", parsed!!.webOrigin)
+        assertEquals("accounts.nintendo.com", parsed.webHost)
+        assertEquals(listOf("nintendo_user", "nintendo_pass"), parsed.fields.map { it.id })
+
+        // If the user focused a field inside an insecure http:// iframe, fail closed.
+        val insecureFocused = listOf(
+            ViewNodeSnapshot(
+                id = "insecure_frame",
+                webDomain = "insecure.example.com",
+                webScheme = "http",
+                children = listOf(
+                    ViewNodeSnapshot(
+                        id = "bad_u",
+                        isFocused = true,
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "text", "autocomplete" to "username"),
+                        width = 400,
+                        height = 60,
+                    ),
+                ),
+            ),
+        )
+        assertNull(
+            AssistStructureParser.parseSnapshots("com.android.chrome", chromeCert, insecureFocused)
+        )
+    }
+
+    @Test
+    fun chromeVirtualScrolledInputsAcceptedWhileNegativeAndZeroTrapsRejected() {
+        val roots = listOf(
+            ViewNodeSnapshot(
+                id = "content_view",
+                width = 1080,
+                height = 2400,
+                scrollY = 0,
+                webDomain = "accounts.nintendo.com",
+                webScheme = "https",
+                children = listOf(
+                    ViewNodeSnapshot(
+                        id = "scrolled_user",
+                        left = 40,
+                        top = 2800,
+                        width = 900,
+                        height = 120,
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "text", "autocomplete" to "username"),
+                    ),
+                    ViewNodeSnapshot(
+                        id = "scrolled_pass",
+                        left = 40,
+                        top = 2960,
+                        width = 900,
+                        height = 120,
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "password", "autocomplete" to "current-password"),
+                    ),
+                    ViewNodeSnapshot(
+                        id = "css_hidden_negative",
+                        left = 40,
+                        top = -9999,
+                        width = 900,
+                        height = 120,
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "password", "autocomplete" to "current-password"),
+                    ),
+                    ViewNodeSnapshot(
+                        id = "css_hidden_zero",
+                        left = 40,
+                        top = 200,
+                        width = 0,
+                        height = 0,
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "password", "autocomplete" to "current-password"),
+                    ),
+                ),
+            ),
+        )
+        val parsed = AssistStructureParser.parseSnapshots(
+            callingPackage = "com.android.chrome",
+            callingCertSha256 = chromeCert,
+            roots = roots,
+            screenWidth = 1080,
+            screenHeight = 2400,
+        )
+        assertNotNull(parsed)
+        assertEquals(listOf("scrolled_user", "scrolled_pass"), parsed!!.fields.map { it.id })
+
+        // Far-below-page unfocused CSS decoy must be rejected while focused/reasonable scrolled fields stay accepted.
+        val deepDecoy = listOf(
+            ViewNodeSnapshot(
+                id = "deep_decoy",
+                left = 40,
+                top = 50000,
+                width = 900,
+                height = 120,
+                webDomain = "accounts.nintendo.com",
+                webScheme = "https",
+                htmlTag = "input",
+                htmlAttrs = mapOf("type" to "password", "autocomplete" to "current-password"),
+            ),
+        )
+        assertNull(
+            AssistStructureParser.parseSnapshots("com.android.chrome", chromeCert, deepDecoy, screenWidth = 1080, screenHeight = 2400)
+        )
+    }
+
+    @Test
+    fun wrapperWithNoFillableChildDoesNotEmitPhantomField() {
+        val emptyWrapper = listOf(
+            ViewNodeSnapshot(
+                id = "label_wrapper",
+                autofillType = View.AUTOFILL_TYPE_NONE,
+                autofillHints = listOf(View.AUTOFILL_HINT_USERNAME),
+                width = 400,
+                height = 80,
+                children = listOf(
+                    ViewNodeSnapshot(
+                        id = "static_label",
+                        autofillType = View.AUTOFILL_TYPE_NONE,
+                        width = 380,
+                        height = 60,
+                    ),
+                ),
+            ),
+        )
+        assertNull(AssistStructureParser.parseSnapshots("com.acme.app", bogusCert, emptyWrapper))
+    }
+}

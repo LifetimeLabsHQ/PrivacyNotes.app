@@ -41,6 +41,7 @@ import { GapCursor } from '@tiptap/pm/gapcursor';
 import { useTranslation } from 'react-i18next';
 import { CaretDown, CaretRight } from './icons';
 import { CALLOUT_BY_TYPE, canonicalCalloutType, type CalloutType } from './calloutTypes';
+import { COMPLETED_FOLD_META } from './calloutKeywords';
 import { KanbanBoardView, KanbanColumnView, type KanbanOptions } from './KanbanBoard';
 import { BlockGrip } from './BlockGrip';
 import { isBoard, isColumn, kanbanNormalizePlugin } from './kanban';
@@ -232,15 +233,29 @@ function CalloutView(props: NodeViewProps) {
   // shows the type as the default title). The title is the first child.
   const titleEmpty =
     node.firstChild?.type.name === 'calloutTitle' && node.firstChild.content.size === 0;
-  const label = t(`callout.types.${type}`);
+  const isCompletedFold = type === 'fold' && String(node.attrs.meta ?? '').toLowerCase() === COMPLETED_FOLD_META;
+  let completedCount = 0;
+  if (isCompletedFold) {
+    node.forEach((child) => {
+      if (child.type.name === 'taskList') completedCount += child.childCount;
+    });
+  }
+  const label = isCompletedFold
+    ? completedCount > 0
+      ? `${t('completedTasks.title')} (${completedCount})`
+      : t('completedTasks.title')
+    : t(`callout.types.${type}`);
+  const wrapperStyle = isCompletedFold && completedCount > 0 && !titleEmpty
+    ? { ...accent, ['--pn-completed-count' as string]: `" (${completedCount})"` }
+    : accent;
 
   return (
     <NodeViewWrapper
       as="div"
-      className={`pn-callout pn-callout-${type}${folded ? ' pn-callout-folded' : ''}`}
+      className={`pn-callout pn-callout-${type}${isCompletedFold ? ' pn-callout-completed' : ''}${folded ? ' pn-callout-folded' : ''}`}
       data-callout=""
       data-type={type}
-      style={accent as React.CSSProperties}
+      style={wrapperStyle as React.CSSProperties}
     >
       <button
         type="button"

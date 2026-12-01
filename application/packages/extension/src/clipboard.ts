@@ -8,11 +8,10 @@
 import { browser } from 'wxt/browser';
 import { hashHex } from '@notes/shared/extension';
 import type { OffscreenMessage } from './messages';
+import { readPrefs } from './prefs';
 
 export const CLEAR_ALARM = 'clear-clipboard';
 const CLEAR_KEY = 'clipboardHash';
-// Spec: docs/internal/plans/browser-extension-build.md (section 3.4, 30 seconds)
-export const CLEAR_AFTER_MS = 30_000;
 
 const hasDom = () => typeof document !== 'undefined' && typeof DOMParser === 'function';
 
@@ -56,10 +55,17 @@ async function readClipboard(): Promise<string | null> {
 
 const valueHash = (text: string) => hashHex(new TextEncoder().encode(`pn-clipboard:${text}`));
 
-/** Remember a copied secret, so the alarm can clear it if it is still there. */
+/** Remember a copied secret so the alarm can clear it if it is still there.
+ *  Respects the user's `clearClipboard` preference (0 disables clearing). */
 export async function clearLater(text: string): Promise<void> {
+  const seconds = (await readPrefs()).clearClipboard;
+  if (!seconds) {
+    await browser.storage.session.remove(CLEAR_KEY);
+    await browser.alarms.clear(CLEAR_ALARM);
+    return;
+  }
   await browser.storage.session.set({ [CLEAR_KEY]: valueHash(text) });
-  browser.alarms.create(CLEAR_ALARM, { when: Date.now() + CLEAR_AFTER_MS });
+  browser.alarms.create(CLEAR_ALARM, { when: Date.now() + seconds * 1000 });
 }
 
 export async function copySecret(text: string): Promise<boolean> {

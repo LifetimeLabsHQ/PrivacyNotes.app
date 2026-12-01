@@ -10,7 +10,8 @@
  * default.
  * Spec: docs/internal/specs/folder-tag-icons.md (sections 3.6 and 8)
  */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { IconContext } from '../icons';
 import { customIconDataUrl, isCustomIconId, type CustomIcons } from '../customIcons';
 import { LOGO_SHARD_STARTS } from './logos/shards.gen';
 
@@ -18,6 +19,12 @@ type LookIconsModule = typeof import('./lookIcons');
 type LookLogosModule = typeof import('./lookLogos.gen');
 type LookEmojisModule = typeof import('./lookEmojis.gen');
 type LogoPaths = Readonly<Record<string, readonly string[]>>;
+type LookIconWeight = 'thin' | 'light' | 'regular' | 'bold';
+
+function normalizeLookWeight(weight?: string): LookIconWeight {
+  if (weight === 'thin' || weight === 'light' || weight === 'regular' || weight === 'bold') return weight;
+  return 'regular';
+}
 /** Either the SVG paths of an icon/logo, a Unicode emoji string, or a validated
  *  custom icon image data URL. */
 export type LookArt = readonly string[] | string | { img: string };
@@ -46,6 +53,12 @@ function lazyModule<T>(load: () => Promise<T>) {
 }
 
 const icons = lazyModule(() => import('./lookIcons'));
+const iconPathsByWeight: Record<LookIconWeight, ReturnType<typeof lazyModule<LogoPaths>>> = {
+  thin: lazyModule(() => import('./lookIconPaths.thin.gen').then((m) => m.LOOK_ICON_PATHS)),
+  light: lazyModule(() => import('./lookIconPaths.light.gen').then((m) => m.LOOK_ICON_PATHS)),
+  regular: lazyModule(() => import('./lookIconPaths.regular.gen').then((m) => m.LOOK_ICON_PATHS)),
+  bold: lazyModule(() => import('./lookIconPaths.bold.gen').then((m) => m.LOOK_ICON_PATHS)),
+};
 const logos = lazyModule(() => import('./lookLogos.gen'));
 const emojis = lazyModule(() => import('./lookEmojis.gen'));
 const logoIndex = lazyModule<LogoIndex>(() =>
@@ -74,24 +87,38 @@ function shardBox(n: number) {
 }
 
 function useLazyModule<T>(box: ReturnType<typeof lazyModule<T>>, wanted: boolean): T | null {
-  const [mod, setMod] = useState<T | null>(box.loaded);
+  const [state, setState] = useState<{ box: typeof box; mod: T | null }>(() => ({ box, mod: box.loaded }));
+  const current = state.box === box ? (state.mod ?? box.loaded) : box.loaded;
   useEffect(() => {
-    if (mod || !wanted) return;
+    if (current || !wanted) return;
     let live = true;
     box.load().then(
       (m) => {
-        if (live) setMod(m);
+        if (live) setState({ box, mod: m });
       },
       () => {},
     );
     return () => {
       live = false;
     };
-  }, [box, mod, wanted]);
+  }, [box, current, wanted]);
   // A part another component loaded counts too: the picker's grid asks for
   // the paths of the recent logos alone, and with none it never loads the
   // curated set itself, yet must draw it once the Logo tab has.
-  return mod ?? box.loaded;
+  return current;
+}
+
+/** The look-icon SVG paths for the active Icon weight (Settings > Design),
+ *  lazy-loaded per weight so each device downloads only the weight it uses.
+ *  Keeps the previously loaded table visible while switching weights so glyphs
+ *  never flash blank. */
+export function useLookIconPaths(wanted = true, weightOverride?: string): LogoPaths | null {
+  const ctxWeight = useContext(IconContext).weight;
+  const weight = normalizeLookWeight(weightOverride ?? ctxWeight);
+  const loaded = useLazyModule(iconPathsByWeight[weight], wanted);
+  const lastRef = useRef<LogoPaths | null>(loaded);
+  if (loaded) lastRef.current = loaded;
+  return loaded ?? (wanted ? lastRef.current : null);
 }
 
 /** The icon catalog once it is here, else null. `wanted` false never loads
@@ -172,31 +199,31 @@ export function useLogoPaths(ids: readonly (string | null | undefined)[]): (id: 
  *  the catalog it lives in, the emoji string or custom image data URL
  *  (synchronous, no chunk load), or undefined while a catalog loads or for an
  *  id this build does not know. */
-export function useLookPaths(id: string | null | undefined, customIcons?: CustomIcons): LookArt | undefined {
+export function useLookPaths(id: string | null | undefined, customIcons?: CustomIcons, weightOverride?: string): LookArt | undefined {
   const custom = customIconDataUrl(customIcons, id);
   const customId = isCustomIconId(id);
   const emoji = !customId ? emojiChar(id) : null;
   const logo = !customId && !emoji && isLogoId(id);
-  const iconCatalog = useLookIcons(!!id && !customId && !logo && !emoji);
+  const iconPaths = useLookIconPaths(!!id && !customId && !logo && !emoji, weightOverride);
   const logoPaths = useLogoPaths(logo ? [id] : []);
   if (!id) return undefined;
   if (customId) return custom ? { img: custom } : undefined;
   if (emoji) return emoji;
-  return logo ? logoPaths(id) : iconCatalog?.LOOK_ICONS[id];
+  return logo ? logoPaths(id) : iconPaths?.[id];
 }
 
 /** The paths of these icons and logos, for a reader outside React (the
  *  HTML and PDF export). An id no part knows is left out. */
-export async function loadLookPaths(ids: readonly string[]): Promise<Map<string, readonly string[]>> {
+export async function loadLookPaths(ids: readonly string[], weight?: string): Promise<Map<string, readonly string[]>> {
   const out = new Map<string, readonly string[]>();
   const logoIds = ids.filter(isLogoId);
   const iconIds = ids.filter((id) => !isLogoId(id) && !isEmojiId(id) && !isCustomIconId(id));
-  const [iconMod, curated] = await Promise.all([
-    iconIds.length ? icons.load() : null,
+  const [iconPaths, curated] = await Promise.all([
+    iconIds.length ? iconPathsByWeight[normalizeLookWeight(weight)].load() : null,
     logoIds.length ? logos.load() : null,
   ]);
   for (const id of iconIds) {
-    const paths = iconMod?.LOOK_ICONS[id];
+    const paths = iconPaths?.[id];
     if (paths) out.set(id, paths);
   }
   const rest = logoIds.filter((id) => !curated?.LOOK_LOGO_PATHS[id]);

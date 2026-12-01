@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Deinen Craft-Space exportieren",
+      "metaTitle": "So exportierst du deine Craft-Notizen - PrivacyNotes",
+      "lead": "Exportiere deinen Craft-Space als Markdown oder TextBundle, und PrivacyNotes baut deine Ordner nach, macht aus Craft-Links Notiz-Links, wandelt Hervorhebungen, Toggles und Hinweisboxen um und importiert deine Bilder und Dateien.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Das Drei-Punkte-Menü von Craft unter All Docs, rechts geöffnet, mit Show Daily Notes, Import, Export as Markdown und Export as TextBundle.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Deinen ganzen Space als Markdown exportieren",
+          "steps": [
+            "Öffne Craft im Web oder in der Desktop-App und klicke in der linken Seitenleiste auf All Docs.",
+            "Klicke oben rechts in der Dokumentliste auf das Drei-Punkte-Menü (...).",
+            "Wähle \"Export as Markdown\". Das ist in jedem Craft-Tarif kostenlos und packt deine Ordner, Notizen, Bilder und angehängten Dateien in ein einziges Archiv.",
+            "Wenn Craft den Export fertig gebaut hat, klicke auf Download und speichere die .zip-Datei. Falls Craft Web die Datei ohne Endung speichert (Name \"zip\"), benenne sie so um, dass sie auf .zip endet.",
+            "Ziehe diese .zip unverändert in PrivacyNotes, ohne sie zu entpacken."
+          ],
+          "p": [
+            "Hast du Craft Plus und schon als TextBundle exportiert, ziehe diese .zip- oder .textpack-Datei in dieselbe Craft-Zeile. Ein einzelnes Dokument über Share > Export > Markdown (.md) lässt sich ebenfalls für sich importieren, allerdings bleiben Bilder in Einzeldatei-Exporten Links ins Netz."
+          ]
+        },
+        {
+          "h": "Wähle Markdown oder TextBundle, nicht PDF oder Word",
+          "p": [
+            "PDF-, Image- und MS-Word-Exporte machen deine Dokumente flach und verlieren die Links zwischen Seiten. Wähle in All Docs \"Export as Markdown\", damit deine Ordnerhierarchie, Bilder, PDFs und andere Anhänge in .assets-Ordnern gebündelt bleiben."
+          ]
+        },
+        {
+          "h": "Was mitkommt",
+          "p": [
+            "Ordner werden verschachtelt so nachgebaut, wie du sie angelegt hast, und Dokumente in Unsorted landen auf der obersten Ebene. Unterseiten und Cards fügt Craft unter Überschriften ein, ihr Text bleibt also in der übergeordneten Notiz.",
+            "Überschriften, Fett, Kursiv, Durchgestrichen, Inline-Code, Craft-Hervorhebungen (::text::), Codeblöcke mit Sprache, Formeln im Text und als Block, Tabellen, verschachtelte Listen, Trennlinien und Checklisten kommen mit. Toggles werden zu aufklappbaren Hinweisboxen, Block decorations werden zu Hinweisboxen, [interne Craft-Links werden zu Notiz-Links](/de/help/note-links), #Tags im Text bleiben Tags, und Bilder, PDFs, Audio und andere angehängte Dateien werden in deinen Speicher importiert.",
+            "Daily Notes mit Inhalt werden als Tagebucheinträge an ihrem Kalendertag importiert, und ein Task inbox oder Task logbook mit Inhalt wird als Aufgabenliste importiert. Den Sternchen-Status und Dokumente in Recently Deleted lässt Craft in seinem Export weg."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Deinen Anytype-Space exportieren",

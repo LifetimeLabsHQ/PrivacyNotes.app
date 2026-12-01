@@ -19,6 +19,9 @@
     "add": "Hinzufügen",
     "clearSearch": "Suche zurücksetzen"
   },
+  "pro": {
+    "feature": "Pro-Funktion"
+  },
   "state": {
     "loading": "Wird geladen…",
     "saving": "Wird gespeichert…",
@@ -53,7 +56,58 @@
   "hotkeys": {
     "heading": "Tastenkürzel-Hilfe",
     "typingNote": "Die meisten Tastenkürzel werden ignoriert, während du in ein Textfeld tippst, sodass normale Tasten wie J und K weiterhin J und K schreiben.",
-    "cheatSheet": "Kurzübersicht zum Ausdrucken"
+    "cheatSheet": "Kurzübersicht zum Ausdrucken",
+    "desktopMore": "Die Desktop-App hat weitere Tastenkürzel: Tabs, Bereiche und neue Einträge.",
+    "groups": {
+      "navigation": "Navigation",
+      "drawTools": "Werkzeuge",
+      "drawEditing": "Bearbeiten"
+    },
+    "actions": {
+      "quickSwitcher": "Ninja öffnen: alles finden, hinzufügen oder ausführen",
+      "focusSearch": "Suche fokussieren",
+      "commandMode": "Befehle (oder > in die Suche tippen)",
+      "moveInList": "In der Liste nach unten / oben",
+      "listStep": "Vorheriger / nächster Eintrag in der Liste",
+      "history": "Im Verlauf zurück / vor",
+      "goToSection": "Seitenleisten-Bereich 1 bis 9",
+      "switchSpace": "Bereich wechseln: Persönlich / Arbeit (Pro)",
+      "movePanes": "Nächster / vorheriger Bereich",
+      "clearSearch": "Suche / Filter leeren / Notiz schließen",
+      "newMenu": "Neuer Eintrag, dann sein Buchstabe",
+      "quickAdd": "Schnell hinzufügen: ein Titel mit Tag und Uhrzeit",
+      "calendarKeys": "Kalender: heute / Tag / Woche / Monat / neu",
+      "vaultKeys": "Tresor: Benutzer/Passwort/2FA/URL/öffnen/groß/bearbeiten",
+      "moveToTrash": "Löschen / nachfragen",
+      "selectSeveral": "Mehrere Einträge auswählen",
+      "selectRange": "Einen Bereich auswählen (beim Auswählen)",
+      "openInTab": "In einem Tab öffnen (oder Mittelklick)",
+      "closeTab": "Tab schließen",
+      "nextTab": "Nächster / vorheriger Tab",
+      "findInNote": "In der Notiz suchen (erneut drücken zum Schließen)",
+      "toggleOutline": "Gliederung ein-/ausblenden",
+      "toggleConnections": "Verknüpfungen ein-/ausblenden",
+      "insertLink": "Link einfügen (beim Bearbeiten)",
+      "markdownView": "Markdown-Ansicht ein / aus",
+      "invisibles": "Unsichtbare Zeichen ein / aus",
+      "insertDate": "Datum / Datum und Uhrzeit einfügen",
+      "undoRedo": "Rückgängig / Wiederholen",
+      "headings": "Überschriften",
+      "indentOutdent": "Einzug einer Liste vergrößern / verkleinern",
+      "insertCallout": "Hinweisbox ([! in einer leeren Zeile)",
+      "openSettings": "Einstellungen / Tastenkürzel-Hilfe",
+      "toggleSidebar": "Seitenleiste ein-/ausblenden",
+      "toggleTheme": "Zwischen hellem / dunklem Modus wechseln",
+      "appZoom": "App größer / kleiner",
+      "zenMode": "Zen (Pro) / Vollbild",
+      "drawHand": "Zeichenfläche verschieben (Hand)",
+      "drawEditText": "Text bearbeiten / Bearbeitung beenden",
+      "drawGroup": "Gruppieren / Gruppierung aufheben",
+      "drawZoom": "Vergrößern / verkleinern",
+      "drawZoomReset": "Zoom zurücksetzen / an Fenster anpassen",
+      "drawSearch": "In der Zeichnung suchen",
+      "drawHelp": "Diese Liste anzeigen"
+    }
   },
   "palette": {
     "label": "Befehle",
@@ -176,8 +230,13 @@
   "sshKeyForm": {
     "label": "Bezeichnung",
     "labelPlaceholder": "z. B. GitHub-Deploy-Key",
+    "host": "Benutzer / Host",
+    "hostPlaceholder": "z. B. ubuntu@192.168.1.100",
+    "copyHost": "Benutzer / Host kopieren",
     "publicKey": "Public key",
     "copyPublicKey": "Öffentlichen Schlüssel kopieren",
+    "fingerprint": "Schlüssel-Fingerabdruck",
+    "copyFingerprint": "Fingerabdruck kopieren",
     "privateKey": "Private key",
     "copyPrivateKey": "Privaten Schlüssel kopieren",
     "downloadPublicKey": "Öffentlichen Schlüssel herunterladen",

@@ -40,7 +40,7 @@
  * sign-out wipe deletes the record (notesRepo.ts clearLocalDatabase).
  */
 import { db, type LocalNote } from './db';
-import { nextStamp } from './notesRepo';
+import { healthDeleteTokensOf, nextStamp, rememberDeletedHealthSyncIds } from './notesRepo';
 
 const DAY_MS = 86_400_000;
 
@@ -125,7 +125,9 @@ export async function purgeExpiredTrash(
     }
     const seenAt = Object.fromEntries(Object.entries(seen).map(([id, e]) => [id, e.at]));
     const expired = selectExpiredTrash(trashed, days, now, demo, seenAt);
+    const healthTokens: string[] = [];
     for (const n of expired) {
+      healthTokens.push(...healthDeleteTokensOf(n));
       if (demo && n.syncedNonce == null) {
         await db.notes.delete(n.id);
       } else {
@@ -133,6 +135,7 @@ export async function purgeExpiredTrash(
       }
       delete seen[n.id];
     }
+    if (healthTokens.length > 0) await rememberDeletedHealthSyncIds(healthTokens);
     await db.kv.put({ key: TRASH_SEEN_KEY, value: JSON.stringify(seen) });
     return expired.map((n) => ({ id: n.id, body: n.body }));
   });

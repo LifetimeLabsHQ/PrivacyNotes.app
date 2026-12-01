@@ -21,8 +21,10 @@ import { useEffect, useRef } from 'react';
 import { detectPlatform } from './devices';
 import { normalizeUrl } from './linkBody';
 import { perFileLimit } from './attachmentValidation';
+import { PRO_BASE_STORAGE_BYTES } from './pricing';
 import { isSupportedImage } from './imageProcessing';
 import { isDemoMode, proUnlocked } from './demo';
+import { writeClipPictures } from './clipMessages';
 import {
   clearShareInboxPendingMark,
   hasLiveSignIn,
@@ -55,6 +57,8 @@ export interface SharedItem {
   folderId?: string;
   /** Chosen tags to apply on save. */
   tags?: string[];
+  /** Whether a shared URL clipped as a page should include images. */
+  clipPictures?: boolean;
 }
 
 interface ShareChoice {
@@ -64,6 +68,7 @@ interface ShareChoice {
   taskListId?: string | null;
   folderId?: string | null;
   tags?: string[];
+  clipPictures?: boolean;
 }
 
 export type ShareApproval =
@@ -83,13 +88,14 @@ export interface ShareCatalogPayload {
   taskLists: { id: string; title: string }[];
   folders: { id: string; name: string }[];
   tags: string[];
+  clipPictures?: boolean;
 }
 
 type ShareFile = { id: string; name: string; mime: string; size: number };
 
 export type ShareStep =
   | { kind: 'bookmark'; id: string; url: string; title: string; text?: string; folderId?: string; tags?: string[] }
-  | { kind: 'clip'; id: string; url: string; title: string; text?: string; folderId?: string; tags?: string[] }
+  | { kind: 'clip'; id: string; url: string; title: string; text?: string; clipPictures?: boolean; folderId?: string; tags?: string[] }
   | { kind: 'note'; id: string; title?: string; text: string; url?: string; folderId?: string; tags?: string[] }
   | { kind: 'task'; id: string; url?: string; title?: string; text?: string; taskListId?: string }
   | { kind: 'journal'; id: string; url?: string; title?: string; text?: string; tags?: string[] }
@@ -158,6 +164,7 @@ export function planShares(items: SharedItem[]): ShareStep[] {
           url: item.url,
           title: item.title ?? '',
           ...(item.text ? { text: item.text } : {}),
+          ...(typeof item.clipPictures === 'boolean' ? { clipPictures: item.clipPictures } : {}),
           ...org,
         });
       } else if (item.target === 'task') {
@@ -322,7 +329,7 @@ export interface ShareHandlers {
   /** Saves a bookmark, or finds the one already saved. Returns its id, or null if aborted. */
   addBookmark: (url: string, title: string, opts?: ShareOrg & { text?: string }) => Promise<string | null>;
   /** Clips a web page into a full note, falling back to a bookmark when clipping fails. */
-  addClip?: (url: string, title: string, opts?: ShareOrg & { text?: string }) => Promise<string | null>;
+  addClip?: (url: string, title: string, opts?: ShareOrg & { text?: string; clipPictures?: boolean }) => Promise<string | null>;
   /** Saves a note and returns its id, or null if aborted. */
   addNote: (text: string, opts?: ShareOrg & { title?: string; url?: string }) => Promise<string | null>;
   /** Appends a task item to the chosen task list (or Quick Tasks fallback). */
@@ -373,7 +380,7 @@ let catalogGen = 0;
  */
 export function publishShareLimit(isPro: boolean, maxTotalBytes: number) {
   if (detectPlatform() !== 'ios' || isDemoMode() || !hasLiveSignIn()) return;
-  const limit = perFileLimit(proUnlocked(isPro), maxTotalBytes > 500 * 1000 * 1000);
+  const limit = perFileLimit(proUnlocked(isPro), maxTotalBytes > PRO_BASE_STORAGE_BYTES);
   if (limit === publishedLimit) return;
   const gen = ++limitGen;
   const stamp = signInStamp();
@@ -468,6 +475,7 @@ function applyApprovalChoice(items: SharedItem[], choice: ShareChoice): SharedIt
   const taskListId = choice.target === 'task' && choice.taskListId ? choice.taskListId : undefined;
   const title = choice.title?.trim() || undefined;
   const text = choice.text?.trim() || undefined;
+  const clipPictures = choice.target === 'clip' && typeof choice.clipPictures === 'boolean' ? choice.clipPictures : undefined;
 
   return items.map((it) => {
     if (it.kind === 'file') {
@@ -487,6 +495,7 @@ function applyApprovalChoice(items: SharedItem[], choice: ShareChoice): SharedIt
         target: choice.target,
         ...(title !== undefined ? { title } : {}),
         ...(text !== undefined ? { text } : {}),
+        ...(clipPictures !== undefined ? { clipPictures } : {}),
         ...(taskListId ? { taskListId } : {}),
         ...(folderId ? { folderId } : {}),
         ...(choice.target !== 'task' && tags ? { tags } : {}),
@@ -502,6 +511,7 @@ function applyApprovalChoice(items: SharedItem[], choice: ShareChoice): SharedIt
         target: choice.target,
         title: title ?? it.title,
         text: text ?? undefined,
+        ...(clipPictures !== undefined ? { clipPictures } : {}),
         ...(taskListId ? { taskListId } : {}),
         ...(folderId ? { folderId } : {}),
         ...(choice.target !== 'task' && tags ? { tags } : {}),
@@ -628,7 +638,13 @@ export async function drainOnce(
           ids = [step.id];
         }
       } else if (step.kind === 'clip') {
-        const opts = orgOf(step) || step.text ? { ...orgOf(step), ...(step.text ? { text: step.text } : {}) } : undefined;
+        const opts = orgOf(step) || step.text || typeof step.clipPictures === 'boolean'
+          ? {
+              ...orgOf(step),
+              ...(step.text ? { text: step.text } : {}),
+              ...(typeof step.clipPictures === 'boolean' ? { clipPictures: step.clipPictures } : {}),
+            }
+          : undefined;
         const saved = h.addClip
           ? await h.addClip(step.url, step.title, opts)
           : await h.addBookmark(step.url, step.title, opts);
@@ -636,6 +652,7 @@ export async function drainOnce(
           if (!stillLive()) return;
           ids = [];
         } else {
+          if (typeof step.clipPictures === 'boolean') writeClipPictures(step.clipPictures);
           last = saved;
           ids = [step.id];
         }

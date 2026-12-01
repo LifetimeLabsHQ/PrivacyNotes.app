@@ -30,11 +30,13 @@ import { QuotaRing } from './QuotaRing';
 import { RatingStar } from './RatingStar';
 import { isStorageConfigured, getStoragePackages, isBetaPricing } from './paddle';
 import { startStorageCheckout, startStorageUpgrade, openNativeSubscriptionManagement, storageProductId, PRO_PRODUCT_ID, isNativeStoreBuild, restoreNativePurchases, type RestoreOutcome } from './billing';
-import { STORAGE_ADDON_PRICE, STORAGE_PACKAGES, PRO_PRICE, EARLY_PRICE } from './pricing';
+import { STORAGE_ADDON_PRICE, STORAGE_PACKAGES, PRO_PRICE, EARLY_PRICE, PRO_BASE_STORAGE_GB, earlyPriceDaysLeft } from './pricing';
 import { useStorePrices, type StorePrice } from './storePrices';
 import { formatInstant, formatRelative } from './intlFormat';
 import { SectionEyebrow, SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI';
-import { Badge, Button, Callout, IconButton, IconUpgrade, Modal, ModalFooter, ProgressBar, StatusLine, Step } from './ui';
+import { Badge, Button, Callout, FeedbackButton, IconButton, IconUpgrade, Modal, ModalFooter, ProgressBar, StatusLine, Step } from './ui';
+import { filesInOwnStorage, notesInStorageNow, onOwnStorageChoice, ownStorageSize, storageArmingNow } from './ownStorageUse';
+import { formatFileSize } from './attachmentValidation';
 import { SyncPanel } from './SyncPanel';
 import { DmsPanel } from './DmsPanel';
 import { HelpChip } from './HelpChip';
@@ -84,6 +86,8 @@ type Props = {
   localStorageBytes?: number;
   /** Server + local storage totals for ID & Sync's Support report. */
   storageReport?: { serverNotesBytes: number; serverFilesBytes: number; localBytes?: number };
+  /** Settings > Storage > Your own storage, for the row under the usage (own-storage.md, O7); absent while that tab is hidden. */
+  onOpenOwnStorage?: () => void;
   /**
    * Whether a sync pass is running right now. Owned by the app shell,
    * passed in so this panel can report the same live state the footer
@@ -131,13 +135,51 @@ type RevokeTarget = { slot: DeviceSlot; rows: [DeviceRow, ...DeviceRow[]] };
  * Pro status is surfaced with a badge + an upsell block for free
  * users.
  */
-export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow, embedded = false, autoVerify = false, onOpenNote, onOpenImageSettings, onOpenUsage, vaultUsedBytes, localStorageBytes, storageReport, tab: controlledTab, onTabChange, deviceLabels = {}, onRenameDevice, onOpenRating, onOpenPhrase, custodySettings, initialSection, initialMeSection, onOpenSync, onOpenAutoBackup }: Props) {
+export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow, embedded = false, autoVerify = false, onOpenNote, onOpenImageSettings, onOpenUsage, vaultUsedBytes, localStorageBytes, storageReport, onOpenOwnStorage, tab: controlledTab, onTabChange, deviceLabels = {}, onRenameDevice, onOpenRating, onOpenPhrase, custodySettings, initialSection, initialMeSection, onOpenSync, onOpenAutoBackup }: Props) {
   const { t } = useTranslation('settings');
   const { auth, supabase, refreshProStatus, graduateLocalVault } = useAuth();
   const authed = auth.status === 'authenticated' ? auth : null;
   const unregisteredLocalOnly = authed?.localOnly === true;
   const unsyncedLocalStore = useUnsyncedLocalVault();
   const localOnly = unregisteredLocalOnly || unsyncedLocalStore;
+  // One row under the usage, never inside "Need more space?": a choice, not
+  // the way out of a full plan (own-storage.md, O7). Only while the tab shows.
+  // An account whose files are already in its own storage gets fig 8's card
+  // instead: where they went, how many and how large, and that they do not
+  // count against the plan here (own-storage.md, section 5).
+  const ownFiles = authed ? filesInOwnStorage(authed.pubkey) : false;
+  // Step 3 (fig 16): the notes are there too.
+  const ownNotes = authed ? notesInStorageNow(authed.pubkey) : false;
+  const [ownSize, setOwnSize] = useState<{ files: number; bytes: number } | null>(null);
+  // The choice settles or changes while the dialog is open (the setting saved): read again then.
+  const [ownSeen, setOwnSeen] = useState(0);
+  useEffect(() => (onOwnStorageChoice(() => setOwnSeen((n) => n + 1))), []);
+  useEffect(() => {
+    if (!ownFiles || !authed) { setOwnSize(null); return; }
+    let alive = true;
+    void ownStorageSize(authed.pubkey).then((size) => { if (alive) setOwnSize(size); });
+    return () => { alive = false; };
+    // Counted again when the choice changes while the files stay in the storage (closed, then open once the secret is typed).
+  }, [ownFiles, authed?.pubkey, ownSeen]);
+  const ownRow = onOpenOwnStorage ? (
+    ownFiles ? (
+      <Callout
+        title={t(ownNotes ? 'ownStorage:app.allHere' : 'ownStorage:app.filesHere')}
+        action={<FeedbackButton action="open" onClick={onOpenOwnStorage}>{t('ownStorage.title')}</FeedbackButton>}
+      >
+        {ownSize
+          ? t('ownStorage:app.filesCount', { count: ownSize.files, size: formatFileSize(ownSize.bytes) })
+          : t('ownStorage:app.filesNotCounted')}
+      </Callout>
+    ) : (
+      <div className="space-y-1">
+        <Button icon={<HardDrives aria-hidden="true" />} onClick={onOpenOwnStorage}>{t('ownStorage.title')}</Button>
+        <p className={SETTINGS_HELP}>{t('ownStorage.rowBody')}</p>
+      </div>
+    )
+  ) : null;
+  // With the files in their own storage the ring counts the notes alone (displayStorageUsedBytes in NotesView.tsx).
+  const quotaLabel = ownFiles ? t(ownNotes ? 'ownStorage:app.nothingHere' : 'ownStorage:app.quotaLabelNotes') : t('storage.quotaLabel');
   // Real App Store / Play prices, already in the user's storefront currency.
   // Null everywhere else, and every use below falls back to the Paddle USD
   // figures. Spec: docs/internal/design-decisions.md (fair global pricing)
@@ -761,8 +803,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                     <>
                       <QuotaRing
                         compact
-                        label={t('storage.quotaLabel')}
-                        usedBytes={vaultUsedBytes ?? (quota.totalBytes + quota.imageBytes)}
+                        label={quotaLabel}
+                        usedBytes={vaultUsedBytes ?? (ownFiles ? quota.totalBytes : quota.totalBytes + quota.imageBytes)}
                         maxBytes={quota.maxTotalBytes}
                       />
                       {(onOpenUsage || onOpenImageSettings) && (
@@ -780,6 +822,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                           )}
                         </p>
                       )}
+                      {ownRow}
                       {(activeStorageSub || isStorageConfigured()) ? (
                           <div>
                             <SectionEyebrow setting="storage.addon" className="mb-1" icon={HardDrives}>
@@ -801,8 +844,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                  inactive one is display:none. docs/internal/design/ui-patterns.md sec 48. */
                               const packages = getStoragePackages();
                               const largestGb = packages.reduce((m, p) => Math.max(m, p.gb), 0);
-                              // Marketing math mirrors upgradeTotal: the Pro base is 0.5 GB.
-                              const nowGb = 0.5 + (activeStorageSub?.gb_count ?? 0);
+                              // Marketing math mirrors upgradeTotal: the Pro base is 1 GB.
+                              const nowGb = PRO_BASE_STORAGE_GB + (activeStorageSub?.gb_count ?? 0);
                               const fmtGb = (gb: number) =>
                                 gb < 1 ? t('quota.mb', { value: Math.round(gb * 1000) }) : t('quota.gb', { value: gb });
                               /* Prices come from the store when there is one, and
@@ -821,8 +864,16 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                  store price, so it stays true in every currency. */
                               const storeFor = (gb: number): StorePrice | null =>
                                 storePrices?.[storageProductId(gb)] ?? null;
-                              const baseTier = storeFor(1);
-                              const baseRate = baseTier ? baseTier.amount : STORAGE_ADDON_PRICE;
+                              const smallestPkg = packages[0];
+                              const baseTier = smallestPkg ? storeFor(smallestPkg.gb) : null;
+                              const baseRate = baseTier && smallestPkg
+                                ? baseTier.amount / smallestPkg.gb
+                                : smallestPkg
+                                  ? smallestPkg.pricePerYear / smallestPkg.gb
+                                  : STORAGE_ADDON_PRICE / 10;
+                              const hasLegacyActiveSub = !!activeStorageSub && !packages.some((p) => p.gb === activeStorageSub.gb_count);
+                              const fmtWebPrice = (amount: number) =>
+                                Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
                               const views = packages.map((pkg) => {
                                 const owned = !!activeStorageSub && activeStorageSub.gb_count === pkg.gb;
                                 const isDowngrade = !!activeStorageSub && pkg.gb < activeStorageSub.gb_count;
@@ -837,7 +888,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                   perGb,
                                   /** Store builds never show derived web-price comparisons. */
                                   fromStore: isNativeStoreBuild(),
-                                  priceLabel: store ? store.formatted : isNativeStoreBuild() ? '…' : `$${pkg.pricePerYear.toFixed(2)}`,
+                                  priceLabel: store ? store.formatted : isNativeStoreBuild() ? '…' : fmtWebPrice(pkg.pricePerYear),
                                   discounted: (!isNativeStoreBuild() || !!(baseTier && store)) && perGb < baseRate - 0.001,
                                   saving: (baseRate - perGb) * pkg.gb,
                                   pct: isNativeStoreBuild() && !(baseTier && store) ? 0 : Math.round((1 - perGb / baseRate) * 100),
@@ -905,6 +956,31 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                     : t('storage.addGbCta', { gb: v.pkg.gb });
                               return (
                                 <div className="pn-storage-picker pt-2">
+                                  {/* Grandfathered legacy add-on (e.g. 3 GB or 5 GB) not in the active tier cards. */}
+                                  {hasLegacyActiveSub && activeStorageSub && (
+                                    <div className="mb-3 rounded-lg border-2 border-accent bg-surface-1 px-3.5 py-3">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-body font-semibold text-pn">
+                                            +{t('quota.gb', { value: activeStorageSub.gb_count })}
+                                          </span>
+                                          <span className="text-meta text-pn-muted">
+                                            {t('storage.currentAddon')}
+                                          </span>
+                                        </div>
+                                        <span className="text-meta px-2 py-px rounded bg-track text-accent whitespace-nowrap">
+                                          {activeStorageSub.status === 'past_due' ? t('storage.pastDue') : t('storage.active')}
+                                        </span>
+                                      </div>
+                                      {(activeStorageSub.scheduled_cancel_at || activeStorageSub.current_period_ends_at) && (
+                                        <div className="mt-1 text-meta text-pn-muted">
+                                          {activeStorageSub.scheduled_cancel_at
+                                            ? t('storage.cancelsOn', { date: formatInstant(activeStorageSub.scheduled_cancel_at, 'date') })
+                                            : t('storage.renewsOn', { date: formatInstant(activeStorageSub.current_period_ends_at as string, 'date') })}
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
                                   {/* Wide pane: three tier cards side by side. */}
                                   <div className="pn-storage-cards">
                                     {views.map((v) => (
@@ -938,7 +1014,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                               <div className="mt-1.5 text-meta text-pn-muted">
                                                 {v.discounted && (
                                                   <span className="me-1 line-through text-pn-muted">
-                                                    ${STORAGE_ADDON_PRICE.toFixed(2)}
+                                                    ${baseRate.toFixed(2)}
                                                   </span>
                                                 )}
                                                 {t('storage.pricePerGb', { price: v.perGb.toFixed(2) })}
@@ -947,7 +1023,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                             <div className="mt-3 flex flex-1 flex-col gap-1.5 border-t border-divider pt-2.5">
                                               <span className="flex items-start gap-1.5 text-small leading-snug text-pn-soft">
                                                 <Check className="mt-0.5 shrink-0 text-success" />
-                                                {t('storage.totalStorageFeat', { total: 0.5 + v.pkg.gb })}
+                                                {t('storage.totalStorageFeat', { total: PRO_BASE_STORAGE_GB + v.pkg.gb })}
                                               </span>
                                               <span className="flex items-start gap-1.5 text-small leading-snug text-pn-soft">
                                                 <Check className="mt-0.5 shrink-0 text-success" />
@@ -1003,7 +1079,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                             <span className="flex h-2 overflow-hidden rounded-full bg-track" aria-hidden="true">
                                               <span
                                                 className="bg-pn-muted"
-                                                style={{ width: `${Math.min(100, (nowGb / (0.5 + v.pkg.gb)) * 100)}%` }}
+                                                style={{ width: `${Math.min(100, (nowGb / (PRO_BASE_STORAGE_GB + v.pkg.gb)) * 100)}%` }}
                                               />
                                               <span className="ms-px flex-1 bg-accent-fill" />
                                             </span>
@@ -1013,14 +1089,14 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                               </span>
                                               <span className="text-pn-muted">
                                                 {'→ '}
-                                                <span className="font-medium">{t('storage.growthAfter', { size: fmtGb(0.5 + v.pkg.gb) })}</span>
+                                                <span className="font-medium">{t('storage.growthAfter', { size: fmtGb(PRO_BASE_STORAGE_GB + v.pkg.gb) })}</span>
                                               </span>
                                             </span>
                                             {!v.fromStore && v.discounted && (
                                               <span className="flex items-center justify-between gap-2 text-meta">
                                                 <span className="text-pn-muted">
                                                   <span className="me-1 line-through text-pn-muted">
-                                                    ${STORAGE_ADDON_PRICE.toFixed(2)}
+                                                    ${baseRate.toFixed(2)}
                                                   </span>
                                                   {t('storage.pricePerGb', { price: v.perGb.toFixed(2) })}
                                                 </span>
@@ -1046,7 +1122,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                 closeOnBackdrop={!storageActionBusy}
                                 icon={<IconUpgrade size={16} />}
                                 title={t('storage.upgradeTitle', { gb: confirmingUpgrade.gb })}
-                                subtitle={t('storage.upgradeTotal', { total: 0.5 + confirmingUpgrade.gb })}
+                                subtitle={t('storage.upgradeTotal', { total: PRO_BASE_STORAGE_GB + confirmingUpgrade.gb })}
                                 className="max-w-sm p-6 space-y-4"
                               >
                                 <div className="rounded-md bg-track px-3 py-2.5 text-body text-start text-pn-soft leading-relaxed">
@@ -1155,8 +1231,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                     <>
                       <QuotaRing
                         compact
-                        label={t('storage.quotaLabel')}
-                        usedBytes={vaultUsedBytes ?? (quota.totalBytes + quota.imageBytes)}
+                        label={quotaLabel}
+                        usedBytes={vaultUsedBytes ?? (ownFiles ? quota.totalBytes : quota.totalBytes + quota.imageBytes)}
                         maxBytes={quota.maxTotalBytes}
                       />
                       {(onOpenUsage || onOpenImageSettings) && (
@@ -1174,6 +1250,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                           )}
                         </p>
                       )}
+                      {ownRow}
                       {waitingStorageSub && (
                         <div className="rounded-md border border-divider bg-surface-1 p-4">
                           <div className="flex flex-wrap items-center gap-2">
@@ -1207,20 +1284,47 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                             string on a native build, pricing.ts otherwise. */}
                         <ol className="space-y-0">
                           <Step n={1} done={false} title={t('plan.upgradeToPro')} hint={t('storage.stepProBody')}>
-                            {isBetaPricing() && !isNativeStoreBuild() ? (
-                              <div className="pt-0.5 flex flex-wrap items-center gap-2.5">
-                                <span className="text-display-2 font-bold tracking-tight text-pn">${EARLY_PRICE}</span>
-                                <span className="text-heading font-semibold line-through text-warning">${PRO_PRICE}</span>
-                                <Badge tone="warning">
-                                  {t('storage.earlyAdopterSave', { amount: PRO_PRICE - EARLY_PRICE })}
-                                </Badge>
-                              </div>
-                            ) : (
-                              <div className="pt-0.5 flex items-baseline gap-2">
-                                <span className="text-display-2 font-bold tracking-tight text-pn">{storePrices?.[PRO_PRODUCT_ID]?.formatted ?? (isNativeStoreBuild() ? '…' : `$${PRO_PRICE}`)}</span>
-                                <span className="text-body font-medium text-pn-muted">{t('billing:upgrade.oneTime')}</span>
-                              </div>
-                            )}
+                            {(() => {
+                              const daysLeft = (isBetaPricing() || isNativeStoreBuild()) ? earlyPriceDaysLeft() : null;
+                              return (
+                                <>
+                                  {isBetaPricing() && !isNativeStoreBuild() ? (
+                                    <div className="pt-0.5 flex flex-wrap items-center gap-2.5">
+                                      <span className="text-display-2 font-bold tracking-tight text-pn">${EARLY_PRICE}</span>
+                                      <span className="text-heading font-semibold line-through text-warning">${PRO_PRICE}</span>
+                                      <Badge tone="warning" size={daysLeft !== null ? 'md' : 'sm'} solid={daysLeft !== null}>
+                                        {daysLeft !== null ? (
+                                          <span className="tabular-nums">
+                                            {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: daysLeft })}
+                                          </span>
+                                        ) : (
+                                          t('storage.earlyAdopterSave', { amount: PRO_PRICE - EARLY_PRICE })
+                                        )}
+                                      </Badge>
+                                    </div>
+                                  ) : (
+                                    <div className="pt-0.5 flex flex-wrap items-center gap-2">
+                                      <span className="text-display-2 font-bold tracking-tight text-pn">{storePrices?.[PRO_PRODUCT_ID]?.formatted ?? (isNativeStoreBuild() ? '…' : `$${PRO_PRICE}`)}</span>
+                                      <span className="text-body font-medium text-pn-muted">{t('billing:upgrade.oneTime')}</span>
+                                      {daysLeft !== null && (
+                                        <Badge tone="warning" size="md" solid>
+                                          <span className="tabular-nums">
+                                            {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: daysLeft })}
+                                          </span>
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  )}
+                                  {daysLeft !== null && (
+                                    <p className="mt-1 text-small font-medium text-pn">
+                                      {isNativeStoreBuild()
+                                        ? t('billing:upgrade.earlyPriceEndsStore')
+                                        : t('billing:upgrade.earlyPriceEndsPrice', { early: EARLY_PRICE, price: PRO_PRICE })}
+                                    </p>
+                                  )}
+                                </>
+                              );
+                            })()}
                             <Button
                               variant="upgrade"
                               icon={<IconUpgrade size={16} />}
@@ -1237,8 +1341,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                             last
                             title={t('storage.stepAddonTitle')}
                             hint={t('storage.stepAddonBody', {
-                              price: storePrices?.[storageProductId(1)]?.formatted ?? (isNativeStoreBuild() ? '…' : `$${STORAGE_ADDON_PRICE.toFixed(2)}`),
-                              total: 0.5 + STORAGE_PACKAGES.reduce((m, p) => Math.max(m, p.gb), 0),
+                              price: storePrices?.[storageProductId(STORAGE_PACKAGES[0]?.gb ?? 10)]?.formatted ?? (isNativeStoreBuild() ? '…' : `$${STORAGE_ADDON_PRICE}`),
+                              total: PRO_BASE_STORAGE_GB + STORAGE_PACKAGES.reduce((m, p) => Math.max(m, p.gb), 0),
                             })}
                           />
                         </ol>
@@ -1365,16 +1469,38 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
 
             {/* Upgrade CTA (free users only) */}
             {!isPro && authed && (
-              <Button
-                variant="upgrade"
-                icon={<IconUpgrade size={16} />}
-                data-setting="plan.upgrade"
-                onClick={onOpenUpgrade}
-                disabled={!onOpenUpgrade}
-                className="w-full"
-              >
-                {t('plan.upgradeToPro')}
-              </Button>
+              <div className="space-y-2.5">
+                {(() => {
+                  const daysLeft = (isBetaPricing() || isNativeStoreBuild()) ? earlyPriceDaysLeft() : null;
+                  if (daysLeft === null) return null;
+                  return (
+                    <Callout tone="warning">
+                      <div className="flex flex-col items-start gap-2">
+                        <Badge tone="warning" size="md" solid>
+                          <span className="tabular-nums">
+                            {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: daysLeft })}
+                          </span>
+                        </Badge>
+                        <span className="font-medium text-pn">
+                          {isNativeStoreBuild()
+                            ? t('billing:upgrade.earlyPriceEndsStore')
+                            : t('billing:upgrade.earlyPriceEndsPrice', { early: EARLY_PRICE, price: PRO_PRICE })}
+                        </span>
+                      </div>
+                    </Callout>
+                  );
+                })()}
+                <Button
+                  variant="upgrade"
+                  icon={<IconUpgrade size={16} />}
+                  data-setting="plan.upgrade"
+                  onClick={onOpenUpgrade}
+                  disabled={!onOpenUpgrade}
+                  className="w-full"
+                >
+                  {t('plan.upgradeToPro')}
+                </Button>
+              </div>
             )}
 
             {/* Sign out */}
@@ -1394,7 +1520,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
 
             {/* Danger zone - lives with the account actions, right below
                 sign out, deliberately not in the sync readout. */}
-            {authed && <DangerZone onDeleteStarted={() => { /* page reloads after wipe */ }} />}
+            {authed && <DangerZone ownFiles={ownFiles} onDeleteStarted={() => { /* page reloads after wipe */ }} />}
 
             <HelpChip surface={isPro ? 'devicesPro' : 'devices'} />
           </>
@@ -1411,7 +1537,13 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
           </>
         )}
         {tab === 'me' && meSection === 'dms' && authed && (
-          localOnly ? <LocalOnlyNotice feature="dms" onOpenSync={() => setMeSection('overview')} /> : <DmsPanel />
+          localOnly ? <LocalOnlyNotice feature="dms" onOpenSync={() => setMeSection('overview')} /> : (
+            <DmsPanel
+              ownFiles={ownFiles}
+              ownNotes={ownNotes}
+              armStorage={(on: boolean) => (authed ? storageArmingNow(authed.pubkey, on) : null)}
+            />
+          )
         )}
 
         </PaneBody>

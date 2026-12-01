@@ -1,0 +1,443 @@
+{
+  "placeholder": "开始写作…",
+  "eventPlaceholder": "添加议程、地址或备注…",
+  "toolbar": {
+    "bold": "粗体",
+    "hideKeyboard": "隐藏键盘",
+    "italic": "斜体",
+    "underline": "下划线",
+    "heading": "标题",
+    "taskList": "任务列表",
+    "bulletList": "项目符号列表",
+    "addLink": "添加链接",
+    "noteLink": "链接到另一条笔记（或输入 [[）",
+    "numberedList": "编号列表",
+    "indent": "增加缩进",
+    "outdent": "减少缩进",
+    "textColor": "文字颜色",
+    "textColorApply": "文字颜色：{{color}}",
+    "pickColor": "选择文字颜色",
+    "table": "表格",
+    "quote": "引用",
+    "callout": "标注",
+    "inlineCode": "行内代码",
+    "strikethrough": "删除线",
+    "codeBlock": "代码块",
+    "divider": "分隔线",
+    "moreFormatting": "更多格式",
+    "fewerFormatting": "收起格式选项",
+    "image": "图片",
+    "attachFile": "添加附件",
+    "insert": "插入",
+    "highlight": "高亮",
+    "highlightApply": "高亮：{{color}}",
+    "pickHighlight": "选择高亮颜色",
+    "superscript": "上标",
+    "subscript": "下标",
+    "math": "数学公式",
+    "blockMath": "块级公式",
+    "align": "对齐",
+    "font": "字体",
+    "pictureFromFiles": "图库",
+    "date": "日期",
+    "dateTime": "日期和时间",
+    "footnote": "脚注",
+    "spoiler": "防剧透",
+    "copyBox": "复制框",
+    "customize": "自定义工具栏"
+  },
+  "align": {
+    "left": "左对齐",
+    "center": "居中",
+    "right": "右对齐",
+    "justify": "两端对齐"
+  },
+  "font": {
+    "families": {
+      "sans": "无衬线",
+      "serif": "衬线",
+      "mono": "等宽"
+    },
+    "sizes": {
+      "small": "小",
+      "large": "大",
+      "huge": "特大"
+    },
+    "reset": "重置字体"
+  },
+  "heading": {
+    "normalText": "正文",
+    "level": "标题 {{level}}"
+  },
+  "callout": {
+    "pickerLabel": "插入标注",
+    "remove": "移除标注",
+    "collapse": "折叠标注",
+    "expand": "展开标注",
+    "dragGrip": "拖动",
+    "types": {
+      "info": "信息",
+      "success": "成功",
+      "warning": "警告",
+      "tip": "提示",
+      "danger": "危险",
+      "question": "问题",
+      "quote": "引用",
+      "example": "示例",
+      "bug": "Bug",
+      "note": "说明",
+      "abstract": "摘要",
+      "failure": "失败",
+      "fold": "折叠",
+      "idea": "想法",
+      "important": "重要",
+      "caution": "注意",
+      "todo": "待办",
+      "goal": "目标",
+      "decision": "决定",
+      "definition": "定义",
+      "seealso": "另请参阅",
+      "box": "方框",
+      "panel": "面板",
+      "update": "更新",
+      "time": "时间",
+      "steps": "步骤",
+      "place": "地点",
+      "kanban": "看板",
+      "column": "分栏"
+    }
+  },
+  "color": {
+    "remove": "移除颜色",
+    "removeHighlight": "移除高亮",
+    "names": {
+      "gray": "灰色",
+      "red": "红色",
+      "orange": "橙色",
+      "yellow": "黄色",
+      "lime": "青柠色",
+      "green": "绿色",
+      "teal": "蓝绿色",
+      "blue": "蓝色",
+      "indigo": "靛蓝色",
+      "purple": "紫色",
+      "grape": "葡萄紫",
+      "pink": "粉色"
+    }
+  },
+  "insertGroup": {
+    "format": "格式",
+    "insert": "插入",
+    "blocks": "块",
+    "notation": "符号"
+  },
+  "table": {
+    "addRowAbove": "在上方添加行",
+    "addRowBelow": "在下方添加行",
+    "addColumnLeft": "在左侧添加列",
+    "addColumnRight": "在右侧添加列",
+    "toggleHeaderRow": "切换标题行",
+    "equalColumnWidths": "平均分配列宽",
+    "cellColor": "单元格颜色",
+    "sortAscending": "按 A 到 Z 排序",
+    "sortDescending": "按 Z 到 A 排序",
+    "resizeHint": "按住 {{shift}} 只调整此列，按住 {{alt}} 可微调",
+    "deleteRow": "删除行",
+    "deleteColumn": "删除列",
+    "deleteTable": "删除表格",
+    "insertFormula": "插入公式",
+    "formulaNoMatch": "没有匹配的公式",
+    "formula": {
+      "SUM": "将数值相加",
+      "PRODUCT": "将数值相乘",
+      "AVG": "数值的平均值",
+      "AVERAGE": "数值的平均值",
+      "MEDIAN": "中间值",
+      "MIN": "最小值",
+      "MAX": "最大值",
+      "COUNT": "数字的个数",
+      "ABS": "去掉正负号后的值",
+      "SQRT": "平方根",
+      "SIGN": "判断值是正数还是负数",
+      "CEIL": "向上取整",
+      "FLOOR": "向下取整",
+      "ROUND": "四舍五入取整",
+      "LOG": "对数",
+      "RAND": "一个随机数",
+      "PI": "圆周率 π",
+      "E": "欧拉数 e",
+      "TAU": "常数 τ",
+      "PHI": "黄金比例"
+    }
+  },
+  "find": {
+    "previous": "上一个匹配项",
+    "previousTitle": "上一个",
+    "next": "下一个匹配项",
+    "nextTitle": "下一个",
+    "close": "关闭查找",
+    "replacePlaceholder": "替换为",
+    "replaceLabel": "替换为",
+    "replace": "替换",
+    "replaceTitle": "替换此匹配项",
+    "replaceAll": "全部",
+    "replaceAllTitle": "替换所有匹配项",
+    "caseSensitive": "区分大小写",
+    "closeReplace": "关闭查找和替换",
+    "hideReplace": "隐藏替换",
+    "replacedCount_other": "已替换 {{count}} 处"
+  },
+  "outline": {
+    "show": "显示大纲",
+    "showTitle": "大纲（Cmd/Ctrl+Shift+O）",
+    "title": "大纲",
+    "ariaLabel": "笔记大纲",
+    "hide": "隐藏大纲",
+    "copyHeadingLink": "复制标题链接",
+    "copyHeadingShortcut": "复制标题的快捷方式",
+    "copyCalloutLink": "复制标注链接",
+    "copyCalloutShortcut": "复制标注的快捷方式"
+  },
+  "bodyMenu": {
+    "cut": "剪切",
+    "copyAsPlain": "复制为纯文本",
+    "copyAsMarkdown": "复制为 Markdown",
+    "clearFormatting": "清除格式",
+    "sortAsc": "将行按 A 到 Z 排序",
+    "sortDesc": "将行按 Z 到 A 排序"
+  },
+  "topRow": {
+    "add": "在顶部添加一行"
+  },
+  "addLine": {
+    "add": "添加一行"
+  },
+  "link": {
+    "placeholder": "粘贴或输入网址",
+    "apply": "应用",
+    "urlLabel": "网址",
+    "urlPlaceholder": "https://example.com",
+    "errorEnterUrl": "输入网址",
+    "errorInvalidUrl": "输入有效的网址",
+    "textLabel": "链接文本",
+    "textPlaceholder": "可选，留空则显示网址",
+    "selectedTextHint": "所选文本将用作链接",
+    "titleLabel": "悬停提示",
+    "titleHint": "悬停在链接上时显示",
+    "update": "更新",
+    "menuOpen": "打开链接",
+    "menuCopy": "复制链接",
+    "menuEdit": "编辑链接",
+    "menuRemove": "移除链接"
+  },
+  "audio": {
+    "uploadingRecording": "正在上传录音…",
+    "stopRecording": "停止录音",
+    "recordAudio": "录制音频",
+    "savingRecording": "正在保存录音…",
+    "recording": "录音中",
+    "secondsLeft": "剩余 {{count}} 秒",
+    "stop": "停止"
+  },
+  "wordCount": {
+    "words_other": "{{formatted}} 字",
+    "characters_other": "{{formatted}} 个字符",
+    "lines_other": "{{formatted}} 行",
+    "tasksChecked_other": "已勾选 {{done}}/{{formatted}} 项",
+    "syncLimit": " · 占 1 MB 同步上限的 {{share}}",
+    "overSyncLimit": " · 超出 1 MB 同步上限，仅保存在此设备上",
+    "veryLong": "，篇幅非常长，编辑时可能变慢和卡顿",
+    "gettingLong": "，篇幅较长，在较慢的设备上可能卡顿",
+    "largeTableWarning": "大型表格（{{rows}} 行）可能让此笔记编辑变慢，建议拆分"
+  },
+  "noteLinkSuggestion": {
+    "noMatches": "没有匹配的笔记",
+    "create": "创建“{{query}}”",
+    "headingsIn": "{{title}} 中的标题",
+    "noHeadingMatches": "没有匹配的标题"
+  },
+  "slash": {
+    "label": "插入块",
+    "linePlaceholder": "按 / 插入块",
+    "filterHint": "输入以筛选…",
+    "basic": "基础块",
+    "smartDate": "智能日期",
+    "askNinja": "向 Ninja 询问“{{query}}”",
+    "noMatches": "没有匹配的块"
+  },
+  "copyBox": {
+    "placeholder": "一键即可复制的文本"
+  },
+  "inlineCode": {
+    "copyHint": "按住 {{key}} 点击即可复制"
+  },
+  "inlineTag": {
+    "filter": "按标签筛选"
+  },
+  "codeBlock": {
+    "copyFailed": "复制失败",
+    "wrap": "自动换行",
+    "showAll_other": "显示全部 {{count}} 行",
+    "showLess": "收起",
+    "language": "代码语言：{{name}}",
+    "searchLanguages": "搜索语言",
+    "addTitle": "添加标题",
+    "removeTitle": "移除标题",
+    "titlePlaceholder": "文件名或标题",
+    "collapse": "折叠代码块",
+    "expand": "展开代码块",
+    "placeholder": "要启用语法高亮，请在上方选择语言。"
+  },
+  "fold": {
+    "collapse": "折叠此部分",
+    "expand": "展开此部分"
+  },
+  "completedTasks": {
+    "title": "已完成"
+  },
+  "math": {
+    "sourceLabel": "LaTeX 源码"
+  },
+  "noteLink": {
+    "open": "打开笔记",
+    "remove": "移除链接",
+    "linkHeading": "链接到标题…",
+    "headingNotFound": "未找到标题",
+    "headingsLocked": "解锁此笔记以查看其标题",
+    "noHeadings": "此笔记没有标题",
+    "notFound": "未找到笔记"
+  },
+  "footnote": {
+    "placeholder": "脚注文本",
+    "back": "返回正文",
+    "unused": "未在正文中使用",
+    "remove": "移除脚注",
+    "missing": "没有脚注文本。点击添加。",
+    "ariaRef": "脚注 {{n}}",
+    "ariaSection": "脚注"
+  },
+  "formatBar": {
+    "tryIt": "试试看：在这里排列工具栏，感受一下效果。",
+    "previewOnly": "仅为预览。拥有 Pro 后，你的布局会立即保存。",
+    "discard": "放弃",
+    "keepLayout": "保留此布局",
+    "hintDrag": "拖动以移动，点击查看选项。",
+    "hintTap": "轻点按钮查看选项。",
+    "onBar": "在工具栏上",
+    "inMenu": "在 + 菜单中",
+    "inAttachMenu": "在附件菜单中",
+    "attachMenuEmpty": "为空，因此不显示附件按钮。",
+    "menuEmpty": "菜单为空，因此不显示 + 按钮。",
+    "hidden": "已隐藏",
+    "hiddenNote": "它们仍可通过快捷键和 Markdown 使用。",
+    "hiddenDrop": "将按钮拖放到这里即可隐藏。",
+    "arrangeTitle": "按钮",
+    "markdownViewNote": "Markdown 视图显示相同的按钮。需要排版视图的按钮在那里会变暗，但在排版视图中仍可使用。",
+    "hiddenEmpty": "没有隐藏任何按钮。",
+    "alwaysVisible": "始终显示",
+    "pinned": "会打开面板，因此只能留在工具栏上或隐藏",
+    "optionsFor": "{{item}} 的选项",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "moveLeft": "左移",
+    "moveRight": "右移",
+    "home": {
+      "bar": "在工具栏上",
+      "menu": "在 + 菜单中",
+      "attachMenu": "在附件菜单中",
+      "hidden": "已隐藏"
+    },
+    "opensPanel": "打开面板",
+    "showsRecording": "显示录音",
+    "refuse": {
+      "menuNotAllowed": "{{item}} 只能放在工具栏上或隐藏，不能放入 + 菜单。",
+      "attachNotAllowed": "只有图片、文件和录音按钮可以放入附件菜单。",
+      "lastOnBar": "工具栏上至少保留一个按钮。"
+    },
+    "items": {
+      "link": "链接",
+      "notelink": "笔记链接",
+      "audio": "录音",
+      "attachMenu": "附件",
+      "separator": "工具栏分隔线",
+      "markdownView": "显示 Markdown"
+    },
+    "positionTitle": "工具栏位置",
+    "positionNote": "选择工具栏在编辑器中的位置。",
+    "positionTop": "顶部",
+    "positionBottom": "底部"
+  },
+  "kanban": {
+    "todo": "待办",
+    "inProgress": "进行中",
+    "review": "审核",
+    "done": "已完成",
+    "columns": "列",
+    "columnCount_other": "{{count}} 列",
+    "cardCount_other": "{{count}} 张卡片",
+    "addColumn": "添加列",
+    "syncDone": "将已勾选项移到“已完成”",
+    "doneColumn": "“已完成”列",
+    "removeBoard": "移除看板",
+    "moveTo": "移到"
+  },
+  "columns": {
+    "narrowWide": "窄栏和宽栏",
+    "wideNarrow": "宽栏和窄栏",
+    "removeColumns": "移除分栏",
+    "resizeColumn": "拖动以调整栏宽",
+    "barLabel": "分栏控件",
+    "borders": "分栏边框",
+    "borderBoxes": "方框",
+    "borderSolid": "实线",
+    "borderDashed": "虚线",
+    "borderDotted": "点线",
+    "borderThickness": "粗细",
+    "borderThin": "细",
+    "borderMedium": "中等",
+    "borderColorDefault": "默认颜色",
+    "borderTint": "柔和的分栏底色"
+  },
+  "doodle": {
+    "title": "涂鸦",
+    "clear": "清除",
+    "paper": "纸张",
+    "paperNone": "无颜色：透出笔记背景。",
+    "settings": "画笔设置",
+    "stroke": "笔画",
+    "thinning": "粗细变化",
+    "streamline": "流线化",
+    "smoothing": "平滑",
+    "easingLabel": "缓动",
+    "start": "起笔",
+    "end": "收笔",
+    "taperStart": "起笔渐细",
+    "capStart": "起笔圆头",
+    "easingStart": "起笔缓动",
+    "taperEnd": "收笔渐细",
+    "capEnd": "收笔圆头",
+    "easingEnd": "收笔缓动",
+    "fill": "填充",
+    "outline": "轮廓",
+    "easing": {
+      "linear": "线性",
+      "in": "渐入，{{curve}}",
+      "out": "渐出，{{curve}}",
+      "inOut": "渐入渐出，{{curve}}"
+    },
+    "curve": {
+      "quad": "二次",
+      "cubic": "三次",
+      "quart": "四次",
+      "quint": "五次",
+      "sine": "正弦",
+      "expo": "指数"
+    },
+    "colors": {
+      "black": "黑色",
+      "white": "白色",
+      "cyan": "青色",
+      "lightGray": "浅灰色"
+    }
+  }
+}

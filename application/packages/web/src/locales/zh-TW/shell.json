@@ -59,9 +59,14 @@
     "copied": "已複製！",
     "copyField": "複製{{label}}",
     "reveal": "顯示",
+    "largeType": "以大字顯示",
+    "largeTypeLower": "小寫",
+    "largeTypeUpper": "大寫",
+    "largeTypeDigit": "數字",
+    "largeTypeSymbol": "符號",
     "fieldUrl": "URL",
     "fieldUser": "使用者",
-    "fieldPass": "密碼",
+    "dropFilesHint": "點一下以選擇檔案，或把檔案拖到這裡",
     "fieldName": "姓名",
     "fieldNumber": "卡號",
     "fieldExpires": "到期",
@@ -79,7 +84,16 @@
     "expiryNeedsBoth": "有效期限需要同時填月份與年份，或兩者都留空。",
     "customField": "自訂欄位",
     "fieldNeedsName": "請為每個自訂欄位命名。",
-    "saveFailed": "無法儲存。你的變更都還在。"
+    "saveFailed": "無法儲存。你的變更都還在。",
+    "expired": "已過期",
+    "expiresToday": "今天到期",
+    "expiresIn_other": "{{count}} 天後到期",
+    "expiredHint": "這個項目已過期。",
+    "expiryOptional": "到期日（選填）",
+    "expiryReminder": "到期提醒",
+    "expiryReminderDefault": "預設（{{alert}}）",
+    "expiryReminderNone": "不提醒",
+    "clearExpiry": "清除到期日"
   },
   "fileTypes": {
     "audio": "音訊",
@@ -158,6 +172,9 @@
     "bookmarks": "書籤",
     "contacts": "聯絡人",
     "calendar": "日曆"
+  },
+  "helpMenu": {
+    "learn": "學習"
   },
   "browseToggle": {
     "label": "瀏覽方式",
@@ -238,8 +255,7 @@
     "endsAt": "結束時間",
     "noEnd": "無",
     "removeFromCalendar": "從日曆移除",
-    "makeEvent": "轉換為<b>活動</b>即可重複",
-    "repeatRemoved": "重複設定會被移除"
+    "repeatRemoved": "轉換為日誌會移除重複設定"
   },
   "selectionToolbar": {
     "exitSelection": "離開選取",
@@ -291,7 +307,7 @@
     "groupsByLetter": "依首字分組",
     "groupsNoneForSize": "依大小排序時無法使用",
     "compactRows": "精簡列",
-    "compactRowsHint": "不顯示圖示，間距較小",
+    "compactRowsHint": "不顯示圖示，日期較短，間距較小",
     "moodCalendar": "在日曆中顯示心情"
   },
   "backfillPopover": {
@@ -473,7 +489,7 @@
     "quickAddPlaceholder": "貼上或輸入連結…",
     "urlLabel": "書籤（URL）",
     "urlInvalid": "請輸入網址，例如 example.com 或 https://example.com/page。",
-    "urlDuplicate": "另一個書籤已經使用這個網址，所以沒有儲存變更。",
+    "urlDuplicate": "另一個書籤已經使用這個網址。",
     "copiedUrl": "已複製連結",
     "emptyNone": "還沒有書籤。",
     "emptyTitle": "把值得留下的網站存起來",
@@ -609,7 +625,12 @@
   "tabStrip": {
     "label": "已開啟的分頁",
     "close": "關閉「{{title}}」",
-    "moreTabs": "更多分頁"
+    "moreTabs": "更多分頁",
+    "buttonLabel_other": "已開啟 {{count}} 個分頁",
+    "newTab": "新分頁",
+    "findNote": "尋找筆記",
+    "openInTabPrompt": "在新分頁中開啟筆記...",
+    "empty": "沒有開啟的分頁"
   },
   "shareInbox": {
     "saved": "已儲存到 PrivacyNotes",
@@ -646,6 +667,7 @@
   "spaces": {
     "label": "空間",
     "all": "全部",
+    "allSpaces": "所有空間",
     "personal": "個人",
     "work": "工作",
     "moveToWork": "移到<b>工作</b>",
@@ -671,6 +693,7 @@
     "moveToNextWeek": "移到下週",
     "deleteEvent": "刪除活動",
     "openContact": "開啟聯絡人",
+    "openVaultItem": "開啟保險庫項目",
     "newOnDay": "在這一天新增活動",
     "showDay": "顯示這一天",
     "countFrom": "從這一天開始計算天數",
@@ -707,9 +730,11 @@
       "note": "筆記",
       "task": "任務清單",
       "journal": "日誌紀錄",
-      "contact": "生日與日期"
+      "contact": "生日與日期",
+      "vault": "保險庫到期日"
     },
     "birthdays": "生日",
+    "vaultExpiry": "{{name}} 到期",
     "contactDate": "{{name}}：{{label}}",
     "birthdayAge_other": "{{name}} 滿 {{count}} 歲",
     "dragEnd": "拖曳以變更結束日",
@@ -745,11 +770,16 @@
     "allOccurrences": "所有重複",
     "label": "重複",
     "never": "不重複",
+    "dailySingle": "每天",
     "daily_other": "每 {{count}} 天",
     "weekdays": "每個工作日（星期一到星期五）",
+    "weeklySingle": "每週{{days}}",
     "weekly_other": "每 {{count}} 週的{{days}}",
+    "monthlyDaySingle": "每月的第 {{day}} 天",
     "monthlyDay_other": "每 {{count}} 個月的第 {{day}} 天",
+    "monthlyNthSingle": "每月的{{nth}}個{{weekday}}",
     "monthlyNth_other": "每 {{count}} 個月的{{nth}}個{{weekday}}",
+    "yearlySingle": "每年的{{date}}",
     "yearly_other": "每 {{count}} 年的{{date}}",
     "withUntil": "{{rule}}，直到 {{date}}",
     "withCount_other": "{{rule}}，共 {{count}} 次",
@@ -790,6 +820,7 @@
     "onDayAt": "當天 {{time}}",
     "daysBeforeAt_other": "{{count}} 天前的 {{time}}",
     "custom": "自訂",
+    "specificDate": "指定日期",
     "max": "最多五個提醒。",
     "units": {
       "minutes": "分鐘",
@@ -801,25 +832,51 @@
     "remove": "移除 {{alert}}",
     "reminder": "提醒",
     "medication": "用藥提醒",
+    "vaultExpiry": "保險庫項目即將到期",
+    "expiresOn": "{{date}} 到期",
     "snooze": "10 分鐘後再提醒",
     "offOnPhone": "這支手機上的提醒已關閉",
     "turnOn": "啟用"
   },
   "taskReminder": {
-    "set": "設定提醒",
-    "edit": "編輯提醒",
+    "set": "設定日期",
+    "edit": "編輯日期",
     "laterToday": "今天稍後",
-    "pickDateTime": "選擇日期與時間",
+    "startDate": "開始日期",
+    "dueDate": "到期日",
+    "onDueDate": "到期日當天",
+    "pickDateTime": "選擇日期",
     "dateTime": "日期與時間",
-    "remove": "移除提醒",
+    "remove": "移除日期",
+    "filterLabel": "依日期篩選",
+    "filterUpcoming": "即將到來",
+    "noTasksToday": "今天沒有到期的任務",
+    "noTasksUpcoming": "沒有即將到來的任務",
     "onSchedule": "依排程",
     "afterCompletion": "完成後",
     "afterDone": "完成後 {{count}} {{unit}}",
     "afterDoneHint": "從你勾選完成這個任務的那一天起算。",
     "weekdaysShort": "工作日",
+    "everyWeek": "每週",
     "everyWeeks_other": "每 {{count}} 週",
+    "everyMonth": "每月",
     "everyMonths_other": "每 {{count}} 個月",
+    "everyYear": "每年",
     "everyYears_other": "每 {{count}} 年"
+  },
+  "taskPriority": {
+    "set": "設定優先順序",
+    "edit": "變更優先順序",
+    "clear": "清除優先順序",
+    "filterLabel": "依優先順序篩選",
+    "level": {
+      "1": "高",
+      "2": "中",
+      "3": "低"
+    }
+  },
+  "taskDone": {
+    "label": "完成於 {{when}}"
   },
   "quickAdd": {
     "group": "建立",
@@ -864,6 +921,13 @@
       "writeNote": "寫一則筆記"
     },
     "keepAsText": "保留為文字",
+    "plainHint": "不需要符號：{{words}}",
+    "plainHintApply": "點一下改用白話",
+    "appsHint": {
+      "label": "從其他應用程式轉過來的嗎？",
+      "detail": "也支援 Super Productivity、Todoist、TickTick、Things、Remember The Milk、Sunsama、Akiflow、Vikunja、Obsidian 與 todo.txt",
+      "sample": "和安娜喝咖啡 #朋友 @13:00 t60m p1"
+    },
     "placeholder": "標題、日期、時間、重複...",
     "example": "試試看：{{example}}",
     "examples": {
@@ -902,6 +966,11 @@
         "examples": "1小時 前 · 提醒 10分鐘",
         "insert": "1小時 前"
       },
+      "priority": {
+        "label": "優先順序",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "資料夾和標籤",
         "examples": "/旅行 · #學校",
@@ -919,7 +988,7 @@
       },
       "append": {
         "label": "新增至你現有的清單或筆記",
-        "examples": "牛奶, 雞蛋 >> 採買 · 打電話給銀行 >> 雜事",
+        "examples": "牛奶, 雞蛋 >> 採買 · 打電話給牙醫 明天 9 點 p1 >> 雜事",
         "insert": "牛奶, 雞蛋 >>"
       }
     },
@@ -1068,7 +1137,33 @@
     "turnOff": "關閉",
     "turnOffTitle": "要關閉 CLI 嗎？",
     "turnOffHint": "所有已連結的電腦都會中斷連結。「Agent」資料夾會保留為一般資料夾，裡面的筆記也都會留著。",
-    "demoSignUp": "註冊以連結 privacynotes"
+    "demoSignUp": "註冊以連結 privacynotes",
+    "localTitle": "在這台電腦上讀取與管理筆記",
+    "localSub": "讓 privacynotes 與 AI 應用程式在 PrivacyNotes 開啟且已解鎖時存取你的筆記。",
+    "localStatusError": "無法啟動",
+    "localErrorTitle": "無法在這台電腦上啟動本機存取",
+    "localStoppedHint": "連續逾時後，本機存取已停止。請先關閉再重新開啟以重新啟動。",
+    "localSeeHeading": "代理程式看得到的內容",
+    "localAgentLocked": "一律包含",
+    "localUnfiled": "資料夾外的筆記",
+    "localAddFolder": "新增資料夾...",
+    "localRemoveFolder": "從本機存取移除「{{name}}」",
+    "localSeeHelp": "保險庫項目、受 PIN 碼保護的筆記與受保護的區段絕不會分享。已分享的資料夾會連同其上層資料夾名稱一併顯示。",
+    "localDoHeading": "代理程式能執行的動作",
+    "localActRead": "讀取",
+    "localActReadHelp": "列出、搜尋與讀取上方資料夾中的筆記。開啟本機存取時一律啟用。",
+    "localActAdd": "新增筆記",
+    "localActOrganize": "移動與加上標籤",
+    "localActEdit": "編輯筆記",
+    "localActEditHelp": "代理程式無法編輯你目前開啟的筆記。代理程式編輯前的文字會保留在筆記的「歷史記錄」中。",
+    "localActTrash": "移至垃圾桶",
+    "localActTrashHelp": "垃圾桶會依你的垃圾桶設定自動清空。",
+    "localNoticeAi": "讀取筆記的 AI 應用程式可能會將文字傳送給營運該服務的公司。",
+    "localNoticeUser": "開啟這項功能時，這台電腦上以你的帳號執行的任何程式都可以使用它。",
+    "localNoticeTray": "在系統匣中時，PrivacyNotes 會保持解鎖狀態，因此這項功能會一直維持可用，直到你鎖定或結束應用程式。",
+    "localTrayHint": "在 PrivacyNotes 開啟且已解鎖時運作。開啟「在系統匣中持續執行」，即可在關閉視窗後繼續使用。",
+    "localOpenSystem": "開啟系統設定",
+    "localActivityEmpty": "還沒有本機活動紀錄。"
   },
   "extensionConnect": {
     "clips": "網頁擷取工具",

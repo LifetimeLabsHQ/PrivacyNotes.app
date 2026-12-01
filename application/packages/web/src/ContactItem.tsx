@@ -25,7 +25,7 @@ import { dateLocale } from './intlFormat';
 import { HoverLabel } from './HoverLabel';
 import { ArrowSquareOut, At, Cake, Calendar, ChatCircle, EnvelopeSimple, Globe, MapPin, Phone, User, Users } from './icons';
 import { DETAIL_COLUMN, DETAIL_TILE_PX, DetailAction, DetailCopyAction, DetailGroup, DetailHero, DetailLink, DetailNotes, DetailRow } from './detailPane';
-import { Disclosure, IconUpgrade } from './ui';
+import { Disclosure } from './ui';
 import { openMediaViewer } from './mediaRefs';
 import { readLocation } from './noteLocation';
 import { CustomFieldRow } from './CustomFields';
@@ -328,15 +328,8 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
             actions={
               <>
                 {canShowOnMap && (
-                  <DetailAction label={t('notes:location.showOnMap')} onClick={onShowOnMap}>
-                    <span className="relative flex">
-                      <MapPin />
-                      {placesPro && (
-                        <span className="pointer-events-none absolute -top-1.5 -end-1.5 flex" aria-hidden="true">
-                          <IconUpgrade size={9} />
-                        </span>
-                      )}
-                    </span>
+                  <DetailAction label={t('notes:location.showOnMap')} pro={placesPro} onClick={onShowOnMap}>
+                    <MapPin />
                   </DetailAction>
                 )}
                 {copyAction(lines.join('\n'), `ad${i}`)}

@@ -19,6 +19,9 @@
     "add": "Toevoegen",
     "clearSearch": "Zoekopdracht wissen"
   },
+  "pro": {
+    "feature": "Pro-functie"
+  },
   "state": {
     "loading": "Laden...",
     "saving": "Opslaan...",
@@ -53,7 +56,58 @@
   "hotkeys": {
     "heading": "Sneltoetsen",
     "typingNote": "De meeste sneltoetsen worden genegeerd terwijl je in een tekstveld typt, dus gewone toetsen als J en K typen gewoon J en K.",
-    "cheatSheet": "Spiekbriefje om af te drukken"
+    "cheatSheet": "Spiekbriefje om af te drukken",
+    "desktopMore": "De desktop-app heeft meer sneltoetsen: tabbladen, secties en nieuwe items.",
+    "groups": {
+      "navigation": "Navigatie",
+      "drawTools": "Gereedschap",
+      "drawEditing": "Bewerken"
+    },
+    "actions": {
+      "quickSwitcher": "Ninja openen: alles vinden, toevoegen of uitvoeren",
+      "focusSearch": "Naar zoeken",
+      "commandMode": "Opdrachten (of typ > in het zoekveld)",
+      "moveInList": "Omlaag / omhoog in de lijst",
+      "listStep": "Vorige / volgende in de lijst",
+      "history": "Terug / vooruit in de geschiedenis",
+      "goToSection": "Zijbalksectie 1 tot 9",
+      "switchSpace": "Ruimte wisselen: Persoonlijk / Werk (Pro)",
+      "movePanes": "Volgend / vorig paneel",
+      "clearSearch": "Zoeken / filters wissen / notitie sluiten",
+      "newMenu": "Nieuw item, dan de letter ervan",
+      "quickAdd": "Snel toevoegen: een titel met een dag en een tijd",
+      "calendarKeys": "Agenda: vandaag / dag / week / maand / nieuw",
+      "vaultKeys": "Kluis: gebruiker/wachtwoord/2FA/URL/openen/groot/bewerken",
+      "moveToTrash": "Verwijderen / vragen",
+      "selectSeveral": "Meerdere items selecteren",
+      "selectRange": "Een reeks selecteren (tijdens het selecteren)",
+      "openInTab": "Openen in een tabblad (of middelklik)",
+      "closeTab": "Het tabblad sluiten",
+      "nextTab": "Volgend / vorig tabblad",
+      "findInNote": "Zoeken in notitie (druk nogmaals om te sluiten)",
+      "toggleOutline": "Overzicht tonen of verbergen",
+      "toggleConnections": "Verbanden tonen of verbergen",
+      "insertLink": "Link invoegen (tijdens het bewerken)",
+      "markdownView": "Markdown-weergave aan of uit",
+      "invisibles": "Onzichtbare tekens aan of uit",
+      "insertDate": "Datum / datum en tijd invoegen",
+      "undoRedo": "Ongedaan maken / opnieuw",
+      "headings": "Koppen",
+      "indentOutdent": "Inspringing van een lijst vergroten / verkleinen",
+      "insertCallout": "Aandachtsblok ([! op een lege regel)",
+      "openSettings": "Instellingen / sneltoetsenhulp",
+      "toggleSidebar": "Zijbalk tonen of verbergen",
+      "toggleTheme": "Lichte / donkere modus wisselen",
+      "appZoom": "App groter / kleiner",
+      "zenMode": "Zen (Pro) / Volledig scherm",
+      "drawHand": "Het canvas verplaatsen (hand)",
+      "drawEditText": "Tekst bewerken / bewerken afronden",
+      "drawGroup": "Groeperen / groepering opheffen",
+      "drawZoom": "In- / uitzoomen",
+      "drawZoomReset": "Zoom herstellen / passend zoomen",
+      "drawSearch": "Zoeken in de tekening",
+      "drawHelp": "Deze lijst tonen"
+    }
   },
   "palette": {
     "label": "Opdrachten",
@@ -176,8 +230,13 @@
   "sshKeyForm": {
     "label": "Label",
     "labelPlaceholder": "bijv. GitHub deploy key",
+    "host": "Gebruiker / host",
+    "hostPlaceholder": "bijv. ubuntu@192.168.1.100",
+    "copyHost": "Gebruiker / host kopiëren",
     "publicKey": "Public key",
     "copyPublicKey": "Openbare sleutel kopiëren",
+    "fingerprint": "Sleutelvingerafdruk",
+    "copyFingerprint": "Vingerafdruk kopiëren",
     "privateKey": "Private key",
     "copyPrivateKey": "Privésleutel kopiëren",
     "downloadPublicKey": "Openbare sleutel downloaden",

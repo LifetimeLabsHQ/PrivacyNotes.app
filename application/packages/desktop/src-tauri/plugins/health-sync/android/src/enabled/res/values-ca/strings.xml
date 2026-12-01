@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect i PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes només llegeix les mètriques de salut que actives explícitament (com ara passos, son, freqüència cardíaca en repòs, pressió arterial, pes, aigua, cafeïna o exercici) per omplir els seguiments del teu diari.\n\nLes teves dades de salut es llegeixen i es xifren al teu dispositiu. PrivacyNotes no escriu mai a Health Connect, no ven ni comparteix mai dades de salut i no les fa servir mai per a publicitat.</string>
+    <string name="pn_hs_rationale_policy">Política de privadesa</string>
+    <string name="pn_hs_rationale_close">Tanca</string>
+</resources>

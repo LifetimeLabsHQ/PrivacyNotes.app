@@ -25,6 +25,11 @@ export type Announcement = {
   href: string;
 };
 
+/** Dismissal id for the 1 GB + Jan 1, 2027 price-increase banner (site footer + in-app). */
+export const EARLY_PRICE_BANNER_ID = 'early-price-2027';
+/** Dismissal id for the existing-Pro free 500 MB -> 1 GB upgrade banner (in-app). */
+export const PRO_1GB_UPGRADE_BANNER_ID = 'pro-1gb-upgrade-2026';
+
 export const ANNOUNCEMENTS: Announcement[] = [
   {
     id: 'oss-launch',

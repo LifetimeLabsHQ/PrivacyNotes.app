@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Exporte o seu espaço do Craft",
+      "metaTitle": "Como exportar suas notas do Craft - PrivacyNotes",
+      "lead": "Exporte seu espaço do Craft como Markdown ou TextBundle, e o PrivacyNotes reconstrói suas pastas, transforma os links do Craft em links entre notas, converte destaques, toggles e avisos e importa suas imagens e seus arquivos.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "O menu de três pontos do Craft All Docs aberto à direita, mostrando Show Daily Notes, Import, Export as Markdown e Export as TextBundle.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Exporte o espaço inteiro como Markdown",
+          "steps": [
+            "Abra o Craft na web ou no desktop e clique em All Docs na barra lateral esquerda.",
+            "Clique no menu de três pontos (...) no canto superior direito da lista de documentos.",
+            "Escolha \"Export as Markdown\". Isso é grátis em todos os planos do Craft e reúne suas pastas, notas, imagens e arquivos anexados em um único arquivo compactado.",
+            "Quando o Craft terminar de montar a exportação, clique em Download e salve o arquivo .zip. Se o Craft Web salvar o arquivo sem extensão (com o nome \"zip\"), renomeie-o para terminar em .zip.",
+            "Solte esse .zip no PrivacyNotes do jeito que está, sem descompactar."
+          ],
+          "p": [
+            "Se você usa o Craft Plus e já exportou como TextBundle, solte esse arquivo .zip ou .textpack na mesma linha do Craft. Um único documento de Share > Export > Markdown (.md) também é importado sozinho, mas nas exportações de um só arquivo as imagens continuam como links remotos."
+          ]
+        },
+        {
+          "h": "Escolha Markdown ou TextBundle, não PDF nem Word",
+          "p": [
+            "As exportações em PDF, Image e MS Word achatam seus documentos e perdem os links entre as páginas. Escolha \"Export as Markdown\" em All Docs para que a hierarquia de pastas, as imagens, os PDFs e os outros anexos venham juntos nas pastas .assets."
+          ]
+        },
+        {
+          "h": "O que vem junto",
+          "p": [
+            "As pastas são reconstruídas aninhadas, do jeito que você as organizou, e os documentos em Unsorted chegam no nível principal. O Craft incorpora subpáginas e cartões sob títulos, então o texto deles fica dentro da nota principal.",
+            "Títulos, negrito, itálico, tachado, código em linha, destaques do Craft (::texto::), blocos de código com a linguagem, fórmulas em linha e em bloco, tabelas, listas aninhadas, divisórias e listas de verificação vêm junto. Os toggles viram avisos recolhíveis, as Block decorations viram avisos, [os links internos do Craft viram links entre notas](/br/help/note-links), as #etiquetas em linha continuam etiquetas, e imagens, PDFs, áudios e outros arquivos anexados são importados para o seu armazenamento.",
+            "As Daily Notes que não estão vazias são importadas como entradas de diário no dia do calendário delas, e uma Task inbox ou um Task logbook que não esteja vazio é importado como uma lista de tarefas. O Craft deixa de fora da exportação o estado de favorito e os documentos em Recently Deleted."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Exporte seu espaço do Anytype",

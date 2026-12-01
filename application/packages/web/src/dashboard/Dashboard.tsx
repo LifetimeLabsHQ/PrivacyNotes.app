@@ -12,7 +12,7 @@
  * calendar cards are their own grid items, placed and given the same tools.
  * Spec: docs/internal/specs/dashboard.md (sections 3 to 6)
  */
-import { cloneElement, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { HoverLabel } from '../HoverLabel';
@@ -29,7 +29,7 @@ import {
 } from '../icons';
 import { addDays } from '../MonthGrid';
 import { pixelYears } from '../yearPixels';
-import { RHYTHM_WEEKS, type RhythmLayer } from '../stats/overviewParts';
+import type { RhythmLayer } from '../stats/overviewParts';
 import { weekRecapMonday } from '../stats/WeekRecap';
 import { keyText } from '../shortcutMatch';
 import { itemTypeViewRows } from '../viewRows';
@@ -42,11 +42,12 @@ import { toLocalIso } from '../notesViewUtils';
 import { checkInEntry } from '../checkIn';
 import { isTaskReminderOverdue } from '../taskReminderText';
 import { activeCustomTrackers, type JournalTrackerData } from '../trackerTypes';
-import { medicationRowsOn, takenOfRows } from '../medicationDoses';
+import { historyDaysOf, medicationRowsOn, takenOfRows } from '../medicationDoses';
+import { useTrackerHistory } from '../trackerLastLogged';
 import { trackerName } from '../stats/wellnessModel';
 import {
-  HOME_GAP_PX, HOME_ROW_PX, LAYOUT_IDS, WIDGETS, addWidget, columnsFor, fillHoles, fitSize, fitsDashboard, isWidgetKind, layoutWidgets, moveWidget, packBoxes,
-  parseItemTypes, removeWidget, resizeWidget, retargetWidget, syncTargetWidgets, type Box, type HomeSpace, type LayoutId, type Widget, type WidgetDef, type WidgetKind,
+  HOME_GAP_PX, HOME_ROW_PX, LAYOUT_IDS, WIDGETS, addWidget, columnsFor, drawBoxes, fitSize, fitsDashboard, isWidgetKind, layoutWidgets, moveWidget,
+  parseItemTypes, removeWidget, resizeWidget, retargetWidget, rowsAt, syncTargetWidgets, type Box, type HomeSpace, type LayoutId, type Widget, type WidgetKind,
 } from './dashboardLayout';
 import { useDashboardEnv, type QuickCaptureMode } from './env';
 import {
@@ -68,14 +69,6 @@ const PAIRS: ReadonlySet<string> = new Set<WidgetKind>(['streak', 'checkInStreak
 /** The widgets of a fixed height (a number, a recap): centred in a box made
  *  taller, where a list would start at the top. */
 const CENTRED: ReadonlySet<string> = new Set<WidgetKind>([...NUMBERS as Set<WidgetKind>, 'weekRecap']);
-/** Fixed-content cards that should not stretch vertically more than one row
- *  when `fillHoles` closes grid gaps: stretching a 1x2 counter or storage card
- *  across a tall empty column leaves a giant dead void instead of letting
- *  neighboring wide cards expand sideways. */
-const COMPACT_FILL: ReadonlySet<string> = new Set<WidgetKind>([
-  'checkIn', 'quickCapture', 'streak', 'checkInStreak', 'milestone', 'storage', 'counter', 'week', 'weekRecap',
-]);
-
 /** The cards whose content opens in place and can outgrow their rows:
  *  the check-in card's pass, the medication card's doses, the month card's day. */
 const GROWS: ReadonlySet<string> = new Set<WidgetKind>(['checkIn', 'medication', 'calendar']);
@@ -97,6 +90,11 @@ function useContentRows(grid: HTMLElement | null, ids: readonly string[]): Recor
     if (!grid || !ids.length) return;
     const cards = () => ids.map((id) => grid.querySelector<HTMLElement>(`[data-reorder-id="${CSS.escape(id)}"]`)).filter((li): li is HTMLElement => !!li);
     const measure = () => {
+      // Home hidden behind a note (a phone, a narrow window) measures 0:
+      // the rows it had are kept, or it came back with these cards at their
+      // saved height, grew them a frame later, and the browser moved the
+      // scroll place by the difference.
+      if (grid.clientHeight === 0) return;
       const next: Record<string, number> = {};
       for (const li of cards()) {
         const cs = getComputedStyle(li);
@@ -149,15 +147,15 @@ function sizeWidgets(widgets: readonly Widget[], width: number, resizing: { id: 
   const shown = widgets.filter((w) => isWidgetKind(w.k));
   const items = shown.map((w, n) => {
     const live = resizing?.id === w.i ? resizing : w;
-    const def: WidgetDef = WIDGETS[w.k as WidgetKind];
     const paired = PAIRS.has(w.k) && (PAIRS.has(shown[n - 1]?.k ?? '') || PAIRS.has(shown[n + 1]?.k ?? ''));
     const wide = narrow ? (paired ? 1 : cols) : Math.min(live.w, cols);
-    let high = live.h;
-    if (def.heightAt) {
-      const need = def.heightAt(wide * colStep - HOME_GAP_PX);
-      high = Math.max(high, Math.ceil((need + HOME_GAP_PX) / (HOME_ROW_PX + HOME_GAP_PX)));
-    }
+    let high = Math.max(live.h, rowsAt(w.k, wide * colStep - HOME_GAP_PX));
     if (GROWS.has(w.k)) high = Math.max(high, grown[w.i] ?? 0);
+    // On a phone nothing sits beside the check-in card, so it is as tall as
+    // what it shows: one row for its folded line, where two left the line
+    // in the middle of an empty tile (the question at rest fills its box
+    // and measures nothing, so it keeps the saved rows).
+    if (narrow && w.k === 'checkIn' && grown[w.i]) high = grown[w.i]!;
     return { id: w.i, w: wide, h: high };
   });
   return { cols, narrow, items };
@@ -646,15 +644,16 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     () => openTasks.filter((task) => task.reminder && isTaskReminderOverdue(task.reminder)).length,
     [openTasks],
   );
+  const trackerHistory = useTrackerHistory();
   const dosesRemaining = useMemo(() => {
     const entry = checkInEntry(env.listed, today);
     const guarded = !!entry && (env.isNoteLocked(entry) || entry.locked === 1);
     const logs = entry && !guarded ? (entry.trackers as JournalTrackerData | undefined)?.medications : undefined;
-    const rows = medicationRowsOn(env.medications, logs, today);
+    const rows = medicationRowsOn(env.medications, logs, today, historyDaysOf(trackerHistory), today);
     const { expected, taken } = takenOfRows(rows, logs);
     return Math.max(0, expected - taken);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedKey tracks lock changes
-  }, [env.listed, env.medications, env.gatedKey, today]);
+  }, [env.listed, env.medications, env.gatedKey, today, trackerHistory]);
   const summaryParts = [
     eventsToday > 0 ? { key: 'events', text: t('dashboard.headerEvents', { count: eventsToday, formatted: fmt(eventsToday) }), tone: 'muted' as const } : null,
     overdueTasks > 0 ? { key: 'overdue', text: t('dashboard.headerOverdue', { count: overdueTasks, formatted: fmt(overdueTasks) }), tone: 'danger' as const } : null,
@@ -664,13 +663,18 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   ].filter((p): p is NonNullable<typeof p> => p !== null);
   const summaryLine = summaryParts.length > 0 ? (
     <>
+      {/* A part and the dot after it stay on one line, so the line a phone
+          wraps breaks between two parts, never inside one. */}
       {summaryParts.map((part, i) => (
-        <span key={part.key}>
-          {i > 0 && ' · '}
-          <span className={part.tone === 'danger' ? 'font-medium text-danger' : part.tone === 'accent' ? 'font-medium text-accent' : undefined}>
-            {part.text}
+        <Fragment key={part.key}>
+          {i > 0 && ' '}
+          <span className="whitespace-nowrap">
+            <span className={part.tone === 'danger' ? 'font-medium text-danger' : part.tone === 'accent' ? 'font-medium text-accent' : undefined}>
+              {part.text}
+            </span>
+            {i < summaryParts.length - 1 && ' ·'}
           </span>
-        </span>
+        </Fragment>
       ))}
     </>
   ) : null;
@@ -787,20 +791,10 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   const displayWidgets = drag?.target ? orderFor(drag.id, drag.target) : widgets;
   const shown = displayWidgets.filter((w) => isWidgetKind(w.k));
   const displaySized = drag?.target ? sizeWidgets(displayWidgets, gridWidth, resizing, grown) : sized;
-  const packed = packBoxes(displaySized.items, cols);
-  // The cards grow into the holes beside them within their own max bounds;
-  // compact fixed-height cards grow at most one row so they never become tall
-  // empty pillars. A resize starts from the size before that growth.
+  // The cards grow into the holes beside them within their own max bounds
+  // (`drawBoxes`). A resize starts from the size before that growth.
   const byId = new Map(shown.map((w) => [w.i, w]));
-  const fillLimits = new Map(packed.map((b) => {
-    const w = byId.get(b.id);
-    const def = w && isWidgetKind(w.k) ? WIDGETS[w.k] : null;
-    if (!def) return [b.id, { maxW: cols, maxH: Infinity }] as const;
-    const compact = COMPACT_FILL.has(w!.k);
-    const maxH = compact ? Math.min(def.h[2], b.h + 1) : def.h[2];
-    return [b.id, { maxW: def.w[2], maxH, ...(compact ? { exactOnly: true } : {}) }] as const;
-  }));
-  const boxes = fillHoles(packed, cols, fillLimits);
+  const { packed, boxes } = drawBoxes(displaySized.items, (id) => byId.get(id)?.k, cols);
   const askedOf = new Map(packed.map((b) => [b.id, b]));
 
   /** Drag the corner: the size follows the pointer in whole cells, the other
@@ -961,7 +955,15 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       );
     } else {
       body = content(w, kind, target);
-      if (CENTRED.has(kind)) body = <div className="flex h-full flex-col justify-center">{body}</div>;
+      // The numbers share one height (the tallest, the writing streak's
+      // four lines), so three of them in a row start on the same line. Two
+      // side by side on a phone share the taller one the half width makes of
+      // it (its last line wraps), or the pair started on two lines; one
+      // that has a phone's row to itself has no neighbour and sits centred.
+      const halfRow = narrow && asked.w < cols;
+      // Centred while it fits: content taller than the box starts at the
+      // top, where a plain centre cut it off at both ends.
+      if (CENTRED.has(kind)) body = <div className="flex h-full flex-col justify-center-safe">{NUMBERS.has(kind) ? <div className={halfRow ? 'min-h-[6.375rem]' : narrow ? undefined : 'min-h-[5.25rem]'}>{body}</div> : body}</div>;
     }
     const pixelYearIdx = availablePixelYears.indexOf(pixelsYear);
     const recapMonday = addDays(weekRecapMonday(today), -7 * recapBack);
@@ -979,7 +981,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       />
     ) : kind === 'rhythm' && month.entries.length > 0 ? (
       <SettingsSegmented
-        label={tStats('overview.rhythm', { weeks: RHYTHM_WEEKS })}
+        label={name}
         value={rhythmLayer}
         onChange={(v) => setRhythmLayer(v as RhythmLayer)}
         options={(['both', 'writing', 'mood'] as const).map((l) => ({
@@ -1053,7 +1055,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   return (
     <>
       <MonthModelContext.Provider value={month}>
-      <ItemList list={list} grid={false} pullToSync onContextMenu={handleGridContextMenu} className="pn-home-grid grid content-start min-h-0 overscroll-contain" style={{
+      <ItemList list={list} grid={false} pullToSync onContextMenu={handleGridContextMenu} className={`pn-home-grid${narrow ? ' pn-home-narrow' : ''} grid content-start min-h-0 overscroll-contain`} style={{
         padding: 16,
         gap: HOME_GAP_PX,
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
@@ -1071,7 +1073,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
                 <IconButton label={t('dashboard.layouts')} onClick={pickLayout}><SquaresFour aria-hidden="true" /></IconButton>
               </div>
             )}
-            {summaryLine && <p className="col-span-2 text-small text-pn-muted truncate">{summaryLine}</p>}
+            {summaryLine && <p className="col-span-2 text-small text-pn-muted text-balance">{summaryLine}</p>}
           </li>
         ) : (
           <li style={{ gridRow: 1 }} className="col-span-full flex min-w-0 flex-wrap items-end gap-x-4 gap-y-2 px-1 pb-1">

@@ -26,14 +26,16 @@ import type { EditorView } from '@tiptap/pm/view';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { AttachmentStore, type AttachmentMeta, type DecryptedAttachment } from './attachmentStore';
 import { validateAttachment, isImageFile, formatFileSize } from './attachmentValidation';
+import { PRO_BASE_STORAGE_BYTES } from './pricing';
 import { currentImageOptions, isSupportedImage, processImage } from './imageProcessing';
 import { isMail, isPdf, isPictureMime, openMediaViewerInDoc } from './mediaRefs';
-import { HoverLabel } from './HoverLabel';
+import { HoverLabel, ProTip } from './HoverLabel';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from './ContextMenu';
 import { suppressSoftKeyboard } from './softKeyboard';
 import { useNearScreen } from './useNearScreen';
 import { useBlobQuotaBlocked } from './usePendingUploads';
-import { MusicNotes, VideoCamera, Image, Archive, File as FileGlyph, Pause, Play, Check, Copy, Download, Eye, MagicWand, PencilSimple, TextAlignLeft, TextT, Waveform, X } from './icons';
+import { MusicNotes, VideoCamera, Image, Archive, File as FileGlyph, Pause, Play, Check, Copy, Download, Eye, MagicWand, PencilSimple, SlidersHorizontal, TextAlignLeft, TextT, Waveform, X } from './icons';
+import { openPdfEditor } from './pdf/pdfEditorBridge';
 import { pluginsShown } from './onDeviceAi';
 import { canAddText, cleanupShown, cleanupSubjects, editorNote, openPluginSheet, voiceShown, type AudioAttrs } from './plugins/pluginDoors';
 import { cancelJob, dropJob, useJobs } from './plugins/jobs';
@@ -214,6 +216,8 @@ function FilePreview({ uuid, pdf, mail, name, onOpen, onDamaged }: {
   const fromBytes = pdf || mail;
   const [url, setUrl] = useState<string | null>(() => (fromBytes ? null : cachedAttachmentUrl(uuid)));
   const [missing, setMissing] = useState(false);
+  // Fig 9's line for an account in its own storage; null keeps "Image not found".
+  const [missLine, setMissLine] = useState<string | null>(null);
 
   useEffect(() => {
     if (fromBytes || url) return;
@@ -221,11 +225,17 @@ function FilePreview({ uuid, pdf, mail, name, onOpen, onDamaged }: {
     void readAttachmentUrl(uuid).then((loaded) => {
       if (!alive) return;
       if (loaded) setUrl(loaded);
-      else setMissing(true);
+      else {
+        setMissLine(ownPictureMiss(false));
+        setMissing(true);
+      }
     }, (err: unknown) => {
       if (!alive) return;
       if (isBlobDamaged(err)) onDamaged();
-      else setMissing(true);
+      else {
+        setMissLine(ownPictureMiss(true));
+        setMissing(true);
+      }
     });
     return () => { alive = false; };
   }, [uuid, fromBytes, url, onDamaged]);
@@ -244,7 +254,7 @@ function FilePreview({ uuid, pdf, mail, name, onOpen, onDamaged }: {
         </Suspense>
       ) : pdf ? (
         <Suspense fallback={<span className="block py-16" />}>
-          <PdfCover uuid={uuid} name={name} />
+          <PdfCover key={uuid} uuid={uuid} name={name} />
         </Suspense>
       ) : url ? (
         <span className="flex justify-center p-3">
@@ -257,7 +267,7 @@ function FilePreview({ uuid, pdf, mail, name, onOpen, onDamaged }: {
         </span>
       ) : (
         <span className="block px-4 py-16 text-body text-center text-pn-muted">
-          {missing ? t('image.notFound') : t('image.loading')}
+          {missing ? missLine ?? t('image.notFound') : t('image.loading')}
         </span>
       )}
     </button>
@@ -340,7 +350,10 @@ function ToolButton({ icon, label, onClick, compact, pro, disabled, busy }: {
       {!compact && busy && <X className="relative" />}
     </button>
   );
-  return compact || busy ? <HoverLabel label={busy ? busy.cancelLabel : label} position="above">{button}</HoverLabel> : button;
+  if (compact || busy) {
+    return <HoverLabel label={busy ? busy.cancelLabel : label} pro={!busy && !!pro} position="above">{button}</HoverLabel>;
+  }
+  return <ProTip pro={!!pro} position="above" className="inline-flex">{button}</ProTip>;
 }
 
 /**
@@ -553,8 +566,9 @@ function EncryptedAttachmentView({
 
   const openViewer = useCallback(() => {
     const pos = getPos();
-    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos);
+    if (typeof pos === 'number') openMediaViewerInDoc(editor.state.doc, pos, pdfEditRef.current ?? undefined);
   }, [editor, getPos]);
+  const pdfEditRef = useRef<(() => void) | null>(null);
 
   // A PDF's tile shows its first page, drawn once the chip comes near the
   // screen, so a note of many PDFs reads only the ones somebody scrolls to.
@@ -562,6 +576,10 @@ function EncryptedAttachmentView({
   const [pdfCover, setPdfCover] = useState<PdfCoverImage | null>(() =>
     isPdfFile && uuid ? cachedPdfCover(uuid) : null,
   );
+  // Reset cover & page count when Replace/Undo swaps this chip to a new PDF uuid.
+  useEffect(() => {
+    setPdfCover(isPdfFile && uuid ? cachedPdfCover(uuid) : null);
+  }, [isPdfFile, uuid]);
   // On the file card too: the card's preview draws the same cover (one
   // shared draw), and the meta line takes its page count.
   const pdfNear = useNearScreen(tileRef, isPdfFile && !pdfCover);
@@ -637,7 +655,14 @@ function EncryptedAttachmentView({
     try {
       const store = getAttachmentStore();
       if (!store) { setError(t('attachment.fileNotFound')); return; }
-      const attachment = await store.getAttachment(uuid);
+      let attachment: Awaited<ReturnType<typeof store.getAttachment>>;
+      try {
+        attachment = await store.getAttachment(uuid);
+      } catch (err) {
+        if (isBlobDamaged(err)) throw err;
+        setError(readError(err));
+        return;
+      }
       // Not cached and not on the server: the blob never uploaded from
       // its origin device. Explain instead of "File not found" (#151).
       if (!attachment) { setMissingRemote(true); return; }
@@ -686,7 +711,7 @@ function EncryptedAttachmentView({
     } catch (err) {
       if (isBlobDamaged(err)) return;
       setDamaged(false);
-      setError(err instanceof Error ? err.message : t('attachment.downloadFailed'));
+      setError(readError(err));
     }
   }, [uuid, isImage, t]);
 
@@ -761,7 +786,8 @@ function EncryptedAttachmentView({
     loadingRef.current = true;
     setError(null);
     try {
-      const url = await fetchBlobUrl();
+      // A read that failed says so in words (fig 9), as Download does; a player that fails says it below.
+      const url = await fetchBlobUrl().catch((err: unknown) => { throw isBlobDamaged(err) ? err : new Error(readError(err)); });
       if (!url) { setMissingRemote(true); return; }
       // The chip is gone (the note was left while the file loaded): the
       // unmount cleanup ran before there was a player to stop.
@@ -828,6 +854,101 @@ function EncryptedAttachmentView({
         },
       }
     : {};
+  const [pdfUndo, setPdfUndo] = useState<AudioAttrs | null>(null);
+  useEffect(() => {
+    if (!pdfUndo) return;
+    const timer = setTimeout(() => setPdfUndo(null), CLEAN_UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [pdfUndo]);
+  const undoPdfEdit = () => {
+    if (!pdfUndo) return;
+    if (editable) updateAttributes(pdfUndo);
+    setPdfUndo(null);
+  };
+
+  // Edit PDF (Pro): opens the lazy Edit PDF modal (organize, split, compress,
+  // merge, export to images). Replace swaps the chip in place with 10s Undo;
+  // Save copy inserts the new PDF right below this chip when editable.
+  const pdfEdit = isPdfFile && uuid
+    ? () => openPdfEditor({
+        kind: 'edit',
+        uuid,
+        filename: filename || 'document.pdf',
+        editable,
+        load: async () => (await loadAttachmentData(uuid))?.data ?? null,
+        ...(editable
+          ? {
+              onReplace: async (file: File) => {
+                const stored = await storeAttachmentFile(file);
+                if (!stored) return { ok: false as const, error: t('pdfEdit.saveFailed') };
+                const before: AudioAttrs = { src, filename, filesize, mimetype };
+                updateAttributes(stored.attrs);
+                setPdfUndo(before);
+                stored.uploaded.catch(() => {
+                  try {
+                    updateAttributes(before);
+                  } catch {
+                    // The chip is gone; the note keeps what it saved.
+                  }
+                });
+                return { ok: true as const };
+              },
+              onSaveCopy: async (file: File) => {
+                const stored = await storeAttachment(file);
+                if (!stored) return { ok: false as const, error: t('pdfEdit.saveFailed') };
+                const pos = getPos();
+                const attachmentNode = editor.state.schema.nodes['attachment'];
+                if (typeof pos !== 'number' || !attachmentNode || !editor.view.editable || editor.view.isDestroyed) {
+                  stored.uploaded.catch(() => {});
+                  return { ok: false as const, error: t('pdfEdit.saveFailed') };
+                }
+                const current = editor.state.doc.nodeAt(pos);
+                const insertPos = pos + (current?.nodeSize ?? 1);
+                const attachmentSrc = `${FILE_URI_PREFIX}${stored.uuid}`;
+                const nextNode = attachmentNode.create({
+                  src: attachmentSrc,
+                  filename: stored.meta.name,
+                  filesize: formatFileSize(stored.meta.size),
+                  mimetype: stored.meta.mime,
+                });
+                editor.view.dispatch(editor.state.tr.insert(insertPos, nextNode).scrollIntoView());
+                stored.uploaded.catch(() => {
+                  if (editor.view.isDestroyed) return;
+                  const { doc, tr } = editor.view.state;
+                  let found = false;
+                  doc.descendants((n, p) => {
+                    if (found) return false;
+                    if (n.type.name === 'attachment' && n.attrs.src === attachmentSrc) {
+                      tr.delete(p, p + n.nodeSize);
+                      found = true;
+                      return false;
+                    }
+                  });
+                  if (found) editor.view.dispatch(tr);
+                });
+                return { ok: true as const };
+              },
+              onInsertImages: async (files: File[]) => {
+                const { triggerImageUpload } = await import('./EncryptedImage');
+                let pos = getPos();
+                if (typeof pos !== 'number' || !editor.view.editable || editor.view.isDestroyed) {
+                  return { ok: false as const, error: t('pdfEdit.saveFailed') };
+                }
+                const current = editor.view.state.doc.nodeAt(pos);
+                let insertPos = pos + (current?.nodeSize ?? 1);
+                for (const file of files) {
+                  if (editor.view.isDestroyed || !editor.view.editable) break;
+                  const placed = await triggerImageUpload(file, editor.view, Math.min(insertPos, editor.view.state.doc.content.size));
+                  if (placed) insertPos = Math.min(insertPos + 1, editor.view.state.doc.content.size);
+                }
+                return { ok: true as const };
+              },
+            }
+          : {}),
+      })
+    : null;
+  pdfEditRef.current = pdfEdit;
+
   // Text in pictures on a PDF: the sheet reads its text layer, and OCR only
   // the pages without one. Spec: docs/internal/plans/plugins.md (section 6.4)
   const pdfText = isPdfFile && uuid && pluginsShown()
@@ -1004,13 +1125,14 @@ function EncryptedAttachmentView({
   const primaryDownload = !viewable && !playable;
   const proMark = !planIsPro();
   const cleaning = !!cleanJob && (cleanJob.status === 'waiting' || cleanJob.status === 'running');
-  const toolSignature = [viewable, pdfText, primaryDownload, audioText, audioClean, cleaning, editable].map((v) => (v ? 1 : 0)).join('');
-  const labelCount = [viewable, pdfText, primaryDownload, audioText, cleaning || audioClean].filter(Boolean).length;
+  const toolSignature = [viewable, pdfEdit, pdfText, primaryDownload, audioText, audioClean, cleaning, editable].map((v) => (v ? 1 : 0)).join('');
+  const labelCount = [viewable, pdfEdit, pdfText, primaryDownload, audioText, cleaning || audioClean].filter(Boolean).length;
   const dropped = useFitsRow(toolRowRef, toolSignature, labelCount);
   // The tool at `index` (0-based, in row order) shows its icon only.
   const iconOnly = (index: number) => index >= labelCount - dropped;
   const labeled: React.ReactNode[] = [];
   if (viewable) labeled.push(<ToolButton key="view" icon={<Eye />} label={t('attachment.view')} compact={iconOnly(labeled.length)} onClick={openViewer} />);
+  if (pdfEdit) labeled.push(<ToolButton key="pdfEdit" icon={<SlidersHorizontal />} label={t('common:actions.edit')} pro={proMark} compact={iconOnly(labeled.length)} onClick={pdfEdit} />);
   if (pdfText) labeled.push(<ToolButton key="text" icon={<TextT />} label={t('text')} pro={proMark} compact={iconOnly(labeled.length)} onClick={openTextMenu} />);
   if (primaryDownload) labeled.push(<ToolButton key="download" icon={<Download />} label={t('common:updateToast.download')} compact={iconOnly(labeled.length)} disabled={downloading} onClick={() => void handleDownload()} />);
   if (audioText) labeled.push(<ToolButton key="voice" icon={<Waveform />} label={t('transcribe')} compact={iconOnly(labeled.length)} onClick={audioText} />);
@@ -1167,7 +1289,8 @@ function EncryptedAttachmentView({
               amber line, same reasons (no hover on touch, truncation). */}
           {missingRemote && (
             <div className="text-meta text-warning mt-0.5 leading-tight">
-              {t('attachment.notUploadedTip')}
+              {/* Fig 9: for an account in its own storage a full plan is not the reason. */}
+              {getAttachmentStore()?.inOwnStorageNow() ? t('ownStorage:app.fileNotUploadedTip') : t('attachment.notUploadedTip')}
             </div>
           )}
 
@@ -1295,6 +1418,11 @@ function EncryptedAttachmentView({
           {t('noiseRemoved')}
         </Snackbar>
       )}
+      {pdfUndo && (
+        <Snackbar actionLabel={t('notes:editor.undo')} onAction={undoPdfEdit}>
+          {t('pdfEdit.updated')}
+        </Snackbar>
+      )}
       <ContextMenu state={menu.state} onClose={menu.close} />
     </NodeViewWrapper>
   );
@@ -1315,6 +1443,29 @@ function getAttachmentStore(): AttachmentStore | null {
 }
 
 /**
+ * The chip's line for a read from the storage that failed: for an account
+ * whose files are in its own storage, fig 9's "Your storage did not answer"
+ * (the store's own message, "own storage: no-secret" say, is no sentence for
+ * a person); otherwise the message as before.
+ */
+function readError(err: unknown): string {
+  if (getAttachmentStore()?.inOwnStorageNow()) return i18n.t('ownStorage:app.pictureUnreachable');
+  return err instanceof Error ? err.message : i18n.t('media:attachment.downloadFailed');
+}
+
+/**
+ * Fig 9's line for a picture of an account in its own storage that did not
+ * open: "Your storage did not answer" when the read failed or the storage is
+ * closed on this device, "Not uploaded yet" when it answered with nothing.
+ * Null for an account in our store, which keeps "Image not found".
+ */
+export function ownPictureMiss(readFailed: boolean): string | null {
+  const open = getAttachmentStore()?.ownStorageOpenNow() ?? null;
+  if (open === null) return null;
+  return !open || readFailed ? i18n.t('ownStorage:app.pictureUnreachable') : i18n.t('media:attachment.notUploaded');
+}
+
+/**
  * As loadAttachmentData, except that bytes which do not open throw
  * BlobDamagedError: the one failure a chip or a picture shows as damaged.
  */
@@ -1325,6 +1476,9 @@ async function readAttachmentData(uuid: string): Promise<DecryptedAttachment | n
     return await store.getAttachment(uuid);
   } catch (err) {
     if (isBlobDamaged(err)) throw err;
+    // In the person's own storage a read that failed is no "not here": the
+    // caller says the storage did not answer (fig 9). Our store keeps its null.
+    if (store.inOwnStorageNow()) throw err;
     return null;
   }
 }
@@ -1466,7 +1620,7 @@ async function storeAttachment(file: File, opts: AttachmentUploadOptions = {}): 
 
   // Validate file size (storage-sub holders get a larger per-file cap).
   const maxBytes = _uploadContext.getQuota?.()?.maxBytes ?? 0;
-  const validation = validateAttachment(file, _uploadContext.isPro, maxBytes > 500 * 1000 * 1000);
+  const validation = validateAttachment(file, _uploadContext.isPro, maxBytes > PRO_BASE_STORAGE_BYTES);
   if (!validation.ok) {
     alert(validation.error);
     return null;
@@ -1607,6 +1761,46 @@ export async function triggerAttachmentUpload(
 
 const attachmentUploadPluginKey = new PluginKey('attachmentUpload');
 
+const GEO_DROP_EXT_RE = /\.(gpx|kml|kmz|geojson)$/i;
+
+const geoDropPlaceHandlers = new WeakMap<EditorView, (loc: { lat: number; lng: number; label?: string }) => void>();
+
+/** Register a per-editor callback invoked when a dropped GPX/KML/GeoJSON file offers a place for the note. */
+export function registerGeoDropPlaceHandler(
+  view: EditorView,
+  handler: ((loc: { lat: number; lng: number; label?: string }) => void) | null,
+): void {
+  if (handler) geoDropPlaceHandlers.set(view, handler);
+  else geoDropPlaceHandlers.delete(view);
+}
+
+async function handleGeoFileDrop(file: File, view: EditorView): Promise<boolean> {
+  if (!view.editable || view.isDestroyed) return false;
+  try {
+    const [{ parseSingleGeoFileForEditor }, { serializeMapTrack }] = await Promise.all([
+      import('./import/geoParse'),
+      import('./geoTrack'),
+    ]);
+    const parsed = await parseSingleGeoFileForEditor(file);
+    if (!parsed || view.isDestroyed || !view.editable) return false;
+    const nodeType = view.state.schema.nodes['placeMap'];
+    if (!nodeType) return false;
+    const node = nodeType.create({
+      lat: parsed.location.lat,
+      lng: parsed.location.lng,
+      label: parsed.location.label ?? null,
+      track: serializeMapTrack(parsed.track),
+    });
+    const pos = view.state.selection.to;
+    const tr = view.state.tr.insert(pos, node);
+    view.dispatch(tr);
+    geoDropPlaceHandlers.get(view)?.(parsed.location);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function createAttachmentUploadPlugin() {
   return new Plugin({
     key: attachmentUploadPluginKey,
@@ -1622,7 +1816,13 @@ function createAttachmentUploadPlugin() {
 
         event.preventDefault();
         for (const file of files) {
-          void handleAttachmentUpload(file, view);
+          if (GEO_DROP_EXT_RE.test(file.name.trim())) {
+            void handleGeoFileDrop(file, view).then((handled) => {
+              if (!handled) void handleAttachmentUpload(file, view);
+            });
+          } else {
+            void handleAttachmentUpload(file, view);
+          }
         }
         return true;
       },

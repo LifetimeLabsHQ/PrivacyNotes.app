@@ -21,13 +21,27 @@ interface PopoverPositionOptions {
    */
   align?: 'start' | 'end' | 'center';
   /**
-   * For a popover that scrolls: when it fits neither below nor above the
-   * trigger, keep it on the side with more room and return a `maxHeight`
+   * For a popover that scrolls: when it cannot fit in the viewport without
+   * scrolling, keep it on the side with more room and return a `maxHeight`
    * for that room, instead of sliding it over the trigger. With an on-screen
    * keyboard up the viewport is short, and a menu laid over its own button
    * hides the toolbar it belongs to.
    */
   shrink?: boolean;
+  /**
+   * Optional key (e.g. a multi-view menu's active view) whose change triggers
+   * a synchronous recompute before paint, even if an active `maxHeight` keeps
+   * the popover's rendered box size unchanged.
+   */
+  contentKey?: string | number;
+  /** Open above the trigger first when room allows (e.g. a bottom-pinned bar). */
+  preferAbove?: boolean;
+  /**
+   * 'vertical' (default): open below/above the trigger, falling back to beside it.
+   * 'side': open beside the trigger (to its inline-end edge, flipping to inline-start
+   * when room runs out), aligned with its top and clamped inside the viewport.
+   */
+  placement?: 'vertical' | 'side';
 }
 
 /**
@@ -102,7 +116,7 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
   open: boolean,
   anchorRef: RefObject<A | null>,
   popoverRef: RefObject<P | null>,
-  { gap = 4, margin = 8, align = 'start', shrink = false }: PopoverPositionOptions = {},
+  { gap = 4, margin = 8, align = 'start', shrink = false, contentKey, preferAbove = false, placement = 'vertical' }: PopoverPositionOptions = {},
 ): PopoverPos | null {
   const [pos, setPos] = useState<PopoverPos | null>(null);
 
@@ -111,43 +125,98 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
     const pop = popoverRef.current;
     if (!anchor || !pop) return;
     const a = anchor.getBoundingClientRect();
+    // If the anchor node was detached while the popover stayed open (e.g. a
+    // ProseMirror node view rebuilt mid-edit), keep the last valid placement
+    // instead of teleporting to the top-left corner from an all-zero rect.
+    if (!anchor.isConnected && a.width === 0 && a.height === 0 && a.top === 0 && a.left === 0) return;
     const p = pop.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = visibleBottom();
     const minTop = visibleTop() + margin;
+    const maxBottom = vh - margin;
+    const availH = maxBottom - minTop;
+
+    const sideLeft = a.left - gap - p.width;
+    const sideRight = a.right + gap;
+    const fitsLeft = sideLeft >= margin;
+    const fitsRight = sideRight + p.width <= vw - margin;
+    // A shrinking popover is measured at its full content height, because the
+    // height it renders at is the room it was given last time.
+    const height = shrink ? pop.scrollHeight + (p.height - pop.clientHeight) : p.height;
+
+    if (placement === 'side') {
+      const rtl = document.documentElement.dir === 'rtl';
+      const preferredX = rtl
+        ? (fitsLeft ? sideLeft : fitsRight ? sideRight : Math.max(margin, Math.min(a.left - gap - p.width, vw - p.width - margin)))
+        : (fitsRight ? sideRight : fitsLeft ? sideLeft : Math.max(margin, Math.min(a.right + gap, vw - p.width - margin)));
+      const left = Math.max(margin, Math.min(preferredX, vw - p.width - margin));
+      let top: number;
+      let maxHeight: number | undefined;
+      if (height <= availH) {
+        top = Math.max(minTop, Math.min(a.top, maxBottom - height));
+      } else {
+        top = minTop;
+        maxHeight = availH;
+      }
+      setPos((prev) =>
+        prev && prev.top === top && prev.left === left && prev.maxHeight === maxHeight
+          ? prev
+          : { top, left, maxHeight },
+      );
+      return;
+    }
 
     // Horizontal: align to the trigger's chosen edge, then slide inward to fit.
     let left = align === 'end' ? a.right - p.width : align === 'center' ? a.left + (a.width - p.width) / 2 : a.left;
     if (left + p.width > vw - margin) left = vw - p.width - margin;
     left = Math.max(margin, left);
 
-    // Vertical: open below the trigger; flip above when the bottom would clip;
-    // if neither side fits (very short viewport), shift up to the last spot.
-    // A shrinking popover is measured at its full content height, because the
-    // height it renders at is the room it was given last time.
-    const height = shrink ? pop.scrollHeight + (p.height - pop.clientHeight) : p.height;
-    let top = a.bottom + gap;
+    // Side placement candidate when the popover fits neither below nor above
+    // the trigger: prefer left for end-aligned triggers and right otherwise.
+    const sideX = align === 'end'
+      ? (fitsLeft ? sideLeft : fitsRight ? sideRight : null)
+      : (fitsRight ? sideRight : fitsLeft ? sideLeft : null);
+
+    // Vertical: open below the trigger (or above when `preferAbove` is set);
+    // flip to the other side when the preferred side would clip.
+    const above = a.top - height - gap;
+    let top = preferAbove && above >= minTop ? above : a.bottom + gap;
     let maxHeight: number | undefined;
-    if (top + height > vh - margin) {
-      const above = a.top - height - gap;
+    if (top + height > maxBottom) {
       if (above >= minTop) {
         top = above;
+      } else if (height <= availH) {
+        // Fits in the viewport, just not purely above or below a mid-screen
+        // trigger (GitHub #1047). Place beside the trigger when horizontal
+        // room allows so the trigger stays uncovered; otherwise slide
+        // vertically within the viewport so the full popover shows without
+        // scrolling or jumping to the top edge.
+        if (sideX !== null) left = sideX;
+        top = Math.max(minTop, Math.min(a.top, maxBottom - height));
       } else if (shrink) {
-        const roomBelow = vh - margin - top;
+        const roomBelow = maxBottom - top;
         const roomAbove = a.top - gap - minTop;
-        if (roomBelow >= roomAbove) {
+        if (sideX !== null && Math.max(roomBelow, roomAbove) < availH * 0.75) {
+          left = sideX;
+          top = minTop;
+          maxHeight = availH;
+        } else if (roomBelow >= roomAbove) {
           maxHeight = roomBelow;
         } else {
           top = minTop;
           maxHeight = roomAbove;
         }
       } else {
-        top = Math.max(minTop, vh - p.height - margin);
+        top = Math.max(minTop, maxBottom - height);
       }
     }
 
-    setPos({ top, left, maxHeight });
-  }, [anchorRef, popoverRef, gap, margin, align, shrink]);
+    setPos((prev) =>
+      prev && prev.top === top && prev.left === left && prev.maxHeight === maxHeight
+        ? prev
+        : { top, left, maxHeight },
+    );
+  }, [anchorRef, popoverRef, gap, margin, align, shrink, preferAbove, placement]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -155,7 +224,10 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
       return;
     }
     compute();
-    const onScroll = () => compute();
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && popoverRef.current?.contains(e.target)) return;
+      compute();
+    };
     window.addEventListener('resize', compute);
     window.addEventListener('scroll', onScroll, true);
     // The iOS keyboard opens and closes without a window resize. A menu
@@ -179,7 +251,7 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
       vv?.removeEventListener('scroll', compute);
       ro?.disconnect();
     };
-  }, [open, compute, popoverRef]);
+  }, [open, compute, popoverRef, contentKey]);
 
   return pos;
 }

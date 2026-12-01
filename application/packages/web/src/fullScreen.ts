@@ -18,7 +18,7 @@ export const DEFAULT_FULL_SCREEN_SCALE: FullScreenScale = 1.5;
 
 const STORAGE_KEY = 'privacynotes.fullScreenScale';
 
-function isFullScreenScale(value: unknown): value is FullScreenScale {
+export function isFullScreenScale(value: unknown): value is FullScreenScale {
   return typeof value === 'number' && (FULL_SCREEN_SCALES as readonly number[]).includes(value);
 }
 

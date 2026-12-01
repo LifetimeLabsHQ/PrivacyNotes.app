@@ -25,7 +25,7 @@ import { PILL_TONE, type PillTone } from '../trackerTone';
 const LOWER_IS_BETTER = new Set(['caffeine', 'pain', 'screenTime', 'heartRate']);
 /** Trackers whose change is neither good nor bad on its own: a falling
  *  blood pressure is good only down to a point the app does not judge. */
-const NEUTRAL = new Set(['weight', 'bpSystolic', 'bpDiastolic']);
+const NEUTRAL = new Set(['weight', 'bodyFat', 'bpSystolic', 'bpDiastolic', 'bloodGlucose', 'respiratoryRate']);
 
 /** Days on the thinner side of a split for two dots, and for three. */
 const SURE_TWO = 14;

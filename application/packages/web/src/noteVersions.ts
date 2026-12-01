@@ -1,5 +1,6 @@
 /**
- * Client helpers for Pro note-history (server-backed snapshots).
+ * Client helpers for Pro note-history (server-backed snapshots, and in Step 3
+ * own-storage `h/<ab>/<versionId>.<nonce>` snapshots behind `import.meta.env.DEV`).
  *
  * Each saved version is an encrypted snapshot of the note's
  * title/body/tags at the moment of save, plus a login's custom fields
@@ -33,6 +34,9 @@ import { isDemoMode } from './demo';
 import { isLocalTruthOnly } from './localOnly';
 import { localDataKeyCopy } from './localKey';
 import { trackerContent } from './editStamp';
+import { recordSyncFault } from './syncFaults';
+// Step 3's device cache of history blob UUIDs: every use sits behind literal import.meta.env.DEV.
+import { extractBodyBlobRefs, recordHistoryBlobRefs } from './historyBlobRefs';
 
 const TABLE = 'note_versions';
 
@@ -42,6 +46,18 @@ const TABLE = 'note_versions';
  * Spec: docs/internal/pro-features.md (Note history row)
  */
 const MAX_VERSIONS = 50;
+
+/**
+ * Monotonic activity counter incremented whenever a version is queued or lands
+ * on the server (including right before deleting a drained `db.versionQueue`
+ * row). `imageGC.ts` combines this with its own in-memory `versionActivity` so
+ * a concurrent version save or queue drain always aborts in-flight blob GC.
+ */
+let versionWriteActivity = 0;
+
+export function noteVersionActivity(): number {
+  return versionWriteActivity;
+}
 
 /** Compact shape the UI panel renders. `bodyBytes` drives the
  *  "how much changed" hint without exposing the plaintext body. */
@@ -59,10 +75,12 @@ export type NoteVersion = {
   title: string;
   body: string;
   tags: string[];
-  /** A login's custom fields and extra websites as recorded: undefined when
-   *  the version did not record them (an older client, or not a login), null
-   *  when it recorded none. */
+  /** A vault item's custom fields (and extra websites on logins) as recorded:
+   *  undefined when the version did not record them (an older client, or another
+   *  note type), null when it recorded none. */
   login?: unknown;
+  card?: unknown;
+  ssh?: unknown;
   /** A journal entry's tracker values as recorded, bookkeeping keys left
    *  out: undefined when the version did not record them (an older client,
    *  or not a journal entry). */
@@ -70,10 +88,13 @@ export type NoteVersion = {
   bodyBytes: number;
 };
 
-/** What a snapshot records beside the title, body and tags: for a login,
+/** What a snapshot records beside the title, body and tags: for a vault item,
  *  its extras, with null standing for "recorded, and there were none". */
-function loginOf(note: LocalNote): { login?: unknown } {
-  return note.type === 'login' ? { login: note.trackers?.login ?? null } : {};
+function vaultExtrasOf(note: LocalNote): { login?: unknown; card?: unknown; ssh?: unknown } {
+  if (note.type === 'login') return { login: note.trackers?.login ?? null };
+  if (note.type === 'card') return { card: note.trackers?.card ?? null };
+  if (note.type === 'ssh-key') return { ssh: note.trackers?.ssh ?? null };
+  return {};
 }
 
 /** A journal entry's tracker values, which a version records beside its text. */
@@ -81,20 +102,27 @@ function journalOf(note: LocalNote): { trackers?: Record<string, unknown> } {
   return note.type === 'journal' ? { trackers: trackerContent(note.trackers) } : {};
 }
 
-function loginFromTrackers(trackers: Record<string, unknown> | undefined): { login?: unknown } {
-  return trackers && Object.prototype.hasOwnProperty.call(trackers, 'login') ? { login: trackers.login } : {};
+function vaultFromTrackers(trackers: Record<string, unknown> | undefined): { login?: unknown; card?: unknown; ssh?: unknown } {
+  if (!trackers) return {};
+  const out: { login?: unknown; card?: unknown; ssh?: unknown } = {};
+  if (Object.prototype.hasOwnProperty.call(trackers, 'login')) out.login = trackers.login;
+  if (Object.prototype.hasOwnProperty.call(trackers, 'card')) out.card = trackers.card;
+  if (Object.prototype.hasOwnProperty.call(trackers, 'ssh')) out.ssh = trackers.ssh;
+  return out;
 }
 
 type RemoteRow = {
   id: string;
   note_id: string;
   user_pubkey: string;
-  ciphertext: string;
+  ciphertext: string | null;
   nonce: string;
   created_at: string;
   /** The key epoch of the ciphertext; absent before the column existed (1).
    *  Spec: packages/supabase/migrations/history/0118_key_epoch.sql */
   key_epoch?: number;
+  /** Step 3 (migration 0187): true when ciphertext lives in `h/<ab>/<id>.<hex>`. */
+  in_storage?: boolean;
 };
 
 /**
@@ -136,7 +164,9 @@ function sealVersion(note: LocalNote, encryptionKey: Uint8Array, madeAt: string)
       locked: note.locked === 1,
       pinProtected: note.pinProtected === 1,
       type: note.type,
-      ...(note.type === 'login' ? { trackers: loginOf(note) } : journalOf(note)),
+      ...(note.type === 'login' || note.type === 'card' || note.type === 'ssh-key'
+        ? { trackers: vaultExtrasOf(note) }
+        : journalOf(note)),
     },
     encryptionKey,
     // A version is bound to its note and to the history table, never to a
@@ -187,11 +217,23 @@ export async function queueNoteVersion(note: LocalNote, encryptionKey: Uint8Arra
     if (!keyed) return;
     if (await db.versionQueue.where('hash').equals(keyed).count()) return;
     const queuedAt = new Date().toISOString();
-    await db.versionQueue.add({ noteId: note.id, hash: keyed, ...sealVersion(note, key, queuedAt), queuedAt, ...keyEpochColumn() });
+    versionWriteActivity++;
+    await db.versionQueue.add({
+      noteId: note.id,
+      hash: keyed,
+      ...sealVersion(note, key, queuedAt),
+      queuedAt,
+      ...keyEpochColumn(),
+      // Step 3: the id a version in the person's storage is named by, kept across retries.
+      ...({ versionId: crypto.randomUUID() }),
+    });
+    versionWriteActivity++;
     const ids = await db.versionQueue.toCollection().primaryKeys();
     if (ids.length > QUEUE_MAX) await db.versionQueue.bulkDelete(ids.slice(0, ids.length - QUEUE_MAX));
   } catch (err) {
     console.warn('[note_versions] queue failed:', err);
+  } finally {
+    key.fill(0);
   }
 }
 
@@ -202,10 +244,15 @@ export async function unqueueNoteVersion(hash: string): Promise<void> {
   await db.versionQueue.where('hash').equals(keyed).delete().catch(() => 0);
 }
 
-/** Whether a version is waiting: the orphan reconcile deletes nothing then,
+/** Whether a version is waiting: the orphan reconcile and sweep delete nothing then,
  *  because a waiting version may name a picture no saved one names. */
 export async function hasQueuedVersions(): Promise<boolean> {
   return (await db.versionQueue.count()) > 0;
+}
+
+/** Whether any queued version belongs to `noteId`: `gcOnBodyChange` skips deferDelete then. */
+export async function hasQueuedVersionsForNote(noteId: string): Promise<boolean> {
+  return (await db.versionQueue.where('noteId').equals(noteId).count()) > 0;
 }
 
 /**
@@ -245,32 +292,137 @@ function resealQueued(v: { ciphertext: string; nonce: string; key_epoch?: number
 export async function drainVersionQueue(supabase: SupabaseClient, pubkey: string, encryptionKey?: Uint8Array): Promise<void> {
   if (isDemoMode() || isServerWriteBlocked()) return;
   const queued = await db.versionQueue.orderBy('id').toArray();
-  for (const v of queued) {
-    const note = await db.notes.get(v.noteId);
-    if (!note) {
-      await db.versionQueue.delete(v.id!);
-      continue;
+  if (queued.length === 0) return;
+
+  const key = encryptionKey ? liveKey(encryptionKey) : null;
+  const unnamed: string[] = [];
+  let step3: typeof import('./ownStorageNotes') | null = null;
+
+  try {
+    let notesAt: import('./ownStorageUse').NotesStore = { where: 'server' };
+    const useMod = await import('./ownStorageUse');
+    // T4: never call notesStore(pubkey) without { supabase, key } when no
+    // chooser loader is registered, or a stored account would fall through to
+    // OURS and write history ciphertext to our server.
+    if (!key && !useMod.hasOwnStorageLoader(pubkey)) return;
+    notesAt = await useMod.notesStore(pubkey, key ? { supabase, key: () => key } : undefined);
+    if (notesAt.where === 'unreachable') return;
+    if (notesAt.where === 'storage') step3 = await import('./ownStorageNotes');
+
+    for (const v of queued) {
+      const note = await db.notes.get(v.noteId);
+      if (!note) {
+        await db.versionQueue.delete(v.id!);
+        continue;
+      }
+      if (note.syncedNonce == null) continue;
+      const sealed = epochOf(v.key_epoch) < currentKeyEpoch() ? resealQueued(v, key ?? undefined) : v;
+      if (!sealed) continue;
+
+      if ((notesAt.where === 'storage') && step3) {
+        if (sealed.ciphertext.length > step3.HISTORY_MAX_STORED_BYTES) {
+          await db.versionQueue.delete(v.id!);
+          continue;
+        }
+        const versionId = v.versionId ?? crypto.randomUUID();
+        if (!v.versionId) await db.versionQueue.update(v.id!, { versionId });
+        const obj = step3.historyObject(versionId, sealed.nonce);
+        if (!obj) {
+          await db.versionQueue.delete(v.id!);
+          continue;
+        }
+        const ctBytes = base64ToBytes(sealed.ciphertext);
+        let put: 'created' | 'exists';
+        try {
+          put = await notesAt.objects.put(obj, ctBytes);
+        } catch {
+          return;
+        }
+        if (put === 'exists') {
+          const there = await notesAt.objects.get(obj).catch(() => null);
+          if (!there || !step3.sameBytes(there, ctBytes)) {
+            recordSyncFault({ step: 'bucket', code: 'exists' });
+            await db.versionQueue.update(v.id!, { versionId: crypto.randomUUID() });
+            return;
+          }
+        }
+        const { error } = await supabase.from(TABLE).insert({
+          id: versionId,
+          note_id: v.noteId,
+          user_pubkey: pubkey,
+          ciphertext: null,
+          nonce: sealed.nonce,
+          in_storage: true,
+          ...(typeof sealed.key_epoch === 'number' ? { key_epoch: sealed.key_epoch } : {}),
+        });
+        if (isPhraseReplacedRefusal(error)) reportPhraseReplaced('write');
+        if (!error) {
+          versionWriteActivity++;
+          await db.versionQueue.delete(v.id!);
+          continue;
+        }
+        if (put === 'exists') {
+          // NEVER queue h/<ab>/<versionId>.<hex> when put === 'exists' on ANY
+          // insert error (23505, 42501, etc.): Attempt 1's live row may already
+          // reference this exact object!
+          if (['23505', '42501', '23503', '23514'].includes(error.code ?? '')) {
+            if (error.code === '23505') versionWriteActivity++;
+            await db.versionQueue.delete(v.id!);
+            continue;
+          }
+          console.warn('[note_versions] queued send failed, kept for the next pass:', error.message);
+          return;
+        }
+        // put === 'created': only terminal drop refusals (23505, 42501, 23503, 23514)
+        // abandon this queue entry and prove no row will reuse this new object.
+        // Retryable refusals (e.g. 40001) and lost replies keep the queue entry
+        // with its versionId and queue nothing so the next pass reuses the object.
+        if (error.code === '23505') {
+          const name = step3.historyName(pubkey, versionId, sealed.nonce);
+          if (name) unnamed.push(name);
+          versionWriteActivity++;
+          await db.versionQueue.delete(v.id!);
+          continue;
+        }
+        if (['42501', '23503', '23514'].includes(error.code ?? '')) {
+          const name = step3.historyName(pubkey, versionId, sealed.nonce);
+          if (name) unnamed.push(name);
+          await db.versionQueue.delete(v.id!);
+          continue;
+        }
+        // Retryable refusal or lost reply: queue NOTHING and retry later.
+        console.warn('[note_versions] queued send failed, kept for the next pass:', error.message);
+        return;
+      }
+
+      const { error } = await supabase.from(TABLE).insert({
+        note_id: v.noteId,
+        user_pubkey: pubkey,
+        ciphertext: sealed.ciphertext,
+        nonce: sealed.nonce,
+        ...(typeof sealed.key_epoch === 'number' ? { key_epoch: sealed.key_epoch } : {}),
+      });
+      // The account changed its phrase: the version waits for the new one.
+      if (isPhraseReplacedRefusal(error)) reportPhraseReplaced('write');
+      if (!error) {
+        versionWriteActivity++;
+        await db.versionQueue.delete(v.id!);
+        continue;
+      }
+      // 42501: Pro lapsed. 23503: the note left the server. 23514: over the
+      // size cap. None of them passes on a retry.
+      if (['42501', '23503', '23514'].includes(error.code ?? '')) {
+        await db.versionQueue.delete(v.id!);
+        continue;
+      }
+      console.warn('[note_versions] queued send failed, kept for the next pass:', error.message);
+      return;
     }
-    if (note.syncedNonce == null) continue;
-    const sealed = epochOf(v.key_epoch) < currentKeyEpoch() ? resealQueued(v, encryptionKey) : v;
-    if (!sealed) continue;
-    const { error } = await supabase.from(TABLE).insert({
-      note_id: v.noteId,
-      user_pubkey: pubkey,
-      ciphertext: sealed.ciphertext,
-      nonce: sealed.nonce,
-      ...(typeof sealed.key_epoch === 'number' ? { key_epoch: sealed.key_epoch } : {}),
-    });
-    // The account changed its phrase: the version waits for the new one.
-    if (isPhraseReplacedRefusal(error)) reportPhraseReplaced('write');
-    // 42501: Pro lapsed. 23503: the note left the server. 23514: over the
-    // size cap. None of them passes on a retry.
-    if (!error || ['42501', '23503', '23514'].includes(error.code ?? '')) {
-      await db.versionQueue.delete(v.id!);
-      continue;
+  } finally {
+    key?.fill(0);
+    if (step3 && unnamed.length > 0) {
+      await step3.queueNames(supabase, pubkey, unnamed).catch(() => {});
     }
-    console.warn('[note_versions] queued send failed, kept for the next pass:', error.message);
-    return;
   }
 }
 
@@ -309,7 +461,7 @@ export async function createNoteVersion(
         title: note.title,
         body: note.body,
         tags: note.tags,
-        ...loginOf(note),
+        ...vaultExtrasOf(note),
         ...journalOf(note),
       });
       const ids = await db.demoVersions.where('noteId').equals(note.id).sortBy('createdAt');
@@ -324,6 +476,54 @@ export async function createNoteVersion(
   const key = liveKey(encryptionKey);
   if (!key) return { ok: false, code: 'signed_out', message: 'encryption key cleared' };
   try {
+    const notesAt = await (await import('./ownStorageUse')).notesStore(pubkey, { supabase, key: () => key });
+    if (notesAt.where === 'unreachable') {
+      return { ok: false, code: 'storage_unreachable', message: 'own storage unreachable' };
+    }
+    if (notesAt.where === 'storage') {
+      const id = crypto.randomUUID();
+      // Capture epoch BEFORE async objects.put so a concurrent phrase change
+      // cannot mislabel an old-key ciphertext with the new epoch.
+      const epochCol = keyEpochColumn();
+      const { ciphertext, nonce } = sealVersion(note, key, new Date().toISOString());
+      const step3 = await import('./ownStorageNotes');
+      if (ciphertext.length > step3.HISTORY_MAX_STORED_BYTES) {
+        return { ok: false, code: '23514', message: 'version exceeds 1 MB cap' };
+      }
+      const obj = step3.historyObject(id, nonce);
+      if (!obj) return { ok: false, code: 'storage_put', message: 'invalid version object name' };
+      let put: 'created' | 'exists';
+      try {
+        put = await notesAt.objects.put(obj, base64ToBytes(ciphertext));
+      } catch (err) {
+        return { ok: false, code: 'storage_put', message: (err as Error).message };
+      }
+      if (put !== 'created') {
+        return { ok: false, code: 'storage_put', message: 'storage refused version object' };
+      }
+      const { error } = await supabase.from(TABLE).insert({
+        id,
+        note_id: note.id,
+        user_pubkey: pubkey,
+        ciphertext: null,
+        nonce,
+        in_storage: true,
+        ...epochCol,
+      });
+      if (isPhraseReplacedRefusal(error)) reportPhraseReplaced('write');
+      if (error) {
+        if (step3.refusedForSure(error) && error.code !== '23505') {
+          const name = step3.historyName(pubkey, id, nonce);
+          if (name) await step3.queueNames(supabase, pubkey, [name]).catch(() => {});
+        }
+        console.error('[note_versions] insert failed:', error);
+        return { ok: false, code: error.code ?? '', message: error.message };
+      }
+      versionWriteActivity++;
+      await recordHistoryBlobRefs([{ id, nonce, refs: extractBodyBlobRefs(note.body) }]).catch(() => {});
+      return { ok: true };
+    }
+
     const { ciphertext, nonce } = sealVersion(note, key, new Date().toISOString());
     const { error } = await supabase.from(TABLE).insert({
       note_id: note.id,
@@ -337,10 +537,13 @@ export async function createNoteVersion(
       console.error('[note_versions] insert failed:', error);
       return { ok: false, code: error.code ?? '', message: error.message };
     }
+    versionWriteActivity++;
     return { ok: true };
   } catch (err) {
     console.error('[note_versions] encrypt failed:', err);
     return { ok: false, code: '', message: (err as Error).message };
+  } finally {
+    key.fill(0);
   }
 }
 
@@ -371,6 +574,8 @@ export async function listNoteVersions(
       body: v.body,
       tags: v.tags,
       ...(v.login !== undefined ? { login: v.login } : {}),
+      ...(v.card !== undefined ? { card: v.card } : {}),
+      ...(v.ssh !== undefined ? { ssh: v.ssh } : {}),
       ...(v.trackers !== undefined ? { trackers: v.trackers } : {}),
       bodyBytes: computeSnapshotTotalSize(v.title, v.body, v.tags),
     }));
@@ -385,19 +590,64 @@ export async function listNoteVersions(
     throw new Error(error.message || 'note_versions list failed');
   }
   const rows = (data ?? []) as RemoteRow[];
+  const fetched = new Map<string, Uint8Array | 'missing' | 'failed'>();
+  const hasStored = rows.some((r) => r.in_storage === true);
+  if (hasStored) {
+    const storedRows = rows.filter((r) => r.in_storage === true);
+    const notesAt = await (await import('./ownStorageUse')).notesStore(storedRows[0]!.user_pubkey, {
+      supabase,
+      key: () => encryptionKey,
+    });
+    if (notesAt.where !== 'storage') {
+      if (storedRows.some((r) => !r.ciphertext)) {
+        throw new Error('own storage unreachable');
+      }
+    } else {
+      const step3 = await import('./ownStorageNotes');
+      await step3.runBounded(storedRows, 8, async (row) => {
+        const obj = step3.historyObject(row.id, row.nonce);
+        if (!obj) {
+          fetched.set(row.id, 'failed');
+          return;
+        }
+        try {
+          const bytes = await notesAt.objects.get(obj);
+          fetched.set(row.id, bytes ?? 'missing');
+        } catch {
+          fetched.set(row.id, 'failed');
+        }
+      });
+    }
+  }
+
   const out: NoteVersion[] = [];
+  const cachedRefs: Array<{ id: string; nonce: string; refs: string[] }> = [];
   for (const row of rows) {
+    const isStored = row.in_storage === true;
     try {
-      const ct = base64ToBytes(row.ciphertext);
+      let ct: Uint8Array | null;
+      if (isStored) {
+        const got = fetched.get(row.id);
+        ct = got instanceof Uint8Array ? got : row.ciphertext ? base64ToBytes(row.ciphertext) : null;
+        if (!ct) throw new Error('own storage history version unavailable');
+      } else {
+        if (!row.ciphertext) throw new Error('empty version ciphertext');
+        ct = base64ToBytes(row.ciphertext);
+      }
       const nonce = base64ToBytes(row.nonce);
-      const decrypted = openWithRing('sync', encryptionKey, (key) => decryptNote(ct, nonce, key), epochOf(row.key_epoch));
+      const decrypted = openWithRing('sync', encryptionKey, (key) => decryptNote(ct!, nonce, key), epochOf(row.key_epoch));
       // A payload written for another note, or for a live row, is not a
-      // version of this note: left out, as one that does not open. No switch
-      // here: a version row has no server change clock (section 8, item 5).
+      // version of this note: stored versions MUST fail closed (throw) so
+      // gcOnBodyChange never deletes blobs from a swapped version; server rows
+      // keep today's omit/log behavior.
       // Spec: docs/internal/plans/payload-row-binding.md (section 4.2)
       if (checkNoteBind(decrypted.bind, { id: row.note_id, kind: 'version' }, undefined, null) === 'moved') {
         console.error('[note_versions] payload bound to another row for', row.id);
+        if (isStored) throw new Error('own storage history version bound to another row');
         continue;
+      }
+      if (isStored) {
+        cachedRefs.push({ id: row.id, nonce: row.nonce, refs: extractBodyBlobRefs(decrypted.body ?? '') });
       }
       out.push({
         id: row.id,
@@ -407,20 +657,22 @@ export async function listNoteVersions(
         title: decrypted.title,
         body: decrypted.body,
         tags: decrypted.tags,
-        ...loginFromTrackers(decrypted.trackers),
+        ...vaultFromTrackers(decrypted.trackers),
         ...(decrypted.type === 'journal' && decrypted.trackers ? { trackers: decrypted.trackers as Record<string, unknown> } : {}),
         bodyBytes: computeSnapshotTotalSize(
           decrypted.title ?? '', decrypted.body ?? '', decrypted.tags ?? [],
         ),
       });
     } catch (err) {
-      // A version under a key epoch this device holds no key for is not
-      // damaged, and leaving it out would hand the blob clean-up a history
-      // without its references (imageGC.ts): the whole read fails instead.
-      // Spec: docs/internal/plans/phrase-change.md (6.2, 6.6)
-      if (err instanceof KeyEpochUnknown) throw err;
+      // Stored versions fail closed on ANY missing/decrypt/bind error so blob GC
+      // never receives an incomplete stored history list. Server rows rethrow
+      // only KeyEpochUnknown as before.
+      if (isStored || err instanceof KeyEpochUnknown) throw err;
       console.error('[note_versions] decrypt failed for', row.id, err);
     }
+  }
+  if (cachedRefs.length > 0) {
+    await recordHistoryBlobRefs(cachedRefs).catch(() => {});
   }
   // Newest first by when each was made: a version queued offline on Monday
   // and sent on Thursday sits with Monday's.

@@ -149,9 +149,9 @@ export function YearInPixels({
     const labelW = bw < 420 ? 16 : 20;
     const rawW = (bw - labelW - PIXEL_ROWS * gap) / PIXEL_ROWS;
     const rawH = (bh - 11 * gap) / 12;
-    // Allow gently rectangular pixel tiles on wide cards so wide Home tiles
-    // fill cleanly without giant empty side margins or vertical scrollbars.
-    const cellW = Math.max(4, Math.min(rawW, rawH * 1.95));
+    // The days take the box's whole width, as long bars in a wide short
+    // card: a cap on their width left a third of such a card empty each side.
+    const cellW = Math.max(4, rawW);
     const cellH = Math.max(4, Math.min(rawH, cellW * 1.45));
     const gridW = Math.min(bw, Math.floor(labelW + PIXEL_ROWS * gap + PIXEL_ROWS * cellW));
     const gridH = Math.min(bh, Math.floor(11 * gap + 12 * cellH));

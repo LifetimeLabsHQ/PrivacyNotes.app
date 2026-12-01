@@ -33,6 +33,7 @@ export const SUPPORTED_LOCALES = [
   'pt-BR',
   'ja',
   'ko',
+  'zh-CN',
   'zh-TW',
   'ca',
   'cs',
@@ -64,7 +65,7 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number];
 // extension's catalog (packages/extension bundles it); the app never reads it.
 // Spec: docs/contrib/bundle-size.md (build-only catalogs)
 const enModules = import.meta.glob<{ default: Record<string, unknown> }>(
-  ['./locales/en/*.json', '!./locales/en/faq.json', '!./locales/en/guides.json', '!./locales/en/looks.json', '!./locales/en/settingsSearch.json', '!./locales/en/importLog.json', '!./locales/en/extension.json'],
+  ['./locales/en/*.json', '!./locales/en/faq.json', '!./locales/en/guides.json', '!./locales/en/looks.json', '!./locales/en/settingsSearch.json', '!./locales/en/importLog.json', '!./locales/en/extension.json', '!./locales/en/autofill.json', '!./locales/en/ownStorage.json'],
   { eager: true },
 );
 const localeModules = import.meta.glob<{ default: Record<string, unknown> }>([
@@ -76,6 +77,8 @@ const localeModules = import.meta.glob<{ default: Record<string, unknown> }>([
   '!./locales/*/settingsSearch.json',
   '!./locales/*/importLog.json',
   '!./locales/*/extension.json',
+  '!./locales/*/autofill.json',
+  '!./locales/*/ownStorage.json',
 ]);
 // `looks` is the one namespace that loads on its own, English included: the
 // folder and tag look picker is its only reader, and its icon names have no
@@ -93,6 +96,13 @@ const settingsSearchLoaded = new Set<string>();
 // Spec: docs/contrib/bundle-size.md (late namespaces)
 const importLogModules = import.meta.glob<{ default: Record<string, unknown> }>('./locales/*/importLog.json');
 const importLogLoaded = new Set<string>();
+// `ownStorage` loads the same way: the lines of Settings > Storage > Own
+// storage, read only once that tab opens (OwnStorageTab.tsx awaits
+// ensureOwnStorageLoaded()). The tab's name and its row stay in `settings`.
+// Spec: docs/contrib/bundle-size.md (late namespaces)
+const ownStorageModules: Record<string, () => Promise<{ default: Record<string, unknown> }>> =
+  import.meta.glob<{ default: Record<string, unknown> }>('./locales/*/ownStorage.json');
+const ownStorageLoaded = new Set<string>();
 
 type Catalogs = Record<string, Record<string, unknown>>;
 
@@ -116,11 +126,11 @@ export function normalizeLocale(tag: string | null | undefined): Locale {
   // We ship pt-PT and pt-BR (both matched above); every other Portuguese
   // region follows the European norm.
   if (lower === 'pt' || lower.startsWith('pt-')) return 'pt-PT';
-  // Traditional Chinese only. Hong Kong, Macau and bare zh-Hant read it;
-  // bare `zh` and `zh-CN` mean Simplified, where English is the better
-  // answer than Traditional. Mirrors seo.ts.
-  if (lower.startsWith('zh-hant') || lower === 'zh-hk' || lower === 'zh-mo') return 'zh-TW';
-  if (lower.startsWith('zh')) return 'en';
+  // Traditional Chinese for Taiwan, Hong Kong, Macau and zh-Hant; Simplified
+  // Chinese for Mainland China, Singapore, Malaysia, zh-Hans and bare zh.
+  // Mirrors seo.ts.
+  if (lower.startsWith('zh-hant') || lower === 'zh-tw' || lower === 'zh-hk' || lower === 'zh-mo') return 'zh-TW';
+  if (lower === 'zh' || lower.startsWith('zh-')) return 'zh-CN';
   // Kazakh reads Russian, the one fallback that crosses languages
   // (FALLBACK_BEFORE_ENGLISH below says why).
   if (lower === 'kk' || lower.startsWith('kk-')) return 'ru';
@@ -214,14 +224,18 @@ const FALLBACK_BEFORE_ENGLISH: Record<string, string[]> = {
   // because a bare `de` catalog exists; Portuguese has no such catalog.
   // Matches the generic-`pt` hreflang alias in seo.ts.
   pt: ['pt-PT'],
-  // Chinese is the same shape: we ship Traditional (zh-TW) only. Hong Kong and
-  // Macau read Traditional, and a bare `zh-Hant` should too, so map all three
-  // onto zh-TW. Bare `zh` and `zh-CN` are left to fall through to English on
-  // purpose: they overwhelmingly mean Simplified, and serving Traditional to a
-  // Simplified reader is worse than serving English. Mirrors seo.ts.
+  // Chinese ships both scripts (zh-CN Simplified, zh-TW Traditional). Hong
+  // Kong, Macau and zh-Hant resolve to zh-TW; Singapore, Malaysia, zh-Hans
+  // and bare zh resolve to zh-CN. Keep zh-TW ending on English rather than
+  // falling through bare `zh` into Simplified. Mirrors seo.ts.
+  'zh-TW': [],
   'zh-Hant': ['zh-TW'],
   'zh-HK': ['zh-TW'],
   'zh-MO': ['zh-TW'],
+  zh: ['zh-CN'],
+  'zh-Hans': ['zh-CN'],
+  'zh-SG': ['zh-CN'],
+  'zh-MY': ['zh-CN'],
   // Kazakh readers get Russian before English: Russian is an official language
   // of Kazakhstan and the one we ship that most of them read. Belarusian gets
   // no entry on purpose, and falls to English: which language a Belarusian
@@ -332,6 +346,21 @@ export async function ensureSettingsSearchLoaded(): Promise<void> {
       const mod = await load();
       i18n.addResourceBundle(lng, 'settingsSearch', mod.default, true, true);
       settingsSearchLoaded.add(lng);
+    }),
+  );
+}
+
+/** Load the own storage tab's catalog for the language on screen and English. */
+export async function ensureOwnStorageLoaded(): Promise<void> {
+  const langs = [...new Set<string>(['en', activeLocale()])];
+  await Promise.all(
+    langs.map(async (lng) => {
+      if (ownStorageLoaded.has(lng)) return;
+      const load = ownStorageModules[`./locales/${lng}/ownStorage.json`];
+      if (!load) return;
+      const mod = await load();
+      i18n.addResourceBundle(lng, 'ownStorage', mod.default, true, true);
+      ownStorageLoaded.add(lng);
     }),
   );
 }

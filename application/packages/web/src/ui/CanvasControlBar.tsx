@@ -15,6 +15,7 @@ export function CanvasControlBar({
 }) {
   return (
     <div
+      data-canvas-controls=""
       {...rest}
       className={`inline-flex ${orientation === 'vertical' ? 'flex-col' : 'flex-row items-center'} gap-0.5 rounded-lg border border-divider bg-surface-2/90 p-1 shadow-sm backdrop-blur-sm${className ? ` ${className}` : ''}`}
     >

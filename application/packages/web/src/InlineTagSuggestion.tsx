@@ -18,6 +18,7 @@ import Suggestion, {
 import { PluginKey, TextSelection } from '@tiptap/pm/state';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { isValidInlineTag } from './inlineTags';
+import { compareTagNames } from './tagOrder';
 import { TagSuggestionMenu } from './TagSuggestionMenu';
 import { textMatcher } from './textMatch';
 import { placeAtCaret } from './usePopoverPosition';
@@ -135,14 +136,14 @@ export function buildInlineTagItems(
   let matched: [string, number][];
   if (!query) {
     matched = [...inlineTags]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .sort((a, b) => b[1] - a[1] || compareTagNames(a[0], b[0]))
       .slice(0, MAX_SUGGESTIONS);
   } else {
     const match = textMatcher(query);
     matched = inlineTags
       .map((entry) => ({ entry, hit: match(entry[0]) }))
       .filter((x) => x.hit !== null)
-      .sort((a, b) => (b.hit!.rank - a.hit!.rank) || (b.entry[1] - a.entry[1]) || a.entry[0].localeCompare(b.entry[0]))
+      .sort((a, b) => (b.hit!.rank - a.hit!.rank) || (b.entry[1] - a.entry[1]) || compareTagNames(a.entry[0], b.entry[0]))
       .slice(0, MAX_SUGGESTIONS)
       .map((x) => x.entry);
   }

@@ -7,6 +7,7 @@
     "commandLock": "保管庫をロック",
     "commandGenerate": "パスワードを生成してコピー",
     "commandSaveBookmark": "このページをブックマークとして保存",
+    "commandSaveTabs": "開いているタブをブックマークとして保存",
     "commandNewNote": "新しいノートを書く"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "選択範囲から新規ノート",
     "saveLinkBookmark": "リンクをブックマークとして保存",
     "saveLinkedPage": "リンク先のページをノートとして保存",
-    "fillLogin": "このサイトのログイン情報を自動入力",
-    "copyLogin": "このサイトのログイン情報をコピー",
-    "addLogin": "このサイトのログインを追加",
-    "generatePassword": "パスワードを生成"
+    "fillLogin": "ログイン情報を自動入力",
+    "copyLogin": "ログイン情報をコピー",
+    "addLogin": "ログインを追加",
+    "saveTabBookmark": "タブをブックマークとして保存",
+    "saveTabNote": "タブをノートとして保存",
+    "saveOpenTabs": "開いているタブを保存",
+    "saveSelectedTabs": "選択したタブを保存",
+    "saveTabsInBrand": "PrivacyNotes にタブを保存"
   },
   "note": {
     "tagsHelp": "タグの間はスペースかカンマで区切ります。# は省略できます。",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "このブラウザを接続",
     "step1": "このコンピューターで PrivacyNotes を開くか、use.privacynotes.app を開きます。",
-    "step2": "設定 > 拡張機能 を開き、「コードを作成」を選びます。",
+    "step2": "設定 > ダウンロード > ブラウザ拡張機能 を開き、「コードを作成」を選びます。",
     "step3": "ここにコードを貼り付けます。",
     "codeLabel": "アプリのコード",
     "paste": "貼り付け",
     "connect": "接続",
     "badCode": "このコードは不完全です。アプリからもう一度コピーしてください。",
-    "usedCode": "このコードは使用済みか、10分以上経過しています。アプリで新しいコードを作成してください。接続済みのブラウザは 設定 > 拡張機能 で確認できます。",
+    "usedCode": "このコードは使用済みか、10分以上経過しています。アプリで新しいコードを作成してください。接続済みのブラウザは 設定 > ダウンロード > ブラウザ拡張機能 で確認できます。",
     "offline": "PrivacyNotes に接続できません。接続を確認して、もう一度お試しください。",
     "connected": "接続しました",
     "connectedClips": "クリップの準備ができました。",
@@ -146,11 +151,34 @@
     "publicKeyCopied": "公開鍵をコピーしました",
     "autoLock": "自動ロック",
     "lockHeader": "保管庫をロックするまでの時間",
+    "clearClipboard": "クリップボードをクリア",
     "unlockToCopy": "ロックを解除してコピー",
     "omniboxDefault": "PrivacyNotes の保管庫で %s を検索",
     "omniboxUnlock": "PrivacyNotes のロックを解除して検索",
     "moreOptions": "その他のオプション",
-    "editNotSaved": "{{name}} への変更は保管庫に届かなかったため、ログイン情報は以前の値のままです。変更を保存するには、もう一度編集してください。"
+    "editNotSaved": "{{name}} への変更は保管庫に届かなかったため、ログイン情報は以前の値のままです。変更を保存するには、もう一度編集してください。",
+    "editCustomFieldsHelp": "新しい項目は次の同期で追加されます。既存の項目は PrivacyNotes に残ります。",
+    "customFieldTooLong": "カスタム項目名(最大200文字)または値(最大4,000文字)が長すぎます。"
+  },
+  "cards": {
+    "addTitle": "カードを追加",
+    "editTitle": "カードを編集"
+  },
+  "ssh": {
+    "addTitle": "SSH 鍵を追加",
+    "editTitle": "SSH 鍵を編集",
+    "generateEd25519": "Ed25519 鍵ペアを生成",
+    "generating": "生成中...",
+    "generateUnsupported": "このブラウザは Ed25519 に対応していません。鍵を手動で貼り付けてください。",
+    "privateKeyReplacePlaceholder": "PrivacyNotes の保管庫に保存済み - 貼り付けるか生成して置き換え",
+    "passphraseReplacePlaceholder": "PrivacyNotes の保管庫に保存済み - 入力して置き換え",
+    "privateKeyEditHelp": "新しい秘密鍵を貼り付けるか生成しない限り、既存の秘密鍵が PrivacyNotes に残ります。",
+    "privateKeyRevealHint": "クリックして秘密鍵を入力または表示",
+    "hidePrivateKey": "秘密鍵を隠す",
+    "showPrivateKey": "秘密鍵を表示",
+    "fingerprintCopied": "フィンガープリントをコピーしました",
+    "privateKeyCopied": "秘密鍵をコピーしました",
+    "passphraseCopied": "パスフレーズをコピーしました"
   },
   "shortcuts": {
     "notSet": "未設定",
@@ -168,6 +196,8 @@
     "clearsIn": "{{seconds}} 秒後に消去",
     "copyFailed": "コピーできませんでした",
     "loginSaved": "ログイン情報を保存しました",
+    "cardSaved": "カードを保存しました",
+    "sshSaved": "SSH 鍵を保存しました",
     "vaultNextSync": "次の同期で保管庫に表示されます",
     "noteSaved": "ノートを保存しました",
     "notesNextSync": "次の同期でノートに表示されます",
@@ -216,6 +246,26 @@
     "title": "フォルダとタグ",
     "unlockToPick": "保管庫のロックを解除して選択",
     "addTag": "タグを追加...",
-    "proFolders": "フォルダは Pro の機能です。アップグレードするには PrivacyNotes を開いてください。"
+    "proFolders": "フォルダは Pro の機能です。アップグレードするには PrivacyNotes を開いてください。",
+    "createInFolder": "{{parent}} の中"
+  },
+  "saveTabs": {
+    "title": "タブを保存",
+    "bookmarkAgain": "もう一度ブックマーク",
+    "emptyTitle": "保存できるウェブタブがありません",
+    "emptyBody": "先にこのウィンドウで1つ以上のウェブサイトのタブを開いてください。",
+    "collapsed_other": "重複して開いていた {{count}} 個のタブをまとめました",
+    "pinnedUnchecked": "ピン留めされたタブは最初はオフになっています",
+    "groupFolders": "タブグループをフォルダとして整理",
+    "groupFoldersHelp": "同期時にサブフォルダを作成します: {{groups}}",
+    "groupFoldersPro": "タブグループのフォルダ化は Pro の機能です。アップグレードするには PrivacyNotes を開いてください。",
+    "groupFoldersUnlock": "タブグループをフォルダとして整理するには保管庫のロックを解除してください",
+    "closeTabs": "保存したタブを閉じる",
+    "closeTabsHelp": "保存後にチェックしたタブを閉じます。ピン留めされたタブは開いたまま残ります。",
+    "saveButton_other": "{{count}} 個のタブを保存",
+    "savedButton_other": "{{count}} 個のタブを保存しました",
+    "noticeSaved_other": "{{count}} 個のタブを保存しました",
+    "bookmarksNextSync": "次の同期でブックマークに表示されます",
+    "failed": "これらのタブを保存できませんでした。もう一度お試しください。"
   }
 }

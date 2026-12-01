@@ -83,7 +83,7 @@
       "file2": "beach.heic",
       "file3": "voice-memo.m4a",
       "file4": "lease.pdf",
-      "storage": "500 MB中46 MB"
+      "storage": "1 GB中46 MB"
     },
     "calendar": {
       "ev4": "アナの誕生日",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "AIエージェント向けの PrivacyNotes CLI",
     "heading": "AIエージェントが書き、ノートが残す。",
-    "intro": "書き上げたばかりの計画を保存するよう、AIエージェントに頼みましょう。今夜のレポートはスクリプトに任せましょう。AIチャットで「これを保存して」と言うだけ。PrivacyNotes のコマンドライン privacynotes が、そのすべてを「Agent」フォルダに届けます。すべてのデバイスで使え、お使いのコンピューター上で暗号化されます。",
+    "intro": "計画の保存を AIエージェントに頼んだり、スクリプトで今夜のレポートを送ったり、AIチャットで「これを保存して」と言うだけ。初期状態では、privacynotes は「Agent」フォルダへの追加専用としてお使いのコンピューター上で暗号化されます。デスクトップアプリで任意のローカルアクセスをオンにすれば、選んだフォルダ内のノートの検索、読み取り、整理、編集、ゴミ箱への移動も行えます。",
     "tabsLabel": "privacynotes の3つの使い方",
     "tabScript": "スクリプト",
     "tabAgent": "AIコーディングエージェント",
@@ -153,7 +153,8 @@
     "earlier": "さっき",
     "sampleNote1": "月曜の朝会",
     "sampleNote2": "読書リスト",
-    "factFolder": "フォルダはひとつ",
+    "factScope": "追加専用、または範囲を絞ったローカルアクセス",
+    "factFolder": "フォルダと操作の制御",
     "factJson": "スクリプト向けの JSON",
     "useHeading": "privacynotes で保存されているもの",
     "usePlanTitle": "コーディングエージェントの計画",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "ノートのためのAlfred。",
     "tileLead": "ご命令とあらば、即実行。",
-    "tileBlurb": "{{key}}を押して入力するだけ。数文字でどこへでも移動、+ で普段の言葉のまま何でも作成、> でコマンドを実行。手はキーボードから離れません。",
+    "tileBlurb": "{{key}}を押して入力するだけ。どこへでも移動し、コマンドを実行し、覚えにくい記法なしで普段の言葉のままタスクや予定を追加できます。Todoist、Super Productivity、TickTick、Things、Remember The Milk、Sunsama、Akiflow、Vikunja、Obsidian、todo.txt をお使いですか？Ninja はそれらのショートカットにも対応しています。",
     "chipDates": "日付は普段の言葉で",
+    "chipSyntax": "定番のクイック追加記法",
     "chipAppend": ">> でどのリストにも追加",
     "chipTab": "Tabでメニュー",
     "chipTags": "タグとフォルダ",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "計算してみると",
     "headingLive": "あなたのアプリ代は年間<cost>{{amount}}</cost>。<br />私たちのアプリは<free>無料</free>から。Proは<free>{{pro}}の買い切り</free>です。",
+    "headingLiveEarly": "あなたのアプリ代は年間<cost>{{amount}}</cost>。<br />私たちのアプリは<free>無料</free>から。Proは<was>{{full}}</was> <free>{{pro}}の買い切り</free>です。",
     "pick": "今お金を払っているものをタップしてください",
     "group": {
       "mood": "気分とウェルネス",
@@ -438,7 +441,7 @@
     "usKicker": "すべてをひとつのアプリで、デバイス上で暗号化。",
     "usFreeBig": "ずっと無料",
     "usProOnce": "一度の支払いで、ずっとあなたのもの",
-    "usProLine": "すべてのデバイス、ノートごとに50のバージョン、PINでロックできるノート、ウェルネスのインサイト、10倍のストレージ。容量の追加は年${{price}}から。年額で請求するのはこれだけです。"
+    "usProLine": "すべてのデバイス、ノートごとに50のバージョン、PINでロックできるノート、ウェルネスのインサイト、1 GBのストレージ(無料プランの20倍)。容量の追加は年${{price}}から。年額で請求するのはこれだけです。"
   },
   "extras": {
     "kicker": "さらに",
@@ -550,7 +553,7 @@
   },
   "trust": {
     "openSourceHeading": "オープンソース",
-    "openSourceLink": "GitHub.comでソースを読む",
+    "openSourceLink": "GitHubでソースを読む",
     "openSourceBody": "アプリとその中の暗号化は公開されているため、ノートがどのように暗号化されているかは誰でも確認できます。",
     "dataStorageHeading": "データの保管",
     "dataStorageBody": "暗号化されたノート、ジャーナルなどは、<flag/> スイスのチューリッヒに保管されています。最新のアプリから追加された新しい画像とファイルはEUに保管されます。",
@@ -560,11 +563,14 @@
   },
   "feedback": {
     "title": "フィードバックを送る",
-    "intro": "バグや機能のリクエストは、すべて追跡できるようにGitHubで受け付けています。",
+    "checkFirstTitle": "機能や答えをお探しですか？まずは確認を",
+    "checkFirstBody": "多くのリクエストはすでに実装済みか、予定されています。ヘルプセンターを検索するか、ヘルプセンターにあるプロンプトを使ってAIエージェントに聞いてみてください。",
+    "helpAndAi": "ヘルプセンターとAIプロンプト",
+    "intro": "まだ足りないものがありますか？バグを見つけましたか？バグと機能のリクエストはGitHubへ。質問はRedditでどうぞ。",
     "labelReportBug": "バグを報告",
     "descReportBug": "バージョン情報を入力済み",
-    "descGithub": "アイデア、質問、翻訳",
-    "followHeading": "最新情報をフォロー",
+    "descGithub": "機能のリクエスト、翻訳",
+    "followHeading": "Redditで質問して最新情報をフォロー",
     "outro": "セキュリティの問題を見つけましたか?公開のissueではなく、<contact>GitHubの非公開セキュリティ窓口</contact>をご利用ください。"
   },
   "rate": {

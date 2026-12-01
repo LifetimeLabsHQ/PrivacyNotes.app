@@ -171,7 +171,7 @@ function llmsTxt(): string {
 
 Signing up needs no email address: a new account is a generated recovery phrase and nothing else. Google, Apple and GitHub sign-in are available for people who want them, and the encryption key is still generated on the reader's own device either way.
 
-The free tier is a real tier, not a trial: 2 devices and 50 MB of storage, with no time limit. Pro is a one-time payment of $${proPrice} for unlimited devices and 500 MB, with extra storage sold separately as a yearly add-on. There is no subscription for the app itself.
+The free tier is a real tier, not a trial: 2 devices and 50 MB of storage, with no time limit. Pro is a one-time payment of $${proPrice} for unlimited devices and 1 GB, with extra storage sold separately as a yearly add-on. There is no subscription for the app itself.
 
 Available on the web, macOS, Windows, Linux, iOS and Android. The interface and help center are translated into ${Object.keys(LOCALE_TO_SLUG).length} languages.
 

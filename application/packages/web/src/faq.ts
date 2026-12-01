@@ -22,6 +22,7 @@ export type FaqGroupKey =
   | 'accountRecovery'
   | 'syncDevices'
   | 'storageFiles'
+  | 'selfHosting'
   | 'yourData'
   | 'backupRestore'
   | 'appsPlatforms'
@@ -41,6 +42,7 @@ export const FAQ_GROUP_ORDER: readonly FaqGroupKey[] = [
   'accountRecovery',
   'syncDevices',
   'storageFiles',
+  'selfHosting',
   'yourData',
   'backupRestore',
   'appsPlatforms',
@@ -76,6 +78,7 @@ export const FAQ_STRUCTURE: ReadonlyArray<{ id: string; group: FaqGroupKey }> = 
   { id: 'copy-box', group: 'writing' },
   { id: 'footnotes', group: 'writing' },
   { id: 'table-formulas', group: 'writing' },
+  { id: 'gpx-tracks', group: 'writing' },
   { id: 'markdown-folder', group: 'writing' },
   { id: 'markdown-folder-mobile', group: 'writing' },
   { id: 'tasks', group: 'tasksCalendar' },
@@ -95,6 +98,7 @@ export const FAQ_STRUCTURE: ReadonlyArray<{ id: string; group: FaqGroupKey }> = 
   { id: 'ninja', group: 'shortcutsLook' },
   { id: 'ninja-quick-add', group: 'shortcutsLook' },
   { id: 'ninja-dates', group: 'shortcutsLook' },
+  { id: 'ninja-short-syntax', group: 'shortcutsLook' },
   { id: 'ninja-add-to-list', group: 'shortcutsLook' },
   { id: 'keyboard-shortcuts', group: 'shortcutsLook' },
   { id: 'hotkey-cheat-sheet', group: 'shortcutsLook' },
@@ -161,6 +165,17 @@ export const FAQ_STRUCTURE: ReadonlyArray<{ id: string; group: FaqGroupKey }> = 
   { id: 'wifi-only', group: 'storageFiles' },
   { id: 'over-quota', group: 'storageFiles' },
   { id: 'storage-after-delete', group: 'storageFiles' },
+  { id: 'own-storage', group: 'selfHosting' },
+  { id: 'own-storage-supported', group: 'selfHosting' },
+  { id: 'own-storage-providers', group: 'selfHosting' },
+  { id: 'own-storage-what-moves', group: 'selfHosting' },
+  { id: 'own-storage-devices', group: 'selfHosting' },
+  { id: 'own-storage-secret', group: 'selfHosting' },
+  { id: 'own-storage-certificate', group: 'selfHosting' },
+  { id: 'own-storage-backup', group: 'selfHosting' },
+  { id: 'restore-own-storage', group: 'selfHosting' },
+  { id: 'own-storage-lost-device', group: 'selfHosting' },
+  { id: 'own-storage-dead-mans-switch', group: 'selfHosting' },
   { id: 'export', group: 'yourData' },
   { id: 'data-location', group: 'yourData' },
   { id: 'data-on-disk', group: 'yourData' },

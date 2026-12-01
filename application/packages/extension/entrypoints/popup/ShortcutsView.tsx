@@ -29,6 +29,7 @@ const LABELS: Record<ShortcutCommand, string> = {
   'lock-vault': 'manifest.commandLock',
   'generate-password': 'manifest.commandGenerate',
   'save-bookmark': 'manifest.commandSaveBookmark',
+  'save-tabs': 'manifest.commandSaveTabs',
   'new-note': 'manifest.commandNewNote',
 };
 

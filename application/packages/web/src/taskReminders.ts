@@ -59,7 +59,7 @@ export function taskReminderItems(
   const out: ReminderItem[] = [];
 
   for (const t of tasks) {
-    if (t.checked || !t.reminder) continue;
+    if (t.checked || !t.reminder?.time) continue;
     const note = noteById.get(t.noteId);
     if (!note) continue;
     const gated = note.pinProtected === 1 || inSection(note, opts.protectedViews);
@@ -74,7 +74,7 @@ export function taskReminderItems(
     out.push({
       id: `${TASK_REMINDER_PREFIX}${t.noteId}:${stableHash}`,
       schedule: {
-        day: t.reminder.day,
+        day: t.reminder.alertDay ?? t.reminder.day,
         time: t.reminder.time,
         alerts: [{ before: 0 }],
       },

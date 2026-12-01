@@ -124,6 +124,28 @@ async function takeAnswer(pubkey: string, answer: DmsStatus): Promise<'run' | 'h
   return 'run';
 }
 
+/**
+ * Own storage step 3, S10 (own-storage.md 8.2; PR 7a, D6): whether the switch
+ * fired for this account since this device last took an answer in: a wipe it
+ * holds for the person's answer, or one a fresh read of the status finds
+ * newer than the one this device knows. Throws when that read fails: the
+ * caller then keeps what it holds and asks again. Our server's word, which
+ * is why the caller also asks for the flag the person's own arming sealed.
+ *
+ * A device that never took an answer for this account (no local state of it:
+ * a first start, a state another account's replaced) answers false: it
+ * cannot tell a wipe from before its time from a new one, and an old one
+ * must never empty a storage set up since. So does a device that already
+ * went past the wipe (one with nothing to lose takes it in at once).
+ */
+export async function dmsFiredHere(supabase: SupabaseClient, pubkey: string): Promise<boolean> {
+  const local = readLocal(pubkey);
+  if (local.checkedAt === 0) return false;
+  if (pendingWipe?.pubkey === pubkey) return true;
+  const status = await fetchDmsStatus(supabase, pubkey);
+  return status.wipeGen > local.dmsGen;
+}
+
 /** dms_check, for the settings tab. Throws on any failure. */
 export async function fetchDmsStatus(supabase: SupabaseClient, pubkey: string): Promise<DmsStatus> {
   const { data, error } = await supabase.rpc('dms_check');

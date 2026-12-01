@@ -1,6 +1,6 @@
 {
   "identifier": "ios",
-  "description": "iOS-only permissions: in-app OAuth session (guideline 4); the itms-apps URL that jumps to the App Store's subscription-management page (storage cancel); opening http(s) URLs with an explicit application, which is what presenting them in the in-app SFSafariViewController sheet ('inAppBrowser') requires; and the tel:, sms: and mailto: schemes a contact's rows hand to the dialer, Messages and Mail (never with an application, so they can never land in the browser sheet). Every scheme the app opens must be listed: the ACL refuses silently, which is how every external link died once. Separate file from mobile.json because auth-session is only compiled for iOS - an Android ACL build must never see its permission identifier.",
+  "description": "iOS-only permissions: in-app OAuth session (guideline 4). Links no longer use an opener grant: the app command open_url (src/shell_gate.rs) opens what this file allowed until own storage's PR 4 (the itms-apps URL of the App Store's subscription page, http(s) in the in-app SFSafariViewController sheet ('inAppBrowser'), and tel:, sms: and mailto: never in the sheet), so the main window holds no opener grant on any platform (own-storage.md, PR 4, rule 13). Separate file from mobile.json because auth-session is only compiled for iOS - an Android ACL build must never see its permission identifier.",
   "platforms": [
     "iOS"
   ],
@@ -8,31 +8,6 @@
     "main"
   ],
   "permissions": [
-    "auth-session:default",
-    {
-      "identifier": "opener:allow-open-url",
-      "allow": [
-        {
-          "url": "itms-apps://*"
-        },
-        {
-          "url": "https://*",
-          "app": true
-        },
-        {
-          "url": "http://*",
-          "app": true
-        },
-        {
-          "url": "tel:*"
-        },
-        {
-          "url": "sms:*"
-        },
-        {
-          "url": "mailto:*"
-        }
-      ]
-    }
+    "auth-session:default"
   ]
 }

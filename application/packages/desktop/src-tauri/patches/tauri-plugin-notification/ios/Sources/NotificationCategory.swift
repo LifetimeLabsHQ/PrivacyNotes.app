@@ -39,26 +39,14 @@ func makeActions(_ actions: [Action]) -> [UNNotificationAction] {
   var createdActions = [UNNotificationAction]()
 
   for action in actions {
-    var newAction: UNNotificationAction
-    if action.input ?? false {
-      if action.inputButtonTitle != nil {
-        newAction = UNTextInputNotificationAction(
-          identifier: action.id,
-          title: action.title,
-          options: makeActionOptions(action),
-          textInputButtonTitle: action.inputButtonTitle ?? "",
-          textInputPlaceholder: action.inputPlaceholder ?? "")
-      } else {
-        newAction = UNTextInputNotificationAction(
-          identifier: action.id, title: action.title, options: makeActionOptions(action))
-      }
-    } else {
-      // Create the custom actions for the TIMER_EXPIRED category.
-      newAction = UNNotificationAction(
-        identifier: action.id,
-        title: action.title,
-        options: makeActionOptions(action))
-    }
+    // No reply box in a notification (`input: true` is ignored): a script
+    // could show one while the prompt for a storage secret is open, and what
+    // the person types there comes back to the page. The app's own actions
+    // take no text. PrivacyNotes patch; see own-storage.md, PR 4, rule 13.
+    let newAction = UNNotificationAction(
+      identifier: action.id,
+      title: action.title,
+      options: makeActionOptions(action))
     createdActions.append(newAction)
   }
 

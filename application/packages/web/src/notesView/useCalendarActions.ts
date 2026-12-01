@@ -108,20 +108,20 @@ export function useCalendarActions(deps: {
    */
   async function editOccurrence(item: LocalNote, occurrence: string, edit: ScheduleEdit): Promise<void> {
     await split(item, (src) => {
-      const d = isLive(src, occurrence) ? detachOccurrence(src.trackers ?? {}, item.id, occurrence) : null;
-      return d ? { copy: applyScheduleEdit(d.copyTrackers, 'event', occurrence, edit), series: { ...(src.trackers ?? {}), repeat: d.seriesRepeat } } : null;
+      const d = isLive(src, occurrence) ? detachOccurrence(src.trackers ?? {}, item.id, occurrence, src.type) : null;
+      return d ? { copy: applyScheduleEdit(d.copyTrackers, src.type, occurrence, edit), series: { ...(src.trackers ?? {}), repeat: d.seriesRepeat } } : null;
     });
   }
 
   /** "This and following": the series ends the day before, a new one carries the edit. */
   async function editFollowing(item: LocalNote, occurrence: string, edit: ScheduleEdit): Promise<void> {
-    if (!splitSeries(item.trackers ?? {}, occurrence)) {
+    if (!splitSeries(item.trackers ?? {}, occurrence, item.type)) {
       await applyTo(item.id, occurrence, edit);
       return;
     }
     await split(item, (src) => {
-      const d = isLive(src, occurrence) ? splitSeries(src.trackers ?? {}, occurrence) : null;
-      return d ? { copy: applyScheduleEdit(d.restTrackers, 'event', occurrence, edit), series: { ...(src.trackers ?? {}), repeat: d.seriesRepeat } } : null;
+      const d = isLive(src, occurrence) ? splitSeries(src.trackers ?? {}, occurrence, src.type) : null;
+      return d ? { copy: applyScheduleEdit(d.restTrackers, src.type, occurrence, edit), series: { ...(src.trackers ?? {}), repeat: d.seriesRepeat } } : null;
     });
   }
 
@@ -196,14 +196,14 @@ export function useCalendarActions(deps: {
           after?.();
           if (scope === 'this') {
             await write(id, (current) => {
-              const cur = scheduleOf(current.trackers as Record<string, unknown> | undefined, 'event');
+              const cur = scheduleOf(current.trackers as Record<string, unknown> | undefined, current.type);
               if (!cur?.repeat || !isLive(current, occurrence)) return null;
               return { ...(current.trackers ?? {}), repeat: { ...cur.repeat, skip: [...new Set([...(cur.repeat.skip ?? []), occurrence])].sort() } };
             });
             return;
           }
           await write(id, (current) => {
-            const cur = scheduleOf(current.trackers as Record<string, unknown> | undefined, 'event');
+            const cur = scheduleOf(current.trackers as Record<string, unknown> | undefined, current.type);
             if (!cur?.repeat || !isLive(current, occurrence)) return null;
             const { count: _count, ...rest } = cur.repeat;
             return { ...(current.trackers ?? {}), repeat: { ...rest, until: shiftDay(occurrence, -1) } };

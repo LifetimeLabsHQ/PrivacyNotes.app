@@ -6,6 +6,7 @@ import { deriveDisplayTitle } from './notesViewUtils';
 import { ANY_FILE_LINK, IMG_PICTURE, markdownLinks, replaceMatches } from './linkScan';
 import {
   SOURCE_IDENTITY_KEY,
+  dayNumber,
   goesToCalendarFile,
   lastOccurrence,
   minutesOf,
@@ -66,7 +67,11 @@ function descriptionOf(body: string): string {
  */
 function triggerOf(a: Alert, s: Schedule): string {
   const start = s.time ? minutesOf(s.time) : 0;
-  const fires = 'before' in a ? (s.time ? start : minutesOf('09:00')) - a.before : -a.days * 1440 + minutesOf(a.at);
+  const fires = 'before' in a
+    ? (s.time ? start : minutesOf('09:00')) - a.before
+    : 'on' in a
+      ? (dayNumber(a.on) - dayNumber(s.day)) * 1440 + minutesOf(a.at)
+      : -a.days * 1440 + minutesOf(a.at);
   const minutes = fires - start;
   return minutes < 0 ? `-PT${-minutes}M` : `PT${minutes}M`;
 }

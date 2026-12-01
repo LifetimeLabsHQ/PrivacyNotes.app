@@ -3,6 +3,128 @@ import type { PopThemeLogoId } from './themeLogoResolver';
 import type { ThemeLogoProps } from './themeLogos';
 
 /**
+ * DeLorean DMC-12 (`deloreandmc1`, sidebar `#CFD8E2`):
+ * Front-on modded DeLorean Time Machine in brushed stainless steel with open
+ * gullwing doors, glowing cyan flux coils, quad headlights, a tiny Flux
+ * Capacitor spark in the windshield, and twin 88 MPH flame trails underneath.
+ */
+function DeLoreanDmc12Mark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const aura = `pn-dm-a-${uid}`;
+  const steel = `pn-dm-s-${uid}`;
+  const glass = `pn-dm-g-${uid}`;
+  const flame = `pn-dm-f-${uid}`;
+  const flux = `pn-dm-x-${uid}`;
+
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <defs>
+        <radialGradient id={aura} cx="50%" cy="54%" r="46%">
+          <stop offset="0%" stopColor="#38E4FF" stopOpacity="0.34" />
+          <stop offset="68%" stopColor="#429AC4" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#CFD8E2" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={steel} x1="15%" y1="10%" x2="85%" y2="90%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="48%" stopColor="#D6DFE9" />
+          <stop offset="100%" stopColor="#7C8C9E" />
+        </linearGradient>
+        <linearGradient id={glass} x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stopColor="#243344" />
+          <stop offset="100%" stopColor="#0E141C" />
+        </linearGradient>
+        <linearGradient id={flame} x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stopColor="#FFD154" />
+          <stop offset="42%" stopColor="#FF6B1A" />
+          <stop offset="100%" stopColor="#B51D23" />
+        </linearGradient>
+        <linearGradient id={flux} x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#006394" />
+          <stop offset="50%" stopColor="#5EEBFF" />
+          <stop offset="100%" stopColor="#006394" />
+        </linearGradient>
+      </defs>
+      {/* Subtle 1.21-gigawatt cyan charge behind the car */}
+      <circle cx="50" cy="54" r="45" fill={`url(#${aura})`} />
+      {/* Twin 88 MPH burning tire trails sweeping forward */}
+      <path d="M21 74 H34 L29 92 L9 92 Z" fill={`url(#${flame})`} />
+      <path d="M66 74 H79 L91 92 L71 92 Z" fill={`url(#${flame})`} />
+      <path d="M25 76 H31 L27 89 L18 89 Z" fill="#FFE680" opacity="0.82" />
+      <path d="M69 76 H75 L82 89 L73 89 Z" fill="#FFE680" opacity="0.82" />
+      {/* Wide rear/front tires */}
+      <rect x="18" y="66" width="15" height="13" rx="3" fill="#11161D" />
+      <rect x="67" y="66" width="15" height="13" rx="3" fill="#11161D" />
+      {/* Open gullwing doors - unmistakable DMC-12 winged silhouette */}
+      <path
+        d="M36 27 L9 17 L6 25 L26 40 L33 38 Z"
+        fill={`url(#${steel})`}
+        stroke="#11161D"
+        strokeWidth="2.3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M64 27 L91 17 L94 25 L74 40 L67 38 Z"
+        fill={`url(#${steel})`}
+        stroke="#11161D"
+        strokeWidth="2.3"
+        strokeLinejoin="round"
+      />
+      {/* Open gullwing underside window frames & glowing cyan flux strips */}
+      <path d="M12 22.5 L31 32.5" stroke="#11161D" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M88 22.5 L69 32.5" stroke="#11161D" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M10 19.5 L34 28" stroke="#38E4FF" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M90 19.5 L66 28" stroke="#38E4FF" strokeWidth="1.6" strokeLinecap="round" />
+      {/* Roof, smoked windshield & tiny Flux Capacitor Y glow inside cabin */}
+      <path
+        d="M34 26 H66 L74 45 H26 Z"
+        fill={`url(#${glass})`}
+        stroke="#11161D"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path d="M35 26 H65" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" />
+      {/* Glowing Flux Capacitor Y inside the windshield */}
+      <path
+        d="M46 33 L50 37.5 L54 33 M50 37.5 V42.5"
+        fill="none"
+        stroke="#FFD154"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="50" cy="37.5" r="1.6" fill="#FFFFFF" />
+      {/* Sculpted brushed stainless-steel wedge hood & front fenders */}
+      <path
+        d="M25 45 H75 L86 56 L84 71 H16 L14 56 Z"
+        fill={`url(#${steel})`}
+        stroke="#11161D"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      {/* Crisp Giugiaro hood creases & top specular highlight */}
+      <path d="M33 46.5 L28 55 M67 46.5 L72 55" stroke="#6E7F91" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M27 47.5 H73" stroke="#FFFFFF" strokeWidth="1.4" opacity="0.85" />
+      {/* Glowing exterior cyan flux coils hugging both front fenders */}
+      <path d="M13 54.5 L25 49.5" stroke={`url(#${flux})`} strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M87 54.5 L75 49.5" stroke={`url(#${flux})`} strokeWidth="3.2" strokeLinecap="round" />
+      {/* Matte-black DMC front grille & quad rectangular headlights */}
+      <rect x="18" y="55.5" width="64" height="10.5" rx="2" fill="#11161D" />
+      <rect x="20.5" y="58" width="7.5" height="5.5" rx="1" fill="#E8FAFF" stroke="#38E4FF" strokeWidth="1" />
+      <rect x="29.5" y="58" width="7.5" height="5.5" rx="1" fill="#E8FAFF" stroke="#38E4FF" strokeWidth="1" />
+      <rect x="63" y="58" width="7.5" height="5.5" rx="1" fill="#E8FAFF" stroke="#38E4FF" strokeWidth="1" />
+      <rect x="72" y="58" width="7.5" height="5.5" rx="1" fill="#E8FAFF" stroke="#38E4FF" strokeWidth="1" />
+      {/* Brushed silver DMC grille badge */}
+      <rect x="43" y="59" width="14" height="3.6" rx="0.9" fill="#DCE5EE" />
+      {/* Lower bumper turn lamps & blue/gold OUTATIME plate hint */}
+      <rect x="19" y="67.2" width="7.5" height="2.6" rx="0.8" fill="#FF6B1A" />
+      <rect x="73.5" y="67.2" width="7.5" height="2.6" rx="0.8" fill="#FF6B1A" />
+      <rect x="42" y="67" width="16" height="5.6" rx="1" fill="#006394" stroke="#11161D" strokeWidth="1.2" />
+      <line x1="45" y1="69.8" x2="55" y2="69.8" stroke="#FFD154" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
  * Hoth (`hoth00000000`, sidebar `#E0E9F0`):
  * Iconic armored AT-AT walker in crisp side profile striding across an icy
  * snowdrift ridge, sculpted in slate steel so it pops off the frosty sidebar.
@@ -843,6 +965,7 @@ function GrimoireMark({ className = 'w-full h-full' }: ThemeLogoProps) {
 }
 
 export const POP_THEME_LOGOS: Record<PopThemeLogoId, ComponentType<ThemeLogoProps>> = {
+  deloreandmc1: DeLoreanDmc12Mark,
   hoth00000000: HothMark,
   hyrule000000: HyruleMark,
   kokiriforest: KokiriForestMark,

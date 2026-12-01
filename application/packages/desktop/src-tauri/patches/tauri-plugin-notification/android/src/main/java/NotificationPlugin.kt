@@ -162,7 +162,15 @@ class NotificationPlugin(private val activity: Activity): Plugin(activity) {
   @Command
   fun show(invoke: Invoke) {
     val notification = invoke.parseArgs(Notification::class.java)
+    val schedule = notification.schedule
+    val shouldPersist = schedule != null &&
+      (schedule !is NotificationSchedule.At || schedule.date.time >= System.currentTimeMillis())
     val id = manager.schedule(notification)
+    if (shouldPersist) {
+      notificationStorage.appendNotifications(listOf(notification))
+    } else {
+      notificationStorage.deleteNotification(notification.id.toString())
+    }
 
     invoke.resolveObject(id)
   }

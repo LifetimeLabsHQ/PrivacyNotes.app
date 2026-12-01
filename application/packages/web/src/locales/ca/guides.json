@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Exporta el teu espai de Craft",
+      "metaTitle": "Exportar les notes de Craft - PrivacyNotes",
+      "lead": "Exporta el teu espai de Craft com a Markdown o TextBundle, i PrivacyNotes reconstrueix les teves carpetes, converteix els enllaços de Craft en enllaços entre notes, converteix els ressaltats, els desplegables i els requadres destacats, i importa les teves imatges i fitxers.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "El menú de tres punts de All Docs de Craft obert a la dreta, amb Show Daily Notes, Import, Export as Markdown i Export as TextBundle.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Exporta tot l'espai com a Markdown",
+          "steps": [
+            "Obre Craft a la web o a l'escriptori i fes clic a All Docs de la barra lateral esquerra.",
+            "Fes clic al menú de tres punts (...) a dalt a la dreta de la llista de documents.",
+            "Tria «Export as Markdown». És gratuït a tots els plans de Craft i empaqueta les teves carpetes, notes, imatges i fitxers adjunts en un sol arxiu.",
+            "Quan Craft acabi de preparar l'exportació, fes clic a Download i desa el fitxer .zip. Si Craft Web desa el fitxer sense extensió (amb el nom «zip»), canvia-li el nom perquè acabi en .zip.",
+            "Deixa anar aquest .zip a PrivacyNotes tal com és, sense descomprimir-lo."
+          ],
+          "p": [
+            "Si tens Craft Plus i ja has exportat com a TextBundle, deixa anar aquest fitxer .zip o .textpack a la mateixa fila de Craft. Un sol document de Share > Export > Markdown (.md) també s'importa per si sol, tot i que a les exportacions d'un sol fitxer les imatges continuen sent enllaços remots."
+          ]
+        },
+        {
+          "h": "Tria Markdown o TextBundle, no pas PDF ni Word",
+          "p": [
+            "Les exportacions a PDF, Image i MS Word aplanen els documents i perden els enllaços entre pàgines. Tria «Export as Markdown» des d'All Docs perquè la jerarquia de carpetes, les imatges, els PDF i la resta d'adjunts vagin junts a carpetes .assets."
+          ]
+        },
+        {
+          "h": "Què hi arriba",
+          "p": [
+            "Les carpetes es reconstrueixen imbricades tal com les vas organitzar, i els documents d'Unsorted arriben al nivell superior. Craft integra les subpàgines i les targetes sota encapçalaments, així que el seu text es queda dins de la nota principal.",
+            "Hi arriben encapçalaments, negreta, cursiva, ratllat, codi en línia, ressaltats de Craft (::text::), blocs de codi amb llenguatge, matemàtiques en línia i en bloc, taules, llistes imbricades, divisors i llistes de comprovació. Els desplegables (toggles) es converteixen en requadres destacats plegables, les Block decorations es converteixen en requadres destacats, [els enllaços interns de Craft esdevenen enllaços entre notes](/ca/help/note-links), les #etiquetes en línia continuen sent etiquetes, i les imatges, els PDF, l'àudio i la resta de fitxers adjunts s'importen al teu emmagatzematge.",
+            "Les Daily Notes que no són buides s'importen com a entrades de diari al seu dia del calendari, i un Task inbox o Task logbook que no sigui buit s'importa com a llista de tasques. Craft deixa fora de l'exportació l'estat de destacat i els documents de Recently Deleted."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Exporta el teu espai d'Anytype",

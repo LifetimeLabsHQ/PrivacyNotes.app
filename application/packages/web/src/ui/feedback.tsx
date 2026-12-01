@@ -196,14 +196,39 @@ const BADGE: Record<Tone | 'neutral', string> = {
   success: 'bg-success/10 text-success',
 };
 
+const BADGE_SOLID: Record<Tone | 'neutral', string> = {
+  neutral: 'bg-pn-muted text-surface-0',
+  info: 'bg-accent-fill text-white',
+  warning: 'bg-warning text-white dark:text-surface-0',
+  danger: 'bg-danger text-white',
+  success: 'bg-success text-white',
+};
+
 /**
  * @catalog Badge
- * use: a short status or count beside a name: "Default", "Stronger", "Not backed up", "3". One size (11px), round ends, a tone. For Pro use ProMark.
+ * use: a short status or count beside a name: "Default", "Stronger", "Not backed up", "3". Round ends, a tone; `size="md"` and `solid` give a high-contrast standalone promo chip that does not fade into warm surfaces. For Pro use ProMark.
  * never: a pill of your own in 9, 10 or 12px; an uppercase badge; a grey "Pro" badge.
  */
-export function Badge({ tone = 'neutral', icon, children }: { tone?: Tone | 'neutral'; icon?: ReactNode; children: ReactNode }) {
+export function Badge({
+  tone = 'neutral',
+  size = 'sm',
+  solid = false,
+  icon,
+  children,
+}: {
+  tone?: Tone | 'neutral';
+  size?: 'sm' | 'md';
+  solid?: boolean;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  const sizing =
+    size === 'md'
+      ? 'px-3 py-1 text-small font-semibold leading-snug'
+      : 'px-2 py-0.5 text-meta font-medium leading-tight';
+  const skin = solid ? BADGE_SOLID[tone] : BADGE[tone];
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-meta font-medium leading-tight ${BADGE[tone]}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full ${sizing} ${skin}`}>
       {icon}
       {children}
     </span>

@@ -43,14 +43,38 @@ const PROMPT_IFACE: &str = "org.freedesktop.Secret.Prompt";
 const NO_PATH: &str = "/";
 
 const APPLICATION: &str = "app.privacynotes";
-const PURPOSE: &str = "device-wrap-v1";
-const LABEL: &str = "PrivacyNotes device key";
-const HANDLE_PREFIX: &str = "ss1.";
 const MASTER_BYTES: usize = 32;
 const NONCE_BYTES: usize = 32;
 const ID_BYTES: usize = 16;
-/// The HMAC message starts with this, so the master keys nothing else.
-const HMAC_INFO: &[u8] = b"privacynotes-device-wrap-v1";
+
+/// What a key is for. Each purpose has its own master item (the `purpose`
+/// attribute), its own handle prefix and its own HMAC info, so a handle of one
+/// purpose never opens through another, and `device_key_open`, which reads only
+/// the device wrap's prefix, refuses every other.
+pub struct Purpose {
+    attribute: &'static str,
+    label: &'static str,
+    prefix: &'static str,
+    /// The HMAC message starts with this, so the master keys nothing else.
+    info: &'static [u8],
+}
+
+/// The key that wraps the stored phrase while the app lock is off.
+pub const DEVICE_WRAP: Purpose = Purpose {
+    attribute: "device-wrap-v1",
+    label: "PrivacyNotes device key",
+    prefix: "ss1.",
+    info: b"privacynotes-device-wrap-v1",
+};
+
+/// The key that seals a person's own storage secret on this device; only the
+/// native side opens it (own-storage.md, PR 4, rule 14).
+pub const OWN_STORAGE: Purpose = Purpose {
+    attribute: "own-storage-secret-v1",
+    label: "PrivacyNotes own storage key",
+    prefix: "so1.",
+    info: b"privacynotes-own-storage-secret-v1",
+};
 
 pub const UNSUPPORTED: &str = "unsupported";
 pub const CANCELLED: &str = "cancelled";
@@ -83,16 +107,17 @@ fn random(len: usize) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn derive(master: &[u8], nonce: &[u8]) -> Vec<u8> {
+fn derive(purpose: &Purpose, master: &[u8], nonce: &[u8]) -> Vec<u8> {
     let key = hmac::Key::new(hmac::HMAC_SHA256, master);
-    let mut message = HMAC_INFO.to_vec();
+    let mut message = purpose.info.to_vec();
     message.extend_from_slice(nonce);
     hmac::sign(&key, &message).as_ref().to_vec()
 }
 
-/// `ss1.<32 hex id>.<64 hex nonce>`; anything else is no handle.
-fn parse_handle(handle: &str) -> Option<(String, Vec<u8>)> {
-    let (id, nonce) = handle.strip_prefix(HANDLE_PREFIX)?.split_once('.')?;
+/// `<prefix><32 hex id>.<64 hex nonce>` (`ss1.` for the device wrap); anything
+/// else is no handle of that purpose.
+fn parse_handle(purpose: &Purpose, handle: &str) -> Option<(String, Vec<u8>)> {
+    let (id, nonce) = handle.strip_prefix(purpose.prefix)?.split_once('.')?;
     unhex(id, ID_BYTES)?;
     Some((id.to_owned(), unhex(nonce, NONCE_BYTES)?))
 }
@@ -116,8 +141,8 @@ impl Keyring {
         Proxy::new(&self.conn, SERVICE, SERVICE_PATH, SERVICE_IFACE).ok()
     }
 
-    fn attributes(id: Option<&str>) -> HashMap<&'static str, String> {
-        let mut out = HashMap::from([("application", APPLICATION.to_owned()), ("purpose", PURPOSE.to_owned())]);
+    fn attributes(purpose: &Purpose, id: Option<&str>) -> HashMap<&'static str, String> {
+        let mut out = HashMap::from([("application", APPLICATION.to_owned()), ("purpose", purpose.attribute.to_owned())]);
         if let Some(id) = id {
             out.insert("id", id.to_owned());
         }
@@ -126,9 +151,9 @@ impl Keyring {
 
     /// (unlocked, locked) items that carry our attributes, sorted, so every
     /// call that finds more than one picks the same.
-    fn search(&self, id: Option<&str>) -> Option<(Vec<OwnedObjectPath>, Vec<OwnedObjectPath>)> {
+    fn search(&self, purpose: &Purpose, id: Option<&str>) -> Option<(Vec<OwnedObjectPath>, Vec<OwnedObjectPath>)> {
         let (mut unlocked, mut locked): (Vec<OwnedObjectPath>, Vec<OwnedObjectPath>) =
-            self.service()?.call("SearchItems", &(Self::attributes(id),)).ok()?;
+            self.service()?.call("SearchItems", &(Self::attributes(purpose, id),)).ok()?;
         unlocked.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         locked.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         Some((unlocked, locked))
@@ -188,7 +213,7 @@ impl Keyring {
 
     /// A fresh master item in the default collection, never through a
     /// prompt: a locked or missing collection is None.
-    fn create_master(&self) -> Option<OwnedObjectPath> {
+    fn create_master(&self, purpose: &Purpose) -> Option<OwnedObjectPath> {
         let (collection,): (OwnedObjectPath,) = self.service()?.call("ReadAlias", &("default",)).ok()?;
         if collection.as_str() == NO_PATH {
             return None;
@@ -200,8 +225,8 @@ impl Keyring {
         let id = hex(&random(ID_BYTES)?);
         let master = random(MASTER_BYTES)?;
         let properties = HashMap::from([
-            ("org.freedesktop.Secret.Item.Label", Value::from(LABEL)),
-            ("org.freedesktop.Secret.Item.Attributes", Value::from(Self::attributes(Some(&id)))),
+            ("org.freedesktop.Secret.Item.Label", Value::from(purpose.label)),
+            ("org.freedesktop.Secret.Item.Attributes", Value::from(Self::attributes(purpose, Some(&id)))),
         ]);
         let secret = (&self.session, Vec::<u8>::new(), master, "application/octet-stream");
         let (item, prompt): (OwnedObjectPath, OwnedObjectPath) =
@@ -210,36 +235,47 @@ impl Keyring {
     }
 }
 
-/// A fresh secret and its handle, with no prompt.
+/// A fresh secret and its handle for the device wrap, with no prompt.
 pub fn create() -> Result<(String, String), &'static str> {
+    create_for(&DEVICE_WRAP)
+}
+
+/// The secret of a device wrap handle. A locked keyring shows the system's
+/// unlock dialog only when `interactive`; otherwise it is `failed`.
+pub fn open(handle: &str, interactive: bool) -> Result<String, &'static str> {
+    open_for(&DEVICE_WRAP, handle, interactive)
+}
+
+/// A fresh secret and its handle for `purpose`, with no prompt.
+pub fn create_for(purpose: &Purpose) -> Result<(String, String), &'static str> {
     let _one = CREATE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let keyring = Keyring::connect().ok_or(UNSUPPORTED)?;
-    let (unlocked, locked) = keyring.search(None).ok_or(UNSUPPORTED)?;
+    let (unlocked, locked) = keyring.search(purpose, None).ok_or(UNSUPPORTED)?;
     let item = match unlocked.into_iter().next() {
         Some(item) => item,
         // A locked master is never replaced by a second one: a handle that
         // names it opens again once the keyring is unlocked.
         None if !locked.is_empty() => return Err(UNSUPPORTED),
-        None => keyring.create_master().ok_or(UNSUPPORTED)?,
+        None => keyring.create_master(purpose).ok_or(UNSUPPORTED)?,
     };
     let id = keyring.id_of(&item).ok_or(UNSUPPORTED)?;
     let master = keyring.secret_of(&item).ok_or(UNSUPPORTED)?;
     let nonce = random(NONCE_BYTES).ok_or(UNSUPPORTED)?;
-    let secret = hex(&derive(&master, &nonce));
-    let handle = format!("{HANDLE_PREFIX}{id}.{}", hex(&nonce));
+    let secret = hex(&derive(purpose, &master, &nonce));
+    let handle = format!("{}{id}.{}", purpose.prefix, hex(&nonce));
     // The read-back: a handle that does not open again is no key.
-    match open(&handle, false) {
+    match open_for(purpose, &handle, false) {
         Ok(again) if again == secret => Ok((handle, secret)),
         _ => Err(UNSUPPORTED),
     }
 }
 
-/// The secret of a handle. A locked keyring shows the system's unlock dialog
-/// only when `interactive`; otherwise it is `failed`.
-pub fn open(handle: &str, interactive: bool) -> Result<String, &'static str> {
-    let (id, nonce) = parse_handle(handle).ok_or(FAILED)?;
+/// The secret of a handle of `purpose`. A locked keyring shows the system's
+/// unlock dialog only when `interactive`; otherwise it is `failed`.
+pub fn open_for(purpose: &Purpose, handle: &str, interactive: bool) -> Result<String, &'static str> {
+    let (id, nonce) = parse_handle(purpose, handle).ok_or(FAILED)?;
     let keyring = Keyring::connect().ok_or(FAILED)?;
-    let (unlocked, locked) = keyring.search(Some(&id)).ok_or(FAILED)?;
+    let (unlocked, locked) = keyring.search(purpose, Some(&id)).ok_or(FAILED)?;
     let item = match unlocked.into_iter().next() {
         Some(item) => item,
         None => {
@@ -252,7 +288,7 @@ pub fn open(handle: &str, interactive: bool) -> Result<String, &'static str> {
         }
     };
     let master = keyring.secret_of(&item).ok_or(FAILED)?;
-    Ok(hex(&derive(&master, &nonce)))
+    Ok(hex(&derive(purpose, &master, &nonce)))
 }
 
 #[cfg(test)]
@@ -272,7 +308,11 @@ mod tests {
     fn a_malformed_handle_opens_nothing() {
         let id = "0".repeat(32);
         let nonce = "a".repeat(64);
-        assert!(parse_handle(&format!("ss1.{id}.{nonce}")).is_some());
+        assert!(parse_handle(&DEVICE_WRAP, &format!("ss1.{id}.{nonce}")).is_some());
+        assert!(parse_handle(&OWN_STORAGE, &format!("so1.{id}.{nonce}")).is_some());
+        // Each purpose reads only its own prefix: device_key_open never opens an own storage handle.
+        assert!(parse_handle(&DEVICE_WRAP, &format!("so1.{id}.{nonce}")).is_none());
+        assert!(parse_handle(&OWN_STORAGE, &format!("ss1.{id}.{nonce}")).is_none());
         for bad in [
             String::new(),
             format!("ss2.{id}.{nonce}"),
@@ -282,18 +322,19 @@ mod tests {
             format!("ss1.{id}.{nonce}.00"),
             format!("sd1.{id}.{nonce}"),
         ] {
-            assert!(parse_handle(&bad).is_none(), "{bad:?} parsed");
+            assert!(parse_handle(&DEVICE_WRAP, &bad).is_none(), "{bad:?} parsed");
         }
     }
 
     #[test]
     fn each_nonce_gives_its_own_secret() {
         let master = [7u8; MASTER_BYTES];
-        let a = derive(&master, &[1u8; NONCE_BYTES]);
+        let a = derive(&DEVICE_WRAP, &master, &[1u8; NONCE_BYTES]);
         assert_eq!(a.len(), 32);
-        assert_ne!(a, derive(&master, &[2u8; NONCE_BYTES]));
-        assert_ne!(a, derive(&[8u8; MASTER_BYTES], &[1u8; NONCE_BYTES]));
-        assert_eq!(a, derive(&master, &[1u8; NONCE_BYTES]));
+        assert_ne!(a, derive(&DEVICE_WRAP, &master, &[2u8; NONCE_BYTES]));
+        assert_ne!(a, derive(&DEVICE_WRAP, &[8u8; MASTER_BYTES], &[1u8; NONCE_BYTES]));
+        assert_eq!(a, derive(&DEVICE_WRAP, &master, &[1u8; NONCE_BYTES]));
+        assert_ne!(a, derive(&OWN_STORAGE, &master, &[1u8; NONCE_BYTES]), "the purpose is part of the secret");
     }
 
     // Needs a logged-in desktop session with an unlocked keyring.
@@ -301,14 +342,21 @@ mod tests {
     #[ignore = "needs a Secret Service on the session bus"]
     fn the_keyring_key_round_trips() {
         let (handle, secret) = create().expect("a Secret Service is running");
-        assert!(handle.starts_with(HANDLE_PREFIX));
+        assert!(handle.starts_with(DEVICE_WRAP.prefix));
         assert!(!handle.contains(&secret));
         assert_eq!(open(&handle, false), Ok(secret.clone()));
         let (other_handle, other) = create().unwrap();
         assert_ne!(secret, other, "every create gives a fresh secret");
-        let (id_a, _) = parse_handle(&handle).unwrap();
-        let (id_b, _) = parse_handle(&other_handle).unwrap();
+        let (id_a, _) = parse_handle(&DEVICE_WRAP, &handle).unwrap();
+        let (id_b, _) = parse_handle(&DEVICE_WRAP, &other_handle).unwrap();
         assert_eq!(id_a, id_b, "one master item, not one per write");
+        // Own storage: an item of its own, and its handle opens through nothing else.
+        let (own_handle, own_secret) = create_for(&OWN_STORAGE).unwrap();
+        assert!(own_handle.starts_with(OWN_STORAGE.prefix));
+        assert_eq!(open_for(&OWN_STORAGE, &own_handle, false), Ok(own_secret));
+        assert_eq!(open(&own_handle, false), Err(FAILED), "the device wrap's open refuses it");
+        let (own_id, _) = parse_handle(&OWN_STORAGE, &own_handle).unwrap();
+        assert_ne!(own_id, id_a, "a master item of its own");
     }
 
     // Needs a Secret Service whose prompter cannot show (a private session

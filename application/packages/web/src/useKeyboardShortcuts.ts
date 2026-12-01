@@ -81,8 +81,9 @@ export interface KeyboardShortcutHandlers {
   hasFilters: boolean;
   clearFilters: () => void;
 
-  // Settings
+  // Settings & sync
   setShowSettings: (v: boolean) => void;
+  syncNow?: () => void;
 
   // Settings > Hotkeys, and whether ? opened it on its own (open now)
   openHotkeys: () => void;
@@ -228,7 +229,7 @@ function commandAvailable(id: PaletteCommand, h: KeyboardShortcutHandlers): bool
     case 'fullScreen':
       return h.fullScreenMode || h.canFullScreen;
     case 'moveToTrash':
-      return !!h.selectedId && h.view !== 'trash' && h.view !== 'tasks';
+      return !!h.selectedId && h.view !== 'trash';
     case 'closeTab':
       return !!h.selectedId;
     case 'nextTab':
@@ -435,6 +436,10 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
     if (!behind) h.setShowSettings(true);
     return true;
   }
+  if (is('syncNow')) {
+    if (!behind) h.syncNow?.();
+    return true;
+  }
   if (is('toggleTheme')) {
     if (!behind) h.toggleTheme();
     return true;
@@ -447,12 +452,12 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
   // Let through behind a dialog, so a field in it keeps its own
   // Cmd+Backspace.
   if (is('moveToTrash')) {
-    if (typing || behind || !h.selectedId || h.view === 'trash' || h.view === 'tasks') return false;
+    if (typing || behind || !h.selectedId || h.view === 'trash') return false;
     void h.handleTrash(h.selectedId);
     return true;
   }
   if (is('deleteAsk')) {
-    if (typing || behind || !h.selectedId || h.view === 'trash' || h.view === 'tasks') return false;
+    if (typing || behind || !h.selectedId || h.view === 'trash') return false;
     h.askDelete(h.selectedId);
     return true;
   }

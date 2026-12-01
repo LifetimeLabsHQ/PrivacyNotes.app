@@ -21,6 +21,8 @@ export interface TeamTheme {
   code: string;
   /** What /themes shows on the card and in the viewer; the app does not show it. */
   description: string;
+  /** Optional day of adding (YYYY-MM-DD) so /themes sorts new team drops into Newest. */
+  added?: string;
 }
 
 export const TEAM_THEMES: TeamTheme[] = [
@@ -32,4 +34,7 @@ export const TEAM_THEMES: TeamTheme[] = [
   { id: 'lavender0000', code: 'pn1:Lavender:FAF8FD,EFEBF7,DDD6EC,221D2E,5F5874,6B46C1', description: "A lavender field: pale lilac surfaces with a deep violet accent." },
   { id: 'plum00000000', code: 'pn1:Plum:2A2133,211A29,3B2F47,EDE6F3,B3A6C2,E58FB8', description: "Ripe plums: dark purple surfaces with a soft pink accent." },
   { id: 'apricot00000', code: 'pn1:Apricot:FFF9F4,FBEBDD,F0D9C6,2B1D14,6E5646,A9401B', description: "Ripe apricots: peach paper with a burnt orange accent." },
+  { id: 'christmaslt0', added: '2026-12-01', code: 'pn1:Christmas Light:FFFFFF,EAF1F8,C8D8E8,141B24,4B5B6E,C4162A:list=F6F9FC,well=E4ECF4,hover=9B1020,fill=C4162A,fillhover=A11122,danger=B91C1C,warning=8A4B00,success=1B663B', description: "Christmas in snow and crimson: bright snow-white paper, frosty winter-blue sidebar, and Santa-red accents." },
+  { id: 'christmasdk0', added: '2026-12-01', code: 'pn1:Christmas Dark:15141A,3A0E16,52222C,F7F8FA,B8B2BE,FF6673:list=1D1519,well=100F14,hover=FF949E,fill=C4162A,fillhover=A11122,danger=FF707D,warning=F5BE5B,success=5ED188', description: "Christmas Eve in velvet and snow: a deep crimson sidebar, calm winter-night editor, and snow-white text." },
+  { id: 'newyearseve0', added: '2026-12-01', code: "pn1:New Year's Eve:151026,0D091A,3E2F66,FAF6EC,C0B5D6,F8CE5C:list=110C20,well=0A0714,hover=FFE38C,fill=946A0B,fillhover=7D5808,danger=FF7A95,warning=F8CE5C,success=5CE8C8", description: "Midnight celebration: deep gala indigo surfaces with champagne-gold accents and warm ivory text." },
 ];

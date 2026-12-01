@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -18,6 +18,7 @@ import {
   Copy,
   CornersOut,
   Crosshair,
+  DownloadSimple,
   EnvelopeSimple,
   Folder,
   FolderSimple,
@@ -29,6 +30,7 @@ import {
   MapPin,
   NotePencil,
   Paperclip,
+  Path,
   Pause,
   PenNib,
   PencilSimple,
@@ -56,6 +58,7 @@ import {
   Divider,
   EmptyState,
   FeedbackButton,
+  HoverLabel,
   IconButton,
   IconUpgrade,
   InlineRenameField,
@@ -63,6 +66,7 @@ import {
   ListSearchInput,
   PickerModal,
   Popover,
+  ProTip,
   RangeSlider,
   SETTINGS_HELP,
   SETTINGS_TRACK,
@@ -101,9 +105,13 @@ import { formatDay, toLocalIso, useDateFormatKey } from '../intlFormat';
 import { folderColor, type ItemStyles, type LookColor } from '../itemStyles';
 import { FolderGlyph, PathGlyph, TagMark, useItemLook } from '../looks/LookGlyph';
 import { googleMapsUrl, osmUrl, readLocation, type NoteLocation } from '../noteLocation';
+import { formatTrackDistance, formatTrackElevation, formatTrackSummaryLine, hasTrackTelemetry } from '../geoTrack';
+import { useMeasurementUnits } from '../intlFormat';
 import { typeGlyph } from '../NoteRow';
 import { LocationPanel } from '../notesView/NoteLocationChip';
-import { deriveDisplayTitle, deriveExcerpt } from '../notesViewUtils';
+import { CheckInUnitsContext, checkInSummary } from '../checkIn';
+import { deriveDisplayTitle, deriveExcerpt, isCheckIn } from '../notesViewUtils';
+import type { JournalTrackerData } from '../trackerTypes';
 import { meaningHits } from '../onDeviceAi';
 import { openExternal } from '../openExternal';
 import { loadPlaces, type PlaceList } from '../placeSearch';
@@ -135,7 +143,9 @@ import {
   buildGraphSnapshot,
   clearSavedGraphLayout,
   computeGraphSuggestions,
+  createdAtMsOf,
   isEligibleGraphItem,
+  isGraphHiddenCheckIn,
   isSyntheticGraphId,
   parseGraphSelectionId,
   readSavedGraphLayout,
@@ -268,11 +278,24 @@ export interface GraphModalProps {
 }
 
 const GraphPlacesMapLazy = lazyPart(() => import('./GraphPlacesMap').then((m) => m.default));
+const TrackElevationChartLazy = lazyPart(() => import('../notesView/TrackElevationChart').then((m) => m.default));
 
 const REPLAY_DURATION_MS = 6000;
-const REPLAY_TICK_MS = 66;
+const REPLAY_GRAPH_MIN_MS = 32;
 const TOAST_MS = 4000;
 const INBOX_INITIAL_ROWS = 50;
+
+/** Count sorted ascending timestamps that are `<= cutoffMs`. */
+function countAtOrBefore(sorted: readonly number[], cutoffMs: number): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid]! <= cutoffMs) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
 
 function readSavedLens(): GraphLens {
   try {
@@ -360,6 +383,8 @@ export function GraphModal({
   onClose,
 }: GraphModalProps) {
   const { t } = useTranslation(['notes', 'common', 'shell', 'media', 'stats', 'auth']);
+  const units = useMeasurementUnits();
+  const checkInUnits = useContext(CheckInUnitsContext);
   const { theme } = useTheme();
   const dark = theme !== 'light';
   const dateFormatKey = useDateFormatKey();
@@ -504,6 +529,7 @@ export function GraphModal({
   const [colorBy, setColorBy] = useState<GraphColorBy>(() => initialRestoredView?.state.colorBy ?? DEFAULT_GRAPH_VIEW_STATE.colorBy);
   const [showNotes, setShowNotes] = useState(() => initialRestoredView?.state.showNotes ?? DEFAULT_GRAPH_VIEW_STATE.showNotes);
   const [showJournals, setShowJournals] = useState(() => initialRestoredView?.state.showJournals ?? DEFAULT_GRAPH_VIEW_STATE.showJournals);
+  const [showCheckIns, setShowCheckIns] = useState(() => initialRestoredView?.state.showCheckIns ?? DEFAULT_GRAPH_VIEW_STATE.showCheckIns);
   const [showMissing, setShowMissing] = useState(() => initialRestoredView?.state.showMissing ?? DEFAULT_GRAPH_VIEW_STATE.showMissing);
   const [showOrphans, setShowOrphans] = useState(() => initialRestoredView?.state.showOrphans ?? DEFAULT_GRAPH_VIEW_STATE.showOrphans);
   const [showSuggested, setShowSuggested] = useState(() => initialRestoredView?.state.showSuggested ?? DEFAULT_GRAPH_VIEW_STATE.showSuggested);
@@ -546,6 +572,7 @@ export function GraphModal({
       colorBy,
       showNotes,
       showJournals,
+      showCheckIns,
       showMissing,
       showOrphans,
       showSuggested,
@@ -562,6 +589,7 @@ export function GraphModal({
       colorBy,
       showNotes,
       showJournals,
+      showCheckIns,
       showMissing,
       showOrphans,
       showSuggested,
@@ -594,6 +622,7 @@ export function GraphModal({
     setColorBy(state.colorBy);
     setShowNotes(state.showNotes);
     setShowJournals(state.showJournals);
+    setShowCheckIns(state.showCheckIns);
     setShowMissing(state.showMissing);
     setShowOrphans(state.showOrphans);
     setShowSuggested(state.showSuggested);
@@ -676,6 +705,10 @@ export function GraphModal({
   const [replayOpen, setReplayOpen] = useState(false);
   const [replayPlaying, setReplayPlaying] = useState(false);
   const [replayCutoffMs, setReplayCutoffMs] = useState<number | null>(null);
+  const [replayLayoutSnapshot, setReplayLayoutSnapshot] = useState<SavedGraphLayout | null>(null);
+  const replaySliderRef = useRef<HTMLInputElement | null>(null);
+  const replayDateElRef = useRef<HTMLSpanElement | null>(null);
+  const replayLiveMsRef = useRef<number | null>(null);
 
   // Places lens state
   const [placesState, setPlacesState] = useState<{
@@ -689,6 +722,7 @@ export function GraphModal({
   const [placesTasks, setPlacesTasks] = useState(true);
   const [placesFiles, setPlacesFiles] = useState(true);
   const [placesContacts, setPlacesContacts] = useState(true);
+  const [placesTracks, setPlacesTracks] = useState(true);
   const [placesPanelOpen, setPlacesPanelOpen] = useState<boolean>(() => readSavedPlacesPanelOpen());
   const togglePlacesPanel = useCallback(() => {
     setPlacesPanelOpen((prev) => {
@@ -791,12 +825,45 @@ export function GraphModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopedNotes, linkIndex, isNoteLocked, dismissedSuggestions, linkSuggestions, relatedIndexVersion]);
 
+  const keepCheckInId = initialFocusId && selectedId === initialFocusId ? initialFocusId : null;
+
+  const replayTimestamps = useMemo(() => {
+    const eligible: LocalNote[] = [];
+    const eligibleIds = new Set<string>();
+    for (const note of scopedNotes) {
+      if (!isEligibleGraphItem(note, isNoteLocked)) continue;
+      eligible.push(note);
+      eligibleIds.add(note.id);
+    }
+    const list: number[] = [];
+    for (const note of eligible) {
+      const isJournal = note.type === 'journal';
+      if (isJournal && !showJournals) continue;
+      if (!isJournal && !showNotes) continue;
+      if (isGraphHiddenCheckIn(note, linkIndex, showCheckIns, focusNodeId, eligibleIds, keepCheckInId)) continue;
+      list.push(createdAtMsOf(note));
+    }
+    list.sort((a, b) => a - b);
+    return list;
+  }, [scopedNotes, linkIndex, isNoteLocked, showNotes, showJournals, showCheckIns, focusNodeId, keepCheckInId]);
+
+  // Snap the snapshot cutoff to the latest matching note timestamp so playback frames
+  // between note creation dates skip rebuilding the graph snapshot and lookup tables.
+  const graphCutoffMs = useMemo(() => {
+    if (!replayOpen || replayCutoffMs === null) return null;
+    if (replayTimestamps.length === 0) return replayCutoffMs;
+    const count = countAtOrBefore(replayTimestamps, replayCutoffMs);
+    return count > 0 ? replayTimestamps[count - 1]! : replayCutoffMs;
+  }, [replayOpen, replayCutoffMs, replayTimestamps]);
+
   const filters = useMemo<GraphFilters>(
     () => ({
       searchQuery: lens === 'graph' ? deferredSearchQuery : '',
       colorBy,
       showNotes,
       showJournals,
+      showCheckIns,
+      keepCheckInId,
       showMissing,
       showOrphans,
       showSuggested: linkSuggestions && showSuggested,
@@ -804,7 +871,7 @@ export function GraphModal({
       expandedFolderIds,
       focusNodeId,
       focusDepth,
-      maxCreatedAt: replayOpen ? replayCutoffMs : null,
+      maxCreatedAt: graphCutoffMs,
     }),
     [
       lens,
@@ -812,6 +879,8 @@ export function GraphModal({
       colorBy,
       showNotes,
       showJournals,
+      showCheckIns,
+      keepCheckInId,
       showMissing,
       showOrphans,
       linkSuggestions,
@@ -820,8 +889,7 @@ export function GraphModal({
       expandedFolderIds,
       focusNodeId,
       focusDepth,
-      replayOpen,
-      replayCutoffMs,
+      graphCutoffMs,
     ],
   );
 
@@ -867,23 +935,65 @@ export function GraphModal({
     return () => cancelAnimationFrame(frame);
   }, [lens, pendingCanvasFocusId, snapshot.nodes]);
 
-  // Smooth chronological replay over ~6 seconds when playing (throttled to ~15 Hz to keep large vaults responsive).
+  const replayTimestampsRef = useRef(replayTimestamps);
+  replayTimestampsRef.current = replayTimestamps;
+  const replayFormatDateRef = useRef((ms: number) =>
+    t('notes:graph.upToDate', { date: formatDay(toLocalIso(new Date(ms)), 'date') }),
+  );
+  replayFormatDateRef.current = (ms: number) => {
+    void dateFormatKey;
+    return t('notes:graph.upToDate', { date: formatDay(toLocalIso(new Date(ms)), 'date') });
+  };
+
+  // Smooth chronological replay over ~6 seconds: advance the slider and date label at
+  // native refresh rate without React churn, committing graph snapshot updates only when
+  // the cutoff crosses a note creation timestamp (and anchoring on the rAF clock so frame 1
+  // never dips below timeRange.min).
   useEffect(() => {
     if (!replayOpen || !replayPlaying || !timeRange || timeRange.min >= timeRange.max) return;
     const span = timeRange.max - timeRange.min;
-    const startCutoff =
-      replayCutoffMs === null || replayCutoffMs >= timeRange.max ? timeRange.min : replayCutoffMs;
+    const restarting = replayCutoffMs === null || replayCutoffMs >= timeRange.max;
+    const startCutoff = restarting ? timeRange.min : replayCutoffMs;
     const startOffsetFraction = Math.max(0, Math.min(1, (startCutoff - timeRange.min) / span));
-    const startTime = performance.now() - startOffsetFraction * REPLAY_DURATION_MS;
+    let startTime: number | null = null;
     let raf = 0;
-    let lastEmit = 0;
+    let lastGraphCommit = -Infinity;
+    let lastDayIso = '';
+    let lastCommittedCount = restarting
+      ? -1
+      : countAtOrBefore(replayTimestampsRef.current, startCutoff);
 
     const tick = (now: number) => {
-      const progress = Math.min(1, (now - startTime) / REPLAY_DURATION_MS);
-      if (progress >= 1 || now - lastEmit >= REPLAY_TICK_MS) {
-        lastEmit = now;
-        setReplayCutoffMs(Math.round(timeRange.min + span * progress));
+      if (startTime === null) {
+        startTime = now - startOffsetFraction * REPLAY_DURATION_MS;
       }
+      const progress = Math.max(0, Math.min(1, (now - startTime) / REPLAY_DURATION_MS));
+      const nextMs = Math.max(
+        timeRange.min,
+        Math.min(timeRange.max, Math.round(timeRange.min + span * progress)),
+      );
+      replayLiveMsRef.current = nextMs;
+
+      const slider = replaySliderRef.current;
+      if (slider) slider.value = String(nextMs);
+
+      const dayIso = toLocalIso(new Date(nextMs));
+      if (dayIso !== lastDayIso) {
+        lastDayIso = dayIso;
+        const dateEl = replayDateElRef.current;
+        if (dateEl) dateEl.textContent = replayFormatDateRef.current(nextMs);
+      }
+
+      const nextCount = countAtOrBefore(replayTimestampsRef.current, nextMs);
+      if (
+        progress >= 1 ||
+        (nextCount !== lastCommittedCount && now - lastGraphCommit >= REPLAY_GRAPH_MIN_MS)
+      ) {
+        lastCommittedCount = nextCount;
+        lastGraphCommit = now;
+        setReplayCutoffMs(nextMs);
+      }
+
       if (progress < 1) {
         raf = requestAnimationFrame(tick);
       } else {
@@ -942,9 +1052,10 @@ export function GraphModal({
         showTasks: lens === 'places' ? placesTasks : true,
         showFiles: lens === 'places' ? placesFiles : true,
         showContacts: lens === 'places' ? placesContacts : true,
+        showTracks: lens === 'places' ? placesTracks : true,
         searchQuery: lens === 'places' ? deferredSearchQuery : '',
       }),
-    [scopedNotes, isNoteLocked, itemStyles, placeRows, lens, placesNotes, placesJournals, placesTasks, placesFiles, placesContacts, deferredSearchQuery],
+    [scopedNotes, isNoteLocked, itemStyles, placeRows, lens, placesNotes, placesJournals, placesTasks, placesFiles, placesContacts, placesTracks, deferredSearchQuery],
   );
 
   const placedById = useMemo(
@@ -968,7 +1079,7 @@ export function GraphModal({
   // Clear co-located filter whenever Places search, space, or filter toggles change.
   useEffect(() => {
     if (lens === 'places') setCoLocatedIds(null);
-  }, [lens, effectiveSpace, deferredSearchQuery, placesNotes, placesJournals, placesTasks, placesFiles, placesContacts]);
+  }, [lens, effectiveSpace, deferredSearchQuery, placesNotes, placesJournals, placesTasks, placesFiles, placesContacts, placesTracks]);
 
   const mapItems = useMemo<PlacesMapItem[]>(
     () =>
@@ -982,6 +1093,7 @@ export function GraphModal({
         exact: item.exact,
         initials: item.initials,
         colorKey: item.colorKey,
+        ...(item.track ? { track: item.track } : {}),
       })),
     [placesResult.placed],
   );
@@ -991,6 +1103,23 @@ export function GraphModal({
     if (!activeSet) return placesResult.placed;
     return placesResult.placed.filter((item) => activeSet.has(item.id));
   }, [placesResult.placed, coLocatedIds, visibleMapIds]);
+
+  const areaTrackSummary = useMemo(() => {
+    let count = 0;
+    let distM = 0;
+    let gainM = 0;
+    for (const item of areaItems) {
+      if (!item.track) continue;
+      count++;
+      distM += item.track.distanceM ?? 0;
+      gainM += item.track.elevationGainM ?? 0;
+    }
+    if (count === 0) return '';
+    const parts = [`${count} ${count === 1 ? 'track' : 'tracks'}`];
+    if (distM > 0) parts.push(formatTrackDistance(distM, units));
+    if (gainM > 0) parts.push(`+${formatTrackElevation(gainM, units)}`);
+    return parts.join(' · ');
+  }, [areaItems, units]);
 
   // Explore inbox lists (computed only when the Explore lens is open so Graph filter/replay ticks stay single-pass)
   const exploreInbox = useMemo(
@@ -1119,8 +1248,14 @@ export function GraphModal({
   const handleResetLayout = useCallback(() => {
     clearSavedGraphLayout();
     setSavedPositions({});
+    setReplayLayoutSnapshot(null);
     setLayoutEpoch((e) => e + 1);
   }, []);
+
+  const effectiveSavedPositions = useMemo(
+    () => (replayOpen && replayLayoutSnapshot ? { ...savedPositions, ...replayLayoutSnapshot } : savedPositions),
+    [replayOpen, replayLayoutSnapshot, savedPositions],
+  );
 
   const handlePositionsSettled = useCallback((positions: Map<string, { x: number; y: number; pinned: boolean }>) => {
     if (!canPersistFullLayoutRef.current) return;
@@ -1451,7 +1586,8 @@ export function GraphModal({
     const contactSub = contact ? contactSecondLine(contact) : '';
     const firstAddr = contact?.addresses.find((a) => !isAddressEmpty(a));
     const addressSummary = placedMatch?.addressSummary ?? (firstAddr ? formatAddressLines(firstAddr).join(', ') : '');
-    const excerpt = isContact ? contactSub : deriveExcerpt(note, false);
+    const checkIn = isCheckIn(note) ? checkInSummary((note.trackers ?? {}) as JournalTrackerData, checkInUnits) : null;
+    const excerpt = isContact ? contactSub : deriveExcerpt(note, false) || checkIn?.text || '';
     const isFocused = focusNodeId === note.id;
     const isPinned = Boolean(savedPositions[note.id]?.pinned);
     const isEditingPlace = editingPlaceForId === note.id;
@@ -1469,8 +1605,11 @@ export function GraphModal({
                 {title}
               </p>
             </div>
-            {(folder || sortedTags.length > 0 || activeLoc) && (
+            {(folder || sortedTags.length > 0 || activeLoc || checkIn) && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {checkIn && (
+                  <Badge tone="info">{t('shell:dashboard.w.checkIn.name')}</Badge>
+                )}
                 {folder && (
                   <span className="inline-flex max-w-[12rem] items-center gap-1 rounded px-1.5 py-0.5 text-meta font-medium pn-chip text-accent-strong">
                     <FolderGlyph folderId={folder.id} size={14} className="shrink-0 text-label" />
@@ -1478,21 +1617,26 @@ export function GraphModal({
                   </span>
                 )}
                 {activeLoc && (
-                  <button
-                    type="button"
-                    aria-label={t('notes:location.showOnMap')}
-                    onClick={lens === 'graph' ? () => jumpToPlace(note.id) : () => requestFocusPin(note.id)}
-                    className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-meta font-medium pn-chip pn-chip-pick text-accent-strong transition"
-                  >
-                    <MapPin size={14} aria-hidden="true" className="shrink-0" />
-                    <span className="truncate" dir="auto">
-                      {activeLoc.label ?? `${activeLoc.lat.toFixed(2)}, ${activeLoc.lng.toFixed(2)}`}
-                    </span>
-                    {!isPro && lens === 'graph' && <IconUpgrade size={9} />}
-                  </button>
+                  <HoverLabel label={t('notes:location.showOnMap')} pro={!isPro && lens === 'graph'} position="above" className="inline-flex max-w-full">
+                    <button
+                      type="button"
+                      aria-label={t('notes:location.showOnMap')}
+                      onClick={lens === 'graph' ? () => jumpToPlace(note.id) : () => requestFocusPin(note.id)}
+                      className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-meta font-medium pn-chip pn-chip-pick text-accent-strong transition"
+                    >
+                      <MapPin size={14} aria-hidden="true" className="shrink-0" />
+                      <span className="truncate" dir="auto">
+                        {activeLoc.label ?? `${activeLoc.lat.toFixed(2)}, ${activeLoc.lng.toFixed(2)}`}
+                      </span>
+                      {!isPro && lens === 'graph' && <IconUpgrade size={9} />}
+                    </button>
+                  </HoverLabel>
                 )}
                 {placedMatch && !placedMatch.exact && (
                   <Badge tone="info">{t('notes:graph.townMatchBadge')}</Badge>
+                )}
+                {lens === 'places' && placedMatch?.track && (
+                  <Badge tone="info">{t('notes:graph.trackBadge')}</Badge>
                 )}
                 {shownTags.map((tag) => (
                   <span
@@ -1531,6 +1675,21 @@ export function GraphModal({
           <p className="truncate text-small text-pn-muted" dir="auto">
             {addressSummary}
           </p>
+        )}
+        {lens === 'places' && placedMatch?.track && (
+          <div className="flex flex-col gap-1.5">
+            {formatTrackSummaryLine(placedMatch.track, units) && (
+              <div className="flex items-center gap-1.5 rounded-md border border-divider bg-track px-2.5 py-1.5 text-small text-pn tabular-nums">
+                <Path size={15} className="shrink-0 text-accent" aria-hidden="true" />
+                <span className="truncate font-medium">{formatTrackSummaryLine(placedMatch.track, units)}</span>
+              </div>
+            )}
+            {hasTrackTelemetry(placedMatch.track) && (
+              <Suspense fallback={null}>
+                <TrackElevationChartLazy track={placedMatch.track} compact />
+              </Suspense>
+            )}
+          </div>
         )}
 
         {/* Uniform 2-column action grid */}
@@ -1584,7 +1743,7 @@ export function GraphModal({
           )}
         </div>
 
-        {/* External map links (OpenStreetMap + Google Maps) */}
+        {/* External map links (OpenStreetMap + Google Maps) + GPX download for tracks */}
         {lens === 'places' && activeLoc && (
           <div className="grid grid-cols-2 gap-1.5">
             <Button
@@ -1603,6 +1762,21 @@ export function GraphModal({
             >
               Google Maps
             </Button>
+            {placedMatch?.track && (
+              <Button
+                icon={<DownloadSimple aria-hidden="true" />}
+                className="col-span-2 w-full justify-center"
+                onClick={() => {
+                  const tr = placedMatch.track;
+                  if (!tr) return;
+                  void import('../export')
+                    .then(({ exportTrackGpxFile }) => exportTrackGpxFile(tr, placedMatch.title))
+                    .catch(() => { /* cancelled or failed */ });
+                }}
+              >
+                {t('notes:location.downloadGpx')}
+              </Button>
+            )}
           </div>
         )}
 
@@ -1927,17 +2101,57 @@ export function GraphModal({
           nodeCtx.open(synth, items);
         };
 
+        const toggleReplayPlaying = () => {
+          if (!timeRange) return;
+          if (replayPlaying) {
+            if (replayLiveMsRef.current !== null) setReplayCutoffMs(replayLiveMsRef.current);
+            setReplayPlaying(false);
+          } else {
+            if (replayCutoffMs === null || replayCutoffMs >= timeRange.max) {
+              const liveLayout = canvasRef.current?.exportPositions();
+              if (liveLayout && Object.keys(liveLayout).length > 0) {
+                setReplayLayoutSnapshot((prev) => (prev ? { ...prev, ...liveLayout } : liveLayout));
+              }
+            }
+            setReplayPlaying(true);
+          }
+        };
+
+        const handleReplayScrub = (next: number) => {
+          replayLiveMsRef.current = next;
+          setReplayPlaying(false);
+          setReplayCutoffMs(next);
+        };
+
+        const replayPlayButton = (
+          <Button
+            variant={replayPlaying ? 'secondary' : 'primary'}
+            icon={replayPlaying ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+            className="min-w-[5.75rem] shrink-0 justify-center"
+            onClick={toggleReplayPlaying}
+          >
+            {replayPlaying ? t('media:attachment.pause') : t('media:attachment.play')}
+          </Button>
+        );
+
         const toggleReplay = () => {
-          setReplayOpen((open) => {
-            const next = !open;
-            if (!next) {
-              setReplayPlaying(false);
-              setReplayCutoffMs(null);
-            } else if (timeRange) {
+          if (replayOpen) {
+            replayLiveMsRef.current = null;
+            setReplayOpen(false);
+            setReplayPlaying(false);
+            setReplayCutoffMs(null);
+            setReplayLayoutSnapshot(null);
+          } else {
+            const liveLayout = canvasRef.current?.exportPositions();
+            if (liveLayout && Object.keys(liveLayout).length > 0) {
+              setReplayLayoutSnapshot(liveLayout);
+            }
+            setReplayOpen(true);
+            if (timeRange) {
+              replayLiveMsRef.current = timeRange.max;
               setReplayCutoffMs(timeRange.max);
             }
-            return next;
-          });
+          }
         };
 
         const linkPickerSource = linkPickerSourceId ? notesById.get(linkPickerSourceId) ?? null : null;
@@ -1993,18 +2207,20 @@ export function GraphModal({
                 <Graph aria-hidden="true" />
                 <span>{t('notes:footer.graph')}</span>
               </button>
-              <button
-                type="button"
-                aria-pressed={lens === 'places'}
-                className={settingsTabClass(lens === 'places')}
-                onClick={() => setLens('places')}
-              >
-                <MapPin aria-hidden="true" />
-                <span className="inline-flex items-center gap-1">
-                  {t('notes:graph.lensPlaces')}
-                  {!isPro && <IconUpgrade size={10} />}
-                </span>
-              </button>
+              <ProTip pro={!isPro} position="below">
+                <button
+                  type="button"
+                  aria-pressed={lens === 'places'}
+                  className={settingsTabClass(lens === 'places')}
+                  onClick={() => setLens('places')}
+                >
+                  <MapPin aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1">
+                    {t('notes:graph.lensPlaces')}
+                    {!isPro && <IconUpgrade size={10} />}
+                  </span>
+                </button>
+              </ProTip>
               <button
                 type="button"
                 aria-pressed={lens === 'inbox'}
@@ -2401,6 +2617,13 @@ export function GraphModal({
                       className="py-1"
                     />
                     <Switch
+                      label={t('stats:overview.checkIns')}
+                      checked={showCheckIns}
+                      onChange={setShowCheckIns}
+                      disabled={!showJournals}
+                      className="py-1"
+                    />
+                    <Switch
                       label={t('notes:graph.missingLinks')}
                       checked={showMissing}
                       onChange={setShowMissing}
@@ -2453,31 +2676,49 @@ export function GraphModal({
             </div>
           </div>
 
-          {/* Chronological replay bar */}
+          {/* Chronological replay bar (fixed row structure per viewport mode so changing date widths never wrap or resize the canvas) */}
           {replayOpen && timeRange && timeRange.min < timeRange.max && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-divider bg-surface-2 px-4 py-2">
-              <Button
-                variant={replayPlaying ? 'secondary' : 'primary'}
-                icon={replayPlaying ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-                onClick={() => setReplayPlaying((p) => !p)}
-              >
-                {replayPlaying ? t('media:attachment.pause') : t('media:attachment.play')}
-              </Button>
-              <RangeSlider
-                min={timeRange.min}
-                max={timeRange.max}
-                value={effectiveReplayMs ?? timeRange.max}
-                onChange={(e) => {
-                  setReplayPlaying(false);
-                  setReplayCutoffMs(Number(e.target.value));
-                }}
-                aria-label={t('notes:graph.replay')}
-                className="min-w-[8rem] flex-1"
-              />
-              <span className="shrink-0 whitespace-nowrap text-small tabular-nums text-pn-soft">
-                {t('notes:graph.upToDate', { date: replayDateLabel })}
-              </span>
-            </div>
+            compact ? (
+              <div className="flex shrink-0 flex-col gap-2 border-b border-divider bg-surface-2 px-4 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  {replayPlayButton}
+                  <span
+                    ref={replayDateElRef}
+                    className="min-w-0 truncate text-end text-small tabular-nums text-pn-soft"
+                  >
+                    {t('notes:graph.upToDate', { date: replayDateLabel })}
+                  </span>
+                </div>
+                <RangeSlider
+                  ref={replaySliderRef}
+                  min={timeRange.min}
+                  max={timeRange.max}
+                  value={effectiveReplayMs ?? timeRange.max}
+                  onChange={(e) => handleReplayScrub(Number(e.target.value))}
+                  aria-label={t('notes:graph.replay')}
+                  className="w-full"
+                />
+              </div>
+            ) : (
+              <div className="flex shrink-0 items-center gap-3 border-b border-divider bg-surface-2 px-4 py-2">
+                {replayPlayButton}
+                <RangeSlider
+                  ref={replaySliderRef}
+                  min={timeRange.min}
+                  max={timeRange.max}
+                  value={effectiveReplayMs ?? timeRange.max}
+                  onChange={(e) => handleReplayScrub(Number(e.target.value))}
+                  aria-label={t('notes:graph.replay')}
+                  className="min-w-0 flex-1"
+                />
+                <span
+                  ref={replayDateElRef}
+                  className="min-w-[10.5rem] shrink-0 whitespace-nowrap text-end text-small tabular-nums text-pn-soft"
+                >
+                  {t('notes:graph.upToDate', { date: replayDateLabel })}
+                </span>
+              </div>
+            )
           )}
 
           {/* Graph canvas stage + floating inspector (keep GraphCanvas mounted across empty search so camera & physics stay intact) */}
@@ -2504,7 +2745,7 @@ export function GraphModal({
               folderLabels={folderLabels}
               repelStrength={repelStrength}
               searchMatchIds={searchMatchIds}
-              savedPositions={savedPositions}
+              savedPositions={effectiveSavedPositions}
               onPositionsSettled={handlePositionsSettled}
               layoutEpoch={layoutEpoch}
               layoutLocked={layoutLocked}
@@ -2632,6 +2873,15 @@ export function GraphModal({
                   >
                     <User aria-hidden="true" />
                   </IconButton>
+                  <IconButton
+                    label={t('notes:graph.tracksFilter')}
+                    tone={placesTracks ? 'accent' : 'quiet'}
+                    aria-pressed={placesTracks}
+                    className={placesTracks ? 'bg-accent/12' : ''}
+                    onClick={() => setPlacesTracks((v) => !v)}
+                  >
+                    <Path aria-hidden="true" />
+                  </IconButton>
                 </>
               ) : (
                 <>
@@ -2675,6 +2925,14 @@ export function GraphModal({
                   >
                     {t('shell:tagsRail.contacts')}
                   </Button>
+                  <Button
+                    variant={placesTracks ? 'primary' : 'secondary'}
+                    aria-pressed={placesTracks}
+                    icon={<Path aria-hidden="true" />}
+                    onClick={() => setPlacesTracks((v) => !v)}
+                  >
+                    {t('notes:graph.tracksFilter')}
+                  </Button>
                 </>
               )}
             </div>
@@ -2701,9 +2959,9 @@ export function GraphModal({
                   icon={<SidebarSimple aria-hidden="true" />}
                   onClick={togglePlacesPanel}
                 >
-                  {coLocatedIds
-                    ? t('notes:graph.coLocatedTitle', { count: areaItems.length })
-                    : t('notes:graph.inThisArea', { count: areaItems.length })}
+                  <span>{coLocatedIds ? t('notes:graph.coLocatedLabel') : t('notes:graph.inThisAreaLabel')}</span>
+                  <span className="mx-0.5 h-3.5 w-px bg-current/25" aria-hidden="true" />
+                  <span className="tabular-nums">{areaItems.length}</span>
                 </Button>
               )}
             </div>
@@ -2774,11 +3032,25 @@ export function GraphModal({
               {/* Area header (sticky above list in wide mode; scrolls with inspector in compact mode) */}
               {!compact && (
                 <div className="flex shrink-0 items-center justify-between gap-2 border-b border-divider px-3 py-2">
-                  <span className="min-w-0 truncate text-small font-semibold text-pn">
-                    {coLocatedIds
-                      ? t('notes:graph.coLocatedTitle', { count: areaItems.length })
-                      : t('notes:graph.inThisArea', { count: areaItems.length })}
-                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-small font-semibold text-pn">
+                        {coLocatedIds
+                          ? t('notes:graph.coLocatedLabel')
+                          : t('notes:graph.inThisAreaLabel')}
+                      </span>
+                      <span className="h-3 w-px bg-divider" aria-hidden="true" />
+                      <span className="text-meta font-semibold text-pn-muted tabular-nums">
+                        {areaItems.length}
+                      </span>
+                    </div>
+                    {areaTrackSummary && (
+                      <span className="mt-0.5 flex items-center gap-1 truncate text-meta text-accent-strong tabular-nums">
+                        <Path size={12} className="shrink-0" aria-hidden="true" />
+                        <span className="truncate">{areaTrackSummary}</span>
+                      </span>
+                    )}
+                  </div>
                   {coLocatedIds && (
                     <Button
                       icon={<CornersOut aria-hidden="true" />}
@@ -2795,11 +3067,25 @@ export function GraphModal({
                 {compact && selectedRealNote && renderInspector('inline', compact, docked)}
                 {compact && (
                   <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-divider bg-surface-2 px-3 py-2">
-                    <span className="min-w-0 truncate text-small font-semibold text-pn">
-                      {coLocatedIds
-                        ? t('notes:graph.coLocatedTitle', { count: areaItems.length })
-                        : t('notes:graph.inThisArea', { count: areaItems.length })}
-                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-small font-semibold text-pn">
+                          {coLocatedIds
+                            ? t('notes:graph.coLocatedLabel')
+                            : t('notes:graph.inThisAreaLabel')}
+                        </span>
+                        <span className="h-3 w-px bg-divider" aria-hidden="true" />
+                        <span className="text-meta font-semibold text-pn-muted tabular-nums">
+                          {areaItems.length}
+                        </span>
+                      </div>
+                      {areaTrackSummary && (
+                        <span className="mt-0.5 flex items-center gap-1 truncate text-meta text-accent-strong tabular-nums">
+                          <Path size={12} className="shrink-0" aria-hidden="true" />
+                          <span className="truncate">{areaTrackSummary}</span>
+                        </span>
+                      )}
+                    </div>
                     {coLocatedIds && (
                       <Button
                         icon={<CornersOut aria-hidden="true" />}
@@ -2844,7 +3130,8 @@ export function GraphModal({
                   <ul className="divide-y divide-divider">
                     {areaItems.map((item) => {
                       const isSel = selectedId === item.id;
-                      const subtitle = item.location.label ?? item.addressSummary ?? '';
+                      const trackMeta = item.track ? formatTrackSummaryLine(item.track, units) : '';
+                      const subtitle = trackMeta || item.location.label || item.addressSummary || '';
                       return (
                         <li key={item.id}>
                           <button
@@ -2866,6 +3153,13 @@ export function GraphModal({
                               >
                                 {item.initials}
                               </span>
+                            ) : item.track ? (
+                              <span
+                                aria-hidden="true"
+                                className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent/12 text-accent"
+                              >
+                                <Path size={14} />
+                              </span>
                             ) : (
                               <span className="mt-0.5 flex shrink-0">
                                 <NoteGlyph note={item.note} />
@@ -2876,12 +3170,15 @@ export function GraphModal({
                                 <span className="min-w-0 flex-1 truncate text-body font-medium text-pn" dir="auto">
                                   {item.title}
                                 </span>
+                                {item.track && (
+                                  <Badge tone="info">{t('notes:graph.trackBadge')}</Badge>
+                                )}
                                 {!item.exact && (
                                   <Badge tone="info">{t('notes:graph.townMatchBadge')}</Badge>
                                 )}
                               </span>
                               {subtitle && (
-                                <span className="block truncate text-small text-pn-muted" dir="auto">
+                                <span className={`block truncate text-small text-pn-muted${item.track ? ' tabular-nums' : ''}`} dir="auto">
                                   {subtitle}
                                 </span>
                               )}
@@ -3142,8 +3439,8 @@ export function GraphModal({
                   {filteredInbox.hubs.map((node) => {
                     const realNote = notesById.get(node.id);
                     return (
-                      <li key={node.id} className="flex flex-wrap items-center gap-2 py-2 first:pt-1 last:pb-0">
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <li key={node.id} className="flex flex-col gap-1.5 py-2.5 first:pt-1 last:pb-0">
+                        <div className="flex min-w-0 items-center gap-2">
                           {realNote && <NoteGlyph note={realNote} />}
                           <span className="min-w-0 flex-1 truncate text-body font-medium text-pn" dir="auto">
                             {node.title}
@@ -3152,7 +3449,7 @@ export function GraphModal({
                             {t('notes:graph.connectionsCount', { count: node.degree })}
                           </Badge>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           <Button
                             icon={<Crosshair aria-hidden="true" />}
                             onClick={() => focusGraphNode(node.id, 2)}

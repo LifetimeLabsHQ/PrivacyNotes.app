@@ -20,9 +20,11 @@ const SLUG_TO_LOCALE: Record<string, string> = {
   br: 'pt-BR',
   ja: 'ja',
   ko: 'ko',
-  // /tw carries Traditional Chinese, the same way /br carries Brazilian: the
-  // slug names the market, not an ISO code. hreflang answers to zh-TW plus the
-  // zh-Hant/zh-HK/zh-MO aliases (seo.ts).
+  // /cn carries Simplified Chinese and /tw carries Traditional Chinese, the
+  // same way /br carries Brazilian: the slug names the market, not an ISO
+  // code. hreflang answers to zh-CN (+ zh-Hans/zh-SG/zh-MY/zh) and zh-TW
+  // (+ zh-Hant/zh-HK/zh-MO) in seo.ts.
+  cn: 'zh-CN',
   tw: 'zh-TW',
   ca: 'ca',
   cs: 'cs',
@@ -47,6 +49,7 @@ export const LOCALE_TO_SLUG: Record<string, string> = {
   'pt-BR': '/br',
   ja: '/ja',
   ko: '/ko',
+  'zh-CN': '/cn',
   'zh-TW': '/tw',
   ca: '/ca',
   cs: '/cs',

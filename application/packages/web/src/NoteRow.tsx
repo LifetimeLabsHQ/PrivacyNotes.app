@@ -4,22 +4,25 @@ import { useTranslation } from 'react-i18next';
 import { activeLocale } from './languages';
 import type { LocalNote } from './db';
 import type { ListPrefs } from './listPrefs';
-import { deriveDisplayTitle, deriveExcerpt, editedAtOf, emptyExcerptLabel, entryDayOf, journalDateOf, rowSizeLabel, fileCount, pictureCount, isCheckIn, noteLinkName } from './notesViewUtils';
-import { CheckInUnitsContext, checkInParts, moodWord } from './checkIn';
+import { deriveDisplayTitle, deriveExcerpt, editedAtOf, emptyExcerptLabel, entryDayOf, rowSizeLabel, fileCount, pictureCount, isCheckIn, noteLinkName, type DayKind } from './notesViewUtils';
+import { CheckInUnitsContext, checkInSummary } from './checkIn';
 import { CheckInGlyph, CheckInRowIcon } from './moodMark';
-import type { JournalTrackerData, TrackerSettings } from './trackerTypes';
-import { formatDay, formatInstant, useDateFormatKey } from './intlFormat';
+import type { JournalTrackerData } from './trackerTypes';
+import { formatDay, formatInstant, toLocalIso, useDateFormatKey } from './intlFormat';
 import { noteLinkTarget } from './noteLinks';
 import { setItemDragImage, writeItemDrag, type ItemDragPayload } from './itemDrag';
 import { Favicon } from './VaultItem';
 import { parseLoginBody } from './LoginForm';
 import { loginHasPasskey } from './loginBody';
+import { vaultExpiryDay, vaultExpiryStatus, type VaultExpiryStatus } from './vaultExpiry';
+import { VaultExpiryBadge } from './VaultExpiryBadge';
 import { OverflowTip } from './OverflowTip';
 import { domainFromUrlString } from './favicon';
 import { parseLinkBody, linkDomain } from './linkBody';
 import { contactHue, contactInitials, contactInitialsFor, parseContactBody } from './contactBody';
 import { loadEncryptedImageUrl } from './EncryptedImage';
-import { Archive, Book, CalendarDots, CheckSquare, File, Fingerprint, Image, MusicNotes, Key, CreditCard, Lock, Globe, BookmarkSimple, User, Scribble, type Icon } from './icons';
+import { Archive, Book, CalendarDots, CheckSquare, File, Fingerprint, Flag, Image, MusicNotes, Key, CreditCard, Lock, Globe, BookmarkSimple, User, Scribble, type Icon } from './icons';
+import { priorityOfTrackers, taskPriorityLabel, taskPriorityToneClass, type TaskPriority } from './taskPrioritySyntax';
 import { useFolderName } from './folderNames';
 import { ChipFilterContext } from './chipFilter';
 import { sortTags } from './notesRepo';
@@ -43,6 +46,10 @@ export interface NoteRowProps {
   listPrefs: ListPrefs;
   isNoteLocked: boolean;
   onClick: (e: React.MouseEvent) => void;
+  /** Optional keyboard support when rendered inside a standalone dialog grid (e.g. MobileTabsSheet). */
+  tabIndex?: number;
+  ariaLabel?: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
 
   /** Context menu handler - omit for simplified rows (e.g. task view). */
   onContextMenu?: (e: React.MouseEvent) => void;
@@ -102,18 +109,6 @@ export interface NoteRowProps {
   dragSelection?: () => ItemDragPayload;
 }
 
-/** What a check-in row lists after its mood. The units come from the
- *  person's settings through CheckInUnitsContext. */
-const ROW_TRACKERS: TrackerSettings = {
-  activeBuiltins: ['emotions', 'factors', 'habits', 'sleep', 'activity', 'energy', 'focus', 'pain', 'medication', 'steps', 'water'],
-  customTrackers: [],
-  archivedMedications: [],
-  habits: [],
-  weightUnit: 'kg',
-  waterUnit: 'glasses',
-  caffeineUnit: 'cups',
-};
-
 /**
  * The adapter from a note to a `ListItem`, shared by `NoteRow` and `NoteCard`,
  * so the row and the tile of one note are built once. Every derivation is
@@ -158,10 +153,7 @@ export function useNoteItem(p: NoteRowProps): ListItem {
   const units = useContext(CheckInUnitsContext);
   const checkIn = useMemo(() => {
     if (locked || trashTint || !isCheckIn(n)) return null;
-    const data = (n.trackers ?? {}) as JournalTrackerData;
-    const mood = typeof data.mood === 'number' ? data.mood : null;
-    const parts = checkInParts(data, { ...ROW_TRACKERS, ...units }, []);
-    return { mood, text: [mood !== null ? moodWord(mood) : null, ...parts].filter(Boolean).join(' · ') };
+    return checkInSummary((n.trackers ?? {}) as JournalTrackerData, units);
   }, [n, locked, trashTint, locale, units]);
   /** One rule for when a size appears. `noteSizeBytes` memoizes per note, so
    *  this is a map lookup after the first call. */
@@ -183,24 +175,34 @@ export function useNoteItem(p: NoteRowProps): ListItem {
    *  never behind the PIN, which keeps the body to itself.
    *  Spec: docs/contrib/passkeys.md (section 5.2) */
   const hasPasskey = useMemo(() => !locked && loginHasPasskey(n), [n, locked]);
+  /** Expired or expiring-soon vault item chip; never shown behind a closed PIN or in trash. */
+  const expiryStatus = useMemo(() => {
+    if (locked || trashTint || !isVault) return null;
+    const day = vaultExpiryDay(n);
+    if (!day) return null;
+    const status = vaultExpiryStatus(day, toLocalIso(new Date()));
+    return status.state === 'future' ? null : status;
+  }, [n, locked, trashTint, isVault]);
   // In Journals the created sort is by the day each entry is for, and the
   // date line names that day.
   const created = sortAwareDate && listPrefs.sortField === 'created';
   const entryDay = entryDays && created && n.type === 'journal';
   // A note or a task list attached to a day names that day in place of the stamp.
   // Spec: docs/internal/specs/note-date.md
-  const noteDay = n.type === 'note' || n.type === 'task' ? journalDateOf(n) : null;
+  const noteSchedule = n.type === 'note' || n.type === 'task' ? scheduleOf(n.trackers, n.type) : null;
+  const noteDay = noteSchedule?.day ?? null;
   const dateLabel = noteDay ? t('noteRow.date') : entryDay ? t('shell:noteOptionsMenu.entryDate') : created ? t('noteRow.created') : t('noteRow.modified');
   // A new date setting or language formats the date again without a remount.
   const dateFormatKey = useDateFormatKey();
   const dates = useMemo(() => {
     if (noteDay || entryDay) {
-      const day = formatDay(noteDay ?? entryDayOf(n), 'tile');
+      const start = formatDay(noteDay ?? entryDayOf(n), 'tile');
+      const day = noteSchedule?.end ? `${start} - ${formatDay(noteSchedule.end, 'tile')}` : start;
       return { row: day, tile: day };
     }
     const at = created ? n.createdAt : editedAtOf(n);
     return { row: formatInstant(at, 'row'), tile: formatInstant(at, 'tile') };
-  }, [n, created, dateFormatKey, entryDay, noteDay]);
+  }, [n, created, dateFormatKey, entryDay, noteDay, noteSchedule?.end]);
 
   const flags: ItemFlag[] = [];
   if (pushFailure) flags.push('notBackedUp');
@@ -236,10 +238,10 @@ export function useNoteItem(p: NoteRowProps): ListItem {
     size: sizeText,
     flags,
     counts,
-    chips: listPrefs.showTags || hasPasskey
-      ? <TagChips tags={listPrefs.showTags ? n.tags : []} folderId={listPrefs.showTags ? n.folderId : null} passkey={hasPasskey} />
+    chips: listPrefs.showTags || hasPasskey || expiryStatus !== null || (!locked && priorityOfTrackers(n.trackers as Record<string, unknown> | undefined) !== null)
+      ? <TagChips tags={listPrefs.showTags ? n.tags : []} folderId={listPrefs.showTags ? n.folderId : null} passkey={hasPasskey} expiry={expiryStatus} priority={!locked ? priorityOfTrackers(n.trackers as Record<string, unknown> | undefined) : null} />
       : null,
-    ribbon: typeMarks ? typeMarkOf(n.type, compactRows || !!ownIcon || checkIn?.mood != null) : null,
+    ribbon: typeMarks ? typeMarkOf(n.type, !!ownIcon || checkIn?.mood != null) : null,
     look: look ? { color: look.color, style: look.style, css: itemLookDraw(look).row } : null,
   }, compactRows);
 }
@@ -251,6 +253,9 @@ export function noteRootProps(p: NoteRowProps): ItemRootProps {
     ref: p.rootRef,
     'data-window-item': p.rootRef ? true : undefined,
     onClick: p.onClick,
+    tabIndex: p.tabIndex,
+    'aria-label': p.ariaLabel,
+    onKeyDown: p.onKeyDown,
     onContextMenu: p.onContextMenu,
     onTouchStart: p.onTouchStart,
     onTouchEnd: p.onTouchEnd,
@@ -654,11 +659,15 @@ function VaultRowIcon({ note, trashTint, locked, tall = false }: { note: LocalNo
 /** The tag chips a row shows before the "+N more" chip. */
 const TAG_CHIP_CAP = 4;
 
-export function TagChips({ tags, folderId, passkey = false }: {
+export function TagChips({ tags, folderId, passkey = false, priority = null, expiry = null }: {
   tags: string[];
   folderId?: string | null;
   /** The login holds a site passkey: its mark leads the row. */
   passkey?: boolean;
+  /** Whole-item priority (`trackers.priority`), shown before folder/tags. */
+  priority?: TaskPriority | null;
+  /** Vault expiration status (expired or expiring soon). */
+  expiry?: VaultExpiryStatus | null;
 }) {
   const { t } = useTranslation('notes');
   const visible = useMemo(() => sortTags(tags), [tags]);
@@ -666,7 +675,7 @@ export function TagChips({ tags, folderId, passkey = false }: {
   const filter = useContext(ChipFilterContext);
   const [expanded, setExpanded] = useState(false);
   const hidden = visible.length - TAG_CHIP_CAP;
-  if (visible.length === 0 && !folderName && !passkey) return null;
+  if (visible.length === 0 && !folderName && !passkey && priority === null && expiry === null) return null;
   const onPick = (run: (f: NonNullable<typeof filter>) => void) =>
     filter
       ? (e: React.MouseEvent) => {
@@ -678,6 +687,21 @@ export function TagChips({ tags, folderId, passkey = false }: {
   const pickable = filter ? ' pn-chip-pick cursor-pointer transition' : '';
   return (
     <div data-slot="tags" className="mt-1 md:mt-1.5 flex flex-wrap gap-1">
+      {expiry !== null && (
+        <span data-slot="expiry">
+          <VaultExpiryBadge status={expiry} />
+        </span>
+      )}
+      {priority !== null && (
+        <span
+          data-slot="priority"
+          aria-label={t(`shell:taskPriority.level.${priority}`)}
+          className={`pn-task-priority-chip !cursor-default ${taskPriorityToneClass(priority)}`}
+        >
+          <Flag weight="fill" className="pn-task-priority-ico" aria-hidden="true" />
+          <span>{taskPriorityLabel(priority)}</span>
+        </span>
+      )}
       {passkey && (
         // The list row crops what spills out of it, so a CSS tip is cut; this tip is fixed.
         <OverflowTip always text={t('vaultPasskey.hasPasskey')}>
@@ -794,10 +818,10 @@ function CompactPicture({ note, domain, hidden }: { note: LocalNote; domain: str
 
 /** The type mark for a row in a mixed list. A bookmark always wears it:
  *  its icon is a favicon, which never names the type. The other
- *  types wear theirs only when the icon does not show the type either - a
- *  compact row (no type icon), an icon set on the note, a mood face. The
- *  vault stays bare. Spec: docs/internal/design/ui-patterns.md
- *  section 78. */
+ *  types wear theirs only when the icon does not show the type either - an
+ *  icon set on the note or a mood face. Compact rows drop type marks in
+ *  `applyCompactRows`, and the vault stays bare. Spec:
+ *  docs/internal/design/ui-patterns.md section 78. */
 function typeMarkOf(type: LocalNote['type'], typeHidden: boolean): ItemMark | null {
   if (type === 'link') return 'link';
   if (!typeHidden) return null;
@@ -828,10 +852,13 @@ export function CompactSiteIcon({ domain }: { domain: string }) {
 
 /** The small glyph and its color for each item type, shared by the mini grid
  *  tile and the tab strip so the two cannot name a type differently. */
-export function typeGlyph(type: LocalNote['type']): { Icon: Icon; color: string } {
+export function typeGlyph(type: LocalNote['type'] | DayKind): { Icon: Icon; color: string } {
   let Icon = File;
   let color = 'text-accent';
-  if (type === 'file') {
+  if (type === 'vault') {
+    Icon = Lock;
+    color = 'text-warning';
+  } else if (type === 'file') {
     color = 'text-warning';
   } else if (type === 'journal') {
     Icon = Book;

@@ -19,6 +19,7 @@ import { Archive, Bell, Check, CloudSlash, Image, Paperclip, PencilSimpleSlash, 
 import { PILL_TONE, type PillTone } from './trackerTone';
 import { SwipeRow, type SwipeRowAction } from './swipeRow';
 import { TypeMark, type ItemMark } from './typeMark';
+import { HoverLabel } from './HoverLabel';
 
 export type { ItemMark };
 
@@ -79,18 +80,18 @@ export interface ListItem {
 
 /**
  * Compact rows applied to an item, in the data, so the row and the tile of
- * one item carry the same parts: the type icon, the mini glyph and the status
- * flags go (the warnings stay), and the item's own picture takes the icon's
- * place when it has one. The
- * layouts read `compact` for the rest - the short date and the flags on the
- * title line, less spacing. Adapters call it last, after any part of their own.
+ * one item carry the same parts: the type icon, the mini glyph, the type
+ * watermark and the status flags go (the warnings stay), and the item's own
+ * picture takes the icon's place when it has one. The layouts read `compact`
+ * for the rest - the short date and the flags on the title line, less spacing.
+ * Adapters call it last, after any part of their own.
  */
 export function applyCompactRows(item: ListItem, compact: boolean): ListItem {
   if (!compact) return item;
   // The status flags go with the icon; the two warnings stay, because they
   // say the item is not safe yet.
   const flags = item.flags.filter((f) => FLAGS[f].warn);
-  return { ...item, icon: item.compactIcon ?? null, glyph: null, flags, compact: true };
+  return { ...item, icon: item.compactIcon ?? null, glyph: null, flags, ribbon: null, compact: true };
 }
 
 /** What the pane knows about the item that the item does not. */
@@ -142,17 +143,41 @@ export function ItemFlags({ flags, size, onImage = false }: { flags: readonly It
   );
 }
 
-/** The counts of an item, in their one order, each an icon and its number. */
-function ItemCounts({ counts }: { counts: ListItem['counts'] }) {
+/** The counts of an item, in their one order, each an icon and its number.
+ *  When `onClick` is given (e.g. a Tasks row), each count acts as an inline
+ *  button with an instant hover label. */
+export function ItemCounts({ counts, onClick, muted = false }: {
+  counts: ListItem['counts'];
+  onClick?: (e: React.MouseEvent) => void;
+  muted?: boolean;
+}) {
   const { t } = useTranslation('notes');
   if (!counts) return null;
+  const tone = muted ? 'text-pn-muted' : 'text-accent';
   return (
     <>
       {(Object.keys(COUNTS) as ItemCountKind[]).filter((k) => (counts[k] ?? 0) > 0).map((k) => {
         const { Icon, label } = COUNTS[k];
         const n = counts[k]!;
+        const text = t(label, { count: n });
+        if (onClick) {
+          return (
+            <HoverLabel key={k} label={text} position="below" inline>
+              <button
+                type="button"
+                data-slot={k}
+                onClick={onClick}
+                aria-label={text}
+                className={`shrink-0 inline-flex items-center gap-0.5 text-meta ${tone} hover:opacity-80 tabular-nums transition`}
+              >
+                <Icon aria-hidden="true" />
+                {n > 1 && n}
+              </button>
+            </HoverLabel>
+          );
+        }
         return (
-          <span key={k} data-slot={k} className="shrink-0 inline-flex items-center gap-0.5 text-meta text-accent tabular-nums" aria-label={t(label, { count: n })} title={t(label, { count: n })}>
+          <span key={k} data-slot={k} className={`shrink-0 inline-flex items-center gap-0.5 text-meta ${tone} tabular-nums`} aria-label={text} title={text}>
             <Icon aria-hidden="true" />
             {/* One is the usual case: the icon says it, a "1" only repeats it. */}
             {n > 1 && n}
@@ -251,7 +276,11 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
         )}
         {/* Compact rows carry the short date, the flags and the size at the
             end of the title line. */}
-        {compact && meta && <MetaLine item={item} form="tile" />}
+        {compact && meta && (
+          <span className="shrink-0 flex items-center gap-1.5">
+            <MetaLine item={item} form="tile" />
+          </span>
+        )}
         {badge}
         {trailing && <span className="pn-row-actions shrink-0 flex items-center gap-1">{trailing}</span>}
       </div>
@@ -334,9 +363,11 @@ function MetaLine({ item, form }: { item: ListItem; form: 'row' | 'tile' }) {
           {date}
         </span>
       )}
-      <span data-slot="flags" className={`${form === 'tile' ? 'pn-card-status ' : ''}shrink-0 flex items-center gap-1.5 text-meta text-accent`}>
-        <ItemFlags flags={item.flags} />
-      </span>
+      {item.flags.length > 0 && (
+        <span data-slot="flags" className={`${form === 'tile' ? 'pn-card-status ' : ''}shrink-0 flex items-center gap-1.5 text-meta text-accent`}>
+          <ItemFlags flags={item.flags} />
+        </span>
+      )}
       <ItemCounts counts={item.counts} />
       {item.size && (
         <span data-slot="size" className="shrink-0 text-meta text-pn-muted font-medium tabular-nums">

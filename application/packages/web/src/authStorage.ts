@@ -3,7 +3,7 @@ import {
   hasPinWrappedPhrase,
   hasStoredPhrase,
 } from './biometric';
-import { hasPin } from './pin';
+import { hasDuressPin, hasPin } from './pin';
 import { credentialKey, isDemoMode } from './demo';
 import { clearSyncLog } from './syncLog';
 import { clearSyncFaults } from './syncFaults';
@@ -97,6 +97,13 @@ export const PUBKEY_OWNER_KEY = 'privacynotes.currentPubkey';
 export async function writeOwnerMirror(pubkey: string): Promise<void> {
   try {
     await db.kv.put({ key: 'ownerPubkey', value: pubkey });
+  } catch { /* ignore */ }
+}
+
+/** The mirror goes only with a wipe that takes the marker too: a device that is nobody's again. */
+export async function clearOwnerMirror(): Promise<void> {
+  try {
+    await db.kv.delete('ownerPubkey');
   } catch { /* ignore */ }
 }
 
@@ -266,6 +273,16 @@ export function clearAccountScopedUiState(): void {
     // medication templates by id.
     localStorage.removeItem('privacynotes.checkInReminder'); // checkIn.ts
     localStorage.removeItem('privacynotes.medicationReminders'); // medicationReminders.ts
+    // Phone Health Sync consent, enabled metrics, cursor, and per-install writer ID.
+    // OS HealthKit/Health Connect grants belong to the binary, not the account, so
+    // signing out must clear local consent before another account signs in.
+    const hadHealthSync = localStorage.getItem('privacynotes.healthSync.prefs') !== null
+      || localStorage.getItem('privacynotes.healthSync.writerId') !== null;
+    localStorage.removeItem('privacynotes.healthSync.prefs'); // healthSyncPrefs.ts HEALTH_SYNC_PREFS_KEY
+    localStorage.removeItem('privacynotes.healthSync.writerId'); // healthSyncPrefs.ts HEALTH_SYNC_WRITER_KEY
+    if (hadHealthSync) {
+      void import('./healthSyncPrefs').then((m) => m.resetHealthSyncPrefsCache()).catch(() => {});
+    }
     // The space this account had open, and the commands it ran last in ">".
     localStorage.removeItem('privacynotes.ui.activeSpace'); // spaces.ts
     localStorage.removeItem('privacynotes.ninja.recentCommands'); // ninjaFeatures.ts
@@ -339,7 +356,7 @@ export async function hasLocalAccountState(): Promise<boolean> {
   try {
     if (localStorage.getItem(settingsLocalKey())) return true;
   } catch { /* ignore */ }
-  if (hasPin() || hasPinWrappedPhrase() || hasStoredPhrase()) return true;
+  if (hasPin() || hasDuressPin() || hasPinWrappedPhrase() || hasStoredPhrase()) return true;
   try {
     if ((await db.notes.count()) > 0) return true;
   } catch { /* ignore */ }
@@ -404,6 +421,8 @@ type CachedAccountFlags = {
    * answers is the wrong way to be wrong.
    */
   isCustodial?: boolean;
+  /** ISO timestamp from pro_pubkeys.created_at; used to show the one-time 500 MB -> 1 GB upgrade banner only to existing Pro accounts. */
+  proCreatedAt?: string | null;
 };
 
 export function readCachedAccountFlags(pubkey: string): CachedAccountFlags | null {
@@ -419,12 +438,19 @@ export function readCachedAccountFlags(pubkey: string): CachedAccountFlags | nul
 }
 
 export function writeCachedAccountFlags(flags: CachedAccountFlags): void {
+  let merged = flags;
+  if (flags.proCreatedAt === undefined) {
+    const prev = readCachedAccountFlags(flags.pubkey);
+    if (prev && prev.proCreatedAt !== undefined) {
+      merged = { ...flags, proCreatedAt: prev.proCreatedAt };
+    }
+  }
   try {
-    localStorage.setItem(ACCOUNT_FLAGS_KEY, JSON.stringify(flags));
+    localStorage.setItem(ACCOUNT_FLAGS_KEY, JSON.stringify(merged));
   } catch {
     /* quota or privacy mode - the mirror below still carries the flags */
   }
-  void writeAccountFlagsMirror(flags);
+  void writeAccountFlagsMirror(merged);
 }
 
 /**
@@ -509,6 +535,13 @@ export function patchCachedCustodial(pubkey: string, isCustodial: boolean): void
   const cached = readCachedAccountFlags(pubkey);
   if (!cached) return;
   writeCachedAccountFlags({ ...cached, isCustodial });
+}
+
+/** Patch just proCreatedAt on the cached account flags. */
+export function patchCachedProCreatedAt(pubkey: string, proCreatedAt: string | null): void {
+  const cached = readCachedAccountFlags(pubkey);
+  if (!cached) return;
+  writeCachedAccountFlags({ ...cached, proCreatedAt });
 }
 
 type JwtClaims = {

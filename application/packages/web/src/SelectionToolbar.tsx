@@ -19,6 +19,7 @@
  */
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { HoverLabel } from './HoverLabel';
 import { keyText } from './shortcutMatch';
@@ -53,11 +54,15 @@ type Props = {
   onDeleteForever: () => void;
   /** All existing tags with note counts, for the tag picker. */
   allTags?: [string, number][];
+  /** Optional context-specific actions prepended to the normal bar (e.g. Merge PDF / Make PDF in Files). */
+  extraActions?: Action[];
   /** The bulk actions the bar has no button for, read when More opens. With
    *  it, More is always on the bar in the normal mode, so a phone reaches
    *  every action of the selection's right-click menu (#805). */
   moreItems?: () => ContextMenuItem[];
 };
+
+export type SelectionToolbarAction = Action;
 
 type Action = {
   key: string;
@@ -101,6 +106,7 @@ export function SelectionToolbar({
   onRestore,
   onDeleteForever,
   allTags,
+  extraActions,
   moreItems,
 }: Props) {
   const { t } = useTranslation('shell');
@@ -133,6 +139,7 @@ export function SelectionToolbar({
             pro: !foldersUnlocked,
             icon: <Folder />,
           },
+          ...(extraActions ?? []),
           { key: 'delete', label: t('common:actions.delete'), tone: 'danger', onClick: onDelete, icon: <Trash /> },
         ]
       : [
@@ -195,7 +202,7 @@ export function SelectionToolbar({
   };
 
   return (
-    <div ref={rowRef} className="shrink-0 h-11 md:h-14 px-3 border-b border-divider flex items-center justify-between gap-1 bg-accent/5 dark:bg-accent/10">
+    <div ref={rowRef} {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-3 border-b border-divider flex items-center justify-between gap-1 bg-accent/5 dark:bg-accent/10">
       <HoverLabel label={t('shell:selectionToolbar.exitSelection')} keys={keyText('escape')} position="below">
       <button
         onClick={onClear}
@@ -267,7 +274,7 @@ const ToolbarButton = forwardRef<
         ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-success'
         : 'bg-accent/10 hover:bg-accent/20 text-accent-strong';
   return (
-    <HoverLabel label={label} position="below">
+    <HoverLabel label={label} pro={pro} position="below">
     <button
       ref={ref}
       onClick={onClick}

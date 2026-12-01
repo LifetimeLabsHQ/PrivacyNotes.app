@@ -123,10 +123,10 @@ export function endLiveSignIn(): void {
  *  tab that owns the shared storage may say it, because the others act on
  *  it. Storage events skip the tab that writes, and fire only on a change,
  *  so each sign-out writes a value of its own. */
-export function announceSignOut(): void {
+export function announceSignOut(kind?: 'wipe'): void {
   // Later than anything this tab has seen, even within one millisecond.
   const at = Math.max(Date.now(), lastSeen === null ? 0 : noticeTime(lastSeen) + 1);
-  const notice = `${at}.${Math.random().toString(36).slice(2)}`;
+  const notice = `${at}.${Math.random().toString(36).slice(2)}${kind === 'wipe' ? '.wipe' : ''}`;
   lastSeen = newer(lastSeen, notice);
   try {
     localStorage.setItem(announcementKey(), notice);
@@ -192,15 +192,21 @@ function markKey(): string {
 
 /** Writes the mark of a sign-out that begins now and answers its token, or
  *  null when the store refused it. Never in the demo, which owns no session. */
-export function beginSignOutMark(kind: 'signout' | 'wipe'): string | null {
+export function beginSignOutMark(kind: 'signout' | 'wipe', opts?: { chosen?: boolean }): string | null {
   if (isDemoMode()) return null;
-  const token = `${kind}.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+  // A sign-out the person chose carries `.chosen`, so a start that finishes it knows (own storage, step 3).
+  const token = `${kind}.${Date.now()}.${Math.random().toString(36).slice(2)}${opts?.chosen ? '.chosen' : ''}`;
   try {
     localStorage.setItem(markKey(), token);
     return token;
   } catch {
     return null;
   }
+}
+
+/** Whether a sign-out's mark is one the person chose (not a forced sign-out's). */
+export function signOutMarkChosen(token: string | null): boolean {
+  return token !== null && token.endsWith('.chosen');
 }
 
 /** Whether the mark `token` wrote is still there: no sign-in went live and
@@ -297,4 +303,16 @@ const loadStamp: SignInStamp = signInStamp();
  *  live, or this tab has seen no sign-out since it loaded. */
 export function mayWriteUnstamped(): boolean {
   return hasLiveSignIn() || !signedOutSince(loadStamp);
+}
+
+/** True when a destructive wipe (`wipe.*` mark or `.wipe` sign-out notice) is
+ *  active with no newer sign-in live in this tab. Forced sign-outs that keep
+ *  unsynced notes use `'signout'` without `.wipe`, so they stay unaffected. */
+export function isWipeSignOutActive(): boolean {
+  if (hasLiveSignIn()) return false;
+  const mark = signOutMarkLeft();
+  if (mark !== null && mark.startsWith('wipe.')) return true;
+  if (!signedOutSince(loadStamp)) return false;
+  const notice = lastAnnounced();
+  return notice !== null && notice.endsWith('.wipe');
 }

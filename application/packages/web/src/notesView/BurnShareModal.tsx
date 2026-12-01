@@ -5,6 +5,7 @@ import { Check, Copy, Fire } from '../icons';
 import { createBurnLink } from '../burnShare';
 import { useUnsyncedLocalVault } from '../localOnly';
 import { LocalOnlyNotice } from '../LocalOnlyNotice';
+import type { LookColor } from '../itemStyles';
 import type { VaultField } from '../vaultFields';
 import { Button, Callout, Modal, ModalFooter, Select, TextField } from '../ui';
 import {
@@ -24,6 +25,7 @@ export function BurnShareModal({
   title,
   body,
   fields,
+  color,
   imagesStripped,
   isMobile,
   onCreated,
@@ -33,6 +35,7 @@ export function BurnShareModal({
   title: string;
   body: string;
   fields?: VaultField[];
+  color?: LookColor | null;
   imagesStripped: boolean;
   isMobile: boolean;
   onCreated: () => void;
@@ -59,7 +62,7 @@ export function BurnShareModal({
   }
 
   async function create(): Promise<string> {
-    const result = await createBurnLink(title, body, fields, readSeconds, lifetimeHours);
+    const result = await createBurnLink(title, body, fields, readSeconds, lifetimeHours, color);
     if (!result.ok) throw new Error(result.error);
     onCreated();
     setUrl(result.url);

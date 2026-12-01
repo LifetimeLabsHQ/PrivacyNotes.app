@@ -79,7 +79,12 @@ export type RoadmapIcon =
   | 'terminal'
   | 'puzzle'
   | 'columns'
-  | 'wifi-off';
+  | 'wifi-off'
+  | 'route'
+  | 'activity'
+  | 'document'
+  | 'smartphone'
+  | 'server';
 
 export type RoadmapItem = {
   /** Stable slug, used as the anchor id on the /roadmap page. */
@@ -177,7 +182,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     title: 'Storage you can buy',
     status: 'shipped',
     description:
-      'Any file type in the vault, at 50 MB per file on Pro and 100 MB once you add storage. The extra space comes in 1, 2 or 5 GB add-ons, for when you need more than your plan includes.',
+      'Any file type in the vault, at 50 MB per file on Pro and 100 MB once you add storage. The extra space comes in 10, 50 or 100 GB add-ons, for when you need more than your plan includes.',
     icon: 'database',
   },
   {
@@ -542,7 +547,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     title: 'On-device AI and offline plugins',
     status: 'shipped',
     description:
-      'Add optional tools one at a time in Settings > Plugins: each downloads once and runs locally with no internet connection. Scan pages, read text from pictures and PDFs, translate notes, transcribe voice recordings, remove background noise, and find Smart connections by meaning.',
+      'Add optional tools one at a time in Settings > Downloads > Plugins: each downloads once and runs locally with no internet connection. Scan pages, read text from pictures and PDFs, translate notes, transcribe voice recordings, remove background noise, and find Smart connections by meaning.',
     icon: 'puzzle',
   },
   {
@@ -579,11 +584,75 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     icon: 'graph',
   },
   {
+    id: 'gpx-tracks',
+    title: 'GPX tracks and route charts',
+    status: 'shipped',
+    description:
+      'Import hikes, runs and rides from GPX, KML or GeoJSON files, or pull coordinates straight from your photos. View the route on a map inside your note with interactive elevation, pace and speed charts, per-kilometer or per-mile splits, and metric or imperial units.',
+    icon: 'route',
+  },
+  {
+    id: 'health-sync',
+    title: 'Apple Health and Health Connect',
+    status: 'shipped',
+    description:
+      'Sync steps, sleep, weight, heart rate, blood pressure, water, caffeine and activity straight from Apple Health on iPhone and Health Connect on Android into your journal. Read-only, opt-in and free on every plan, with all data read on your device and synced with the same encryption as your notes.',
+    icon: 'activity',
+  },
+  {
+    id: 'pdf-editor',
+    title: 'Built-in PDF editor',
+    status: 'shipped',
+    description:
+      'Reorder, rotate, delete, extract and merge PDF pages, compress large files, turn pictures into a PDF or export pages as images, right inside your notes and Files. Everything runs locally on your device in Pro, with nothing sent to a server.',
+    icon: 'document',
+  },
+  {
+    id: 'duress-pin-and-vault',
+    title: 'Duress PIN and Vault hardening',
+    status: 'shipped',
+    description:
+      'Set a device-local duress PIN or passcode that silently wipes local PrivacyNotes data under pressure without touching your synced notes. Alongside it: automatic clipboard clearing for copied Vault secrets across the desktop, mobile and browser extension apps, Vault expiration alerts, and a built-in username and alias generator.',
+    icon: 'lock',
+  },
+  {
+    id: 'phone-autofill',
+    title: 'Phone autofill and passkeys',
+    status: 'shipped',
+    description:
+      'Use PrivacyNotes as your native password and passkey manager on iPhone, iPad and Android. Fill Vault logins, 2FA codes and passkeys directly into apps and mobile browsers, unlocked with biometrics or your PIN.',
+    icon: 'smartphone',
+  },
+  {
+    id: 'own-storage',
+    title: 'Your own storage',
+    status: 'shipped',
+    description:
+      'Keep your encrypted notes, history, settings and files in your own S3-compatible bucket or WebDAV server (such as Nextcloud or Synology) instead of PrivacyNotes storage. Your storage secret stays only on your devices, and you can move in or back anytime.',
+    icon: 'server',
+  },
+  {
+    id: 'local-cli-bridge',
+    title: 'Local CLI and MCP access',
+    status: 'shipped',
+    description:
+      'Let the privacynotes command line and AI coding agents over MCP list, search, read, organize, edit and trash notes directly through the running desktop app over a local socket. Off by default, per computer, with folder and action controls and hard blocks on Vault items and PIN-locked notes.',
+    icon: 'terminal',
+  },
+  {
+    id: 'phrase-rotation',
+    title: '12 or 24-word phrases and phrase rotation',
+    status: 'shipped',
+    description:
+      'Choose between a 12-word or 24-word recovery phrase when setting up a self-custody account, or switch lengths anytime. Rotate your recovery phrase in place if someone else may have seen it: your account, Pro, devices and notes stay put while your keys change and older data is re-encrypted on your device in the background.',
+    icon: 'key',
+  },
+  {
     // At the end of the `shipped` run: renderItems() puts the "You are
     // here" marker at the FIRST non-shipped item, so a shipped card placed
     // after a non-shipped one would render green, on the done-colored rail,
     // underneath a marker saying the shipped work is above it. Keep every
-    // shipped card above `improvements`. The id keeps its old slug so links
+    // shipped card above `early-pricing-ends`. The id keeps its old slug so links
     // still land.
     id: 'adding-features',
     title: 'Adding main features',
@@ -591,6 +660,14 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     description:
       'The big pieces the app was planned around are in place. New ones will be rare from here on, so the work turns to the features that are already here.',
     icon: 'sparkles',
+  },
+  {
+    id: 'early-pricing-ends',
+    title: 'The early adopter deal retires',
+    status: 'up-next',
+    description:
+      "We keep the launch discount until the native apps are stable everywhere. Then Pro moves to its full price, and the people who trusted us early keep the best deal we'll ever offer.",
+    icon: 'chart',
   },
   {
     id: 'improvements',
@@ -616,14 +693,6 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     description:
       'A stretch aimed at the apps we have already shipped rather than new pillars: platform quirks, rough edges, and everything the bug tracker has collected, until each app feels native to the device it runs on. This is the work the early adopter price waits on.',
     icon: 'sparkles',
-  },
-  {
-    id: 'early-pricing-ends',
-    title: 'The early adopter deal retires',
-    status: 'up-next',
-    description:
-      "We keep the launch discount until the native apps are stable everywhere. Then Pro moves to its full price, and the people who trusted us early keep the best deal we'll ever offer.",
-    icon: 'chart',
   },
   {
     id: 'fair-pricing',

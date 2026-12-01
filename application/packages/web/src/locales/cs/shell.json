@@ -59,9 +59,14 @@
     "copied": "Zkopírováno!",
     "copyField": "Kopírovat: {{label}}",
     "reveal": "Zobrazit",
+    "largeType": "Zobrazit velkým písmem",
+    "largeTypeLower": "Malé písmeno",
+    "largeTypeUpper": "Velké písmeno",
+    "largeTypeDigit": "Číslice",
+    "largeTypeSymbol": "Symbol",
     "fieldUrl": "URL",
     "fieldUser": "Uživatel",
-    "fieldPass": "Heslo",
+    "dropFilesHint": "Klikni a vyber soubory, nebo je sem přetáhni",
     "fieldName": "Jméno",
     "fieldNumber": "Číslo",
     "fieldExpires": "Platnost do",
@@ -79,7 +84,18 @@
     "expiryNeedsBoth": "Platnost vyžaduje měsíc i rok, nebo nech obě pole prázdná.",
     "customField": "Vlastní pole",
     "fieldNeedsName": "Pojmenuj každé vlastní pole.",
-    "saveFailed": "Uložení se nepovedlo. Tvoje změny tu pořád jsou."
+    "saveFailed": "Uložení se nepovedlo. Tvoje změny tu pořád jsou.",
+    "expired": "Platnost vypršela",
+    "expiresToday": "Platnost končí dnes",
+    "expiresIn_other": "Platnost končí za {{count}} dní",
+    "expiredHint": "Platnost této položky vypršela.",
+    "expiryOptional": "Nepovinné datum vypršení platnosti",
+    "expiryReminder": "Připomínka vypršení platnosti",
+    "expiryReminderDefault": "Výchozí ({{alert}})",
+    "expiryReminderNone": "Bez připomínky",
+    "clearExpiry": "Vymazat datum vypršení platnosti",
+    "expiresIn_one": "Platnost končí za {{count}} den",
+    "expiresIn_few": "Platnost končí za {{count}} dny"
   },
   "fileTypes": {
     "audio": "Zvuk",
@@ -161,6 +177,9 @@
     "bookmarks": "Záložky",
     "contacts": "Kontakty",
     "calendar": "Kalendář"
+  },
+  "helpMenu": {
+    "learn": "Návody"
   },
   "browseToggle": {
     "label": "Procházet podle",
@@ -245,8 +264,7 @@
     "endsAt": "Končí v",
     "noEnd": "Žádný",
     "removeFromCalendar": "Odebrat z kalendáře",
-    "makeEvent": "Převést na <b>Událost</b> pro opakování",
-    "repeatRemoved": "Opakování je odebrané",
+    "repeatRemoved": "Převedením na Deník se opakování odebere",
     "tagCount_few": "{{count}} značky",
     "tagCount_many": "{{count}} značky"
   },
@@ -300,7 +318,7 @@
     "groupsByLetter": "Seskupeno podle prvního písmene",
     "groupsNoneForSize": "Při řazení podle velikosti není k dispozici",
     "compactRows": "Kompaktní řádky",
-    "compactRowsHint": "Bez ikony, menší mezery",
+    "compactRowsHint": "Bez ikony, krátké datum, menší mezery",
     "moodCalendar": "Zobrazovat nálady v kalendáři"
   },
   "backfillPopover": {
@@ -496,7 +514,7 @@
     "quickAddPlaceholder": "Vlož nebo napiš odkaz…",
     "urlLabel": "Záložka (URL)",
     "urlInvalid": "Zadej webovou adresu, např. example.com nebo https://example.com/page.",
-    "urlDuplicate": "Tuto URL už má jiná záložka, takže se změna neuložila.",
+    "urlDuplicate": "Tuto URL už má jiná záložka.",
     "copiedUrl": "Odkaz zkopírován",
     "emptyNone": "Zatím žádné záložky.",
     "emptyTitle": "Ukládej si weby, které stojí za to",
@@ -639,7 +657,14 @@
   "tabStrip": {
     "label": "Otevřené karty",
     "close": "Zavřít {{title}}",
-    "moreTabs": "Více karet"
+    "moreTabs": "Více karet",
+    "buttonLabel_other": "{{count}} otevřených karet",
+    "newTab": "Nová karta",
+    "findNote": "Najít poznámku",
+    "openInTabPrompt": "Otevřít poznámku na nové kartě...",
+    "empty": "Žádné otevřené karty",
+    "buttonLabel_one": "{{count}} otevřená karta",
+    "buttonLabel_few": "{{count}} otevřené karty"
   },
   "shareInbox": {
     "saved": "Uloženo do PrivacyNotes",
@@ -676,6 +701,7 @@
   "spaces": {
     "label": "Prostor",
     "all": "Vše",
+    "allSpaces": "Všechny prostory",
     "personal": "Osobní",
     "work": "Práce",
     "moveToWork": "Přesunout do prostoru <b>Práce</b>",
@@ -701,6 +727,7 @@
     "moveToNextWeek": "Přesunout na příští týden",
     "deleteEvent": "Smazat událost",
     "openContact": "Otevřít kontakt",
+    "openVaultItem": "Otevřít položku trezoru",
     "newOnDay": "Nová událost v tento den",
     "showDay": "Zobrazit tento den",
     "countFrom": "Počítat dny odsud",
@@ -745,9 +772,11 @@
       "note": "Poznámky",
       "task": "Seznamy úkolů",
       "journal": "Záznamy v deníku",
-      "contact": "Narozeniny a další data"
+      "contact": "Narozeniny a další data",
+      "vault": "Vypršení platnosti v Trezoru"
     },
     "birthdays": "Narozeniny",
+    "vaultExpiry": "{{name}} vyprší",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} má {{count}} rok",
     "birthdayAge_few": "{{name}} má {{count}} roky",
@@ -785,20 +814,25 @@
     "allOccurrences": "Všechny výskyty",
     "label": "Opakovat",
     "never": "Neopakuje se",
-    "daily_one": "Každý den",
+    "dailySingle": "Každý den",
+    "daily_one": "Každý {{count}} den",
     "daily_few": "Každé {{count}} dny",
     "daily_other": "Každých {{count}} dní",
     "weekdays": "Každý pracovní den (pondělí až pátek)",
-    "weekly_one": "Každý týden: {{days}}",
+    "weeklySingle": "Každý týden: {{days}}",
+    "weekly_one": "Každý {{count}} týden: {{days}}",
     "weekly_few": "Každé {{count}} týdny: {{days}}",
     "weekly_other": "Každých {{count}} týdnů: {{days}}",
-    "monthlyDay_one": "Každý měsíc {{day}}. den",
+    "monthlyDaySingle": "Každý měsíc {{day}}. den",
+    "monthlyDay_one": "Každý {{count}} měsíc {{day}}. den",
     "monthlyDay_few": "Každé {{count}} měsíce {{day}}. den",
     "monthlyDay_other": "Každých {{count}} měsíců {{day}}. den",
-    "monthlyNth_one": "Každý měsíc: {{nth}} {{weekday}}",
+    "monthlyNthSingle": "Každý měsíc: {{nth}} {{weekday}}",
+    "monthlyNth_one": "Každý {{count}} měsíc: {{nth}} {{weekday}}",
     "monthlyNth_few": "Každé {{count}} měsíce: {{nth}} {{weekday}}",
     "monthlyNth_other": "Každých {{count}} měsíců: {{nth}} {{weekday}}",
-    "yearly_one": "Každý rok {{date}}",
+    "yearlySingle": "Každý rok {{date}}",
+    "yearly_one": "Každý {{count}} rok {{date}}",
     "yearly_few": "Každé {{count}} roky {{date}}",
     "yearly_other": "Každých {{count}} let {{date}}",
     "withUntil": "{{rule}}, do {{date}}",
@@ -862,6 +896,7 @@
     "daysBeforeAt_few": "{{count}} dny předem v {{time}}",
     "daysBeforeAt_other": "{{count}} dní předem v {{time}}",
     "custom": "Vlastní",
+    "specificDate": "Konkrétní datum",
     "max": "Nejvýš pět upozornění.",
     "units": {
       "minutes": "minut",
@@ -873,31 +908,57 @@
     "remove": "Odebrat {{alert}}",
     "reminder": "Připomínka",
     "medication": "Připomínka léků",
+    "vaultExpiry": "Položce v Trezoru brzy vyprší platnost",
+    "expiresOn": "Platnost do {{date}}",
     "snooze": "Odložit o 10 min",
     "offOnPhone": "Připomínky jsou v tomto telefonu vypnuté",
     "turnOn": "Zapnout"
   },
   "taskReminder": {
-    "set": "Nastavit připomínku",
-    "edit": "Upravit připomínku",
+    "set": "Nastavit datum",
+    "edit": "Upravit datum",
     "laterToday": "Později dnes",
-    "pickDateTime": "Vyber datum a čas",
+    "startDate": "Datum zahájení",
+    "dueDate": "Termín splnění",
+    "onDueDate": "V den termínu splnění",
+    "pickDateTime": "Vyber datum",
     "dateTime": "Datum a čas",
-    "remove": "Odebrat připomínku",
+    "remove": "Odebrat datum",
+    "filterLabel": "Filtrovat podle data",
+    "filterUpcoming": "Nadcházející",
+    "noTasksToday": "Na dnešek nejsou žádné úkoly",
+    "noTasksUpcoming": "Žádné nadcházející úkoly",
     "onSchedule": "Podle plánu",
     "afterCompletion": "Po dokončení",
     "afterDone": "{{count}} {{unit}} po dokončení",
     "afterDoneHint": "Počítá se ode dne, kdy tento úkol odškrtneš.",
     "weekdaysShort": "Pracovní dny",
+    "everyWeek": "Každý týden",
     "everyWeeks_other": "Každých {{count}} týdnů",
+    "everyMonth": "Každý měsíc",
     "everyMonths_other": "Každých {{count}} měsíců",
+    "everyYear": "Každý rok",
     "everyYears_other": "Každých {{count}} let",
-    "everyYears_one": "Každý rok",
+    "everyYears_one": "Každý {{count}} rok",
     "everyYears_few": "Každé {{count}} roky",
-    "everyMonths_one": "Každý měsíc",
+    "everyMonths_one": "Každý {{count}} měsíc",
     "everyMonths_few": "Každé {{count}} měsíce",
-    "everyWeeks_one": "Každý týden",
+    "everyWeeks_one": "Každý {{count}} týden",
     "everyWeeks_few": "Každé {{count}} týdny"
+  },
+  "taskPriority": {
+    "set": "Nastavit prioritu",
+    "edit": "Změnit prioritu",
+    "clear": "Zrušit prioritu",
+    "filterLabel": "Filtrovat podle priority",
+    "level": {
+      "1": "Vysoká",
+      "2": "Střední",
+      "3": "Nízká"
+    }
+  },
+  "taskDone": {
+    "label": "Hotovo {{when}}"
   },
   "quickAdd": {
     "group": "Vytvořit",
@@ -946,6 +1007,13 @@
       "writeNote": "Napsat poznámku"
     },
     "keepAsText": "Ponechat jako text",
+    "plainHint": "Bez symbolů: {{words}}",
+    "plainHintApply": "Klikni pro použití běžných slov",
+    "appsHint": {
+      "label": "Přecházíš z jiné aplikace?",
+      "detail": "Rozumí také syntaxi ze Super Productivity, Todoistu, TickTicku, Things, Remember The Milk, Sunsamy, Akiflow, Vikunji, Obsidianu a todo.txt",
+      "sample": "Káva s Annou #přátelé @13:00 t60m p1"
+    },
     "placeholder": "Název, den, čas, opakování...",
     "example": "Zkus: {{example}}",
     "examples": {
@@ -984,6 +1052,11 @@
         "examples": "1 h předem · upozornit 10 min",
         "insert": "1 h předem"
       },
+      "priority": {
+        "label": "Priorita",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Složka a značka",
         "examples": "/Cestování · #škola",
@@ -1001,7 +1074,7 @@
       },
       "append": {
         "label": "Přidat do existujícího seznamu nebo poznámky",
-        "examples": "mléko, vejce >> Nákup · zavolat do banky >> Pochůzky",
+        "examples": "mléko, vejce >> Nákup · zavolat zubaři zítra 9:00 p1 >> Pochůzky",
         "insert": "mléko, vejce >>"
       }
     },
@@ -1160,7 +1233,33 @@
     "turnOff": "Vypnout",
     "turnOffTitle": "Vypnout CLI?",
     "turnOffHint": "Všechny připojené počítače se odpojí. Složka Agent zůstane jako běžná složka, i s poznámkami.",
-    "demoSignUp": "Zaregistruj se a připoj privacynotes"
+    "demoSignUp": "Zaregistruj se a připoj privacynotes",
+    "localTitle": "Čtení a správa poznámek na tomto počítači",
+    "localSub": "Umožni nástroji privacynotes a AI aplikacím pracovat s tvými poznámkami, dokud je PrivacyNotes otevřené a odemčené.",
+    "localStatusError": "Nepodařilo se spustit",
+    "localErrorTitle": "Lokální přístup se na tomto počítači nepodařilo spustit",
+    "localStoppedHint": "Lokální přístup se po opakovaných prodlevách zastavil. Pro restart ho vypni a znovu zapni.",
+    "localSeeHeading": "Co agenti vidí",
+    "localAgentLocked": "Vždy zahrnuto",
+    "localUnfiled": "Poznámky mimo složky",
+    "localAddFolder": "Přidat složku...",
+    "localRemoveFolder": "Odebrat složku {{name}} z lokálního přístupu",
+    "localSeeHelp": "Položky trezoru, poznámky za PINem a chráněné sekce se nikdy nesdílí. Sdílená složka se zobrazuje i s názvy složek nad ní.",
+    "localDoHeading": "Co agenti smí dělat",
+    "localActRead": "Číst",
+    "localActReadHelp": "Vypisovat, prohledávat a číst poznámky ve složkách výše. Vždy zapnuto, dokud je zapnutý lokální přístup.",
+    "localActAdd": "Přidávat poznámky",
+    "localActOrganize": "Přesouvat a přidávat značky",
+    "localActEdit": "Upravovat poznámky",
+    "localActEditHelp": "Agent nemůže upravovat poznámku, kterou máš právě otevřenou. Text z doby před úpravou agenta zůstane v Historii poznámky.",
+    "localActTrash": "Přesouvat do koše",
+    "localActTrashHelp": "Koš se sám vysype po době nastavené v nastavení koše.",
+    "localNoticeAi": "AI aplikace, která přečte poznámku, může její text poslat firmě, která ji provozuje.",
+    "localNoticeUser": "Dokud je toto zapnuté, může to použít jakýkoli program běžící pod tvým účtem na tomto počítači.",
+    "localNoticeTray": "V oznamovací oblasti zůstává PrivacyNotes odemčené, takže tato funkce zůstane dostupná, dokud aplikaci nezamkneš nebo neukončíš.",
+    "localTrayHint": "Funguje, dokud je PrivacyNotes otevřené a odemčené. Zapni „Nechat běžet v oznamovací oblasti“, aby zůstalo dostupné i po zavření okna.",
+    "localOpenSystem": "Otevřít nastavení Systém",
+    "localActivityEmpty": "Zatím žádná lokální aktivita."
   },
   "extensionConnect": {
     "clips": "Ukládání stránek",

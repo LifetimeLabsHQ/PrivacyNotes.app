@@ -7,6 +7,7 @@
     "commandLock": "Zamknúť trezor",
     "commandGenerate": "Vygenerovať heslo a skopírovať ho",
     "commandSaveBookmark": "Uložiť stránku ako záložku",
+    "commandSaveTabs": "Uložiť otvorené karty ako záložky",
     "commandNewNote": "Napísať novú poznámku"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nová poznámka z výberu",
     "saveLinkBookmark": "Uložiť odkaz ako záložku",
     "saveLinkedPage": "Uložiť odkazovanú stránku ako poznámku",
-    "fillLogin": "Vyplniť prihlasovacie údaje pre tento web",
-    "copyLogin": "Kopírovať prihlasovacie údaje pre tento web",
-    "addLogin": "Pridať prihlasovacie údaje pre tento web",
-    "generatePassword": "Vygenerovať heslo"
+    "fillLogin": "Vyplniť prihlasovacie údaje",
+    "copyLogin": "Kopírovať prihlasovacie údaje",
+    "addLogin": "Pridať prihlasovacie údaje",
+    "saveTabBookmark": "Uložiť kartu ako záložku",
+    "saveTabNote": "Uložiť kartu ako poznámku",
+    "saveOpenTabs": "Uložiť otvorené karty",
+    "saveSelectedTabs": "Uložiť vybrané karty",
+    "saveTabsInBrand": "Uložiť karty do PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Značky oddeľ medzerou alebo čiarkou. Znak # je voliteľný.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Pripojenie tohto prehliadača",
     "step1": "Otvor PrivacyNotes na tomto počítači alebo use.privacynotes.app.",
-    "step2": "Otvor Nastavenia > Rozšírenie a vyber Vytvoriť kód.",
+    "step2": "Otvor Nastavenia > Na stiahnutie > Rozšírenie prehliadača a vyber Vytvoriť kód.",
     "step3": "Vlož kód sem.",
     "codeLabel": "Kód z aplikácie",
     "paste": "Vložiť",
     "connect": "Pripojiť",
     "badCode": "Tento kód nie je úplný. Skopíruj ho z aplikácie znova.",
-    "usedCode": "Tento kód je už použitý alebo starší ako 10 minút. Vytvor v aplikácii nový. Pripojené prehliadače nájdeš v Nastavenia > Rozšírenie.",
+    "usedCode": "Tento kód je už použitý alebo starší ako 10 minút. Vytvor v aplikácii nový. Pripojené prehliadače nájdeš v Nastavenia > Na stiahnutie > Rozšírenie prehliadača.",
     "offline": "PrivacyNotes sa nedá dosiahnuť. Skontroluj pripojenie a skús to znova.",
     "connected": "Pripojené",
     "connectedClips": "Ukladanie stránok je pripravené.",
@@ -152,11 +157,34 @@
     "publicKeyCopied": "Verejný kľúč skopírovaný",
     "autoLock": "Automatické zamknutie",
     "lockHeader": "Zamknúť trezor po",
+    "clearClipboard": "Vymazať schránku",
     "unlockToCopy": "Odomkni a kopíruj",
     "omniboxDefault": "Hľadať %s v trezore PrivacyNotes",
     "omniboxUnlock": "Odomkni PrivacyNotes a hľadaj",
     "moreOptions": "Ďalšie možnosti",
-    "editNotSaved": "Tvoja zmena v položke {{name}} sa nedostala do Trezora, takže prihlasovacie údaje majú pôvodné hodnoty. Uprav ich znova a zmenu ulož."
+    "editNotSaved": "Tvoja zmena v položke {{name}} sa nedostala do Trezora, takže prihlasovacie údaje majú pôvodné hodnoty. Uprav ich znova a zmenu ulož.",
+    "editCustomFieldsHelp": "Nové polia sa pridajú pri najbližšej synchronizácii. Existujúce polia zostávajú v PrivacyNotes.",
+    "customFieldTooLong": "Názov vlastného poľa (max. 200) alebo jeho hodnota (max. 4 000) je príliš dlhá."
+  },
+  "cards": {
+    "addTitle": "Pridať kartu",
+    "editTitle": "Upraviť kartu"
+  },
+  "ssh": {
+    "addTitle": "Pridať SSH kľúč",
+    "editTitle": "Upraviť SSH kľúč",
+    "generateEd25519": "Vygenerovať pár kľúčov Ed25519",
+    "generating": "Generuje sa…",
+    "generateUnsupported": "Tento prehliadač nepodporuje Ed25519. Vlož svoje kľúče ručne.",
+    "privateKeyReplacePlaceholder": "Uložené v Trezore PrivacyNotes - vlož alebo vygeneruj nový na nahradenie",
+    "passphraseReplacePlaceholder": "Uložené v Trezore PrivacyNotes - napíš novú na nahradenie",
+    "privateKeyEditHelp": "Tvoj existujúci súkromný kľúč zostane v PrivacyNotes, kým nevložíš alebo nevygeneruješ nový.",
+    "privateKeyRevealHint": "Klikni a zadaj alebo zobraz súkromný kľúč",
+    "hidePrivateKey": "Skryť súkromný kľúč",
+    "showPrivateKey": "Zobraziť súkromný kľúč",
+    "fingerprintCopied": "Odtlačok skopírovaný",
+    "privateKeyCopied": "Súkromný kľúč skopírovaný",
+    "passphraseCopied": "Prístupová fráza skopírovaná"
   },
   "shortcuts": {
     "notSet": "Nenastavené",
@@ -174,6 +202,8 @@
     "clearsIn": "Vymaže sa o {{seconds}} s",
     "copyFailed": "Nepodarilo sa skopírovať",
     "loginSaved": "Prihlasovacie údaje uložené",
+    "cardSaved": "Karta uložená",
+    "sshSaved": "SSH kľúč uložený",
     "vaultNextSync": "Zobrazí sa v Trezore pri najbližšej synchronizácii",
     "noteSaved": "Poznámka uložená",
     "notesNextSync": "Zobrazí sa v Poznámkach pri najbližšej synchronizácii",
@@ -222,6 +252,34 @@
     "title": "Priečinok a značky",
     "unlockToPick": "Odomkni Trezor a vyber",
     "addTag": "Pridaj značku…",
-    "proFolders": "Priečinky sú funkcia Pro. Otvor PrivacyNotes a prejdi na Pro."
+    "proFolders": "Priečinky sú funkcia Pro. Otvor PrivacyNotes a prejdi na Pro.",
+    "createInFolder": "V priečinku {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Uložiť karty",
+    "bookmarkAgain": "Uložiť záložku znova",
+    "emptyTitle": "Žiadne webové karty na uloženie",
+    "emptyBody": "Najprv otvor v tomto okne jednu alebo viac webových kariet.",
+    "collapsed_other": "Zlúčených {{count}} duplicitných otvorených kariet",
+    "pinnedUnchecked": "Pripnuté karty sú predvolene nezaškrtnuté",
+    "groupFolders": "Uložiť skupiny kariet ako priečinky",
+    "groupFoldersHelp": "Pri synchronizácii vytvorí podpriečinky: {{groups}}",
+    "groupFoldersPro": "Priečinky skupín kariet sú funkcia Pro. Otvor PrivacyNotes a prejdi na Pro.",
+    "groupFoldersUnlock": "Odomkni Trezor, aby sa skupiny kariet uložili ako priečinky",
+    "closeTabs": "Zavrieť uložené karty",
+    "closeTabsHelp": "Po uložení zavrie zaškrtnuté karty; pripnuté karty zostanú otvorené.",
+    "saveButton_other": "Uložiť {{count}} kariet",
+    "savedButton_other": "Uložených {{count}} kariet",
+    "noticeSaved_other": "{{count}} kariet uložených",
+    "bookmarksNextSync": "Zobrazí sa v Záložkách pri najbližšej synchronizácii",
+    "failed": "Tieto karty sa nepodarilo uložiť. Skús to znova.",
+    "noticeSaved_one": "{{count}} karta uložená",
+    "noticeSaved_few": "{{count}} karty uložené",
+    "savedButton_one": "Uložená {{count}} karta",
+    "savedButton_few": "Uložené {{count}} karty",
+    "saveButton_one": "Uložiť {{count}} kartu",
+    "saveButton_few": "Uložiť {{count}} karty",
+    "collapsed_one": "Zlúčená {{count}} duplicitná otvorená karta",
+    "collapsed_few": "Zlúčené {{count}} duplicitné otvorené karty"
   }
 }

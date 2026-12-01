@@ -49,7 +49,7 @@ export function ColorSwatch({
         aria-pressed={selected}
         onPointerDown={onPointerDown}
         onClick={onClick}
-        className={`w-6 h-6 rounded-full transition [@media(hover:hover)]:hover:scale-110 ${
+        className={`w-6 h-6 rounded-full transition-transform duration-100 [@media(hover:hover)]:hover:scale-110 ${
           none
             ? 'flex items-center justify-center text-pn-muted border border-divider'
             : 'block'

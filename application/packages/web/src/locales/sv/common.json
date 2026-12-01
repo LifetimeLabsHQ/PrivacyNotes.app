@@ -19,6 +19,9 @@
     "add": "Lägg till",
     "clearSearch": "Rensa sökning"
   },
+  "pro": {
+    "feature": "Pro-funktion"
+  },
   "state": {
     "loading": "Laddar...",
     "saving": "Sparar...",
@@ -53,7 +56,58 @@
   "hotkeys": {
     "heading": "Hjälp med kortkommandon",
     "typingNote": "De flesta kortkommandon ignoreras medan du skriver i ett textfält, så vanliga tangenter som J och K skriver fortfarande J och K.",
-    "cheatSheet": "Utskrivbar fusklapp"
+    "cheatSheet": "Utskrivbar fusklapp",
+    "desktopMore": "Skrivbordsappen har fler kortkommandon: flikar, avsnitt och nya objekt.",
+    "groups": {
+      "navigation": "Navigering",
+      "drawTools": "Verktyg",
+      "drawEditing": "Redigering"
+    },
+    "actions": {
+      "quickSwitcher": "Öppna Ninja: hitta, lägg till eller kör vad som helst",
+      "focusSearch": "Gå till sökfältet",
+      "commandMode": "Kommandon (eller skriv > i sökfältet)",
+      "moveInList": "Flytta nedåt / uppåt i listan",
+      "listStep": "Föregående / nästa i listan",
+      "history": "Bakåt / framåt i historiken",
+      "goToSection": "Sidofältets avsnitt 1 till 9",
+      "switchSpace": "Byt utrymme: Privat / Arbete (Pro)",
+      "movePanes": "Nästa / föregående panel",
+      "clearSearch": "Rensa sökning / filter / stäng anteckning",
+      "newMenu": "Nytt objekt, sedan dess bokstav",
+      "quickAdd": "Snabbtillägg: en titel med en dag och en tid",
+      "calendarKeys": "Kalender: i dag / dag / vecka / månad / ny",
+      "vaultKeys": "Valv: användare/lösen/2FA/URL/öppna/stor/redigera",
+      "moveToTrash": "Radera / fråga",
+      "selectSeveral": "Välj flera objekt",
+      "selectRange": "Välj ett intervall (medan du väljer)",
+      "openInTab": "Öppna i en flik (eller mittenklick)",
+      "closeTab": "Stäng fliken",
+      "nextTab": "Nästa / föregående flik",
+      "findInNote": "Sök i anteckning (tryck igen för att stänga)",
+      "toggleOutline": "Visa / dölj översikt",
+      "toggleConnections": "Visa / dölj kopplingar",
+      "insertLink": "Infoga länk (medan du redigerar)",
+      "markdownView": "Markdown-vy på / av",
+      "invisibles": "Osynliga tecken på / av",
+      "insertDate": "Infoga datum / datum och tid",
+      "undoRedo": "Ångra / gör om",
+      "headings": "Rubriker",
+      "indentOutdent": "Öka / minska indrag i en lista",
+      "insertCallout": "Informationsruta ([! på en tom rad)",
+      "openSettings": "Inställningar / tangentbordshjälp",
+      "toggleSidebar": "Visa / dölj sidofältet",
+      "toggleTheme": "Växla ljust / mörkt läge",
+      "appZoom": "Större / mindre app",
+      "zenMode": "Zen (Pro) / Helskärm",
+      "drawHand": "Flytta ritytan (hand)",
+      "drawEditText": "Redigera text / avsluta redigering",
+      "drawGroup": "Gruppera / dela upp grupp",
+      "drawZoom": "Zooma in / ut",
+      "drawZoomReset": "Återställ zoom / anpassa till fönstret",
+      "drawSearch": "Sök i teckningen",
+      "drawHelp": "Visa den här listan"
+    }
   },
   "palette": {
     "label": "Kommandon",
@@ -176,8 +230,13 @@
   "sshKeyForm": {
     "label": "Etikett",
     "labelPlaceholder": "t.ex. GitHub-distributionsnyckel",
+    "host": "Användare / värd",
+    "hostPlaceholder": "t.ex. ubuntu@192.168.1.100",
+    "copyHost": "Kopiera användare / värd",
     "publicKey": "Public key",
     "copyPublicKey": "Kopiera publik nyckel",
+    "fingerprint": "Nyckelns fingeravtryck",
+    "copyFingerprint": "Kopiera fingeravtryck",
     "privateKey": "Private key",
     "copyPrivateKey": "Kopiera privat nyckel",
     "downloadPublicKey": "Ladda ner publik nyckel",

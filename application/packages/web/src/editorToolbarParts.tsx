@@ -1,5 +1,7 @@
+import { TOUCH_STRIP } from './touchTarget';
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ChainedCommands, Editor as TipTapEditor } from '@tiptap/react';
+import type {} from '@tiptap/extension-heading';
 import { HoverLabel } from './HoverLabel';
 import { usePopoverPosition } from './usePopoverPosition';
 import { useEscapeToClose } from './useEscapeToClose';
@@ -151,8 +153,11 @@ export function smartToggleHeading(editor: TipTapEditor, level: 1 | 2 | 3 | 4 | 
 // and silently lost, which nobody caught because #d4d4d4 and #fff are
 // indistinguishable on a saturated blue chip. On a 15% tint the same loss
 // is glaring: the wash appears but the icon stays grey.
-export const TB_BTN_BASE =
+/** A button inside a toolbar popover (the align picker): its 32px, on any screen. */
+export const TB_BTN_PLAIN =
   'flex items-center justify-center w-8 h-8 rounded-md active:scale-95 transition disabled:opacity-40 disabled:cursor-not-allowed outline-none shrink-0';
+/** A button of the bar itself: finger-size on a touch screen (section 219). */
+export const TB_BTN_BASE = `${TB_BTN_PLAIN} ${TOUCH_STRIP}`;
 export const TB_BTN_REST =
   'text-pn-soft [@media(hover:hover)]:hover:bg-pn/10';
 export const TB_BTN_ACTIVE = 'bg-accent/15 text-accent-strong [@media(hover:hover)]:hover:bg-accent/25';
@@ -244,13 +249,13 @@ export function ToolbarBtn({
  * Escape, through the shared overlay stack, which also hands it to the Android
  * back button. A closed popover registers no listener at all.
  */
-export function useToolbarPopover(anchor: 'wrap' | 'button') {
+export function useToolbarPopover(anchor: 'wrap' | 'button', options?: { preferAbove?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const anchorRef: RefObject<HTMLElement | null> = anchor === 'wrap' ? wrapRef : btnRef;
-  const pos = usePopoverPosition(open, anchorRef, popoverRef);
+  const pos = usePopoverPosition(open, anchorRef, popoverRef, options);
   useEffect(() => {
     if (!open) return;
     function handler(e: PointerEvent) {

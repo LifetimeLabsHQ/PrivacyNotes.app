@@ -80,9 +80,9 @@ const voiceEngine = (): Engine => (appleNative() && !speechIsTooOld() ? 'apple' 
 export const RUNTIME_FILES: readonly PluginFile[] = PLUGIN_FILES.runtime;
 
 /**
- * Translate's languages: our locale, and the Firefox model code that serves
- * it. pt-PT and pt-BR share one model; zh-TW uses zh-Hant, the only Chinese
- * model. English is the bridge, so it has no entry.
+ * App locale to Firefox model code, for picking the default "To" language
+ * (`pt-PT` and `pt-BR` share `pt`, `zh-TW` uses `zh-Hant`). English is the
+ * bridge, so it has no entry.
  * Spec: docs/internal/specs/plugins-files.md (section 1.3)
  */
 export const TRANSLATE_MODEL: Partial<Record<Locale, string>> = {
@@ -90,6 +90,11 @@ export const TRANSLATE_MODEL: Partial<Record<Locale, string>> = {
   ja: 'ja', ko: 'ko', 'zh-TW': 'zh-Hant', ca: 'ca', cs: 'cs', sk: 'sk', tr: 'tr', sv: 'sv',
   ar: 'ar', uk: 'uk', ru: 'ru', th: 'th',
 };
+
+/** Every non-English language Translate offers, as Firefox model codes (derived from PLUGIN_FILES). */
+export const TRANSLATE_MODELS: readonly string[] = Object.keys(PLUGIN_FILES.translate.directions)
+  .filter((d) => d.startsWith('en-'))
+  .map((d) => d.slice(3));
 
 type Directions = typeof PLUGIN_FILES.translate.directions;
 

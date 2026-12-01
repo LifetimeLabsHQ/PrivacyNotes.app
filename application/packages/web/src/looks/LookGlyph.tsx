@@ -15,7 +15,7 @@
  * Spec: docs/internal/specs/folder-tag-icons.md (section 7)
  */
 import { createContext, useContext, useMemo, type CSSProperties } from 'react';
-import { Folder, Hash, Star } from '../icons';
+import { Folder, Hash, Star, type IconWeight } from '../icons';
 import {
   feedLookKey,
   folderColor,
@@ -32,8 +32,13 @@ import {
   type NoteColorStyle,
   type NoteLook,
 } from '../itemStyles';
-import type { CustomIcons } from '../customIcons';
+import { customIconDataUrl, isCustomIconId, type CustomIcons } from '../customIcons';
 import { useLookPaths, type LookArt } from './lookIconsLoader';
+
+/** True for any non-custom icon id, or a custom icon that still exists. */
+export function isLiveLookIcon(id: string, customIcons: CustomIcons | undefined): boolean {
+  return !isCustomIconId(id) || customIconDataUrl(customIcons, id) !== null;
+}
 
 export interface LooksValue {
   styles: ItemStyles;
@@ -79,10 +84,12 @@ function folderChain(folderId: string | null, parents: ReadonlyMap<string, strin
 /** The icon id a note shows: its own, else one its tag or folder shows on its
  *  notes (resolveNoteIcon). */
 function noteIconId(
-  { styles, parents }: LooksValue,
+  { styles, parents, customIcons }: LooksValue,
   n: { id: string; tags: readonly string[]; folderId?: string | null },
 ): string | null {
-  return resolveNoteIcon(n.id, n.tags, folderChain(n.folderId ?? null, parents), styles);
+  return resolveNoteIcon(n.id, n.tags, folderChain(n.folderId ?? null, parents), styles, (id) =>
+    isLiveLookIcon(id, customIcons),
+  );
 }
 
 /** The paths of the icon or logo a note shows, or null while it has none (or
@@ -267,17 +274,20 @@ export function PathGlyph({
 export function FolderGlyph({
   folderId,
   size,
+  weight,
   className,
 }: {
   folderId: string;
   size?: number;
+  weight?: IconWeight;
   className?: string;
 }) {
   const { styles, customIcons } = useContext(LooksContext);
-  const paths = useLookPaths(lookOf(styles, folderLookKey(folderId)).icon, customIcons);
+  const strokeWeight = weight && weight !== 'fill' && weight !== 'duotone' ? weight : undefined;
+  const paths = useLookPaths(lookOf(styles, folderLookKey(folderId)).icon, customIcons, strokeWeight);
   const style = inkStyle(folderColor(folderId, styles));
   if (paths) return <PathGlyph paths={paths} size={size} className={className} style={style} />;
-  return <Folder size={size} className={className} style={style} aria-hidden="true" />;
+  return <Folder size={size} weight={weight} className={className} style={style} aria-hidden="true" />;
 }
 
 /** A tag's glyph: its icon, else the filled star of a favorite, else the
@@ -287,22 +297,25 @@ export function TagGlyph({
   tag,
   favorite = false,
   size,
+  weight,
   className,
 }: {
   tag: string;
   favorite?: boolean;
   size?: number;
+  weight?: IconWeight;
   className?: string;
 }) {
   const { styles, customIcons } = useContext(LooksContext);
   const look = lookOf(styles, tagLookKey(tag));
-  const paths = useLookPaths(look.icon, customIcons);
+  const strokeWeight = weight && weight !== 'fill' && weight !== 'duotone' ? weight : undefined;
+  const paths = useLookPaths(look.icon, customIcons, strokeWeight);
   const style = inkStyle(isLookColor(look.color) ? look.color : null);
   if (paths) return <PathGlyph paths={paths} size={size} className={className} style={style} />;
   if (favorite) {
     return <Star size={size} weight="fill" className={className} style={style} aria-hidden="true" />;
   }
-  return <Hash size={size} className={className} style={style} aria-hidden="true" />;
+  return <Hash size={size} weight={weight} className={className} style={style} aria-hidden="true" />;
 }
 
 /**

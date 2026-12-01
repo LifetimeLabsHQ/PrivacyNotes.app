@@ -134,7 +134,7 @@ export default defineConfig({
     plugins: [react(), catalogs(), recordWebSources()],
     // The app's shortcut helper asks which native build it is in; the
     // extension is none (vite-env.d.ts declares the name for the app).
-    define: { __PN_BUILD_PLATFORM__: '""' },
+    define: { __PN_BUILD_PLATFORM__: '""', __PN_ENABLE_PHONE_AUTOFILL__: 'false', __PN_ENABLE_HEALTH_SYNC__: 'false' },
     resolve: {
       alias: { '@web': resolve(__dirname, '../web/src') },
       // The app's UI parts are imported from packages/web/src; their imports
@@ -162,6 +162,9 @@ export default defineConfig({
       'idle',
       'clipboardRead',
       'clipboardWrite',
+      // Read browser tab group names for Save tabs (#998). Shows no install
+      // warning in Chrome and is supported natively on Firefox 140+.
+      'tabGroups',
       // Chrome and Edge hold 10 MB in storage.local without unlimitedStorage, less
       // than one sealed clip with all its pictures. It shows no install warning.
       ...(browser === 'firefox' ? [] : ['offscreen', 'unlimitedStorage']),
@@ -204,6 +207,10 @@ export default defineConfig({
       'save-bookmark': {
         ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+B' } } : {}),
         description: '__MSG_commandSaveBookmark__',
+      },
+      'save-tabs': {
+        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+T' } } : {}),
+        description: '__MSG_commandSaveTabs__',
       },
       // Spec: docs/internal/specs/quick-note-694.md (section 4.1)
       'new-note': {

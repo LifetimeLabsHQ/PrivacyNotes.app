@@ -20,7 +20,7 @@ import { openExternal } from './openExternal';
 import { LanguageMenu } from './LanguageMenu';
 import { LanguageSuggest } from './LanguageSuggest';
 import { AnnouncementBanner } from './AnnouncementBanner';
-import { siteDismissedIds, dismissOnSite } from './announcements';
+import { EARLY_PRICE_BANNER_ID, siteDismissedIds, dismissOnSite } from './announcements';
 import { FooterLines, SiteFooter } from './SiteFooter';
 import { cipherOf } from './typewriter';
 import { HeaderRail, NavMeasurer, OverlayRows, hasMenu, useNavItems, useNavMode } from './LandingNav';
@@ -30,12 +30,29 @@ import { activeLocale } from './languages';
 import { DEMO_SCREENSHOTS } from './demoScreenshots';
 import { applyStoredTheme, previewColorTheme, getStoredColorTheme, useTheme } from './theme';
 import { isBetaPricing } from './paddle';
-import { PRO_PRICE, EARLY_PRICE, STORAGE_ADDON_PRICE } from './pricing';
+import { PRO_PRICE, EARLY_PRICE, STORAGE_ADDON_PRICE, earlyPriceDaysLeft } from './pricing';
 import { detectPlatform } from './devices';
 import { keyboardViewportHeightClass, useKeyboardOpen } from './useKeyboardOpen';
 import { useAuth } from './auth';
 import { isDemoMode } from './demo';
 import { APP_ORIGIN, APP_STORE_URL, PLAY_STORE_URL, isAppHost, isApexHost } from './hosts';
+import {
+  ANDROID_APK_URL,
+  GITHUB_RELEASES_URL,
+  HOMEBREW_CMD,
+  LINUX_BUILDS,
+  MAC_DMG_URL,
+  OBTAINIUM_ADD_URL,
+  OBTAINIUM_SITE_URL,
+  OBTAINIUM_SOURCE_URL,
+  useLinuxArch,
+  usePlatformVersions,
+  WINDOWS_SETUP_URL,
+  WINGET_CMD,
+  ZAPSTORE_LISTING_URL,
+  ZAPSTORE_SITE_URL,
+  type LinuxArch,
+} from './downloadLinks';
 import { captureSource, withSource } from './campaignSource';
 import { demoHref, marketingHomeHref } from './siteLinks';
 import { GUIDE_META, GUIDE_ORDER } from './guides';
@@ -43,17 +60,6 @@ import { cryptoCheckoutReleased } from './cryptoRelease';
 
 /** Native (Tauri) apps skip the marketing homepage and open on the auth card. */
 const IS_DESKTOP = detectPlatform() !== 'web';
-
-/**
- * Stable "latest macOS build" link. The release runbook overwrites this single
- * object on every release, so the homepage never needs touching and the link
- * never goes stale. Universal .dmg (Intel + Apple Silicon).
- * // Spec: docs/internal/macos-ios-setup.md (publish to R2 - stable latest/ alias)
- */
-const MAC_DMG_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_universal.dmg';
-
-/** All-platform release archive on the public GitHub repo, one page per version, signed builds. */
-const GITHUB_RELEASES_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/releases';
 
 /**
  * The public repository, and the documents that answer "prove it".
@@ -70,142 +76,6 @@ const VERIFY_DOC_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/
 const THREAT_MODEL_DOC_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md';
 const SECURITY_DOC_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/SECURITY.md';
 const CRYPTO_SRC_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/crypto/crypto.ts';
-
-/**
- * The Zapstore listing, and the store itself for a reader who has never heard of it.
- *
- * Zapstore carries the same direct APK the row below links, taken from the GitHub release,
- * so there is no separate build and no second signing key. What it adds over a raw download
- * is verification a person cannot do by hand on a phone: it checks the file hash and the
- * signing certificate against the ones recorded when we published, and refuses the install
- * on a mismatch. The listing id is the Android package id.
- * Spec: docs/internal/android-setup.md (Zapstore listing)
- */
-const ZAPSTORE_LISTING_URL = 'https://zapstore.dev/apps/app.privacynotes';
-const ZAPSTORE_SITE_URL = 'https://zapstore.dev';
-
-/**
- * Repo root, which is what Obtainium's GitHub source wants pasted in - NOT the /releases
- * page and NOT a direct asset link. Obtainium then reads the release feed itself, picks the
- * one .apk asset per tag, and installs each new version. That is the whole integration: no
- * manifest to publish, no account, no review queue, and nothing for us to keep in sync,
- * because it reads the same releases the workflows already push.
- */
-const OBTAINIUM_SOURCE_URL = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app';
-
-/** Obtainium's own homepage, linked from the row so people who have never heard of it can find out what it is. */
-const OBTAINIUM_SITE_URL = 'https://obtainium.imranr.dev/';
-
-/**
- * The one-tap route: Obtainium registers the `obtainium://` scheme, so this hands the phone a
- * ready-made app entry instead of a URL to paste. The payload is built here rather than pasted
- * as one long encoded string, so the repo URL stays single-sourced and the shape stays readable;
- * it is the same four fields as our merged listing in docs/internal/packaging/obtainium/app.privacynotes.json,
- * and Obtainium fills every other field with its GitHub-source defaults on import.
- * The redirect page in the middle is Obtainium's own and is what makes the link degrade instead
- * of dead-ending: it validates the payload, then falls back to "get Obtainium" when no handler
- * answers, which is every desktop visitor and everyone who does not have it yet.
- * // Spec: docs/internal/packaging/obtainium/README.md (the one-tap add link)
- */
-const OBTAINIUM_ADD_URL = `https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/${encodeURIComponent(
-  JSON.stringify({ id: 'app.privacynotes', url: OBTAINIUM_SOURCE_URL, author: 'LifetimeLabsDev', name: 'PrivacyNotes' }),
-)}`;
-
-/**
- * Stable "latest Linux build" link (AppImage, x86_64). Same pattern as MAC_DMG_URL: the
- * release workflow overwrites this object every release, so the link never goes stale.
- * // Spec: docs/internal/linux-release.md (publish to R2 - stable latest/ alias)
- */
-const LINUX_APPIMAGE_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_x86_64.AppImage';
-
-/**
- * Stable "latest Linux .deb" link (amd64), the native Debian/Ubuntu install: no chmod, a
- * desktop entry, an app-menu icon. Same overwrite-every-release pattern as the AppImage, but
- * unlike the AppImage it cannot self-update (a deb lives in root-owned /usr), so it is offered
- * alongside the AppImage, not instead of it.
- * // Spec: docs/internal/linux-release.md (publish to R2 - stable latest/ alias)
- */
-const LINUX_DEB_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_amd64.deb';
-
-/** ARM64 (aarch64) Linux builds: Raspberry Pi, Ampere/Graviton, ARM laptops, ARM Linux VMs. */
-const LINUX_APPIMAGE_ARM64_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_aarch64.AppImage';
-const LINUX_DEB_ARM64_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_arm64.deb';
-
-/** The two CPU families the Linux release matrix publishes for. */
-type LinuxArch = 'x86_64' | 'aarch64';
-
-/**
- * Everything the Linux disclosure needs per architecture, in one table: the two
- * download links, the `.deb` filename its apt footnote quotes, and the two copy keys
- * for the group heading. Single-sourcing the heading here is what keeps the footnote
- * from drifting from the rows above it - they used to carry the same two literals
- * twice, and only one of the pair would have been updated.
- */
-const LINUX_BUILDS: Record<LinuxArch, { appimage: string; deb: string; debFile: string; label: string; desc: string }> = {
-  x86_64: {
-    appimage: LINUX_APPIMAGE_URL,
-    deb: LINUX_DEB_URL,
-    debFile: 'PrivacyNotes_amd64.deb',
-    label: 'downloads.linuxArchX86',
-    desc: 'downloads.linuxArchX86Desc',
-  },
-  aarch64: {
-    appimage: LINUX_APPIMAGE_ARM64_URL,
-    deb: LINUX_DEB_ARM64_URL,
-    debFile: 'PrivacyNotes_arm64.deb',
-    label: 'downloads.linuxArchArm',
-    desc: 'downloads.linuxArchArmDesc',
-  },
-};
-
-/**
- * Which Linux build this machine needs, or null when the browser will not say.
- *
- * Null is not a failure. It renders BOTH groups, which is the disclosure exactly as it
- * shipped before detection existed, so everything here is a shortcut layered on a panel
- * that is already complete without it. Nothing renders differently on first paint or
- * with JS off, because the effect only ever narrows what is shown.
- *
- * Two engines, two sources, and the order matters. Chrome froze its Linux user agent at
- * `X11; Linux x86_64` during UA reduction, so reading the string there would confidently
- * hand an ARM machine the wrong file; on Chromium the only honest answer is the async
- * UA-CH `architecture` hint. Firefox never froze it and reports `aarch64` in the string,
- * which is why the string branch runs ONLY when `navigator.userAgentData` is absent.
- *
- * A visitor who is not on Linux always gets null. Someone who opens this panel on a Mac
- * is downloading for a different machine, and their own CPU says nothing about it.
- */
-function useLinuxArch(): LinuxArch | null {
-  const [arch, setArch] = useState<LinuxArch | null>(null);
-  useEffect(() => {
-    // Cast through unknown rather than intersecting Navigator: where the DOM lib
-    // already declares userAgentData, an intersection merges with its narrower hint
-    // type and `bitness` disappears.
-    const uaData = (navigator as unknown as {
-      userAgentData?: {
-        platform?: string;
-        getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string; bitness?: string }>;
-      };
-    }).userAgentData;
-    if (uaData) {
-      if (uaData.platform !== 'Linux' || !uaData.getHighEntropyValues) return;
-      uaData.getHighEntropyValues(['architecture', 'bitness']).then(
-        (hints) => {
-          if (hints.bitness !== '64') return;
-          if (hints.architecture === 'arm') setArch('aarch64');
-          else if (hints.architecture === 'x86') setArch('x86_64');
-        },
-        () => {},
-      );
-      return;
-    }
-    const ua = navigator.userAgent;
-    if (!/Linux|X11/.test(ua) || /Android/.test(ua)) return;
-    if (/aarch64|arm64/.test(ua)) setArch('aarch64');
-    else if (/x86_64|amd64/.test(ua)) setArch('x86_64');
-  }, []);
-  return arch;
-}
 
 /**
  * The digest link at the end of a download row: a padlock, the word, and a new tab. Every
@@ -335,80 +205,6 @@ function PkgCmd({ icon, name, tool, selfUpdates, desc, cmd, divider }: {
       <CmdBlock className="mt-2" cmd={cmd} />
     </div>
   );
-}
-
-/**
- * Stable "latest Windows build" link (NSIS -setup.exe, x86_64). Same overwrite-on-release
- * pattern as MAC_DMG_URL and LINUX_APPIMAGE_URL: the release workflow rewrites this alias every
- * release, so the link never goes stale.
- * // Spec: docs/internal/windows-release.md (publish to R2 - stable latest/ alias)
- */
-const WINDOWS_SETUP_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes_x64-setup.exe';
-
-/**
- * Stable "latest Android direct APK" link (the sideload channel; Google Play is a
- * separate store build). Same pattern as MAC_DMG_URL: publishing a release overwrites this object
- * every release, so the link never goes stale. Installed APKs nudge themselves onto
- * newer versions via AndroidUpdateToast.tsx.
- *
- * The URL is versionless but the DOWNLOAD is not: publishing sets Content-Disposition
- * on this object to the release filename, so it saves as PrivacyNotes-<ver>.apk. That
- * matters more on Android than anywhere else, because a sideloaded APK updates by
- * manual re-download and the copies otherwise pile up as PrivacyNotes-1.apk, -2.apk
- * with no way to tell them apart. Do NOT "fix" this by pointing the href at the
- * versioned key: that needs the manifest fetch below to have resolved, so it would
- * break the tile with JS off, on a failed fetch, and on first paint.
- * // Spec: docs/internal/android-setup.md (publish to R2 - stable latest/ alias)
- */
-const ANDROID_APK_URL = 'https://releases.privacynotes.app/latest/PrivacyNotes.apk';
-
-/**
- * Per-platform "latest release" manifests, rendered as small version tags on
- * the download tiles. Desktop entries are the Tauri per-target updater
- * manifests each release pipeline keeps fresh; Android is the direct-APK
- * manifest AndroidUpdateToast polls. Platform versions drift on purpose (a
- * macOS-only fix bumps only darwin), so every tile fetches its own manifest.
- * A failed fetch just renders no tag.
- * // Spec: docs/internal/macos-ios-setup.md, docs/internal/linux-release.md, docs/internal/windows-release.md (per-target updater manifests)
- */
-const VERSION_MANIFEST_URLS = {
-  macOS: 'https://releases.privacynotes.app/u/darwin-aarch64/latest.json',
-  Windows: 'https://releases.privacynotes.app/u/windows-x86_64/latest.json',
-  Linux: 'https://releases.privacynotes.app/u/linux-x86_64/latest.json',
-  Android: 'https://releases.privacynotes.app/android/latest.json',
-} as const;
-
-type VersionPlatform = keyof typeof VERSION_MANIFEST_URLS;
-
-/**
- * Latest released version per platform, filled in as each manifest loads.
- *
- * `enabled` is false wherever the download tiles are unreachable, which is the
- * native app and the dedicated app host: both open straight to the auth card
- * and return before the marketing body renders, so fetching four release
- * manifests there is four requests for markup nobody will see - and this
- * component remounts on sign-out, so an ungated fetch would re-run then too.
- */
-function usePlatformVersions(enabled: boolean) {
-  const [versions, setVersions] = useState<Partial<Record<VersionPlatform, string>>>({});
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    for (const [platform, url] of Object.entries(VERSION_MANIFEST_URLS) as [VersionPlatform, string][]) {
-      fetch(url)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((manifest: unknown) => {
-          const version = (manifest as { version?: unknown } | null)?.version;
-          if (cancelled || typeof version !== 'string') return;
-          setVersions((prev) => ({ ...prev, [platform]: version.replace(/^v/, '') }));
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled]);
-  return versions;
 }
 
 /* A pill's value bubble hangs off the pill's own edge, never centered: a
@@ -680,29 +476,30 @@ const READ_IT_DOCS = [
 const HERO_WORDS = ['notes', 'tasks', 'vault', 'sshKeys', 'cards', 'journal', 'mood', 'medication', 'files', 'calendar', 'contacts', 'bookmarks', 'clipper', 'markdown'] as const;
 
 const ROTATE_MS = 3200;
-const DECRYPT_FRAME_MS = 35;
+const DECRYPT_FRAME_MS = 32;
 const DECRYPT_FRAMES_PER_LETTER = 2;
 
 /**
  * The hero's first line, "Your notes.", with the noun taking turns through
  * the pillars. Each new noun is decrypted in place: it starts as cipher
  * signs (the footer typewriter's, `cipherOf`) and resolves letter by letter
- * from the left. Only the noun changes: the words around it (from the same
- * catalog string, `Your <w>notes</w>.`) stay put, and the box between them
- * eases to the new noun's width, so the period glides. A whole phrase per
- * pillar, never a bare noun, so a locale can inflect the words around it;
- * when they differ between two phrases they swap at once. One line at every
- * width, so the heading keeps one height: when the widest phrase of the
- * language (or the stroked last line) is wider than the heading, `onFit`
- * gets the factor that shrinks the whole heading, all three lines alike.
- * Still on "notes" under reduced motion, paused off screen; the h2 carries a
- * plain sr-only twin.
+ * from the left behind a luminous leading edge with a subtle settle. Only
+ * the noun changes: the words around it (from the same catalog string,
+ * `Your <w>notes</w>.`) stay put, and the box between them eases to the new
+ * noun's width, so the period glides. A whole phrase per pillar, never a
+ * bare noun, so a locale can inflect the words around it; when they differ
+ * between two phrases they swap at once. One line at every width, so the
+ * heading keeps one height: when the widest phrase of the language (or the
+ * stroked last line) is wider than the heading, `onFit` gets the factor
+ * that shrinks the whole heading, all three lines alike. Still on "notes"
+ * under reduced motion, paused off screen; the h2 carries a plain sr-only
+ * twin.
  * Spec: docs/internal/design/patterns/145-150.md section 149
  */
 function HeroRotator({ onFit, onWord }: { onFit?: (fit: number) => void; onWord?: (key: string) => void }) {
   const { t } = useTranslation('landing');
   const [at, setAt] = useState(0);
-  const [shown, setShown] = useState<string>();
+  const [decrypt, setDecrypt] = useState<{ chars: string[]; done: number; cipher: string[] }>();
   const [width, setWidth] = useState<number>();
   const root = useRef<HTMLSpanElement>(null);
   const ruler = useRef<HTMLSpanElement>(null);
@@ -751,16 +548,21 @@ function HeroRotator({ onFit, onWord }: { onFit?: (fit: number) => void; onWord?
     const next = () => {
       i = (i + 1) % HERO_WORDS.length;
       const word = words.current[i]?.word ?? '';
+      const chars = Array.from(word);
       let frame = 0;
       const step = () => {
         const done = Math.floor(frame / DECRYPT_FRAMES_PER_LETTER);
         const cipher = cipherOf(word);
-        setShown(Array.from(word, (c, j) => (j < done ? c : cipher[j])).join(''));
-        if (done < word.length) {
+        if (done < chars.length) {
+          setDecrypt({ chars, done, cipher });
           frame++;
           timer = window.setTimeout(step, DECRYPT_FRAME_MS);
+        } else if (frame === chars.length * DECRYPT_FRAMES_PER_LETTER) {
+          setDecrypt({ chars, done, cipher });
+          frame++;
+          timer = window.setTimeout(step, 180);
         } else {
-          setShown(undefined);
+          setDecrypt(undefined);
           if (live) timer = window.setTimeout(next, ROTATE_MS);
         }
       };
@@ -774,7 +576,7 @@ function HeroRotator({ onFit, onWord }: { onFit?: (fit: number) => void; onWord?
       live = on;
       window.clearTimeout(timer);
       if (live) timer = window.setTimeout(next, ROTATE_MS);
-      else setShown(undefined);
+      else setDecrypt(undefined);
     });
     io.observe(el);
     return () => {
@@ -800,7 +602,20 @@ function HeroRotator({ onFit, onWord }: { onFit?: (fit: number) => void; onWord?
         style={{ width }}
       >
         <span ref={ruler} className="invisible absolute start-0 top-0">{now?.word}</span>
-        {shown ?? now?.word}
+        {decrypt ? decrypt.chars.map((c, j) => (
+          <span
+            key={`${at}-${j}`}
+            className={
+              j < decrypt.done
+                ? 'pn-hero-ch pn-hero-ch-settled'
+                : j === decrypt.done
+                  ? 'pn-hero-ch pn-hero-ch-edge'
+                  : 'pn-hero-ch pn-hero-ch-scram'
+            }
+          >
+            {j < decrypt.done ? c : decrypt.cipher[j]}
+          </span>
+        )) : now?.word}
       </span>
       {now?.after}
     </span>
@@ -999,10 +814,12 @@ export const FX_CSS = `
 .pn-hero-mood-pulse{transform-box:fill-box;transform-origin:center;animation:pn-hero-pulse 2s ease-out 1.4s infinite;opacity:0}
 @keyframes pn-hero-pulse{from{transform:scale(.6);opacity:.5}to{transform:scale(2.2);opacity:0}}
 @keyframes pn-ninja-blink{50%{opacity:0}}
-.pn-seam .fl-pill{background:var(--wl-card);border-color:var(--wl-line);color:var(--wl-sub)}
-.pn-seam .fl-caret{background:var(--wl-sub)}
-.pn-seam .fl-sel,.pn-seam .fl-scan{color:var(--wl-ink)}
-.pn-seam .fl-cipher{color:rgb(var(--pn-accent))}
+.pn-hero-ch{display:inline-block;white-space:pre;transition:color 120ms ease,opacity 120ms ease,transform 140ms cubic-bezier(.22,1,.36,1)}
+.pn-hero-ch-scram{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:500;font-size:.86em;color:color-mix(in srgb,rgb(var(--pn-accent)) 72%,var(--wl-muted))}
+.pn-hero-ch-edge{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;font-size:.88em;color:rgb(var(--pn-accent));text-shadow:0 0 12px color-mix(in srgb,rgb(var(--pn-accent)) 50%,transparent)}
+.pn-hero-ch-settled{animation:pn-hero-settle 180ms cubic-bezier(.22,1,.36,1) both}
+@keyframes pn-hero-settle{from{opacity:.45;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
+.pn-seam .fl-pill{--tw-accent:rgb(var(--pn-accent));--tw-ink:var(--wl-ink);--tw-muted:var(--wl-sub);--tw-danger:var(--wl-cost);background:var(--wl-card);border-color:var(--wl-line);color:var(--wl-sub)}
 .pn-seam .fl-btn{border-color:var(--wl-line);color:var(--wl-sub)}
 .pn-seam .fl-btn:hover{color:var(--wl-ink);border-color:var(--wl-edge)}
 .pn-fx-ribbon{position:relative;overflow:hidden}
@@ -1028,7 +845,7 @@ export const FX_CSS = `
    halves of those rules (the gradient, the scanlines) stay; they cost one
    paint, not a frame budget. */
 @media (hover:none){.pn-fx-conic-btn:hover,.group:hover .pn-fx-conic-btn,.pn-fx-conic-tile:hover,.pn-fx-ants:hover,.pn-fx-cal:hover .pn-fx-cal-bell{animation:none!important}}
-@media (prefers-reduced-motion:reduce){.pn-sticky,.pn-fx-conic-btn,.pn-fx-conic-tile,.pn-fx-popmix>span,.pn-fx-shake:hover,.pn-fx-slab,.pn-fx-stamp::after,.pn-fx-peek,.pn-fx-peek::after,.pn-fx-rank-bar,.pn-fx-next-arrow,.pn-fx-dose-dot,.pn-fx-hand-chip,.pn-fx-type:hover .pn-fx-icons svg,.pn-fx-ants:hover,.pn-fx-seal-chip,.pn-fx-fill,.pn-fx-cal-pill,.pn-fx-cal-bell,.pn-fx-meds-cap,.pn-fx-meds-fill,.pn-fx-meds-due,.pn-fx-meds-done,.pn-fx-meds-next,.pn-fx-meds-row,.pn-fx-meds-ring,.pn-fx-meds-ring svg,.pn-fx-meds-seg,.pn-fx-ninja-caret,.pn-seen,.pn-receipt-wrap,.pn-receipt-line,.pn-receipt-line::after,.pn-receipt-total,.pn-receipt-total-sum,.pn-receipt-stamp>span,.pn-hero-in,.pn-hero-totp,.pn-hero-mood-line,.pn-hero-mood-area,.pn-hero-mood-dot,.pn-hero-mood-pulse{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.pn-sticky,.pn-fx-conic-btn,.pn-fx-conic-tile,.pn-fx-popmix>span,.pn-fx-shake:hover,.pn-fx-slab,.pn-fx-stamp::after,.pn-fx-peek,.pn-fx-peek::after,.pn-fx-rank-bar,.pn-fx-next-arrow,.pn-fx-dose-dot,.pn-fx-hand-chip,.pn-fx-type:hover .pn-fx-icons svg,.pn-fx-ants:hover,.pn-fx-seal-chip,.pn-fx-fill,.pn-fx-cal-pill,.pn-fx-cal-bell,.pn-fx-meds-cap,.pn-fx-meds-fill,.pn-fx-meds-due,.pn-fx-meds-done,.pn-fx-meds-next,.pn-fx-meds-row,.pn-fx-meds-ring,.pn-fx-meds-ring svg,.pn-fx-meds-seg,.pn-fx-ninja-caret,.pn-seen,.pn-receipt-wrap,.pn-receipt-line,.pn-receipt-line::after,.pn-receipt-total,.pn-receipt-total-sum,.pn-receipt-stamp>span,.pn-hero-in,.pn-hero-ch,.pn-hero-ch-settled,.pn-hero-totp,.pn-hero-mood-line,.pn-hero-mood-area,.pn-hero-mood-dot,.pn-hero-mood-pulse{animation:none!important;transition:none!important}}
 `;
 
 /**
@@ -1080,7 +897,7 @@ function AuthCardShell({
             until those four controls at 375px pushed the wordmark
             underneath them. min-w-0 + truncate + shrink-0 are the backstop
             for the narrowest phones, same as the landing header. */}
-        <div className="flex items-center justify-between gap-3 mb-8">
+        <div className="flex items-center justify-between gap-3 mb-5 sm:mb-8">
           {headerBack ? (
             <button type="button" onClick={headerBack} className="flex min-w-0 cursor-pointer items-center gap-3">
               {logoInner}
@@ -1111,7 +928,7 @@ function AuthCardShell({
             </span>
           )}
         </div>
-        <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-card)] shadow-sm p-5 sm:p-6">
+        <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-card)] shadow-sm p-4 sm:p-6">
           {children}
         </div>
       </div>
@@ -1135,6 +952,7 @@ export function LandingPage({
   // The noun the hero heading shows, which the small app window follows.
   const [heroWord, setHeroWord] = useState<string>(HERO_WORDS[0]);
   const priceMath = usePriceMath(isBetaPricing() ? EARLY_PRICE : PRO_PRICE);
+  const earlyDaysLeft = isBetaPricing() ? earlyPriceDaysLeft() : null;
   const { auth } = useAuth();
   // Drives the live-demo shot below, which ships as a light and a dark
   // capture. Read here rather than through a CSS class pair so only the
@@ -1385,8 +1203,10 @@ export function LandingPage({
     );
   }
 
+  const showEarlyFooterBar = earlyDaysLeft !== null && !dismissedAnnouncements.includes(EARLY_PRICE_BANNER_ID);
+
   return (
-    <div className="pn-washi min-h-screen bg-[var(--wl-bg)] text-[var(--wl-ink)] overflow-x-clip">
+    <div className={`pn-washi min-h-screen bg-[var(--wl-bg)] text-[var(--wl-ink)] overflow-x-clip${showEarlyFooterBar ? ' pb-16 sm:pb-14' : ''}`}>
       <style>{FX_CSS}</style>
 
       <AnnouncementBanner
@@ -1863,7 +1683,7 @@ export function LandingPage({
                 {t('ninja.tileBlurb', { key: KEY_OS === 'mac' ? '⌘K' : 'Ctrl+K' })}
               </p>
               <div className="mt-4 flex flex-wrap gap-1.5">
-                {([['chipDates', CalendarPlus], ['chipAppend', ListChecks], ['chipTab', ArrowLineRight], ['chipTags', Hash], ['chipDay', CalendarBlank], ['chipLink', LinkSimple]] as const).map(([k, Glyph]) => (
+                {([['chipDates', CalendarPlus], ['chipSyntax', Sparkle], ['chipAppend', ListChecks], ['chipTab', ArrowLineRight], ['chipTags', Hash], ['chipDay', CalendarBlank], ['chipLink', LinkSimple]] as const).map(([k, Glyph]) => (
                   <span key={k} className="inline-flex items-center gap-1 rounded-full border-[1.5px] border-[var(--wl-chip-border)] bg-[var(--wl-card)] px-2.5 py-1 text-meta font-semibold text-[var(--wl-chip-text)] [&_svg]:text-accent dark:[&_svg]:text-blue-300">
                     <Glyph weight="duotone" />
                     {t(`ninja.${k}`)}
@@ -1984,7 +1804,7 @@ export function LandingPage({
             <DownloadTile href={WINDOWS_SETUP_URL} name="Windows" version={platformVersions.Windows} tileBg="#E7EFF8" iconColor="#0078D4" icon={<WindowsLogo size={42} weight="fill" />} />
             <DownloadTile onClick={() => { setAndroidOpen(false); setPkgOpen(false); setLinuxOpen((v) => !v); }} expanded={linuxOpen} name="Linux" version={platformVersions.Linux} tileBg="#F5E9C8" icon={<TuxMark size={46} />} />
             <DownloadTile onClick={() => { setLinuxOpen(false); setPkgOpen(false); setAndroidOpen((v) => !v); }} expanded={androidOpen} name="Android" version={platformVersions.Android} tileBg="#E7F0E0" iconColor="#3DDC84" icon={<AndroidLogo size={44} weight="fill" />} />
-            <DownloadTile href={APP_STORE_URL} name="iOS" note={t('downloads.appStore')} tileBg="#EDE8D8" iconColor="#1C1917" icon={<AppleLogo size={42} weight="fill" />} />
+            <DownloadTile href={APP_STORE_URL} name="iOS" version={platformVersions.iOS} note={t('downloads.appStore')} tileBg="#EDE8D8" iconColor="#1C1917" icon={<AppleLogo size={42} weight="fill" />} />
           </div>
           {linuxOpen && (
             <div dir="ltr" className="mx-auto mt-6 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-left"> {/* rtl-ok: code sample stays LTR */}
@@ -2075,6 +1895,7 @@ export function LandingPage({
                 <div className="min-w-[175px] flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-[var(--wl-ink)]">
                     <a href={PLAY_STORE_URL} target="_blank" rel="noopener" className="underline hover:no-underline">Google Play</a>
+                    {platformVersions.Play && <span className="font-mono text-meta font-normal text-[var(--wl-muted)]">v{platformVersions.Play}</span>}
                     <UpdatePill auto />
                   </span>
                   <span className="mt-0.5 block text-body text-[var(--wl-sub)]">{t('downloads.playDesc')}</span>
@@ -2238,7 +2059,7 @@ export function LandingPage({
                 tool="Homebrew"
                 selfUpdates
                 desc={t('downloads.pkgBrewDesc')}
-                cmd="brew install privacynotes"
+                cmd={HOMEBREW_CMD}
               />
               <PkgCmd
                 divider
@@ -2247,7 +2068,7 @@ export function LandingPage({
                 tool="winget"
                 selfUpdates
                 desc={t('downloads.pkgWingetDesc')}
-                cmd="winget install LifetimeLabs.PrivacyNotes"
+                cmd={WINGET_CMD}
               />
               <p className="border-t border-[var(--wl-ink)]/10 px-4 py-3 text-small leading-relaxed text-[var(--wl-sub)]">
                 {t('downloads.pkgFootnote')}
@@ -2643,6 +2464,11 @@ export function LandingPage({
           <Kicker>{t('comparison.kicker')}</Kicker>
           <h2 className="text-display-2 sm:text-display-4 font-black tracking-tight text-[var(--wl-ink)] mb-6">
             {priceMath.heading}
+            {earlyDaysLeft !== null && (
+              <span className="ms-2.5 inline-flex align-middle rounded-full bg-[var(--wl-amber-text)] px-3 py-1 text-small font-semibold leading-snug tracking-normal text-white dark:text-[var(--wl-bg)] tabular-nums">
+                {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: earlyDaysLeft })}
+              </span>
+            )}
           </h2>
           <div className="rounded-2xl border-2 border-[var(--wl-edge)] overflow-hidden text-body">
             {priceMath.picker}
@@ -2677,9 +2503,22 @@ export function LandingPage({
                   {isBetaPricing() && <span className="text-body font-bold text-[var(--wl-slab-sub)] line-through">${PRO_PRICE}</span>}
                   <span className="text-display-2 font-black">${isBetaPricing() ? EARLY_PRICE : PRO_PRICE}</span>
                   <span className="text-small font-semibold">{t('comparison.usProOnce')}</span>
-                  {isBetaPricing() && <span className="rounded-full bg-white/10 px-2 py-0.5 text-meta font-bold uppercase tracking-wider">{t('pricing.earlyAdopterBadge')}</span>}
+                  {isBetaPricing() && (
+                    earlyDaysLeft !== null ? (
+                      <span className="rounded-full bg-amber-400 px-3 py-1 text-small font-semibold leading-snug text-neutral-950 tabular-nums">
+                        {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: earlyDaysLeft })}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-meta font-bold uppercase tracking-wider">{t('pricing.earlyAdopterBadge')}</span>
+                    )
+                  )}
                 </div>
-                <div className="mt-1.5 text-small leading-relaxed text-[var(--wl-slab-sub)]">{t('comparison.usProLine', { price: STORAGE_ADDON_PRICE.toFixed(2) })}</div>
+                {earlyDaysLeft !== null && (
+                  <div className="mt-1.5 text-small font-medium leading-relaxed text-[var(--wl-on-slab)]">
+                    {t('billing:upgrade.earlyPriceEndsPrice', { early: EARLY_PRICE, price: PRO_PRICE })}
+                  </div>
+                )}
+                <div className="mt-1.5 text-small leading-relaxed text-[var(--wl-slab-sub)]">{t('comparison.usProLine', { price: STORAGE_ADDON_PRICE })}</div>
                 {cryptoCheckoutReleased() && <div className="mt-1 text-small leading-relaxed text-[var(--wl-slab-sub)]">{t('pricing.payMethods')}</div>}
               </div>
               {/* The ask sits right under the answer. */}
@@ -3016,6 +2855,53 @@ export function LandingPage({
       </main>
 
       <SiteFooter />
+
+      {/* Fixed, dismissable bottom bar: stays clear of the sticky top nav and
+          persists dismissal in localStorage (siteDismissedIds). */}
+      {showEarlyFooterBar && (
+        <div
+          role="region"
+          aria-label={t('billing:upgrade.earlyPriceLimited')}
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--wl-amber-border)] bg-[var(--wl-tint-amber)]/95 backdrop-blur pb-[var(--pn-safe-bottom)] shadow-[0_-4px_20px_rgba(0,0,0,0.12)]"
+        >
+          <div className="mx-auto flex max-w-5xl xl:max-w-7xl items-center justify-between gap-3 px-4 sm:px-8 py-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-body leading-snug">
+              <span className="shrink-0 rounded-full bg-[var(--wl-amber-text)] px-3 py-1 text-small font-semibold leading-snug text-white dark:text-[var(--wl-bg)] tabular-nums">
+                {t('billing:upgrade.earlyPriceLimited')} · {t('billing:upgrade.earlyPriceDaysLeft', { count: earlyDaysLeft })}
+              </span>
+              <span className="sm:hidden font-semibold text-[var(--wl-ink)]">
+                {t('billing:upgrade.earlyPriceBarNarrow', { early: EARLY_PRICE, price: PRO_PRICE })}
+              </span>
+              <span className="hidden sm:inline text-[var(--wl-ink)]">
+                <strong className="font-bold">{t('billing:upgrade.earlyPriceBarHeadline')}</strong>
+                {' '}
+                <span className="font-medium">{t('billing:upgrade.earlyPriceEndsPrice', { early: EARLY_PRICE, price: PRO_PRICE })}</span>
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <a
+                href="#price"
+                className="rounded-lg border border-[var(--wl-edge)]/25 bg-[var(--wl-card)] px-3.5 py-1.5 text-body font-semibold text-[var(--wl-ink)] transition hover:border-[var(--wl-edge)]/55 whitespace-nowrap"
+              >
+                {t('header.pricing')}
+              </a>
+              <button
+                type="button"
+                aria-label={t('common:updateToast.dismiss')}
+                onClick={() => {
+                  dismissOnSite(EARLY_PRICE_BANNER_ID);
+                  setDismissedAnnouncements((prev) =>
+                    prev.includes(EARLY_PRICE_BANNER_ID) ? prev : [...prev, EARLY_PRICE_BANNER_ID],
+                  );
+                }}
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--wl-sub)] transition hover:bg-[var(--wl-ink)]/10 hover:text-[var(--wl-ink)]"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

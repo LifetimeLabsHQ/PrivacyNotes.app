@@ -17,19 +17,21 @@ import {
   pinWrapIsPasscode,
   isBiometricKeyBound,
   onWrappedBlobChange,
-  removeBiometricCredential,
   removeStoredPhrase,
   setUpBiometricAgain,
   noPrfHere,
   shouldOfferBinding,
   sealedLocalPinWrap,
   storeBuiltPinWrap,
-  unlockWithBiometricDetailed,
 } from '../biometric';
+import { disableBiometricUnlock } from './disableBiometric';
 import {
   holdPinSurface,
   clearPinFailures,
+  DURESS_HASH_KEY,
+  duressPinIsPasscode,
   getPinLockoutState,
+  hasDuressPin,
   hasPin,
   markPinUnlocked,
   pinCredentialStamp,
@@ -50,6 +52,13 @@ import { dropLocalPinWrapIfNotKept } from '../pinRecovery';
 import type { UserSettings } from '../userSettings';
 import { detectPlatform } from '../devices';
 import { captureBlockSupported, setCaptureBlock, shouldArmPrivacyScreen, useCaptureBlock } from '../privacyScreen';
+import {
+  CLEAR_CLIPBOARD_CHOICES,
+  clearClipboardSupported,
+  setClearClipboard,
+  useClearClipboard,
+  type ClearClipboardSeconds,
+} from '../clipboard';
 import { TIMEOUT_OPTIONS } from './timeoutOptions';
 import { HelpChip } from '../HelpChip';
 
@@ -75,9 +84,22 @@ export function boundStatusKey(platform: string, build: string, software = false
 const COVERS_ON_SWITCH = shouldArmPrivacyScreen(true, detectPlatform());
 /** True only where the operating system lets an app stay out of a capture. */
 const CAPTURE_BLOCK_SUPPORTED = captureBlockSupported();
+/** True only on native builds (desktop and mobile) where clipboard auto-clear works honestly. */
+const CLEAR_CLIPBOARD_SUPPORTED = clearClipboardSupported();
+
+const CLEAR_CLIPBOARD_KEYS: Record<ClearClipboardSeconds, string> = {
+  0: 'twoFactor.offBadge',
+  10: 'timeout.sec10',
+  20: 'timeout.sec20',
+  30: 'timeout.sec30',
+  60: 'timeout.min1',
+  120: 'timeout.min2',
+  300: 'timeout.min5',
+};
 
 export function BiometricTab({
   phrase,
+  pubkey,
   userSettings,
   onSettingsChange,
   timeoutMinutes,
@@ -106,8 +128,23 @@ export function BiometricTab({
 }) {
   const { t } = useTranslation('security');
   const captureBlocked = useCaptureBlock();
+  const clearClipboardSecs = useClearClipboard();
+  const clearClipboardId = useId();
   const [deviceSupported, setDeviceSupported] = useState<boolean | null>(null);
   const [enrolled, setEnrolled] = useState(() => hasBiometricCredential());
+  const [duressActive, setDuressActive] = useState(() => hasDuressPin());
+  const [duressIsPass, setDuressIsPass] = useState(() => duressPinIsPasscode());
+  useEffect(() => {
+    const syncDuress = () => {
+      setDuressActive(hasDuressPin());
+      setDuressIsPass(duressPinIsPasscode());
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === DURESS_HASH_KEY) syncDuress();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   // Bound: the passkey's PRF (in a browser) or the device's secure hardware
   // (in the apps) gives the key, and nothing beside the wrap opens it. An
   // unbound browser enrollment is offered a set-up-again; an unbound app
@@ -261,30 +298,18 @@ export function BiometricTab({
   }
 
   async function doDisable() {
-    // With no PIN wrap behind it the fingerprint is this device's last door,
-    // and the app lock goes with it. The phrase goes back at rest first, and
-    // the fingerprint and the flag come off only once it reads back: a write
-    // the store refused leaves both where they were.
-    // A PIN wrap sealed under a device key that no longer opens it is no door
-    // (pin-wrap-hardening.md section 5.4, C2-1).
-    const lastDoor = !hasPinWrappedPhrase() || !(await localPinWrapOpens());
     setError(null);
-    // The fingerprint that turned the lock on turns it off. An open app alone
-    // is not enough: removing the last door puts the phrase back at rest, and
-    // every later start opens without a prompt. A hardware key the OS
-    // destroyed has nothing left to ask, so it goes without one.
-    // Spec: docs/contrib/biometric-unlock.md (Disabling biometric)
-    const proof = await unlockWithBiometricDetailed(t('biometricTab.disable'), t('common:actions.cancel'));
-    if (!proof.phrase && proof.failure !== 'gone') {
-      setError(t('lockScreen.biometricFailed'));
+    const result = await disableBiometricUnlock({
+      phrase,
+      userSettings,
+      onSettingsChange,
+      promptLabel: t('biometricTab.disable'),
+      cancelLabel: t('common:actions.cancel'),
+    });
+    if (!result.ok) {
+      setError(t(result.errorKey));
       return;
     }
-    if (lastDoor && !(await persistStoredPhrase(phrase))) {
-      setError(t('appLock.phraseNotSaved'));
-      return;
-    }
-    removeBiometricCredential();
-    if (lastDoor) onSettingsChange({ ...userSettings, appLockEnabled: false }, userSettings);
     setEnrolled(false);
     setCannotBind(false);
     readBinding();
@@ -498,18 +523,7 @@ export function BiometricTab({
               icon={<AppWindow className="text-accent" />}
               label={t('biometricTab.lockOnOpen')}
               labelClassName={`${ROW_TITLE} ${lockReady ? 'text-pn' : 'text-pn-muted'}`}
-              description={
-                <>
-                  {t('biometricTab.lockOnOpenHint')}
-                  {/* Phone only. The desktop apps and the browser show no stored
-                      picture of a backgrounded app, so there is nothing to cover
-                      and the sentence would be untrue on three platforms.
-                      Spec: docs/internal/specs/app-switcher-privacy-screen.md */}
-                  {COVERS_ON_SWITCH && (
-                    <span className="block mt-0.5">{t('biometricTab.lockHidesOnSwitch')}</span>
-                  )}
-                </>
-              }
+              description={t('biometricTab.lockOnOpenHint')}
               checked={appLockOn}
               onChange={() => void handleAppLockToggle()}
               disabled={!lockReady || (!appLockOn && !armReady)}
@@ -586,6 +600,7 @@ export function BiometricTab({
                 onComplete={(v) => void confirmPinForAppLock(v)}
                 autoFocus
                 compact
+                fill
                 disabled={pinConfirmBusy}
               />
             </div>
@@ -674,6 +689,15 @@ export function BiometricTab({
               <span className="font-medium">{t('biometricTab.enrolledOnDevice')}</span>
             </Callout>
 
+            {duressActive && (
+              <Callout
+                tone="warning"
+                title={duressIsPass ? t('duressPin.biometricWarningTitlePasscode') : t('duressPin.biometricWarningTitle')}
+              >
+                {duressIsPass ? t('duressPin.biometricWarningPasscode') : t('duressPin.biometricWarning')}
+              </Callout>
+            )}
+
             {bound && (
               <p className={`${SETTINGS_HELP} leading-relaxed`}>
                 {t(boundStatusKey(detectPlatform(), __PN_BUILD_PLATFORM__, inSoftware))}
@@ -757,10 +781,44 @@ export function BiometricTab({
           <Switch
             setting="security.blockCapture"
             label={t('biometricTab.blockCapture')}
-            description={t('biometricTab.blockCaptureHint')}
+            description={
+              <>
+                {t('biometricTab.blockCaptureHint')}
+                {/* Phone only. Desktop apps and the browser leave no stored
+                    picture of a backgrounded app, so the line stays phone-only.
+                    Spec: docs/internal/specs/app-switcher-privacy-screen.md */}
+                {COVERS_ON_SWITCH && (
+                  <span className="block mt-0.5">{t('biometricTab.lockHidesOnSwitch')}</span>
+                )}
+              </>
+            }
             checked={captureBlocked}
             onChange={setCaptureBlock}
           />
+        </div>
+      )}
+
+      {CLEAR_CLIPBOARD_SUPPORTED && (
+        <div data-setting="security.clearClipboard" className="pt-4 border-t border-divider space-y-1.5">
+          <label htmlFor={clearClipboardId}>
+            <RowTitle icon={Timer}>{t('biometricTab.clearClipboard')}</RowTitle>
+          </label>
+          <Select
+            id={clearClipboardId}
+            size="sm"
+            className="w-full"
+            value={String(clearClipboardSecs)}
+            onChange={(e) => setClearClipboard(Number(e.target.value) as ClearClipboardSeconds)}
+          >
+            {CLEAR_CLIPBOARD_CHOICES.map((secs) => (
+              <option key={secs} value={secs}>
+                {t(CLEAR_CLIPBOARD_KEYS[secs])}
+              </option>
+            ))}
+          </Select>
+          <p className={`${SETTINGS_HELP} leading-relaxed`}>
+            {t('biometricTab.clearClipboardHint')}
+          </p>
         </div>
       )}
 

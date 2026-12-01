@@ -35,12 +35,20 @@ function write(key: string, on: boolean): void {
   listeners.forEach((l) => l());
 }
 
+export function getCheckInCardShown(): boolean {
+  return read(CHECK_IN_KEY);
+}
+
 export function useCheckInCardShown(): boolean {
   return useSyncExternalStore(subscribe, () => read(CHECK_IN_KEY));
 }
 
 export function setCheckInCardShown(on: boolean): void {
   write(CHECK_IN_KEY, on);
+}
+
+export function getMedicationCardShown(): boolean {
+  return read(MEDICATION_KEY);
 }
 
 export function useMedicationCardShown(): boolean {

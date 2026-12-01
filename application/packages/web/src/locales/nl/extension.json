@@ -7,6 +7,7 @@
     "commandLock": "De kluis vergrendelen",
     "commandGenerate": "Een wachtwoord genereren en kopiëren",
     "commandSaveBookmark": "De pagina als bladwijzer opslaan",
+    "commandSaveTabs": "Open tabbladen als bladwijzers opslaan",
     "commandNewNote": "Een nieuwe notitie schrijven"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nieuwe notitie van selectie",
     "saveLinkBookmark": "Link als bladwijzer opslaan",
     "saveLinkedPage": "Gelinkte pagina als notitie opslaan",
-    "fillLogin": "Login voor deze site invullen",
-    "copyLogin": "Login voor deze site kopiëren",
-    "addLogin": "Een login voor deze site toevoegen",
-    "generatePassword": "Een wachtwoord genereren"
+    "fillLogin": "Login invullen",
+    "copyLogin": "Login kopiëren",
+    "addLogin": "Login toevoegen",
+    "saveTabBookmark": "Tabblad als bladwijzer opslaan",
+    "saveTabNote": "Tabblad als notitie opslaan",
+    "saveOpenTabs": "Open tabbladen opslaan",
+    "saveSelectedTabs": "Geselecteerde tabbladen opslaan",
+    "saveTabsInBrand": "Tabbladen opslaan in PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Een spatie of komma tussen tags. De # is optioneel.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Deze browser verbinden",
     "step1": "Open PrivacyNotes op deze computer of ga naar use.privacynotes.app.",
-    "step2": "Open Instellingen > Extensie en kies Code maken.",
+    "step2": "Open Instellingen > Downloads > Browserextensie en kies Code maken.",
     "step3": "Plak de code hier.",
     "codeLabel": "Code uit de app",
     "paste": "Plakken",
     "connect": "Verbinden",
     "badCode": "Deze code is niet volledig. Kopieer hem opnieuw uit de app.",
-    "usedCode": "Deze code is al gebruikt of ouder dan 10 minuten. Maak een nieuwe in de app. Je verbonden browsers staan in Instellingen > Extensie.",
+    "usedCode": "Deze code is al gebruikt of ouder dan 10 minuten. Maak een nieuwe in de app. Je verbonden browsers staan in Instellingen > Downloads > Browserextensie.",
     "offline": "PrivacyNotes is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
     "connected": "Verbonden",
     "connectedClips": "Clips staan klaar.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Openbare sleutel gekopieerd",
     "autoLock": "Automatisch vergrendelen",
     "lockHeader": "De kluis vergrendelen na",
+    "clearClipboard": "Klembord wissen",
     "unlockToCopy": "Ontgrendel om te kopiëren",
     "omniboxDefault": "Je PrivacyNotes-kluis doorzoeken op %s",
     "omniboxUnlock": "Ontgrendel PrivacyNotes om te zoeken",
     "moreOptions": "Meer opties",
-    "editNotSaved": "Je wijziging aan {{name}} heeft je Kluis nooit bereikt, dus de login houdt zijn oude waarden. Bewerk hem opnieuw om de wijziging op te slaan."
+    "editNotSaved": "Je wijziging aan {{name}} heeft je Kluis nooit bereikt, dus de login houdt zijn oude waarden. Bewerk hem opnieuw om de wijziging op te slaan.",
+    "editCustomFieldsHelp": "Nieuwe velden worden bij de volgende synchronisatie toegevoegd. Bestaande velden blijven in PrivacyNotes.",
+    "customFieldTooLong": "De naam (max. 200) of waarde (max. 4.000) van het eigen veld is te lang."
+  },
+  "cards": {
+    "addTitle": "Kaart toevoegen",
+    "editTitle": "Kaart bewerken"
+  },
+  "ssh": {
+    "addTitle": "SSH-sleutel toevoegen",
+    "editTitle": "SSH-sleutel bewerken",
+    "generateEd25519": "Ed25519-sleutelpaar genereren",
+    "generating": "Genereren...",
+    "generateUnsupported": "Ed25519 wordt niet ondersteund in deze browser. Plak je sleutels handmatig.",
+    "privateKeyReplacePlaceholder": "Opgeslagen in je PrivacyNotes-kluis - plak of genereer om te vervangen",
+    "passphraseReplacePlaceholder": "Opgeslagen in je PrivacyNotes-kluis - typ om te vervangen",
+    "privateKeyEditHelp": "Je bestaande privésleutel blijft in PrivacyNotes, tenzij je een nieuwe plakt of genereert.",
+    "privateKeyRevealHint": "Klik om de privésleutel in te voeren of te tonen",
+    "hidePrivateKey": "Privésleutel verbergen",
+    "showPrivateKey": "Privésleutel tonen",
+    "fingerprintCopied": "Vingerafdruk gekopieerd",
+    "privateKeyCopied": "Privésleutel gekopieerd",
+    "passphraseCopied": "Wachtwoordzin gekopieerd"
   },
   "shortcuts": {
     "notSet": "Niet ingesteld",
@@ -171,6 +199,8 @@
     "clearsIn": "Wordt gewist over {{seconds}} s",
     "copyFailed": "Kopiëren mislukt",
     "loginSaved": "Login opgeslagen",
+    "cardSaved": "Kaart opgeslagen",
+    "sshSaved": "SSH-sleutel opgeslagen",
     "vaultNextSync": "Verschijnt in je Kluis bij de volgende synchronisatie",
     "noteSaved": "Notitie opgeslagen",
     "notesNextSync": "Verschijnt in Notities bij de volgende synchronisatie",
@@ -219,6 +249,30 @@
     "title": "Map en tags",
     "unlockToPick": "Ontgrendel de Kluis om te kiezen",
     "addTag": "Tag toevoegen...",
-    "proFolders": "Mappen zijn een Pro-functie. Open PrivacyNotes om te upgraden."
+    "proFolders": "Mappen zijn een Pro-functie. Open PrivacyNotes om te upgraden.",
+    "createInFolder": "In {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Tabbladen opslaan",
+    "bookmarkAgain": "Opnieuw als bladwijzer opslaan",
+    "emptyTitle": "Geen webtabbladen om op te slaan",
+    "emptyBody": "Open eerst een of meer websitetabbladen in dit venster.",
+    "collapsed_other": "{{count}} dubbele open tabbladen samengevoegd",
+    "pinnedUnchecked": "Vastgezette tabbladen staan standaard uitgevinkt",
+    "groupFolders": "Tabbladgroepen opslaan als mappen",
+    "groupFoldersHelp": "Maakt submappen aan bij synchronisatie: {{groups}}",
+    "groupFoldersPro": "Mappen voor tabbladgroepen zijn een Pro-functie. Open PrivacyNotes om te upgraden.",
+    "groupFoldersUnlock": "Ontgrendel de Kluis om tabbladgroepen als mappen op te slaan",
+    "closeTabs": "Opgeslagen tabbladen sluiten",
+    "closeTabsHelp": "Sluit aangevinkte tabbladen zodra ze zijn opgeslagen; vastgezette tabbladen blijven open.",
+    "saveButton_other": "{{count}} tabbladen opslaan",
+    "savedButton_other": "{{count}} tabbladen opgeslagen",
+    "noticeSaved_other": "{{count}} tabbladen opgeslagen",
+    "bookmarksNextSync": "Verschijnt in Bladwijzers bij de volgende synchronisatie",
+    "failed": "Kon deze tabbladen niet opslaan. Probeer het opnieuw.",
+    "noticeSaved_one": "{{count}} tabblad opgeslagen",
+    "savedButton_one": "{{count}} tabblad opgeslagen",
+    "saveButton_one": "{{count}} tabblad opslaan",
+    "collapsed_one": "{{count}} dubbel open tabblad samengevoegd"
   }
 }

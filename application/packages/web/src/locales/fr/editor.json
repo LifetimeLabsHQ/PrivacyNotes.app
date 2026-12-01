@@ -299,6 +299,9 @@
     "collapse": "Replier la section",
     "expand": "Déplier la section"
   },
+  "completedTasks": {
+    "title": "Terminées"
+  },
   "math": {
     "sourceLabel": "Source LaTeX"
   },
@@ -384,6 +387,8 @@
     "cardCount_many": "{{count}} cartes",
     "cardCount_other": "{{count}} cartes",
     "addColumn": "Ajouter une colonne",
+    "syncDone": "Déplacer les cochées vers Terminé",
+    "doneColumn": "Colonne Terminé",
     "removeBoard": "Retirer le tableau",
     "moveTo": "Déplacer vers"
   },

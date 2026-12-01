@@ -10,6 +10,7 @@ import { Favicon } from '../VaultItem';
 import { OverflowTip } from '../OverflowTip';
 import { HoverLabel } from '../HoverLabel';
 import { isItemDrag, readItemDrag } from '../itemDrag';
+import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { DRAG_SOURCE, DropLine, halfOf, nearestRow, usePointerReorder } from '../ui';
 
 /** The width of a pinned tab, which is its icon alone (`w-10` on the tab). */
@@ -239,7 +240,7 @@ export default function TabStrip({
   );
 
   return (
-    <div className={`flex items-end shrink-0 select-none border-b border-divider ps-2 ${zen ? '' : 'bg-surface-1'}`}>
+    <div {...MAC_DRAG_PROPS} data-zen={zen ? 'on' : undefined} className={`pn-mac-editor-tabs flex items-end shrink-0 select-none border-b border-divider ps-2 ${zen ? '' : 'bg-surface-1'}`}>
     <div className="relative flex-1 min-w-0 flex">
     {cut.start && fade('start')}
     {cut.end && fade('end')}
@@ -375,6 +376,7 @@ function Tab({
   return (
     <div
       role="tab"
+      data-tauri-drag-region="false"
       aria-selected={active}
       tabIndex={active ? 0 : -1}
       data-tab-id={n.id}

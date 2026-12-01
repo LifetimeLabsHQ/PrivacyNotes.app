@@ -292,6 +292,9 @@
     "collapse": "섹션 접기",
     "expand": "섹션 펼치기"
   },
+  "completedTasks": {
+    "title": "완료됨"
+  },
   "math": {
     "sourceLabel": "LaTeX 소스"
   },
@@ -373,6 +376,8 @@
     "columnCount_other": "{{count}}개 열",
     "cardCount_other": "카드 {{count}}개",
     "addColumn": "열 추가",
+    "syncDone": "체크한 카드를 완료로 이동",
+    "doneColumn": "완료 열",
     "removeBoard": "보드 제거",
     "moveTo": "이동할 열"
   },

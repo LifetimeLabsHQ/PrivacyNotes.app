@@ -16,9 +16,8 @@ allowBuilds:
 minimumReleaseAge: 1440
 # Security floors for transitive copies a parent pins below the advisory fix
 # (Dependabot alerts 18, 35-44, 46). Each entry is deleted once every parent
-# accepts the fixed version on its own. CI and local pnpm read this copy; the
-# copy in the root package.json is for a contributor still on pnpm 9, so keep
-# the two equal.
+# accepts the fixed version on its own. CI and local pnpm both run the version
+# `packageManager` names (pnpm 12+), which reads `overrides` only here.
 # Spec: docs/internal/dependency-migration.md (security overrides)
 overrides:
   'nanoid@<3.3.18': ^3.3.18

@@ -25,6 +25,7 @@ import { runImport } from './importRun';
 import { withFolderPathTags } from './folderImport';
 import { withBrowserTags } from './browserBookmarks';
 import type { ImporterEntry, ParsedImport, ImportedNote, RestoreCounts } from './types';
+import { effectiveNoteTags } from '../inlineTags';
 import { useAuth } from '../auth';
 import { recordAdminEvent } from '../adminEvents';
 import type { LocalNote } from '../db';
@@ -32,22 +33,28 @@ import { BackupWrongKeyError, missingItemsLabel } from '../export';
 import { extractPhraseFromScan } from '../qrSignIn';
 import { QrScannerModal } from '../QrScannerModal';
 import type { FolderDef } from '../folders';
+import type { Space } from '../spaces';
 import { destinationGroups, existingImportFolder, type ImportDestination, type ImportTarget } from './destination';
-import { Archive, ArrowCounterClockwise, ClockCounterClockwise, Heartbeat, BookmarkSimple, BookOpenText, BracketsCurly, CalendarDots, CalendarPlus, FileArrowDown, FileArrowUp, FileHtml, FileText, FileZip, Globe, Key, Lock, LockOpen, Note, Scan, Upload, AddressBook, NEW_GLYPHS, EXPORT_GLYPHS, PILLAR_GLYPHS } from '../icons';
+import { Archive, ArrowCounterClockwise, ClockCounterClockwise, Heartbeat, BookmarkSimple, BookOpenText, BracketsCurly, CalendarDots, CalendarPlus, FileArrowDown, FileArrowUp, FileHtml, FileText, FileZip, Gear, Globe, Key, Lock, LockOpen, MapPin, Note, Scan, Upload, AddressBook, NEW_GLYPHS, EXPORT_GLYPHS, PILLAR_GLYPHS } from '../icons';
+import type { ParsedSettingsBackup } from '../settingsBackup';
 import { goesToCalendarFile } from '../schedule';
 import { proUnlocked } from '../demo';
 import { backupSettingsNames } from '../backupRestore';
 import { listOf } from '../scheduleText';
 import { RESTORE_WAIT_LINE, restoreGateNow, useRestoreGate, type RestoreGate } from '../pullState';
 import { formatBytes } from '../formatBytes';
+import { readLocation } from '../noteLocation';
+import { extractFirstTrackFromBody } from '../geoTrack';
+import { deriveDisplayTitle, toLocalIso } from '../notesViewUtils';
 import { useEscapeToClose } from '../useEscapeToClose';
 import { SETTINGS_BTN, SETTINGS_HELP, SectionEyebrow, SettingsTabStrip, StatTile, settingsTabClass, ROW_TITLE, SETTINGS_CARD as CARD, SETTINGS_CARD_GRID as CARD_GRID, SETTINGS_CARD_REST as CARD_REST, SettingsCardIcon as RowIcon } from '../settingsUI';
-import { Button, Callout, Checkbox, IconUpgrade, ListSearchInput, Modal, ModalFooter, PhraseInput, Select, Spinner, TextField } from '../ui';
+import { Button, Callout, Checkbox, ListSearchInput, Modal, ModalFooter, PhraseInput, ProMark, Select, Spinner, TextField } from '../ui';
 import { calendarFeedUrl, downloadCalendarFeed } from './calendarFeed';
 import { ClipError } from '../clipDownload';
 import { sessionTokenOf } from '../sessionToken';
 import { FEED_ERROR, SubscribedFeeds, useFeedSubscribe, type FeedsControl } from '../calendarFeedUI';
 import { activeLocale } from '../languages';
+import { formatInstant } from '../intlFormat';
 import { helpPath } from '../localeRoutes';
 import { siteHref } from '../siteLinks';
 import { HelpChip } from '../HelpChip';
@@ -55,7 +62,10 @@ import { ImportFileError } from './zipEntry';
 import { holdLockReload } from '../lockReload';
 import { WellnessExportTab } from '../stats/WellnessExport';
 import { usePaneTab } from '../settingsPaneTab';
+import { usesOwnStorage } from '../ownStorageUse';
 import { AutomaticCallout, AutomaticPane } from '../autoBackup/AutomaticPane';
+import { canUseHealthSync, healthSyncPlatform } from '../healthSyncRelease';
+import { textMatcher } from '../textMatch';
 
 /**
  * The `accept` list to hand the file picker, widened on Android.
@@ -124,6 +134,8 @@ export function ImportModal({
   onExportNotesMdZip,
   onImportEncrypted,
   onExportEncryptedZip,
+  onExportSettingsBackup,
+  onRestoreSettingsBackup,
   decryptFullBackup,
   onBlobsRestored,
   onImportFolders,
@@ -135,6 +147,7 @@ export function ImportModal({
   embedded = false,
   wellness,
   calendarFeeds,
+  onOpenHealthSync,
 }: {
   onClose: () => void;
   onImported: (count: number, skippedDuplicates?: number, repaired?: RestoreCounts) => void;
@@ -142,6 +155,8 @@ export function ImportModal({
   embedded?: boolean;
   /** The tracker data for the Wellness tab; without it the tab is not shown. */
   wellness?: Omit<ComponentProps<typeof WellnessExportTab>, 'notes' | 'Row'>;
+  /** Door 2 for Phone Health Sync: opens Settings > Trackers scrolled to Health sync. */
+  onOpenHealthSync?: () => void;
   /** Which Settings page this is: Transfer (Import, Export, Trackers) or
    *  Backup (Manual, Automatic, Restore). */
   section?: 'transfer' | 'backup';
@@ -165,6 +180,8 @@ export function ImportModal({
   onExportNotesMdZip: (ns: LocalNote[]) => void;
   onImportEncrypted: (file: File, foreignPhrase?: string) => Promise<RestoreCounts & { imported: number }>;
   onExportEncryptedZip: (ns: LocalNote[]) => void;
+  onExportSettingsBackup?: () => Promise<void> | void;
+  onRestoreSettingsBackup?: (parsed: ParsedSettingsBackup) => Promise<void> | void;
   /** Decrypts a .pnbackupz into the plain full-backup zip; the modal
    *  then runs the normal zip restore flow on the result. */
   decryptFullBackup: (file: File, foreignPhrase?: string) => Promise<File>;
@@ -180,6 +197,7 @@ export function ImportModal({
     folders: FolderDef[],
     originalIds?: ReadonlyMap<string, string>,
     rootParent?: string | null,
+    space?: Space,
   ) => { idMap: Map<string, string>; created: string[] } | void;
   /** Take back the folders a failed import made (the ids `onImportFolders`
    *  and `onCreateImportFolder` reported as created). */
@@ -210,6 +228,7 @@ export function ImportModal({
     | { kind: 'parsing'; importer: ImporterEntry; status: string }
     | { kind: 'foreignPhrase'; importer: ImporterEntry; file: File; format: 'pnbackupz' | 'pnbackup' }
     | { kind: 'preview'; importer: ImporterEntry; parsed: ParsedImport; file: { name: string; size: number } }
+    | { kind: 'settingsPreview'; parsed: ParsedSettingsBackup; file: { name: string; size: number } }
     | { kind: 'applying'; importer: ImporterEntry }
     | { kind: 'error'; importer: ImporterEntry; message: string; detail?: string };
 
@@ -358,7 +377,11 @@ export function ImportModal({
       const prepared = await prepareImportPreview({
         importer,
         file,
-        quota: createSupabaseQuotaPort(supabase, isPro),
+        quota: {
+          ...createSupabaseQuotaPort(supabase, isPro),
+          // The files of an account in its own storage use none of our room (own-storage.md, section 5).
+          filesElsewhere: async () => auth.status === 'authenticated' && (await usesOwnStorage(auth.pubkey)),
+        },
         isPro,
         onProgress: (msg) =>
           setPhase((prev) =>
@@ -393,6 +416,51 @@ export function ImportModal({
   /** The .pnbackup restore runs in the parent (`onImportEncrypted`); this
    *  stands in for an importer on its progress and error screens, which
    *  name it as our backup. */
+  function settingsBackupImporter(): ImporterEntry {
+    return {
+      id: 'privacynotes', label: t('settingsBackup.label'), description: '', accept: '.json', enabled: true, sourceTag: '',
+      parse: async () => { throw new Error(); },
+      group: null, icon: null, labelKey: 'settingsBackup.label', descKey: null, fileTypes: '', guide: null, restore: true,
+    };
+  }
+
+  async function handleImportSettingsFile(file: File) {
+    const imp = settingsBackupImporter();
+    setPhase({ kind: 'parsing', importer: imp, status: t('status.readingFile') });
+    try {
+      const { parseSettingsBackupFile } = await import('../settingsBackup');
+      const parsed = await parseSettingsBackupFile(file);
+      setPhase({ kind: 'settingsPreview', parsed, file: { name: file.name, size: file.size } });
+    } catch (err) {
+      setPhase({
+        kind: 'error',
+        importer: imp,
+        message: err instanceof Error ? err.message : t('settingsBackup.invalidJson'),
+      });
+    }
+  }
+
+  async function handleConfirmSettingsRestore() {
+    if (phase.kind !== 'settingsPreview' || !onRestoreSettingsBackup) return;
+    const imp = settingsBackupImporter();
+    const gate = restoreGateNow();
+    if (gate !== 'open') {
+      setPhase({ kind: 'error', importer: imp, message: t(RESTORE_WAIT_LINE[gate]) });
+      return;
+    }
+    setPhase({ kind: 'parsing', importer: imp, status: t('settingsBackup.restoring') });
+    try {
+      await onRestoreSettingsBackup(phase.parsed);
+      onClose();
+    } catch (err) {
+      setPhase({
+        kind: 'error',
+        importer: imp,
+        message: err instanceof Error ? err.message : t('settingsBackup.invalidJson'),
+      });
+    }
+  }
+
   function encryptedBackupImporter(): ImporterEntry {
     return {
       id: 'privacynotes', label: t('encryptedBackupLabel'), description: '', accept: '.pnbackup', enabled: true, sourceTag: '',
@@ -447,6 +515,7 @@ export function ImportModal({
         splitOversize,
         dropContactPhotos: !!photoEstimate && (!importPhotos || !photoEstimate.fits),
         sourceTag: autoTag && importer.sourceTag ? importer.sourceTag : undefined,
+        space: restore ? 'personal' : undefined,
       }, {
         mergeFolders: onImportFolders,
         undoFolders: onUndoImportFolders,
@@ -603,6 +672,10 @@ export function ImportModal({
                   <ImportPickPhase
                     onPick={handlePickImporter}
                     calendarFeeds={calendarFeeds}
+                    onOpenHealthSync={onOpenHealthSync ? () => {
+                      if (!embedded) onClose();
+                      onOpenHealthSync();
+                    } : undefined}
                     onCalendarFeed={(file) => {
                       const calendar = IMPORTERS.find((i) => i.id === 'google-calendar');
                       // The Google Calendar importer reads any .ics; the
@@ -671,6 +744,7 @@ export function ImportModal({
                   gate={restoreGate}
                   onPickRestore={handlePickImporter}
                   onImportEncrypted={(file) => void handleImportEncryptedFile(file)}
+                  onImportSettings={onRestoreSettingsBackup ? (file) => void handleImportSettingsFile(file) : undefined}
                 />
               )}
               {phase.kind === 'foreignPhrase' && (
@@ -718,6 +792,9 @@ export function ImportModal({
               {phase.kind === 'preview' && (
                 <PreviewPhase importerLabel={sourceLabel(phase.importer, t)} file={phase.file} parsed={phase.parsed} quotaCheck={quotaCheck} />
               )}
+              {phase.kind === 'settingsPreview' && (
+                <SettingsPreviewPhase file={phase.file} parsed={phase.parsed} />
+              )}
               {phase.kind === 'applying' && (
                 <ParsingPhase importerLabel={sourceLabel(phase.importer, t)} status={t('status.writingNotes')} />
               )}
@@ -733,6 +810,7 @@ export function ImportModal({
               onExportAllMdZip={onExportAllMdZip}
               onExportEncrypted={onExportEncrypted}
               onExportEncryptedZip={onExportEncryptedZip}
+              onExportSettingsBackup={onExportSettingsBackup}
               automatic={<AutomaticCallout onOpen={() => setTab('automatic')} />}
             />
           ) : tab === 'wellness' && wellness ? (
@@ -764,6 +842,13 @@ export function ImportModal({
               <Button action="back" onClick={handleBackToPick} />
               <Button action="import" variant="primary" onClick={handleConfirm} disabled={quotaCheck?.exceeds === true}>
                 {t('counts.importButton', { counts: formatTypeCountsShort(phase.parsed.notes) })}
+              </Button>
+            </>
+          ) : phase.kind === 'settingsPreview' ? (
+            <>
+              <Button action="back" onClick={handleBackToPick} />
+              <Button action="restore" variant="primary" onClick={() => void handleConfirmSettingsRestore()}>
+                {t('settingsBackup.restoreButton')}
               </Button>
             </>
           ) : phase.kind === 'error' ? (
@@ -981,7 +1066,7 @@ function SourceTile({ icon, label, detail, open, panelId, disabled, onToggle, ..
   panelId: string;
   disabled?: boolean;
   onToggle: () => void;
-  'data-setting': string;
+  'data-setting'?: string;
 }) {
   return (
     <button
@@ -1129,6 +1214,7 @@ const GROUP_ICON: ReadonlyMap<PickerSectionKey, ComponentProps<typeof SectionEye
   ['notes', Note],
   ['tasks', PILLAR_GLYPHS.tasks],
   ['drawings', NEW_GLYPHS.drawing],
+  ['places', MapPin],
   ['calendar', CalendarDots],
   ['bookmarks', BookmarkSimple],
   ['passwords', Key],
@@ -1138,12 +1224,27 @@ const GROUP_ICON: ReadonlyMap<PickerSectionKey, ComponentProps<typeof SectionEye
  *  Search matches card labels, file extensions, and section titles, so ".enex"
  *  finds Evernote and "bookmarks" retains every browser card in Bookmarks.
  *  Spec: docs/internal/design/patterns/151-160.md (section 157) */
-function ImportPickPhase({ onPick, onCalendarFeed, calendarFeeds }: { onPick: (imp: ImporterEntry) => void; onCalendarFeed: (file: File) => void; calendarFeeds?: FeedsControl }) {
+const HEALTH_SEARCH_TERMS = 'apple health healthkit health connect fitness watch garmin oura fitbit samsung steps sleep heart rate hrv blood pressure blood oxygen spo2 respiratory rate blood glucose sugar weight body fat water caffeine mindfulness meditation workouts';
+
+function ImportPickPhase({ onPick, onCalendarFeed, calendarFeeds, onOpenHealthSync }: { onPick: (imp: ImporterEntry) => void; onCalendarFeed: (file: File) => void; calendarFeeds?: FeedsControl; onOpenHealthSync?: () => void }) {
   const { t } = useTranslation('importExport');
   const [openCard, setOpenCard] = useState<PickerCardKey | null>(null);
+  const [healthOpen, setHealthOpen] = useState(false);
   const [query, setQuery] = useState('');
   // Escape empties a typed search before it closes Settings.
   useEscapeToClose(() => setQuery(''), query !== '');
+
+  const healthOs = canUseHealthSync() && onOpenHealthSync ? healthSyncPlatform() : null;
+  const healthLabel = healthOs === 'ios'
+    ? t('trackers:healthSync.titleIos')
+    : healthOs === 'android'
+      ? t('trackers:healthSync.titleAndroid')
+      : '';
+  const healthMatch = useMemo(() => (query.trim() ? textMatcher(query) : null), [query]);
+  const showHealthCard = Boolean(healthOs) && (
+    !healthMatch
+    || healthMatch(`${healthLabel} ${t('importPick.healthGroup')} ${HEALTH_SEARCH_TERMS}`)
+  );
 
   const groups = useMemo(() => buildPickerGroups((key) => t(key)), [t]);
   const shown = useMemo(() => filterPickerCards(groups, query), [groups, query]);
@@ -1233,10 +1334,33 @@ function ImportPickPhase({ onPick, onCalendarFeed, calendarFeeds }: { onPick: (i
   return (
     <div className="space-y-3">
       <ListSearchInput value={query} onChange={setQuery} placeholder={t('importPick.searchPlaceholder')} ariaLabel={t('importPick.searchPlaceholder')} />
+      {showHealthCard && healthOs && onOpenHealthSync && (
+        <SourceGroup icon={Heartbeat} title={t('importPick.healthGroup')}>
+          <SourceTile
+            icon={<RowIcon glyph={<Heartbeat size={20} aria-hidden="true" />} />}
+            label={healthLabel}
+            detail={t('importPick.healthDetail')}
+            open={healthOpen}
+            panelId="import-panel-health-sync"
+            onToggle={() => { setOpenCard(null); setHealthOpen((v) => !v); }}
+          />
+          {healthOpen && (
+            <SourcePanel
+              id="import-panel-health-sync"
+              label={healthLabel}
+              desc={healthOs === 'ios' ? t('importPick.healthDescIos') : t('importPick.healthDescAndroid')}
+            >
+              <Button variant="primary" icon={<Heartbeat aria-hidden="true" />} onClick={onOpenHealthSync}>
+                {t('importPick.healthOpenAction')}
+              </Button>
+            </SourcePanel>
+          )}
+        </SourceGroup>
+      )}
       {shown.map((g) => (
         <SourceGroup key={g.key} icon={GROUP_ICON.get(g.key)} title={g.title}>{g.cards.map(renderCard)}</SourceGroup>
       ))}
-      {shown.length === 0 && fallbackCard && (
+      {shown.length === 0 && !showHealthCard && fallbackCard && (
         // Most note apps can write plain Markdown, which the Markdown
         // importer reads, so a search with no match ends on that card.
         <SourceGroup title={t('importPick.noMatch')}>{renderCard(fallbackCard)}</SourceGroup>
@@ -1246,13 +1370,15 @@ function ImportPickPhase({ onPick, onCalendarFeed, calendarFeeds }: { onPick: (i
 }
 
 /** Restore tab pick phase - PrivacyNotes backup restore, 1-col with full descriptions. */
-function RestorePickPhase({ gate, onPickRestore, onImportEncrypted }: {
+function RestorePickPhase({ gate, onPickRestore, onImportEncrypted, onImportSettings }: {
   gate: RestoreGate;
   onPickRestore: (imp: ImporterEntry) => void;
   onImportEncrypted: (file: File) => void;
+  onImportSettings?: (file: File) => void;
 }) {
   const { t } = useTranslation('importExport');
   const encFileRef = useRef<HTMLInputElement | null>(null);
+  const settingsFileRef = useRef<HTMLInputElement | null>(null);
 
   return (
     <div className="space-y-3">
@@ -1283,6 +1409,16 @@ function RestorePickPhase({ gate, onPickRestore, onImportEncrypted }: {
           disabled={gate !== 'open'}
           onClick={() => encFileRef.current?.click()}
         />
+        {onImportSettings && (
+          <ActionRow
+            setting="restore.settingsBackup"
+            title={t('restorePick.settingsBackupTitle')}
+            description={t('restorePick.settingsBackupDesc')}
+            glyph={<Gear size={20} aria-hidden="true" />}
+            disabled={gate !== 'open'}
+            onClick={() => settingsFileRef.current?.click()}
+          />
+        )}
       </div>
 
       <input
@@ -1296,8 +1432,58 @@ function RestorePickPhase({ gate, onPickRestore, onImportEncrypted }: {
           if (file) onImportEncrypted(file);
         }}
       />
+      {onImportSettings && (
+        <input
+          ref={settingsFileRef}
+          type="file"
+          className="hidden"
+          accept={pickerAccept('.json')}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (settingsFileRef.current) settingsFileRef.current.value = '';
+            if (file) onImportSettings(file);
+          }}
+        />
+      )}
 
       <HelpChip surface="restore" />
+    </div>
+  );
+}
+
+function SettingsPreviewPhase({
+  file,
+  parsed,
+}: {
+  file: { name: string; size: number };
+  parsed: ParsedSettingsBackup;
+}) {
+  const { t } = useTranslation('importExport');
+  const savedWhen = parsed.exportedAt
+    ? formatInstant(parsed.exportedAt, 'dateTime')
+    : null;
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-divider bg-surface-2 px-3.5 py-3">
+        <div className="text-body font-medium">{t('settingsBackup.previewTitle')}</div>
+        <div className="text-small text-pn-muted mt-0.5 break-all">
+          {file.name} · {formatBytes(file.size)}
+          {savedWhen ? ` · ${t('settingsBackup.exportedAt', { when: savedWhen })}` : ''}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-divider bg-surface-2 px-3.5 py-3">
+        <div className="text-small font-medium text-pn-soft mb-2">{t('settingsBackup.includes')}</div>
+        <ul className="space-y-1 text-small text-pn list-disc ps-5">
+          {parsed.groups.map((group) => (
+            <li key={group}>{t(`settingsBackup.groups.${group}`)}</li>
+          ))}
+        </ul>
+      </div>
+
+      <Callout tone="warning">
+        {t('settingsBackup.overwriteWarning')}
+      </Callout>
     </div>
   );
 }
@@ -1476,7 +1662,6 @@ function PreviewPhase({
 }) {
   const { t } = useTranslation('importExport');
   const { warnings, transforms, notes } = parsed;
-  const sample = notes.slice(0, PREVIEW_SAMPLE);
   const typeCounts = computeTypeCounts(notes);
   const folderCount = parsed.folders?.length ?? 0;
   const fileCount = parsed.blobs?.size ?? 0;
@@ -1510,8 +1695,9 @@ function PreviewPhase({
       : notes;
     return withBrowserTags(withFolders, browserTags ?? false);
   }, [showFolderTags, notes, folderTags, browserTags]);
+  const sample = previewNotes.slice(0, PREVIEW_SAMPLE);
   const uniqueTagCount = useMemo(
-    () => new Set(previewNotes.flatMap((n) => n.tags)).size,
+    () => new Set(previewNotes.flatMap((n) => effectiveNoteTags(n))).size,
     [previewNotes]
   );
   const capital = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
@@ -1696,9 +1882,10 @@ function PreviewPhase({
           </SectionEyebrow>
           <ul className="space-y-1">
             {sample.map((n, i) => {
+              const tagCount = effectiveNoteTags(n).length;
               const meta = [
                 n.folderPath?.join(' / '),
-                n.tags.length > 0 ? t('shell:noteOptionsMenu.tagCount', { count: n.tags.length }) : '',
+                tagCount > 0 ? t('shell:noteOptionsMenu.tagCount', { count: tagCount }) : '',
               ].filter(Boolean).join(' \u00b7 ');
               return (
                 <li key={i} className="min-w-0 rounded-md border border-divider px-2.5 py-1.5">
@@ -1780,8 +1967,48 @@ function ExportPanel({
   const hasBookmarks = notes.some(
     (n) => n.type === 'link' && n.deleted !== 1 && n.trashed !== 1,
   );
+  const placedForExport = useMemo(
+    () =>
+      notes.filter(
+        (n) =>
+          n.deleted !== 1 &&
+          n.trashed !== 1 &&
+          n.pinProtected !== 1 &&
+          n.type !== 'login' &&
+          n.type !== 'card' &&
+          n.type !== 'ssh-key' &&
+          readLocation(n.trackers) !== undefined,
+      ),
+    [notes],
+  );
+  const [placesExportError, setPlacesExportError] = useState<string | null>(null);
+  const handleExportPlaces = async () => {
+    setPlacesExportError(null);
+    const items = placedForExport
+      .map((n) => {
+        const loc = readLocation(n.trackers);
+        if (!loc) return null;
+        const track = extractFirstTrackFromBody(n.body);
+        return {
+          title: deriveDisplayTitle(n, false),
+          kind: n.type ?? 'note',
+          location: loc,
+          tags: n.tags,
+          createdAt: n.createdAt,
+          ...(track ? { track } : {}),
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    const stamp = toLocalIso(new Date());
+    try {
+      const { exportPlacesGeoJsonFile } = await import('../export');
+      await exportPlacesGeoJsonFile(items, stamp);
+    } catch {
+      setPlacesExportError(t('errors.unreadable', { importer: 'GeoJSON' }));
+    }
+  };
   const [openId, setOpenId] = useState<string | null>(null);
-  // Single-pillar files (bookmarks, contacts, calendar, drawings, vault) share
+  // Single-pillar files (bookmarks, contacts, calendar, drawings, places, vault) share
   // the Portable export grid alongside whole-vault archives, appearing once
   // the vault holds matching items.
   const portable: ExportEntry[] = [
@@ -1792,6 +2019,7 @@ function ExportPanel({
     ...(hasContacts ? [{ setting: 'export.contacts', title: t('export.contactsExportTitle'), desc: t('export.contactsExportDesc'), icon: <RowIcon glyph={<AddressBook size={20} aria-hidden="true" />} />, run: () => onExportContacts(notes) }] : []),
     ...(hasCalendar ? [{ setting: 'export.calendar', title: t('export.calendarExportTitle'), desc: t('export.calendarExportDesc'), icon: <RowIcon glyph={<CalendarDots size={20} aria-hidden="true" />} />, run: () => onExportCalendar(notes) }] : []),
     ...(hasDrawings && onExportDrawings ? [{ setting: 'export.drawings', title: t('export.drawingsExportTitle'), desc: t('export.drawingsExportDesc'), icon: <RowIcon glyph={<NEW_GLYPHS.drawing size={20} aria-hidden="true" />} />, run: () => onExportDrawings(notes) }] : []),
+    ...(placedForExport.length > 0 ? [{ setting: 'export.places', title: t('export.placesExportTitle'), desc: t('export.placesExportDesc'), icon: <RowIcon glyph={<MapPin size={20} aria-hidden="true" />} />, run: () => void handleExportPlaces() }] : []),
     ...(hasVaultItems ? [{ setting: 'export.vault', title: t('export.vaultExportTitle'), desc: t('export.vaultExportDesc'), icon: <RowIcon glyph={<Key size={20} aria-hidden="true" />} />, run: () => onExportVault(notes) }] : []),
   ];
   // A card, then its panel when open, as on the Import tab (section 157).
@@ -1826,6 +2054,7 @@ function ExportPanel({
         {t('export.intro')}
       </p>
       <SourceGroup icon={FileText} title={t('export.portableHeading')}>{portable.map(cells)}</SourceGroup>
+      {placesExportError && <Callout tone="danger">{placesExportError}</Callout>}
 
       {/* Help links sit at the foot of a settings pane, after the last
           section: the question you arrive with, then the one you leave with. */}
@@ -1845,12 +2074,14 @@ function ManualBackupPanel({
   onExportAllMdZip,
   onExportEncrypted,
   onExportEncryptedZip,
+  onExportSettingsBackup,
   automatic,
 }: {
   notes: LocalNote[];
   onExportAllMdZip: (ns: LocalNote[]) => void;
   onExportEncrypted: (ns: LocalNote[]) => void;
   onExportEncryptedZip: (ns: LocalNote[]) => void;
+  onExportSettingsBackup?: () => Promise<void> | void;
   automatic: ReactNode;
 }) {
   const { t } = useTranslation('importExport');
@@ -1859,6 +2090,7 @@ function ManualBackupPanel({
     { setting: 'export.encryptedBackup', title: t('export.encryptedBackupTitle'), desc: t('export.encryptedBackupDesc'), locked: true, src: PN_ICON, run: () => onExportEncrypted(notes) },
     { setting: 'export.zipBackup', title: t('export.zipBackupTitle'), desc: t('export.zipBackupDesc'), unlocked: true, glyph: <FileZip size={20} aria-hidden="true" />, run: () => onExportAllMdZip(notes) },
   ];
+  const settingsTitle = splitFileType(t('export.settingsBackupTitle'));
   return (
     <div className="space-y-3">
       <p className={SETTINGS_HELP}>{t('export.manualIntro')}</p>
@@ -1870,6 +2102,19 @@ function ManualBackupPanel({
           return <ActionRow key={e.setting} setting={e.setting} title={name} type={type} description={e.desc} locked={e.locked} unlocked={e.unlocked} glyph={e.glyph} src={e.src} onClick={e.run} />;
         })}
       </section>
+      {onExportSettingsBackup && (
+        <section className="space-y-1.5">
+          <SectionEyebrow icon={Gear} className="pt-1">{t('export.settingsOnlyHeading')}</SectionEyebrow>
+          <ActionRow
+            setting="export.settingsBackup"
+            title={settingsTitle.name}
+            type={settingsTitle.type}
+            description={t('export.settingsBackupDesc')}
+            glyph={<Gear size={20} aria-hidden="true" />}
+            onClick={() => void onExportSettingsBackup()}
+          />
+        </section>
+      )}
       <HelpChip surface="export" />
     </div>
   );
@@ -1938,7 +2183,7 @@ function ActionRow({
             <Lock className="text-success shrink-0" />
           )}
           {unlocked && <LockOpen className="text-danger shrink-0" />}
-          {pro && <IconUpgrade size={12} />}
+          {pro && <ProMark />}
         </span>
         <span className="block text-small text-pn-soft mt-0.5">{description}</span>
       </span>

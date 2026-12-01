@@ -7,6 +7,7 @@
     "commandLock": "Bloquear la bóveda",
     "commandGenerate": "Generar una contraseña y copiarla",
     "commandSaveBookmark": "Guardar la página como marcador",
+    "commandSaveTabs": "Guardar las pestañas abiertas como marcadores",
     "commandNewNote": "Escribir una nota nueva"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nota nueva a partir de la selección",
     "saveLinkBookmark": "Guardar enlace como marcador",
     "saveLinkedPage": "Guardar página enlazada como nota",
-    "fillLogin": "Rellenar inicio de sesión de este sitio",
-    "copyLogin": "Copiar inicio de sesión de este sitio",
-    "addLogin": "Añadir un inicio de sesión para este sitio",
-    "generatePassword": "Generar una contraseña"
+    "fillLogin": "Rellenar inicio de sesión",
+    "copyLogin": "Copiar inicio de sesión",
+    "addLogin": "Añadir inicio de sesión",
+    "saveTabBookmark": "Guardar pestaña como marcador",
+    "saveTabNote": "Guardar pestaña como nota",
+    "saveOpenTabs": "Guardar pestañas abiertas",
+    "saveSelectedTabs": "Guardar pestañas seleccionadas",
+    "saveTabsInBrand": "Guardar pestañas en PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Espacio o coma entre etiquetas. El # es opcional.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Conecta este navegador",
     "step1": "Abre PrivacyNotes en este ordenador o use.privacynotes.app.",
-    "step2": "Abre Ajustes > Extensión y elige Generar un código.",
+    "step2": "Abre Ajustes > Descargas > Extensión del navegador y elige Generar un código.",
     "step3": "Pega el código aquí.",
     "codeLabel": "Código de la app",
     "paste": "Pegar",
     "connect": "Conectar",
     "badCode": "Este código no está completo. Vuelve a copiarlo desde la app.",
-    "usedCode": "Este código ya se usó o tiene más de 10 minutos. Genera uno nuevo en la app. Tus navegadores conectados están en Ajustes > Extensión.",
+    "usedCode": "Este código ya se usó o tiene más de 10 minutos. Genera uno nuevo en la app. Tus navegadores conectados están en Ajustes > Descargas > Extensión del navegador.",
     "offline": "No se puede conectar con PrivacyNotes. Revisa tu conexión y vuelve a intentarlo.",
     "connected": "Conectado",
     "connectedClips": "Recortes listos.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Clave pública copiada",
     "autoLock": "Bloqueo automático",
     "lockHeader": "Bloquear la bóveda tras",
+    "clearClipboard": "Borrar portapapeles",
     "unlockToCopy": "Desbloquea para copiar",
     "omniboxDefault": "Buscar %s en tu bóveda de PrivacyNotes",
     "omniboxUnlock": "Desbloquea PrivacyNotes para buscar",
     "moreOptions": "Más opciones",
-    "editNotSaved": "Tu cambio en {{name}} nunca llegó a tu Bóveda, así que el inicio de sesión conserva sus valores anteriores. Edítalo de nuevo para guardar el cambio."
+    "editNotSaved": "Tu cambio en {{name}} nunca llegó a tu Bóveda, así que el inicio de sesión conserva sus valores anteriores. Edítalo de nuevo para guardar el cambio.",
+    "editCustomFieldsHelp": "Los campos nuevos se añaden en la próxima sincronización. Los campos existentes se quedan en PrivacyNotes.",
+    "customFieldTooLong": "El nombre del campo personalizado (máx. 200) o el valor (máx. 4000) es demasiado largo."
+  },
+  "cards": {
+    "addTitle": "Añadir tarjeta",
+    "editTitle": "Editar tarjeta"
+  },
+  "ssh": {
+    "addTitle": "Añadir clave SSH",
+    "editTitle": "Editar clave SSH",
+    "generateEd25519": "Generar par de claves Ed25519",
+    "generating": "Generando...",
+    "generateUnsupported": "Ed25519 no es compatible con este navegador. Pega tus claves manualmente.",
+    "privateKeyReplacePlaceholder": "Guardada en la Bóveda de PrivacyNotes - pega o genera una para reemplazarla",
+    "passphraseReplacePlaceholder": "Guardada en la Bóveda de PrivacyNotes - escribe para reemplazarla",
+    "privateKeyEditHelp": "Tu clave privada actual se queda en PrivacyNotes a menos que pegues o generes una nueva.",
+    "privateKeyRevealHint": "Haz clic para introducir o mostrar la clave privada",
+    "hidePrivateKey": "Ocultar clave privada",
+    "showPrivateKey": "Mostrar clave privada",
+    "fingerprintCopied": "Huella copiada",
+    "privateKeyCopied": "Clave privada copiada",
+    "passphraseCopied": "Frase de contraseña copiada"
   },
   "shortcuts": {
     "notSet": "Sin asignar",
@@ -171,6 +199,8 @@
     "clearsIn": "Se borra en {{seconds}} s",
     "copyFailed": "No se pudo copiar",
     "loginSaved": "Inicio de sesión guardado",
+    "cardSaved": "Tarjeta guardada",
+    "sshSaved": "Clave SSH guardada",
     "vaultNextSync": "Aparece en tu Bóveda en la próxima sincronización",
     "noteSaved": "Nota guardada",
     "notesNextSync": "Aparece en Notas en la próxima sincronización",
@@ -219,6 +249,30 @@
     "title": "Carpeta y etiquetas",
     "unlockToPick": "Desbloquea la Bóveda para elegir",
     "addTag": "Añadir etiqueta...",
-    "proFolders": "Las carpetas son una función Pro. Abre PrivacyNotes para mejorar el plan."
+    "proFolders": "Las carpetas son una función Pro. Abre PrivacyNotes para mejorar el plan.",
+    "createInFolder": "Dentro de {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Guardar pestañas",
+    "bookmarkAgain": "Volver a guardar como marcador",
+    "emptyTitle": "No hay pestañas web que guardar",
+    "emptyBody": "Abre primero una o más pestañas de sitios web en esta ventana.",
+    "collapsed_other": "{{count}} pestañas abiertas duplicadas agrupadas",
+    "pinnedUnchecked": "Las pestañas fijadas empiezan desmarcadas",
+    "groupFolders": "Guardar grupos de pestañas como carpetas",
+    "groupFoldersHelp": "Crea subcarpetas al sincronizar: {{groups}}",
+    "groupFoldersPro": "Las carpetas de grupos de pestañas son una función Pro. Abre PrivacyNotes para mejorar el plan.",
+    "groupFoldersUnlock": "Desbloquea la Bóveda para guardar grupos de pestañas como carpetas",
+    "closeTabs": "Cerrar las pestañas guardadas",
+    "closeTabsHelp": "Cierra las pestañas marcadas una vez guardadas; las pestañas fijadas siguen abiertas.",
+    "saveButton_other": "Guardar {{count}} pestañas",
+    "savedButton_other": "{{count}} pestañas guardadas",
+    "noticeSaved_other": "{{count}} pestañas guardadas",
+    "bookmarksNextSync": "Aparece en Marcadores en la próxima sincronización",
+    "failed": "No se pudieron guardar estas pestañas. Inténtalo de nuevo.",
+    "noticeSaved_one": "{{count}} pestaña guardada",
+    "savedButton_one": "{{count}} pestaña guardada",
+    "saveButton_one": "Guardar {{count}} pestaña",
+    "collapsed_one": "{{count}} pestaña abierta duplicada agrupada"
   }
 }

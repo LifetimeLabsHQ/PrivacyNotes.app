@@ -1,0 +1,148 @@
+{
+  "moveBanner": {
+    "bodySignIn": "在那里用你的恢复助记词或“{{scanQr}}”登录。",
+    "cta": "立即迁移",
+    "syncing": "正在同步你的笔记…",
+    "error": "暂时无法同步全部内容。检查网络连接后重试。",
+    "conflict": "你有一条笔记存在同步冲突，需要你来决定。在对话框中解决后再试一次。"
+  },
+  "moveScreen": {
+    "title": "App 已迁移到 use.privacynotes.app",
+    "bodySignIn": "在那里用你的恢复助记词或“{{scanQr}}”登录。此设备会先完成同步，所以你的所有笔记都在那里等你，这里的内容也不会被删除。",
+    "openNotes": "在这里打开一次笔记来解决此问题",
+    "showPhrase": "显示我的恢复助记词",
+    "website": "改为浏览网站"
+  },
+  "quota": {
+    "frozen": {
+      "configured": "同步已暂停。你超出存储空间上限已超过 90 天。你的笔记在本地是安全的。重新订阅或导出你的数据。",
+      "unconfigured": "同步已暂停。你超出存储空间上限已超过 90 天。你的笔记在本地是安全的。导出并精简笔记即可恢复同步。"
+    },
+    "grace": {
+      "configured_other": "存储空间加购已到期。还有 {{count}} 天可以减少用量或重新订阅，之后同步将暂停。",
+      "unconfigured_other": "已超出存储空间上限。还有 {{count}} 天可以精简笔记，之后同步将暂停。"
+    },
+    "full": {
+      "configured": "存储空间已满。部分笔记无法同步。释放空间或添加更多存储空间。",
+      "unconfigured": "存储空间已满。部分笔记无法同步。精简笔记以释放空间。"
+    },
+    "deletedSpace": "已删除文件占用的空间会在删除约一天后释放。",
+    "manageStorage": "管理存储空间",
+    "viewUsage": "查看用量"
+  },
+  "syncError": {
+    "failed_other": "{{count}} 条笔记同步失败。它们会自动重试。",
+    "lastError": "上次错误：{{message}}"
+  },
+  "sessionExpired": {
+    "title": "会话已过期",
+    "body": "你的会话已过期。你的笔记在此设备上是安全的。重新登录即可继续同步。",
+    "signInAgain": "重新登录"
+  },
+  "signOutConfirm": {
+    "title": "你保存好恢复助记词了吗？",
+    "body": "你的助记词是重新登录的<only>唯一</only>方式。没有邮件重置，也没有客服热线。如果你还没有把它写下来，点击<action>不，显示助记词</action>，我们马上为你打开。",
+    "unsyncedWarn_other": "此设备上有 {{count}} 条笔记尚未同步。如果退出登录时无法上传，它们将永久丢失。",
+    "unsyncedKept_other": "此设备上有 {{count}} 条笔记尚未同步。它们会保留在此设备上，并在你重新登录后同步。",
+    "unsyncedFilesWarn_other": "此设备上有 {{count}} 个文件尚未同步。退出登录会永久删除它们。",
+    "dontRemind": "不再提醒我",
+    "showPhrase": "不，显示助记词",
+    "confirm": "是，退出登录",
+    "stay": "保持登录",
+    "signOutLose_other": "退出登录并丢失 {{count}} 条笔记",
+    "signOutLoseFiles_other": "退出登录并丢失 {{count}} 个文件",
+    "signOutLoseBoth_other": "退出登录并丢失 {{count}} 条笔记和 {{files}}",
+    "fileCount_other": "{{count}} 个文件",
+    "neverBackedUp_other": "仅在此设备上：",
+    "moreNotes": "以及另外 {{count}} 条",
+    "appLockHint": "共用设备？在“设置 > 安全”中开启应用锁。",
+    "unopenedWarn_other": "有 {{count}} 条笔记的服务器副本无法在此设备上打开。退出登录会删除这里的副本，而它们可能是仅有的完好副本。请先在“设置”>“ID & Sync”中重新发送它们。",
+    "unopenedKept_other": "有 {{count}} 条笔记的服务器副本无法在此设备上打开。退出登录后，这里的副本会保留。",
+    "localOnlyTitle": "删除此设备上的所有内容？",
+    "localOnlyBody": "你的笔记仅存储在此设备上，从未同步过。退出登录会将它们从此设备上永久删除。",
+    "localOnlyCounts": "此设备上：{{items}}。",
+    "localOnlyExportBackup": "导出备份",
+    "localOnlyDeleteConfirm": "删除并退出登录"
+  },
+  "signOutUpload": {
+    "uploading": "正在上传你最近的更改…",
+    "title": "部分更改尚未上传",
+    "body": "如果你现在退出登录，此设备自上次同步以来的更改将会丢失。连接网络即可保留它们。",
+    "signOutAnyway": "仍然退出登录"
+  },
+  "burnShareModal": {
+    "title": "分享并设为 Burn After Reading",
+    "body": "<lead>你的原始笔记不会被删除。</lead>它会安全地保留在你的账户中。burn 链接是一份单独的加密副本，被阅读后会自毁。",
+    "readTime": "阅读时间",
+    "readTimeHint": "到时从屏幕上清除",
+    "lifetime": "链接过期",
+    "lifetimeHint": "如果无人打开",
+    "minutes_other": "{{count}} 分钟",
+    "hours_other": "{{count}} 小时",
+    "afterHours_other": "{{count}} 小时后",
+    "afterDays_other": "{{count}} 天后",
+    "create": "创建并复制链接",
+    "share": "分享链接",
+    "imagesStripped": "只显示文字，此笔记中的文件已隐藏。"
+  },
+  "burnView": {
+    "title": "Burn After Reading",
+    "tagline": "加密。即焚。仅供你阅读。",
+    "toggleTheme": "切换主题",
+    "revealing": "正在获取并解密……",
+    "goToApp": "前往 <brand/>",
+    "footerTagline": "- 加密笔记，托管于瑞士。",
+    "sealed": {
+      "heading": "你收到了一条加密笔记。",
+      "subheading": "此消息阅读后会自毁。未读的链接会自行过期。",
+      "reveal": "显示消息",
+      "warning": "你一显示笔记，服务器就会将其删除。没有第二次机会。"
+    },
+    "revealed": {
+      "countdown": "明文将在 {{time}} 后清除",
+      "clearNow": "立即清除",
+      "emptyNote": "（空笔记）",
+      "deletedNotice": "此分享副本已从服务器删除，无法再次查看。"
+    },
+    "destroyed": {
+      "heading": "消息已销毁。",
+      "body": "已从服务器删除并从内存中清除。此消息无法再次阅读。"
+    },
+    "gone": {
+      "heading": "这条笔记已不存在。",
+      "body": "它已被阅读或已过期。burn 链接只能打开一次，并会自行过期。"
+    },
+    "error": {
+      "heading": "出了点问题。",
+      "fallback": "链接可能已损坏或不完整。",
+      "server": "服务器错误。这条笔记可能已被阅读或已过期。",
+      "decryption": "解密失败。链接可能已损坏。",
+      "network": "无法连接服务器。检查网络连接后重试。"
+    },
+    "noPayload": {
+      "heading": "未找到消息。",
+      "body": "此网址不包含 burn note 引用。确认你拿到的是完整链接。"
+    }
+  },
+  "burnShare": {
+    "offline": "你已离线。burn 链接需要与服务器通信。恢复联网后再试一次。",
+    "demo": "burn 链接存储在服务器上，而演示版从不连接服务器。注册即可创建真正的 burn 链接。",
+    "localOnly": "burn 链接需要在线账户。在“设置”>“ID & Sync”中开启同步，即可分享 burn 链接。",
+    "tooLarge": "笔记太大，无法通过 burn 链接分享（{{size}} KB）。上限为 {{max}} KB。",
+    "storeFailed": "无法将 burn note 存储到服务器。",
+    "rateLimited": "此网络连接创建的 burn 链接过多。请稍后再试。"
+  },
+  "dms": {
+    "returnTitle": "你的服务器副本已被删除",
+    "returnBody_other": "你的失联开关已于 {{date}} 从服务器删除了你的笔记。此设备上仍有 {{count}} 条笔记。如果想保留它们，请下载备份，然后将它们从此设备删除。",
+    "returnBackup": "下载备份",
+    "returnDelete": "从此设备删除"
+  },
+  "massDelete": {
+    "title": "笔记已在另一台设备上删除",
+    "body_other": "你或你的另一台设备删除了 {{count}} 条笔记，而此设备上仍有这些笔记。如果是你删除的，也在这里删除它们。如果不是你，可能有人能访问你的账户：保留它们，即可将它们恢复到你的所有设备上。",
+    "refusedTitle": "你的笔记已恢复",
+    "refusedBody_other": "有 {{count}} 条笔记从服务器上被删除，但删除操作并非来自你的任何设备。此设备没有接受这次删除，并已将它们恢复到你的所有设备上。检查你的设备，移除任何你不认识的设备。",
+    "showDevices": "显示设备"
+  }
+}

@@ -122,7 +122,7 @@ export function fileResolver(paths: Iterable<string>): (target: string, noteDir:
  *  A bare target may hold parentheses that pair up, one level deep, as
  *  CommonMark allows: `Screenshot (1).png` is how Windows and browsers name
  *  a second copy, and exports write such a name into a link as it is. */
-const LINK = /(!?)\[([^\]\n]{0,1000})\]\((?:<([^>\n]{1,2048})>|((?:[^()\n]|\([^()\n]{0,512}\)){1,2048}))\)/g;
+export const LINK = /(!?)\[([^\]\n]{0,1000})\]\((?:<([^>\n]{1,2048})>|((?:[^()\n]|\([^()\n]{0,512}\)){1,2048}))\)/g;
 
 /**
  * The body with every link and picture outside code whose target resolves

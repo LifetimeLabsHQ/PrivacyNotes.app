@@ -16,6 +16,11 @@ import { useEffect, useRef, type ChangeEvent } from 'react';
 
 export type PasswordCharClass = 'upper' | 'digit' | 'symbol' | 'plain';
 
+/** Fixed-length mask for hidden vault secrets (passwords, CVVs, passphrases,
+ *  hidden custom fields) so the rendered dots never leak the secret's length
+ *  and every secret row looks consistent. */
+export const MASKED_SECRET = '••••••••••';
+
 const DIGIT = /\p{Nd}/u;
 const UPPER = /\p{Lu}|\p{Lt}/u;
 const LETTER = /\p{L}|\p{M}/u;
@@ -49,6 +54,11 @@ const CLASS_COLOR: Record<PasswordCharClass, string> = {
   digit: 'text-blue-700 dark:text-blue-400',
   symbol: 'text-orange-800 dark:text-orange-400',
 };
+
+/** Text color utility for one character class (shared by PasswordText and LargeSecretModal). */
+export function passwordCharColor(cls: PasswordCharClass): string {
+  return CLASS_COLOR[cls];
+}
 
 /** A password string, each character painted by its class. */
 export function PasswordText({ value }: { value: string }) {
@@ -96,6 +106,7 @@ export function PasswordField({
   placeholder,
   fieldClass,
   id,
+  maxLength,
 }: {
   value: string;
   onChange: (e: ChangeEvent<HTMLInputElement>) => void;
@@ -106,6 +117,7 @@ export function PasswordField({
   fieldClass: string;
   /** For a FieldLabel's htmlFor. */
   id?: string;
+  maxLength?: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
@@ -131,6 +143,7 @@ export function PasswordField({
         onScroll={followScroll}
         placeholder={placeholder}
         disabled={disabled}
+        maxLength={maxLength}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="none"
@@ -143,7 +156,7 @@ export function PasswordField({
           aria-hidden="true"
           dir="ltr" /* rtl-ok: a secret is a code, never reordered */
           style={COPY_PAINT}
-          className={`${box} pointer-events-none absolute inset-0 ${disabled ? 'opacity-60' : ''}`}
+          className={`pn-password-mirror ${box} pointer-events-none absolute inset-0 ${disabled ? 'opacity-60' : ''}`}
         >
           {/* The text sits in a block the size of the content box, and that
               block is what scrolls: `overflow-hidden` clips at the padding

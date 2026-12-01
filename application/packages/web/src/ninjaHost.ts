@@ -24,6 +24,8 @@ export interface NinjaFrame {
   /** Locked, and a quick note can still be sealed for the next unlock: the
    *  box opens in note mode. Spec: docs/internal/specs/quick-note-694.md (section 5.2 step 2) */
   queue?: boolean;
+  /** True only on a duress wipe: drops any held quick-note draft in addition to locking. */
+  wipe?: boolean;
   html?: string;
   value?: string;
   start?: number;
@@ -211,8 +213,9 @@ function applyPointer(p: NinjaPointer): void {
     target.dispatchEvent(new MouseEvent('mousemove', init));
     return;
   }
-  // The header holds the field and the close button: a close from there is a dismiss.
-  dismissing = dialog.firstElementChild?.contains(target) ?? false;
+  // Only the header's close button dismisses without revealing the main window;
+  // clicking the Ninja icon opens the learning hub and brings the app forward.
+  dismissing = target instanceof Element && !!target.closest('[data-ninja-close]');
   try {
     target.dispatchEvent(new MouseEvent('click', init));
   } finally {

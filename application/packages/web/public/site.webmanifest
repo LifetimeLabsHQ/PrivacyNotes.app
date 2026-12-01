@@ -1,7 +1,7 @@
 {
   "name": "PrivacyNotes",
   "short_name": "PrivacyNotes",
-  "description": "Private notes, encrypted on your device. No email required, just 12 words.",
+  "description": "Private notes, encrypted on your device. No email required, just a recovery phrase.",
   "icons": [
     {
       "src": "/icon-192.png",

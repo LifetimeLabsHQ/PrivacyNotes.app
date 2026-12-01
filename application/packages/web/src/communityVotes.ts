@@ -9,7 +9,7 @@
  */
 export const COMMUNITY_VOTES: Record<number, number> = {
   459: 2,
-  460: 5,
+  460: 6,
   462: 6,
   463: 5,
   464: 6,
@@ -27,7 +27,7 @@ export const COMMUNITY_VOTES: Record<number, number> = {
   482: 3,
   483: 3,
   484: 4,
-  485: 5,
+  485: 6,
   502: 3,
   505: 2,
   506: 2,
@@ -54,4 +54,6 @@ export const COMMUNITY_VOTES: Record<number, number> = {
   724: 2,
   979: 1,
   980: 1,
+  1023: 2,
+  1024: 1,
 };

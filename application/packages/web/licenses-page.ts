@@ -285,6 +285,7 @@ ${crates.length ? `<a class="ritem" href="#crates"><span class="rlbl">Rust crate
 <a class="ritem" href="#map-data"><span class="rlbl">Map data</span><span class="rct">${MAP_DATA.length}</span></a>
 <a class="ritem" href="#plugins"><span class="rlbl">Plugins</span><span class="rct">${PLUGIN_CREDITS.length}</span></a>
 <a class="ritem" href="#extension"><span class="rlbl">Browser extension</span><span class="rct">1</span></a>
+<a class="ritem" href="#mobile-apps"><span class="rlbl">Mobile apps</span><span class="rct">${MOBILE_CREDITS.length}</span></a>
 </nav>
 <div class="rail rail-extra">
 <a class="ritem" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">${GITHUB_ICON}<span class="rlbl">Source code</span></a>
@@ -412,6 +413,41 @@ function renderExtension(): string {
 </section>`;
 }
 
+/**
+ * Native Android libraries and allowlist data bundled into the Android app
+ * outside the web bundle and Cargo.lock (Phone Autofill & Passkeys).
+ * Spec: docs/internal/plans/mobile-password-manager.md (section 4.3 & 8)
+ */
+const MOBILE_CREDITS: Array<{ name: string; license: string; url: string; text: string }> = [
+  {
+    name: 'Google Tink (tink-android)',
+    license: 'Apache-2.0',
+    url: 'https://github.com/tink-crypto/tink-java',
+    text: 'Copyright Google LLC.\n\nUsed in the Android app for X25519, HKDF-SHA256 and XChaCha20-Poly1305 cryptographic primitives in offline Phone autofill and outbox sealing. Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).',
+  },
+  {
+    name: 'AndroidX Autofill, Biometric & Credentials',
+    license: 'Apache-2.0',
+    url: 'https://developer.android.com/jetpack/androidx',
+    text: 'Copyright The Android Open Source Project.\n\nUsed in the Android app for inline autofill suggestions (androidx.autofill), biometric hardware key unlocking (androidx.biometric), and Credential Manager passkey integration (androidx.credentials). Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).',
+  },
+  {
+    name: 'Google FIDO2 Privileged Apps Allowlist',
+    license: 'BSD-3-Clause',
+    url: 'https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json',
+    text: 'Copyright The Chromium Authors / Google LLC.\n\nBundled in the Android app to verify privileged browser origins for Credential Manager passkey requests without making network calls. Licensed under the BSD 3-Clause License.',
+  },
+];
+
+function renderMobileCredits(): string {
+  return `<section class="lic" id="mobile-apps">
+<h2 class="eyebrow">// Mobile apps</h2>
+${MOBILE_CREDITS.map(
+  (d) => `<details class="lp"><summary><span class="lp-name">${esc(d.name)}</span><span class="lp-ver">${esc(d.license)}</span></summary><a class="lp-link" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(d.url.replace(/^https?:\/\//, ''))}</a><pre>${esc(d.text)}</pre></details>`
+).join('\n')}
+</section>`;
+}
+
 function renderCrates(crates: Crate[]): string {
   if (!crates.length) return '';
   return `<section class="lic" id="crates">
@@ -487,6 +523,7 @@ ${renderFonts(fonts)}
 ${renderMapData()}
 ${renderPluginCredits()}
 ${renderExtension()}
+${renderMobileCredits()}
 ${renderCrates(crates)}
 </div>
 </div>

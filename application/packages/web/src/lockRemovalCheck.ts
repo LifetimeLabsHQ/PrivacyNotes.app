@@ -25,6 +25,7 @@ import { jwtPayloadPubkey, ownsLocalData } from './authStorage';
 import { logAuthEvent } from './authDiag';
 import { beginSignOutMark } from './liveSignIn';
 import { finishInterruptedSignOut, signOutFinishSettled } from './signOutFinish';
+import { stopBridge } from './bridge/bridgeNative';
 
 /** Whether the owner removed this device: the server's explicit no, for the
  *  session this device stores and the account that owns its data. */
@@ -47,6 +48,7 @@ export async function removedWhileLocked(supabase: SupabaseClient): Promise<bool
  * With a live sign-in under the lock, its own forced sign-out runs instead.
  */
 export async function wipeRemovedWhileLocked(forceSignOut: (() => Promise<void>) | null): Promise<void> {
+  void stopBridge();
   logAuthEvent('auth:locked-device-removed');
   if (forceSignOut) {
     await forceSignOut();

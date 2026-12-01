@@ -3,7 +3,7 @@ import { DEFAULT_STORE as DEFAULT_LIST_PREFS_STORE, type ScopedListPrefsStore, t
 import { defaultTrackerSettings, type FactorDef, type TrackerSettings, type MedicationTemplate } from './trackerTypes';
 import type { CheckedTaskStyle, ColorTheme, LineSpacing, NestedNumbers } from './theme';
 import type { JournalTitleFormat } from './notesViewUtils';
-import type { Clock, DateOrder, WeekStart } from './intlFormat';
+import type { Clock, DateOrder, MeasurementUnits, WeekStart } from './intlFormat';
 import type { View } from './views';
 import type { FolderDef, FolderSortDir, FolderSortField, FolderTombstone } from './folders';
 import type { ItemStyles, NoteColorStyle } from './itemStyles';
@@ -18,6 +18,7 @@ import type { DashboardSetting } from './dashboard/dashboardLayout';
 import type { PinnedTabsSetting } from './pinnedTabs';
 import { defaultPwGen, type PwGen } from './passwordGen';
 import { defaultPageNumbers, type PageNumbersSetting } from './pageNumbers';
+import type { TaskCheckboxEffectChoice } from './checkboxEffectsCatalog';
 
 // ------------------------------------------------------------------
 // Shape
@@ -49,29 +50,56 @@ export type SpaceSaverLevel = 'standard' | 'small' | 'tiny';
  * without being classified, which is the only thing that has ever made
  * somebody ask the question before shipping rather than after.
  */
+export type ReminderTitleKind = 'notes' | 'tasks' | 'birthdays' | 'vault' | 'medications';
+
+export type ReminderTitleKinds = Record<ReminderTitleKind, boolean>;
+
+/** Default title visibility per reminder category when `reminderTitles` is on:
+ *  notes/events, tasks and birthdays show titles; Vault items and medications
+ *  stay hidden by default so sensitive names stay off the lock screen. */
+export function defaultReminderTitleKinds(): ReminderTitleKinds {
+  return {
+    notes: true,
+    tasks: true,
+    birthdays: true,
+    vault: false,
+    medications: false,
+  };
+}
+
 export type CalendarSettings = {
   alertTimed: number | null;
   alertAllDay: { days: number; at: string } | null;
   alertBirthday: { days: number; at: string } | null;
+  alertVaultExpiry: { days: number; at: string } | null;
   weekNumbers: boolean;
   hourStart: string;
   hourEnd: string;
   reminderTitles: boolean;
+  /** Per-category title visibility when `reminderTitles` is on. */
+  reminderTitleKinds: ReminderTitleKinds;
+  /** Legacy flag kept in sync with `!reminderTitleKinds.vault` so older blobs
+   *  and older clients round-trip without flipping Vault reminder privacy (GitHub #1009). */
+  privateVaultReminders: boolean;
 };
 
 /** Settings › Date & Time › Calendar as it starts: 10 minutes before a timed item, 09:00 on
- *  the day of an all-day one, 09:00 the day before a birthday, no week
- *  numbers, the hours 07:00 to 22:00, titles shown.
+ *  the day of an all-day one, 09:00 the day before a birthday, 7 days before a
+ *  Vault expiration at 09:00, no week numbers, the hours 07:00 to 22:00,
+ *  titles shown for notes/tasks/birthdays, hidden for Vault items and medications.
  *  Spec: docs/internal/specs/calendar-pillar-spec.md (decision 11) */
 export function defaultCalendarSettings(): CalendarSettings {
   return {
     alertTimed: 10,
     alertAllDay: { days: 0, at: '09:00' },
     alertBirthday: { days: 1, at: '09:00' },
+    alertVaultExpiry: { days: 7, at: '09:00' },
     weekNumbers: false,
     hourStart: '07:00',
     hourEnd: '22:00',
     reminderTitles: true,
+    reminderTitleKinds: defaultReminderTitleKinds(),
+    privateVaultReminders: true,
   };
 }
 
@@ -180,10 +208,24 @@ export type UserSettings = {
    */
   sinkCheckedTasks: boolean;
   /**
-   * Whether a ticked task checkbox throws a little confetti, in the editor
+   * When `sinkCheckedTasks` is on, whether checked items move into a
+   * collapsible `Completed` fold section (`> [!fold|completed]+ Completed`)
+   * below their list instead of sitting at the bottom of the same list.
+   * Off by default. Synced across devices; older clients still see
+   * `sinkCheckedTasks: true` and fall back to moving checked items down.
+   */
+  groupCheckedTasks: boolean;
+  /**
+   * Whether a ticked task checkbox plays a special effect, in the editor
    * and in the Tasks view alike (`checkboxConfetti.ts`). On by default.
    */
   taskConfetti: boolean;
+  /**
+   * Which checkbox special effects are enabled (`checkboxEffectsCatalog.ts`).
+   * `['random']` (default) picks from all effects on each tick; otherwise any
+   * checked subset plays at random. Synced across devices.
+   */
+  taskCheckboxEffects: TaskCheckboxEffectChoice[];
   /**
    * How a checked task's text looks in notes, Tasks and exports (GitHub #963):
    * faded and struck through (default), faded only, struck through only, or
@@ -225,6 +267,17 @@ export type UserSettings = {
    * "Don't ask again" box turns it off (#713). Unarchive never asks.
    */
   confirmArchive: boolean;
+  /**
+   * Own storage step 3, S10 (a developer build only, decision 8; PR 7a, D5):
+   * the person turned the dead man's switch on while the account's notes
+   * were in its own storage. Only then does a device that sees the switch
+   * fire empty the storage. It is sealed with the settings, so our server
+   * cannot write it; turning the switch off clears it. The key is in the
+   * settings only once that switch was turned on with the notes in the
+   * storage: it is no default, so the settings of every other account are
+   * what they were, and a blob without it reads as not armed.
+   */
+  dmsWipesStorage?: boolean;
   /**
    * Whether the Personal and Work spaces are on (Pro). On by default; off
    * shows every item and hides the switch. Spec: docs/internal/specs/spaces.md
@@ -433,6 +486,8 @@ export type UserSettings = {
   /** The first day of the week in every calendar; 'auto' follows the app
    *  language, as `dateOrder` does. GitHub #621. */
   weekStart: WeekStart;
+  /** Distance, elevation, speed, pace and temperature units for tracks & maps. Default metric. */
+  measurementUnits: MeasurementUnits;
   /**
    * A custom pattern for new journal titles, from Day.js token names
    * (`formatPattern` in intlFormat.ts). Empty by default. A non-empty pattern
@@ -667,6 +722,11 @@ export type UserSettings = {
   imageSpaceSaverLevel: SpaceSaverLevel;
   imageStripMetadata: ImageSwitch;
   /**
+   * Read GPS coordinates on-device before stripping EXIF so geotagged photos
+   * can offer to pin the note on the Places map while saved images stay scrubbed.
+   */
+  imagePhotoLocation: ImageSwitch;
+  /**
    * Keep contact photos small: a contact photo fits inside the ceiling in
    * imageProcessing.ts whatever the two switches above say. Off, it follows
    * them like any other image. Read by the contacts photo path.
@@ -681,6 +741,20 @@ export type UserSettings = {
   pwGen: PwGen;
 };
 
+/** How a checklist responds when an item is checked or unchecked. */
+export type CheckedTaskBehavior = 'keep' | 'sink' | 'group';
+
+/** Resolve the synced `sinkCheckedTasks` + `groupCheckedTasks` pair into the
+ *  three-way behavior. `!sinkCheckedTasks` always wins so turning the switch
+ *  off on an older client keeps items in place on newer clients too. */
+export function checkedTaskBehavior(
+  sinkCheckedTasks: boolean,
+  groupCheckedTasks: boolean,
+): CheckedTaskBehavior {
+  if (!sinkCheckedTasks) return 'keep';
+  return groupCheckedTasks ? 'group' : 'sink';
+}
+
 export function defaultSettings(): UserSettings {
   return {
     favoriteTags: [],
@@ -693,7 +767,9 @@ export function defaultSettings(): UserSettings {
     scopedListPrefs: {},
     tasksShowDone: false,
     sinkCheckedTasks: true,
+    groupCheckedTasks: false,
     taskConfetti: true,
+    taskCheckboxEffects: ['random'],
     checkedTaskStyle: 'fade-strike',
     agentFolder: null,
     typedSymbols: false,
@@ -735,6 +811,7 @@ export function defaultSettings(): UserSettings {
     dateOrder: 'auto',
     clock: 'auto',
     weekStart: 'auto',
+    measurementUnits: 'metric',
     journalTitlePattern: '',
     folders: [],
     foldersDeleted: [],
@@ -759,6 +836,7 @@ export function defaultSettings(): UserSettings {
     imageSpaceSaver: 'on',
     imageSpaceSaverLevel: 'standard',
     imageStripMetadata: 'on',
+    imagePhotoLocation: 'on',
     imageContactCeiling: 'on',
     notesCreated: 0,
     milestonesSeen: [],

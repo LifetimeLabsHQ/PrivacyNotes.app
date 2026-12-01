@@ -59,9 +59,14 @@
     "copied": "Copied!",
     "copyField": "Copy {{label}}",
     "reveal": "Reveal",
+    "largeType": "Show in large type",
+    "largeTypeLower": "Lowercase",
+    "largeTypeUpper": "Uppercase",
+    "largeTypeDigit": "Digit",
+    "largeTypeSymbol": "Symbol",
     "fieldUrl": "URL",
     "fieldUser": "User",
-    "fieldPass": "Pass",
+    "dropFilesHint": "Click to choose or drop files here",
     "fieldName": "Name",
     "fieldNumber": "Number",
     "fieldExpires": "Expires",
@@ -79,7 +84,17 @@
     "expiryNeedsBoth": "Expiry needs both month and year, or leave both empty.",
     "customField": "Custom field",
     "fieldNeedsName": "Give each custom field a name.",
-    "saveFailed": "Could not save. Your changes are still here."
+    "saveFailed": "Could not save. Your changes are still here.",
+    "expired": "Expired",
+    "expiresToday": "Expires today",
+    "expiresIn_one": "Expires in {{count}} day",
+    "expiresIn_other": "Expires in {{count}} days",
+    "expiredHint": "This item has expired.",
+    "expiryOptional": "Optional expiration date",
+    "expiryReminder": "Expiration reminder",
+    "expiryReminderDefault": "Default ({{alert}})",
+    "expiryReminderNone": "No reminder",
+    "clearExpiry": "Clear expiration date"
   },
   "fileTypes": {
     "audio": "Audio",
@@ -159,6 +174,9 @@
     "bookmarks": "Bookmarks",
     "contacts": "Contacts",
     "calendar": "Calendar"
+  },
+  "helpMenu": {
+    "learn": "Learn"
   },
   "browseToggle": {
     "label": "Browse by",
@@ -241,8 +259,7 @@
     "endsAt": "Ends at",
     "noEnd": "None",
     "removeFromCalendar": "Remove from calendar",
-    "makeEvent": "Convert to <b>Event</b> to repeat it",
-    "repeatRemoved": "The repeat is removed"
+    "repeatRemoved": "Converting to Journal removes the repeat"
   },
   "selectionToolbar": {
     "exitSelection": "Exit selection",
@@ -294,7 +311,7 @@
     "groupsByLetter": "Grouped by first letter",
     "groupsNoneForSize": "Not available when sorted by size",
     "compactRows": "Compact rows",
-    "compactRowsHint": "No icon, less spacing",
+    "compactRowsHint": "No icon, short date, less spacing",
     "moodCalendar": "Show moods in the calendar"
   },
   "backfillPopover": {
@@ -481,7 +498,7 @@
     "quickAddPlaceholder": "Paste or type a link…",
     "urlLabel": "Bookmark (URL)",
     "urlInvalid": "Enter a web address, like example.com or https://example.com/page.",
-    "urlDuplicate": "Another bookmark already has this URL, so the change was not saved.",
+    "urlDuplicate": "Another bookmark already has this URL.",
     "copiedUrl": "Link copied",
     "emptyNone": "No bookmarks yet.",
     "emptyTitle": "Save the sites worth keeping",
@@ -620,7 +637,13 @@
   "tabStrip": {
     "label": "Open tabs",
     "close": "Close {{title}}",
-    "moreTabs": "More tabs"
+    "moreTabs": "More tabs",
+    "buttonLabel_one": "{{count}} open tab",
+    "buttonLabel_other": "{{count}} open tabs",
+    "newTab": "New tab",
+    "findNote": "Find note",
+    "openInTabPrompt": "Open a note in a new tab...",
+    "empty": "No open tabs"
   },
   "shareInbox": {
     "saved": "Saved to PrivacyNotes",
@@ -657,6 +680,7 @@
   "spaces": {
     "label": "Space",
     "all": "All",
+    "allSpaces": "All spaces",
     "personal": "Personal",
     "work": "Work",
     "moveToWork": "Move to <b>Work</b>",
@@ -682,6 +706,7 @@
     "moveToNextWeek": "Move to next week",
     "deleteEvent": "Delete event",
     "openContact": "Open contact",
+    "openVaultItem": "Open vault item",
     "newOnDay": "New event on this day",
     "showDay": "Show this day",
     "countFrom": "Count days from here",
@@ -722,9 +747,11 @@
       "note": "Notes",
       "task": "Task lists",
       "journal": "Journal entries",
-      "contact": "Birthdays and dates"
+      "contact": "Birthdays and dates",
+      "vault": "Vault expirations"
     },
     "birthdays": "Birthdays",
+    "vaultExpiry": "{{name}} expires",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} turns {{count}}",
     "birthdayAge_other": "{{name}} turns {{count}}",
@@ -761,16 +788,21 @@
     "allOccurrences": "All occurrences",
     "label": "Repeat",
     "never": "Does not repeat",
-    "daily_one": "Every day",
+    "dailySingle": "Every day",
+    "daily_one": "Every {{count}} day",
     "daily_other": "Every {{count}} days",
     "weekdays": "Every weekday (Monday to Friday)",
-    "weekly_one": "Every week on {{days}}",
+    "weeklySingle": "Every week on {{days}}",
+    "weekly_one": "Every {{count}} week on {{days}}",
     "weekly_other": "Every {{count}} weeks on {{days}}",
-    "monthlyDay_one": "Every month on day {{day}}",
+    "monthlyDaySingle": "Every month on day {{day}}",
+    "monthlyDay_one": "Every {{count}} month on day {{day}}",
     "monthlyDay_other": "Every {{count}} months on day {{day}}",
-    "monthlyNth_one": "Every month on the {{nth}} {{weekday}}",
+    "monthlyNthSingle": "Every month on the {{nth}} {{weekday}}",
+    "monthlyNth_one": "Every {{count}} month on the {{nth}} {{weekday}}",
     "monthlyNth_other": "Every {{count}} months on the {{nth}} {{weekday}}",
-    "yearly_one": "Every year on {{date}}",
+    "yearlySingle": "Every year on {{date}}",
+    "yearly_one": "Every {{count}} year on {{date}}",
     "yearly_other": "Every {{count}} years on {{date}}",
     "withUntil": "{{rule}}, until {{date}}",
     "withCount_one": "{{rule}}, {{count}} time",
@@ -822,6 +854,7 @@
     "daysBeforeAt_one": "{{count}} day before at {{time}}",
     "daysBeforeAt_other": "{{count}} days before at {{time}}",
     "custom": "Custom",
+    "specificDate": "Specific date",
     "max": "Up to five alerts.",
     "units": {
       "minutes": "minutes",
@@ -833,28 +866,54 @@
     "remove": "Remove {{alert}}",
     "reminder": "Reminder",
     "medication": "Medication reminder",
+    "vaultExpiry": "Vault item expires soon",
+    "expiresOn": "Expires {{date}}",
     "snooze": "Snooze 10 min",
     "offOnPhone": "Reminders are off on this phone",
     "turnOn": "Turn on"
   },
   "taskReminder": {
-    "set": "Set reminder",
-    "edit": "Edit reminder",
+    "set": "Set date",
+    "edit": "Edit date",
     "laterToday": "Later today",
-    "pickDateTime": "Pick a date & time",
+    "startDate": "Start date",
+    "dueDate": "Due date",
+    "onDueDate": "On due date",
+    "pickDateTime": "Pick a date",
     "dateTime": "Date & time",
-    "remove": "Remove reminder",
+    "remove": "Remove date",
+    "filterLabel": "Filter by date",
+    "filterUpcoming": "Upcoming",
+    "noTasksToday": "No tasks due today",
+    "noTasksUpcoming": "No upcoming tasks",
     "onSchedule": "On schedule",
     "afterCompletion": "After completion",
     "afterDone": "{{count}} {{unit}} after done",
     "afterDoneHint": "Counts from the day you check this task off.",
     "weekdaysShort": "Weekdays",
-    "everyWeeks_one": "Every week",
+    "everyWeek": "Every week",
+    "everyWeeks_one": "Every {{count}} week",
     "everyWeeks_other": "Every {{count}} weeks",
-    "everyMonths_one": "Every month",
+    "everyMonth": "Every month",
+    "everyMonths_one": "Every {{count}} month",
     "everyMonths_other": "Every {{count}} months",
-    "everyYears_one": "Every year",
+    "everyYear": "Every year",
+    "everyYears_one": "Every {{count}} year",
     "everyYears_other": "Every {{count}} years"
+  },
+  "taskPriority": {
+    "set": "Set priority",
+    "edit": "Change priority",
+    "clear": "Clear priority",
+    "filterLabel": "Filter by priority",
+    "level": {
+      "1": "High",
+      "2": "Medium",
+      "3": "Low"
+    }
+  },
+  "taskDone": {
+    "label": "Done {{when}}"
   },
   "quickAdd": {
     "group": "Create",
@@ -901,6 +960,13 @@
     "writeNote": "Write a note"
     },
     "keepAsText": "Keep this as text",
+    "plainHint": "No symbols needed: {{words}}",
+    "plainHintApply": "Click to use plain words",
+    "appsHint": {
+      "label": "Coming from another app?",
+      "detail": "Also understands Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian and todo.txt",
+      "sample": "Meet Anna for coffee #friends @13:00 t60m p1"
+    },
     "placeholder": "Title, day, time, repeat...",
     "example": "Try: {{example}}",
     "examples": {
@@ -939,6 +1005,11 @@
         "examples": "1h before · alert 10m",
         "insert": "1h before"
       },
+      "priority": {
+        "label": "Priority",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Folder and tag",
         "examples": "/Travel · #school",
@@ -956,7 +1027,7 @@
       },
       "append": {
         "label": "Add to a list or note you have",
-        "examples": "milk, eggs >> Groceries · call the bank >> Errands",
+        "examples": "milk, eggs >> Groceries · call dentist tomorrow 9am p1 >> Errands",
         "insert": "milk, eggs >>"
       }
     },
@@ -1110,7 +1181,33 @@
     "turnOff": "Turn off",
     "turnOffTitle": "Turn off the CLI?",
     "turnOffHint": "Every connected computer is disconnected. The Agent folder stays as a normal folder, with its notes.",
-    "demoSignUp": "Sign up to connect privacynotes"
+    "demoSignUp": "Sign up to connect privacynotes",
+    "localTitle": "Read and manage notes on this computer",
+    "localSub": "Let privacynotes and AI apps work with your notes while PrivacyNotes is open and unlocked.",
+    "localStatusError": "Could not start",
+    "localErrorTitle": "Could not start local access on this computer",
+    "localStoppedHint": "Local access stopped after repeated timeouts. Turn it off and on again to restart.",
+    "localSeeHeading": "What agents can see",
+    "localAgentLocked": "Always included",
+    "localUnfiled": "Notes outside folders",
+    "localAddFolder": "Add a folder...",
+    "localRemoveFolder": "Remove {{name}} from local access",
+    "localSeeHelp": "Vault items, notes behind a PIN and protected sections are never shared. A shared folder shows with the names of the folders above it.",
+    "localDoHeading": "What agents can do",
+    "localActRead": "Read",
+    "localActReadHelp": "List, search and read notes in the folders above. Always on while local access is on.",
+    "localActAdd": "Add notes",
+    "localActOrganize": "Move and tag",
+    "localActEdit": "Edit notes",
+    "localActEditHelp": "An agent cannot edit the note you have open. The text from before an agent's edits is kept in the note's History.",
+    "localActTrash": "Move to trash",
+    "localActTrashHelp": "The trash empties itself after the time set in your trash setting.",
+    "localNoticeAi": "An AI app that reads a note may send its text to the company that runs it.",
+    "localNoticeUser": "While this is on, any program running under your account on this computer can use it.",
+    "localNoticeTray": "In the tray PrivacyNotes stays unlocked, so this stays available until you lock or quit the app.",
+    "localTrayHint": "Works while PrivacyNotes is open and unlocked. Turn on Keep running in the tray to keep it available after you close the window.",
+    "localOpenSystem": "Open System settings",
+    "localActivityEmpty": "No local activity yet."
   },
   "extensionConnect": {
     "clips": "Web clipper",

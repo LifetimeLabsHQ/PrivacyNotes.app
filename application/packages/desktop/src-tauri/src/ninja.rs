@@ -66,6 +66,9 @@ pub fn ninja_dismiss<R: Runtime>(app: AppHandle<R>, reveal: bool) {
 }
 
 fn pressed<R: Runtime>(app: &AppHandle<R>) {
+    if crate::gate::is_open() {
+        return;
+    }
     // In the main window the key is Cmd+K: Ninja opens or closes there.
     if let Some(main) = app.get_webview_window("main") {
         if main.is_visible().unwrap_or(false) && main.is_focused().unwrap_or(false) {
@@ -86,7 +89,11 @@ fn open_box<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {
 }
 
 /// Show the box. Also `--ninja` on a second launch, the key on Wayland.
+/// Never while the prompt for a storage secret is open (`suspend`).
 pub fn summon<R: Runtime>(app: &AppHandle<R>) {
+    if crate::gate::is_open() {
+        return;
+    }
     front::remember();
     if let Some(window) = app.get_webview_window(LABEL) {
         open(app, &window);
@@ -103,12 +110,21 @@ pub fn summon<R: Runtime>(app: &AppHandle<R>) {
 }
 
 fn open<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
+    // A first box is built on a thread of its own: look again before it shows.
+    if crate::gate::is_open() {
+        return;
+    }
     place(app, window);
     // Before the show, so a shared screen never catches a first frame of
     // the box. `build` shows a new box once off screen, so on Windows this
     // never reaches a window that has not been shown (privacy_screen.rs).
     crate::privacy_screen::protect(window);
     show(window);
+    // A prompt that opened while the box was on its way shuts it again.
+    if crate::gate::is_open() {
+        let _ = window.hide();
+        return;
+    }
     let _ = app.emit_to("main", "pn-ninja-open", ());
     let _ = app.emit_to(LABEL, "pn-ninja-shown", ());
 }
@@ -155,10 +171,7 @@ fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
     // the box starts with the main window's browser options, or WebView2
     // refuses it (0x8007139F). A debug build adds the DevTools port there.
     #[cfg(windows)]
-    let builder = match app.config().app.windows.iter().find(|w| w.label == "main").and_then(|w| w.additional_browser_args.clone()) {
-        Some(args) => builder.additional_browser_args(&args),
-        None => builder,
-    };
+    let builder = builder.additional_browser_args(&crate::webview2_args(app));
     let window = builder
         .title("Ninja")
         .inner_size(WIDTH, HEIGHT)
@@ -220,6 +233,35 @@ fn dismiss<R: Runtime>(app: &AppHandle<R>, reveal: bool) {
         crate::tray::reveal(app);
     } else {
         front::restore();
+    }
+}
+
+/// While the prompt for a storage secret is open (gate.rs): the key goes, so
+/// a paste typed there never fires a key a script set (Ctrl+V, say), and the
+/// box closes and stays shut, since it hands its text to the main window.
+/// The focus stays where it is. `resume` takes the key again.
+/// Spec: docs/contrib/own-storage.md (PR 4, rule 13)
+pub fn suspend<R: Runtime>(app: &AppHandle<R>) {
+    // Copied out: the plugin's call waits for the main thread, where
+    // `set_ninja_shortcut` takes the same lock.
+    let current = *CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(shortcut) = current {
+        let _ = app.global_shortcut().unregister(shortcut);
+    }
+    if let Some(window) = open_box(app) {
+        let _ = window.hide();
+        let _ = app.emit_to(LABEL, "pn-ninja-hidden", ());
+        let _ = app.emit_to("main", "pn-ninja-close", ());
+    }
+}
+
+pub fn resume<R: Runtime>(app: &AppHandle<R>) {
+    let current = *CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(shortcut) = current else { return };
+    let _ = app.global_shortcut().register(shortcut);
+    // A key set in the meantime replaced this one: let this one go again.
+    if *CURRENT.lock().unwrap_or_else(std::sync::PoisonError::into_inner) != Some(shortcut) {
+        let _ = app.global_shortcut().unregister(shortcut);
     }
 }
 

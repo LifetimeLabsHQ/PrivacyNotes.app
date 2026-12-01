@@ -58,3 +58,22 @@ export function bugReportUrl(): string {
   if (where) params.set('where', where);
   return `${REPO}/issues/new?${params.toString()}`;
 }
+
+/** One-line version and platform string for the About screen's copy button (GitHub #1048). */
+export function versionCopyText(): string {
+  const platform = detectPlatform();
+  const os = detectDeviceOs();
+  let detail: string;
+  if (platform === 'web') {
+    detail = os && os !== 'unknown' ? `Web, ${os}` : 'Web';
+  } else if (platform === 'ios') {
+    detail = os === 'iPad' ? 'iPad app' : 'iPhone app';
+  } else if (platform === 'android') {
+    detail = import.meta.env.VITE_ANDROID_DIST === 'direct' ? 'Android app, direct' : 'Android app, Play';
+  } else if (os === 'macOS' || os === 'Windows' || os === 'Linux') {
+    detail = `${os} app`;
+  } else {
+    detail = 'Desktop app';
+  }
+  return `v${VERSION} (${detail})`;
+}

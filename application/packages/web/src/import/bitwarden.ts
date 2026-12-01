@@ -1,7 +1,7 @@
 import { normalizeTag } from '../notesRepo';
 import { serializeLoginBody } from '../LoginForm';
 import { base64urlToBytesStrict, bytesToBase64url, parseSitePasskey, SITE_PASSKEY_PRF_SECRET_BYTES, type SitePasskey } from '@notes/shared';
-import { newLoginField, withLoginExtras, type LoginField } from '../loginExtras';
+import { newLoginField, withCardExtras, withLoginExtras, withSshExtras, type LoginField } from '../loginExtras';
 import { serializeCardBody } from '../CardForm';
 import { serializeSshKeyBody } from '../SshKeyForm';
 import { BW_EXPORTED_BY, BW_OWN_FIELDS } from '../export';
@@ -285,8 +285,9 @@ const bitwardenImporterBase: Importer = {
         case BW_TYPE_CARD: {
           cardCount++;
           const card = item.card ?? {};
-          const itemNotes = appendCustomFields(item.notes ?? '', rest);
-          customFieldCount += rest.length;
+          const fields = loginFields(rest);
+          loginFieldCount += fields.length;
+          const trackers = withCardExtras(undefined, { fields });
 
           notes.push({
             title: item.name ?? '',
@@ -297,8 +298,9 @@ const bitwardenImporterBase: Importer = {
               expYear: card.expYear ?? '',
               cvv: card.code ?? '',
               billingZip: own.billingZip ?? '',
-              notes: itemNotes,
+              notes: item.notes ?? '',
             }),
+            ...(Object.keys(trackers).length > 0 ? { trackers } : {}),
             tags,
             createdAt,
             updatedAt,
@@ -355,18 +357,21 @@ const bitwardenImporterBase: Importer = {
         case BW_TYPE_SSH_KEY: {
           sshKeyCount++;
           const ssh = item.sshKey ?? {};
-          const itemNotes = appendCustomFields(item.notes ?? '', rest);
-          customFieldCount += rest.length;
+          const fields = loginFields(rest);
+          loginFieldCount += fields.length;
+          const trackers = withSshExtras(undefined, { fields });
 
           notes.push({
             title: item.name ?? '',
             body: serializeSshKeyBody({
               label: own.label ?? ssh.keyFingerprint ?? '',
+              host: own.host ?? '',
               privateKey: ssh.privateKey ?? '',
               publicKey: ssh.publicKey ?? '',
               passphrase: own.passphrase ?? '',
-              notes: itemNotes,
+              notes: item.notes ?? '',
             }),
+            ...(Object.keys(trackers).length > 0 ? { trackers } : {}),
             tags,
             createdAt,
             updatedAt,
@@ -577,7 +582,7 @@ function takeOwnFields(
   type: number
 ): { own: Partial<Record<keyof typeof BW_OWN_FIELDS, string>>; rest: BwField[] } {
   const keys: (keyof typeof BW_OWN_FIELDS)[] =
-    type === BW_TYPE_SSH_KEY ? ['tags', 'label', 'passphrase']
+    type === BW_TYPE_SSH_KEY ? ['tags', 'label', 'host', 'passphrase']
       : type === BW_TYPE_CARD ? ['tags', 'billingZip']
         : ['tags'];
   const own: Partial<Record<keyof typeof BW_OWN_FIELDS, string>> = {};

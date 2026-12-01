@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Eye, EyeSlash } from './icons';
 import { isImeComposing } from './imeComposing';
@@ -39,20 +39,39 @@ export const PasscodeInput = forwardRef<PinInputHandle, Props>(function Passcode
   const [shown, setShown] = useState(false);
   const mask = !shown;
   const input = useRef<HTMLInputElement>(null);
+  const lastInternalValue = useRef(value);
+
+  function focusField() {
+    const el = input.current;
+    if (!el || el.disabled) return;
+    el.focus({ preventScroll: true });
+  }
 
   useImperativeHandle(ref, () => ({
-    focus: () => input.current?.focus(),
+    focus: focusField,
     // A frame, as in PinInput: the caller clears from an async submit whose
     // batch also re-enables the field, and a disabled field takes no focus.
     clear: () => {
-      requestAnimationFrame(() => input.current?.focus());
+      requestAnimationFrame(focusField);
     },
   }));
 
   useEffect(() => {
-    if (autoFocus) input.current?.focus();
+    if (autoFocus) focusField();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (lastInternalValue.current === value) return;
+    lastInternalValue.current = value;
+    const el = input.current;
+    if (!el || document.activeElement !== el) return;
+    try {
+      el.setSelectionRange(value.length, value.length);
+    } catch {
+      /* ignore when selection is unavailable */
+    }
+  }, [value]);
 
   const textSize = compact ? 'text-title' : 'text-heading';
 
@@ -63,7 +82,10 @@ export const PasscodeInput = forwardRef<PinInputHandle, Props>(function Passcode
         ref={input}
         type={mask ? 'password' : 'text'}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          lastInternalValue.current = e.target.value;
+          onChange(e.target.value);
+        }}
         onKeyDown={(e) => {
           // An Enter that commits an input method's composition (Japanese,
           // Chinese, Korean) is not a submit.
@@ -97,6 +119,7 @@ export const PasscodeInput = forwardRef<PinInputHandle, Props>(function Passcode
       )}
       <button
         type="button"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => setShown((s) => !s)}
         disabled={disabled}
         aria-pressed={shown}
@@ -124,3 +147,151 @@ export const SecretInput = forwardRef<PinInputHandle, Omit<Props, 'onSubmit'> & 
     ? <PasscodeInput ref={ref} {...rest} onSubmit={onComplete} />
     : <PinInput ref={ref} {...rest} onComplete={onComplete} />;
 });
+
+const INTERACTIVE_TARGET = 'button, a, input, textarea, select, label, [role="button"], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+const EDITABLE_TARGET = 'input, textarea, select, [contenteditable="true"]';
+const PIN_LENGTH = 4;
+
+function eventElement(target: EventTarget | null): Element | null {
+  if (target instanceof Element) return target;
+  if (target instanceof Node) return target.parentElement;
+  return null;
+}
+
+/**
+ * Keeps a lock-screen PIN or passcode field ready to type whenever the lock
+ * surface is open and active (GitHub #1064):
+ *
+ * - Focuses on mount and whenever `enabled` flips true (e.g. after biometric
+ *   cancel/failure, submit completion, or lockout countdown expiry).
+ * - Refocuses when returning to the app on any platform (`window` focus,
+ *   `visibilitychange`, `pageshow`, plus native window activation via
+ *   `onExternalActivate`).
+ * - Clicking or tapping non-interactive space beside the field keeps/restores
+ *   focus (and raises the soft keyboard on iOS/Android from the tap gesture)
+ *   without breaking buttons, links, or keyboard Tab navigation.
+ * - Typing while focus sits outside an input focuses the field and captures
+ *   the first keystroke so no digit or character is dropped.
+ */
+export function useKeepSecretFocused({
+  enabled,
+  kind,
+  inputRef,
+  valueRef,
+  onChange,
+  onComplete,
+  onExternalActivate,
+}: {
+  enabled: boolean;
+  kind: SecretKind;
+  inputRef: RefObject<PinInputHandle | null>;
+  valueRef: RefObject<string>;
+  onChange: (next: string) => void;
+  onComplete: (next: string) => void;
+  onExternalActivate?: (focus: () => void) => (() => void) | void;
+}): void {
+  const callbacks = useRef({ onChange, onComplete, onExternalActivate });
+  callbacks.current = { onChange, onComplete, onExternalActivate };
+
+  useEffect(() => {
+    if (!enabled) return;
+
+    let rafId = 0;
+    const cancelRaf = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+    const focusNow = () => {
+      inputRef.current?.focus();
+    };
+    const scheduleFocus = () => {
+      focusNow();
+      cancelRaf();
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        focusNow();
+      });
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') scheduleFocus();
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      // If the user is clicking a button/link (or the input itself, e.g. to
+      // pick a specific digit box), don't let a pending frame-deferred refocus
+      // pull focus away after their click.
+      if (eventElement(e.target)?.closest(INTERACTIVE_TARGET)) cancelRaf();
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      if (eventElement(e.target)?.closest(INTERACTIVE_TARGET)) return;
+      e.preventDefault();
+      focusNow();
+    };
+
+    const onClick = (e: MouseEvent) => {
+      if (eventElement(e.target)?.closest(INTERACTIVE_TARGET)) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      focusNow();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isImeComposing(e)) return;
+      if (eventElement(e.target)?.closest(EDITABLE_TARGET)) return;
+      if (kind === 'pin') {
+        if (/^[0-9]$/.test(e.key)) {
+          e.preventDefault();
+          focusNow();
+          const cur = valueRef.current;
+          if (cur.length < PIN_LENGTH) {
+            const next = cur + e.key;
+            callbacks.current.onChange(next);
+            if (next.length === PIN_LENGTH) callbacks.current.onComplete(next);
+          }
+        } else if (e.key === 'Backspace' && valueRef.current.length > 0) {
+          e.preventDefault();
+          focusNow();
+          callbacks.current.onChange(valueRef.current.slice(0, -1));
+        }
+        return;
+      }
+      if (e.key.length === 1) {
+        if (e.key === ' ' && document.activeElement?.closest('button, a, [role="button"]')) return;
+        e.preventDefault();
+        focusNow();
+        callbacks.current.onChange(valueRef.current + e.key);
+      } else if (e.key === 'Backspace' && valueRef.current.length > 0) {
+        e.preventDefault();
+        focusNow();
+        callbacks.current.onChange([...valueRef.current].slice(0, -1).join(''));
+      }
+    };
+
+    scheduleFocus();
+    window.addEventListener('focus', scheduleFocus);
+    window.addEventListener('pageshow', scheduleFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('click', onClick);
+    window.addEventListener('keydown', onKeyDown);
+    const externalCleanup = callbacks.current.onExternalActivate?.(scheduleFocus);
+
+    return () => {
+      cancelRaf();
+      window.removeEventListener('focus', scheduleFocus);
+      window.removeEventListener('pageshow', scheduleFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('click', onClick);
+      window.removeEventListener('keydown', onKeyDown);
+      externalCleanup?.();
+    };
+  }, [enabled, kind, inputRef, valueRef]);
+}

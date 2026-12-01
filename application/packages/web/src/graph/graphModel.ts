@@ -24,12 +24,13 @@ import type { FolderDef } from '../folders';
 import { folderColor, resolveNoteLook, type ItemStyles, type LookColor } from '../itemStyles';
 import { noteLinkKey } from '../noteLinks';
 import { readLocation, type NoteLocation } from '../noteLocation';
+import { extractFirstTrackFromBody, type GeoTrack } from '../geoTrack';
 import { effectiveNoteTags } from '../inlineTags';
-import { deriveDisplayTitle, deriveExcerpt, editedAtOf } from '../notesViewUtils';
+import { deriveDisplayTitle, deriveExcerpt, editedAtOf, isCheckIn, journalDateOf } from '../notesViewUtils';
 import { matchPlaceAddress, type PlaceHit, type PlaceList } from '../placeSearch';
 import { isRelatedSource, relatedModule, suggestionPairKey } from '../relatedLoader';
 import type { RelatedReason } from '../relatedNotes';
-import { textMatcher } from '../textMatch';
+import { queryMatchesFields } from '../textMatch';
 
 // ------------------------------------------------------------------
 // Graph types
@@ -54,6 +55,8 @@ export interface GraphFilters {
   colorBy: GraphColorBy;
   showNotes: boolean;
   showJournals: boolean;
+  showCheckIns?: boolean;
+  keepCheckInId?: string | null;
   showMissing: boolean;
   showOrphans: boolean;
   showSuggested: boolean;
@@ -213,6 +216,8 @@ export interface PlacedItem {
   addressSummary?: string;
   initials?: string;
   colorKey: LookColor | null;
+  /** Optional GPS route extracted from a ` ```map ` fence inside the note body. */
+  track?: GeoTrack;
 }
 
 export interface UnplacedContact {
@@ -228,6 +233,7 @@ export interface PlacesFilterState {
   showTasks?: boolean;
   showFiles?: boolean;
   showContacts: boolean;
+  showTracks?: boolean;
   searchQuery: string;
 }
 
@@ -368,7 +374,37 @@ function graphKindOf(note: LocalNote): GraphNodeKind {
   return KIND_BY_NOTE_TYPE[note.type ?? 'note'] ?? 'note';
 }
 
-function createdAtMsOf(note: LocalNote): number {
+/**
+ * Hide unlinked textless check-in / health-sync journal entries from Graph and
+ * Explore by default so health backfills never flood the canvas with orphan
+ * dots. Kept visible when explicitly toggled on, focused, or linked from an
+ * eligible item.
+ */
+export function isGraphHiddenCheckIn(
+  note: LocalNote,
+  linkIndex: LinkIndex,
+  showCheckIns: boolean,
+  focusNodeId: string | null = null,
+  eligibleIds?: ReadonlySet<string>,
+  keepCheckInId: string | null = null,
+): boolean {
+  if (showCheckIns) return false;
+  if (note.id === focusNodeId || note.id === keepCheckInId) return false;
+  if (!isCheckIn(note)) return false;
+  const incoming = linkIndex.incoming.get(note.id);
+  if (!incoming || incoming.length === 0) return true;
+  if (!eligibleIds) return false;
+  return !incoming.some((srcId) => srcId !== note.id && eligibleIds.has(srcId));
+}
+
+export function createdAtMsOf(note: LocalNote): number {
+  if (note.type === 'journal' && (note.trackers as Record<string, unknown> | undefined)?.backfilled === true) {
+    const day = journalDateOf(note);
+    if (day) {
+      const dayMs = Date.parse(`${day}T12:00:00`);
+      if (Number.isFinite(dayMs)) return dayMs;
+    }
+  }
   const parsed = Date.parse(note.createdAt);
   if (Number.isFinite(parsed)) return parsed;
   const fallback = Date.parse(note.updatedAt);
@@ -477,28 +513,31 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
   const foldersById = new Map(folders.map((f) => [f.id, f]));
 
   const eligibleNotes: LocalNote[] = [];
+  const eligibleIds = new Set<string>();
   for (const note of notes) {
-    if (isEligibleItem(note, isNoteLocked)) eligibleNotes.push(note);
+    if (isEligibleItem(note, isNoteLocked)) {
+      eligibleNotes.push(note);
+      eligibleIds.add(note.id);
+    }
   }
 
+  // Compute time bounds across kind-filtered items, then apply chronological replay cutoff.
   let timeRange: { min: number; max: number } | null = null;
+  const liveNotes: LocalNote[] = [];
+  const liveById = new Map<string, LocalNote>();
+  const showCheckIns = Boolean(filters.showCheckIns);
   for (const note of eligibleNotes) {
+    const isJournal = note.type === 'journal';
+    if (isJournal && !filters.showJournals) continue;
+    if (!isJournal && !filters.showNotes) continue;
+    if (isGraphHiddenCheckIn(note, linkIndex, showCheckIns, filters.focusNodeId, eligibleIds, filters.keepCheckInId ?? null)) continue;
     const ts = createdAtMsOf(note);
     if (!timeRange) timeRange = { min: ts, max: ts };
     else {
       if (ts < timeRange.min) timeRange.min = ts;
       if (ts > timeRange.max) timeRange.max = ts;
     }
-  }
-
-  // Filter by item kind and chronological replay bound.
-  const liveNotes: LocalNote[] = [];
-  const liveById = new Map<string, LocalNote>();
-  for (const note of eligibleNotes) {
-    const isJournal = note.type === 'journal';
-    if (isJournal && !filters.showJournals) continue;
-    if (!isJournal && !filters.showNotes) continue;
-    if (filters.maxCreatedAt !== null && createdAtMsOf(note) > filters.maxCreatedAt) continue;
+    if (filters.maxCreatedAt !== null && ts > filters.maxCreatedAt) continue;
     liveNotes.push(note);
     liveById.set(note.id, note);
   }
@@ -718,9 +757,9 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
 
   // Search filter.
   if (filters.searchQuery.trim()) {
-    const matches = textMatcher(filters.searchQuery);
+    const matches = queryMatchesFields(filters.searchQuery);
     for (const [id, node] of [...displayNodes]) {
-      const hit = matches(node.title) || matches(node.snippet) || node.tags.some((tag) => matches(tag));
+      const hit = matches([node.title, node.snippet, ...node.tags]);
       if (!hit) displayNodes.delete(id);
     }
     displayEdges = displayEdges.filter((e) => displayNodes.has(e.source) && displayNodes.has(e.target));
@@ -755,11 +794,19 @@ export function buildGraphSnapshot(input: BuildGraphInput): GraphSnapshot {
 export function buildExploreInbox(input: BuildExploreInboxInput): GraphInbox {
   const { notes, linkIndex, isNoteLocked, itemStyles, suggestedEdges = [] } = input;
 
+  const baseEligible: LocalNote[] = [];
+  const baseEligibleIds = new Set<string>();
+  for (const note of notes) {
+    if (!isEligibleItem(note, isNoteLocked)) continue;
+    baseEligible.push(note);
+    baseEligibleIds.add(note.id);
+  }
+
   const eligibleNotes: LocalNote[] = [];
   const allEligibleById = new Map<string, LocalNote>();
   const inboxNodes = new Map<string, GraphNode>();
-  for (const note of notes) {
-    if (!isEligibleItem(note, isNoteLocked)) continue;
+  for (const note of baseEligible) {
+    if (isGraphHiddenCheckIn(note, linkIndex, false, null, baseEligibleIds)) continue;
     eligibleNotes.push(note);
     allEligibleById.set(note.id, note);
     inboxNodes.set(note.id, makeRealGraphNode(note, itemStyles));
@@ -1182,7 +1229,7 @@ export function resolvePlacedItems(
   filters: PlacesFilterState,
 ): { placed: PlacedItem[]; unplacedContacts: UnplacedContact[] } {
   const query = filters.searchQuery.trim();
-  const matches = query ? textMatcher(query) : null;
+  const matches = query ? queryMatchesFields(query) : null;
 
   const placed: PlacedItem[] = [];
   const unplacedContacts: UnplacedContact[] = [];
@@ -1190,11 +1237,16 @@ export function resolvePlacedItems(
   for (const note of notes) {
     if (!isEligibleItem(note, isNoteLocked)) continue;
     const kind = placePinKindOf(note);
-    if (!allowedByPlacesFilter(kind, filters)) continue;
+    const exactLoc = readLocation(note.trackers);
+    const track = exactLoc ? extractFirstTrackFromBody(note.body) : undefined;
+    if (track) {
+      if (!(filters.showTracks ?? true)) continue;
+    } else if (!allowedByPlacesFilter(kind, filters)) {
+      continue;
+    }
 
     const title = deriveDisplayTitle(note, false);
     const colorKey = noteColorKey(note, itemStyles);
-    const exactLoc = readLocation(note.trackers);
 
     if (exactLoc) {
       let initials: string | undefined;
@@ -1206,11 +1258,7 @@ export function resolvePlacedItems(
         if (firstAddr) addressSummary = formatAddressLines(firstAddr).join(', ');
       }
       if (matches) {
-        const hit =
-          matches(title) ||
-          (exactLoc.label ? matches(exactLoc.label) : null) ||
-          (addressSummary ? matches(addressSummary) : null) ||
-          note.tags.some((tag) => matches(tag));
+        const hit = matches([title, exactLoc.label ?? '', addressSummary ?? '', ...note.tags]);
         if (!hit) continue;
       }
       placed.push({
@@ -1222,6 +1270,7 @@ export function resolvePlacedItems(
         exact: true,
         ...(addressSummary ? { addressSummary } : {}),
         ...(initials ? { initials } : {}),
+        ...(track ? { track } : {}),
         colorKey,
       });
       continue;
@@ -1251,11 +1300,7 @@ export function resolvePlacedItems(
       const addressSummary = formatAddressLines(matchedAddr).join(', ');
       const location: NoteLocation = { lat: matchedHit.lat, lng: matchedHit.lng, label: matchedHit.name };
       if (matches) {
-        const hit =
-          matches(title) ||
-          matches(matchedHit.name) ||
-          matches(addressSummary) ||
-          note.tags.some((tag) => matches(tag));
+        const hit = matches([title, matchedHit.name, addressSummary, ...note.tags]);
         if (!hit) continue;
       }
       placed.push({
@@ -1272,10 +1317,7 @@ export function resolvePlacedItems(
     } else {
       const addressSummary = formatAddressLines(nonEmptyAddresses[0]!).join(', ');
       if (matches) {
-        const hit =
-          matches(title) ||
-          matches(addressSummary) ||
-          note.tags.some((tag) => matches(tag));
+        const hit = matches([title, addressSummary, ...note.tags]);
         if (!hit) continue;
       }
       unplacedContacts.push({

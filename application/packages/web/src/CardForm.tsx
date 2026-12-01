@@ -1,36 +1,30 @@
 import { VaultFieldAction } from './ui/VaultFieldAction';
 import { VaultFormActions } from './ui/VaultFormActions';
-import { PinProtectToggle, Select } from './ui';
-import { useCallback, useState } from 'react';
+import { DashedAddButton, PinProtectToggle, Select } from './ui';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasPin } from './pin';
-import { Calendar, CreditCard, Lock, MapPin, User } from './icons';
+import { Calendar, CreditCard, Lock, MapPin, Tag, User } from './icons';
 import { useCopyToClipboard } from './clipboard';
 import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
 import { NotesField } from './NotesField';
+import { PasswordGeneratorModal } from './PasswordGenerator';
+import { CustomFieldEditor } from './CustomFieldEditor';
+import { newLoginField, type LoginField } from './loginExtras';
+import type { UpgradeTrigger } from './UpgradeModal';
+import { VaultExpiryAlertField } from './VaultExpiryFields';
+import { cardExpiryDayFromParts, type VaultDayAlert } from './vaultExpiry';
+
+const CARD_FIELD_TYPES = ['text', 'hidden'] as const;
+const NO_CARD_FIELDS: LoginField[] = [];
 
 export { parseCardBody, serializeCardBody, detectCardNetwork, type CardData } from './cardBody';
-import { cardExpiryYear, parseCardBody, serializeCardBody, detectCardNetwork, type CardData } from './cardBody';
+import { cardExpiryYear, deriveCardTitle, formatCardNumber, isAutoCardTitle, parseCardBody, serializeCardBody, detectCardNetwork, type CardData } from './cardBody';
 
 /** Max digit length by network: 15 for Amex, 16 for all others. */
 function maxDigitsForNetwork(digits: string): number {
   const n2 = Number(digits.slice(0, 2));
   return (n2 === 34 || n2 === 37) ? 15 : 16;
-}
-
-/** Format card number with spaces every 4 digits. */
-function formatCardNumber(raw: string): string {
-  const d = raw.replace(/\D/g, '');
-  return d.replace(/(.{4})/g, '$1 ').trim();
-}
-
-/** Derive a display title like "Visa ending in 4242". */
-function deriveCardTitle(data: CardData): string {
-  const digits = data.cardNumber.replace(/\D/g, '');
-  if (digits.length < 4) return '';
-  const last4 = digits.slice(-4);
-  const network = detectCardNetwork(digits);
-  return network ? `${network} ending in ${last4}` : `Card ending in ${last4}`;
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -49,6 +43,17 @@ interface CardFormProps {
   onCancel: () => void;
   isNew: boolean;
   saveError?: string;
+  /** Custom fields, buffered with the body draft in trackers.card. */
+  fields?: LoginField[];
+  onFieldsChange?: (fields: LoginField[]) => void;
+  /** Optional per-item expiration reminder override. */
+  expiryAlerts?: VaultDayAlert[];
+  defaultVaultAlert?: VaultDayAlert | null;
+  isPro?: boolean | null;
+  onOpenUpgrade?: (trigger: UpgradeTrigger) => void;
+  onExpiryAlertsChange?: (alerts: VaultDayAlert[] | undefined) => void;
+  /** Optional Files section so attachments can be managed while editing too. */
+  files?: ReactNode;
 }
 
 export function CardForm({
@@ -64,6 +69,14 @@ export function CardForm({
   onCancel,
   isNew,
   saveError,
+  fields = NO_CARD_FIELDS,
+  onFieldsChange,
+  expiryAlerts,
+  defaultVaultAlert = null,
+  isPro = null,
+  onOpenUpgrade,
+  onExpiryAlertsChange,
+  files,
 }: CardFormProps) {
   const { t } = useTranslation('common');
   const data = parseCardBody(body);
@@ -75,6 +88,8 @@ export function CardForm({
   const [showNumber, setShowNumber] = useState(false);
   const [numberFocused, setNumberFocused] = useState(false);
   const [showCvv, setShowCvv] = useState(false);
+  const [genFieldId, setGenFieldId] = useState<string | null>(null);
+  const [fieldRevealSignals, setFieldRevealSignals] = useState<Record<string, number>>({});
 
   const updateBody = useCallback(
     (patch: Partial<CardData>) => {
@@ -84,13 +99,30 @@ export function CardForm({
     [noteId, data, body, onBodyChange]
   );
 
+  const lastAutoTitleRef = useRef<string>(deriveCardTitle(data.cardNumber));
+  useEffect(() => {
+    lastAutoTitleRef.current = deriveCardTitle(parseCardBody(body).cardNumber);
+    // Reset only when switching to another card note.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noteId]);
+
+  const syncDerivedTitle = useCallback(
+    (cardNumber: string) => {
+      const derived = deriveCardTitle(cardNumber);
+      if (!derived) return;
+      const cur = title.trim();
+      if (!cur || cur === lastAutoTitleRef.current || isAutoCardTitle(cur)) {
+        if (derived !== title) onTitleChange(noteId, derived);
+        lastAutoTitleRef.current = derived;
+      }
+    },
+    [noteId, title, onTitleChange],
+  );
+
   /** Auto-derive title from card number on blur. */
   const handleNumberBlur = useCallback(() => {
-    if (!title.trim()) {
-      const derived = deriveCardTitle(data);
-      if (derived) onTitleChange(noteId, derived);
-    }
-  }, [noteId, title, data, onTitleChange]);
+    syncDerivedTitle(data.cardNumber);
+  }, [syncDerivedTitle, data.cardNumber]);
 
   /** Soft expired-card hint - informational, not blocking. */
   const isExpired = (() => {
@@ -152,7 +184,9 @@ export function CardForm({
                 onChange={(e) => {
                   const raw = e.target.value.replace(/\D/g, '');
                   const max = maxDigitsForNetwork(raw);
-                  updateBody({ cardNumber: raw.slice(0, max) });
+                  const nextNumber = raw.slice(0, max);
+                  updateBody({ cardNumber: nextNumber });
+                  syncDerivedTitle(nextNumber);
                 }}
                 onFocus={() => setNumberFocused(true)}
                 onBlur={() => { setNumberFocused(false); handleNumberBlur(); }}
@@ -165,7 +199,7 @@ export function CardForm({
               />
               <VaultFieldAction kind="reveal" active={showNumber} title={showNumber ? t('cardForm.hideNumber') : t('cardForm.showNumber')} onClick={() => setShowNumber(!showNumber)} />
             <VaultFieldAction kind="copy"
-              onClick={() => copy(data.cardNumber, 'number')}
+              onClick={() => copy(data.cardNumber, 'number', { secret: true })}
               active={copied === 'number'}
               title={t('cardForm.copyCardNumber')}
             />
@@ -241,6 +275,17 @@ export function CardForm({
           <p className="text-meta text-warning -mt-2">{t('cardForm.expiredHint')}</p>
         )}
 
+        {onExpiryAlertsChange && onOpenUpgrade && cardExpiryDayFromParts(data.expMonth, data.expYear) !== null && (
+          <VaultExpiryAlertField
+            alerts={expiryAlerts}
+            defaultAlert={defaultVaultAlert}
+            locked={locked}
+            isPro={isPro}
+            onOpenUpgrade={onOpenUpgrade}
+            onChange={onExpiryAlertsChange}
+          />
+        )}
+
         {/* Billing Zip */}
         <div>
           <FieldLabel icon={<MapPin />}>{t('cardForm.billingZip')}</FieldLabel>
@@ -256,6 +301,55 @@ export function CardForm({
           />
         </div>
 
+        {/* Custom fields */}
+        {onFieldsChange && (fields.length > 0 || !locked) && (
+          <div>
+            <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
+            <div className="space-y-2">
+              {fields.map((f) => (
+                <CustomFieldEditor
+                  key={f.id}
+                  field={f}
+                  types={CARD_FIELD_TYPES}
+                  locked={locked}
+                  noTextAssist
+                  onChange={(patch) => onFieldsChange(fields.map((x) => (x.id === f.id ? { ...x, ...patch } : x)))}
+                  onRemove={() => onFieldsChange(fields.filter((x) => x.id !== f.id))}
+                  onGenerate={() => setGenFieldId(f.id)}
+                  revealSignal={fieldRevealSignals[f.id]}
+                  copy={copy}
+                  copied={copied}
+                />
+              ))}
+            </div>
+            {genFieldId && onOpenUpgrade && (
+              <PasswordGeneratorModal
+                isPro={isPro}
+                initialMode="password"
+                onOpenUpgrade={() => onOpenUpgrade('passphrase')}
+                onGenerate={(value) => {
+                  onFieldsChange(fields.map((x) => (x.id === genFieldId ? { ...x, value } : x)));
+                  setFieldRevealSignals((prev) => ({ ...prev, [genFieldId]: (prev[genFieldId] ?? 0) + 1 }));
+                  setGenFieldId(null);
+                }}
+                onClose={() => setGenFieldId(null)}
+              />
+            )}
+            {!locked && (
+              <DashedAddButton
+                fullWidth
+                className="mt-2"
+                onClick={() => onFieldsChange([...fields, newLoginField('text')])}
+              >
+                {t('shell:contacts.addField')}
+              </DashedAddButton>
+            )}
+            {fields.some((f) => f.type === 'text') && (
+              <p className="mt-1 text-meta text-pn-muted">{t('auth:loginForm.textFieldSearchable')}</p>
+            )}
+          </div>
+        )}
+
         {/* Notes */}
         <NotesField
           label={t('cardForm.notes')}
@@ -264,6 +358,8 @@ export function CardForm({
           placeholder={t('cardForm.notesPlaceholder')}
           disabled={locked}
         />
+
+        {files}
 
         {/* PIN-protect toggle */}
         <PinProtectToggle

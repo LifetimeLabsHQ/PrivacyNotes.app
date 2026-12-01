@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { Folder, Hash } from '../icons';
 import { OverflowTip } from '../OverflowTip';
 import { SIDEBAR_ACTIVE, SIDEBAR_ICON_PX } from '../sidebarUI';
+import { compareTagNames } from '../tagOrder';
 import { SETTINGS_EYEBROW } from '../ui';
 import type { DirectoryEntry } from './fileAccess';
 
@@ -87,6 +88,7 @@ export function MarkdownRail({
   onSelectDir,
   selectedTag,
   onSelectTag,
+  section,
 }: {
   entries: DirectoryEntry[];
   /** Tag to file-count, accumulated by the background index. Empty until it
@@ -97,11 +99,14 @@ export function MarkdownRail({
   onSelectDir: (dir: string | null) => void;
   selectedTag: string | null;
   onSelectTag: (tag: string | null) => void;
+  /** Render only one half (for the collapsed rail flyout, which puts the
+   *  section title in its own header). Omit for the full expanded rail. */
+  section?: 'folders' | 'tags';
 }) {
   const { t } = useTranslation('shell');
   const nodes = useMemo(() => buildTree(entries), [entries]);
   const sortedTags = useMemo(
-    () => [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+    () => [...tags.entries()].sort((a, b) => b[1] - a[1] || compareTagNames(a[0], b[0])),
     [tags],
   );
 
@@ -132,53 +137,69 @@ export function MarkdownRail({
     'shrink-0 text-small lg:text-meta text-pn-muted tabular-nums ms-1 me-2 lg:me-1.5';
   const tagCountClass = 'shrink-0 text-small text-pn-muted tabular-nums ms-2 me-2';
 
+  const showFolders = section !== 'tags';
+  const showTags = section === 'tags' || (section === undefined && sortedTags.length > 0);
+
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3">
-      <p className={`${SETTINGS_EYEBROW} !font-normal !text-pn-muted px-2 pt-3 pb-1`}>
-        {t('markdown.railFolders')}
-      </p>
-      <button type="button" onClick={() => onSelectDir(null)} className={folderRowClass(selectedDir === null)}>
-        <span className={folderInnerClass}>
-          <span className={`inline-flex shrink-0 ${selectedDir === null ? 'text-accent' : 'text-label'}`}>
-            <Folder size={SIDEBAR_ICON_PX} />
-          </span>
-          <span className="truncate">{t('shell:filesList.menuAllFiles')}</span>
-        </span>
-        <span className={folderCountClass}>{entries.length}</span>
-      </button>
-      {/* `OverflowTip` rather than a native `title`, the same wrapper
-          `FolderTree` puts on its row names (ui-patterns section 41). The tip
-          carries the full PATH, not the name the row already shows, so it is
-          never a repeat of visible text - but it is still gated on the name
-          actually truncating, because that is the component's contract and a
-          tip on every row of a fully-legible tree is noise. A deep folder whose
-          name fits gets its location from the path chip on the list rows. */}
-      {nodes.map((node) => (
-        <OverflowTip key={node.path} text={node.path} className="block">
-          <button
-            type="button"
-            onClick={() => onSelectDir(node.path)}
-            className={folderRowClass(selectedDir === node.path)}
-          >
-            <span
-              className={folderInnerClass}
-              style={{ paddingInlineStart: `${8 + Math.min(node.depth - 1, MAX_INDENT_LEVEL) * 14}px` }}
-            >
-              <span className={`inline-flex shrink-0 ${selectedDir === node.path ? 'text-accent' : 'text-label'}`}>
+    <div className={`flex-1 min-h-0 overflow-y-auto ${section ? 'px-2 py-1.5' : 'px-3 pb-3'}`}>
+      {showFolders && (
+        <>
+          {!section && (
+            <p className={`${SETTINGS_EYEBROW} !font-normal !text-pn-muted px-2 pt-3 pb-1`}>
+              {t('markdown.railFolders')}
+            </p>
+          )}
+          <button type="button" onClick={() => onSelectDir(null)} className={folderRowClass(selectedDir === null)}>
+            <span className={folderInnerClass}>
+              <span className={`inline-flex shrink-0 ${selectedDir === null ? 'text-accent' : 'text-label'}`}>
                 <Folder size={SIDEBAR_ICON_PX} />
               </span>
-              <span className="truncate">{node.name}</span>
+              <span className="truncate">{t('shell:filesList.menuAllFiles')}</span>
             </span>
-            {node.count > 0 && <span className={folderCountClass}>{node.count}</span>}
+            <span className={folderCountClass}>{entries.length}</span>
           </button>
-        </OverflowTip>
-      ))}
+          {/* `OverflowTip` rather than a native `title`, the same wrapper
+              `FolderTree` puts on its row names (ui-patterns section 41). The tip
+              carries the full PATH, not the name the row already shows, so it is
+              never a repeat of visible text - but it is still gated on the name
+              actually truncating, because that is the component's contract and a
+              tip on every row of a fully-legible tree is noise. A deep folder whose
+              name fits gets its location from the path chip on the list rows. */}
+          {nodes.map((node) => (
+            <OverflowTip key={node.path} text={node.path} className="block">
+              <button
+                type="button"
+                onClick={() => onSelectDir(node.path)}
+                className={folderRowClass(selectedDir === node.path)}
+              >
+                <span
+                  className={folderInnerClass}
+                  style={{ paddingInlineStart: `${8 + Math.min(node.depth - 1, MAX_INDENT_LEVEL) * 14}px` }}
+                >
+                  <span className={`inline-flex shrink-0 ${selectedDir === node.path ? 'text-accent' : 'text-label'}`}>
+                    <Folder size={SIDEBAR_ICON_PX} />
+                  </span>
+                  <span className="truncate">{node.name}</span>
+                </span>
+                {node.count > 0 && <span className={folderCountClass}>{node.count}</span>}
+              </button>
+            </OverflowTip>
+          ))}
+        </>
+      )}
 
-      {sortedTags.length > 0 && (
+      {showTags && (
         <>
-          <p className={`${SETTINGS_EYEBROW} !font-normal !text-pn-muted px-2 pt-4 pb-1`}>
-            {t('markdown.railTags')}
-          </p>
+          {!section && (
+            <p className={`${SETTINGS_EYEBROW} !font-normal !text-pn-muted px-2 pt-4 pb-1`}>
+              {t('markdown.railTags')}
+            </p>
+          )}
+          {sortedTags.length === 0 && (
+            <div className="text-compact text-pn-muted px-2 py-1">
+              {t('tagsRail.noTagsYet')}
+            </div>
+          )}
           {/* Filter only. A rename here would rewrite front matter across every
               file carrying the tag - a bulk write, each subject to the
               never-clobber rule, any of which may have changed since the scan.

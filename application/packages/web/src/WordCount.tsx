@@ -1,3 +1,4 @@
+import { HoverLabel } from './HoverLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import i18n from './i18n';
 import { stripMarkdown, countWords, countChars, countLines } from './wordCountUtils';
@@ -91,17 +92,29 @@ export function WordCount({
   // left, editor-mode link on the right).
   // Spec: docs/internal/specs/editor-mode-toggle.md (per-note override is session-scoped, never synced)
   return (
-    <div className="select-none space-y-0.5">
+    <div className="select-none space-y-0.5 min-w-0">
       {display.label && (
-        <div className={`text-small ${display.colorClass}`}>
-          {display.label + taskPart + display.warning}
-          {display.nearLimit && onSplit && (
-            <>
-              {' '}
-              <button type="button" onClick={onSplit} className="underline text-accent hover:text-accent-strong">
-                {i18n.t('notes:split.action')}
-              </button>
-            </>
+        <div className={`text-small ${display.colorClass} flex flex-wrap items-baseline`}>
+          {/* Words stay on one line; tasks show once the status bar has room,
+              and characters and lines sit in the tip. */}
+          <span className="whitespace-nowrap">
+            <HoverLabel label={display.detail} position="above-start" className="inline-flex">
+              <span>{display.label}</span>
+            </HoverLabel>
+            {taskPart && <span className="hidden @[34rem]/status:inline">{taskPart}</span>}
+          </span>
+          {(display.warning || (display.nearLimit && onSplit)) && (
+            <span>
+              {display.warning}
+              {display.nearLimit && onSplit && (
+                <>
+                  {' '}
+                  <button type="button" onClick={onSplit} className="underline text-accent hover:text-accent-strong">
+                    {i18n.t('notes:split.action')}
+                  </button>
+                </>
+              )}
+            </span>
           )}
         </div>
       )}
@@ -149,7 +162,7 @@ function compute(body: string, sizeOf?: (body: string) => number) {
     // No prose to count, but a giant (mostly empty) table still warrants the
     // editor-perf heads-up. Otherwise render nothing.
     return tableWarning
-      ? { label: null as string | null, warning: '', colorClass: '', tableWarning, nearLimit: false, overLimit: false }
+      ? { label: null as string | null, detail: '', warning: '', colorClass: '', tableWarning, nearLimit: false, overLimit: false }
       : null;
   }
   const words = countWords(body);
@@ -166,9 +179,8 @@ function compute(body: string, sizeOf?: (body: string) => number) {
     : Math.ceil(((new TextEncoder().encode(body).length + 28) * 4) / 3);
 
   let colorClass = 'text-pn-muted';
-  const label =
-    i18n.t('editor:wordCount.words', { count: words, formatted: words.toLocaleString(intlLocale()) }) +
-    ' · ' +
+  const label = i18n.t('editor:wordCount.words', { count: words, formatted: words.toLocaleString(intlLocale()) });
+  const detail =
     i18n.t('editor:wordCount.characters', { count: chars, formatted: chars.toLocaleString(intlLocale()) }) +
     ' · ' +
     i18n.t('editor:wordCount.lines', { count: lines, formatted: lines.toLocaleString(intlLocale()) });
@@ -192,5 +204,5 @@ function compute(body: string, sizeOf?: (body: string) => number) {
     warning = i18n.t('editor:wordCount.gettingLong');
   }
 
-  return { label: label as string | null, warning, colorClass, tableWarning, nearLimit, overLimit: estStoredBytes > SYNC_LIMIT_BYTES };
+  return { label: label as string | null, detail, warning, colorClass, tableWarning, nearLimit, overLimit: estStoredBytes > SYNC_LIMIT_BYTES };
 }

@@ -9,7 +9,8 @@ import { formatInstant } from './intlFormat';
 import { prepareBurnPayload } from './burnShare';
 import { COLOR_MENU_WIDTH, ColorSwatchRow } from './ColorSwatch';
 import { NOTE_NO_COLOR, type LookColor, type NoteOwnColor } from './itemStyles';
-import { ArrowsOut, PencilSimpleSlash, Shield, LockSimple, ClockCounterClockwise, PushPin, Export, Trash, Repeat, Copy, Folder, Fire, ArrowCounterClockwise, ArticleMedium, TextAa, TextAUnderline, Swap, ListChecks, Broom, SortAscending, Palette, Shapes, MapPin, Info, CaretLeft, Calendar, Check, Translate, iconArchive } from './icons';
+import { ArrowsOut, PencilSimpleSlash, Shield, LockSimple, ClockCounterClockwise, PushPin, Export, Trash, Repeat, Copy, Folder, Fire, ArrowCounterClockwise, ArticleMedium, TextAa, TextAUnderline, Swap, ListChecks, Broom, SortAscending, Palette, Shapes, MapPin, Info, CaretLeft, Calendar, Check, Translate, Flag, X, iconArchive, MarkdownLogo } from './icons';
+import { priorityOfTrackers, taskPriorityLabel, type TaskPriority } from './taskPrioritySyntax';
 import { keyText } from './shortcutMatch';
 import { typeGlyph } from './NoteRow';
 import { PathGlyph, useNoteIconPaths } from './looks/LookGlyph';
@@ -114,6 +115,9 @@ type Props = NoteActionGuardDeps & {
    *  device switch is on, on an editable markdown body.
    *  Spec: docs/internal/specs/note-spell-check.md */
   spellcheck?: { on: boolean; onToggle: () => void };
+  /** The format bar's switch, while the header is too narrow to hold its
+   *  button (a phone): what the header drops, this menu holds (pattern 80). */
+  toolbar?: { on: boolean; onToggle: () => void };
   /**
    * Open the find-and-replace bar. Present only while the note shows the
    * rich editor: the bar drives that editor's search plugin, which the
@@ -132,6 +136,8 @@ type Props = NoteActionGuardDeps & {
   /** Put each task list in the order open first, checked after. Present only
    *  on an editable note where some list is out of that order. */
   onSortTasksByStatus?: () => void;
+  /** Set or clear whole-item priority (`trackers.priority`). */
+  onSetPriority?: (priority: TaskPriority | null) => void;
   /** The color row. Absent where a note has no color (vault items). */
   color?: NoteColorInfo;
   /** Pick a color, NOTE_NO_COLOR for none, or null to take the tag's or
@@ -168,7 +174,7 @@ const TYPE_LABEL = {
  */
 const CONVERT_WIDTH = 'w-max min-w-48';
 
-export type NoteOptionsView = 'main' | 'color' | 'details' | 'schedule' | 'convert';
+export type NoteOptionsView = 'main' | 'color' | 'details' | 'schedule' | 'convert' | 'priority';
 
 // The Schedule view loads with the menu, outside the boot chunk.
 const loadScheduleView = () => import('./ScheduleView');
@@ -206,10 +212,12 @@ export function NoteOptionsMenu({
   onToggleEditorMode,
   onFullScreen,
   spellcheck,
+  toolbar,
   onFindReplace,
   onUncheckAllTasks,
   onDeleteCheckedTasks,
   onSortTasksByStatus,
+  onSetPriority,
   color,
   onSetColor,
   onOpenColorSettings,
@@ -241,6 +249,8 @@ export function NoteOptionsMenu({
   const showSortTasksRow = !isTrash && !!onSortTasksByStatus;
   const showTaskRows = showUncheckRow || showDeleteCheckedRow || showSortTasksRow;
   const showConvertRow = !!onConvertType && isConvertSource(note.type);
+  const itemPriority = priorityOfTrackers(note.trackers as Record<string, unknown> | undefined);
+  const showPriorityRow = !isTrash && !!onSetPriority && (note.type === 'task' || itemPriority !== null);
   const { dated } = traitsOf(note.type);
   const noteDay = dated === 'schedule' ? journalDateOf(note) : null;
   const noteSchedule = scheduleOf(note.trackers as Record<string, unknown> | undefined, note.type, dated === 'entry' ? entryDayOf(note) : noteDay);
@@ -290,6 +300,35 @@ export function NoteOptionsMenu({
             />
           )}
         </Group>
+      ) : view === 'priority' && onSetPriority ? (
+        <>
+          <BackRow title={t('quickAdd.syntax.priority.label')} onBack={() => setView('main')} />
+          <Group>
+            {([
+              { level: 1 as TaskPriority, color: 'text-danger' },
+              { level: 2 as TaskPriority, color: 'text-warning' },
+              { level: 3 as TaskPriority, color: 'text-accent' },
+            ]).map(({ level, color: flagColor }) => (
+              <ActionItem
+                key={level}
+                label={t(`taskPriority.level.${level}`)}
+                icon={<Flag weight="fill" className={flagColor} aria-hidden="true" />}
+                value={itemPriority === level ? <Check className="text-accent" aria-hidden="true" /> : taskPriorityLabel(level)}
+                onClick={() => {
+                  onSetPriority(itemPriority === level ? null : level);
+                  onClose();
+                }}
+              />
+            ))}
+            {itemPriority !== null && (
+              <ActionItem
+                label={t('taskPriority.clear')}
+                icon={<X aria-hidden="true" />}
+                onClick={() => { onSetPriority(null); onClose(); }}
+              />
+            )}
+          </Group>
+        </>
       ) : view === 'color' && color && onSetColor ? (
         <>
           <BackRow title={t('noteOptionsMenu.color')} onBack={() => setView('main')} />
@@ -309,7 +348,6 @@ export function NoteOptionsMenu({
             onSetJournalDate={onSetJournalDate}
             onSetNoteDate={onSetNoteDate}
             onEdit={schedule.onEdit}
-            onMakeEvent={() => setView('convert')}
             alertsUnlocked={unlocked}
             showPro={!isPro}
             onUpgrade={() => { onClose(); onOpenUpgrade('alerts'); }}
@@ -433,8 +471,16 @@ export function NoteOptionsMenu({
             </Group>
           )}
 
-          {(showModeRow || onFullScreen || showReplaceRow || showSpellRow || showTaskRows || onTranslate) && (
+          {(showModeRow || onFullScreen || showReplaceRow || showSpellRow || showTaskRows || onTranslate || (toolbar && !isTrash)) && (
             <Group>
+              {toolbar && !isTrash && (
+                <ToggleItem
+                  label={t('notes:editor.showToolbar')}
+                  icon={<MarkdownLogo aria-hidden="true" />}
+                  checked={toolbar.on}
+                  onClick={toolbar.onToggle}
+                />
+              )}
               {showModeRow && (
                 <ActionItem
                   label={editorMode === 'markdown' ? t('notes:editor.showFormatted') : t('editor:formatBar.items.markdownView')}
@@ -502,6 +548,15 @@ export function NoteOptionsMenu({
           )}
 
           <Group>
+            {showPriorityRow && (
+              <ActionItem
+                label={t('quickAdd.syntax.priority.label')}
+                icon={<Flag weight={itemPriority ? 'fill' : 'bold'} className={itemPriority === 1 ? 'text-danger' : itemPriority === 2 ? 'text-warning' : itemPriority === 3 ? 'text-accent' : undefined} aria-hidden="true" />}
+                value={itemPriority ? taskPriorityLabel(itemPriority) : t('noteOptionsMenu.colorNone')}
+                chevron
+                onClick={() => setView('priority')}
+              />
+            )}
             {onSetJournalDate && !isTrash && dated === 'entry' && (
               <ActionItem
                 label={t('noteOptionsMenu.entryDate')}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Node } from '@tiptap/core';
 import Text from '@tiptap/extension-text';
@@ -7,8 +7,9 @@ import type { EditorView } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { EncryptedAttachment, triggerAttachmentUpload } from './EncryptedAttachment';
 import { DetailGroup } from './detailPane';
-import { FileArrowUp } from './icons';
-import { Button, useProGate } from './ui';
+import { FieldLabel } from './formFields';
+import { FileArrowUp, Paperclip } from './icons';
+import { ProMark, useProGate } from './ui';
 import { proUnlocked } from './demo';
 import type { UpgradeTrigger } from './UpgradeModal';
 import { vaultFiles, withVaultFiles, type VaultFile } from './vaultBody';
@@ -55,21 +56,27 @@ const sameFiles = (a: VaultFile[], b: VaultFile[]) => JSON.stringify(a) === JSON
  * is Pro, like Bitwarden; a file already attached stays usable on every plan.
  * Spec: docs/internal/issues/0563.md
  */
-export default function VaultFiles({ note, readOnly, isPro, onOpenUpgrade, onSave }: {
+export default function VaultFiles({ note, body, variant = 'detail', readOnly, isPro, onOpenUpgrade, onSave }: {
   note: LocalNote;
+  /** Override body when hosted inside an edit form's buffered draft; defaults to `note.body`. */
+  body?: string;
+  /** `'detail'` uses the view pane's DetailGroup heading; `'form'` matches edit-form FieldLabel spacing. */
+  variant?: 'detail' | 'form';
   readOnly: boolean;
   isPro: boolean | null;
   onOpenUpgrade: (trigger: UpgradeTrigger) => void;
   onSave: (body: string) => Promise<boolean>;
 }) {
   const { t } = useTranslation('shell');
-  const files = useMemo(() => vaultFiles(note.body), [note.body]);
+  const activeBody = body ?? note.body;
+  const files = useMemo(() => vaultFiles(activeBody), [activeBody]);
   const unlocked = proUnlocked(isPro);
-  const bodyRef = useRef(note.body);
-  bodyRef.current = note.body;
+  const bodyRef = useRef(activeBody);
+  bodyRef.current = activeBody;
   const saveRef = useRef(onSave);
   saveRef.current = onSave;
   const inputRef = useRef<HTMLInputElement>(null);
+  const [dragOver, setDragOver] = useState(false);
   const gate = useProGate(unlocked, () => onOpenUpgrade('vaultFiles'));
   // The editor keeps its first props; a paste reaches the current gate here.
   const attachRef = useRef<(list: File[], view?: EditorView) => void>(() => {});
@@ -109,7 +116,20 @@ export default function VaultFiles({ note, readOnly, isPro, onOpenUpgrade, onSav
   });
   attachRef.current = attach;
 
+  function onDragOver(event: DragEvent) {
+    if (readOnly) return;
+    event.preventDefault();
+    if (!dragOver) setDragOver(true);
+  }
+
+  function onDragLeave(event: DragEvent) {
+    if (!event.currentTarget.contains(event.relatedTarget as globalThis.Node | null)) {
+      setDragOver(false);
+    }
+  }
+
   function onDrop(event: DragEvent) {
+    setDragOver(false);
     if (readOnly || !event.dataTransfer.files.length) return;
     event.preventDefault();
     attach(Array.from(event.dataTransfer.files));
@@ -117,20 +137,63 @@ export default function VaultFiles({ note, readOnly, isPro, onOpenUpgrade, onSav
 
   if (readOnly && files.length === 0) return null;
 
+  const content = (
+    <>
+      {/* Chips sit closer than in a note; index.css drops the editor root's
+          page minimum, outline float reserve, and empty-state height under pn-vault-files. */}
+      <EditorContent editor={editor} className="pn-vault-files [&_.encrypted-attachment-wrapper]:my-2" />
+      {!readOnly && (
+        <label
+          className={`${files.length > 0 ? 'mt-2' : variant === 'detail' ? 'mt-1.5' : ''} flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 transition cursor-pointer focus-within:ring-2 focus-within:ring-accent/40 ${
+            dragOver
+              ? 'border-accent bg-accent/10'
+              : 'border-divider bg-surface-2/60 hover:border-accent/60 hover:bg-surface-2'
+          }`}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            className="sr-only"
+            onClick={(e) => {
+              if (!unlocked) {
+                e.preventDefault();
+                onOpenUpgrade('vaultFiles');
+              }
+            }}
+            onChange={(e) => {
+              const picked = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              attach(picked);
+            }}
+          />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent" aria-hidden="true">
+            <FileArrowUp size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 text-body font-semibold text-pn">
+              <span className="truncate">{t('editor:toolbar.attachFile')}</span>
+              {!isPro && <ProMark />}
+            </span>
+            <span className="block text-meta text-pn-muted">{t('vaultItem.dropFilesHint')}</span>
+          </span>
+        </label>
+      )}
+    </>
+  );
+
   return (
-    <div onDragOver={(e) => { if (!readOnly) e.preventDefault(); }} onDrop={onDrop}>
-      <DetailGroup heading={t('tagsRail.files')}>
-        {/* Chips sit closer than in a note; index.css drops the editor root's
-            page minimum and top gap under pn-vault-files. */}
-        <EditorContent editor={editor} className="pn-vault-files [&_.encrypted-attachment-wrapper]:my-2" />
-        {!readOnly && <>
-          <Button icon={<FileArrowUp aria-hidden="true" />} pro={!isPro} className="mt-2" onClick={gate(() => inputRef.current?.click())}>
-            {t('editor:toolbar.attachFile')}
-          </Button>
-          <input ref={inputRef} type="file" multiple hidden
-            onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ''; attach(picked); }} />
-        </>}
-      </DetailGroup>
+    <div onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
+      {variant === 'form' ? (
+        <div>
+          <FieldLabel icon={<Paperclip />}>{t('tagsRail.files')}</FieldLabel>
+          {content}
+        </div>
+      ) : (
+        <DetailGroup heading={t('tagsRail.files')}>
+          {content}
+        </DetailGroup>
+      )}
     </div>
   );
 }

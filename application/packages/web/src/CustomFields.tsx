@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailAction, DetailCopyAction, DetailRow } from './detailPane';
-import { FIELD_BUTTON, FIELD_CLASS, NO_TEXT_ASSIST } from './formFields';
-import { HoverLabel } from './HoverLabel';
-import { CheckSquare, Eye, EyeSlash, Hash, Lock, Tag, Trash, X } from './icons';
+import { CheckSquare, Eye, EyeSlash, Hash, Lock, Question, Tag, TextAa } from './icons';
 import { isPublicField, type LoginField } from './loginExtras';
-import { PasswordField } from './PasswordText';
-import { Checkbox, IconButton, Select, TextField, VaultFieldAction } from './ui';
+import { MASKED_SECRET, PasswordText } from './PasswordText';
+
+export { CustomFieldEditor } from './CustomFieldEditor';
 
 /**
  * The custom field, in its two states: the row a view draws and the box a
@@ -16,25 +15,42 @@ import { Checkbox, IconButton, Select, TextField, VaultFieldAction } from './ui'
  */
 
 /** The reveal cell a secret row carries. */
-export function RevealAction({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
+export function RevealAction({ shown, onToggle, keys }: { shown: boolean; onToggle: () => void; keys?: string }) {
   const { t } = useTranslation('shell');
   return (
-    <DetailAction label={shown ? t('common:sshKeyForm.hide') : t('vaultItem.reveal')} onClick={onToggle}>
+    <DetailAction label={shown ? t('common:sshKeyForm.hide') : t('vaultItem.reveal')} keys={shown ? undefined : keys} onClick={onToggle}>
       {shown ? <EyeSlash /> : <Eye />}
+    </DetailAction>
+  );
+}
+
+/** Opens the character-by-character large-type modal for a secret (#1057). */
+export function LargeViewAction({ onClick, keys }: { onClick: () => void; keys?: string }) {
+  const { t } = useTranslation('shell');
+  return (
+    <DetailAction label={t('vaultItem.largeType')} keys={keys} onClick={onClick}>
+      <TextAa />
     </DetailAction>
   );
 }
 
 /** A custom field in a view. A hidden value is masked until revealed and is
  *  not in the DOM at all while masked. */
-export function CustomFieldRow({ field, copy, copied }: {
+export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, onLargeView }: {
   field: LoginField;
-  copy: (text: string, label: string) => void;
+  copy: (text: string, label: string, opts?: { secret?: boolean }) => void;
   copied: string | null;
+  /** Temporary hold-to-peek reveal active on the parent vault view (#1057). */
+  peek?: boolean;
+  /** Shortcut key shown on the Reveal hover tooltip (e.g. `⌥` or `Ctrl`). */
+  peekKeys?: string;
+  /** Open the large-type character modal for a secret value (#1057). */
+  onLargeView?: (title: string, value: string) => void;
 }) {
   const { t } = useTranslation('shell');
   const [shown, setShown] = useState(false);
   const secret = !isPublicField(field);
+  const visible = !secret || shown || peek;
   const id = `field-${field.id}`;
   const name = field.label || t('vaultItem.customField');
   const tip = copied === id ? t('vaultItem.copied') : t('vaultItem.copyField', { label: name });
@@ -45,6 +61,38 @@ export function CustomFieldRow({ field, copy, copied }: {
       </DetailRow>
     );
   }
+  // Security question (#1055): full-width question above masked answer so long
+  // questions never squeeze into the narrow 128px DetailRow label column.
+  if (field.type === 'question') {
+    const answerTitle = field.label || t('auth:loginForm.fieldTypeQuestion');
+    return (
+      <div className="py-2 border-b border-divider last:border-b-0 space-y-1.5">
+        <div className="flex items-center gap-1.5 text-small text-pn-muted">
+          <span className="shrink-0 flex items-center text-accent" aria-hidden="true"><Question /></span>
+          <span>{t('auth:loginForm.fieldTypeQuestion')}</span>
+        </div>
+        {field.label && (
+          <div className="text-body text-pn break-words" dir="auto">{field.label}</div>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 text-body text-pn break-all" dir="ltr" /* rtl-ok: a secret is a code, never reordered */>
+            {visible ? (
+              <span className="font-mono tracking-wider"><PasswordText value={field.value} /></span>
+            ) : (
+              <span className="font-mono tracking-wider">{field.value ? MASKED_SECRET : ''}</span>
+            )}
+          </div>
+          {field.value && (
+            <span className="shrink-0 inline-flex items-center rounded-md border border-divider bg-surface-1">
+              <RevealAction shown={visible} keys={peekKeys} onToggle={() => setShown(!shown)} />
+              {onLargeView && <LargeViewAction onClick={() => onLargeView(answerTitle, field.value)} />}
+              <DetailCopyAction value={field.value} id={id} copied={copied} onCopy={copy} label={tip} secret />
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <DetailRow
       label={<span dir="auto">{name}</span>}
@@ -52,164 +100,22 @@ export function CustomFieldRow({ field, copy, copied }: {
       actions={
         field.value ? (
           <>
-            {secret && <RevealAction shown={shown} onToggle={() => setShown(!shown)} />}
-            <DetailCopyAction value={field.value} id={id} copied={copied} onCopy={copy} label={tip} />
+            {secret && <RevealAction shown={visible} keys={peekKeys} onToggle={() => setShown(!shown)} />}
+            {secret && onLargeView && <LargeViewAction onClick={() => onLargeView(name, field.value)} />}
+            <DetailCopyAction value={field.value} id={id} copied={copied} onCopy={copy} label={tip} secret={secret} />
           </>
         ) : undefined
       }
     >
-      {secret && !shown ? (
-        <span dir="ltr" className="font-mono tracking-wider" /* rtl-ok: a mask, symbols only */>{field.value ? '••••••••' : ''}</span>
+      {secret && !visible ? (
+        <span dir="ltr" className="font-mono tracking-wider" /* rtl-ok: a mask, symbols only */>{field.value ? MASKED_SECRET : ''}</span>
+      ) : secret ? (
+        <span dir="ltr" className="font-mono tracking-wider break-all" /* rtl-ok: a secret is a code, never reordered */>
+          <PasswordText value={field.value} />
+        </span>
       ) : (
         <span dir="auto" className="whitespace-pre-wrap break-all">{field.value}</span>
       )}
     </DetailRow>
-  );
-}
-
-/** The type picker's text for each type a form offers. */
-const TYPE_LABEL: Record<string, string> = {
-  text: 'loginForm.fieldTypeText',
-  number: 'trackers:custom.typeLabels.number',
-  yesno: 'trackers:custom.typeLabels.yesno',
-  hidden: 'loginForm.fieldTypeHidden',
-};
-
-/**
- * One custom field in a form: name, type and remove on the first line, the
- * value under it. `types` is what this form offers; a stored type outside it
- * shows as hidden, the type it is treated as. `copy` adds a copy button
- * (the login form has one on every field; the contact form has none).
- */
-export function CustomFieldEditor({ field, types, locked, onChange, onRemove, copy, copied, nameMax, valueMax, plain = false, noTextAssist = false }: {
-  field: LoginField;
-  /** No box of its own and an X to remove it: the field sits in a card that
-   *  already frames it (a contact section), whose own remove is the trash. */
-  plain?: boolean;
-  /** Disable OS autocorrect, auto-capitalization, and spellcheck on values. */
-  noTextAssist?: boolean;
-  types: readonly string[];
-  locked: boolean;
-  onChange: (patch: Partial<LoginField>) => void;
-  onRemove: () => void;
-  copy?: (text: string, label: string) => void;
-  copied?: string | null;
-  nameMax?: number;
-  valueMax?: number;
-}) {
-  const { t } = useTranslation('auth');
-  const [revealed, setRevealed] = useState(false);
-  const hidden = !isPublicField(field);
-  const type = types.includes(field.type) ? field.type : 'hidden';
-  const changeType = (next: string) => {
-    // A yes-or-no field holds `yes` or `no` only, so a switch to or from one
-    // starts its value again rather than keeping text it cannot show.
-    if (next === 'yesno') onChange({ type: next, value: 'no' });
-    else if (field.type === 'yesno') onChange({ type: next, value: '' });
-    else onChange({ type: next });
-  };
-  let valueControl: React.ReactNode;
-  if (field.type === 'yesno') {
-    valueControl = (
-      <Checkbox
-        label={t('trackers:custom.yes')}
-        checked={field.value === 'yes'}
-        onChange={(e) => onChange({ value: e.target.checked ? 'yes' : 'no' })}
-        disabled={locked}
-        className="flex-1 px-1 py-1.5"
-      />
-    );
-  } else if (hidden && !revealed) {
-    valueControl = (
-      <PasswordField
-        value={field.value}
-        onChange={(e) => onChange({ value: e.target.value })}
-        revealed={false}
-        disabled={locked}
-        placeholder={t('loginForm.fieldValuePlaceholder')}
-        fieldClass={FIELD_CLASS}
-      />
-    );
-  } else if (field.type === 'number') {
-    valueControl = (
-      <TextField
-        value={field.value}
-        onChange={(e) => onChange({ value: e.target.value })}
-        placeholder={t('loginForm.fieldValuePlaceholder')}
-        aria-label={t('loginForm.fieldValuePlaceholder')}
-        disabled={locked}
-        maxLength={valueMax}
-        inputMode="decimal"
-        autoComplete="off"
-        {...NO_TEXT_ASSIST}
-        dir="ltr"
-        className="w-full"
-      />
-    );
-  } else {
-    valueControl = (
-      <textarea
-        value={field.value}
-        onChange={(e) => onChange({ value: e.target.value })}
-        placeholder={t('loginForm.fieldValuePlaceholder')}
-        aria-label={t('loginForm.fieldValuePlaceholder')}
-        disabled={locked}
-        maxLength={valueMax}
-        rows={1}
-        {...(hidden || noTextAssist ? NO_TEXT_ASSIST : { spellCheck: true })}
-        dir="auto"
-        className={`${FIELD_CLASS} resize-y`}
-      />
-    );
-  }
-  return (
-    <div className={`flex flex-col gap-1.5 ${plain ? 'py-2' : 'rounded-md border border-divider p-2'}`}>
-      <div className="flex gap-1.5">
-        <TextField
-          type="text"
-          dir="auto"
-          value={field.label}
-          onChange={(e) => onChange({ label: e.target.value })}
-          placeholder={t('loginForm.fieldNamePlaceholder')}
-          aria-label={t('loginForm.fieldNamePlaceholder')}
-          disabled={locked}
-          maxLength={nameMax}
-          autoComplete="off"
-          {...(noTextAssist ? NO_TEXT_ASSIST : {})}
-          className="flex-1"
-        />
-        <Select
-          value={type}
-          onChange={(e) => changeType(e.target.value)}
-          disabled={locked}
-          aria-label={t('loginForm.fieldTypeLabel')}
-          className="!w-auto shrink-0"
-        >
-          {types.map((ty) => <option key={ty} value={ty}>{t(TYPE_LABEL[ty] ?? 'loginForm.fieldTypeText')}</option>)}
-        </Select>
-        {!locked && (plain ? (
-          // Muted like the section's own trash beside it, so the card's two
-          // removes differ only in their glyph.
-          <IconButton label={t('loginForm.removeField')} tone="danger" position="start" onClick={onRemove}>
-            <X />
-          </IconButton>
-        ) : (
-          <HoverLabel label={t('loginForm.removeField')} position="start">
-            <button type="button" onClick={onRemove} aria-label={t('loginForm.removeField')} className={FIELD_BUTTON}>
-              <Trash />
-            </button>
-          </HoverLabel>
-        ))}
-      </div>
-      <div className="flex gap-1.5">
-        {valueControl}
-        {hidden && (
-          <VaultFieldAction kind="reveal" active={revealed} title={revealed ? t('loginForm.hidePassword') : t('loginForm.showPassword')} onClick={() => setRevealed(!revealed)} />
-        )}
-        {copy && field.type !== 'yesno' && (
-          <VaultFieldAction kind="copy" onClick={() => copy(field.value, `field-${field.id}`)} active={copied === `field-${field.id}`} title={t('loginForm.copyField')} />
-        )}
-      </div>
-    </div>
   );
 }

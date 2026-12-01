@@ -3,7 +3,21 @@ import { Trans, useTranslation } from 'react-i18next';
 import { activeLocale } from './i18n';
 import { Fire, Lock, Moon, Sun } from './icons';
 import { RevealGate } from './RevealGate';
-import { isLineSpacing, lineHeightCss, paragraphGapCss, useTheme, type LineSpacing } from './theme';
+import {
+  isCheckedTaskStyle,
+  isLineSpacing,
+  isNestedNumbers,
+  lineHeightCss,
+  NOTE_FONTS,
+  noteFontStack,
+  paragraphGapCss,
+  useTheme,
+  type CheckedTaskStyle,
+  type LineSpacing,
+  type NestedNumbers,
+  type NoteFont,
+} from './theme';
+import { isLookColor, type LookColor } from './itemStyles';
 import { decryptJson, hexToBytes, createSupabaseClient } from '@notes/shared';
 import { keepBlankLines, renderMarkdownSafe, renderNoteBody, prepareRender } from './markdownRender';
 import { marketingHomeHref } from './siteLinks';
@@ -68,7 +82,16 @@ export default function BurnNote() {
   const { t } = useTranslation('notesChrome');
   const { theme, setTheme } = useTheme();
   const [phase, setPhase] = useState<Phase>('sealed');
-  const [note, setNote] = useState<{ title: string; body: string; fields: BurnField[]; spacing: LineSpacing } | null>(null);
+  const [note, setNote] = useState<{
+    title: string;
+    body: string;
+    fields: BurnField[];
+    spacing: LineSpacing;
+    color: LookColor | null;
+    font: NoteFont;
+    nestedNumbers: NestedNumbers;
+    checkedTaskStyle: CheckedTaskStyle;
+  } | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -134,7 +157,17 @@ export default function BurnNote() {
 
       // data is the ciphertext (base64-encoded nonce + ciphertext). A failed
       // decrypt throws, so it is caught here and not read as a network error.
-      let result: { title?: unknown; body?: unknown; fields?: unknown; spacing?: unknown; readSeconds?: unknown } | null;
+      let result: {
+        title?: unknown;
+        body?: unknown;
+        fields?: unknown;
+        spacing?: unknown;
+        readSeconds?: unknown;
+        color?: unknown;
+        font?: unknown;
+        nestedNumbers?: unknown;
+        checkedTaskStyle?: unknown;
+      } | null;
       try {
         const raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
         result = decryptJson(raw.slice(24), raw.slice(0, 24), hexToBytes(keyHex));
@@ -151,9 +184,15 @@ export default function BurnNote() {
         title: typeof result.title === 'string' ? result.title : '',
         body: typeof result.body === 'string' ? result.body : '',
         fields: readFields(result.fields),
-        // The sender's line spacing, so the note lays out as they saw it. A
-        // link made before it was sent reads as Compact, the app's default.
+        // The sender's line spacing, font, note color and list/task styles, so
+        // the note lays out as they saw it. Older links fall back to defaults.
         spacing: isLineSpacing(result.spacing) ? result.spacing : 'compact',
+        color: isLookColor(result.color) ? result.color : null,
+        font: typeof result.font === 'string' && (NOTE_FONTS as readonly string[]).includes(result.font)
+          ? (result.font as NoteFont)
+          : 'sans',
+        nestedNumbers: isNestedNumbers(result.nestedNumbers) ? result.nestedNumbers : 'flat',
+        checkedTaskStyle: isCheckedTaskStyle(result.checkedTaskStyle) ? result.checkedTaskStyle : 'fade-strike',
       });
       setPhase('revealed');
       setCountdown(readBurnSeconds(result.readSeconds));
@@ -292,7 +331,13 @@ export default function BurnNote() {
                 block and stacking context for everything inside it, so a
                 stranger's note can never place a fixed layer over the page,
                 whatever CSS path it finds past the sanitizer. */}
-            <div className="rounded-lg border border-divider bg-surface-2 overflow-hidden [contain:paint]">
+            <div
+              className="rounded-lg border border-divider bg-surface-2 overflow-hidden [contain:paint]"
+              style={note.color ? ({
+                '--pn-note-tint': `var(--pn-label-${note.color}-tint)`,
+                backgroundImage: 'linear-gradient(var(--pn-note-tint, transparent), var(--pn-note-tint, transparent))',
+              } as CSSProperties) : undefined}
+            >
               {note.title && (
                 <div className="px-6 pt-5 pb-2">
                   <h2 className="text-display font-bold tracking-tight">{note.title}</h2>
@@ -327,9 +372,15 @@ export default function BurnNote() {
                 {note.body ? (
                   <div
                     className="prose prose-pn max-w-none prose-headings:tracking-tight prose-img:rounded-md"
-                    // The sender's rhythm, on this block only: the page root
-                    // carries the reader's own spacing if they use the app.
-                    style={{ '--pn-para-gap': paragraphGapCss(note.spacing), lineHeight: lineHeightCss(note.spacing) } as CSSProperties}
+                    data-nested-numbers={note.nestedNumbers === 'outline' ? 'outline' : undefined}
+                    data-checked-task-style={note.checkedTaskStyle}
+                    // The sender's rhythm and font, on this block only: the page
+                    // root carries the reader's own preferences if they use the app.
+                    style={{
+                      '--pn-para-gap': paragraphGapCss(note.spacing),
+                      lineHeight: lineHeightCss(note.spacing),
+                      ...(note.font !== 'sans' ? { fontFamily: `${noteFontStack(note.font, {})}, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"` } : {}),
+                    } as CSSProperties}
                     dangerouslySetInnerHTML={{ __html: bodyHtml }}
                   />
                 ) : note.fields.length === 0 ? (

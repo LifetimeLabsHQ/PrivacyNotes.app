@@ -26,6 +26,7 @@ import { normalizeTag } from '../notesRepo';
 import { isOversizeImport, splitImportedNote } from '../noteSplit';
 import { savedToFinalIds } from '../backupRestore';
 import type { FolderDef } from '../folders';
+import type { Space } from '../spaces';
 import { applyImport } from './apply';
 import { withBrowserTags } from './browserBookmarks';
 import { fileUnfiled } from './destination';
@@ -48,6 +49,10 @@ export interface ImportChoices {
   dropContactPhotos: boolean;
   /** The tag every imported note gets (undefined: none). */
   sourceTag?: string;
+  /** Space override for newly created root folders when merging an import's
+   *  folder tree. A PrivacyNotes backup restore passes `'personal'` (a no-op
+   *  stamp) so the backup's own `itemStyles` registers decide each root's space. */
+  space?: Space;
 }
 
 /** The writes outside the notes store, each one the caller's. */
@@ -58,6 +63,7 @@ export interface ImportHooks {
     folders: FolderDef[],
     originalIds: ReadonlyMap<string, string> | undefined,
     rootParent: string | null,
+    space?: Space,
   ) => { idMap: Map<string, string>; created: string[] } | void;
   /** Take back folders this run made. */
   undoFolders?: (ids: readonly string[]) => void;
@@ -117,7 +123,8 @@ export async function runImport(
     // folder there.
     let savedToFinal: ReadonlyMap<string, string> = new Map();
     if (parsed.folders && parsed.folders.length > 0) {
-      const merged = hooks.mergeFolders?.(parsed.folders, parsed.originalFolderIds, target);
+      const mergeSpace = choices.space ?? (parsed.source === 'privacynotes' ? 'personal' : undefined);
+      const merged = hooks.mergeFolders?.(parsed.folders, parsed.originalFolderIds, target, mergeSpace);
       if (merged) made.push(...merged.created);
       const idMap = merged?.idMap;
       if (idMap && idMap.size > 0) {

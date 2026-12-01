@@ -353,6 +353,18 @@
           "type": "string",
           "const": "deny-open",
           "markdownDescription": "Denies the open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the secretPrompt command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-secretPrompt",
+          "markdownDescription": "Enables the secretPrompt command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the secretPrompt command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-secretPrompt",
+          "markdownDescription": "Denies the secretPrompt command without any pre-configured scope."
         }
       ]
     }

@@ -98,7 +98,7 @@ export default {
     kicker: 'What it costs',
     h2: 'Priced like a tool, not a per-seat platform',
     big: '$0 to evaluate, {price} once for Pro',
-    body: 'The free tier is the whole app, smaller: all seven pillars including markdown, two devices. Pro is a one-time purchase that adds unlimited devices, note history, PIN-protected notes and 500 MB of encrypted files. No per-seat licensing, no annual renewal to expense every year.',
+    body: 'The free tier is the whole app, smaller: all seven pillars including markdown, two devices. Pro is a one-time purchase that adds unlimited devices, note history, PIN-protected notes and 1 GB of encrypted files. No per-seat licensing, no annual renewal to expense every year.',
   },
   faqIntro: { kicker: 'Questions', h2: 'What counsel asks before trusting us' },
   faq: [

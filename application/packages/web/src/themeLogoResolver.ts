@@ -27,6 +27,7 @@ const CORE_THEME_LOGOS = {
 } as const;
 
 const POP_THEME_LOGOS = {
+  deloreandmc1: 'DeLorean DMC-12',
   hoth00000000: 'Hoth',
   hyrule000000: 'Hyrule',
   kokiriforest: 'Kokiri Forest',
@@ -61,6 +62,7 @@ const CRAFT_THEME_LOGOS = {
 } as const;
 
 const STUDIO_THEME_LOGOS = {
+  carboncyan00: 'Carbon Cyan',
   eink00000000: 'E-Ink',
   mono00000000: 'Mono',
   simpledark00: 'Simple Dark',
@@ -74,6 +76,9 @@ const STUDIO_THEME_LOGOS = {
   lavender0000: 'Lavender',
   plum00000000: 'Plum',
   apricot00000: 'Apricot',
+  christmaslt0: 'Christmas Light',
+  christmasdk0: 'Christmas Dark',
+  newyearseve0: "New Year's Eve",
 } as const;
 
 export type CoreThemeLogoId = keyof typeof CORE_THEME_LOGOS;

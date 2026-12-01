@@ -1,11 +1,14 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { CalendarDot, CalendarDots, CalendarMinus, CaretDown, CaretLeft, CaretRight, Plus } from './icons';
 import { HoverLabel, IconButton, Popover } from './ui';
 import { WEEK_START_DAY, formatInstant, toLocalIso, useDateFormatKey, weekStartSetting, weekdayDate, weekdayLabel, type WeekStart } from './intlFormat';
+import { addDays, addMonths, dayAtNoon, localeFirstWeekday, monthCells, weekCells } from './localDate';
 import { intlLocale } from './languages';
 import type { Space } from './spaces';
 import type { LocalNote } from './db';
+import type { DayKind } from './notesViewUtils';
 import { typeGlyph } from './NoteRow';
 import { moodColor } from './moodColors';
 import { moodAnchor } from './moodMark';
@@ -18,62 +21,19 @@ import { moodAnchor } from './moodMark';
  * Spec: docs/internal/specs/journal-calendar.md
  */
 
-/** A local ISO day as a Date at noon, so a daylight-saving change never moves
- *  the day. Every calendar surface turns a day into a Date through here. */
-export function dayAtNoon(day: string): Date {
-  return new Date(`${day}T12:00:00`);
-}
-
-export function addDays(day: string, n: number): string {
-  const d = dayAtNoon(day);
-  d.setDate(d.getDate() + n);
-  return toLocalIso(d);
-}
-
-/** The same day of the month `n` months away, clamped to the month's last day. */
-export function addMonths(day: string, n: number): string {
-  const d = dayAtNoon(day);
-  const target = new Date(d.getFullYear(), d.getMonth() + n, 1, 12);
-  const last = new Date(target.getFullYear(), target.getMonth() + 1, 0, 12).getDate();
-  target.setDate(Math.min(d.getDate(), last));
-  return toLocalIso(target);
-}
+export { addDays, addMonths, dayAtNoon, monthCells, weekCells };
 
 /** The first day of the week, 0 = Sunday: the synced setting, or on Automatic
  *  the locale's own. Monday where the engine cannot say. */
 export function firstWeekday(locale: string, setting: WeekStart = weekStartSetting()): number {
   if (setting !== 'auto') return WEEK_START_DAY[setting];
-  try {
-    const l = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number };
-      weekInfo?: { firstDay: number };
-    };
-    const first = l.getWeekInfo?.().firstDay ?? l.weekInfo?.firstDay;
-    if (first) return first % 7;
-  } catch {
-    // An unknown tag falls through to the default.
-  }
-  return 1;
+  return localeFirstWeekday(locale);
 }
 
 /** `firstWeekday` for the app language, read again when the setting changes. */
 export function useWeekStart(): number {
   useDateFormatKey();
   return firstWeekday(intlLocale());
-}
-
-/** Six weeks of days around the month of `day`, so every month has the same height. */
-export function monthCells(day: string, weekStart: number): string[] {
-  const d = dayAtNoon(day);
-  const first = new Date(d.getFullYear(), d.getMonth(), 1, 12);
-  const start = addDays(toLocalIso(first), -((first.getDay() - weekStart + 7) % 7));
-  return Array.from({ length: 42 }, (_, i) => addDays(start, i));
-}
-
-/** The seven days of the week that holds `day`. */
-export function weekCells(day: string, weekStart: number): string[] {
-  const start = addDays(day, -((dayAtNoon(day).getDay() - weekStart + 7) % 7));
-  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
 
 function sameMonth(a: string, b: string): boolean {
@@ -86,12 +46,12 @@ const MAX_DOTS = 3;
 /** A day's dot. `color` paints it in a tone of its own and `bar` makes it a
  *  short bar: the tracker in focus in Journals, and the trackers the
  *  Calendar's phone strip shows. Spec: docs/internal/specs/tracker-focus-771.md */
-type Dot = { space: Space | null; kind?: LocalNote['type']; color?: string; bar?: boolean };
+type Dot = { space: Space | null; kind?: LocalNote['type'] | DayKind; color?: string; bar?: boolean };
 
 /** The color of an item type in a calendar: the app's type color, except a
  *  birthday, which is pink so it never reads as a note in the accent.
  *  theme-ok: a fixed hue like the journal purple, the same in every theme. */
-export function dayKindColor(kind: LocalNote['type']): string {
+export function dayKindColor(kind: LocalNote['type'] | DayKind): string {
   return kind === 'contact' ? 'text-pink-500 dark:text-pink-400' : typeGlyph(kind).color;
 }
 
@@ -121,6 +81,8 @@ type Props = {
   marked: { has(day: string): boolean; entriesOf?(day: string): readonly Dot[] };
   /** The day drawn with a ring. */
   selected?: string;
+  /** Optional start..end span highlighted softly on the small grid (e.g. Start -> Due date). */
+  range?: { start: string; end: string };
   /** A day in the month to show first. Today when absent. */
   initialMonth?: string;
   onPick: (day: string) => void;
@@ -130,6 +92,8 @@ type Props = {
   onToggleWeeks?: () => void;
   /** When set, a Today row heads the grid and calls this. */
   onToday?: () => void;
+  /** Called when the small header's Show today button jumps back to today (#997). */
+  onShowToday?: () => void;
   /** `large` fills its host: each day is a grid cell with its number as a
    *  button and the host's content under it (`renderDay`), each week row
    *  takes an overlay (`renderWeek`, the multi-day bars). `small` is the
@@ -363,8 +327,8 @@ function MonthYearPanel({ focus, onPick, onMove, onClose, wheelStep = true, fill
 }
 
 export function MonthGrid({
-  marked, selected, initialMonth, onPick, weeks = 6, onToggleWeeks, onToday,
-  size = 'small', wide = false, fill = false, focus: heldFocus, onFocusChange, renderDay, renderWeek, renderDayBadge, onAdd, onDayMenu, headerEnd, headerBelow, headerStart, weekNumbers = false, drop, moodOf, counter, wheelStep = true,
+  marked, selected, range, initialMonth, onPick, weeks = 6, onToggleWeeks, onToday, onShowToday,
+  size = 'small', wide = true, fill = false, focus: heldFocus, onFocusChange, renderDay, renderWeek, renderDayBadge, onAdd, onDayMenu, headerEnd, headerBelow, headerStart, weekNumbers = false, drop, moodOf, counter, wheelStep = true,
 }: Props) {
   const { t } = useTranslation('shell');
   const today = toLocalIso(new Date());
@@ -553,6 +517,7 @@ export function MonthGrid({
                     // Keyboard activation keeps focus inside the grid after this button unmounts.
                     if (e.detail === 0) moved.current = true;
                     setFocus(today);
+                    onShowToday?.();
                   }}
                   aria-label={t('monthGrid.showToday')}
                   className={navBtn}
@@ -618,6 +583,8 @@ export function MonthGrid({
           const spaces = new Set(kinds.filter((k) => k !== null));
           const spaceName = spaces.size === 1 ? t(spaces.has('work') ? 'spaces.work' : 'spaces.personal') : null;
           const isSelected = day === selected;
+          const inRange = Boolean(range && range.start < range.end && day >= range.start && day <= range.end);
+          const isRangeEdge = Boolean(inRange && (day === range!.start || day === range!.end));
           const mood = moodOf && hasEntry ? moodOf(day) : undefined;
           const moodDisc = typeof mood === 'number';
           // Selected: a filled square. Today: a ring. A dotted day keeps its
@@ -630,9 +597,13 @@ export function MonthGrid({
               ? `ring-[1.5px] ring-inset ring-current ${dayKindColor('journal')} ${isToday ? 'font-semibold' : ''} ${inMonth ? '' : 'opacity-60'}`
               : isSelected
                 ? 'bg-accent-fill text-white font-semibold'
-                : isToday
-                  ? 'ring-[1.5px] ring-inset ring-accent text-accent font-semibold group-hover:bg-accent/10'
-                  : `${inMonth ? 'text-pn' : 'text-pn-muted opacity-60'} group-hover:bg-pn/5`;
+                : isRangeEdge
+                  ? 'bg-accent/25 text-accent-strong font-semibold ring-1 ring-inset ring-accent/45'
+                  : inRange
+                    ? `bg-accent/12 ${isToday ? 'ring-[1.5px] ring-inset ring-accent text-accent font-semibold' : 'text-pn font-medium'}`
+                    : isToday
+                      ? 'ring-[1.5px] ring-inset ring-accent text-accent font-semibold group-hover:bg-accent/10'
+                      : `${inMonth ? 'text-pn' : 'text-pn-muted opacity-60'} group-hover:bg-pn/5`;
           const showDots = hasEntry && mood === undefined;
           return (
             <Fragment key={day}>
@@ -662,7 +633,7 @@ export function MonthGrid({
               className={`group min-w-0 flex items-center justify-center ${fillMonth ? 'h-full min-h-10 [@media(hover:none)]:min-h-11' : 'h-10 [@media(hover:none)]:h-11'} outline-none rounded-lg ${dropDay === day ? 'ring-2 ring-inset ring-accent bg-accent/10' : ''}`}
             >
               <span
-                className={`relative flex items-center justify-center w-full ${fillMonth ? 'max-w-10' : 'max-w-8'} ${moodOf ? 'aspect-square rounded-full' : fillMonth ? 'h-full max-h-11 pb-2 rounded-lg' : 'h-9 pb-2 rounded-lg'} text-compact tabular-nums transition group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-accent ${circle}`}
+                className={`relative flex items-center justify-center w-full max-w-10 ${moodOf ? 'aspect-square rounded-full' : fillMonth ? 'h-full max-h-11 pb-2 rounded-lg' : 'h-9 pb-2 rounded-lg'} text-compact tabular-nums transition group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-accent ${circle}`}
                 // A tint of the mood's color, not the color itself: the day's
                 // number stays in the text color and the month stays calm.
                 style={moodDisc ? { background: `color-mix(in srgb, ${moodColor(mood)} 32%, transparent)` } : undefined}
@@ -891,7 +862,7 @@ export function CalendarHeader({ title, shortTitle, onPrev, onNext, prevLabel, n
     </>
   ) : title;
   return (
-    <div ref={headRef} className="@container/calhead shrink-0 flex flex-col gap-1 px-3 py-2 border-b border-divider">
+    <div ref={headRef} {...MAC_DRAG_PROPS} className="pn-mac-edge-head @container/calhead shrink-0 flex flex-col gap-1 px-3 py-2 border-b border-divider">
       <div className="flex items-center gap-1.5 min-w-0">
         {start}
         {/* Today and the arrows come before the title, so a longer or

@@ -21,13 +21,39 @@ export const CHAR_SETS = {
   symbols: '!@#$%^&*-_+=?~',
 } as const;
 
-export const PASSWORD_LENGTH = { min: 8, max: 64 } as const;
+export const PASSWORD_LENGTH = { min: 8, max: 128 } as const;
 export const PASSPHRASE_WORDS = { min: 3, max: 20 } as const;
-/** The most digits, and the most symbols, a password is asked to carry. */
+export const USERNAME_WORDS = { min: 1, max: 4 } as const;
+/** The most digits, and the most symbols, a password or passphrase is asked to carry. */
 export const EXACT_COUNT_MAX = 9;
+export const USERNAME_ALIAS_MAX = 254;
 
 export const SEPARATORS = ['-', '.', '_', ' '] as const;
 type Separator = (typeof SEPARATORS)[number];
+
+export const PASSPHRASE_CAPITALIZE_MODES = ['none', 'one', 'all'] as const;
+export type PassphraseCapitalize = (typeof PASSPHRASE_CAPITALIZE_MODES)[number];
+
+const PASSPHRASE_WORDLIST_LANGS = [
+  'auto',
+  'en',
+  'es',
+  'fr',
+  'it',
+  'pt',
+  'cs',
+  'ja',
+  'ko',
+  'zh-CN',
+  'zh-TW',
+] as const;
+export type PassphraseWordlistLang = (typeof PASSPHRASE_WORDLIST_LANGS)[number];
+
+export const USERNAME_SEPARATORS = ['-', '_', '.', ' ', ''] as const;
+type UsernameSeparator = (typeof USERNAME_SEPARATORS)[number];
+type UsernameKind = 'words' | 'alias';
+type AliasStyle = 'plus' | 'catchall';
+export type GeneratorTab = 'password' | 'passphrase' | 'username';
 
 export interface PasswordOptions {
   length: number;
@@ -41,12 +67,26 @@ export interface PasswordOptions {
 export interface PassphraseOptions {
   words: number;
   separator: Separator;
-  /** One word, chosen at random, starts with a capital. */
+  /** Capitalize mode: `'none'`, `'one'` (one random word), or `'all'` (first letter of every word).
+   *  Booleans stay accepted for existing callers (`true` = `'one'`, `false` = `'none'`). */
+  capitalize: boolean | PassphraseCapitalize;
+  /** Exact count of digits (0..EXACT_COUNT_MAX); boolean kept for compat (`true` = 1, `false` = 0). */
+  number: boolean | number;
+  /** Exact count of symbols (0..EXACT_COUNT_MAX); boolean kept for compat (`true` = 1, `false` = 0). */
+  symbol: boolean | number;
+}
+
+export interface UsernameOptions {
+  kind: UsernameKind;
+  words: number;
+  separator: UsernameSeparator;
   capitalize: boolean;
-  /** One word, chosen at random, ends in a digit. */
   number: boolean;
-  /** One word, chosen at random, ends in a symbol. */
   symbol: boolean;
+  aliasStyle: AliasStyle;
+  aliasEmail: string;
+  aliasDomain: string;
+  aliasRandom: boolean;
 }
 
 /**
@@ -96,21 +136,75 @@ export function generatePassword(o: PasswordOptions): string {
   return out.join('');
 }
 
+function normCap(c: boolean | PassphraseCapitalize): PassphraseCapitalize {
+  if (c === true) return 'one';
+  if (c === false) return 'none';
+  return c;
+}
+
+function normCount(v: boolean | number): number {
+  if (v === true) return 1;
+  if (v === false) return 0;
+  return Math.min(EXACT_COUNT_MAX, Math.max(0, Math.round(v)));
+}
+
 /**
- * Words drawn with replacement, then the options applied one word each:
- * the capital, the digit and the symbol each land on a word chosen at
- * random, and two of them may land on the same word. The digit and the
- * symbol come from the same sets the password uses.
+ * Uniformly sample a non-negative integer tuple `(k_0, ..., k_{buckets-1})`
+ * summing to `count` (stars and bars): every composition is equally likely,
+ * giving exactly `C(count + buckets - 1, count)` outcomes.
+ */
+function distributeAcrossWords(count: number, buckets: number): number[] {
+  const out = new Array<number>(buckets).fill(0);
+  if (count <= 0 || buckets <= 0) return out;
+  if (buckets === 1) { out[0] = count; return out; }
+  const total = count + buckets - 1;
+  const pool = Array.from({ length: total }, (_, i) => i);
+  for (let i = 0; i < buckets - 1; i++) {
+    const j = i + randomIndex(total - i);
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  const dividers = pool.slice(0, buckets - 1).sort((a, b) => a - b);
+  let prev = -1;
+  for (let i = 0; i < buckets - 1; i++) {
+    out[i] = dividers[i]! - prev - 1;
+    prev = dividers[i]!;
+  }
+  out[buckets - 1] = total - prev - 1;
+  return out;
+}
+
+/**
+ * Words drawn with replacement, then optional capitalization (`one` random
+ * word or `all` words) and exact counts of digits and symbols distributed
+ * uniformly across words (stars and bars), so every distinct output is
+ * equally likely and `passphraseBits` stays exact.
  */
 export function generatePassphrase(o: PassphraseOptions, list: readonly string[]): string {
   const words: string[] = [];
   for (let i = 0; i < o.words; i++) words.push(list[randomIndex(list.length)]!);
-  if (o.capitalize) {
+  const cap = normCap(o.capitalize);
+  if (cap === 'one' && words.length > 0) {
     const i = randomIndex(words.length);
     words[i] = words[i]!.charAt(0).toUpperCase() + words[i]!.slice(1);
+  } else if (cap === 'all') {
+    for (let i = 0; i < words.length; i++) {
+      words[i] = words[i]!.charAt(0).toUpperCase() + words[i]!.slice(1);
+    }
   }
-  if (o.number) words[randomIndex(words.length)] += pick(CHAR_SETS.digits);
-  if (o.symbol) words[randomIndex(words.length)] += pick(CHAR_SETS.symbols);
+  const digits = normCount(o.number);
+  if (digits > 0 && words.length > 0) {
+    const perWord = distributeAcrossWords(digits, words.length);
+    for (let i = 0; i < words.length; i++) {
+      for (let k = 0; k < perWord[i]!; k++) words[i] += pick(CHAR_SETS.digits);
+    }
+  }
+  const symbols = normCount(o.symbol);
+  if (symbols > 0 && words.length > 0) {
+    const perWord = distributeAcrossWords(symbols, words.length);
+    for (let i = 0; i < words.length; i++) {
+      for (let k = 0; k < perWord[i]!; k++) words[i] += pick(CHAR_SETS.symbols);
+    }
+  }
   return words.join(o.separator);
 }
 
@@ -118,6 +212,11 @@ function log2Factorial(n: number): number {
   let sum = 0;
   for (let i = 2; i <= n; i++) sum += Math.log2(i);
   return sum;
+}
+
+function log2Choose(n: number, k: number): number {
+  if (k <= 0 || k >= n) return 0;
+  return log2Factorial(n) - log2Factorial(k) - log2Factorial(n - k);
 }
 
 /**
@@ -142,14 +241,17 @@ export function passwordBits(o: PasswordOptions): number {
 
 /**
  * log2 of the distinct passphrases the options can produce from a list of
- * `listSize` lowercase words. Each option multiplies by its choice of word
- * and, for the digit and the symbol, by the character drawn.
+ * `listSize` lowercase words. `capitalize: 'one'` multiplies by word count
+ * (`'all'` is deterministic); `d` digits and `s` symbols each distribute via
+ * stars and bars (`C(k + w - 1, k)`) times their character-set choices.
  */
 export function passphraseBits(o: PassphraseOptions, listSize: number): number {
   let bits = o.words * Math.log2(listSize);
-  if (o.capitalize) bits += Math.log2(o.words);
-  if (o.number) bits += Math.log2(o.words * CHAR_SETS.digits.length);
-  if (o.symbol) bits += Math.log2(o.words * CHAR_SETS.symbols.length);
+  if (normCap(o.capitalize) === 'one') bits += Math.log2(o.words);
+  const d = normCount(o.number);
+  const s = normCount(o.symbol);
+  if (d > 0) bits += log2Choose(d + o.words - 1, d) + d * Math.log2(CHAR_SETS.digits.length);
+  if (s > 0) bits += log2Choose(s + o.words - 1, s) + s * Math.log2(CHAR_SETS.symbols.length);
   return bits;
 }
 
@@ -185,6 +287,20 @@ export interface PwGen {
   capitalize: boolean;
   addNumber: boolean;
   addSymbol: boolean;
+  passphraseCapitalize: PassphraseCapitalize;
+  passphraseNumbers: number;
+  passphraseSymbols: number;
+  passphraseLanguage: PassphraseWordlistLang;
+  usernameKind: UsernameKind;
+  usernameWords: number;
+  usernameSeparator: UsernameSeparator;
+  usernameCapitalize: boolean;
+  usernameNumber: boolean;
+  usernameSymbol: boolean;
+  aliasStyle: AliasStyle;
+  aliasEmail: string;
+  aliasDomain: string;
+  aliasRandom: boolean;
 }
 
 export function defaultPwGen(): PwGen {
@@ -202,6 +318,20 @@ export function defaultPwGen(): PwGen {
     capitalize: true,
     addNumber: true,
     addSymbol: false,
+    passphraseCapitalize: 'one',
+    passphraseNumbers: 1,
+    passphraseSymbols: 0,
+    passphraseLanguage: 'en',
+    usernameKind: 'words',
+    usernameWords: 2,
+    usernameSeparator: '',
+    usernameCapitalize: true,
+    usernameNumber: true,
+    usernameSymbol: false,
+    aliasStyle: 'plus',
+    aliasEmail: '',
+    aliasDomain: '',
+    aliasRandom: false,
   };
 }
 
@@ -223,6 +353,37 @@ export function readPwGen(value: unknown): PwGen {
   if (typeof pg.capitalize === 'boolean') out.capitalize = pg.capitalize;
   if (typeof pg.addNumber === 'boolean') out.addNumber = pg.addNumber;
   if (typeof pg.addSymbol === 'boolean') out.addSymbol = pg.addSymbol;
+  if (PASSPHRASE_CAPITALIZE_MODES.includes(pg.passphraseCapitalize as PassphraseCapitalize)) {
+    out.passphraseCapitalize = pg.passphraseCapitalize as PassphraseCapitalize;
+    out.capitalize = out.passphraseCapitalize !== 'none';
+  } else {
+    out.passphraseCapitalize = out.capitalize ? 'one' : 'none';
+  }
+  if (typeof pg.passphraseNumbers === 'number' && Number.isInteger(pg.passphraseNumbers) && pg.passphraseNumbers >= 0 && pg.passphraseNumbers <= EXACT_COUNT_MAX) {
+    out.passphraseNumbers = pg.passphraseNumbers;
+    out.addNumber = out.passphraseNumbers > 0;
+  } else {
+    out.passphraseNumbers = out.addNumber ? 1 : 0;
+  }
+  if (typeof pg.passphraseSymbols === 'number' && Number.isInteger(pg.passphraseSymbols) && pg.passphraseSymbols >= 0 && pg.passphraseSymbols <= EXACT_COUNT_MAX) {
+    out.passphraseSymbols = pg.passphraseSymbols;
+    out.addSymbol = out.passphraseSymbols > 0;
+  } else {
+    out.passphraseSymbols = out.addSymbol ? 1 : 0;
+  }
+  if (PASSPHRASE_WORDLIST_LANGS.includes(pg.passphraseLanguage as PassphraseWordlistLang)) {
+    out.passphraseLanguage = pg.passphraseLanguage as PassphraseWordlistLang;
+  }
+  if (pg.usernameKind === 'words' || pg.usernameKind === 'alias') out.usernameKind = pg.usernameKind;
+  if (typeof pg.usernameWords === 'number' && Number.isInteger(pg.usernameWords) && pg.usernameWords >= USERNAME_WORDS.min && pg.usernameWords <= USERNAME_WORDS.max) out.usernameWords = pg.usernameWords;
+  if (USERNAME_SEPARATORS.includes(pg.usernameSeparator as UsernameSeparator)) out.usernameSeparator = pg.usernameSeparator as UsernameSeparator;
+  if (typeof pg.usernameCapitalize === 'boolean') out.usernameCapitalize = pg.usernameCapitalize;
+  if (typeof pg.usernameNumber === 'boolean') out.usernameNumber = pg.usernameNumber;
+  if (typeof pg.usernameSymbol === 'boolean') out.usernameSymbol = pg.usernameSymbol;
+  if (pg.aliasStyle === 'plus' || pg.aliasStyle === 'catchall') out.aliasStyle = pg.aliasStyle;
+  if (typeof pg.aliasEmail === 'string') out.aliasEmail = pg.aliasEmail.trim().slice(0, USERNAME_ALIAS_MAX);
+  if (typeof pg.aliasDomain === 'string') out.aliasDomain = pg.aliasDomain.trim().slice(0, USERNAME_ALIAS_MAX);
+  if (typeof pg.aliasRandom === 'boolean') out.aliasRandom = pg.aliasRandom;
   return out;
 }
 
@@ -239,7 +400,115 @@ export function passwordOptions(g: PwGen): PasswordOptions {
 
 /** The passphrase options a remembered setting means. */
 export function passphraseOptions(g: PwGen): PassphraseOptions {
-  return { words: g.words, separator: g.separator, capitalize: g.capitalize, number: g.addNumber, symbol: g.addSymbol };
+  return {
+    words: g.words,
+    separator: g.separator,
+    capitalize: g.passphraseCapitalize,
+    number: g.passphraseNumbers,
+    symbol: g.passphraseSymbols,
+  };
+}
+
+/** The username options a remembered setting means. */
+export function usernameOptions(g: PwGen): UsernameOptions {
+  return {
+    kind: g.usernameKind,
+    words: g.usernameWords,
+    separator: g.usernameSeparator,
+    capitalize: g.usernameCapitalize,
+    number: g.usernameNumber,
+    symbol: g.usernameSymbol,
+    aliasStyle: g.aliasStyle,
+    aliasEmail: g.aliasEmail,
+    aliasDomain: g.aliasDomain,
+    aliasRandom: g.aliasRandom,
+  };
+}
+
+const MULTI_PART_TLDS = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'ne', 'or']);
+const ALIAS_TAG_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/** Extract a short lowercase label from a URL or hostname (e.g. `https://www.netflix.com/login` -> `netflix`). */
+export function extractSiteTag(hint?: string): string {
+  const raw = (hint ?? '').trim();
+  if (!raw) return '';
+  let host = '';
+  try {
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.toLowerCase();
+  } catch {
+    host = raw.toLowerCase();
+  }
+  // Ignore bare localhost or IP addresses.
+  if (!host || host === 'localhost' || /^\d+(?:\.\d+)+$/.test(host) || host.includes(':')) return '';
+  const parts = host.replace(/^www\./, '').split('.').filter(Boolean);
+  let label = '';
+  if (parts.length >= 3 && parts[parts.length - 1]!.length === 2 && MULTI_PART_TLDS.has(parts[parts.length - 2]!)) {
+    label = parts[parts.length - 3]!;
+  } else if (parts.length >= 2) {
+    label = parts[parts.length - 2]!;
+  } else {
+    label = parts[0] ?? '';
+  }
+  return label.replace(/[^a-z0-9]/g, '').slice(0, 20);
+}
+
+/** Parse a base email into `local` (with any existing `+tag` stripped) and `domain`. */
+export function parseAliasEmail(raw: string): { local: string; domain: string } | null {
+  const s = raw.trim();
+  if (!s || s.length > USERNAME_ALIAS_MAX || /\s/.test(s)) return null;
+  const at = s.lastIndexOf('@');
+  if (at <= 0 || at >= s.length - 1) return null;
+  const localRaw = s.slice(0, at);
+  const plus = localRaw.indexOf('+');
+  const local = (plus >= 0 ? localRaw.slice(0, plus) : localRaw).trim();
+  const domain = s.slice(at + 1).toLowerCase();
+  if (!local || !domain.includes('.') || domain.startsWith('.') || domain.endsWith('.') || domain.includes('@')) return null;
+  return { local, domain };
+}
+
+/** Clean and validate a catch-all domain input (e.g. `@mydomain.com` or `mydomain.com`). */
+export function parseAliasDomain(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^@+/, '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
+  if (!cleaned || cleaned.length > USERNAME_ALIAS_MAX || /\s/.test(cleaned) || cleaned.includes('@')) return null;
+  if (!cleaned.includes('.') || cleaned.startsWith('.') || cleaned.endsWith('.')) return null;
+  return cleaned;
+}
+
+function randomTag(len: number): string {
+  let out = '';
+  for (let i = 0; i < len; i++) out += pick(ALIAS_TAG_CHARS);
+  return out;
+}
+
+/**
+ * Generate a username: either 1-4 random words (with separator, optional
+ * capitalization, digits, or symbol) or an email alias (`+` plus address or
+ * catch-all domain, using `siteHint` when available). Returns `''` in alias
+ * mode until a valid base email or domain is provided.
+ */
+export function generateUsername(o: UsernameOptions, list: readonly string[], siteHint?: string): string {
+  if (o.kind === 'alias') {
+    const site = extractSiteTag(siteHint);
+    const base = site || list[randomIndex(list.length)]!;
+    const tag = o.aliasRandom ? `${base}.${randomTag(4)}` : base;
+    if (o.aliasStyle === 'plus') {
+      const parsed = parseAliasEmail(o.aliasEmail);
+      return parsed ? `${parsed.local}+${tag}@${parsed.domain}` : '';
+    }
+    const domain = parseAliasDomain(o.aliasDomain);
+    return domain ? `${tag}@${domain}` : '';
+  }
+
+  const count = Math.min(USERNAME_WORDS.max, Math.max(USERNAME_WORDS.min, Math.round(o.words)));
+  const words: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const w = list[randomIndex(list.length)]!;
+    words.push(o.capitalize ? w.charAt(0).toUpperCase() + w.slice(1) : w);
+  }
+  let out = words.join(o.separator);
+  if (o.number) out += String(100 + randomIndex(900));
+  if (o.symbol) out += pick(CHAR_SETS.symbols);
+  return out;
 }
 
 /** A new value from the remembered settings: the generator panel's, and the

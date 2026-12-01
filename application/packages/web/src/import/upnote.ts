@@ -3,6 +3,7 @@ import { gunzipText, ImportBudget, ImportTooLargeError, mediaTooLargeWarning, zi
 import { openZip } from './zipOpen';
 import type { FolderDef } from '../folders';
 import { normalizeTag } from '../notesRepo';
+import { extractInlineTags } from '../inlineTags';
 import { TEXT_COLORS, HIGHLIGHT_COLORS } from '../editorColors';
 import { buildFolderTree } from './folderImport';
 import { BARE_LINKABLE_RE, linkifyCounting, linkifyLiteralText } from './linkify';
@@ -237,6 +238,8 @@ interface ConvCtx {
   plainMedia: boolean;
   /** True while rendering a link's label: a link cannot hold another. */
   inLink?: boolean;
+  /** Per-note HTML export: collects explicit `<a data-upnote-tag>` tags. */
+  htmlTags?: string[];
   flags: ConvFlags;
 }
 
@@ -571,7 +574,13 @@ function renderAnchor(el: Element, ctx: ConvCtx): string {
   // keeps the literal #text so the note reads the way it did in UpNote
   // (matching how the Obsidian importer leaves inline tags in place).
   const tagAttr = el.getAttribute('data-upnote-tag');
-  if (tagAttr) return text || tagAttr;
+  if (tagAttr) {
+    if (ctx.htmlTags) {
+      const tag = normalizeTag(tagAttr).replace(/\/+$/, '');
+      if (tag && !ctx.htmlTags.includes(tag)) ctx.htmlTags.push(tag);
+    }
+    return text || tagAttr;
+  }
 
   // Note link: resolve the target id to that note's real title.
   const noteId =
@@ -1049,20 +1058,6 @@ function outsideFences(text: string, fn: (seg: string) => string): string {
     .join('');
 }
 
-/** Inline #tags, mirroring the backup path (where tagLinks carries them).
- *  Code is stripped first so a #define in a snippet is not a tag. */
-function extractUpNoteInlineTags(body: string): string[] {
-  const cleaned = body
-    .replace(/```[\s\S]*?```/g, '')
-    .replace(/`[^`\n]*`/g, '');
-  const tags: string[] = [];
-  for (const m of cleaned.matchAll(/(?:^|\s)#([a-zA-Z0-9][\w-]*)/g)) {
-    const tag = normalizeTag(m[1] ?? '');
-    if (tag && !tags.includes(tag)) tags.push(tag);
-  }
-  return tags;
-}
-
 /** Strip markdown escapes UpNote writes into headings and labels. */
 function unescapeMd(s: string): string {
   return s.replace(/\\([\\`*_{}[\]()#+.!|~<>$=-])/g, '$1');
@@ -1195,7 +1190,10 @@ function convertSingleMarkdown(
 
   body = outsideFences(body, promoteTableHeaders);
   body = body.replace(/\n{3,}/g, '\n\n').trim();
-  const tags = extractUpNoteInlineTags(body);
+  // Shared Markdown inline-tag grammar (same as markdown.ts / obsidian.ts):
+  // skips ambiguous numeric tokens (#123, #2024) and hex colors (#fff), which
+  // only the HTML export disambiguates via `data-upnote-tag`.
+  const tags = extractInlineTags(body);
 
   return { title, body, tags };
 }
@@ -1215,10 +1213,15 @@ function convertSingleHtml(
   filename: string,
   ctx: ConvCtx
 ): SingleConv {
-  const md = htmlToMarkdown(raw, '', ctx);
+  const htmlTags: string[] = [];
+  const md = htmlToMarkdown(raw, '', { ...ctx, htmlTags });
   const { title, body: taken } = takeTitleFromFirstLine(md, filename);
   const body = taken.replace(/\n{3,}/g, '\n\n').trim();
-  return { title, body, tags: extractUpNoteInlineTags(body) };
+  const tags = [...htmlTags];
+  for (const t of extractInlineTags(body)) {
+    if (!tags.includes(t)) tags.push(t);
+  }
+  return { title, body, tags };
 }
 
 /** A per-note export file waiting for conversion. */

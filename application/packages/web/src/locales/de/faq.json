@@ -17,7 +17,7 @@
     "copyLink": "Link zu dieser Antwort kopieren",
     "openAnswer": "Diese Antwort öffnen",
     "copied": "Link kopiert",
-    "feedbackPrompt": "Deine Frage wurde hier nicht beantwortet? Melde dich:",
+    "feedbackPrompt": "Noch eine Frage? Frag auf Reddit. Fehler gefunden oder eine Funktion vermisst? Eröffne ein Issue auf GitHub.",
     "sourcesTitle": "Quellcode lesen",
     "sourcesNote": "Unser Quellcode und unsere Dokumentation liegen auf GitHub, auf Englisch.",
     "docsRail": "Dokumentation",
@@ -25,9 +25,12 @@
     "askMini": "Lieber deinen KI-Agenten fragen",
     "askBody": "Du bekommst in Sekunden eine Antwort, statt auf eine Rückmeldung zu warten. Dein Assistent liest alle {{total}} Antworten und jede Import-Anleitung auf einmal, kann sie also kombinieren, bei deiner Frage nachhaken und sie in deinen Worten erklären. Wir sehen nichts davon, denn wir betreiben keinen Chatbot.",
     "askStep1": "Kopiere den Prompt.",
-    "askStep2": "Füge ihn in ChatGPT, Claude, Gemini oder einen anderen KI-Assistenten ein.",
+    "askStep2": "Füge ihn in Lumo, Mistral Vibe, Duck.ai, ChatGPT, Claude, Gemini oder einen anderen KI-Assistenten ein.",
     "askStep3": "Stelle deine Frage, in deiner eigenen Sprache.",
     "askStep4": "Lass den Chat offen. Beim nächsten Mal fragst du direkt.",
+    "askOpenIn": "Direkt öffnen in:",
+    "askCopyOpenTitle": "Kopiert den Prompt und öffnet {{app}} - dort einfügen",
+    "askCopyOpenCopied": "Kopiert, in {{app}} einfügen",
     "askCopy": "KI-Prompt kopieren",
     "askCopyShort": "Kopieren",
     "askCopied": "Kopiert",
@@ -62,6 +65,7 @@
     "accountRecovery": "Konto & Wiederherstellung",
     "syncDevices": "Sync & Geräte",
     "storageFiles": "Speicher & Dateien",
+    "selfHosting": "Self-Hosting",
     "yourData": "Deine Daten",
     "backupRestore": "Backup & Wiederherstellung",
     "pricingPro": "Preise & Pro",
@@ -139,9 +143,9 @@
     "phrase-vs-password": {
       "q": "Warum eine Wiederherstellungsphrase statt Benutzername und Passwort?",
       "a": [
-        "Es fühlt sich zuerst verkehrt an, aber eine einzelne Wiederherstellungsphrase ist die stärkere Konstruktion. Bei Benutzername und Passwort ist der Benutzername kein Geheimnis (er taucht in jedem Breach-Dump auf), die ganze Sicherheit hängt also am Passwort - und von Menschen gewählte Passwörter kommen im Schnitt auf vielleicht 30 bis 40 Bit Entropie. [Deine Wiederherstellungsphrase kommt auf garantierte 128 Bit oder mehr](/de/help/twelve-word-phrase), von deinem Gerät generiert, nie von einem Menschen gewählt und nie von einer anderen Website wiederverwendet.",
+        "Es fühlt sich zuerst verkehrt an, aber eine einzelne Wiederherstellungsphrase ist die stärkere Konstruktion. Bei Benutzername und Passwort ist der Benutzername kein Geheimnis (er taucht in jedem Breach-Dump auf), die ganze Sicherheit hängt also am Passwort - und von Menschen gewählte Passwörter kommen im Schnitt auf vielleicht 30 bis 40 Bit Entropie. [Deine Wiederherstellungsphrase kommt auf garantierte 128 Bit oder 256 mit 24 Wörtern](/de/help/twelve-word-phrase), von deinem Gerät generiert, nie von einem Menschen gewählt und nie von einer anderen Website wiederverwendet.",
         "Es gibt bei uns auch kein Passwort zu verlieren. Ein Passwort-Login heißt, der Server speichert mindestens einen Passwort-Hash, der geleakt, geknackt oder gephisht werden kann. [Bei Selbstverwahrung](/de/help/threat-model-levels) verlässt deine Phrase dein Gerät nie, es sei denn, du fügst [einen Anmelde-Passkey](/de/help/passkey-sign-in) hinzu: Dann hält der Server eine Kopie, die nur dieser Passkey öffnet (mit einem Passkey-Passwort, das du auf deinem Gerät festlegst, wenn deine Passkey-App eines braucht - weder das Geheimnis des Passkeys noch dieses Passwort erreicht unseren Server). Die Phrase leitet deine Verschlüsselungsschlüssel lokal ab, und der Server sieht immer nur verschlüsselte Daten. Er speichert nur einen Hash einer Anmeldekennung, die dein Gerät aus der Phrase ableitet; sie lässt sich nicht in die Phrase zurückrechnen und öffnet keine Notiz, und es gibt keinen Passwort-Reset, den ein Angreifer missbrauchen könnte.",
-        "Falls dir das Eintippen deiner Phrase umständlich vorkommt: Du kannst die Phrase mit einem Tipp in deinen Passwort-Manager übernehmen (Einstellungen > Sicherheit > Phrase), und die Anmeldung fühlt sich an wie jeder andere Login. Lieber der vertraute Weg? [Anmelden mit Google, Apple oder GitHub geht auch](/de/help/signup-options): Unter der Haube bekommst du trotzdem eine Phrase, und du entscheidest, ob sie auf deinem Gerät bleibt oder wir sie für dich verwahren."
+        "Falls dir das Eintippen deiner Phrase umständlich vorkommt: Du kannst die Phrase mit einem Tipp in einen separaten Passwort-Manager übernehmen (Einstellungen > Sicherheit > Phrase), und die Anmeldung fühlt sich an wie jeder andere Login. Lieber der vertraute Weg? [Anmelden mit Google, Apple oder GitHub geht auch](/de/help/signup-options): Unter der Haube bekommst du trotzdem eine Phrase, und du entscheidest, ob sie auf deinem Gerät bleibt oder wir sie für dich verwahren."
       ]
     },
     "threat-model-levels": {
@@ -165,10 +169,9 @@
     "twelve-word-phrase": {
       "q": "Sind 12 Wörter sicher genug? Warum nicht 24 wie bei Bitcoin-Wallets?",
       "a": [
-        "Ja, 12 Wörter reichen. [Eine 12-Wort-Phrase nach BIP-39](/de/help/bip39-wordlist) kodiert 128 Bit Entropie. 128 Bit zu bruteforcen ist kein \"wir brauchen einen größeren Computer\"-Problem, sondern ein \"mehr Energie, als die Menschheit erzeugt\"-Problem. Es gibt keinen realistischen Angriff, der 128 Bit bricht, aber an 256 scheitert.",
-        "Der Bitcoin-Vergleich zeigt sogar, warum 24 Wörter vor allem Marketing sind: Bitcoin-Schlüssel leben auf der secp256k1-Kurve, die selbst nur etwa 128 Bit Sicherheit bietet. Eine 24-Wort-Phrase füttert 256 Bit Entropie in ein Schloss, das trotzdem mit etwa 128 Bit Arbeit zu knacken ist. Genau deshalb sind 12 Wörter bei vielen großen Wallets bis heute der Standard.",
-        "PrivacyNotes zielt durchgehend auf dasselbe 128-Bit-Sicherheitsniveau: Deine Phrase läuft durch eine Schlüsselableitungsfunktion, und die Verschlüsselung, die sie schützt (XChaCha20-Poly1305), ist auf dasselbe Niveau ausgelegt. 24 Wörter würden verdoppeln, was du aufschreibst und eintippst, ohne praktisch mehr Sicherheit zu bringen - wir bleiben also bei 12.",
-        "Entscheidend ist, wo du die Phrase aufbewahrst, nicht aus wie vielen Wörtern sie besteht. Leg sie in einen Passwort-Manager, tippe sie sonst nirgends ein, und 12 Wörter überleben uns alle."
+        "Ja, 12 Wörter reichen, und 24 Wörter gibt es, wenn du zusätzliche Reserve möchtest. [Eine 12-Wort-Phrase nach BIP-39](/de/help/bip39-wordlist) kodiert 128 Bit Entropie. 128 Bit zu bruteforcen ist kein \"wir brauchen einen größeren Computer\"-Problem, sondern ein \"mehr Energie, als die Menschheit erzeugt\"-Problem. Es gibt keinen realistischen Angriff, der 128 Bit bricht, aber an 256 scheitert.",
+        "Eine 24-Wort-Phrase kodiert 256 Bit. Sie verdoppelt, was du aufschreibst und eintippst, und eignet sich daher eher für eine Phrase, die du in einem separaten Passwort-Manager statt auf Papier aufbewahrst. Wähle sie beim Erstellen deines Kontos über \"Stattdessen 24 Wörter verwenden\", oder wechsle später unter Einstellungen > Sicherheit > Phrase: Jedes andere Gerät fragt dann einmal nach der neuen Phrase.",
+        "Am wichtigsten ist, wo du die Phrase aufbewahrst, nicht wie viele Wörter sie hat. Bewahre sie auf Papier oder in einem separaten Passwort-Manager auf (nicht im Tresor von PrivacyNotes), tippe sie nirgendwo sonst ein, und beide Längen werden uns alle überdauern."
       ]
     },
     "guess-phrase": {
@@ -183,14 +186,14 @@
       "q": "Kann jemand anderes dieselbe Wiederherstellungsphrase bekommen wie ich?",
       "a": [
         "Nein, nicht in der Praxis. Dein Gerät wählt deine Phrase zufällig aus einer riesigen Zahl möglicher Phrasen. Selbst wenn jeder Mensch auf der Erde ein Konto anlegen würde, wären zwei gleiche Phrasen unwahrscheinlicher, als zweimal hintereinander einen Lotto-Jackpot mit einer Chance von 1 zu 300 Millionen zu gewinnen. Aus denselben Zahlen folgt, dass [niemand deine Phrase erraten kann](/de/help/guess-phrase).",
-        "Deine Konto-ID wird aus der Phrase abgeleitet. Wenn du also [ein Konto löschst](/de/help/delete-account) und dich mit derselben Phrase wieder anmeldest, bekommst du einen neuen, leeren Tresor mit derselben Konto-ID. Aus dem gelöschten Tresor kommt nichts zurück. [Wenn du zu einer neuen Phrase gewechselt bist](/de/help/phrase-compromised), entferne die alte aus deinem Passwort-Manager, damit du dich nie aus Versehen beim alten Konto anmeldest."
+        "Deine Konto-ID wird aus der Phrase abgeleitet. Wenn du also [ein Konto löschst](/de/help/delete-account) und dich mit derselben Phrase wieder anmeldest, bekommst du einen neuen, leeren Tresor mit derselben Konto-ID. Aus dem gelöschten Tresor kommt nichts zurück. [Wenn du zu einer neuen Phrase gewechselt bist](/de/help/phrase-compromised), entferne die alte aus deinem separaten Passwort-Manager, damit du dich nie aus Versehen beim alten Konto anmeldest."
       ]
     },
     "enable-2fa": {
       "q": "Wie aktiviere ich die Zwei-Faktor-Authentifizierung (2FA)?",
       "a": [
         "Aktiviere die optionale Zwei-Faktor-Anmeldung unter Einstellungen > Sicherheit > 2FA. Scanne den QR-Code mit einer Authenticator-App oder gib den Einrichtungsschlüssel manuell ein. Bewahre den 2FA-Sicherungsschlüssel außerhalb von PrivacyNotes auf, bestätige deine gespeicherte Kopie und gib zum Abschluss einen aktuellen Code ein.",
-        "Nach der Einrichtung braucht eine neue Serversitzung deine Phrase oder [ein verbundenes Konto](/de/help/connected-logins), gefolgt von einem Authenticator-Code. Wenn du 2FA einschaltest, werden die Browser-Erweiterung und die Kommandozeile getrennt. Verbinde die Erweiterung also erneut unter Einstellungen > Erweiterung, und die Kommandozeile unter Einstellungen > CLI. Bei Selbstverwahrung brauchst du weiterhin deine Phrase, um Notizen zu entschlüsseln. Verwalte Anbieterkonten unter Einstellungen > Konto > Konten. [Das Verbinden eines Kontos ändert die Schlüsselverwaltung nicht](/de/help/threat-model-levels).",
+        "Nach der Einrichtung braucht eine neue Serversitzung deine Phrase oder [ein verbundenes Konto](/de/help/connected-logins), gefolgt von einem Authenticator-Code. Wenn du 2FA einschaltest, werden die Browser-Erweiterung und die Kommandozeile getrennt. Verbinde die Erweiterung also erneut unter Einstellungen > Downloads > Browser-Erweiterung, und die Kommandozeile unter Einstellungen > CLI. Bei Selbstverwahrung brauchst du weiterhin deine Phrase, um Notizen zu entschlüsseln. Verwalte Anbieterkonten unter Einstellungen > Konto > Konten. [Das Verbinden eines Kontos ändert die Schlüsselverwaltung nicht](/de/help/threat-model-levels).",
         "[Wenn du den Authenticator verlierst](/de/help/lost-2fa), füge den gespeicherten 2FA-Sicherungsschlüssel einer anderen Authenticator-App hinzu. Wenn du beides verlierst, können wir den Serverzugriff nicht wiederherstellen. Bereits entsperrte Notizen auf einem Gerät bleiben lesbar und exportierbar. Die Zwei-Faktor-Anmeldung fügt keine Verschlüsselung hinzu und schützt kein bereits entsperrtes Gerät."
       ]
     },
@@ -220,7 +223,7 @@
       "q": "Verarbeitet PrivacyNotes meine Notizen mit KI?",
       "a": [
         "Keine KI liest deine Notizen, es sei denn, du schaltest sie ein, und nichts, was du schreibst, geht je an einen KI-Dienst. Es gibt keinen Chatbot, keine KI auf unseren Servern und kein Training mit deinen Inhalten. Ninja und die Suche sind einfacher Code auf deinem Gerät. [Deine Notizen sind immer verschlüsselt, auf deinem Gerät und auf dem Weg zum Server](/de/help/what-can-you-see), und eine Cloud-KI würde sie aus dieser Verschlüsselung herausnehmen, deshalb geht keine Notiz an eine.",
-        "Die Ausnahmen sind optionale Plugins unter Einstellungen > Plugins, und sie laufen nur auf deinem Gerät. Intelligente Verknüpfungen finden Notizen mit derselben Bedeutung. Text in Bildern liest den Text in einem Bild, einem Scan oder einem PDF. Notizen übersetzen übersetzt eine Notiz. Sprache zu Text macht aus einer Aufnahme Text. Du schaltest jedes davon selbst ein. Es wird einmal heruntergeladen oder nutzt die Engine, die in dein Gerät eingebaut ist, und funktioniert danach ohne Verbindung; Entfernen nimmt es vom Gerät. Ein Plugin ändert nie von sich aus eine Notiz: Du siehst zuerst sein Ergebnis und entscheidest, ob du es hinzufügst. Nichts, was es über eine Notiz herausfindet, wird gespeichert oder gesendet."
+        "Die Ausnahmen sind optionale Plugins unter Einstellungen > Downloads > Plugins, und sie laufen nur auf deinem Gerät. Intelligente Verknüpfungen finden Notizen mit derselben Bedeutung. Text in Bildern liest den Text in einem Bild, einem Scan oder einem PDF. Notizen übersetzen übersetzt eine Notiz. Sprache zu Text macht aus einer Aufnahme Text. Du schaltest jedes davon selbst ein. Es wird einmal heruntergeladen oder nutzt die Engine, die in dein Gerät eingebaut ist, und funktioniert danach ohne Verbindung; Entfernen nimmt es vom Gerät. Ein Plugin ändert nie von sich aus eine Notiz: Du siehst zuerst sein Ergebnis und entscheidest, ob du es hinzufügst. Nichts, was es über eine Notiz herausfindet, wird gespeichert oder gesendet."
       ]
     },
     "vibe-coded": {
@@ -259,9 +262,9 @@
     "lost-phrase": {
       "q": "Ich habe meine Wiederherstellungsphrase verloren. Könnt ihr mein Konto wiederherstellen?",
       "a": [
-        "Wenn du auf irgendeinem Gerät noch angemeldet bist: ja, das kannst du selbst. Öffne Einstellungen > Sicherheit > Phrase und speichere sie jetzt sofort in deinen Passwort-Manager.",
+        "Wenn du auf irgendeinem Gerät noch angemeldet bist: ja, das kannst du selbst. Öffne Einstellungen > Sicherheit > Phrase und speichere sie jetzt sofort auf Papier oder in einem separaten Passwort-Manager.",
         "Wenn du kein angemeldetes Gerät und keine Phrase mehr hast, [kommt es darauf an, wer den Schlüssel hält](/de/help/threat-model-levels). Hast du ihn bei der Registrierung mit Google, Apple oder GitHub bei uns speichern lassen, meldest du dich mit diesem Login an und bist wieder drin. Bei Selbstverwahrung kann das nur [ein Anmelde-Passkey](/de/help/passkey-sign-in), den du hinzugefügt hast (samt seinem Passkey-Passwort, falls du eines festgelegt hast): Sonst erreicht deine Phrase unsere Server nie, es gibt also nichts zurückzusetzen und kein Support-Ticket, das helfen könnte. Jeder Dienst, der deine verschlüsselten Daten nach einem Totalverlust wiederherstellen kann, hält deine Schlüssel.",
-        "Die Vorsorge kostet zehn Sekunden: Speichere die Phrase am Tag der Kontoerstellung in einem Passwort-Manager. Ist sie schon weg und du zahlst für ein Speicher-Add-on: Paddle rechnet direkt mit dir ab und kann es ohne deine Phrase kündigen, siehe [Add-on ändern oder kündigen](/de/help/manage-storage-addon)."
+        "Die Vorsorge kostet zehn Sekunden: Speichere die Phrase am Tag der Kontoerstellung auf Papier oder in einem separaten Passwort-Manager (außerhalb des Tresors von PrivacyNotes). Ist sie schon weg und du zahlst für ein Speicher-Add-on: Paddle rechnet direkt mit dir ab und kann es ohne deine Phrase kündigen, siehe [Add-on ändern oder kündigen](/de/help/manage-storage-addon)."
       ]
     },
     "lost-2fa": {
@@ -275,7 +278,7 @@
     "oauth-recovery": {
       "q": "Ich melde mich mit Google, Apple oder GitHub an. Was, wenn ich den Zugriff auf dieses Konto verliere?",
       "a": [
-        "Du hast unter der Haube trotzdem eine Wiederherstellungsphrase, und [die Phrase allein meldet dich auf jedem Gerät an](/de/help/add-second-device) - ganz ohne Google, Apple oder GitHub. Öffne Einstellungen > Sicherheit > Phrase und speichere sie in deinen Passwort-Manager.",
+        "Du hast unter der Haube trotzdem eine Wiederherstellungsphrase, und [die Phrase allein meldet dich auf jedem Gerät an](/de/help/add-second-device) - ganz ohne Google, Apple oder GitHub. Öffne Einstellungen > Sicherheit > Phrase und speichere sie auf Papier oder in einem separaten Passwort-Manager.",
         "Tu das einmal, und der Verlust des Google-, Apple- oder GitHub-Kontos kostet dich nichts: Du meldest dich einfach stattdessen mit der Phrase an."
       ]
     },
@@ -360,7 +363,7 @@
       "q": "Welche Dateien kann ich anhängen, und wie groß dürfen sie sein?",
       "a": [
         "[Jeder Dateityp: Bilder](/de/help/image-quality), PDFs, Audio, Archive, was immer du hineinziehst. Jede Datei ist immer verschlüsselt, auf deinem Gerät und auf dem Weg zum Server, genau wie Notiztext, und die Dateien-Ansicht sammelt alle Anhänge an einem Ort.",
-        "Das Limit pro Datei liegt bei 5 MB im kostenlosen Tarif und 50 MB mit Pro. Dateien werden auf deinen gesamten Sync-Speicher angerechnet (50 MB kostenlos, 500 MB mit Pro, [erweiterbar auf 5,5 GB mit Speicher-Add-ons](/de/help/storage-addons)), und [die Speicherleiste](/de/help/storage-usage) unter Einstellungen > Speicher zeigt dir jederzeit, wo du stehst."
+        "Das Limit pro Datei liegt bei 5 MB im kostenlosen Tarif und 50 MB mit Pro. Dateien werden auf deinen gesamten Sync-Speicher angerechnet (50 MB kostenlos, 1 GB mit Pro, [erweiterbar auf 101 GB mit Speicher-Add-ons](/de/help/storage-addons)), und [die Speicherleiste](/de/help/storage-usage) unter Einstellungen > Speicher zeigt dir jederzeit, wo du stehst."
       ]
     },
     "vault": {
@@ -397,14 +400,14 @@
       "q": "Was ist kostenlos und was ist Pro?",
       "a": [
         "Kostenlos ist das volle Produkt, kein Appetithappen: Notizen, Aufgaben, Tagebuch und Tresor, alles auf deinem Gerät verschlüsselt, Offline-Nutzung, Import und Export - [auf bis zu 2 Geräten](/de/help/device-limit) mit 50 MB Sync-Speicher.",
-        "[Pro ist ein Einmalkauf](/de/help/one-time-pricing) und ergänzt unbegrenzte Geräte, [500 MB Sync-Speicher (erweiterbar)](/de/help/storage-addons), [Notizverlauf](/de/help/note-history), [größere Dateianhänge](/de/help/attachment-limits), [Notiz-Sperre und PIN-Schutz](/de/help/locked-vs-protected), [erweitertes Wohlbefindens-Tracking](/de/help/statistics), [Zen-Modus](/de/help/zen-mode) und [alle Farbschemata](/de/help/appearance)."
+        "[Pro ist ein Einmalkauf](/de/help/one-time-pricing) und ergänzt unbegrenzte Geräte, [1 GB Sync-Speicher (erweiterbar)](/de/help/storage-addons), [Notizverlauf](/de/help/note-history), [größere Dateianhänge](/de/help/attachment-limits), [Notiz-Sperre und PIN-Schutz](/de/help/locked-vs-protected), [erweitertes Wohlbefindens-Tracking](/de/help/statistics), [Zen-Modus](/de/help/zen-mode) und [alle Farbschemata](/de/help/appearance)."
       ]
     },
     "one-time-pricing": {
       "q": "Wie kann eine Einmalzahlung einen Sync-Dienst für immer finanzieren?",
       "a": [
         "Weil der Dienst bewusst günstig zu betreiben ist. Die App ist local-first und Notizen sind kleine verschlüsselte Blobs - der Server tut kaum mehr, als sie zu speichern und zwischen deinen Geräten weiterzureichen. Keine Analyse dessen, was du schreibst, keine Pixel oder Tracker von Drittanbietern, keine KI auf unseren Servern, keine Support-Abteilung.",
-        "Der eine Kostenpunkt, der mit der Zeit wächst, ist Speicher - und genau so ist er bepreist: Speicher über die enthaltenen 500 MB hinaus ist [ein kleines Jahres-Add-on](/de/help/storage-addons). Einmalige Kosten werden einmal bezahlt, wiederkehrende Kosten wiederkehrend. Das Modell muss sich nur selbst tragen, und das tut es."
+        "Der eine Kostenpunkt, der mit der Zeit wächst, ist Speicher - und genau so ist er bepreist: Speicher über das enthaltene 1 GB hinaus ist [ein kleines Jahres-Add-on](/de/help/storage-addons). Einmalige Kosten werden einmal bezahlt, wiederkehrende Kosten wiederkehrend. Das Modell muss sich nur selbst tragen, und das tut es."
       ]
     },
     "discounts": {
@@ -424,7 +427,7 @@
     "storage-addons": {
       "q": "Wie funktionieren die Speicher-Add-ons?",
       "a": [
-        "Pro enthält 500 MB verschlüsselten Sync-Speicher. Brauchst du mehr, stapeln sich Add-on-Pakete obendrauf: 1 GB für 4,80 $ pro Jahr, 2 GB für 8,40 $ oder 5 GB für 18 $, bis zu insgesamt 5,5 GB. Add-ons sind der einzige wiederkehrende Kauf im Produkt, denn Speicher ist das Einzige, das uns Monat für Monat Geld kostet, solange du ihn nutzt.",
+        "Pro enthält 1 GB verschlüsselten Sync-Speicher. Brauchst du mehr, stapeln sich Add-on-Pakete obendrauf: 10 GB für 18 $ pro Jahr, 50 GB für 48 $ oder 100 GB für 84 $, bis zu insgesamt 101 GB. Add-ons sind der einzige wiederkehrende Kauf im Produkt, denn Speicher ist das Einzige, das uns Monat für Monat Geld kostet, solange du ihn nutzt.",
         "Verwaltet wird alles unter Einstellungen > Speicher: Wechsle auf ein größeres Paket (du zahlst nur die anteilige Differenz) oder [kündige jederzeit](/de/help/manage-storage-addon) und behalte den Platz bis zum Ende des bezahlten Zeitraums. Pro selbst gehört dir so oder so für immer."
       ]
     },
@@ -496,7 +499,7 @@
     "languages": {
       "q": "Welche Sprachen spricht die App?",
       "a": [
-        "Englisch, Deutsch, Französisch, Italienisch, Spanisch, Niederländisch, Polnisch, Tschechisch, Slowakisch, Katalanisch, Türkisch, Schwedisch, Ukrainisch, Russisch, Japanisch, Koreanisch, Traditionelles Chinesisch, Thailändisch, Arabisch und Portugiesisch in europäischer und brasilianischer Variante. Die App folgt standardmäßig deiner Systemsprache, oder du legst unter Einstellungen > Sprache auf jedem Gerät eine fest.",
+        "Englisch, Deutsch, Französisch, Italienisch, Spanisch, Niederländisch, Polnisch, Tschechisch, Slowakisch, Katalanisch, Türkisch, Schwedisch, Ukrainisch, Russisch, Japanisch, Koreanisch, Vereinfachtes Chinesisch, Traditionelles Chinesisch, Thailändisch, Arabisch und Portugiesisch in europäischer und brasilianischer Variante. Die App folgt standardmäßig deiner Systemsprache, oder du legst unter Einstellungen > Sprache auf jedem Gerät eine fest.",
         "[Übersetzungen sind für alle kostenlos](/de/help/translation-quality), kein Pro-Vorteil. Weitere Sprachen sind geplant; fehlt deine, sag uns auf [GitHub](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues) oder [Reddit](https://www.reddit.com/r/PrivacyNotes/) Bescheid."
       ]
     },
@@ -525,7 +528,8 @@
       "q": "Wie funktionieren Aufgaben?",
       "a": [
         "Jede Zeile, die du als - [ ] in einer Notiz schreibst, wird zu einer Aufgabe, und die Aufgaben-Ansicht in der Seitenleiste sammelt sie alle an einem Ort. Hakst du dort eine Aufgabe ab, aktualisiert das die Notiz, in der sie steht, und öffnest du eine Aufgabe, springt die App zu dieser Notiz. Es gibt keine separate Aufgaben-Datenbank zu pflegen: Aufgaben sind einfach Zeilen in deinen Notizen, verschlüsselt wie alles andere.",
-        "Das Schnell-Hinzufügen-Feld oben in den Aufgaben hängt an eine Notiz namens Quick Tasks an (beim ersten Verwenden für dich erstellt), sodass ein spontanes To-do einen Tastendruck kostet statt einer Ablage-Entscheidung. Dieselbe Ansicht bietet drei Layouts (Hybrid, Gesammelt, Liste), einen Schalter für erledigte Aufgaben und eine Aufgaben-Suche, und die Schaltfläche + in der Ansicht \"Alle\" kann direkt eine Aufgaben-Notiz starten. Von überall aus kannst du in Ninja `Milch, Eier >> einkauf` tippen, um [Aufgaben zu einer Liste hinzuzufügen, ohne sie zu öffnen](/de/help/ninja-add-to-list)."
+        "Einzelne Checkboxen können eine Priorität (`P1` Hoch, `P2` Mittel, `P3` Niedrig) und eine [Erinnerung oder Wiederholung](/de/help/reminders) tragen. Fahr mit der Maus über eine beliebige Checkbox, um auf ihr Flaggen- oder Glockensymbol zu klicken, nutze `/priority` oder `/remind` oder tippe `p1 `, `!high ` oder `!1 ` direkt in eine Checkbox-Zeile. Ganze Aufgabenlisten können ebenfalls eine Priorität haben, über ihr \"...\"-Menü oder aus [Ninja](/de/help/ninja-quick-add), und unter Aufgaben kannst du nach Priorität filtern, sobald priorisierte Aufgaben vorhanden sind.",
+        "Das Schnell-Hinzufügen-Feld oben in den Aufgaben (und im Aufgaben-Widget der Startseite) hängt an eine Notiz namens Quick Tasks an (beim ersten Verwenden für dich erstellt) und versteht sowohl einfache Wörter als auch [gängige Schnell-Hinzufügen-Kürzel](/de/help/ninja-short-syntax), wobei Daten, Uhrzeiten, Wiederholungen und Prioritäten automatisch als eingebettete Erinnerungs- und Prioritäts-Chips erscheinen. Dieselbe Ansicht bietet Listen- und Raster-Layouts, einen Schalter für erledigte Aufgaben und eine Aufgaben-Suche, und die Schaltfläche + in der Ansicht \"Alle\" kann direkt eine Aufgabennotiz starten. Von überall aus kannst du in Ninja `Milch, Eier >> einkauf` tippen, um [Aufgaben zu einer Liste hinzuzufügen, ohne sie zu öffnen](/de/help/ninja-add-to-list)."
       ]
     },
     "journal": {
@@ -552,16 +556,17 @@
       ]
     },
     "command-line": {
-      "q": "Kann ich Notizen über die Kommandozeile (CLI) oder einen KI-Agenten hinzufügen?",
+      "q": "Kann ich PrivacyNotes über die Kommandozeile (CLI) oder einen KI-Agenten nutzen?",
       "a": [
-        "Ja, mit `privacynotes`, der Kommandozeilen-Schnittstelle (CLI) von PrivacyNotes. Alles, was in einem Terminal läuft, kann sie nutzen: deine eigenen Skripte, geplante Jobs und KI-Coding-Agenten. Leite Markdown hinein, gib einen Titel und Tags an, und die Notiz landet im Agent-Ordner deiner Notizen, nach der nächsten Synchronisierung auf allen deinen Geräten. `privacynotes` kann nur Notizen hinzufügen: Es kann keine deiner vorhandenen Notizen öffnen, ändern oder löschen. Es braucht [Node.js](https://nodejs.org/en/download) 20 oder neuer und gehört zu Pro.",
-        "Zum Einrichten öffnest du in der Desktop-App Einstellungen > CLI und wählst Einschalten. Wähle Installieren, das den Befehl `privacynotes` auf diesen Computer bringt, und dann Code erstellen. Führe in einem neuen Terminal `privacynotes login` aus und füge den Code ein. Speichere dann deine erste Notiz:",
+        "Ja, mit `privacynotes`, der Kommandozeilen-Schnittstelle (CLI) von PrivacyNotes. Alles, was in einem Terminal läuft, kann sie nutzen: deine eigenen Skripte, geplante Jobs und KI-Coding-Agenten. Sie braucht [Node.js](https://nodejs.org/en/download) 20 oder neuer und gehört zu Pro.",
+        "Standardmäßig verbindet sich `privacynotes` über einen Cloud-Posteingang, der nur hinzufügen kann: Leite Markdown hinein, gib Titel und Tags an, und die Notiz landet nach der nächsten Synchronisierung im Agent-Ordner auf allen deinen Geräten, auch wenn die App geschlossen ist. In der Desktop-App kannst du zusätzlich optional **Lokaler Zugriff** unter Einstellungen > CLI für einen Computer einschalten, sodass `privacynotes` Notizen auflisten, durchsuchen, lesen, ordnen, bearbeiten und in den Papierkorb verschieben kann, solange PrivacyNotes geöffnet und entsperrt ist.",
+        "Um die Cloud-Verbindung einzurichten, öffnest du in der Desktop-App Einstellungen > CLI und wählst Einschalten. Wähle Installieren, das den Befehl `privacynotes` auf diesen Computer bringt, und dann Code erstellen. Führe in einem neuen Terminal `privacynotes login` aus und füge den Code ein. Speichere dann deine erste Notiz:",
         "`echo \"# Hello\" | privacynotes save`",
-        "`privacynotes` hat nur wenige Befehle, weil es nur eine Aufgabe erledigt. Jeder gibt für Menschen eine kurze Karte aus, oder mit `--json` eine einzelne JSON-Zeile für ein Skript:",
-        "- `privacynotes login` verbindet diesen Computer mit einem Einmalcode aus Einstellungen > CLI. Füge den Code ein oder leite ihn hinein.\n- `privacynotes save note.md` fügt eine Notiz aus einer Datei hinzu, und `privacynotes save` allein liest hineingeleitetes Markdown. `--title` legt den Titel fest, sonst wird die erste `#`-Überschrift oder die erste Zeile verwendet. `--tag work,ideas` fügt Tags hinzu.\n- `privacynotes status` zeigt die auf diesem Computer gespeicherte Verbindung und die Notiz, die er zuletzt gespeichert hat. Es fragt den Server nicht: Wenn du den Computer in Einstellungen > CLI entfernst, wird er weiter als verbunden angezeigt, bis ein Speichern abgelehnt wird.\n- `privacynotes logout` trennt diesen Computer.\n- `privacynotes mcp` führt den Befehl als Werkzeug für eine KI-App ohne Terminal aus, siehe [MCP](/de/help/mcp).\n- `privacynotes help` (oder `privacynotes --help`) listet alle Befehle und Optionen auf, und `privacynotes --version` gibt die Version aus.",
-        "Bei einem KI-Coding-Agenten verbindest du `privacynotes` einmal auf dem Computer, auf dem der Agent läuft, und bittest ihn dann in normalen Worten: \"Speichere diesen Plan mit privacynotes save in meinen PrivacyNotes, mit dem Tag project.\" Der Agent kann die Details in `privacynotes --help` nachlesen, schreibt das Markdown und leitet es hinein. Derselbe Befehl funktioniert in deinen eigenen Skripten und geplanten Jobs:",
+        "Um lokalen Zugriff auf einem Desktop-Computer einzuschalten (funktioniert auch bei Tresoren im Modus \"Nur lokal\"), schalte **Notizen auf diesem Computer lesen und verwalten** unter Einstellungen > CLI ein, wähle die Ordner aus, die Agenten sehen dürfen, und welche Aktionen sie ausführen dürfen (Lesen, Notizen hinzufügen, Verschieben und mit Tags versehen, Notizen bearbeiten, In den Papierkorb verschieben). Tresor-Einträge, Notizen hinter einer PIN und geschützte Abschnitte werden nie geteilt, und der lokale Zugriff kann den Papierkorb nicht leeren. Jeder Befehl gibt für Menschen eine kurze Karte aus, oder mit `--json` JSON für ein Skript:",
+        "- `privacynotes login` verbindet den Cloud-Posteingang dieses Computers mit einem Einmalcode aus Einstellungen > CLI. Füge den Code ein oder leite ihn hinein.\n- `privacynotes save note.md` fügt eine Notiz aus einer Datei hinzu, und `privacynotes save` allein liest hineingeleitetes Markdown. `--title` legt den Titel fest, `--tag work,ideas` fügt Tags hinzu, und `--folder Work` wählt einen Ordner, wenn der lokale Zugriff eingeschaltet ist.\n- `privacynotes ls`, `privacynotes search QUERY`, `privacynotes cat ID`, `privacynotes folders` und `privacynotes tags` durchsuchen und lesen Notizen innerhalb deines freigegebenen Bereichs für den lokalen Zugriff.\n- `privacynotes mv ID... --to F` und `privacynotes tag ID... --add a,b --remove c` ordnen bis zu 100 Notizen auf einmal.\n- `privacynotes edit ID --base REV [FILE]` ersetzt den Text einer Notiz nur, wenn ihre Revision noch passt (oder `--append` hängt am Ende an). Bearbeitungen werden abgelehnt, solange die Notiz in PrivacyNotes geöffnet ist, und der Text vor der Bearbeitung bleibt im Verlauf der Notiz erhalten.\n- `privacynotes rm ID...` und `privacynotes restore ID...` verschieben Notizen in den Papierkorb oder holen sie wieder heraus.\n- `privacynotes status` zeigt sowohl deine Cloud-Verbindung als auch den Status des lokalen Zugriffs (läuft ohne `privacynotes login`).\n- `privacynotes logout` trennt das Cloud-Posteingangs-Token dieses Computers.\n- `privacynotes mcp` führt den Befehl als MCP-Server für eine KI-App ohne Terminal aus, siehe [MCP](/de/help/mcp).\n- `privacynotes help` (oder `privacynotes --help`) listet alle Befehle und Optionen auf, und `privacynotes --version` gibt die Version aus.",
+        "Bei einem KI-Coding-Agenten verbindest du `privacynotes` einmal auf dem Computer, auf dem der Agent läuft, und bittest ihn dann in normalen Worten: \"Speichere diesen Plan mit privacynotes save in meinen PrivacyNotes, mit dem Tag project\" oder \"Durchsuche meine Arbeitsnotizen nach Launch-Aufgaben.\" Derselbe Befehl funktioniert in deinen eigenen Skripten und geplanten Jobs:",
         "- `git log --oneline -20 | privacynotes save --title \"Recent commits\"` speichert deine letzten Commits.\n- `pbpaste | privacynotes save --tag inbox` speichert, was du kopiert hast, auf einem Mac.\n- `privacynotes save --tag daily report.md` in einem nächtlichen Job speichert einen erzeugten Bericht.\n- Eine Taste, die du in den Einstellungen deines Systems wählst, kann auch `privacynotes save` ausführen, siehe [Kann ich eine Notiz per Tastenkürzel hinzufügen, ohne die App zu öffnen?](/de/help/quick-note-shortcut)",
-        "Eine Notiz fasst bis zu 700 KB Markdown, 20 Tags und einen Titel mit 200 Zeichen, und `privacynotes` prüft das, bevor es sendet. Es beendet sich mit 0, wenn die Notiz gespeichert ist, mit 1, wenn der Server sie ablehnt, mit 2 bei ungültiger Eingabe, mit 3, wenn der Computer nicht verbunden ist, und mit 4, wenn es kein Netzwerk gibt, damit ein Skript darauf reagieren kann. Eine gespeicherte Notiz wartet versiegelt, bis eine deiner Apps sich öffnet; geschieht das innerhalb von 90 Tagen nicht oder entfernst du den Computer vorher, wird sie gelöscht. Um einen Computer zu trennen, wähle in Einstellungen > CLI daneben Entfernen. Was der Befehl und ein Agent sehen können, steht in [Kann die Kommandozeilen-Schnittstelle oder ein KI-Agent meine Notizen lesen?](/de/help/cli-security)."
+        "Eine Notiz fasst bis zu 700 KB Markdown, 20 Tags und einen Titel mit 200 Zeichen. Exit-Codes lassen Skripte sauber reagieren: 0 erledigt, 1 abgelehnt, 2 ungültige Eingabe, 3 nicht verbunden oder App nicht erreichbar, 4 Zeitüberschreitung oder kein Netzwerk, 5 Konflikt oder Notiz in der App geöffnet. Eine über die Cloud gespeicherte Notiz wartet versiegelt, bis eine deiner Apps sich öffnet; geschieht das innerhalb von 90 Tagen nicht oder entfernst du den Computer vorher, wird sie gelöscht. Was der Befehl und ein Agent sehen können, steht in [Kann die Kommandozeilen-Schnittstelle oder ein KI-Agent meine Notizen lesen?](/de/help/cli-security)."
       ]
     },
     "quick-note-shortcut": {
@@ -574,12 +579,13 @@
       ]
     },
     "mcp": {
-      "q": "Kann eine KI-App über MCP Notizen in PrivacyNotes speichern?",
+      "q": "Kann eine KI-App über MCP mit PrivacyNotes arbeiten?",
       "a": [
-        "Ja. MCP (Model Context Protocol) ist der Standard, mit dem KI-Apps Werkzeuge einbinden, und `privacynotes`, die Kommandozeilen-Schnittstelle von PrivacyNotes, kann als ein solches Werkzeug laufen. Füge es einmal hinzu, und in jedem Chat kannst du in normalen Worten bitten: \"Speichere eine Zusammenfassung dieses Chats in meinen Notizen, mit dem Tag meeting.\" Die App ruft das Werkzeug save_note von `privacynotes` auf, und die Notiz landet im Agent-Ordner deiner Notizen, nach der nächsten Synchronisierung auf allen deinen Geräten. Das Werkzeug kann nur Notizen hinzufügen, also [kann ein Chat keine deiner vorhandenen Notizen öffnen, ändern oder löschen](/de/help/no-ai). Es gehört zu Pro.",
-        "[Richte zuerst den Befehl `privacynotes` ein](/de/help/command-line), auf demselben Computer, und verbinde ihn mit `privacynotes login`. Öffne dann die MCP-Einstellungen deiner KI-App, einen Einstellungsbildschirm oder eine Datei wie mcp.json, füge diesen Eintrag unter `mcpServers` hinzu und starte die App neu:",
+        "Ja. MCP (Model Context Protocol) ist der Standard, mit dem KI-Apps Werkzeuge einbinden, und `privacynotes`, die Kommandozeilen-Schnittstelle von PrivacyNotes, läuft als lokaler MCP-Server. Füge ihn einmal hinzu, und in jedem Chat kannst du in normalen Worten bitten: \"Speichere eine Zusammenfassung dieses Chats in meinen Notizen, mit dem Tag meeting.\" Wenn nur die Cloud-Verbindung eingeschaltet ist, fügt `save_note` Notizen zu deinem Agent-Ordner hinzu und kann vorhandene Notizen weder öffnen noch ändern oder löschen. Das gehört zu Pro.",
+        "Wenn du auf diesem Computer in der Desktop-App zusätzlich **Lokaler Zugriff** unter Einstellungen > CLI einschaltest, erhält der MCP-Server Werkzeuge zum Lesen und Verwalten, solange PrivacyNotes geöffnet und entsperrt ist: `list_notes`, `search_notes`, `read_note`, `list_folders`, `list_tags`, `move_notes`, `tag_notes`, `edit_note`, `trash_notes` und `restore_notes`. Jedes Werkzeug beachtet die Ordner und Aktionsschalter, die du gewählt hast, gibt nie Tresor-Einträge, PIN-geschützte Notizen oder geschützte Abschnitte aus und teilt der KI-App in klaren Worten mit, wenn eine Aktion ausgeschaltet oder die App geschlossen ist.",
+        "[Installiere zuerst den Befehl `privacynotes`](/de/help/command-line) unter Einstellungen > CLI (und verbinde ihn mit `privacynotes login`, wenn du auch bei geschlossener App über die Cloud speichern möchtest). Öffne dann die MCP-Einstellungen deiner KI-App, einen Einstellungsbildschirm oder eine Datei wie mcp.json, füge diesen Eintrag unter `mcpServers` hinzu und starte die App neu:",
         "`\"privacynotes\": { \"command\": \"privacynotes\", \"args\": [\"mcp\"] }`",
-        "Das Werkzeug nimmt das Markdown und optional einen Titel und Tags entgegen, mit denselben Grenzen wie `privacynotes save`: 700 KB, 20 Tags und ein Titel mit 200 Zeichen. Wenn etwas das Speichern verhindert, sagt das Werkzeug es der App in Worten, damit die App es dir sagen kann: Der Befehl ist noch nicht verbunden, die Notiz ist zu groß oder der Server hat sie abgelehnt.",
+        "Jede Notiz, die du eine KI-App lesen lässt, kann von dieser App an das KI-Unternehmen gesendet werden, das sie betreibt - gib also nur die Ordner frei, die die App sehen soll ([mehr zur CLI-Sicherheit](/de/help/cli-security)).",
         "Wenn die App meldet, dass sie `privacynotes` nicht starten kann, gib den vollständigen Pfad als Befehl an: den, den `which privacynotes` ausgibt, oder unter Windows `where privacynotes`. Apps, die aus dem Dock oder dem Startmenü gestartet werden, sehen oft nicht die Pfade, die dein Terminal sieht. Der Befehl braucht auf diesem Computer [Node.js](https://nodejs.org/en/download) 20 oder neuer."
       ]
     },
@@ -587,14 +593,15 @@
       "q": "Gibt es eine Browser-Erweiterung für PrivacyNotes?",
       "a": [
         "Ja, für Chromium- und Firefox-basierte Browser auf dem Computer, und sie ist kostenlos. Sie speichert die Seite, die du liest, als Notiz, mit Haupttext und Bildern, oder als Lesezeichen, sie schreibt eine neue Notiz von dir, und sie kann die Logins, Karten, SSH-Schlüssel und Lesezeichen für die aktuelle Website anzeigen. Kopiere einen Wert mit einem Klick, oder wähle Ausfüllen (oder drücke Alt+Shift+L), und die Erweiterung trägt den Login für diese Website in die Seite ein. Formulare füllt sie nie von selbst aus.",
-        "Öffne Einstellungen > Erweiterung, füge die Erweiterung aus dem Store deines Browsers hinzu, wähle, was sie darf, und wähle dann Code erstellen. Kopiere den einmaligen Code und füge ihn in die Erweiterung ein. Zum Entfernen wähle neben ihr Entfernen unter Browser-Erweiterungen auf derselben Seite. Eine Erweiterung belegt keinen deiner Geräteplätze. Ein kostenloses Konto verbindet einen Browser; Pro verbindet bis zu 10. [So schützt sie deine Notizen](/de/help/browser-extension-security)."
+        "Öffne Einstellungen > Downloads > Browser-Erweiterung, füge die Erweiterung aus dem Store deines Browsers hinzu, wähle, was sie darf, und wähle dann Code erstellen. Kopiere den einmaligen Code und füge ihn in die Erweiterung ein. Zum Entfernen wähle neben ihr Entfernen unter Browser-Erweiterungen auf derselben Seite. Eine Erweiterung belegt keinen deiner Geräteplätze. Ein kostenloses Konto verbindet einen Browser; Pro verbindet bis zu 10. [So schützt sie deine Notizen](/de/help/browser-extension-security)."
       ]
     },
     "cli-security": {
       "q": "Kann die Kommandozeilen-Schnittstelle oder ein KI-Agent meine Notizen lesen?",
       "a": [
-        "Nein. Der Befehl `privacynotes` hält ein Token, das nur Notizen hinzufügen kann, und einen öffentlichen Schlüssel, der nur eine Notiz für dein Konto versiegeln kann, nie den Schlüssel, der deine Notizen öffnet. Eine Notiz wird auf dem Computer verschlüsselt, auf dem er läuft, und wartet versiegelt auf dem Server, bis eine deiner Apps sie öffnet und im Agent-Ordner ablegt. Ein Agent oder jeder, der das Token kopiert, kann also Notizen hinzufügen, aber keine deiner vorhandenen Notizen öffnen, ändern oder löschen.",
-        "Das Token liegt in einer Datei, die nur dein Benutzerkonto auf diesem Computer lesen kann. Um einen Computer sofort abzuschneiden, wähle in Einstellungen > CLI daneben Entfernen; Ausschalten trennt alle. Der Server sieht, dass eine Notiz angekommen ist, wann, und ihre aufgerundete Größe. Die Details stehen in unserem [Bedrohungsmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Standardmäßig nicht. Wenn nur die Cloud-Verbindung eingeschaltet ist, hält `privacynotes` ein Token, das nur Notizen hinzufügen kann, und einen öffentlichen Schlüssel, der nur eine Notiz für dein Konto versiegeln kann, nie den Schlüssel, der deine Notizen öffnet. Eine Notiz wird auf dem Computer verschlüsselt, auf dem der Befehl läuft, und wartet versiegelt auf dem Server, bis eine deiner Apps sie öffnet und im Agent-Ordner ablegt.",
+        "Auf einem Desktop-Computer kannst du optional **Lokaler Zugriff** unter Einstellungen > CLI einschalten (standardmäßig aus, pro Computer, nie synchronisiert). Solange er eingeschaltet und PrivacyNotes geöffnet und entsperrt ist (auch im Infobereich), kann `privacynotes` Notizen in den von dir erlaubten Ordnern und mit den erlaubten Aktionen auflisten, durchsuchen, lesen, ordnen, bearbeiten oder in den Papierkorb verschieben, indem es die Desktop-App über einen lokalen Socket anspricht, der auf dein Benutzerkonto beschränkt ist. `privacynotes` hält weiterhin keinen Schlüssel, der Notizen öffnet, und speichert keine Notizen. Tresor-Einträge, Notizen hinter einer PIN und geschützte Abschnitte werden nie geteilt, und der Papierkorb kann nicht geleert werden.",
+        "Solange der lokale Zugriff eingeschaltet ist, kann jedes Programm, das unter deinem Benutzerkonto auf diesem Computer läuft, ihn nutzen, und eine KI-App, die eine Notiz liest, kann deren Text an das Unternehmen senden, das sie betreibt. Schalte ihn jederzeit unter Einstellungen > CLI aus oder entferne dort einen über die Cloud verbundenen Computer. Die vollständigen Sicherheitsgrenzen stehen in unserem [Bedrohungsmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "browser-extension-security": {
@@ -698,9 +705,9 @@
     "phrase-compromised": {
       "q": "Meine Wiederherstellungsphrase ist geleakt. Was mache ich?",
       "a": [
-        "Behandle den Tresor als verbrannt. Eine Phrase lässt sich nicht ändern oder rotieren, denn die Phrase ist der Schlüssel, unter dem alles verschlüsselt ist - die Lösung ist also der Umzug in einen frischen Tresor. Exportiere zuerst im alten Konto alles: Einstellungen > Backup > Manuell > \"Alles, unverschlüsselt (.zip)\".",
-        "Melde dich ab, erstelle einen neuen Tresor (neue 12 Wörter) und spiele den Export über Einstellungen > Backup > Wiederherstellung > \"Vollständiges Backup (.zip)\" wieder ein. [Lösche dann das alte Konto](/de/help/delete-account) von einem beliebigen Gerät aus, auf dem du noch bei diesem Konto angemeldet bist: Einstellungen > Konto > \"Konto und Daten löschen...\". Das entfernt seine synchronisierten Daten und sperrt jeden aus, der die alte Phrase besitzt. Hast du dich mit Google, Apple oder GitHub angemeldet, lösche zuerst das alte Konto und melde dich dann erneut mit demselben Login an, um den frischen Tresor zu starten.",
-        "Zwei Dinge vorab: [Kündige ein aktives Speicher-Add-on](/de/help/manage-storage-addon), denn die Löschung setzt das voraus, und beachte, dass [Pro bei dem Konto bleibt, auf dem es gekauft wurde](/de/help/pro-after-leak), statt in den neuen Tresor zu wandern. Bewahre die neue Phrase danach in einem Passwort-Manager auf und sonst nirgends - mehr Vorsorge braucht es nicht."
+        "Ändere sie sofort unter Einstellungen > Sicherheit > Phrase über \"Phrase ändern\". Die App erzeugt eine neue Phrase, die geleakte funktioniert nirgendwo mehr, und deine Notizen, Dateien, dein Verlauf, Pro und deine Konto-ID bleiben. Jedes andere Gerät fragt einmal nach der neuen Phrase, und verbundene Browser sowie die Kommandozeile verbindest du neu.",
+        "Entferne im ersten Schritt den Haken bei jeder verbundenen Anmeldemöglichkeit und jedem 2FA-Faktor, den du nicht kennst: Sie werden bei der Änderung entfernt. [Schalte danach 2FA ein](/de/help/enable-2fa), falls es aus ist, denn jemand mit der geleakten Phrase könnte sie sonst zuerst ändern - mit eingeschaltetem 2FA braucht die Person zusätzlich dein Handy. Prüfe Einstellungen > Konto > \"Registrierte Geräte\" und [entferne jedes Gerät](/de/help/remove-device), das du nicht kennst.",
+        "Daten, die vor der Änderung geschrieben wurden, werden im Hintergrund erneut verschlüsselt, auf jedem deiner Geräte, das die neue Phrase hat. Bewahre die neue Phrase auf Papier oder in einem separaten Passwort-Manager auf und sonst nirgends."
       ]
     },
     "lost-device": {
@@ -708,6 +715,13 @@
       "a": [
         "Öffne auf einem angemeldeten Gerät Einstellungen > Konto > \"Registrierte Geräte\" und [entferne das verlorene](/de/help/remove-device). Sobald dieses Gerät das nächste Mal online geht, wird es abgemeldet und seine lokalen Daten werden gelöscht, innerhalb von etwa einer Minute nach seiner nächsten Nutzung. Es bleibt 72 Stunden unter \"Kürzlich entfernt\" gelistet, damit du bestätigen kannst, dass es weg ist.",
         "Aktiviere die App-Sperre (PIN oder Biometrie) auf allem Tragbaren und lass die Bildschirmsperre deines Betriebssystems an. Ein Gerät wird gelöscht, sobald es sich das nächste Mal verbindet, bis dahin stehen also diese lokalen Sperren zwischen einem verlorenen Telefon und deinen Notizen. Der eigentliche Schlüssel ist die Phrase: Wer sie besitzt, kann sich wieder anmelden. Falls du vermutest, dass die Phrase selbst geleakt ist, folge stattdessen dem [Leitfaden zum Phrasen-Leak](/de/help/phrase-compromised)."
+      ]
+    },
+    "own-storage-lost-device": {
+      "q": "Ich habe ein Gerät verloren, das meinen eigenen Speicher genutzt hat. Was soll ich tun?",
+      "a": [
+        "[Entferne das Gerät](/de/help/lost-device) wie jedes verlorene Gerät. Erstelle dann einen neuen Schlüssel oder ein neues Passwort bei deinem Speicheranbieter, lösche dort den alten Schlüssel und wähle \"Neuen Schlüssel verwenden\" oder \"Neues Passwort verwenden\" auf der Karte deines Speichers unter Einstellungen > Speicher > Eigener Speicher. Das verlorene Gerät hat das Geheimnis deines Speichers behalten, und nur ein neues beim Anbieter sperrt es aus deinem Speicher aus.",
+        "Eine Änderung der Phrase allein reicht dafür nicht, da das Speichergeheimnis nie unseren Server erreicht. Notizen, Bilder und Dateien, die auf dem verlorenen Gerät noch auf den Upload gewartet haben, sind mit ihm verloren - zum Beispiel auf einem Handy, das nicht in der Nähe eines NAS war, das du nur zu Hause erreichst. Was bereits in deinem Speicher liegt, bleibt dort."
       ]
     },
     "device-limit": {
@@ -758,6 +772,13 @@
       "a": [
         "Nein. Die Synchronisierung hält jedes Gerät auf demselben Stand, wird also eine Notiz auf einem Gerät gelöscht, ist sie auf allen gelöscht. Ein Versehen, ein Fehler in der App oder ein gestohlenes Gerät kann Notizen überall auf einmal entfernen, und die Synchronisierung bringt sie nicht zurück.",
         "Ein Backup ist eine Kopie von einem früheren Tag, die die Synchronisierung nicht berührt. [Automatische Backups](/de/help/automatic-backups) schreiben diese Kopie in einen Ordner deiner Wahl und bewahren die Kopien mehrerer Tage auf. Enthält ein Backup weit weniger Einträge als das davor, und das davor enthielt 20 oder mehr, behält PrivacyNotes die älteren Kopien, bis du bestätigst, damit ein versehentlich geleerter Tresor deine guten Backups nicht verdrängt."
+      ]
+    },
+    "own-storage-backup": {
+      "q": "Sichert PrivacyNotes meinen eigenen Speicher?",
+      "a": [
+        "Nein. Um deinen eigenen Speicher kümmerst du dich selbst: Wir können ihn weder reparieren noch wiederherstellen, und unsere Backup-Kopie deckt ihn nicht ab. Verliert dein Speicher eine Notizversion, ein Bild oder eine Datei, ist sie dort weg, bis eines deiner Geräte, das sie noch hat, sie erneut hochlädt. [Automatische Backups](/de/help/automatic-backups) funktionieren weiter, lass sie also eingeschaltet.",
+        "\"Meinen Speicher prüfen\" unter Einstellungen > Speicher > Eigener Speicher listet die Notizen und Dateien auf, die in deinem Speicher fehlen, und bietet an, die auf diesem Gerät vorhandenen zurückzuspielen. Dein Speicher behält auch von sich aus Daten: In einem Bucket, das alte Versionen aufbewahrt, bleiben diese nach dem Löschen und nach einer Phrasenänderung bestehen, bis du sie in der Konsole deines Anbieters entfernst, und Nextcloud behält gelöschte und ersetzte Dateien in seinem Papierkorb und seinen Versionen, bis sie dort ablaufen."
       ]
     },
     "backup-cloud-folder": {
@@ -823,11 +844,19 @@
         "Öffne dann Einstellungen > Backup > Wiederherstellung, wähle \"Verschlüsseltes Backup (.pnbackup, .pnbackupz)\" und nimm die neueste Datei aus [deinem Backup-Ordner](/de/help/automatic-backups). Die Wiederherstellung fügt hinzu, was dem Konto fehlt, und behält, was schon da ist ([so funktioniert eine Wiederherstellung](/de/help/restore-backup)). Ein verschlüsseltes Backup lässt sich nur in dem Konto öffnen, das es erstellt hat."
       ]
     },
+    "restore-own-storage": {
+      "q": "Wie stelle ich meine Notizen aus meinem eigenen Speicher wieder her?",
+      "a": [
+        "Wähle in den Desktop-Apps (macOS, Windows und Linux) oder den iPhone- und Android-Apps auf dem Startbildschirm eines Geräts ohne Konto \"Aus meinem Speicher wiederherstellen\". Dafür braucht es deine Wiederherstellungsphrase, die Adresse deines Speichers und sein Geheimnis, nichts von uns: Die App liest nur aus deinem Speicher und fragt unsere Server nichts.",
+        "Die App fragt in einem eigenen Fenster nach dem Geheimnis, das deinen Speicher und kein Konto nennt: Lies die Adresse, bevor du tippst. Der Tresor bleibt auf diesem Gerät, bis du dich anmeldest. Falls du eine PIN genutzt hast, richte sie erneut ein: Sie liegt nicht in deinem Speicher. Der Verlauf bleibt ungelesen in deinem Speicher.",
+        "Eine Notiz, die verloren gegangen ist oder sich nicht öffnen lässt, wird ausgelassen und mitgezählt. Nach einer Phrasenänderung braucht eine Wiederherstellung ein Gerät von dir, das seitdem synchronisiert hat. Die Konto-ID unter Einstellungen > ID & Sync überspringt nur die Suche nach deinem Ordner und öffnet nichts, was deine Phrase nicht öffnet."
+      ]
+    },
     "backup-lost-phrase": {
       "q": "Ich habe meine Wiederherstellungsphrase verloren. Können mir meine Backups trotzdem helfen?",
       "a": [
         "Nein, nicht, wenn dich niemand mehr anmelden kann. Ein verschlüsseltes Backup lässt sich nur mit deinem Phrasenschlüssel öffnen, daher kann es bei Selbstverwahrung ohne Phrase niemand öffnen, auch wir nicht. Wenn du uns deinen Schlüssel speichern lassen hast, als du dich mit Google, Apple oder GitHub registriert hast, melde dich mit diesem Login an, und deine Backups öffnen sich wie zuvor ([verlorene Phrase](/de/help/lost-phrase)).",
-        "Eine von Hand erstellte Datei \"Alles, unverschlüsselt (.zip)\" ist die eine Datei, die sich in ein neues Konto wiederherstellen lässt, weil sie keine Phrase braucht. Die beste Lösung dauert zehn Sekunden: Bewahre deine Wiederherstellungsphrase noch heute in einem Passwortmanager auf."
+        "Eine von Hand erstellte Datei \"Alles, unverschlüsselt (.zip)\" ist die eine Datei, die sich in ein neues Konto wiederherstellen lässt, weil sie keine Phrase braucht. Die beste Lösung dauert zehn Sekunden: Bewahre deine Wiederherstellungsphrase noch heute auf Papier oder in einem separaten Passwort-Manager auf."
       ]
     },
     "restore-backup": {
@@ -861,7 +890,7 @@
     "upload-failed": {
       "q": "Warum ist mein Datei-Upload fehlgeschlagen?",
       "a": [
-        "Der Fehler nennt dir, welche Obergrenze du erreicht hast. Pro Datei: 5 MB kostenlos, 50 MB mit Pro, [100 MB mit einem Speicher-Add-on](/de/help/storage-addons). Insgesamt: Alles, was du synchronisierst, muss in den Speicher deines Kontos passen (50 MB kostenlos, 500 MB mit Pro, mehr mit Add-ons), ein voller Speicher lässt also einen Upload scheitern, selbst wenn die Datei klein ist. Jeder Dateityp wird akzeptiert.",
+        "Der Fehler nennt dir, welche Obergrenze du erreicht hast. Pro Datei: 5 MB kostenlos, 50 MB mit Pro, [100 MB mit einem Speicher-Add-on](/de/help/storage-addons). Insgesamt: Alles, was du synchronisierst, muss in den Speicher deines Kontos passen (50 MB kostenlos, 1 GB mit Pro, mehr mit Add-ons), ein voller Speicher lässt also einen Upload scheitern, selbst wenn die Datei klein ist. Jeder Dateityp wird akzeptiert.",
         "Prüfe die Speicherleiste in der Dateien-Ansicht oder unter Einstellungen > Speicher und wähle dann die günstigste Lösung: [Schaffe Platz](/de/help/storage-usage), führe ein Upgrade durch oder verkleinere die Datei (Handyfotos sind oft mehrere MB große Originale; [ein komprimiertes JPEG](/de/help/image-quality) ist ein Bruchteil davon). Ein Upload, der mangels Verbindung scheitert, bleibt erhalten, statt verloren zu gehen: Die Datei bleibt auf diesem Gerät und wird von selbst hochgeladen, sobald du wieder online bist, und Einstellungen > ID & Sync zählt sie bis dahin als wartend."
       ]
     },
@@ -878,6 +907,13 @@
         "Nur die Kopie auf dem Server. Wenn der Schalter eingeschaltet ist und keines deiner Geräte online geht und auch keine verbundene Browser-Erweiterung oder Kommandozeile genutzt wird, im gewählten Zeitraum, irgendwo zwischen 1 Monat und 5 Jahren, löscht der Server deine verschlüsselten Notizen, ihren Verlauf, deine Dateien und deine Einstellungen. Nach Ablauf des Zeitraums wartet er als Sicherheitspuffer noch zwei Wochen, bevor er etwas löscht (selten bis zu drei Wochen, wenn viele Konten gleichzeitig an der Reihe sind): Ein Gerät, das in dieser Zeit online geht, stoppt die Löschung noch. Dein Konto bleibt bestehen, deine Wiederherstellungsphrase meldet dich also weiterhin an, und Pro bleibt bestehen. Ein Speicher-Abo bleibt ebenfalls bestehen und verlängert sich weiter. Es gibt keine Warnung per E-Mail, und die Löschung lässt sich nicht rückgängig machen. Verschlüsselte Kopien der gelöschten Dateien können bis zu 40 Tage in unserem Datei-Papierkorb und in Backups bleiben.",
         "Deine Geräte behalten ihre Notizen. Kommt ein Gerät nach einer Löschung wieder online, hört es auf zu synchronisieren und fragt dich zuerst: Lade ein Backup von allem herunter, was es enthält und was du später [wiederherstellen](/de/help/restore-backup) kannst, und entferne dann die Notizen von diesem Gerät. Es meldet sich ab, und die nächste Anmeldung beginnt im leeren Konto. Eine Datei, die dieses Gerät nie geöffnet hat, kann auf dem Server schon fehlen, und das Backup führt sie dann als fehlend auf. Halte die App auf jedem Gerät aktuell, denn eine ältere Version kann nicht zuerst fragen.",
         "Schalte ihn unter Einstellungen > ID & Sync > \"Totmannschalter\" ein und wähle den Zeitraum. Wenn du die App auf einem deiner Geräte online öffnest oder eine verbundene Browser-Erweiterung oder Kommandozeile nutzt, startet die Zeit neu. Entferne also eine Kommandozeile, die von selbst speichert, sonst wartet der Schalter auf sie. Das Datum bei \"Löscht am\" in diesem Tab zeigt den frühesten Tag, an dem die Löschung stattfinden kann, die zwei Wochen eingerechnet. Schalte den Schalter jederzeit aus, um sie zu stoppen."
+      ]
+    },
+    "own-storage-dead-mans-switch": {
+      "q": "Was macht der Totmannschalter mit meinem eigenen Speicher?",
+      "a": [
+        "Er leert ihn über deine Geräte. Unser Server kann deinen Speicher nicht erreichen: Wenn der Totmannschalter auslöst, löscht er also seine eigene Seite, und das erste deiner Geräte, das danach online geht, löscht die Notizen, den Verlauf, die Einstellungen und die Dateien dieses Kontos in deinem Speicher. Ein Gerät tut das nur, wenn seine eigenen Einstellungen besagen, dass du den Schalter eingeschaltet hast, während deine Notizen dort lagen - und unser Server kann diese Einstellungen nicht schreiben. Geht keines deiner Geräte online, bleiben deine verschlüsselten Inhalte in deinem Speicher.",
+        "Schalte den Schalter also in einer Desktop-App (macOS, Windows oder Linux) oder der iPhone- oder Android-App ein: Ein Gerät, das deinen Speicher nicht erreichen kann, kann das nicht einrichten. Wenn du ihn eingeschaltet hast, bevor deine Notizen umgezogen sind, bittet dich Einstellungen > ID & Sync > \"Totmannschalter\", ihn aus- und wieder einzuschalten. Jedes Gerät bietet weiterhin ein Backup seiner eigenen Kopie an, bevor es sie entfernt, genauso wie bei [dem, was der Schalter löscht](/de/help/dead-mans-switch)."
       ]
     },
     "leaving": {
@@ -1027,7 +1063,7 @@
       "q": "Was passiert, wenn ich meine Browserdaten oder Cookies lösche?",
       "a": [
         "Die Web-App hält deine Notizen im Speicher deines Browsers. Site-Daten für PrivacyNotes zu löschen wischt also die lokale Kopie weg und meldet dich ab. Alles, was schon synchronisiert war, ist sicher: Melde dich mit deiner Wiederherstellungsphrase an, und es kommt zurück. Was noch nicht synchronisiert war, ist weg, weil wir nie eine Kopie davon hatten.",
-        "Also zwei Dinge. Prüf, ob die Fußzeile \"Synchronisiert\" sagt, bevor du etwas löschst, und bewahr deine Phrase in einem Passwortmanager auf, denn ein geleerter Browser kann dich nicht nett danach fragen. [Die Desktop- und Mobil-Apps](/de/help/platforms) sind überhaupt nicht betroffen: [Sie haben ihren eigenen Speicher](/de/help/data-on-disk), den eine Browser-Reinigung nie anfasst."
+        "Also zwei Dinge. Prüf, ob die Fußzeile \"Synchronisiert\" sagt, bevor du etwas löschst, und bewahr deine Phrase auf Papier oder in einem separaten Passwort-Manager auf, denn ein geleerter Browser kann dich nicht nett danach fragen. [Die Desktop- und Mobil-Apps](/de/help/platforms) sind überhaupt nicht betroffen: [Sie haben ihren eigenen Speicher](/de/help/data-on-disk), den eine Browser-Reinigung nie anfasst."
       ]
     },
     "phrase-not-saved": {
@@ -1097,8 +1133,8 @@
     "pro-after-leak": {
       "q": "Meine Wiederherstellungsphrase ist geleakt. Verliere ich Pro?",
       "a": [
-        "Pro bleibt bei dem Konto, auf dem du es gekauft hast, und dieses Konto gehört zu deiner Wiederherstellungsphrase. Wenn die Phrase leakt und du in einen neuen Tresor umziehst, zieht Pro nicht mit, und niemand kann es von Hand übertragen, auch wir nicht. Die App warnt dich davor bei der Registrierung und noch einmal, bevor du dich abmeldest.",
-        "Hast du Pro in den letzten 30 Tagen gekauft, bekommst du eine [volle Rückerstattung](/de/help/refunds) und kannst es auf dem neuen Tresor neu kaufen. Jede Rückerstattung kostet uns Zahlungsgebühren, nutze sie also bitte nur bei einem echten Leak. Wie du deine Notizen umziehst und den alten Tresor schließt, steht unter [was tun, wenn deine Phrase geleakt ist](/de/help/phrase-compromised). Bewahre die neue Phrase in einem Passwort-Manager auf und tippe sie nirgendwo sonst ein."
+        "Nein. Ändere die Phrase unter Einstellungen > Sicherheit > Phrase über \"Phrase ändern\", und Pro bleibt erhalten, denn es gehört zu deinem Konto, nicht zu den Wörtern. Deine Notizen, Dateien, Speicher-Add-ons und deine Konto-ID bleiben ebenfalls erhalten.",
+        "Die Schritte und was du danach prüfen solltest, stehen unter [Was tun, wenn deine Phrase geleakt ist](/de/help/phrase-compromised). Schalte nach der Änderung [2FA](/de/help/enable-2fa) ein und bewahre die neue Phrase auf Papier oder in einem separaten Passwort-Manager auf, nirgendwo sonst eingetippt."
       ]
     },
     "business-use": {
@@ -1121,6 +1157,57 @@
       "a": [
         "Der Platz kommt etwa einen Tag nach dem Löschen zurück. Eine gelöschte Datei zählt weiter [gegen dein Kontingent](/de/help/storage-usage), bis die verschlüsselte Datei selbst aus dem Speicher entfernt ist, auf dem Server ebenso wie auf diesem Gerät. Ist es so weit, drück das Aktualisieren-Symbol neben dem Balken, falls er noch den alten Wert zeigt: Das zählt vom Server neu. Ein Gerät, das offline war, behält seinen eigenen letzten Stand, bis es aufholt.",
         "Dieses Warten auf die verschlüsselte Datei ist Absicht. Eine Datei aus dem Speicher zu löschen ist endgültig, es gibt keinen Papierkorb, aus dem man sie zurückholt. Ein Gerät, das noch nicht fertig synchronisiert hat, kennt deine Notizen nur unvollständig und könnte ein Bild löschen, das eine andere Notiz noch zeigt. Eine Datei wartet deshalb mindestens 24 Stunden, und nur ein Gerät mit sauber abgeschlossenem Sync entfernt sie. Bis dahin zählt sie weiter, lösche also früh, wenn du nah an deinem Limit bist."
+      ]
+    },
+    "own-storage": {
+      "q": "Kann ich meine Notizen und Dateien in meinem eigenen S3-Bucket oder WebDAV-Ordner speichern?",
+      "a": [
+        "Ja, mit Pro, ohne Aufpreis. Unter Einstellungen > Speicher > Eigener Speicher verschiebst du deine Notizen, ihren Verlauf, deine Einstellungen, deine Bilder und deine Dateien in einen Speicher deiner Wahl, auf deinem Gerät verschlüsselt. Das funktioniert mit [kompatiblen S3- und WebDAV-Anbietern](/de/help/own-storage-supported). Wir betreiben weiterhin Anmeldung, Synchronisierung und Updates, und [ein kleiner Teil bleibt bei uns](/de/help/own-storage-what-moves).",
+        "Du brauchst ein Bucket oder einen Ordner, am besten leer, [einen eigenen Schlüssel oder Benutzer](/de/help/own-storage-providers), der dort lesen, schreiben, auflisten und löschen darf, sowie eine https-Adresse mit [einem öffentlichen Zertifikat](/de/help/own-storage-certificate). Die Einrichtung testet deinen Speicher, kopiert dann alles und prüft jeden Eintrag, bevor dein Konto umschaltet. Das funktioniert in den Desktop-Apps (macOS, Windows und Linux) und den iPhone- und Android-Apps. Die App erreicht deinen Speicher direkt, nie über einen System-Proxy - ein Netzwerk, das Datenverkehr nur über einen Proxy nach draußen lässt, blockiert sie also."
+      ]
+    },
+    "own-storage-supported": {
+      "q": "Welche Speicheranbieter funktionieren mit eigenem Speicher?",
+      "a": [
+        "Jedes S3-kompatible Bucket und jeder WebDAV-Server, der Überschreibschutz unterstützt, funktioniert. Der eingebaute Einrichtungstest prüft das automatisch, bevor etwas umzieht:",
+        "- **S3-kompatibel:** Cloudflare R2, Amazon S3, Hetzner, Wasabi, Scaleway, OVHcloud, RustFS und SeaweedFS.\n- **WebDAV:** Nextcloud, Synology WebDAV Server und Apache.\n- **Nicht kompatibel:** Backblaze B2, Garage, nginx und rclone WebDAV überspringen den Überschreibschutz und werden abgelehnt, um Datenverlust zu verhindern.\n- **Cloud-Laufwerke für Privatnutzer:** iCloud, Google Drive, Dropbox und OneDrive bieten keinen Standard-S3- oder WebDAV-Speicher.\n- **Proton Drive:** Noch nicht unterstützt, wegen Einschränkungen auf Protons Seite: Das SDK ist auf persönliche, nichtkommerzielle Nutzung beschränkt und verlangt Schlüssel für das ganze Konto statt eines auf einen Ordner begrenzten Schlüssels.",
+        "Für eine verschlüsselte Kopie in einem Cloud-Laufwerk für Privatnutzer richte auf dem Desktop [automatische Backups auf einen synchronisierten Ordner](/de/help/backup-cloud-folder) ein. Die nötigen Berechtigungen findest du unter [Einrichtung beim Anbieter](/de/help/own-storage-providers)."
+      ]
+    },
+    "own-storage-what-moves": {
+      "q": "Was zieht in meinen eigenen Speicher um, und was bleibt bei PrivacyNotes?",
+      "a": [
+        "Deine Notizen, ihr Verlauf, deine Einstellungen, deine Bilder und deine Dateien ziehen verschlüsselt um. Unser Server behält dein Konto, deine Geräte und Pro sowie einen kleinen Index pro Notiz: ihre ID, Version, Bearbeitungszeit und ob sie gelöscht wurde. Wo dein Speicher liegt (die Adresse, das Bucket oder der Ordner, die Schlüssel-ID oder der Benutzername), wird ebenfalls bei uns gespeichert, verschlossen mit einem Schlüssel aus deiner Wiederherstellungsphrase. [Dein Speichergeheimnis erreicht uns nie](/de/help/own-storage-secret). Deine PIN bleibt verschlüsselt bei uns.",
+        "Die Browser-Erweiterung, die Kommandozeile und Burn Notes funktionieren weiter: Ihre kleinen verschlüsselten Sync-Kopien und ihr Posteingang bleiben auf den Servern von PrivacyNotes, während deine Notizen, ihr Verlauf, deine Einstellungen und deine Dateien in deinem eigenen Speicher liegen. Unsere Kopien deiner Notizen und Dateien werden eine Woche nach dem Umzug entfernt, und zwar jede einzelne erst, nachdem eines deiner Geräte geprüft hat, dass dein Speicher sie enthält."
+      ]
+    },
+    "own-storage-devices": {
+      "q": "Warum zeigt ein Gerät keine Notizen an, nachdem ich auf meinen eigenen Speicher umgezogen bin?",
+      "a": [
+        "Dieses Gerät kann deinen Speicher nicht erreichen. Die Web-App kann das noch nicht; sobald deine Notizen also in deinem Speicher liegen, zeigt sie statt deiner Notizen, ihres Verlaufs und deiner Einstellungen eine Meldung. Die Desktop-Apps (macOS, Windows und Linux) und die iPhone- und Android-Apps können es. Vor dem Umzug nennt die Einrichtung jedes deiner Geräte, das es nicht kann.",
+        "Was ein solches Gerät bereits enthält, bleibt hinter dieser Meldung darauf erhalten, und nichts davon wird mehr an PrivacyNotes gesendet. Die Meldung bietet ein Backup all dieser Daten an, einschließlich nie gesendeter Änderungen, das du in einer App [wiederherstellen](/de/help/restore-backup) kannst, die deinen Speicher erreicht. Anmeldung, Geräteliste sowie Tarif und Abrechnung funktionieren dort weiterhin."
+      ]
+    },
+    "own-storage-secret": {
+      "q": "Wo sollte ich den geheimen Schlüssel oder das Passwort meines eigenen Speichers aufbewahren?",
+      "a": [
+        "An einem sicheren Ort außerhalb von PrivacyNotes, zum Beispiel auf Papier oder in einem separaten Passwort-Manager (nicht im Tresor von PrivacyNotes). Wir erhalten ihn nie. Jedes Gerät fragt einmal danach und behält ihn lokal, daher fragt jedes neue Gerät erneut danach, und wir können ihn dir nicht wiedergeben.",
+        "Wenn du ihn verlierst, erstelle einen neuen Schlüssel oder ein neues Passwort bei deinem Anbieter. Wähle dann auf der Karte deines Speichers unter Einstellungen > Speicher > Eigener Speicher \"Neuen Schlüssel verwenden\" oder \"Neues Passwort verwenden\". Jedes andere Gerät bestätigt die Änderung und fragt einmal danach. Bei S3 gehört zu einem neuen Schlüssel auch eine neue Schlüssel-ID.",
+        "Die App fragt nach dem Geheimnis nur in einem eigenen Fenster, das deinen Speicher und dein Konto nennt: Lies die Adresse, bevor du tippst. Alles andere, das nach deinem Speichergeheimnis fragt - auch ein Feld innerhalb der Seite -, stammt nicht von der App."
+      ]
+    },
+    "own-storage-providers": {
+      "q": "Wie richte ich Nextcloud, Synology oder ein Bucket für PrivacyNotes ein?",
+      "a": [
+        "Gib PrivacyNotes einen eigenen Zugang, der nur einen einzigen Ort erreicht. Lege bei Nextcloud einen eigenen Benutzer nur für PrivacyNotes und ein App-Passwort dafür an, denn ein App-Passwort deines eigenen Benutzers greift auf alle deine Dateien, Kalender und Kontakte zu. Nutze bei Synology einen Benutzer ohne Administratorrechte, der nur auf einen einzigen freigegebenen Ordner Zugriff hat. Erstelle für ein Bucket einen Zugriffsschlüssel, der in diesem Bucket lesen, schreiben, auflisten und löschen darf und sonst nichts. Erstelle bei Amazon S3 einen IAM-Benutzer, dessen Richtlinie nur dieses eine Bucket nennt, und dann einen Zugriffsschlüssel dafür.",
+        "Zwei Konten in einem Bucket bleiben nur durch Schlüssel voneinander getrennt, die jeweils nur den Ordner eines Kontos erreichen, da ein Schlüssel für das ganze Bucket beide erreicht. Gib also jedem Konto sein eigenes Bucket oder bei WebDAV seinen eigenen Benutzer. Lege bei WebDAV zuerst den Ordner an und nutze seine vollständige Adresse, zum Beispiel `https://cloud.example.net/remote.php/dav/files/anna/PrivacyNotes/`. Bei Synology sieht sie etwa so aus: `https://<name>.synology.me:5006/<shared folder>/`."
+      ]
+    },
+    "own-storage-certificate": {
+      "q": "Mein NAS nutzt ein eigenes Zertifikat. Wie bekomme ich eines, das die App akzeptiert?",
+      "a": [
+        "Die App akzeptiert nur Zertifikate öffentlicher Zertifizierungsstellen. Ein NAS mit dem vorinstallierten Zertifikat scheitert beim Test mit \"Dein NAS nutzt ein eigenes Zertifikat, das die App nicht prüfen kann.\", und dasselbe gilt für ein Zertifikat einer eigenen lokalen Zertifizierungsstelle. Drei Wege führen zu einem öffentlichen Zertifikat:",
+        "- Die kostenlose Adresse deines NAS-Herstellers mit einem Zertifikat von Let's Encrypt (Synology, QNAP). Sie wird über DNS geprüft und braucht keinen offenen Port.\n- Ein Tailscale-Name mit eingeschaltetem HTTPS in deinem Tailnet. Jedes Gerät, das ihn nutzt, muss in deinem Tailnet sein, und der Name des Geräts erscheint in den öffentlichen Zertifikatsprotokollen. `tailscale serve` erneuert das Zertifikat selbstständig; eine `tailscale cert`-Datei musst du vor Ablauf von Hand erneuern.\n- Eine eigene Domain mit einem Zertifikat von Let's Encrypt. Die übliche Prüfung braucht einen offenen Port 80."
       ]
     },
     "spoiler-text": {
@@ -1153,6 +1240,17 @@
         "Das sind die Funktionen, und sie lassen sich mit `+`, `-`, `*`, `/`, `^` für eine Potenz und Klammern kombinieren:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` und `COUNT` arbeiten über einen Bereich, wie in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` und `LOG` arbeiten mit einem einzelnen Wert, wie in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` und `PHI` sind Konstanten, und `RAND` liefert eine Zufallszahl\n- `=B7-B2` zieht eine Zelle von einer anderen ab, und `=SUM(B2:B10)*0.2` berechnet einen Prozentsatz einer Summe",
         "Klicke auf eine Zelle, die ein Ergebnis zeigt, und die Formel kommt zurück, bereit zum Ändern. Deine Notiz speichert die Formel selbst, nie das Ergebnis, sodass ein Export und jede andere Markdown-App `=SUM(B2:B10)` genau so zeigen, wie du es geschrieben hast."
+      ]
+    },
+    "gpx-tracks": {
+      "q": "Kann ich GPS-Tracks, Routen oder GPX-Dateien zu einer Notiz hinzufügen?",
+      "a": [
+        "Ja. Zieh eine `.gpx`-, `.kml`-, `.kmz`- oder `.geojson`-Datei direkt in eine Notiz, oder wähle **Karte / GPS-Track** im Einfügen-Menü der Formatleiste und wechsle zu **Track / Route**. Für ganze Archive aus Strava, Google Maps, Organic Maps oder einen Ordner voller GPX-Dateien öffne Einstellungen > Transfer > Import.",
+        "Um alle unterstützten Diagramme und Statistiken auf einmal auszuprobieren, lade die Beispiel-GPX-Datei herunter und zieh sie in eine Notiz (oder importiere sie unter Einstellungen > Transfer > Import).",
+        "[Beispiel-GPX-Track (.gpx)](/help/gpx-track-example.gpx)",
+        "PrivacyNotes zeichnet die Route auf einer selbst gehosteten Karte (`maps.privacynotes.app`) und zeigt nur die Statistiken und Diagramme an, die in deiner Datei vorhanden sind:",
+        "- Distanz, Zeit in Bewegung und Gesamtzeit, durchschnittliches und maximales Tempo bzw. Geschwindigkeit sowie Aufstieg und Abstieg\n- Interaktive Diagramme, über die du fahren oder ziehen kannst, um einen Live-Punkt entlang der Strecke zu bewegen: Höhe, Tempo / Geschwindigkeit, Herzfrequenz und Leistung\n- Kilometer- oder Meilen-Abschnitte, die beim Anklicken den jeweiligen Abschnitt auf der Karte hervorheben\n- Tritt- oder Schrittfrequenz, Umgebungstemperatur, Kalorien und benannte Wegpunkt-Chips, sofern in der Datei vorhanden",
+        "Wechsle unter Einstellungen > Kalender > Datum & Uhrzeit zwischen **Metrisch (km, m, °C)** und **Imperial (mi, ft, °F)**. Tracks werden in normalen Markdown-Codeblöcken gespeichert und zusammen mit dem Rest deiner Notiz auf deinem Gerät verschlüsselt, und du kannst jeden Track jederzeit wieder als `.gpx`-Datei exportieren."
       ]
     },
     "statistics": {
@@ -1202,23 +1300,34 @@
     "ninja-quick-add": {
       "q": "Wie lege ich einen Termin oder eine Aufgabe an, indem ich einen Satz tippe?",
       "a": [
-        "Drücke Cmd+K oder Ctrl+K, tipp `+` und den Satz, zum Beispiel `+Zahnarzt fr 15 uhr 1 stunde vorher`, und drücke Enter. Ninja liest den Tag, die Uhrzeit, eine Dauer, eine Wiederholung und eine Erinnerung heraus, und der Rest wird zum Titel. Jeder Teil, den er gelesen hat, erscheint vor dem Enter als Chip, sodass du das Ergebnis vorher siehst. Drücke Q überall, um das Feld mit einem schon getippten `+` zu öffnen.",
-        "Setz `aufgabe`, `notiz` oder `tagebuch` an den Anfang oder ans Ende, um die Art zu wählen; ohne eines bekommst du einen Termin. `/Reise` legt ihn in einen Ordner, `#schule` fügt ein Tag hinzu und `@arbeit` legt ihn in einem Space ab. Um ein Wort als Text zu behalten, setz es in Anführungszeichen (`\"Freitag\" Party`) oder klicke auf seinen Chip. Sieh dir [die Daten an, die Ninja versteht](/de/help/ninja-dates). Ninja und der Kalender sind kostenlos, und [Erinnerungen klingeln mit Pro](/de/help/reminders)."
+        "Drücke Cmd+K oder Ctrl+K, tipp `+` und den Satz, zum Beispiel `+Zahnarzt fr 15 uhr 1 stunde vorher`, und drücke Enter. Ninja liest den Tag, die Uhrzeit, eine Dauer, eine Wiederholung, eine Erinnerung und eine Priorität heraus, und der Rest wird zum Titel. Jeder Teil, den er gelesen hat, erscheint vor dem Enter als Chip, sodass du das Ergebnis vorher siehst. Drücke Q überall, um das Feld mit einem schon getippten `+` zu öffnen.",
+        "Setz `aufgabe`, `notiz` oder `tagebuch` an den Anfang oder ans Ende, um die Art zu wählen; ohne eines bekommst du einen Termin (oder eine Aufgabenliste, wenn du eine Priorität ohne Datum eingibst). `/Reise` legt ihn in einen Ordner, `#schule` fügt ein Tag hinzu, `@arbeit` legt ihn in einem Bereich ab und `hohe priorität` oder `p1` setzt eine Priorität. Kommst du aus einer anderen App? [Ninja versteht auch Schnell-Hinzufügen-Kürzel aus Super Productivity, Todoist, TickTick, Obsidian und mehr](/de/help/ninja-short-syntax) und übersetzt sie beim Tippen in einfache Wörter. Um ein Wort als Text zu behalten, setz es in Anführungszeichen (`\"Freitag\" Party`) oder klicke auf seinen Chip. Sieh dir [die Daten an, die Ninja versteht](/de/help/ninja-dates). Ninja und der Kalender sind kostenlos, und [Erinnerungen klingeln mit Pro](/de/help/reminders)."
       ]
     },
     "ninja-dates": {
       "q": "Welche Daten und Uhrzeiten kann ich in Ninja tippen?",
       "a": [
-        "Ninja liest Daten so, wie du sie einem Menschen sagen würdest. Tipp ein Datum allein, etwa `morgen` oder `31. okt`, und die erste Zeile öffnet den Kalender an diesem Tag. Nach `+` legen dieselben Wörter den Tag eines neuen Eintrags fest:",
-        "- Tage: `heute abend`, `diesen samstag`, `übermorgen`, `in 3 tagen`, `31. okt`, `2026-12-24`\n- Uhrzeiten und Dauern: `mittags`, `15 uhr`, `9-17 uhr`, `15 uhr für 30 minuten`, `für 3 tage`\n- Zeiträume: `fr bis so`\n- Wiederholungen: `jeden werktag`, `jeden zweiten freitag`, `jeden freitag bis 20. dez`, `jeden montag 10 mal`\n- Erinnerungen: `1 stunde vorher`, `erinnerung 1 tag und 1 stunde`",
-        "Ein Datum in Ziffern folgt **Datumsformat** unter Einstellungen > Datum & Uhrzeit, also liest sich `24.12.` mit dem Tag oder dem Monat zuerst, je nachdem, was du einstellst. Ein Jahr bleibt ein Jahr: `31. okt 2027` ist nie 20:27 Uhr. Die Datumswörter folgen der App-Sprache, und das Wort `add` funktioniert wie `+`, auf Englisch, und `hinzufügen` auch in deiner Sprache. [Ninja ist kostenlos](/de/help/ninja)."
+        "Ninja liest Daten so, wie du sie einem Menschen sagen würdest. Tipp ein Datum allein, etwa `morgen` oder `31. okt`, und die erste Zeile öffnet den Kalender an diesem Tag. Nach `+` planen dieselben Wörter einen neuen Eintrag ein, und vor `>>` [setzen sie eine eingebettete Erinnerung oder Wiederholung bei einer Aufgabe](/de/help/ninja-add-to-list) (um 9:00 Uhr, wenn du keine Uhrzeit angibst):",
+        "- Tage: `heute abend`, `diesen samstag`, `übermorgen`, `in 3 tagen`, `31. okt`, `2026-12-24`\n- Uhrzeiten und Dauern: `mittags`, `15 uhr`, `9-17 uhr`, `15 uhr für 30 minuten`, `für 3 tage`\n- Zeiträume: `fr bis so`, `20.-25. okt`\n- Wiederholungen: `jeden werktag`, `jeden zweiten freitag`, `letzten freitag jeden monat`, `jeden freitag bis 20. dez`, `jeden montag 10 mal`\n- Termin-Erinnerungen: `1 stunde vorher`, `erinnerung 1 tag und 1 stunde`",
+        "Ein Datum in Ziffern folgt **Datumsformat** unter Einstellungen > Kalender > Datum & Uhrzeit, also liest sich `24.12.` mit dem Tag oder dem Monat zuerst, je nachdem, was du einstellst. Ein Jahr bleibt ein Jahr: `31. okt 2027` ist nie 20:27 Uhr. Die Datumswörter folgen der App-Sprache, und das Wort `add` funktioniert wie `+`, auf Englisch, und `hinzufügen` auch in deiner Sprache. Lieber Symbol-Kürzel aus einer anderen App? Sieh dir die [unterstützte Schnell-Hinzufügen-Syntax](/de/help/ninja-short-syntax) an. [Ninja ist kostenlos](/de/help/ninja), und [Erinnerungen klingeln mit Pro](/de/help/reminders)."
+      ]
+    },
+    "ninja-short-syntax": {
+      "q": "Versteht Ninja Schnell-Hinzufügen-Syntax aus Todoist, Super Productivity, TickTick oder anderen Apps?",
+      "a": [
+        "Ja - und du musst dir nichts davon merken. Ninja versteht natürliche, einfache Wörter in deiner Sprache, ganz ohne Syntax zum Auswendiglernen. Wenn deine Finger aber schon Kürzel aus einer anderen App gewohnt sind, verstehen Ninja (`Cmd+K` oder `Q`), das Hinzufügen zu Listen mit `>>` und das Schnell-Hinzufügen-Feld in den Aufgaben sie ebenfalls - und blenden dir beim Tippen dezent die Fassung in einfachen Wörtern darunter ein.",
+        "`+Anna auf einen Kaffee treffen #freunde @13:00 t60m p1`",
+        "Diese Zeile erstellt heute einen Eintrag von 13:00 bis 14:00 Uhr mit dem Tag `#freunde` und hoher Priorität (`P1`) - und Ninja flüstert direkt darunter `Keine Symbole nötig: 13:00 für 60 Min. hohe Priorität`. Klicke auf diesen Vorschlag, um zu einfachen Wörtern zu wechseln, oder klicke auf einen beliebigen Chip, um das Wort stattdessen im Titel zu behalten.",
+        "**Unterstützte Syntax nach App:**",
+        "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (Datum), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (Dauer), `+Ordner`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` oder `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Ordner`, `#tag`, natürliche Daten\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, natürliche Daten und Uhrzeiten\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Ordner`, natürliche Daten und Uhrzeiten\n- **Obsidian Tasks:** `#tag`, Priorität (`🔺` / `⏫` Hoch, `🔼` Mittel, `🔽` Niedrig), Daten (`📅` / `🛫` / `⏳ 2026-12-12`), Wiederholungen (`🔁 every week`)\n- **todo.txt:** vorangestelltes `(A)` / `(B)` / `(C)`, `+Ordner`, `due:2026-12-12`, `t:2026-12-12`",
+        "E-Mail-Adressen (`max@example.com`), Großbuchstaben-Codes (`Fix P1`), Dateitypen (`mp3`) und Satzzeichen (`Fertig!`) bleiben in deinem Titel unangetastet. Alles läuft lokal auf deinem Gerät. [Ninja](/de/help/ninja) und Prioritäten sind kostenlos, und [Aufgabenerinnerungen](/de/help/reminders) gehören zu Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Wie füge ich Aufgaben zu einer Liste hinzu, ohne sie zu öffnen?",
       "a": [
-        "Tipp in Ninja die Aufgaben, dann `>>` und den Namen der Liste, und drücke Enter: `Milch, Eier >> einkauf` hängt zwei Aufgaben ans Ende deiner Einkaufsliste an, und du bleibst, wo du bist. Ein paar Buchstaben des Namens reichen. Ein Name, den noch keine Liste hat, legt diese Liste mit den Aufgaben darin an. In eine Notiz oder einen Tagebucheintrag kommt der Text als Absatz.",
-        "Kommas trennen die Aufgaben, und Anführungszeichen behalten ein Komma, also ergibt `\"Socken, warm\", Ladegerät` zwei. Eine Mitteilung bestätigt, was hinzugefügt wurde, und ist diese Liste geöffnet, nimmt ein einziges Rückgängig es zurück. Ninja schreibt nie in [einen Eintrag hinter deiner PIN](/de/help/locked-vs-protected), einen schreibgeschützten Eintrag oder ein Kanban-Board. [Aufgaben](/de/help/tasks) und Ninja sind kostenlos."
+        "Tipp in Ninja die Aufgaben, dann `>>` und den Namen der Liste, und drücke Enter: `Milch, Eier >> einkauf` hängt zwei Aufgaben ans Ende deiner Einkaufsliste an, ohne dass du deine Notiz verlässt. Ein paar Buchstaben des Namens reichen, und ein neuer Name legt diese Liste für dich an. In einer Aufgabenliste werden [Daten, Uhrzeiten, Wiederholungen](/de/help/ninja-dates) und Prioritäten (wie `Zahnarzt anrufen morgen 9 Uhr p1 >> Erledigungen`) als eingebettete Erinnerungs- und Prioritäts-Chips in der Vorschau angezeigt und gespeichert (9:00 Uhr, wenn keine Uhrzeit angegeben ist). In eine Notiz oder einen Tagebucheintrag kommt der Text als Absatz.",
+        "Kommas trennen die Aufgaben, und Anführungszeichen behalten ein Komma, also ergibt `\"Socken, warm\", Ladegerät` zwei. Eine Meldung bestätigt, was hinzugefügt wurde, und ist diese Liste geöffnet, nimmt ein einziges Rückgängig es zurück. Ninja schreibt nie in [einen Eintrag hinter deiner PIN](/de/help/locked-vs-protected), einen schreibgeschützten Eintrag oder ein Kanban-Board. [Aufgaben](/de/help/tasks), Prioritäten und Ninja sind kostenlos; [Aufgabenerinnerungen](/de/help/reminders) brauchen Pro."
       ]
     },
     "window-zoom": {
@@ -1238,7 +1347,7 @@
     "date-format": {
       "q": "Kann ich das Datumsformat ändern?",
       "a": [
-        "Ja, unter Einstellungen > Datum & Uhrzeit. **Datumsformat** bietet Automatisch, Tag zuerst, Monat zuerst und Jahr zuerst (ISO), und **Uhrzeit** bietet Automatisch, 24 Stunden und 12 Stunden. Automatisch folgt der Sprache der App und der Region jedes Geräts, und deine Wahl gilt auf allen deinen Geräten.",
+        "Ja, unter Einstellungen > Kalender > Datum & Uhrzeit. **Datumsformat** bietet Automatisch, Tag zuerst, Monat zuerst und Jahr zuerst (ISO), und **Uhrzeit** bietet Automatisch, 24 Stunden und 12 Stunden. Automatisch folgt der Sprache der App und der Region jedes Geräts, und deine Wahl gilt auf allen deinen Geräten.",
         "[Tagebucheinträge bekommen ihren Titel aus dem Datum](/de/help/journal), und **Tagebuchtitel** an derselben Stelle bietet fertige Formate in deinem Datumsformat oder **Eigenes Muster**, um dir ein eigenes aus Platzhaltern wie `YYYY`, `MMMM` und `ddd` zu bauen, wobei Wörter in eckigen Klammern so bleiben, wie du sie tippst. Ein neues Muster gilt nur für neue Einträge. Um das heutige Datum in eine beliebige Notiz einzufügen, drück Cmd+; auf dem Mac oder Ctrl+; unter Windows und Linux, und nimm Shift dazu, um auch die Uhrzeit einzufügen. All das ist kostenlos."
       ]
     },
@@ -1246,7 +1355,7 @@
       "q": "Kann ich eine Aufgabenliste zurücksetzen, sortieren oder neu ordnen?",
       "a": [
         "Ja. Das \"...\"-Menü der Notiz hat **Alle Einträge abwählen**, um eine Liste wiederzuverwenden, **Abgehakte Einträge löschen**, um die erledigten zu entfernen, und **Einträge nach Status sortieren**, um abgehakte Einträge unter die übrigen zu schieben. Jeder dieser Befehle erscheint nur, wenn er etwas ändern würde. Löschen fragt vorher nach, und Sortieren und Abwählen lassen sich mit Cmd+Z oder Ctrl+Z rückgängig machen. Unten in der Notiz steht dein Fortschritt, etwa \"3 von 6 abgehakt\".",
-        "Um von Hand umzuordnen, zieh den Griff am Ende eines Eintrags. Eingerückte Einträge wandern mit, und Escape bricht das Ziehen ab. Der Griff erscheint am Computer, wenn du mit der Maus darüberfährst, und bleibt auf einem Touchscreen dezent sichtbar. Ein abgehakter Eintrag rutscht standardmäßig unter die nicht abgehakten in seiner Liste; schalte das mit **Abgehakte Einträge nach unten verschieben** unter Einstellungen > Editor aus. All das ist kostenlos."
+        "Um von Hand umzuordnen, zieh den Griff am Ende eines Eintrags. Eingerückte Einträge wandern mit, und Escape bricht das Ziehen ab. Der Griff erscheint am Computer, wenn du mit der Maus darüberfährst, und bleibt auf einem Touchscreen dezent sichtbar. Ein abgehakter Eintrag rutscht standardmäßig unter die nicht abgehakten in seiner Liste; ändere das unter **Beim Abhaken** in Einstellungen > Aufgaben auf **An Ort und Stelle lassen** oder **Gruppiert** (in einem einklappbaren Abschnitt \"Erledigt\"). All das ist kostenlos."
       ]
     },
     "find-in-note": {
@@ -1281,7 +1390,7 @@
       "q": "Funktionieren Kalender-Erinnerungen, wenn die App geschlossen ist?",
       "a": [
         "Auf einem Handy ja: Bis zu 64 Erinnerungen, bis zu 400 Tage im Voraus, werden an das Handy selbst übergeben, sie melden sich also auch, wenn PrivacyNotes geschlossen ist; wenn du die App öffnest und entsperrst, werden weitere übergeben. In der Desktop-App meldet sich eine Erinnerung, solange die App läuft, und im Browser, solange PrivacyNotes in einem Tab geöffnet ist. Jedes Gerät plant seine Erinnerungen aus den Einträgen, die es hat, also kommt keine Erinnerung vom Server, und Titel, Uhrzeit und Tag eines Eintrags werden nur innerhalb des verschlüsselten Eintrags synchronisiert.",
-        "Füge eine Erinnerung über die Zeile \"Erinnerung\" in der Ansicht \"Zeitplan\" eines Eintrags hinzu, bis zu fünf pro Eintrag, und leg die Standardwerte unter Einstellungen > Datum & Uhrzeit > Kalender fest, wo auch \"Titel in Erinnerungen anzeigen\" liegt. [Ein Eintrag hinter deiner PIN](/de/help/locked-vs-protected) meldet sich immer nur als \"Erinnerung\" mit der Uhrzeit, und das gilt auch für jede Erinnerung, die geplant wird, während die App-Sperre aktiv ist. Eine Erinnerung, die übergeben wurde, bevor die Sperre aktiv war, kann ihren Titel behalten, bis sie sich meldet. Erinnerungen gehören zu Pro; [der Kalender selbst ist kostenlos](/de/help/calendar)."
+        "Füge eine Erinnerung über die Zeile \"Erinnerung\" in der Ansicht \"Zeitplan\" eines Eintrags hinzu, bis zu fünf pro Eintrag, und leg die Standardwerte unter Einstellungen > Kalender fest. Dort liegt auch \"Titel in Erinnerungen anzeigen\" mit Chips für jeden Eintragstyp, sodass du wählen kannst, welche Erinnerungen Namen auf deinem Sperrbildschirm zeigen (Tresor-Einträge und Medikamente bleiben standardmäßig verborgen). [Ein Eintrag hinter deiner PIN](/de/help/locked-vs-protected) meldet sich immer nur als \"Erinnerung\" mit der Uhrzeit, und das gilt auch für jede Erinnerung, die geplant wird, während die App-Sperre aktiv ist. Eine Erinnerung, die übergeben wurde, bevor die Sperre aktiv war, kann ihren Titel behalten, bis sie sich meldet. Erinnerungen gehören zu Pro; [der Kalender selbst ist kostenlos](/de/help/calendar)."
       ]
     },
     "calendar-time-zones": {
@@ -1372,8 +1481,8 @@
     "medication-reminder-privacy": {
       "q": "Zeigt eine Medikamenten-Erinnerung den Namen des Medikaments?",
       "a": [
-        "Nein. Jede Medikamenten-Erinnerung lautet \"Medikamenten-Erinnerung\" mit der Uhrzeit, egal welches Medikament, sodass ein Sperrbildschirm oder eine Mitteilungsliste nie zeigt, was du nimmst. Das gilt auch, wenn \"Titel in Erinnerungen anzeigen\" [für deine Kalendereinträge](/de/help/reminders) eingeschaltet ist.",
-        "Auf einem Telefon werden die Erinnerungszeiten dem Telefon vorab übergeben, damit sie auch bei geschlossener App klingeln, und diese Hinweise enthalten nur diesen Text und die Uhrzeit. Ein Tipp darauf öffnet die App beim heutigen Check-in, wo du die Dosis markierst."
+        "Standardmäßig nicht. Medikamenten-Erinnerungen lauten \"Medikamenten-Erinnerung\" mit der Uhrzeit, sodass ein Sperrbildschirm oder eine Mitteilungsliste nicht zeigt, was du nimmst. Wenn der Name des Medikaments erscheinen soll, schalte den Chip **Medikamente** unter Einstellungen > Kalender > Titel in Erinnerungen anzeigen [für deine Erinnerungen](/de/help/reminders) ein; solange die App-Sperre aktiv ist, bleiben Erinnerungen trotzdem allgemein.",
+        "Auf einem Handy werden die Erinnerungszeiten dem Handy vorab übergeben, damit sie auch bei geschlossener App klingeln. Ein Tipp darauf öffnet die App beim heutigen Check-in, wo du die Dosis markierst."
       ]
     },
     "medication-supply": {

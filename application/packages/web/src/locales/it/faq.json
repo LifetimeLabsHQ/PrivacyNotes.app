@@ -17,7 +17,7 @@
     "copyLink": "Copia il link a questa risposta",
     "openAnswer": "Apri questa risposta",
     "copied": "Link copiato",
-    "feedbackPrompt": "La tua domanda non ha trovato risposta qui? Scrivici:",
+    "feedbackPrompt": "Hai ancora una domanda? Chiedi su Reddit. Hai trovato un bug o ti manca una funzione? Apri una issue su GitHub.",
     "sourcesTitle": "Leggi il codice",
     "sourcesNote": "Il nostro codice e la nostra documentazione sono su GitHub, in inglese.",
     "docsRail": "Documentazione",
@@ -25,9 +25,12 @@
     "askMini": "Chiedi piuttosto al tuo agente IA",
     "askBody": "Ottieni una risposta in pochi secondi invece di aspettare la nostra. Il tuo assistente legge tutte le {{total}} risposte e ogni guida all'importazione in una volta sola, quindi può combinarle, approfondire la tua domanda e spiegartela con le tue parole. Noi non ne vediamo nulla, perché non abbiamo un chatbot.",
     "askStep1": "Copia il prompt.",
-    "askStep2": "Incollalo in ChatGPT, Claude, Gemini o in qualsiasi altro assistente IA.",
+    "askStep2": "Incollalo in Lumo, Mistral Vibe, Duck.ai, ChatGPT, Claude, Gemini o in qualsiasi altro assistente IA.",
     "askStep3": "Fai la tua domanda, nella tua lingua.",
     "askStep4": "Tieni la chat aperta. La prossima volta chiedi e basta.",
+    "askOpenIn": "Apri direttamente in:",
+    "askCopyOpenTitle": "Copia il prompt e apre {{app}} - premi incolla lì",
+    "askCopyOpenCopied": "Copiato, incolla in {{app}}",
     "askCopy": "Copia il prompt IA",
     "askCopyShort": "Copia",
     "askCopied": "Copiato",
@@ -62,6 +65,7 @@
     "accountRecovery": "Account e recupero",
     "syncDevices": "Sincronizzazione e dispositivi",
     "storageFiles": "Spazio e file",
+    "selfHosting": "Self-hosting",
     "yourData": "I tuoi dati",
     "backupRestore": "Backup e ripristino",
     "pricingPro": "Prezzi e Pro",
@@ -139,9 +143,9 @@
     "phrase-vs-password": {
       "q": "Perché una frase di recupero invece di nome utente e password?",
       "a": [
-        "All'inizio sembra il contrario, ma una singola frase di recupero è la costruzione più solida. Con nome utente e password, il nome utente non è un segreto (compare in ogni archivio di dati violati), quindi tutta la sicurezza poggia sulla password - e le password scelte dalle persone si fermano in media a 30 o 40 bit scarsi di entropia. [La tua frase di recupero offre 128 bit garantiti, o più](/it/help/twelve-word-phrase), generati dal tuo dispositivo, mai scelti da un essere umano e mai già usati su un altro sito.",
-        "Da noi, inoltre, non c'è nessuna password da perdere. Un accesso con password significa che il server conserva almeno un hash della password, che può trapelare, essere craccato o rubato con il phishing. [Con la custodia personale](/it/help/threat-model-levels), la tua frase non lascia mai il tuo dispositivo, a meno che tu non aggiunga [una passkey di accesso](/it/help/passkey-sign-in): allora il server conserva una copia che solo quella passkey apre (con una password della passkey che imposti sul tuo dispositivo quando la tua app delle passkey ne richiede una - né il segreto della passkey né quella password raggiungono il nostro server). La frase deriva le tue chiavi di cifratura in locale, e il server vede sempre e solo dati cifrati. Conserva soltanto un hash di una credenziale di accesso che il tuo dispositivo deriva dalla frase, che non si può riconvertire nella frase e non apre nessuna nota, e non c'è alcun flusso di reset password da sfruttare.",
-        "Se digitare la frase ti sembra scomodo: puoi salvarla nel tuo password manager con un tocco (Impostazioni > Sicurezza > Frase), e accedere diventa come con qualsiasi altro servizio. Preferisci la via familiare? [Funziona anche l'accesso con Google, Apple o GitHub](/it/help/signup-options): sotto il cofano ottieni comunque una frase, e scegli tu se resta sul tuo dispositivo o se la custodiamo noi per te."
+        "All'inizio sembra il contrario, ma una singola frase di recupero è la costruzione più solida. Con nome utente e password, il nome utente non è un segreto (compare in ogni archivio di dati violati), quindi tutta la sicurezza poggia sulla password, e le password scelte dalle persone arrivano in media a forse 30 o 40 bit di entropia. [La tua frase di recupero offre 128 bit garantiti, o 256 con 24 parole](/it/help/twelve-word-phrase), generati dal tuo dispositivo, mai scelti da un essere umano e mai riutilizzati da un altro sito.",
+        "Da noi, inoltre, non c'è nessuna password da perdere. Un accesso con password significa che il server conserva almeno un hash della password, che può trapelare, essere craccato o rubato con il phishing. [Con la custodia personale](/it/help/threat-model-levels), la tua frase non lascia mai il tuo dispositivo, a meno che tu non aggiunga [una passkey di accesso](/it/help/passkey-sign-in): allora il server conserva una copia che solo quella passkey apre (con una password della passkey che imposti sul tuo dispositivo quando la tua app delle passkey ne richiede una - né il segreto della passkey né quella password raggiungono il nostro server). La frase deriva le tue chiavi di cifratura in locale, e il server vede sempre e solo dati cifrati. Conserva soltanto un hash di una credenziale di accesso che il tuo dispositivo deriva dalla frase, che non si può riconvertire nella frase e non apre nessuna nota, e non c'è alcun flusso di reset della password che un malintenzionato possa sfruttare.",
+        "Se digitare la frase ti sembra scomodo: puoi salvarla con un tocco in un password manager a parte (Impostazioni > Sicurezza > Frase), e accedere diventa come con qualsiasi altro servizio. Preferisci la via familiare? [Funziona anche l'accesso con Google, Apple o GitHub](/it/help/signup-options): sotto il cofano ottieni comunque una frase, e scegli tu se resta sul tuo dispositivo o se la custodiamo noi per te."
       ]
     },
     "threat-model-levels": {
@@ -165,10 +169,9 @@
     "twelve-word-phrase": {
       "q": "Una frase di 12 parole è abbastanza sicura? Perché non 24 come i wallet Bitcoin?",
       "a": [
-        "Sì, 12 parole bastano. [Una frase BIP-39 di 12 parole](/it/help/bip39-wordlist) codifica 128 bit di entropia. Forzare 128 bit non è un problema del tipo \"serve un computer più grande\", ma del tipo \"serve più energia di quanta ne produca l'umanità\". Non esiste un attacco realistico che rompa 128 bit ma fallisca a 256.",
-        "Il confronto con Bitcoin mostra proprio perché 24 parole sono soprattutto marketing: le chiavi Bitcoin vivono sulla curva secp256k1, che di suo offre solo circa 128 bit di sicurezza. Una frase di 24 parole immette 256 bit di entropia in una serratura che si apre comunque con circa 128 bit di lavoro. È anche il motivo per cui molti grandi wallet restano su 12 parole di default.",
-        "PrivacyNotes punta allo stesso livello di sicurezza a 128 bit da un capo all'altro: la tua frase passa per una funzione di derivazione della chiave, e la cifratura che protegge (XChaCha20-Poly1305) è tarata di conseguenza. Passare a 24 parole raddoppierebbe ciò che annoti e digiti senza alcun guadagno pratico di sicurezza, quindi restiamo a 12.",
-        "Quello che conta è dove tieni la frase, non da quante parole è fatta. Tienila in un password manager, non digitarla da nessun'altra parte, e 12 parole sopravvivranno a tutti noi."
+        "Sì, 12 parole bastano, e 24 parole sono disponibili se vuoi un margine extra. [Una frase BIP-39 di 12 parole](/it/help/bip39-wordlist) codifica 128 bit di entropia. Forzare 128 bit non è un problema del tipo \"serve un computer più grande\", ma del tipo \"serve più energia di quanta ne produca l'umanità\". Non esiste un attacco realistico che rompa 128 bit ma fallisca a 256.",
+        "Una frase di 24 parole codifica 256 bit. Raddoppia ciò che annoti e digiti, quindi si adatta meglio a una frase che conservi in un password manager a parte che su carta. Sceglila quando crei il tuo account con \"Usa invece 24 parole\", oppure cambia più tardi in Impostazioni > Sicurezza > Frase: ogni altro dispositivo ti chiederà poi la nuova frase una volta.",
+        "Ciò che conta di più è dove conservi la frase, non quante parole ha. Tienila su carta o in un password manager a parte (non nella Cassaforte di PrivacyNotes), non digitarla da nessun'altra parte, e qualsiasi lunghezza sopravviverà a tutti noi."
       ]
     },
     "guess-phrase": {
@@ -183,14 +186,14 @@
       "q": "Qualcun altro può ottenere la mia stessa frase di recupero?",
       "a": [
         "No, non nella pratica. Il tuo dispositivo sceglie la tua frase a caso tra un numero enorme di frasi possibili. Anche se ogni persona sulla Terra creasse un account, due frasi uguali sarebbero meno probabili che vincere due volte di fila un jackpot della lotteria con probabilità di 1 su 300 milioni. Sono gli stessi numeri per cui [nessuno può indovinare la tua frase](/it/help/guess-phrase).",
-        "Il tuo ID account deriva dalla frase. Quindi [se elimini un account](/it/help/delete-account) e accedi di nuovo con la stessa frase, ottieni una cassaforte nuova e vuota con lo stesso ID account. Dalla cassaforte eliminata non torna nulla. [Dopo essere passato a una nuova frase](/it/help/phrase-compromised), rimuovi quella vecchia dal tuo password manager, così non accedi mai per sbaglio al vecchio account."
+        "Il tuo ID account deriva dalla frase. Quindi [se elimini un account](/it/help/delete-account) e accedi di nuovo con la stessa frase, ottieni una cassaforte nuova e vuota con lo stesso ID account. Dalla cassaforte eliminata non torna nulla. [Dopo essere passato a una nuova frase](/it/help/phrase-compromised), rimuovi quella vecchia dal tuo password manager a parte, così non accedi mai per sbaglio al vecchio account."
       ]
     },
     "enable-2fa": {
       "q": "Come attivo l’autenticazione a due fattori (2FA)?",
       "a": [
         "Attiva l’accesso facoltativo a due fattori in Impostazioni > Sicurezza > 2FA. Scansiona il codice QR con un’app di autenticazione oppure inserisci manualmente la chiave di configurazione. Salva la chiave di backup 2FA fuori da PrivacyNotes, conferma la copia salvata, poi inserisci un codice attuale per completare la configurazione.",
-        "Dopo la configurazione, una nuova sessione sul server richiede la tua frase o [un account collegato](/it/help/connected-logins), seguito da un codice di autenticazione. Attivare la 2FA scollega l'estensione del browser e la riga di comando, quindi collega di nuovo l'estensione in Impostazioni > Estensione, e la riga di comando in Impostazioni > CLI. Con la custodia personale, hai comunque bisogno della frase per decifrare le note. Gestisci gli account dei provider in Impostazioni > Account > Account. Collegare un account [non cambia la custodia delle chiavi](/it/help/threat-model-levels).",
+        "Dopo la configurazione, una nuova sessione sul server richiede la tua frase o [un account collegato](/it/help/connected-logins), seguito da un codice di autenticazione. Attivare la 2FA scollega l'estensione del browser e la riga di comando, quindi collega di nuovo l'estensione in Impostazioni > Download > Estensione del browser, e la riga di comando in Impostazioni > CLI. Con la custodia personale, hai comunque bisogno della frase per decifrare le note. Gestisci gli account dei provider in Impostazioni > Account > Account. Collegare un account [non cambia la custodia delle chiavi](/it/help/threat-model-levels).",
         "[Se perdi l’app di autenticazione](/it/help/lost-2fa), aggiungi la chiave di backup 2FA salvata a un’altra app di autenticazione. Se perdi entrambe, non possiamo ripristinare l’accesso al server. Le note già sbloccate su un dispositivo restano leggibili ed esportabili. L’accesso a due fattori non aggiunge cifratura e non protegge un dispositivo già sbloccato."
       ]
     },
@@ -220,7 +223,7 @@
       "q": "PrivacyNotes usa l'IA sulle mie note?",
       "a": [
         "Nessuna IA legge le tue note se non la attivi tu, e niente di ciò che scrivi va mai a un servizio di IA. Non c'è nessun chatbot, nessuna IA sui nostri server e nessun addestramento sui tuoi contenuti. Ninja e la ricerca sono semplice codice sul tuo dispositivo. [Le tue note sono sempre cifrate, sul tuo dispositivo e nel tragitto verso il server](/it/help/what-can-you-see), e un'IA nel cloud le porterebbe fuori da quella cifratura, quindi nessuna nota va mai a una di loro.",
-        "Le eccezioni sono plugin facoltativi in Impostazioni > Plugin, e funzionano solo sul tuo dispositivo. I Collegamenti intelligenti trovano note con lo stesso significato. Testo nelle immagini legge il testo in un'immagine, una scansione o un PDF. Traduci note traduce una nota. Da voce a testo trasforma una registrazione in testo. Ognuno lo attivi tu. Si scarica una sola volta, oppure usa il motore integrato nel tuo dispositivo, e poi funziona senza connessione; Rimuovi lo toglie dal dispositivo. Un plugin non modifica mai una nota da solo: prima vedi il suo risultato e poi scegli se aggiungerlo. Niente di ciò che ricava da una nota viene salvato o inviato."
+        "Le eccezioni sono plugin facoltativi in Impostazioni > Download > Plugin, e funzionano solo sul tuo dispositivo. I Collegamenti intelligenti trovano note con lo stesso significato. Testo nelle immagini legge il testo in un'immagine, una scansione o un PDF. Traduci note traduce una nota. Da voce a testo trasforma una registrazione in testo. Ognuno lo attivi tu. Si scarica una sola volta, oppure usa il motore integrato nel tuo dispositivo, e poi funziona senza connessione; Rimuovi lo toglie dal dispositivo. Un plugin non modifica mai una nota da solo: prima vedi il suo risultato e poi scegli se aggiungerlo. Niente di ciò che ricava da una nota viene salvato o inviato."
       ]
     },
     "vibe-coded": {
@@ -259,9 +262,9 @@
     "lost-phrase": {
       "q": "Ho perso la mia frase di recupero. Potete recuperare il mio account?",
       "a": [
-        "Se sei ancora connesso su un dispositivo qualsiasi: sì, puoi recuperarla da solo. Apri Impostazioni > Sicurezza > Frase e salvala subito nel tuo password manager.",
+        "Se sei ancora connesso su un dispositivo qualsiasi: sì, puoi recuperarla da solo. Apri Impostazioni > Sicurezza > Frase e salvala subito su carta o in un password manager a parte.",
         "Se non hai più né un dispositivo connesso né la frase, [dipende da chi custodisce la chiave](/it/help/threat-model-levels). Se ce l'hai affidata quando ti sei registrato con Google, Apple o GitHub, accedi con quell'account e sei di nuovo dentro. Con la custodia personale può farlo solo [una passkey di accesso](/it/help/passkey-sign-in) che hai aggiunto (insieme alla sua password della passkey, se ne hai impostata una): altrimenti la tua frase non raggiunge mai i nostri server, quindi non c'è nulla da reimpostare e nessun ticket di supporto che possa aiutare. Qualsiasi servizio capace di ripristinare i tuoi dati cifrati dopo una perdita totale sta custodendo le tue chiavi.",
-        "La prevenzione costa dieci secondi: salva la frase in un password manager il giorno in cui crei l'account. Se è già persa e paghi uno spazio aggiuntivo, Paddle ti fattura direttamente e può disdirlo senza la tua frase: vedi [cambiare o disdire lo spazio aggiuntivo](/it/help/manage-storage-addon)."
+        "La prevenzione costa dieci secondi: salva la frase su carta o in un password manager a parte (fuori dalla Cassaforte di PrivacyNotes) il giorno in cui crei l'account. Se è già persa e paghi uno spazio aggiuntivo, Paddle ti fattura direttamente e può disdirlo senza la tua frase: vedi [cambiare o disdire lo spazio aggiuntivo](/it/help/manage-storage-addon)."
       ]
     },
     "lost-2fa": {
@@ -275,8 +278,8 @@
     "oauth-recovery": {
       "q": "Accedo con Google, Apple o GitHub. E se perdo l'accesso a quell'account?",
       "a": [
-        "Sotto il cofano hai comunque una frase di recupero, e [la frase da sola ti fa accedere su qualsiasi dispositivo](/it/help/add-second-device) - senza Google, Apple né GitHub. Apri Impostazioni > Sicurezza > Frase e salvala nel tuo password manager.",
-        "Fallo una volta, e perdere l'account Google, Apple o GitHub non ti costa nulla: accedi semplicemente con la frase al suo posto."
+        "Sotto il cofano hai comunque una frase di recupero, e [la frase da sola ti fa accedere su qualsiasi dispositivo](/it/help/add-second-device) - senza Google, Apple né GitHub. Apri Impostazioni > Sicurezza > Frase e salvala su carta o in un password manager a parte.",
+        "Fallo una volta, e perdere quell'account non ti costa nulla: accedi semplicemente con la frase al suo posto."
       ]
     },
     "forgot-pin": {
@@ -360,7 +363,7 @@
       "q": "Quali file posso allegare, e quanto grandi possono essere?",
       "a": [
         "[Qualsiasi tipo di file: immagini](/it/help/image-quality), PDF, audio, archivi, qualunque cosa trascini dentro. Ogni file è sempre cifrato, sul tuo dispositivo e nel tragitto verso il server, esattamente come il testo delle note, e la vista File raccoglie tutti gli allegati in un unico posto.",
-        "Il limite per file è 5 MB nel piano gratuito e 50 MB con Pro. I file vengono conteggiati nel tuo spazio di sincronizzazione totale (50 MB gratis, 500 MB con Pro, [espandibile a 5,5 GB con lo spazio aggiuntivo](/it/help/storage-addons)), e [la barra dello spazio](/it/help/storage-usage) in Impostazioni > Archiviazione ti mostra sempre a che punto sei."
+        "Il limite per file è 5 MB nel piano gratuito e 50 MB con Pro. I file vengono conteggiati nel tuo spazio di sincronizzazione totale (50 MB nel piano gratuito, 1 GB con Pro, [espandibile fino a 101 GB con lo spazio aggiuntivo](/it/help/storage-addons)), e [la barra dello spazio](/it/help/storage-usage) in Impostazioni > Archiviazione ti mostra sempre a che punto sei."
       ]
     },
     "vault": {
@@ -397,14 +400,14 @@
       "q": "Cosa è gratis e cosa è Pro?",
       "a": [
         "Il piano gratuito è il prodotto completo, non un assaggio: note, attività, diario e cassaforte, tutto cifrato sul tuo dispositivo, uso offline, importazione ed esportazione - [su un massimo di 2 dispositivi](/it/help/device-limit) con 50 MB di spazio di sincronizzazione.",
-        "[Pro è un acquisto una tantum](/it/help/one-time-pricing) che aggiunge dispositivi illimitati, [500 MB di spazio di sincronizzazione (espandibile)](/it/help/storage-addons), [cronologia versioni delle note](/it/help/note-history), [allegati più grandi](/it/help/attachment-limits), [blocco delle note e protezione PIN](/it/help/locked-vs-protected), [monitoraggio benessere avanzato](/it/help/statistics), [modalità Zen](/it/help/zen-mode) e [tutti i temi colore](/it/help/appearance)."
+        "[Pro è un acquisto una tantum](/it/help/one-time-pricing) che aggiunge dispositivi illimitati, [1 GB di spazio di sincronizzazione (espandibile)](/it/help/storage-addons), [cronologia versioni delle note](/it/help/note-history), [allegati più grandi](/it/help/attachment-limits), [blocco delle note e protezione PIN](/it/help/locked-vs-protected), [monitoraggio benessere avanzato](/it/help/statistics), [modalità Zen](/it/help/zen-mode) e [tutti i temi colore](/it/help/appearance)."
       ]
     },
     "one-time-pricing": {
       "q": "Come può un pagamento unico finanziare un servizio di sincronizzazione per sempre?",
       "a": [
         "Perché il servizio è volutamente economico da far girare. L'app è local-first e le note sono piccoli blob cifrati: il server non fa molto più che conservarli e passarli tra i tuoi dispositivi. Nessuna analisi di ciò che scrivi, nessun pixel né tracker di terze parti, nessuna IA sui nostri server, nessun reparto di assistenza.",
-        "L'unico costo che cresce col tempo è lo spazio, ed è prezzato di conseguenza: lo spazio oltre i 500 MB inclusi è [un piccolo pacchetto annuale](/it/help/storage-addons). I costi una tantum si pagano una volta, i costi ricorrenti in modo ricorrente. Il modello deve solo sostenersi da sé, e lo fa."
+        "L'unico costo che cresce col tempo è lo spazio, ed è prezzato di conseguenza: lo spazio oltre 1 GB incluso è [un piccolo pacchetto annuale](/it/help/storage-addons). I costi una tantum si pagano una volta, i costi ricorrenti in modo ricorrente. Il modello deve solo sostenersi da sé, e lo fa."
       ]
     },
     "discounts": {
@@ -424,7 +427,7 @@
     "storage-addons": {
       "q": "Come funziona lo spazio aggiuntivo?",
       "a": [
-        "Pro include 500 MB di spazio cifrato per la sincronizzazione. Se te ne serve di più, i pacchetti di spazio aggiuntivo si sommano a quello incluso: 1 GB a $4,80 l'anno, 2 GB a $8,40, o 5 GB a $18, fino a 5,5 GB in totale. I pacchetti sono l'unico acquisto ricorrente del prodotto, perché lo spazio è l'unica cosa che ci costa denaro ogni mese in cui lo usi.",
+        "Pro include 1 GB di spazio cifrato per la sincronizzazione. Se te ne serve di più, i pacchetti di spazio aggiuntivo si sommano a quello incluso: 10 GB a $18 l'anno, 50 GB a $48, o 100 GB a $84, fino a 101 GB in totale. I pacchetti sono l'unico acquisto ricorrente del prodotto, perché lo spazio è l'unica cosa che ci costa denaro ogni mese in cui lo usi.",
         "Si gestisce tutto in Impostazioni > Archiviazione: passa a un pacchetto più grande (paghi solo la differenza pro rata) oppure [disdici quando vuoi](/it/help/manage-storage-addon) e tieni lo spazio fino alla fine del periodo pagato. Pro, in ogni caso, resta tuo per sempre."
       ]
     },
@@ -496,7 +499,7 @@
     "languages": {
       "q": "Quali lingue parla l'app?",
       "a": [
-        "Inglese, tedesco, francese, italiano, spagnolo, olandese, polacco, ceco, slovacco, catalano, turco, svedese, ucraino, russo, giapponese, coreano, cinese tradizionale, thailandese, arabo e portoghese, nelle varianti europea e brasiliana. L'app segue di default la lingua di sistema, oppure ne fissi una esplicitamente in Impostazioni > Lingua su ciascun dispositivo.",
+        "Inglese, tedesco, francese, italiano, spagnolo, olandese, polacco, ceco, slovacco, catalano, turco, svedese, ucraino, russo, giapponese, coreano, cinese semplificato, cinese tradizionale, thailandese, arabo e portoghese, nelle varianti europea e brasiliana. L'app segue di default la lingua di sistema, oppure ne fissi una esplicitamente in Impostazioni > Lingua su ciascun dispositivo.",
         "[Le traduzioni sono gratuite per tutti](/it/help/translation-quality), non un vantaggio Pro. Altre lingue sono in programma; se manca la tua, faccelo sapere su [GitHub](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues) o [Reddit](https://www.reddit.com/r/PrivacyNotes/)."
       ]
     },
@@ -525,7 +528,8 @@
       "q": "Come funzionano le attività?",
       "a": [
         "Qualsiasi riga che scrivi come - [ ] in una nota diventa un'attività, e la vista Attività nella barra laterale le raccoglie tutte in un unico posto. Spuntare lì un'attività aggiorna la nota in cui si trova, e aprire un'attività ti porta a quella nota. Non c'è un database di attività separato da mantenere: le attività sono semplicemente righe nelle tue note, cifrate come tutto il resto.",
-        "Il campo di aggiunta rapida in cima ad Attività si accoda a una nota chiamata Quick Tasks (creata per te al primo utilizzo), così catturare un promemoria al volo richiede un solo tasto, non una decisione su dove archiviarlo. La stessa vista offre tre layout (Ibrida, Aggregata, Elenco), un interruttore per le attività completate e la ricerca tra le attività, e il pulsante + nella vista Tutti può avviare direttamente una nota di attività. Da qualsiasi punto, scrivi `latte, uova >> spesa` in Ninja per [aggiungere attività a un elenco senza aprirlo](/it/help/ninja-add-to-list)."
+        "Le singole caselle di controllo possono avere una priorità (`P1` Alta, `P2` Media, `P3` Bassa) e un [promemoria o una ripetizione](/it/help/reminders). Passa con il mouse su qualsiasi casella per fare clic sull'icona della bandierina o della campanella, usa `/priority` o `/remind`, oppure digita `p1 `, `!high ` o `!1 ` direttamente sulla riga di una casella di controllo. Anche interi elenchi di attività possono avere una priorità, dal loro menu \"...\" o da [Ninja](/it/help/ninja-quick-add), e Attività ti permette di filtrare per priorità quando esistono attività con priorità.",
+        "Il campo di aggiunta rapida in cima ad Attività (e nel widget delle attività nella Home) si accoda a una nota chiamata Quick Tasks (creata per te al primo utilizzo) e capisce sia le parole normali sia le [scorciatoie di aggiunta rapida più diffuse](/it/help/ninja-short-syntax), trasformando automaticamente date, orari, ripetizioni e priorità in chip in linea per promemoria e priorità. La stessa vista offre i layout a elenco e a griglia, un interruttore per le attività completate e la ricerca tra le attività, e il pulsante + nella vista Tutti può avviare direttamente una nota di attività. Da qualsiasi punto, scrivi `latte, uova >> spesa` in Ninja per [aggiungere attività a un elenco senza aprirlo](/it/help/ninja-add-to-list)."
       ]
     },
     "journal": {
@@ -552,16 +556,17 @@
       ]
     },
     "command-line": {
-      "q": "Posso aggiungere note dalla riga di comando (CLI) o da un agente IA?",
+      "q": "Posso usare PrivacyNotes dalla riga di comando (CLI) o da un agente IA?",
       "a": [
-        "Sì, con `privacynotes`, l'interfaccia a riga di comando (CLI) di PrivacyNotes. Può usarla qualsiasi cosa giri in un terminale: i tuoi script, le attività pianificate e gli agenti IA per la programmazione. Passagli del Markdown, aggiungi un titolo e dei tag, e la nota arriva nella cartella Agent delle tue note, su tutti i tuoi dispositivi dopo la loro prossima sincronizzazione. `privacynotes` può solo aggiungere note: non può aprire, modificare o eliminare quelle che hai. Richiede [Node.js](https://nodejs.org/en/download) 20 o successivo, ed è incluso in Pro.",
-        "Per configurarlo, apri Impostazioni > CLI nell'app desktop e scegli Attiva. Scegli Installa, che mette il comando `privacynotes` su questo computer, poi Crea un codice. In un nuovo terminale esegui `privacynotes login` e incolla il codice. Poi salva la tua prima nota:",
+        "Sì, con `privacynotes`, l'interfaccia a riga di comando (CLI) di PrivacyNotes. Può usarla qualsiasi cosa giri in un terminale: i tuoi script, le attività pianificate e gli agenti IA per la programmazione. Richiede [Node.js](https://nodejs.org/en/download) 20 o successivo, ed è incluso in Pro.",
+        "Per impostazione predefinita, `privacynotes` si collega tramite una casella in entrata cloud di sola aggiunta: passagli del Markdown, aggiungi un titolo e dei tag, e la nota arriva nella cartella Agent su tutti i tuoi dispositivi dopo la loro prossima sincronizzazione, anche quando l'app è chiusa. Nell'app desktop puoi anche attivare l'opzione facoltativa **Accesso locale** in Impostazioni > CLI per un computer, permettendo a `privacynotes` di elencare, cercare, leggere, organizzare, modificare e spostare nel cestino le note mentre PrivacyNotes è aperto e sbloccato.",
+        "Per configurare la connessione cloud, apri Impostazioni > CLI nell'app desktop e scegli Attiva. Scegli Installa, che mette il comando `privacynotes` su questo computer, poi Crea un codice. In un nuovo terminale esegui `privacynotes login` e incolla il codice. Poi salva la tua prima nota:",
         "`echo \"# Hello\" | privacynotes save`",
-        "`privacynotes` ha pochi comandi, perché fa un solo lavoro. Ognuno stampa una breve scheda per una persona, oppure una riga di JSON con `--json` per uno script:",
-        "- `privacynotes login` collega questo computer con un codice monouso di Impostazioni > CLI. Incolla il codice, oppure passalo in pipe.\n- `privacynotes save note.md` aggiunge una nota da un file, mentre `privacynotes save` da solo legge il Markdown passato in pipe. `--title` imposta il titolo, altrimenti si usa il primo titolo `#` o la prima riga. `--tag work,ideas` aggiunge dei tag.\n- `privacynotes status` mostra la connessione salvata su questo computer e l'ultima nota che ha salvato. Non interroga il server: dopo che rimuovi il computer in Impostazioni > CLI, risulta ancora collegato finché un salvataggio non viene rifiutato.\n- `privacynotes logout` scollega questo computer.\n- `privacynotes mcp` esegue il comando come strumento per un'app di IA senza terminale, vedi [MCP](/it/help/mcp).\n- `privacynotes help` (o `privacynotes --help`) elenca ogni comando e opzione, e `privacynotes --version` stampa la versione.",
-        "Con un agente IA per la programmazione, collega `privacynotes` una volta sul computer dove gira l'agente, poi chiedi a parole tue: \"Salva questo piano nel mio PrivacyNotes con privacynotes save, con il tag project.\" L'agente può leggere `privacynotes --help` per i dettagli, scrive il Markdown e lo passa in pipe. Lo stesso comando funziona nei tuoi script e nelle attività pianificate:",
+        "Per attivare l'accesso locale su un computer desktop (funziona anche con le casseforti solo locali), attiva **Leggi e gestisci note su questo computer** in Impostazioni > CLI, scegli quali cartelle gli agenti possono vedere e quali azioni possono eseguire (Leggere, Aggiungere note, Spostare e aggiungere tag, Modificare note, Spostare nel cestino). Gli elementi della Cassaforte, le note dietro un PIN e le sezioni protette non vengono mai condivisi, e l'accesso locale non può svuotare il cestino. Ogni comando stampa una breve scheda per una persona, oppure JSON con `--json` per uno script:",
+        "- `privacynotes login` collega la casella in entrata cloud di questo computer con un codice monouso di Impostazioni > CLI. Incolla il codice, oppure passalo in pipe.\n- `privacynotes save note.md` aggiunge una nota da un file, mentre `privacynotes save` da solo legge il Markdown passato in pipe. `--title` imposta il titolo, `--tag work,ideas` aggiunge dei tag, e `--folder Work` sceglie una cartella quando l'accesso locale è attivo.\n- `privacynotes ls`, `privacynotes search QUERY`, `privacynotes cat ID`, `privacynotes folders` e `privacynotes tags` esplorano e leggono le note nell'ambito del tuo accesso locale.\n- `privacynotes mv ID... --to F` e `privacynotes tag ID... --add a,b --remove c` organizzano fino a 100 note alla volta.\n- `privacynotes edit ID --base REV [FILE]` sostituisce il testo di una nota solo se la sua revisione corrisponde ancora (oppure `--append` aggiunge in fondo). Le modifiche vengono rifiutate mentre la nota è aperta in PrivacyNotes, e il testo precedente alla modifica viene conservato nella Cronologia della nota.\n- `privacynotes rm ID...` e `privacynotes restore ID...` spostano le note nel cestino o le ripristinano da lì.\n- `privacynotes status` mostra sia la connessione cloud sia lo stato dell'accesso locale (funziona senza `privacynotes login`).\n- `privacynotes logout` scollega il token della casella in entrata cloud di questo computer.\n- `privacynotes mcp` esegue il comando come server MCP per un'app di IA senza terminale, vedi [MCP](/it/help/mcp).\n- `privacynotes help` (o `privacynotes --help`) elenca ogni comando e opzione, e `privacynotes --version` stampa la versione.",
+        "Con un agente IA per la programmazione, collega `privacynotes` una volta sul computer dove gira l'agente, poi chiedi a parole tue: \"Salva questo piano nel mio PrivacyNotes con privacynotes save, con il tag project\" oppure \"Cerca nelle mie note di Lavoro le attività per il lancio.\" Lo stesso comando funziona nei tuoi script e nelle attività pianificate:",
         "- `git log --oneline -20 | privacynotes save --title \"Recent commits\"` salva i tuoi ultimi commit.\n- `pbpaste | privacynotes save --tag inbox` salva ciò che hai copiato, su un Mac.\n- `privacynotes save --tag daily report.md` in un'attività notturna salva un report generato.\n- Anche un tasto che scegli nelle impostazioni del sistema può eseguire `privacynotes save`, vedi [Posso aggiungere una nota con una scorciatoia da tastiera, senza aprire l'app?](/it/help/quick-note-shortcut)",
-        "Una nota può contenere fino a 700 KB di Markdown, 20 tag e un titolo di 200 caratteri, e `privacynotes` lo controlla prima di inviarla. Esce con 0 quando la nota è salvata, 1 quando il server la rifiuta, 2 per input non valido, 3 quando il computer non è collegato e 4 quando non c'è rete, così uno script può reagire. Una nota salvata attende, sigillata, finché una delle tue app non si apre; se nessuna lo fa entro 90 giorni, o se rimuovi prima il computer, viene eliminata. Per scollegare un computer, scegli Rimuovi accanto ad esso in Impostazioni > CLI. Cosa possono vedere il comando e un agente è spiegato in [La riga di comando o un agente IA possono leggere le mie note?](/it/help/cli-security)."
+        "Una nota può contenere fino a 700 KB di Markdown, 20 tag e un titolo di 200 caratteri. I codici di uscita permettono agli script di reagire in modo pulito: 0 completato, 1 rifiutato, 2 input non valido, 3 non collegato o app non raggiungibile, 4 timeout o nessuna rete, 5 conflitto o nota aperta nell'app. Una nota salvata tramite cloud attende, sigillata, finché una delle tue app non si apre; se nessuna lo fa entro 90 giorni, o se rimuovi prima il computer, viene eliminata. Cosa possono vedere il comando e un agente è spiegato in [La riga di comando o un agente IA possono leggere le mie note?](/it/help/cli-security)."
       ]
     },
     "quick-note-shortcut": {
@@ -574,12 +579,13 @@
       ]
     },
     "mcp": {
-      "q": "Un'app di IA può salvare note in PrivacyNotes tramite MCP?",
+      "q": "Un'app di IA può lavorare con PrivacyNotes tramite MCP?",
       "a": [
-        "Sì. MCP (Model Context Protocol) è il modo standard in cui le app di IA collegano degli strumenti, e `privacynotes`, l'interfaccia a riga di comando di PrivacyNotes, può funzionare come uno di essi. Aggiungilo una volta e in qualsiasi chat puoi chiedere a parole tue: \"Salva un riassunto di questa chat nelle mie note, con il tag meeting.\" L'app chiama lo strumento save_note di `privacynotes`, e la nota va nella cartella Agent delle tue note, su tutti i tuoi dispositivi dopo la loro prossima sincronizzazione. Lo strumento può solo aggiungere note, quindi [una chat non può aprire, modificare o eliminare quelle che hai](/it/help/no-ai). È incluso in Pro.",
-        "Prima [configura il comando `privacynotes`](/it/help/command-line) sullo stesso computer e collegalo con `privacynotes login`. Poi apri le impostazioni MCP della tua app di IA, una schermata delle impostazioni o un file come mcp.json, aggiungi questa voce sotto `mcpServers` e riavvia l'app:",
+        "Sì. MCP (Model Context Protocol) è il modo standard in cui le app di IA collegano degli strumenti, e `privacynotes`, l'interfaccia a riga di comando di PrivacyNotes, funziona come server MCP locale. Aggiungilo una volta e in qualsiasi chat puoi chiedere a parole tue: \"Salva un riassunto di questa chat nelle mie note, con il tag meeting.\" Con la sola connessione cloud attiva, `save_note` aggiunge note alla tua cartella Agent e non può aprire, modificare o eliminare le note esistenti. È incluso in Pro.",
+        "Quando attivi anche **Accesso locale** in Impostazioni > CLI nell'app desktop su quel computer, il server MCP ottiene strumenti di lettura e gestione mentre PrivacyNotes è aperto e sbloccato: `list_notes`, `search_notes`, `read_note`, `list_folders`, `list_tags`, `move_notes`, `tag_notes`, `edit_note`, `trash_notes` e `restore_notes`. Ogni strumento rispetta le cartelle e gli interruttori delle azioni che hai scelto, non fornisce mai elementi della Cassaforte, note protette da PIN o sezioni protette, e dice all'app di IA a parole se un'azione è disattivata o se l'app è chiusa.",
+        "Prima [installa il comando `privacynotes`](/it/help/command-line) da Impostazioni > CLI (e collegalo con `privacynotes login` se vuoi i salvataggi cloud mentre l'app è chiusa). Poi apri le impostazioni MCP della tua app di IA, una schermata delle impostazioni o un file come mcp.json, aggiungi questa voce sotto `mcpServers` e riavvia l'app:",
         "`\"privacynotes\": { \"command\": \"privacynotes\", \"args\": [\"mcp\"] }`",
-        "Lo strumento riceve il Markdown, e facoltativamente un titolo e dei tag, con gli stessi limiti di `privacynotes save`: 700 KB, 20 tag e un titolo di 200 caratteri. Quando qualcosa blocca un salvataggio, lo strumento lo dice all'app a parole, così l'app può dirlo a te: il comando non è ancora collegato, la nota è troppo grande oppure il server l'ha rifiutata.",
+        "Qualsiasi nota che lasci leggere a un'app di IA può essere inviata da quell'app all'azienda di IA che la gestisce, quindi condividi solo le cartelle che vuoi che l'app veda ([maggiori informazioni sulla sicurezza della CLI](/it/help/cli-security)).",
         "Se l'app dice di non riuscire ad avviare `privacynotes`, indica il percorso completo come comando: quello che stampa `which privacynotes`, oppure `where privacynotes` su Windows. Le app avviate dal Dock o dal menu Start spesso non vedono i percorsi che vede il tuo terminale. Il comando richiede [Node.js](https://nodejs.org/en/download) 20 o successivo su quel computer."
       ]
     },
@@ -587,14 +593,15 @@
       "q": "Esiste un’estensione del browser di PrivacyNotes?",
       "a": [
         "Sì, per browser basati su Chromium e Firefox su computer, ed è gratuita. Salva la pagina che stai leggendo come nota, con il testo principale e le immagini, oppure come segnalibro, ti permette di scrivere una nuova nota tutta tua, e può mostrare gli accessi, le carte, le chiavi SSH e i segnalibri del sito in cui ti trovi. Copia un valore con un clic, oppure scegli Compila (o premi Alt+Shift+L) e l’estensione inserisce nella pagina l’accesso per quel sito. Non compila mai i moduli da sola.",
-        "Apri Impostazioni > Estensione, aggiungi l’estensione dallo store del tuo browser, scegli cosa può fare, poi scegli Crea un codice. Copia il codice monouso e incollalo nell’estensione. Per rimuoverla, scegli Rimuovi accanto a essa sotto Estensioni del browser, nella stessa pagina. Un’estensione non occupa uno slot dispositivo. Un account gratuito collega un browser; Pro ne collega fino a 10. [Come protegge le tue note](/it/help/browser-extension-security)."
+        "Apri Impostazioni > Download > Estensione del browser, aggiungi l’estensione dallo store del tuo browser, scegli cosa può fare, poi scegli Crea un codice. Copia il codice monouso e incollalo nell’estensione. Per rimuoverla, scegli Rimuovi accanto a essa sotto Estensioni del browser, nella stessa pagina. Un’estensione non occupa uno slot dispositivo. Un account gratuito collega un browser; Pro ne collega fino a 10. [Come protegge le tue note](/it/help/browser-extension-security)."
       ]
     },
     "cli-security": {
       "q": "La riga di comando o un agente IA possono leggere le mie note?",
       "a": [
-        "No. Il comando `privacynotes` conserva un token che può solo aggiungere note e una chiave pubblica che può solo sigillare una nota per il tuo account, mai la chiave che apre le tue note. Una nota è cifrata sul computer che lo esegue e attende sul server, sigillata, finché una delle tue app non la apre e la archivia nella cartella Agent. Quindi un agente, o chiunque copi il token, può aggiungere note ma non può aprire, modificare o eliminare quelle che hai.",
-        "Il token è conservato in un file che può leggere solo il tuo account utente su quel computer. Per escludere subito un computer, scegli Rimuovi accanto ad esso in Impostazioni > CLI; Disattiva li scollega tutti. Il server vede che è arrivata una nota, quando, e la sua dimensione arrotondata per eccesso. I dettagli sono nel nostro [modello delle minacce](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Non per impostazione predefinita. Con la sola connessione cloud attiva, `privacynotes` conserva un token di sola aggiunta e una chiave pubblica che può solo sigillare una nota per il tuo account, mai la chiave che apre le tue note. Una nota è cifrata sul computer che lo esegue e attende sul server, sigillata, finché una delle tue app non la apre e la archivia nella cartella Agent.",
+        "Su un computer desktop puoi attivare facoltativamente **Accesso locale** in Impostazioni > CLI (disattivato per impostazione predefinita, per singolo computer, mai sincronizzato). Mentre è attivo e PrivacyNotes è aperto e sbloccato (anche nell'area di notifica), `privacynotes` può elencare, cercare, leggere, organizzare, modificare o spostare nel cestino le note nelle cartelle e con le azioni che consenti, interrogando l'app desktop tramite un socket locale limitato al tuo account utente. `privacynotes` continua a non avere alcuna chiave che apre le note e non memorizza alcuna nota. Gli elementi della Cassaforte, le note dietro un PIN e le sezioni protette non vengono mai condivisi, e il cestino non può essere svuotato.",
+        "Mentre l'accesso locale è attivo, qualsiasi programma in esecuzione con il tuo account utente su quel computer può usarlo, e un'app di IA che legge una nota può inviarne il testo all'azienda che la gestisce. Puoi disattivarlo in qualsiasi momento in Impostazioni > CLI, oppure rimuovere lì un computer collegato al cloud. Tutti i limiti di sicurezza sono descritti nel nostro [modello delle minacce](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "browser-extension-security": {
@@ -698,9 +705,9 @@
     "phrase-compromised": {
       "q": "La mia frase di recupero è trapelata. Cosa faccio?",
       "a": [
-        "Considera la cassaforte come bruciata. Una frase non può essere cambiata né ruotata, perché la frase è la chiave sotto cui è cifrato tutto - quindi la soluzione è spostarsi in una cassaforte nuova. Per prima cosa, nel vecchio account, esporta tutto: Impostazioni > Backup > Manuale > \"Tutto, non cifrato (.zip)\".",
-        "Disconnettiti, crea una nuova cassaforte (12 parole nuove) e reimporta l'esportazione da Impostazioni > Backup > Ripristina > \"Backup completo (.zip)\". Poi [elimina il vecchio account](/it/help/delete-account) da qualsiasi dispositivo ancora connesso: Impostazioni > Account > \"Elimina account e dati...\". Questo rimuove i suoi dati sincronizzati e taglia fuori chiunque possieda la vecchia frase. Se hai effettuato l'accesso con Google, Apple o GitHub, elimina prima il vecchio account, poi accedi di nuovo con lo stesso account Google, Apple o GitHub per avviare la cassaforte nuova.",
-        "Due cose da sistemare prima: [disdici lo spazio aggiuntivo attivo](/it/help/manage-storage-addon), se ne hai uno, perché l'eliminazione lo richiede, e tieni presente che [Pro resta sull'account su cui è stato acquistato](/it/help/pro-after-leak) anziché passare alla nuova cassaforte. Poi tieni la frase nuova in un password manager e in nessun altro posto: la prevenzione è tutta qui."
+        "Cambiala subito in Impostazioni > Sicurezza > Frase con \"Cambia frase\". L'app crea una nuova frase, quella trapelata smette di funzionare ovunque, e le tue note, i file, la cronologia, Pro e il tuo ID account restano. Ogni altro dispositivo ti chiederà la nuova frase una volta, e i browser collegati e la riga di comando si collegheranno di nuovo.",
+        "Nel primo passaggio, togli la spunta a qualsiasi accesso collegato o fattore 2FA che non riconosci: viene rimosso durante il cambio. Poi [attiva la 2FA](/it/help/enable-2fa) se è disattivata, perché altrimenti chi possiede la frase trapelata potrebbe cambiarla prima di te, mentre con la 2FA attiva ha bisogno anche del tuo telefono. Controlla in Impostazioni > Account > \"Dispositivi registrati\" e [rimuovi eventuali dispositivi](/it/help/remove-device) che non conosci.",
+        "I dati scritti prima del cambio vengono cifrati di nuovo in background, su ciascuno dei tuoi dispositivi che conserva la nuova frase. Tieni la nuova frase su carta o in un password manager a parte e in nessun altro posto."
       ]
     },
     "lost-device": {
@@ -708,6 +715,13 @@
       "a": [
         "Da qualsiasi dispositivo connesso, apri Impostazioni > Account > \"Dispositivi registrati\" e [rimuovi quello perso](/it/help/remove-device). La prossima volta che quel dispositivo va online viene disconnesso e i suoi dati locali vengono cancellati, entro circa un minuto dal suo utilizzo successivo. Resta elencato sotto \"Rimossi di recente\" per 72 ore, così puoi confermare che sia sparito.",
         "Attiva il blocco dell'app (PIN o biometria) su tutto ciò che è portatile e tieni attivo il blocco schermo del sistema operativo. Un dispositivo si cancella alla prima riconnessione, quindi fino ad allora sono quelle barriere locali a stare fra un telefono perso e le tue note. La chiave vera è la frase: chiunque la possieda può accedere di nuovo. Se sospetti che sia trapelata la frase stessa, segui invece la [guida per la frase compromessa](/it/help/phrase-compromised)."
+      ]
+    },
+    "own-storage-lost-device": {
+      "q": "Ho perso un dispositivo che usava il mio spazio di archiviazione. Cosa devo fare?",
+      "a": [
+        "[Rimuovi il dispositivo](/it/help/lost-device) come per qualsiasi dispositivo perso. Poi crea una nuova chiave o una nuova password presso il tuo provider di archiviazione, elimina lì la vecchia chiave e scegli \"Usa una nuova chiave\" o \"Usa una nuova password\" nella scheda del tuo spazio in Impostazioni > Archiviazione > Spazio proprio. Il dispositivo perso conservava il segreto del tuo spazio di archiviazione, e solo un segreto nuovo presso il provider lo esclude dal tuo spazio.",
+        "Cambiare solo la frase non basterebbe, perché il segreto del tuo spazio di archiviazione non raggiunge mai il nostro server. Le note, le immagini e i file ancora in attesa di caricamento sul dispositivo perso vanno persi con esso, per esempio su un telefono che era lontano da un NAS raggiungibile solo da casa. Ciò che è già nel tuo spazio di archiviazione resta lì."
       ]
     },
     "device-limit": {
@@ -758,6 +772,13 @@
       "a": [
         "No. La sincronizzazione tiene uguali tutti i dispositivi, quindi quando una nota viene eliminata su un dispositivo, viene eliminata su tutti. Un errore, un bug o un dispositivo rubato possono rimuovere le note ovunque in una volta, e la sincronizzazione non può restituirle.",
         "Un backup è una copia di un giorno precedente che la sincronizzazione non tocca. [I backup automatici](/it/help/automatic-backups) scrivono quella copia in una cartella che scegli e conservano le copie di più giorni. Se un backup contiene molti meno elementi di quello prima, e quello ne conteneva 20 o più, PrivacyNotes conserva le copie più vecchie finché non confermi, così una cassaforte svuotata per errore non scalza i tuoi buoni backup."
+      ]
+    },
+    "own-storage-backup": {
+      "q": "PrivacyNotes fa il backup del mio spazio di archiviazione?",
+      "a": [
+        "No. La cura del tuo spazio di archiviazione spetta a te: non possiamo ripararlo né ripristinarlo, e la nostra copia di backup non lo copre. Se il tuo spazio perde la versione di una nota, un'immagine o un file, lì è perso finché uno dei tuoi dispositivi che lo conserva ancora non lo carica di nuovo. I [backup automatici](/it/help/automatic-backups) continuano a funzionare, quindi lasciali attivi.",
+        "\"Controlla il mio spazio\" in Impostazioni > Archiviazione > Spazio proprio elenca le note e i file che mancano nel tuo spazio di archiviazione e propone di rimettere a posto quelli presenti su questo dispositivo. Il tuo spazio conserva anche dati per conto proprio: in un bucket che mantiene le vecchie versioni, queste restano dopo un'eliminazione e dopo un cambio di frase finché non le rimuovi dalla console del tuo provider, e Nextcloud conserva i file eliminati e sostituiti nel proprio cestino e nelle versioni finché non scadono."
       ]
     },
     "backup-cloud-folder": {
@@ -823,11 +844,19 @@
         "Poi apri Impostazioni > Backup > Ripristina, scegli \"Backup cifrato (.pnbackup, .pnbackupz)\" e seleziona il file più recente [dalla tua cartella dei backup](/it/help/automatic-backups). Il ripristino aggiunge ciò che manca all'account e conserva ciò che c'è già ([come funziona un ripristino](/it/help/restore-backup)). Un backup cifrato si apre solo nell'account che l'ha fatto."
       ]
     },
+    "restore-own-storage": {
+      "q": "Come ripristino le mie note dal mio spazio di archiviazione?",
+      "a": [
+        "Nelle app desktop (macOS, Windows e Linux) o nelle app per iPhone e Android, nella schermata iniziale di un dispositivo senza account, scegli \"Ripristina dal mio spazio\". Servono la tua frase di recupero, l'indirizzo del tuo spazio di archiviazione e il suo segreto, niente di nostro: l'app legge solo dal tuo spazio e non chiede nulla ai nostri server.",
+        "L'app chiede il segreto in una propria finestra, che indica il tuo spazio di archiviazione e nessun account: leggi l'indirizzo prima di digitare. La cassaforte resta su quel dispositivo finché non accedi. Se usavi un PIN, impostalo di nuovo: non è nel tuo spazio di archiviazione. La cronologia resta nel tuo spazio, senza essere letta.",
+        "Una nota persa o che non si apre viene esclusa e conteggiata. Dopo un cambio di frase, il ripristino richiede che almeno uno dei tuoi dispositivi si sia sincronizzato nel frattempo. L'ID account in Impostazioni > ID & Sync serve solo a saltare la ricerca della tua cartella e non apre nulla che la tua frase non apra già."
+      ]
+    },
     "backup-lost-phrase": {
       "q": "Ho perso la mia frase di recupero. I miei backup possono ancora aiutarmi?",
       "a": [
         "No, non se nessuno può farti accedere di nuovo. Un backup cifrato si apre solo con la chiave della tua frase, quindi con la custodia personale e senza frase nessuno può aprirlo, e nemmeno noi. Se ci hai lasciato conservare la tua chiave quando ti sei registrato con Google, Apple o GitHub, accedi con quell'accesso e i tuoi backup si aprono come prima ([frase persa](/it/help/lost-phrase)).",
-        "Un \"Tutto, non cifrato (.zip)\" fatto a mano è l'unico file che si ripristina in un nuovo account, perché non ha bisogno della frase. La soluzione migliore costa dieci secondi: oggi stesso conserva la tua frase di recupero in un gestore di password."
+        "Un \"Tutto, non cifrato (.zip)\" fatto a mano è l'unico file che si ripristina in un nuovo account, perché non ha bisogno della frase. La soluzione migliore costa dieci secondi: oggi stesso conserva la tua frase di recupero su carta o in un password manager a parte."
       ]
     },
     "restore-backup": {
@@ -861,7 +890,7 @@
     "upload-failed": {
       "q": "Perché il caricamento del mio file non è riuscito?",
       "a": [
-        "L'errore ti dice quale tetto hai raggiunto. Per file: 5 MB nel piano gratuito, 50 MB con Pro, [100 MB con un qualsiasi spazio aggiuntivo](/it/help/storage-addons). In totale: tutto ciò che sincronizzi deve stare nello spazio del tuo account (50 MB nel piano gratuito, 500 MB con Pro, di più con lo spazio aggiuntivo), quindi una quota piena fa fallire un caricamento anche quando il file è piccolo. È accettato qualsiasi tipo di file.",
+        "L'errore ti dice quale tetto hai raggiunto. Per file: 5 MB nel piano gratuito, 50 MB con Pro, [100 MB con un qualsiasi spazio aggiuntivo](/it/help/storage-addons). In totale: tutto ciò che sincronizzi deve stare nello spazio del tuo account (50 MB nel piano gratuito, 1 GB con Pro, di più con lo spazio aggiuntivo), quindi una quota piena fa fallire un caricamento anche quando il file è piccolo. È accettato qualsiasi tipo di file.",
         "Controlla la barra dello spazio nella vista File o in Impostazioni > Archiviazione, poi scegli la soluzione più economica: [libera spazio](/it/help/storage-usage), passa a un piano superiore, oppure riduci il file (le foto del telefono sono spesso originali da diversi MB; [un JPEG compresso](/it/help/image-quality) è una frazione della dimensione). Un caricamento che fallisce per mancanza di connessione viene conservato, non perso: il file resta su questo dispositivo e parte da solo appena torni online, e fino ad allora Impostazioni > ID & Sync lo conta come in attesa."
       ]
     },
@@ -878,6 +907,13 @@
         "Solo la copia sul server. Quando l'interruttore è attivo e nessuno dei tuoi dispositivi va online, e non viene usata nessuna estensione del browser o riga di comando collegata, per il periodo che hai scelto, da 1 mese a 5 anni, il server elimina le tue note cifrate, la loro cronologia, i tuoi file e le tue impostazioni. Dopo la fine del periodo aspetta altre due settimane prima di eliminare qualsiasi cosa (raramente fino a tre settimane, quando molti account scadono insieme), come margine di sicurezza: un dispositivo che va online in quel lasso di tempo ferma comunque l'eliminazione. Il tuo account resta, quindi la tua frase di recupero ti fa ancora accedere, e Pro resta. Anche un eventuale abbonamento allo spazio resta, e continua a rinnovarsi. Non arriva nessun avviso via email, e l'eliminazione non si può annullare. Copie cifrate dei file eliminati possono restare nel nostro cestino dei file e nei backup fino a 40 giorni.",
         "I tuoi dispositivi conservano le loro note. Quando un dispositivo torna online dopo un'eliminazione, smette di sincronizzare e prima ti chiede cosa fare: scarica un backup di tutto ciò che contiene, che potrai [ripristinare](/it/help/restore-backup) in seguito, poi rimuovi le note da quel dispositivo. Il dispositivo esce dall'account, e l'accesso successivo parte nell'account vuoto. Un file che questo dispositivo non ha mai aperto può essere già sparito dal server, e in quel caso il backup lo segnala come mancante. Tieni l'app aggiornata su ogni dispositivo, perché una versione più vecchia non può chiederti prima.",
         "Attivalo in Impostazioni > ID & Sync > \"Dead man's switch\" e scegli il periodo. Aprire l'app online su uno qualsiasi dei tuoi dispositivi, o usare un'estensione del browser o una riga di comando collegata, fa ripartire il tempo, quindi rimuovi una riga di comando che salva da sola, altrimenti l'interruttore resta in attesa. La \"Data di eliminazione\" in quella scheda mostra il primo giorno in cui l'eliminazione può avvenire, con le due settimane incluse. Puoi disattivare l'interruttore in qualsiasi momento per fermarlo."
+      ]
+    },
+    "own-storage-dead-mans-switch": {
+      "q": "Cosa fa il dead man's switch al mio spazio di archiviazione?",
+      "a": [
+        "Lo svuota, tramite i tuoi dispositivi. Il nostro server non può raggiungere il tuo spazio di archiviazione, quindi quando l'interruttore si attiva elimina la propria parte, e il primo dei tuoi dispositivi che torna online in seguito elimina le note, la cronologia, le impostazioni e i file di questo account dal tuo spazio. Un dispositivo lo fa solo quando le proprie impostazioni indicano che hai attivato l'interruttore mentre le tue note erano già lì, e il nostro server non può scrivere quelle impostazioni. Se nessuno dei tuoi dispositivi torna online, i tuoi contenuti cifrati restano nel tuo spazio di archiviazione.",
+        "Attiva quindi l'interruttore in un'app desktop (macOS, Windows o Linux) o nell'app per iPhone o Android: un dispositivo che non può raggiungere il tuo spazio di archiviazione non può configurarlo. Se lo avevi attivato prima che le tue note venissero spostate, Impostazioni > ID & Sync > \"Dead man's switch\" ti chiede di disattivarlo e riattivarlo. Ogni dispositivo propone comunque un backup della propria copia prima di rimuoverla, come per [ciò che l'interruttore elimina](/it/help/dead-mans-switch)."
       ]
     },
     "leaving": {
@@ -1027,7 +1063,7 @@
       "q": "Cosa succede se cancello i dati del browser o i cookie?",
       "a": [
         "L'app web tiene le tue note nella memoria del browser, quindi cancellare i dati del sito per PrivacyNotes elimina la copia locale e ti disconnette. Tutto ciò che era già sincronizzato è al sicuro: accedi con la tua frase di recupero e torna. Quello che non era ancora sincronizzato è perso, perché non ne abbiamo mai avuto una copia.",
-        "Quindi fai due cose. Controlla che il piè di pagina dica \"Sincronizzato\" prima di cancellare qualcosa, e tieni la frase in un gestore di password, perché un browser svuotato non può chiedertela gentilmente. [Le app desktop e mobile](/it/help/platforms) non sono toccate: [hanno una loro memoria](/it/help/data-on-disk), che una pulizia del browser non sfiora mai."
+        "Quindi fai due cose. Controlla che il piè di pagina dica \"Sincronizzato\" prima di cancellare qualcosa, e tieni la frase su carta o in un password manager a parte, perché un browser svuotato non può chiedertela gentilmente. [Le app desktop e mobile](/it/help/platforms) non sono toccate: [hanno una loro memoria](/it/help/data-on-disk), che una pulizia del browser non sfiora mai."
       ]
     },
     "phrase-not-saved": {
@@ -1097,8 +1133,8 @@
     "pro-after-leak": {
       "q": "La mia frase di recupero è trapelata. Perdo Pro?",
       "a": [
-        "Pro resta legato all'account su cui l'hai acquistato, e quell'account appartiene alla tua frase di recupero. Se la frase trapela e passi a una nuova cassaforte, Pro non si sposta con te, e nessuno può spostarlo a mano, nemmeno noi. L'app ti avvisa di questo all'iscrizione e di nuovo prima che tu esca.",
-        "Se hai acquistato Pro negli ultimi 30 giorni, puoi ottenere un [rimborso completo](/it/help/refunds) e riacquistarlo sulla nuova cassaforte. Ogni rimborso ci costa commissioni di pagamento, quindi per favore usalo solo se la frase è davvero trapelata. I passaggi per spostare le tue note e chiudere la vecchia cassaforte sono in [cosa fare se la tua frase è trapelata](/it/help/phrase-compromised). Tieni la nuova frase in un password manager e non digitarla da nessun'altra parte."
+        "No. Cambia la frase in Impostazioni > Sicurezza > Frase con \"Cambia frase\", e Pro resta, perché appartiene al tuo account, non alle parole. Restano anche le tue note, i file, lo spazio aggiuntivo e il tuo ID account.",
+        "I passaggi e cosa controllare subito dopo sono in [cosa fare se la tua frase è trapelata](/it/help/phrase-compromised). Attiva la [2FA](/it/help/enable-2fa) dopo il cambio e tieni la nuova frase su carta o in un password manager a parte, senza digitarla da nessun'altra parte."
       ]
     },
     "business-use": {
@@ -1121,6 +1157,57 @@
       "a": [
         "Lo spazio torna circa un giorno dopo l'eliminazione. Un file eliminato continua a contare [nella tua quota](/it/help/storage-usage) finché il file cifrato stesso non viene rimosso dallo spazio di archiviazione, sul server come su questo dispositivo. Quando succede, premi l'icona di aggiornamento accanto alla barra se mostra ancora il numero vecchio: ricalcola dal server. Un dispositivo rimasto offline continua a mostrare il proprio ultimo conteggio finché non recupera.",
         "Quell'attesa per il file cifrato è voluta. Eliminare un file dallo spazio di archiviazione è definitivo, non c'è cestino da cui ripescarlo. Un dispositivo che non ha finito di sincronizzarsi ha un quadro incompleto delle tue note, quindi potrebbe eliminare un'immagine che un'altra nota mostra ancora. Perciò un file aspetta almeno 24 ore, e lo rimuove solo un dispositivo che ha completato una sincronizzazione pulita. Fino ad allora continua a contare, quindi elimina per tempo quando sei vicino al limite."
+      ]
+    },
+    "own-storage": {
+      "q": "Posso conservare le mie note e i miei file in un mio bucket S3 o in una cartella WebDAV?",
+      "a": [
+        "Sì, con Pro, senza costi aggiuntivi. Impostazioni > Archiviazione > Spazio proprio sposta le tue note, la loro cronologia, le tue impostazioni, le tue immagini e i tuoi file in uno spazio di archiviazione a tua scelta, cifrati prima sul tuo dispositivo. Funziona con [provider S3 e WebDAV compatibili](/it/help/own-storage-supported). Noi continuiamo a gestire accesso, sincronizzazione e aggiornamenti, e [una piccola parte resta presso di noi](/it/help/own-storage-what-moves).",
+        "Ti servono un bucket o una cartella, meglio se vuoti, [una chiave o un utente dedicati](/it/help/own-storage-providers) che possano leggere, scrivere, elencare ed eliminare lì, e un indirizzo https con [un certificato pubblico](/it/help/own-storage-certificate). La configurazione testa il tuo spazio di archiviazione, poi copia tutto e verifica ogni elemento prima di passare l'account. Funziona nelle app desktop (macOS, Windows e Linux) e nelle app per iPhone e Android. L'app raggiunge il tuo spazio direttamente, mai attraverso un proxy di sistema, quindi una rete che lascia uscire il traffico solo tramite proxy lo blocca."
+      ]
+    },
+    "own-storage-supported": {
+      "q": "Quali provider di archiviazione funzionano con Spazio proprio?",
+      "a": [
+        "Funziona qualsiasi bucket compatibile con S3 o server WebDAV che supporti la protezione dalla sovrascrittura. Il test di configurazione integrato lo verifica automaticamente prima che venga spostato qualsiasi dato:",
+        "- **Compatibili con S3:** Cloudflare R2, Amazon S3, Hetzner, Wasabi, Scaleway, OVHcloud, RustFS e SeaweedFS.\n- **WebDAV:** Nextcloud, Synology WebDAV Server e Apache.\n- **Non compatibili:** Backblaze B2, Garage, nginx e rclone WebDAV non offrono la protezione dalla sovrascrittura e vengono rifiutati per evitare perdite di dati.\n- **Cloud drive per uso personale:** iCloud, Google Drive, Dropbox e OneDrive non offrono uno spazio di archiviazione S3 o WebDAV standard.\n- **Proton Drive:** non ancora supportato a causa di limiti da parte di Proton: il loro SDK è riservato a un uso personale e non commerciale e richiede le chiavi dell'intero account anziché una chiave limitata a una cartella.",
+        "Per una copia cifrata in un cloud drive per uso personale, indirizza [i backup automatici verso una cartella sincronizzata](/it/help/backup-cloud-folder) sul desktop. Consulta [la configurazione dei provider](/it/help/own-storage-providers) per i permessi."
+      ]
+    },
+    "own-storage-what-moves": {
+      "q": "Cosa viene spostato nel mio spazio di archiviazione e cosa resta su PrivacyNotes?",
+      "a": [
+        "Le tue note, la loro cronologia, le tue impostazioni, le tue immagini e i tuoi file vengono spostati, cifrati. Il nostro server conserva il tuo account, i tuoi dispositivi e Pro, più un piccolo indice per ogni nota: il suo ID, la versione, l'ora di modifica e se è stata eliminata. Anche dove si trova il tuo spazio di archiviazione (l'indirizzo, il bucket o la cartella, l'ID chiave o il nome utente) viene salvato da noi, bloccato con una chiave derivata dalla tua frase di recupero. [Il segreto del tuo spazio non arriva mai da noi](/it/help/own-storage-secret). Il tuo PIN resta da noi, cifrato.",
+        "L'estensione del browser, la riga di comando e le burn note continuano a funzionare: le loro piccole copie cifrate di sincronizzazione e la casella in entrata restano sui server di PrivacyNotes mentre le tue note, la cronologia, le impostazioni e i file vivono nel tuo spazio di archiviazione. Le nostre copie delle tue note e dei tuoi file vengono rimosse una settimana dopo lo spostamento, ciascuna solo dopo che uno dei tuoi dispositivi ha verificato che il tuo spazio la contiene."
+      ]
+    },
+    "own-storage-devices": {
+      "q": "Perché un dispositivo non mostra alcuna nota dopo che sono passato al mio spazio di archiviazione?",
+      "a": [
+        "Quel dispositivo non riesce a raggiungere il tuo spazio di archiviazione. L'app web non può ancora farlo, quindi una volta che le tue note sono nel tuo spazio mostra un avviso al posto delle note, della cronologia e delle impostazioni. Le app desktop (macOS, Windows e Linux) e le app per iPhone e Android invece possono farlo. Prima dello spostamento, la configurazione elenca ciascuno dei tuoi dispositivi che non può.",
+        "Ciò che un dispositivo di questo tipo conserva già resta su di esso, dietro l'avviso, e nulla viene più inviato a PrivacyNotes. L'avviso propone un backup di tutto, incluse le modifiche mai inviate, che puoi [ripristinare](/it/help/restore-backup) in un'app in grado di raggiungere il tuo spazio di archiviazione. L'accesso, l'elenco dei dispositivi, il piano e la fatturazione continuano a funzionare lì."
+      ]
+    },
+    "own-storage-secret": {
+      "q": "Dove dovrei conservare la chiave segreta o la password del mio spazio di archiviazione?",
+      "a": [
+        "In un posto sicuro fuori da PrivacyNotes, come su carta o in un password manager a parte (non nella Cassaforte di PrivacyNotes). Noi non lo riceviamo mai. Ciascuno dei tuoi dispositivi lo chiede una volta e lo conserva localmente, quindi ogni nuovo dispositivo lo chiederà di nuovo, e noi non possiamo restituirtelo.",
+        "Se lo perdi, crea una nuova chiave o una nuova password presso il tuo provider. Poi, nella scheda del tuo spazio in Impostazioni > Archiviazione > Spazio proprio, scegli \"Usa una nuova chiave\" o \"Usa una nuova password\". Ciascuno degli altri dispositivi conferma la modifica e lo chiede una volta. Con S3, una nuova chiave ha anche un nuovo ID chiave.",
+        "L'app chiede il segreto solo in una propria finestra, che indica il tuo spazio di archiviazione e il tuo account: leggi l'indirizzo indicato prima di digitare. Qualsiasi altra cosa ti chieda il segreto del tuo spazio, incluso un campo dentro la pagina, non è l'app."
+      ]
+    },
+    "own-storage-providers": {
+      "q": "Come configuro Nextcloud, Synology o un bucket per PrivacyNotes?",
+      "a": [
+        "Dai a PrivacyNotes un accesso dedicato che raggiunga un solo posto. Su Nextcloud, crea un utente solo per PrivacyNotes e una password per app per quell'utente, perché una password per app del tuo utente personale accede a tutti i tuoi file, calendari e contatti. Su Synology, usa un utente non amministratore, con permessi su una sola cartella condivisa. Per un bucket, crea un'access key che possa leggere, scrivere, elencare ed eliminare solo in quel bucket e nient'altro. Su Amazon S3, crea un utente IAM la cui policy indichi solo quel bucket, poi un'access key per quell'utente.",
+        "Due account nello stesso bucket restano separati solo con chiavi che raggiungono ciascuna la cartella di un singolo account, perché una chiave per l'intero bucket raggiunge entrambi. Dai quindi a ogni account il proprio bucket, oppure su WebDAV il proprio utente. Su WebDAV crea prima la cartella e usa il suo indirizzo completo, come `https://cloud.example.net/remote.php/dav/files/anna/PrivacyNotes/`. Su Synology ha una forma simile a `https://<name>.synology.me:5006/<shared folder>/`."
+      ]
+    },
+    "own-storage-certificate": {
+      "q": "Il mio NAS usa un proprio certificato. Come ne ottengo uno accettato dall'app?",
+      "a": [
+        "L'app accetta solo certificati emessi da autorità di certificazione pubbliche. Un NAS con il certificato preinstallato fallisce il test con \"Il tuo NAS usa un proprio certificato, che l'app non può verificare.\", e lo stesso vale per un certificato di un'autorità di certificazione domestica. Ci sono tre modi per ottenere un certificato pubblico:",
+        "- L'indirizzo gratuito offerto dal produttore del tuo NAS, con un certificato Let's Encrypt (Synology, QNAP). Viene verificato tramite DNS e non richiede porte aperte.\n- Un nome Tailscale, con HTTPS attivato nella tua tailnet. Ogni dispositivo che lo usa deve far parte della tua tailnet, e il nome della macchina compare nei log pubblici dei certificati. `tailscale serve` rinnova il certificato automaticamente; un file `tailscale cert` va rinnovato a mano prima che scada.\n- Un tuo dominio, con un certificato di Let's Encrypt. La verifica standard richiede la porta 80 aperta."
       ]
     },
     "spoiler-text": {
@@ -1153,6 +1240,17 @@
         "Queste sono le funzioni, e si combinano con `+`, `-`, `*`, `/`, `^` per una potenza, e le parentesi:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` e `COUNT` lavorano su un intervallo, come in `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` e `LOG` lavorano su un solo valore, come in `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` e `PHI` sono costanti, e `RAND` restituisce un numero casuale\n- `=B7-B2` sottrae una cella da un'altra, e `=SUM(B2:B10)*0.2` calcola una percentuale di un totale",
         "Fai clic su una cella che mostra un risultato e la formula torna visibile, pronta da modificare. La tua nota salva la formula stessa, mai il risultato, quindi un'esportazione e qualsiasi altra app Markdown mostrano `=SUM(B2:B10)` esattamente come l'hai scritta."
+      ]
+    },
+    "gpx-tracks": {
+      "q": "Posso aggiungere tracce GPS, percorsi o file GPX a una nota?",
+      "a": [
+        "Sì. Trascina un file `.gpx`, `.kml`, `.kmz` o `.geojson` direttamente in una nota, oppure scegli **Mappa / traccia GPS** dal menu Inserisci della barra di formattazione e passa a **Traccia / percorso**. Per archivi multipli da Strava, Google Maps, Organic Maps o una cartella di file GPX, apri Impostazioni > Trasferimento > Importa.",
+        "Per provare subito tutti i grafici e le statistiche supportati, scarica il file GPX di esempio e trascinalo in una nota (oppure importalo in Impostazioni > Trasferimento > Importa).",
+        "[Traccia GPX di esempio (.gpx)](/help/gpx-track-example.gpx)",
+        "PrivacyNotes disegna il percorso su una mappa ospitata sui nostri server (`maps.privacynotes.app`) e mostra solo le statistiche e i grafici presenti nel tuo file:",
+        "- Distanza, tempo in movimento e tempo totale, passo o velocità media e massima, dislivello positivo e negativo\n- Grafici interattivi su cui puoi passare il mouse o trascinare per spostare un punto in tempo reale lungo il percorso: Altitudine, Passo / Velocità, Frequenza cardiaca e Potenza\n- Parziali per chilometro o per miglio che evidenziano ogni tratto sulla mappa quando ci fai clic sopra\n- Cadenza, temperatura ambiente, calorie e chip dei punti di interesse con nome, quando sono presenti nel file",
+        "Passa tra **Metrico (km, m, °C)** e **Imperiale (mi, ft, °F)** in Impostazioni > Calendario > Data e ora. Le tracce vengono salvate all'interno di blocchi Markdown standard e cifrate sul tuo dispositivo insieme al resto della nota, e puoi esportare di nuovo qualsiasi traccia come file `.gpx` in ogni momento."
       ]
     },
     "statistics": {
@@ -1202,23 +1300,34 @@
     "ninja-quick-add": {
       "q": "Come aggiungo un evento o un'attività scrivendo una frase?",
       "a": [
-        "Premi Cmd+K o Ctrl+K, scrivi `+` e la frase, per esempio `+Dentista ven 15:00 1h prima`, e premi Invio. Ninja legge il giorno, l'ora, una durata, una ripetizione e un avviso, e il resto diventa il titolo. Ogni parte che ha letto compare come chip prima che tu prema Invio, così vedi prima il risultato. Premi Q in qualsiasi punto per aprire il campo con `+` già scritto.",
-        "Metti `attività`, `nota` o `diario` all'inizio o alla fine per scegliere il tipo; senza nulla, ottieni un evento. `/Viaggi` lo mette in una cartella, `#scuola` aggiunge un tag e `@lavoro` lo archivia in uno spazio. Per tenere una parola come testo, mettila fra virgolette (`\"Venerdì\" festa`) oppure clicca il suo chip. Vedi [le date che Ninja capisce](/it/help/ninja-dates). Ninja e il calendario sono gratuiti, e [gli avvisi suonano con Pro](/it/help/reminders)."
+        "Premi Cmd+K o Ctrl+K, scrivi `+` e la frase, per esempio `+Dentista ven 15:00 1h prima`, e premi Invio. Ninja legge il giorno, l'ora, una durata, una ripetizione, un avviso e una priorità, e il resto diventa il titolo. Ogni parte che ha letto compare come chip prima che tu prema Invio, così vedi prima il risultato. Premi Q in qualsiasi punto per aprire il campo con `+` già scritto.",
+        "Metti `attività`, `nota` o `diario` all'inizio o alla fine per scegliere il tipo; senza nulla, ottieni un evento (oppure un elenco di attività quando scrivi una priorità senza data). `/Viaggi` lo mette in una cartella, `#scuola` aggiunge un tag, `@lavoro` lo archivia in uno spazio, e `alta priorità` o `p1` imposta la priorità. Arrivi da un'altra app? [Ninja capisce anche le scorciatoie di aggiunta rapida di Super Productivity, Todoist, TickTick, Obsidian e altre](/it/help/ninja-short-syntax), e le traduce in parole normali mentre scrivi. Per tenere una parola come testo, mettila fra virgolette (`\"Venerdì\" festa`) oppure clicca il suo chip. Vedi [le date che Ninja capisce](/it/help/ninja-dates). Ninja e il calendario sono gratuiti, e [gli avvisi suonano con Pro](/it/help/reminders)."
       ]
     },
     "ninja-dates": {
       "q": "Quali date e orari posso scrivere in Ninja?",
       "a": [
-        "Ninja legge le date come le diresti a una persona. Scrivi una data da sola, come `domani` o `31 ott`, e la prima riga apre il calendario su quel giorno. Dopo `+`, le stesse parole impostano il giorno di un nuovo elemento:",
-        "- Giorni: `stasera`, `questo sabato`, `dopodomani`, `31 ott`, `2026-12-24`\n- Orari e durate: `mezzogiorno`, `alle 15`, `9-17`, `alle 15 per 30m`, `per 3 giorni`\n- Intervalli: `da ven a dom`, `20-25 ott`\n- Ripetizioni: `ogni lunedì`, `ultimo venerdì di ogni mese`, `ogni venerdì fino al 20 dic`, `ogni lunedì 10 volte`\n- Avvisi: `1h prima`, `avviso 1g e 1h`",
-        "Una data in cifre segue **Formato data** in Impostazioni > Data e ora, quindi `12/11` si legge prima il mese o prima il giorno come hai impostato. Un anno resta un anno: `31 ott 2027` non è mai le 20:27. Le parole delle date seguono la lingua dell'app, e la parola `add` funziona come `+` in inglese, mentre nella tua lingua è `aggiungi`. [Ninja è gratuito](/it/help/ninja)."
+        "Ninja legge le date come le diresti a una persona. Scrivi una data da sola, come `domani` o `31 ott`, e la prima riga apre il calendario su quel giorno. Dopo `+`, le stesse parole pianificano un nuovo elemento, e prima di `>>` [impostano un promemoria o una ripetizione in linea su un'attività](/it/help/ninja-add-to-list) (alle 9:00 se non indichi un orario):",
+        "- Giorni: `stasera`, `questo sabato`, `dopodomani`, `tra 3 giorni`, `31 ott`, `2026-12-24`\n- Orari e durate: `mezzogiorno`, `alle 15`, `9-17`, `alle 15 per 30m`, `per 3 giorni`\n- Intervalli: `da ven a dom`, `20-25 ott`\n- Ripetizioni: `ogni giorno feriale`, `ogni due venerdì`, `ultimo venerdì di ogni mese`, `ogni venerdì fino al 20 dic`, `ogni lunedì 10 volte`\n- Avvisi per eventi: `1h prima`, `avviso 1g e 1h`",
+        "Una data in cifre segue **Formato data** in Impostazioni > Calendario > Data e ora, quindi `12/11` si legge prima il mese o prima il giorno come hai impostato. Un anno resta un anno: `31 ott 2027` non è mai le 20:27. Le parole delle date seguono la lingua dell'app, e la parola `add` funziona come `+` in inglese, mentre nella tua lingua è `aggiungi`. Preferisci le scorciatoie con simboli di un'altra app? Vedi la [sintassi di aggiunta rapida supportata](/it/help/ninja-short-syntax). [Ninja è gratuito](/it/help/ninja), e [i promemoria suonano con Pro](/it/help/reminders)."
+      ]
+    },
+    "ninja-short-syntax": {
+      "q": "Ninja capisce la sintassi di aggiunta rapida di Todoist, Super Productivity, TickTick o altre app?",
+      "a": [
+        "Sì - e non devi mai impararne nulla a memoria. Ninja è progettato per capire parole normali nella tua lingua, senza alcuna sintassi da studiare. Tuttavia, se le tue dita conoscono già le scorciatoie di un'altra app, Ninja (`Cmd+K` o `Q`), l'inserimento negli elenchi con `>>` e il campo di aggiunta rapida di Attività le capiscono comunque - e ti mostrano discretamente sotto la versione in parole normali mentre scrivi.",
+        "`+Caffè con Anna #amici @13:00 t60m p1`",
+        "Quella riga crea un elemento oggi dalle 13:00 alle 14:00, con il tag `#amici` e priorità Alta (`P1`) - e Ninja suggerisce `Nessun simbolo necessario: 13:00 per 60m alta priorità` proprio sotto. Fai clic sul suggerimento per passare alle parole normali, oppure fai clic su un chip per tenere invece quella parola nel titolo.",
+        "**Sintassi supportata per app:**",
+        "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (data), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (durata), `+Cartella`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` o `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Cartella`, `#tag`, date naturali\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, date e orari naturali\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Cartella`, date e orari naturali\n- **Obsidian Tasks:** `#tag`, priorità (`🔺` / `⏫` Alta, `🔼` Media, `🔽` Bassa), date (`📅` / `🛫` / `⏳ 2026-12-12`), ripetizioni (`🔁 every week`)\n- **todo.txt:** `(A)` / `(B)` / `(C)` all'inizio, `+Cartella`, `due:2026-12-12`, `t:2026-12-12`",
+        "Indirizzi email (`max@example.com`), codici in maiuscolo (`Fix P1`), tipi di file (`mp3`) e punteggiatura (`Fatto!`) restano intatti nel titolo. Tutto gira in locale sul tuo dispositivo. [Ninja](/it/help/ninja) e le priorità sono gratuiti, mentre i [promemoria delle attività](/it/help/reminders) fanno parte di Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Come aggiungo attività a un elenco senza aprirlo?",
       "a": [
-        "In Ninja, scrivi le attività, poi `>>` e il nome dell'elenco, e premi Invio: `latte, uova >> spesa` aggiunge due attività in fondo al tuo elenco Spesa, e resti dove sei. Bastano poche lettere del nome. Un nome che nessun elenco ha ancora crea quell'elenco con le attività dentro. In una nota o in una pagina di diario, il testo entra come paragrafo.",
-        "Le virgole separano le attività, e le virgolette conservano una virgola, quindi `\"calze, calde\", caricabatterie` ne crea due. Un avviso a comparsa conferma cosa è stato aggiunto, e quando quell'elenco è aperto, un solo Annulla lo ritira. Ninja non scrive mai in [un elemento dietro il tuo PIN](/it/help/locked-vs-protected), in un elemento in sola lettura o in una bacheca Kanban. [Attività](/it/help/tasks) e Ninja sono gratuiti."
+        "In Ninja, scrivi le attività, poi `>>` e il nome dell'elenco, e premi Invio: `latte, uova >> spesa` aggiunge due attività al tuo elenco Spesa senza lasciare la nota. Bastano poche lettere del nome, e un nome nuovo crea quell'elenco per te. In un elenco di attività, [date, orari, ripetizioni](/it/help/ninja-dates) e priorità (come `Chiamare il dentista domani 9:00 p1 >> Commissioni`) mostrano l'anteprima e si salvano come chip in linea per promemoria e priorità (alle 9:00 se non indichi un orario). In una nota o in una pagina di diario, il testo entra come paragrafo.",
+        "Le virgole separano le attività, e le virgolette conservano una virgola, quindi `\"calze, calde\", caricabatterie` ne crea due. Un avviso a comparsa conferma cosa è stato aggiunto, e quando quell'elenco è aperto, un solo Annulla lo ritira. Ninja non scrive mai in [un elemento dietro il tuo PIN](/it/help/locked-vs-protected), in un elemento in sola lettura o in una bacheca Kanban. [Attività](/it/help/tasks), le priorità e Ninja sono gratuiti; i [promemoria delle attività](/it/help/reminders) richiedono Pro."
       ]
     },
     "window-zoom": {
@@ -1238,7 +1347,7 @@
     "date-format": {
       "q": "Posso cambiare il formato delle date?",
       "a": [
-        "Sì, in Impostazioni > Data e ora. **Formato data** offre Automatico, Prima il giorno, Prima il mese e Prima l'anno (ISO), e **Formato ora** offre Automatico, 24 ore e 12 ore. Automatico segue la lingua dell'app e la regione di ciascun dispositivo, e la tua scelta vale su tutti i tuoi dispositivi.",
+        "Sì, in Impostazioni > Calendario > Data e ora. **Formato data** offre Automatico, Prima il giorno, Prima il mese e Prima l'anno (ISO), e **Formato ora** offre Automatico, 24 ore e 12 ore. Automatico segue la lingua dell'app e la regione di ciascun dispositivo, e la tua scelta vale su tutti i tuoi dispositivi.",
         "[Le pagine di diario prendono il titolo dalla data](/it/help/journal), e **Titoli del diario**, nella stessa sezione, offre formati già pronti nel tuo formato data, oppure **Schema personalizzato** per crearne uno tuo con token come `YYYY`, `MMMM` e `ddd`, mentre le parole fra parentesi quadre restano come le hai scritte. Un nuovo schema vale solo per le nuove pagine. Per inserire la data di oggi in qualsiasi nota, premi Cmd+; su Mac o Ctrl+; su Windows e Linux, e aggiungi Shift per avere anche l'ora. È tutto gratuito."
       ]
     },
@@ -1246,7 +1355,7 @@
       "q": "Posso svuotare, ordinare o riordinare un elenco di attività?",
       "a": [
         "Sì. Il menu \"...\" della nota ha **Deseleziona tutti gli elementi** per riutilizzare un elenco, **Elimina elementi spuntati** per togliere quelli fatti e **Ordina elementi per stato** per spostare gli elementi spuntati sotto gli altri. Ognuno compare solo quando cambierebbe qualcosa. Elimina chiede prima conferma, mentre Ordina e Deseleziona si annullano con Cmd+Z o Ctrl+Z. In fondo alla nota trovi il conteggio dei progressi, per esempio \"3 di 6 spuntati\".",
-        "Per riordinare a mano, trascina la maniglia alla fine di un elemento. Gli elementi annidati si spostano con lui, ed Esc annulla il trascinamento. La maniglia compare al passaggio del mouse su un computer e resta appena visibile su uno schermo touch. Per impostazione predefinita, un elemento spuntato scende sotto quelli non spuntati del suo elenco; puoi disattivarlo con **Sposta in basso gli elementi spuntati** in Impostazioni > Editor. È tutto gratuito."
+        "Per riordinare a mano, trascina la maniglia alla fine di un elemento. Gli elementi annidati si spostano con lui, ed Esc annulla il trascinamento. La maniglia compare al passaggio del mouse su un computer e resta appena visibile su uno schermo touch. Per impostazione predefinita, un elemento spuntato scende sotto quelli non spuntati del suo elenco; puoi cambiarlo in **Lascia al suo posto** o **Raggruppati** (in una sezione Completate comprimibile) sotto **Alla spunta** in Impostazioni > Attività. È tutto gratuito."
       ]
     },
     "find-in-note": {
@@ -1281,7 +1390,7 @@
       "q": "I promemoria del calendario funzionano quando l'app è chiusa?",
       "a": [
         "Su un telefono sì: fino a 64 avvisi, fino a 400 giorni in anticipo, vengono affidati al telefono stesso, quindi suonano anche con PrivacyNotes chiuso; aprire e sbloccare l'app ne affida altri. Nell'app desktop un promemoria suona mentre l'app è in esecuzione, e in un browser mentre PrivacyNotes è aperto in una scheda. Ogni dispositivo programma i propri promemoria a partire dagli elementi che contiene, quindi nessun promemoria arriva dal server, e titolo, ora e giorno di un elemento si sincronizzano solo all'interno dell'elemento cifrato.",
-        "Aggiungi un avviso dalla riga Avviso della vista Pianificazione di un elemento, fino a cinque per elemento, e imposta i valori predefiniti in Impostazioni > Data e ora > Calendario, dove si trova anche \"Mostra i titoli nei promemoria\". [Un elemento protetto dal PIN](/it/help/locked-vs-protected) suona sempre come \"Promemoria\" con l'ora, e così ogni avviso programmato mentre il blocco dell'app è attivo. Un avviso affidato al telefono prima che il blocco fosse attivo può mantenere il suo titolo finché non suona. I promemoria fanno parte di Pro; [il calendario in sé è gratuito](/it/help/calendar)."
+        "Aggiungi un avviso dalla riga Avviso della vista Pianificazione di un elemento, fino a cinque per elemento, e imposta i valori predefiniti in Impostazioni > Calendario. Lì si trova anche \"Mostra i titoli nei promemoria\", con chip per ciascun tipo così puoi scegliere quali avvisi mostrano i nomi sulla schermata di blocco (gli elementi della Cassaforte e i farmaci restano nascosti per impostazione predefinita). [Un elemento protetto dal PIN](/it/help/locked-vs-protected) suona sempre come \"Promemoria\" con l'ora, e così ogni avviso programmato mentre il blocco dell'app è attivo. Un avviso affidato al telefono prima che il blocco fosse attivo può mantenere il suo titolo finché non suona. I promemoria fanno parte di Pro; [il calendario in sé è gratuito](/it/help/calendar)."
       ]
     },
     "calendar-time-zones": {
@@ -1372,8 +1481,8 @@
     "medication-reminder-privacy": {
       "q": "Un promemoria del farmaco mostra il nome del farmaco?",
       "a": [
-        "No. Ogni promemoria del farmaco riporta \"Promemoria farmaco\" e l'orario, qualunque sia il farmaco, così una schermata di blocco o un elenco di notifiche non mostra mai cosa prendi. Vale anche quando \"Mostra i titoli nei promemoria\" è attivo [per gli elementi del tuo calendario](/it/help/reminders).",
-        "Su un telefono gli orari dei promemoria vengono consegnati al telefono in anticipo, così suonano anche con l'app chiusa, e quegli avvisi contengono solo quel testo e l'orario. Toccarne uno apre l'app sul check-in di oggi, dove segni la dose."
+        "Non per impostazione predefinita. I promemoria dei farmaci riportano \"Promemoria farmaco\" e l'ora, così una schermata di blocco o un elenco di notifiche non mostra cosa prendi. Se vuoi includere il nome del farmaco, attiva il chip **Farmaci** in Impostazioni > Calendario > Mostra i titoli nei promemoria [per i tuoi avvisi](/it/help/reminders); gli avvisi restano comunque generici mentre il blocco dell'app è attivo.",
+        "Su un telefono gli orari dei promemoria vengono consegnati al telefono in anticipo, così suonano anche con l'app chiusa. Toccarne uno apre l'app sul check-in di oggi, dove segni la dose."
       ]
     },
     "medication-supply": {

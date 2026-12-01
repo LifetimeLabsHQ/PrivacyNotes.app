@@ -12,6 +12,7 @@ import {
   signResolveChallenge,
   type SupabaseClient,
 } from '@notes/shared';
+import { restoredIdentityHere } from './authOwnStorage';
 import { db, IDENTITY_BINDING_KEY } from './db';
 import { isDemoMode } from './demo';
 import { readFnErrorBody, type FnError } from './devices';
@@ -241,6 +242,8 @@ export async function phraseSignsFor(phrase: string, accountId: string, online =
     const signingPubkey = bytesToHex(publicKey);
     if (signingPubkey === accountId) return true;
     if ((await readIdentityBinding(seed, signingPubkey))?.accountId === accountId) return true;
+    // Own storage step 3 (a developer build): the local vault a restore built for this account with this phrase.
+    if ((await restoredIdentityHere(seed, signingPubkey))?.accountId === accountId) return true;
     if (!online) return false;
     const answer = await resolveRegistered(signingPubkey, privateKey);
     return answer?.status === 'current' && answer.accountId === accountId;

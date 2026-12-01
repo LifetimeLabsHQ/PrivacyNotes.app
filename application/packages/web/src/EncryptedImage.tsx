@@ -40,8 +40,9 @@ import { DeleteButton, IconButton } from './ui';
 import { IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, clampImageWidth } from './imageWidth';
 import { TextField } from './ui/fields';
 import { HoverLabel } from './HoverLabel';
-import { IMAGE_FIT_PX, currentImageOptions, processImage, type ImageOptions } from './imageProcessing';
+import { IMAGE_FIT_PX, currentImageOptions, processImage, shouldSuggestPhotoLocation, type ImageOptions } from './imageProcessing';
 import { attachmentIdForUrl, cachedAttachmentUrl, loadAttachmentData, readAttachmentUrl } from './EncryptedAttachment';
+import { PRO_BASE_STORAGE_BYTES } from './pricing';
 import { isBlobDamaged } from './blobDamaged';
 import { Callout, FeedbackButton } from './ui/feedback';
 import { FILE_REF_PREFIX, openMediaViewerInDoc, type MediaRef } from './mediaRefs';
@@ -655,6 +656,8 @@ const EncryptedImageView = memo(function EncryptedImageView({
   // retries it on its own and nothing is deleted; Try again reads it once
   // more. See blobDamaged.ts.
   const [damaged, setDamaged] = useState(false);
+  // Why a picture of an account in its own storage does not open (fig 9).
+  const [ownMiss, setOwnMiss] = useState<'unreachable' | 'notUploaded' | null>(null);
   // A failed native save can leave an empty or partial file, so the message
   // stays until a save succeeds; a dismissed dialog changes nothing.
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
@@ -709,6 +712,7 @@ const EncryptedImageView = memo(function EncryptedImageView({
     const RETRY_DELAYS = [0, 2000, 5000, 10000];
 
     void (async () => {
+      setOwnMiss(null);
       for (let attempt = 0; attempt < RETRY_DELAYS.length; attempt++) {
         if (cancelled) return;
         if (attempt > 0) {
@@ -737,6 +741,7 @@ const EncryptedImageView = memo(function EncryptedImageView({
           // On last attempt, surface the error
           if (attempt === RETRY_DELAYS.length - 1) {
             setError(err instanceof Error ? err.message : t('image.loadFailed'));
+            setOwnMiss(inOwnStorage() ? 'unreachable' : null);
             setLoading(false);
             pendingRetryIds.add(imageId);
             return;
@@ -749,6 +754,7 @@ const EncryptedImageView = memo(function EncryptedImageView({
       // background upload finishes and a subsequent sync completes.
       if (!cancelled) {
         setError(t('image.notFound'));
+        setOwnMiss(inOwnStorage() ? 'notUploaded' : null);
         setLoading(false);
         pendingRetryIds.add(imageId);
       }
@@ -795,18 +801,26 @@ const EncryptedImageView = memo(function EncryptedImageView({
   const handleRetry = useCallback(async () => {
     if (!source || !imageId) return;
     setDamaged(false);
+    // The last read's line goes while this one runs, or it would show beside the loading line or a damaged one.
+    setError(null);
+    setOwnMiss(null);
     setLoading(true);
     try {
       const url = await fetchSourceUrl(source);
       if (url) {
         setObjectUrl(url);
+        setError(null);
         return;
       }
       setError(t('image.notFound'));
+      setOwnMiss(inOwnStorage() ? 'notUploaded' : null);
       pendingRetryIds.add(imageId);
     } catch (err) {
       if (isBlobDamaged(err)) setDamaged(true);
-      else setError(err instanceof Error ? err.message : t('image.loadFailed'));
+      else {
+        setError(err instanceof Error ? err.message : t('image.loadFailed'));
+        setOwnMiss(inOwnStorage() ? 'unreachable' : null);
+      }
     } finally {
       setLoading(false);
     }
@@ -1170,7 +1184,29 @@ const EncryptedImageView = memo(function EncryptedImageView({
             {t('attachment.damaged')}
           </Callout>
         )}
-        {error && (
+        {error && ownMiss === 'unreachable' ? (
+          // Fig 9: the storage the account's files are in did not answer. A
+          // retry, no alarm: the picture is waiting, not lost.
+          <Callout
+            tone="warning"
+            title={t('ownStorage:app.pictureUnreachable')}
+            action={
+              <FeedbackButton
+                action="retry"
+                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); void handleRetry(); }}
+              >
+                {t('auth:signIn.tryAgain')}
+              </FeedbackButton>
+            }
+          >
+            {t('ownStorage:app.pictureNotHere')}
+          </Callout>
+        ) : error && ownMiss === 'notUploaded' ? (
+          // Fig 9: not in the storage yet; the device it was added on sends it. A full plan is not the reason here.
+          <Callout title={t('attachment.notUploaded')}>{t('ownStorage:app.pictureNotUploaded')}</Callout>
+        ) : error && (
           <Callout tone="danger">{error}</Callout>
         )}
         {objectUrl && !error && (
@@ -1326,6 +1362,11 @@ function getImageStore(): ImageStore | null {
   return _imageStore;
 }
 
+/** Whether this account's files are in its own storage, as this device knows now (fig 9). */
+function inOwnStorage(): boolean {
+  return getImageStore()?.inOwnStorageNow() ?? false;
+}
+
 /**
  * Save a stored picture under its alt text, or its id when it has none. The
  * upload pipeline stores WebP, so a name without an extension gets that one.
@@ -1363,22 +1404,23 @@ export async function loadStoredImageBytes(uuid: string): Promise<Uint8Array | n
  * store isn't ready or the blob isn't available yet.
  */
 export async function loadEncryptedImageUrl(uuid: string): Promise<string | null> {
+  return readEncryptedImageUrl(uuid).catch(() => null);
+}
+
+/** As loadEncryptedImageUrl, except that a read that failed throws: the viewer tells a storage that did not answer from a picture not there (fig 9). */
+export async function readEncryptedImageUrl(uuid: string): Promise<string | null> {
   const cached = blobUrlCache.get(uuid);
   if (cached) return cached;
   const store = getImageStore();
   if (!store) return null;
-  try {
-    const blob = await store.getImage(uuid);
-    if (!blob) return null;
-    const drawable = await drawablePicture(blob);
-    const existing = blobUrlCache.get(uuid);
-    if (existing) return existing;
-    const url = pictureObjectUrl(drawable);
-    blobUrlCache.set(uuid, url);
-    return url;
-  } catch {
-    return null;
-  }
+  const blob = await store.getImage(uuid);
+  if (!blob) return null;
+  const drawable = await drawablePicture(blob);
+  const existing = blobUrlCache.get(uuid);
+  if (existing) return existing;
+  const url = pictureObjectUrl(drawable);
+  blobUrlCache.set(uuid, url);
+  return url;
 }
 
 // ------------------------------------------------------------------
@@ -1512,7 +1554,7 @@ async function runPicturePipeline(file: File, opts: ImageOptions, onAccepted?: (
   // the module's own ceiling guards that path.
   if (opts.fitBox === null) {
     const maxBytes = _uploadContext.getQuota?.()?.maxBytes ?? 0;
-    const v = validateAttachment(file, _uploadContext.isPro, maxBytes > 500 * 1000 * 1000);
+    const v = validateAttachment(file, _uploadContext.isPro, maxBytes > PRO_BASE_STORAGE_BYTES);
     if (!v.ok) return { failure: 'failed', message: v.error, refused: true };
   }
 
@@ -1539,6 +1581,17 @@ async function runPicturePipeline(file: File, opts: ImageOptions, onAccepted?: (
   }
 }
 
+const photoGpsHandlers = new WeakMap<EditorView, (gps: { lat: number; lng: number }) => void>();
+
+/** Register a per-editor callback invoked when an uploaded photo carries EXIF GPS (read on-device before stripping). */
+export function registerPhotoGpsHandler(
+  view: EditorView,
+  handler: ((gps: { lat: number; lng: number }) => void) | null,
+): void {
+  if (handler) photoGpsHandlers.set(view, handler);
+  else photoGpsHandlers.delete(view);
+}
+
 async function handleImageUpload(
   file: File,
   view: EditorView,
@@ -1548,6 +1601,20 @@ async function handleImageUpload(
   // the encrypted store. The guard sits on the upload itself, so every door
   // into it is covered. Spec: docs/internal/specs/paste-pictures.md (section 3.3)
   if (plaintextViews.has(view)) return null;
+  // Read EXIF GPS on-device BEFORE processImage strips metadata, when the
+  // user's "Suggest note location from photos" setting is enabled.
+  let detectedGps: { lat: number; lng: number } | null = null;
+  if (shouldSuggestPhotoLocation() && photoGpsHandlers.has(view)) {
+    try {
+      const [{ extractExifGps }, buf] = await Promise.all([
+        import('./exifGps'),
+        file.arrayBuffer(),
+      ]);
+      detectedGps = extractExifGps(new Uint8Array(buf));
+    } catch {
+      detectedGps = null;
+    }
+  }
   // The placeholder tells the user something is happening while the
   // picture is decoded and encrypted, so it is drawn from inside the
   // pipeline and taken down again however the pipeline ends.
@@ -1559,7 +1626,11 @@ async function handleImageUpload(
   if (placeholderId) removePlaceholder(view, placeholderId);
   if (!stored) return null;
   const src = `${IMAGE_URI_PREFIX}${stored.uuid}`;
-  return placeImage(view, src, stored.name, placeholderPos ?? view.state.selection.to) ? src : null;
+  const placed = placeImage(view, src, stored.name, placeholderPos ?? view.state.selection.to);
+  if (placed && detectedGps && !view.isDestroyed) {
+    photoGpsHandlers.get(view)?.(detectedGps);
+  }
+  return placed ? src : null;
 }
 
 /**

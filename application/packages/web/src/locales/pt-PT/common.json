@@ -19,6 +19,9 @@
     "add": "Adicionar",
     "clearSearch": "Limpar a pesquisa"
   },
+  "pro": {
+    "feature": "Funcionalidade Pro"
+  },
   "state": {
     "loading": "A carregar...",
     "saving": "A guardar...",
@@ -53,7 +56,58 @@
   "hotkeys": {
     "heading": "Ajuda de atalhos",
     "typingNote": "A maioria dos atalhos é ignorada enquanto escreves num campo de texto, por isso teclas normais como J e K continuam a escrever J e K.",
-    "cheatSheet": "Guia de referência para imprimir"
+    "cheatSheet": "Guia de referência para imprimir",
+    "desktopMore": "A app para computador tem mais atalhos: separadores, secções e novos itens.",
+    "groups": {
+      "navigation": "Navegação",
+      "drawTools": "Ferramentas",
+      "drawEditing": "Edição"
+    },
+    "actions": {
+      "quickSwitcher": "Abrir o Ninja: encontrar, adicionar ou executar qualquer coisa",
+      "focusSearch": "Ir para a pesquisa",
+      "commandMode": "Comandos (ou escreve > na pesquisa)",
+      "moveInList": "Descer / subir na lista",
+      "listStep": "Anterior / seguinte na lista",
+      "history": "Recuar / avançar no histórico",
+      "goToSection": "Secção da barra lateral 1 a 9",
+      "switchSpace": "Mudar de espaço: Pessoal / Trabalho (Pro)",
+      "movePanes": "Painel seguinte / anterior",
+      "clearSearch": "Limpar pesquisa / filtros / fechar nota",
+      "newMenu": "Novo item, depois a sua letra",
+      "quickAdd": "Adição rápida: um título com um dia e uma hora",
+      "calendarKeys": "Calendário: hoje / dia / semana / mês / novo",
+      "vaultKeys": "Cofre: utilizador/palavra-passe/2FA/URL/abrir/grande/editar",
+      "moveToTrash": "Eliminar / perguntar",
+      "selectSeveral": "Selecionar vários itens",
+      "selectRange": "Selecionar um intervalo (ao selecionar)",
+      "openInTab": "Abrir num separador (ou clique do meio)",
+      "closeTab": "Fechar o separador",
+      "nextTab": "Separador seguinte / anterior",
+      "findInNote": "Procurar na nota (prime de novo para fechar)",
+      "toggleOutline": "Mostrar ou ocultar a estrutura",
+      "toggleConnections": "Mostrar ou ocultar as conexões",
+      "insertLink": "Inserir ligação (ao editar)",
+      "markdownView": "Vista Markdown ligada / desligada",
+      "invisibles": "Caracteres invisíveis ligados / desligados",
+      "insertDate": "Inserir data / data e hora",
+      "undoRedo": "Anular / refazer",
+      "headings": "Títulos",
+      "indentOutdent": "Aumentar / diminuir o avanço de uma lista",
+      "insertCallout": "Aviso ([! numa linha vazia)",
+      "openSettings": "Definições / ajuda do teclado",
+      "toggleSidebar": "Mostrar ou ocultar a barra lateral",
+      "toggleTheme": "Alternar entre modo claro / escuro",
+      "appZoom": "App maior / menor",
+      "zenMode": "Zen (Pro) / Ecrã inteiro",
+      "drawHand": "Mover a área de desenho (mão)",
+      "drawEditText": "Editar texto / terminar a edição",
+      "drawGroup": "Agrupar / desagrupar",
+      "drawZoom": "Ampliar / reduzir",
+      "drawZoomReset": "Repor o zoom / ajustar à vista",
+      "drawSearch": "Procurar no desenho",
+      "drawHelp": "Mostrar esta lista"
+    }
   },
   "palette": {
     "label": "Comandos",
@@ -176,8 +230,13 @@
   "sshKeyForm": {
     "label": "Etiqueta",
     "labelPlaceholder": "p. ex. chave de deploy do GitHub",
+    "host": "Utilizador / host",
+    "hostPlaceholder": "p. ex. ubuntu@192.168.1.100",
+    "copyHost": "Copiar utilizador / host",
     "publicKey": "Public key",
     "copyPublicKey": "Copiar chave pública",
+    "fingerprint": "Impressão digital da chave",
+    "copyFingerprint": "Copiar impressão digital",
     "privateKey": "Private key",
     "copyPrivateKey": "Copiar chave privada",
     "downloadPublicKey": "Descarregar chave pública",

@@ -206,7 +206,8 @@ function DockableWindowDemo() {
             <WindowSizeButtons
               docked={dockedPreview}
               wide={false}
-              isMobile={false}
+              canDock
+              canFull
               pickSize={(s) => setDockedPreview(s === 'side')}
               flipEdge={() => {}}
             />

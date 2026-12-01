@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect 與 PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes 只會讀取你明確開啟的健康指標（例如步數、睡眠、靜息心率、血壓、體重、飲水量、咖啡因或運動），用來填入你的每日日誌追蹤項目。\n\n你的健康資料都在你的裝置上讀取並加密。PrivacyNotes 絕不會寫入 Health Connect、絕不會販售或分享你的健康資料，也絕不會將它用於廣告。</string>
+    <string name="pn_hs_rationale_policy">隱私權政策</string>
+    <string name="pn_hs_rationale_close">關閉</string>
+</resources>

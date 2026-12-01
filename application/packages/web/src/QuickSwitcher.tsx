@@ -3,26 +3,30 @@ import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import type { FileItem } from './FilesList';
 import type { DirectoryEntry } from './markdownFolder/fileAccess';
-import { editedAtOf, journalOn } from './notesViewUtils';
+import { editedAtOf, journalOn, noteMatchesStrictTerms } from './notesViewUtils';
 import type { ContextMenuItem } from './ContextMenu';
-import { indexedPlaceText, searchIndexReady, searchNotes } from './search';
-import { CREATE_PREFIX, FOLDER_PREFIX, TAG_PREFIX, appendLines, asWebAddress, dayOfQuery, spanOfQuery, emptyMessage, quotePart, readSwitcherQuery, splitAppend, textHit, bodySnippet } from './switcherQuery';
+import { indexedPlaceText, notesHolding, searchIndexReady, searchNotes } from './search';
+import { CREATE_PREFIX, FOLDER_PREFIX, TAG_PREFIX, appendLines, asWebAddress, dayOfQuery, spanOfQuery, emptyMessage, quotePart, readSwitcherQuery, splitAppend, textHit, bodySnippet, transformBeforeAppend } from './switcherQuery';
 import { typeGlyph } from './NoteRow';
 import i18n from './i18n';
 import { intlLocale } from './languages';
-import { engineWords, parseQuickAdd, readWords, type QuickAdd, type QuickAddType } from './quickAdd';
+import { engineWords, parseQuickAdd, plainWordsHint, readWords, replaceShorthandWithPlain, type QuickAdd, type QuickAddType } from './quickAdd';
+import { previewQuickTaskWithCtx } from './quickTaskLine';
+import { taskPriorityLabel, taskPriorityToneClass } from './taskPrioritySyntax';
+import { formatTaskReminderLabel, formatTaskRepeatLabel } from './taskReminderText';
 import { describeSchedule } from './scheduleText';
 import { useEscapeToClose } from './useEscapeToClose';
 import { isImeComposing } from './imeComposing';
-import { foldForMatch, textMatcher, type TextMatch } from './textMatch';
+import { foldForMatch, queryMatchesFields, textMatcher, textTermsMatcher, type TextMatch, type TextTermsMatch } from './textMatch';
 import { formatDay, formatRelative, relativeDayName, toLocalIso } from './intlFormat';
 import { dayNumber } from './schedule';
 import { countDays } from './dayCount';
 import { hhmm } from './localDate';
 import { activeLocale, ensureSettingsSearchLoaded } from './i18n';
-import { NEW_GLYPHS, ArrowElbowDownRight, ArrowSquareOut, ArrowsHorizontal, BellSimple, Ruler, Briefcase, CalendarBlank, CalendarDot, Check, Clock, DotsThreeOutlineVertical, ArrowLeft, Folder, Hash, ListChecks, MapPin, PencilSimple, Compass, MagnifyingGlass, Palette, Plus, Repeat, Sparkle, Terminal, X, type Icon, type IconProps } from './icons';
+import { NEW_GLYPHS, ArrowElbowDownRight, ArrowSquareOut, ArrowsHorizontal, BellSimple, Ruler, Briefcase, CalendarBlank, CalendarDot, Check, Clock, DotsThreeOutlineVertical, ArrowLeft, Flag, Folder, Hash, ListChecks, MapPin, PencilSimple, Compass, MagnifyingGlass, Palette, Plus, Repeat, Sparkle, Terminal, X, type Icon, type IconProps } from './icons';
 import { HoverLabel } from './HoverLabel';
 import { KATANA_LINE, NinjaIcon } from './NinjaIcon';
+import { isTouchOnly } from './touchOnly';
 import { isNinjaDragHandle } from './ninjaHost';
 import { helpPath } from './localeRoutes';
 import { openExternal } from './openExternal';
@@ -34,7 +38,7 @@ import { railLabels, runSettingsSearch, tabOf } from './settingsSearch/SettingsS
 import { FolderGlyph, PathGlyph, TagGlyph, useItemLookResolver, useNoteIconPaths } from './looks/LookGlyph';
 import { normalizeTag } from './notesRepo';
 import { foldText } from './textFold';
-import { ProMark, SETTINGS_EYEBROW } from './ui';
+import { Button, ProMark, SETTINGS_EYEBROW } from './ui';
 import { SECTIONS_IN_FEATURES, noteRecentCommand, readRecentCommands } from './ninjaFeatures';
 import { DARK_THEMES, LIGHT_THEMES, THEME_DISPLAY_NAME, customChoice, isFreeTheme, themeSwatch, useTheme, type CustomSnapshot, type Theme, type ThemeChoice } from './theme';
 import { customThemeEntries, teamThemeEntries } from './customThemeUI';
@@ -114,7 +118,7 @@ function FooterHint({ keys, children }: { keys: string[]; children: string }) {
   );
 }
 /** The word's reveal: a max-width cap, not a grid track (see EditorSlotPill). */
-const HINT_WORD = 'max-w-0 overflow-hidden whitespace-nowrap [@media(hover:hover)]:group-hover:max-w-[12rem] transition-[max-width] duration-150 ease-out';
+const HINT_WORD = 'max-w-0 overflow-hidden whitespace-nowrap [@media(hover:hover)]:group-hover:max-w-[12rem] transition-[max-width] duration-100 ease-out';
 
 const optionId = (i: number) => `pn-quick-switcher-${i}`;
 const GROUP_RULE = 'mt-1.5 pt-1 border-t border-divider';
@@ -135,7 +139,7 @@ const TOP_MIN = 3;
 /** How many rows the Best match group holds at most. */
 const TOP_LIMIT = 3;
 
-type Mark = Pick<TextMatch, 'start' | 'end'> | null | undefined;
+type Mark = (Pick<TextMatch, 'start' | 'end'> & { ranges?: ReadonlyArray<readonly [number, number]> }) | null | undefined;
 
 function Glyph({ as: C }: { as: ComponentType<IconProps> }) {
   return <C size={16} />;
@@ -159,13 +163,18 @@ function ThemeSwatch({ colors }: { colors: readonly string[]; size?: number }) {
 /** The part of a title the query matched, marked as the settings search marks it. */
 function Highlighted({ text, mark }: { text: string; mark: Mark }) {
   if (!mark) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, mark.start)}
-      <mark className="rounded-sm bg-accent/20 text-inherit">{text.slice(mark.start, mark.end)}</mark>
-      {text.slice(mark.end)}
-    </>
-  );
+  const ranges = mark.ranges ?? [[mark.start, mark.end] as const];
+  if (ranges.length === 0) return <>{text}</>;
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (let i = 0; i < ranges.length; i++) {
+    const [start, end] = ranges[i]!;
+    if (start > cursor) parts.push(text.slice(cursor, start));
+    parts.push(<mark key={i} className="rounded-sm bg-accent/20 text-inherit">{text.slice(start, end)}</mark>);
+    cursor = end;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return <>{parts}</>;
 }
 
 type Snippet = { text: string; start: number; end: number } | null;
@@ -217,6 +226,7 @@ type Row =
   | { kind: 'search'; everything: boolean }
   | { kind: 'create'; type: QuickAddType; parsed: QuickAdd; lead: boolean }
   | { kind: 'syntax'; id: SyntaxId }
+  | { kind: 'syntaxApps' }
   | { kind: 'example'; n: number; text: string; parsed: QuickAdd };
 
 /** The example sentences of `quickAdd.examples`, numbered from 1. */
@@ -231,6 +241,7 @@ const SYNTAX = [
   { id: 'length', Icon: ArrowsHorizontal },
   { id: 'repeat', Icon: Repeat },
   { id: 'alert', Icon: BellSimple },
+  { id: 'priority', Icon: Flag },
   { id: 'place', Icon: Hash },
   { id: 'space', Icon: Briefcase },
   { id: 'type', Icon: ListChecks },
@@ -280,6 +291,7 @@ export default function QuickSwitcher({
   titleOf,
   sectionOf,
   canOpenInTab,
+  forceNewTab = false,
   onOpen,
   linkOf,
   onEditLink,
@@ -302,6 +314,7 @@ export default function QuickSwitcher({
   daySection,
   themes,
   remote,
+  learn,
   onClose,
 }: {
   /** ">" opens it in command mode, "+" in the quick add. */
@@ -337,6 +350,9 @@ export default function QuickSwitcher({
   /** The section an item lives in, as the sidebar names and draws it. */
   sectionOf: (n: LocalNote) => { label: string; icon: Icon } | undefined;
   canOpenInTab: boolean;
+  /** When true (opened from the phone tab switcher's "Find note"), picking any
+   *  note or search match opens it in a new tab instead of replacing the active tab. */
+  forceNewTab?: boolean;
   onOpen: (n: LocalNote, inTab: boolean) => void;
   /**
    * A bookmark's link, or null for every other item and for a bookmark
@@ -393,6 +409,10 @@ export default function QuickSwitcher({
     folders: readonly { id: string; name: string }[];
     /** Spaces is on, so "@work" means something. */
     spaces: boolean;
+    /** Pro task reminders are unlocked; when false, date/time tokens stay literal. */
+    alertsUnlocked?: boolean;
+    /** Opens the Pro upgrade sheet from a locked reminder preview chip. */
+    onUpgradeAlerts?: () => void;
     onCreate: (q: QuickAdd, type: QuickAddType) => void;
     /** Adds lines to an item that exists: as tasks to a task list. */
     onAppend: (n: LocalNote, lines: string[], asTasks: boolean) => void;
@@ -416,6 +436,14 @@ export default function QuickSwitcher({
     onCreateTag: (tag: string) => void;
     /** A new top folder, then its filter. */
     onCreateFolder: (name: string) => void;
+  };
+  /** Central Ninja learning doors: clicking the header Ninja icon opens the
+   *  overview (or Quick tasks on touch-only), and the empty-query view lists
+   *  the three learn entries under "Learn" directly above Recent. */
+  learn?: {
+    onOverview: () => void;
+    onQuickTasks: () => void;
+    onQuickEvents: () => void;
   };
   onClose: () => void;
 }) {
@@ -600,17 +628,17 @@ export default function QuickSwitcher({
       (recentRank.get(a.id) ?? Infinity) - (recentRank.get(b.id) ?? Infinity) ||
       editedAtOf(b).localeCompare(editedAtOf(a));
     if (!q) return [...live].sort(byRecency).slice(0, LIMIT).map((n): Row => ({ kind: 'item', n, m: null }));
-    const match = textMatcher(itemText);
+    const match = textTermsMatcher(itemText);
     const byId = new Map(live.map((n) => [n.id, n]));
     // A Markdown file has no note behind it, so it sorts after the items of
     // the same rank.
-    type Hit = { row: Row; m: TextMatch; n?: LocalNote; exact?: boolean };
+    type Hit = { row: Row; m: TextTermsMatch; n?: LocalNote; exact?: boolean };
     const hits: Hit[] = [];
     for (const n of live) {
       const title = titleOf(n);
       const m = match(title);
       // A title typed whole leads the ones it starts: "Plan" before "Planet".
-      if (m) hits.push({ row: { kind: 'item', n, m }, m, n, exact: m.start === 0 && m.end >= title.trimEnd().length });
+      if (m) hits.push({ row: { kind: 'item', n, m }, m, n, exact: m.exactPhrase && m.start === 0 && m.end >= title.trimEnd().length });
     }
     const titled = new Set(hits.map((h) => h.n!.id));
     // Attachments only: a picture's name is made from its note's title. A
@@ -627,7 +655,11 @@ export default function QuickSwitcher({
       if (m) hits.push({ row: { kind: 'markdown', e, title, m }, m });
     }
     return hits
-      .sort((a, b) => b.m.rank - a.m.rank || Number(!!b.exact) - Number(!!a.exact) || (a.n && b.n ? byRecency(a.n, b.n) : a.n ? -1 : b.n ? 1 : 0))
+      .sort((a, b) =>
+        Number(b.m.exactPhrase) - Number(a.m.exactPhrase) ||
+        b.m.rank - a.m.rank ||
+        Number(!!b.exact) - Number(!!a.exact) ||
+        (a.n && b.n ? byRecency(a.n, b.n) : a.n ? -1 : b.n ? 1 : 0))
       .slice(0, LIMIT)
       .map((h) => h.row);
   }, [commandMode, scope, actionsFor, q, itemText, notes, recentIds, titleOf, files, markdown]);
@@ -637,15 +669,26 @@ export default function QuickSwitcher({
   const bodyOfRef = useRef(bodyOf);
   bodyOfRef.current = bodyOf;
   // The items that hold the query in their text and not in their title, in
-  // the list search's own order (the same index). The index never read a
-  // body behind the PIN, and `bodyOf` keeps its snippet out too.
+  // the list search's own order (the same index, plus substring and compound
+  // matches from `notesHolding`). The index never read a body behind the PIN,
+  // and `bodyOf` keeps its snippet out too.
   const textRows = useMemo((): Row[] => {
     if (mode !== 'jump' || actionsFor || q.length < TEXT_MIN || !searchIndexReady()) return [];
     const titled = new Set(items.flatMap((r) => (r.kind === 'item' ? [r.n.id] : [])));
     const byId = new Map(notes.map((n) => [n.id, n]));
+    const ranked = searchNotes(q);
+    const seen = new Set<string>(ranked);
+    const candidateIds: string[] = [...ranked];
+    for (const id of notesHolding(q)) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        candidateIds.push(id);
+      }
+    }
+    const visibleMetaMatch = queryMatchesFields(q);
     const out: Row[] = [];
     let looked = 0;
-    for (const id of searchNotes(q)) {
+    for (const id of candidateIds) {
       // A query that is mostly markup ("[x]") hits thousands of items whose
       // match the reader cannot see; past a few dozen, stop looking.
       if (++looked > TEXT_SCAN) break;
@@ -653,6 +696,7 @@ export default function QuickSwitcher({
       if (!n || n.trashed === 1 || titled.has(id)) continue;
       const body = bodyOfRef.current(n);
       if (body === null) continue;
+      if (!noteMatchesStrictTerms(n, q)) continue;
       // The name of its place first: it is short, and it says at once why
       // the item is listed (GitHub #753).
       const place = bodySnippet(indexedPlaceText(n), q);
@@ -662,12 +706,20 @@ export default function QuickSwitcher({
         continue;
       }
       const hit = textHit(body, q, SNIPPET_TYPES.has(n.type));
-      if (!hit) continue;
-      out.push({ kind: 'text', n, snippet: hit.snippet });
-      if (out.length >= TEXT_LIMIT) break;
+      if (hit) {
+        out.push({ kind: 'text', n, snippet: hit.snippet });
+        if (out.length >= TEXT_LIMIT) break;
+        continue;
+      }
+      // Title + header tags match (e.g. one word in title, another in tags,
+      // nothing in body): still visible to the reader, never hidden markup.
+      if (n.tags.length > 0 && visibleMetaMatch([titleOf(n), ...n.tags])) {
+        out.push({ kind: 'text', n, snippet: null });
+        if (out.length >= TEXT_LIMIT) break;
+      }
     }
     return out;
-  }, [mode, actionsFor, q, items, notes]);
+  }, [mode, actionsFor, q, items, notes, titleOf]);
 
   // The item's own menu, filtered by what is typed after Tab.
   const actionRows = useMemo((): Row[] => {
@@ -822,9 +874,10 @@ export default function QuickSwitcher({
     };
     const plain = read('event');
     // Typed with no "+" and no word of a day or a time, a name that matched
-    // nothing is a note before it is an event ("address").
-    const dated = plain.parts.some((p) => p.kind !== 'tag' && p.kind !== 'folder' && p.kind !== 'space');
-    const first: QuickAddType = plain.type ?? (creating || dated || defaultDay ? 'event' : 'note');
+    // nothing is a note before it is an event ("address"). Priority alone
+    // points to a task list first.
+    const dated = plain.parts.some((p) => p.kind !== 'tag' && p.kind !== 'folder' && p.kind !== 'space' && p.kind !== 'priority');
+    const first: QuickAddType = plain.type ?? (plain.priority && !dated && !defaultDay ? 'task' : creating || dated || defaultDay ? 'event' : 'note');
     return ([first, ...(['event', 'note', 'task', 'journal'] as const).filter((x) => x !== first)])
       .map((type, k): Row => ({ kind: 'create', type, parsed: type === 'event' ? plain : read(type), lead: k === 0 }));
   }, [quickAdd, readCtx, commandMode, scope, actionsFor, creating, q, createText]);
@@ -864,7 +917,8 @@ export default function QuickSwitcher({
   // name yet, the day's journal entry and the task lists opened last.
   const appendRows = useMemo((): Row[] => {
     if (!append || !quickAdd) return [];
-    const lines = appendLines(append.text);
+    // Keep quotes on task lines so `formatQuickTask` honors keep-as-text quotes.
+    const lines = appendLines(append.text, true);
     if (!lines.length) return [];
     const recentRank = new Map(recentIds.map((id, i) => [id, i]));
     const byRecency = (a: LocalNote, b: LocalNote) =>
@@ -889,15 +943,15 @@ export default function QuickSwitcher({
       // A named item that takes no text is listed too, with the reason, in
       // its rank: Enter on it adds nothing, and never makes a second list of
       // the same name that would hold the text without its protection.
-      const match = textMatcher(append.target);
+      const match = textTermsMatcher(append.target);
       const want = foldForMatch(append.target);
       const exact = (n: LocalNote) => foldForMatch(titleOf(n).trim()) === want;
       targets = kinds
         .flatMap((k) => {
           const m = match(titleOf(k.n));
-          return m ? [{ ...k, rank: m.rank, exact: exact(k.n) }] : [];
+          return m ? [{ ...k, rank: m.rank, exactPhrase: m.exactPhrase, exact: exact(k.n) }] : [];
         })
-        .sort((a, b) => Number(b.exact) - Number(a.exact) || b.rank - a.rank || Number(!!a.why) - Number(!!b.why) || byRecency(a.n, b.n));
+        .sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.exactPhrase) - Number(a.exactPhrase) || b.rank - a.rank || Number(!!a.why) - Number(!!b.why) || byRecency(a.n, b.n));
       // A name no item has: the list it names, made with the lines in it, so
       // the ">>" never ends in nothing.
       if (!targets.some((h) => !h.why || h.exact)) {
@@ -915,6 +969,27 @@ export default function QuickSwitcher({
       return { kind: 'append', n, lines: asTasks ? lines : [append.text], asTasks };
     });
   }, [append, quickAdd, notes, recentIds, titleOf]);
+  // Live preview of priority, reminder, repeat, and plain-words hints for ">>" task rows.
+  const appendTaskPreviews = useMemo(() => {
+    if (!append || !quickAdd || !readCtx) return null;
+    const rawLines = appendLines(append.text, true);
+    if (!rawLines.length) return null;
+    const plainLines = appendLines(append.text);
+    const nowDate = new Date();
+    const today = toLocalIso(nowDate);
+    const ctx = { ...readCtx, today, now: hhmm(nowDate) };
+    const allowReminder = quickAdd.alertsUnlocked ?? true;
+    const items = rawLines.map((raw, idx) => {
+      const preview = previewQuickTaskWithCtx(raw, ctx, allowReminder);
+      const fullReminder = !allowReminder ? (previewQuickTaskWithCtx(raw, ctx, true)?.reminder ?? null) : null;
+      const lockedReminder = fullReminder?.time ? fullReminder : null;
+      return { raw, plain: plainLines[idx] ?? raw, preview, lockedReminder };
+    });
+    const hasAny = items.some((x) => x.preview || x.lockedReminder);
+    const parts = items.flatMap((x) => x.preview?.shownParts ?? []);
+    const hints = items.map((x) => x.preview?.hint).filter((h): h is string => !!h);
+    return { items, today, hasAny, parts, plainHint: hints.length ? hints.join(', ') : null };
+  }, [append, quickAdd, readCtx]);
   // Whole sentences, each with what it becomes: a click types it.
   const exampleRows = useMemo((): Row[] => {
     if (!creating || !quickAdd || q || !readCtx) return [];
@@ -926,7 +1001,10 @@ export default function QuickSwitcher({
   }, [creating, quickAdd?.folders, q, readCtx, tShell]);
   const syntaxRows = useMemo(
     (): Row[] => (creating && quickAdd && !q
-      ? SYNTAX.filter((s) => s.id !== 'space' || quickAdd.spaces).map((s): Row => ({ kind: 'syntax', id: s.id }))
+      ? [
+          ...SYNTAX.filter((s) => s.id !== 'space' || quickAdd.spaces).map((s): Row => ({ kind: 'syntax', id: s.id })),
+          { kind: 'syntaxApps' },
+        ]
       : []),
     [creating, quickAdd, q],
   );
@@ -1026,6 +1104,10 @@ export default function QuickSwitcher({
     const below = el.scrollHeight - el.scrollTop - el.clientHeight > 1;
     setFadeAt(below ? (pinRef.current?.offsetHeight ?? 0) : null);
   }, []);
+  useLayoutEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+    measureFade();
+  }, [query, actionsFor, measureFade]);
   useLayoutEffect(measureFade, [rows, measureFade]);
   const count = rows.length;
   const at = Math.min(active, Math.max(0, count - 1));
@@ -1038,8 +1120,10 @@ export default function QuickSwitcher({
     document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' });
   };
 
-  /** The link of a row that is a bookmark with one. */
+  /** The link of a row that is a bookmark with one. Suppressed in `forceNewTab`
+   *  mode so bookmark rows open into a new editor tab rather than launching URLs. */
   const linkAt = (i: number): string | null => {
+    if (forceNewTab) return null;
     const row = rows[i];
     return row?.kind === 'item' ? (linkOf?.(row.n) ?? null) : null;
   };
@@ -1083,6 +1167,11 @@ export default function QuickSwitcher({
       setActive(0);
       return;
     }
+    if (row.kind === 'syntaxApps') {
+      setQuery(`${CREATE_PREFIX}${tShell('quickAdd.appsHint.sample')}`);
+      setActive(0);
+      return;
+    }
     const typed = row.kind === 'command' ? PREFIX_OF[row.entry.id] : undefined;
     if (typed) {
       setQuery(typed.prefix);
@@ -1105,11 +1194,11 @@ export default function QuickSwitcher({
     else if (row.kind === 'append') quickAdd!.onAppend(row.n, row.lines, row.asTasks);
     else if (row.kind === 'appendNew') quickAdd!.onAppendNew(row.title, row.lines);
     else if (row.kind === 'make') quickAdd!.makers[row.maker.id]?.(row.text);
-    else if (row.kind === 'text') onOpen(row.n, inTab && canOpenInTab);
-    else if (link && row.kind === 'item' && !inTab) {
+    else if (row.kind === 'text') onOpen(row.n, (inTab || forceNewTab) && canOpenInTab);
+    else if (link && row.kind === 'item' && !(inTab || forceNewTab)) {
       if (edit && onEditLink) onEditLink(row.n);
       else openExternal(link, { browser: true });
-    } else if (row.kind === 'item') onOpen(row.n, inTab && canOpenInTab);
+    } else if (row.kind === 'item') onOpen(row.n, (inTab || forceNewTab) && canOpenInTab);
     else if (row.kind === 'file') onOpenFile(row.f);
     else if (row.kind === 'markdown') onOpenMarkdown(row.e);
     else if (row.kind === 'command') {
@@ -1129,18 +1218,24 @@ export default function QuickSwitcher({
   /** Mod+Enter runs the list search from any row, so it never needs the arrows. */
   const searchKeys = KEY_OS === 'mac' ? '⌘↵' : 'Ctrl+↵';
 
-  /** What a quick add makes, in words: the day, the time, the repeat, the alerts. */
-  const sentenceOf = (parsed: QuickAdd, type: QuickAddType) =>
-    parsed.day
-      ? describeSchedule({
-          day: parsed.day,
-          ...(parsed.end ? { end: parsed.end } : {}),
-          ...(parsed.time ? { time: parsed.time } : {}),
-          ...(parsed.timeEnd ? { timeEnd: parsed.timeEnd } : {}),
-          ...(parsed.repeat && type === 'event' ? { repeat: parsed.repeat } : {}),
-          ...(parsed.alerts.length ? { alerts: parsed.alerts } : {}),
-        }, tShell)
-      : null;
+  /** What a quick add makes, in words: the day, the time, the repeat, the alerts, and priority. */
+  const sentenceOf = (parsed: QuickAdd, type: QuickAddType) => {
+    const bits: string[] = [];
+    if (parsed.day) {
+      bits.push(describeSchedule({
+        day: parsed.day,
+        ...(parsed.end ? { end: parsed.end } : {}),
+        ...(parsed.time ? { time: parsed.time } : {}),
+        ...(parsed.timeEnd ? { timeEnd: parsed.timeEnd } : {}),
+        ...(parsed.repeat && type !== 'journal' ? { repeat: parsed.repeat } : {}),
+        ...(parsed.alerts.length ? { alerts: parsed.alerts } : {}),
+      }, tShell));
+    }
+    if (parsed.priority) {
+      bits.push(`${tShell(`taskPriority.level.${parsed.priority}`)} (${taskPriorityLabel(parsed.priority)})`);
+    }
+    return bits.length ? bits.join(' · ') : null;
+  };
 
   const option = (
     i: number,
@@ -1240,6 +1335,108 @@ export default function QuickSwitcher({
     const n = noteAt(i);
     return n ? () => enterActions(n, i) : undefined;
   };
+  const renderAppendTaskDetail = (lines: string[], selected: boolean): ReactNode => {
+    if (!appendTaskPreviews || !appendTaskPreviews.hasAny) {
+      return appendTaskPreviews
+        ? appendTaskPreviews.items.map((x) => x.plain).join(LINES_JOIN)
+        : lines.join(LINES_JOIN);
+    }
+    const { items, today, parts, plainHint } = appendTaskPreviews;
+    return (
+      <>
+        <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 whitespace-normal">
+          {items.map((item, k) => {
+            const p = item.preview;
+            const title = p ? p.parsed.title.trim() : item.plain;
+            const repeatText = p?.reminder?.repeat ? formatTaskRepeatLabel(p.reminder.repeat, t) : '';
+            return (
+              <span key={k} className="inline-flex flex-wrap items-center gap-1">
+                {k > 0 && <span aria-hidden="true">{LINES_JOIN.trim()}</span>}
+                <span>{title}</span>
+                {p?.priority && (
+                  <span className={`pn-task-priority-chip !cursor-default ${taskPriorityToneClass(p.priority)}`}>
+                    <Flag weight="fill" className="pn-task-priority-ico" aria-hidden="true" />
+                    <span>{taskPriorityLabel(p.priority)}</span>
+                  </span>
+                )}
+                {p?.reminder && (
+                  <span className={`${p.reminder.time ? 'pn-task-reminder-chip' : 'pn-task-date-chip'} !cursor-default`}>
+                    {p.reminder.time
+                      ? <BellSimple className="pn-task-reminder-ico" aria-hidden="true" />
+                      : <CalendarBlank className="pn-task-reminder-ico" aria-hidden="true" />}
+                    <span>{formatTaskReminderLabel(p.reminder, today)}</span>
+                    {repeatText && (
+                      <>
+                        <span className="opacity-60" aria-hidden="true">·</span>
+                        <Repeat className="pn-task-reminder-ico" aria-hidden="true" />
+                        <span>{repeatText}</span>
+                      </>
+                    )}
+                  </span>
+                )}
+                {!p?.reminder?.time && item.lockedReminder && selected && quickAdd?.onUpgradeAlerts && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onClose();
+                      quickAdd.onUpgradeAlerts!();
+                    }}
+                    className="pn-task-reminder-chip"
+                  >
+                    <BellSimple className="pn-task-reminder-ico" aria-hidden="true" />
+                    <span>{formatTaskReminderLabel(item.lockedReminder, today)}</span>
+                    <ProMark />
+                  </button>
+                )}
+              </span>
+            );
+          })}
+          {selected && parts.length > 0 && (
+            <span className="ms-0.5 inline-flex flex-wrap gap-1 align-middle">
+              {parts.map((part, k) => (
+                <button
+                  key={k}
+                  type="button"
+                  title={tShell('quickAdd.keepAsText')}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setQuery((cur) => transformBeforeAppend(cur, (head) => quotePart(head, part.text)));
+                  }}
+                  className="rounded bg-accent/15 px-1 text-meta text-accent-strong hover:bg-accent/25"
+                >
+                  {part.text}
+                </button>
+              ))}
+            </span>
+          )}
+        </span>
+        {selected && plainHint && (
+          <span className="mt-0.5 block whitespace-normal">
+            <button
+              type="button"
+              title={tShell('quickAdd.plainHintApply')}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setQuery((cur) =>
+                  transformBeforeAppend(cur, (head) =>
+                    items.reduce((acc, x) => (x.preview ? replaceShorthandWithPlain(acc, x.preview.parsed) : acc), head),
+                  ),
+                );
+              }}
+              className="text-start text-meta text-pn-muted hover:text-accent transition"
+            >
+              {tShell('quickAdd.plainHint', { words: plainHint })}
+            </button>
+          </span>
+        )}
+      </>
+    );
+  };
   const renderRow = (row: Row, i: number): ReactNode => {
     if (row.kind === 'item') {
       const view = sectionOf(row.n);
@@ -1255,7 +1452,7 @@ export default function QuickSwitcher({
           {row.n.archived === 1 ? `${t('notes:noteRow.archived')} · ` : ''}
           {formatRelative(editedAtOf(row.n))}
         </>,
-        { tone: toneOf(row.n.type), ...lookOf(row.n), strong: true, link: !!linkOf?.(row.n), more: moreFor(i), ownText: 'title' },
+        { tone: toneOf(row.n.type), ...lookOf(row.n), strong: true, link: !forceNewTab && !!linkOf?.(row.n), more: moreFor(i), ownText: 'title' },
       );
     }
     if (row.kind === 'text') {
@@ -1295,8 +1492,8 @@ export default function QuickSwitcher({
       const label = row.asTasks
         ? tShell('quickAdd.addTasks', { count: row.lines.length, title })
         : tShell('quickAdd.addLine', { title });
-      // " · " between the tasks: a task's own comma ("socks, warm") stays readable.
-      return option(i, `append:${row.n.id}`, ArrowElbowDownRight, label, row.lines.join(LINES_JOIN), { tone: toneOf(row.n.type), strong: true });
+      const detail = row.asTasks ? renderAppendTaskDetail(row.lines, i === at) : row.lines.join(LINES_JOIN);
+      return option(i, `append:${row.n.id}`, ArrowElbowDownRight, label, detail, { tone: toneOf(row.n.type), strong: true });
     }
     if (row.kind === 'appendHint') {
       return option(
@@ -1320,7 +1517,7 @@ export default function QuickSwitcher({
         'append-new',
         typeGlyph('task').Icon,
         tShell('quickAdd.newListWith', { count: row.lines.length, title: row.title }),
-        row.lines.join(LINES_JOIN),
+        renderAppendTaskDetail(row.lines, i === at),
         { tone: toneOf('task'), strong: true },
       );
     }
@@ -1470,6 +1667,9 @@ export default function QuickSwitcher({
       const s = SYNTAX.find((x) => x.id === row.id)!;
       return option(i, `syntax-${row.id}`, s.Icon, tShell(`quickAdd.syntax.${row.id}.label`), tShell(`quickAdd.syntax.${row.id}.examples`));
     }
+    if (row.kind === 'syntaxApps') {
+      return option(i, 'syntax-apps', Sparkle, tShell('quickAdd.appsHint.label'), tShell('quickAdd.appsHint.detail'));
+    }
     if (row.kind === 'create') {
       const { parsed, type } = row;
       const { Icon } = typeGlyph(type);
@@ -1477,32 +1677,51 @@ export default function QuickSwitcher({
         ? tShell('quickAdd.createNamed', { type: tShell(`quickAdd.types.${type}`), title: parsed.title })
         : tShell(`quickAdd.types.${type}`);
       const sentence = sentenceOf(parsed, type);
+      const plainHint = row.lead ? plainWordsHint(parsed) : null;
       return option(
         i,
         `create-${type}`,
         <Icon />,
         label,
         <>
-          {sentence}
-          {/* What the words were read as. A click keeps that text in the
-              title instead, by putting it in quotes. */}
-          {parsed.parts.length > 0 && row.lead && (
-            <span className="ms-1.5 inline-flex flex-wrap gap-1 align-middle">
-              {parsed.parts.map((part, k) => (
-                <button
-                  key={k}
-                  type="button"
-                  title={tShell('quickAdd.keepAsText')}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setQuery((cur) => quotePart(cur, part.text));
-                  }}
-                  className="rounded bg-accent/15 px-1 text-meta text-accent-strong hover:bg-accent/25"
-                >
-                  {part.text}
-                </button>
-              ))}
+          <span>
+            {sentence}
+            {/* What the words were read as. A click keeps that text in the
+                title instead, by putting it in quotes. */}
+            {parsed.parts.length > 0 && row.lead && (
+              <span className="ms-1.5 inline-flex flex-wrap gap-1 align-middle">
+                {parsed.parts.map((part, k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    title={tShell('quickAdd.keepAsText')}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setQuery((cur) => quotePart(cur, part.text));
+                    }}
+                    className="rounded bg-accent/15 px-1 text-meta text-accent-strong hover:bg-accent/25"
+                  >
+                    {part.text}
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
+          {plainHint && (
+            <span className="mt-0.5 block whitespace-normal">
+              <button
+                type="button"
+                title={tShell('quickAdd.plainHintApply')}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setQuery((cur) => replaceShorthandWithPlain(cur, parsed));
+                }}
+                className="text-start text-meta text-pn-muted hover:text-accent transition"
+              >
+                {tShell('quickAdd.plainHint', { words: plainHint })}
+              </button>
             </span>
           )}
         </>,
@@ -1570,11 +1789,36 @@ export default function QuickSwitcher({
               the box says its own name. Spec: docs/internal/design/patterns/145-150.md
               section 146 */}
           {/* The mark plays the sidebar button's katana cut once each time
-              the box opens: the animation runs on mount. */}
-          <span className="pn-ninja-open relative flex shrink-0 overflow-hidden rounded-md" aria-hidden="true">
-            <span className="pn-jump-charge" />
-            <NinjaIcon size={40} tone="real" />
-          </span>
+              the box opens: the animation runs on mount. Clicking it opens the
+              Ninja overview in Settings as a central learning hub. */}
+          {learn ? (
+            <HoverLabel
+              label={t('settings:ninjaGuide.learnTip')}
+              position="below-start"
+              className="flex shrink-0"
+            >
+              <button
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (!isTouchOnly()) learn.onOverview();
+                  else learn.onQuickTasks();
+                  onClose();
+                }}
+                aria-label={t('settings:ninjaGuide.learnTip')}
+                className="pn-ninja-open relative flex shrink-0 overflow-hidden rounded-md cursor-pointer transition hover:opacity-85 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                <span className="pn-jump-charge" aria-hidden="true" />
+                <NinjaIcon size={40} tone="real" />
+              </button>
+            </HoverLabel>
+          ) : (
+            <span className="pn-ninja-open relative flex shrink-0 overflow-hidden rounded-md" aria-hidden="true">
+              <span className="pn-jump-charge" />
+              <NinjaIcon size={40} tone="real" />
+            </span>
+          )}
           {/* Commands, dates and names, not prose: no red lines, no autocorrect. */}
           <input
             autoFocus
@@ -1643,8 +1887,8 @@ export default function QuickSwitcher({
                 else open(at, e.altKey, e.shiftKey || action === 1);
               }
             }}
-            placeholder={actionsFor ? t('quickSwitcher.actionsPlaceholder') : t('quickSwitcher.placeholder')}
-            aria-label={creating ? tShell('quickAdd.placeholder') : t('quickSwitcher.placeholder')}
+            placeholder={actionsFor ? t('quickSwitcher.actionsPlaceholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : t('quickSwitcher.placeholder')}
+            aria-label={creating ? tShell('quickAdd.placeholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : t('quickSwitcher.placeholder')}
             role="combobox"
             aria-expanded
             aria-controls="pn-quick-switcher-list"
@@ -1656,6 +1900,7 @@ export default function QuickSwitcher({
           <HoverLabel label={t(query ? 'actions.clearSearch' : 'actions.close')} position="below-end" className="-me-2 flex shrink-0">
             <button
               type="button"
+              data-ninja-close
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 if (!query) return onClose();
@@ -1671,6 +1916,39 @@ export default function QuickSwitcher({
           </HoverLabel>
         </div>
         <div id="pn-quick-switcher-list" ref={listRef} onScroll={measureFade} role="listbox" className="max-h-[max(33vh,15rem)] overflow-y-auto pt-1 [&:not(:has(.sticky))]:pb-1">
+          {learn && !q && !commandMode && !scope && !creating && !actionsFor && (
+            <div className="pb-1">
+              <div className={GROUP_HEADER}>{t('shell:helpMenu.learn')}</div>
+              <div className="flex flex-wrap items-center gap-1.5 px-3.5 pt-0.5 pb-1">
+                {!isTouchOnly() && (
+                  <Button
+                    icon={<NinjaIcon size={16} />}
+                    tabIndex={-1}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => { learn.onOverview(); onClose(); }}
+                  >
+                    {t('settings:ninjaGuide.overviewTab')}
+                  </Button>
+                )}
+                <Button
+                  icon={<NinjaIcon size={16} />}
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { learn.onQuickTasks(); onClose(); }}
+                >
+                  {t('settings:ninjaGuide.tasksTab')}
+                </Button>
+                <Button
+                  icon={<NinjaIcon size={16} />}
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { learn.onQuickEvents(); onClose(); }}
+                >
+                  {t('settings:ninjaGuide.eventsTab')}
+                </Button>
+              </div>
+            </div>
+          )}
           {count === 0 && (
             <div className="px-3.5 py-3 text-compact text-pn-muted">
               {t(emptyMessage(mode, query, !!quickAdd))}
@@ -1678,10 +1956,11 @@ export default function QuickSwitcher({
           )}
           {groups.map((g, gi) => {
             const headerId = `pn-quick-switcher-group-${gi}`;
+            const hasRuleAbove = gi > 0 || (!!learn && !q && !commandMode && !scope && !creating && !actionsFor);
             return (
               <div key={gi} role="group" aria-labelledby={g.header ? headerId : undefined}>
                 {g.header && (
-                  <div className={`flex items-center justify-between gap-2 pe-3.5 ${gi ? GROUP_RULE : ''}`}>
+                  <div className={`flex items-center justify-between gap-2 pe-3.5 ${hasRuleAbove ? GROUP_RULE : ''}`}>
                     {/* The menu of the item goes back to the rows by a button too:
                         Shift+Tab and Escape need a keyboard. */}
                     {actionsFor && gi === 0 ? (
@@ -1740,7 +2019,7 @@ export default function QuickSwitcher({
           {selectedLink && <FooterHint keys={['⇧↵']}>{t('quickSwitcher.edit')}</FooterHint>}
           {noteAt(at) && <FooterHint keys={['Tab']}>{t('quickSwitcher.actions')}</FooterHint>}
           {actionsFor && <FooterHint keys={['⇧Tab']}>{t('quickSwitcher.back')}</FooterHint>}
-          {canOpenInTab && !commandMode && !scope && !actionsFor && !creating && (
+          {canOpenInTab && !forceNewTab && !commandMode && !scope && !actionsFor && !creating && (
             <FooterHint keys={[KEY_OS === 'mac' ? '⌥↵' : 'Alt+↵']}>{t('quickSwitcher.openInTab')}</FooterHint>
           )}
           {/* The prefixes, named while the field is empty and they can be typed. */}

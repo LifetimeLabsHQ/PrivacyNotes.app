@@ -10,10 +10,15 @@ import { useTranslation } from 'react-i18next';
 import { Button, IconButton, StatusLine, TextField } from '../ui';
 import { Microphone, Record } from '../icons';
 import { formatDuration, recordingStamp } from '../formatDuration';
+import { SETTINGS_SELECT } from '../settingsUI';
+import { useElementHeight } from '../useElementSize';
 import { useDashboardEnv, type QuickCaptureMode } from './env';
 
 /** Same 15-minute safety cap as AudioRecorder.tsx. */
 const MAX_RECORDING_SECONDS = 15 * 60;
+/** From this body height the card holds a writing box in place of the one
+ *  line: a card made taller gives the room to the text, not to air. */
+const TALL_MIN_PX = 104;
 
 type CaptureStatus = 'idle' | 'saving' | 'recording' | 'uploading';
 
@@ -25,6 +30,8 @@ export function QuickCaptureWidget({ mode }: { mode: QuickCaptureMode }) {
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null);
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  const tall = useElementHeight(root) >= TALL_MIN_PX;
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -152,8 +159,36 @@ export function QuickCaptureWidget({ mode }: { mode: QuickCaptureMode }) {
       ? t('shell:dashboard.quickCapture.placeholderNote')
       : t('shell:dashboard.quickCapture.placeholderJournal');
 
+  const savedLink = saved && (
+    <button
+      type="button"
+      onClick={() => env.open(saved.id)}
+      className="min-w-0 self-start truncate text-meta font-medium text-accent hover:underline"
+    >
+      {t('shell:dashboard.quickCapture.savedTo', { title: saved.title })}
+    </button>
+  );
+  const errorLine = error && <StatusLine tone="danger">{error}</StatusLine>;
+  const actions = (
+    <div className="ms-auto flex shrink-0 items-center gap-1.5">
+      <IconButton
+        label={t('shell:dashboard.quickCapture.voice')}
+        tone="accent"
+        disabled={status === 'saving'}
+        onClick={() => void startVoice()}
+      >
+        <Microphone aria-hidden="true" />
+      </IconButton>
+      <Button
+        type="submit"
+        action="add"
+        disabled={!text.trim() || status === 'saving'}
+      />
+    </div>
+  );
+
   return (
-    <div className="flex h-full min-h-0 flex-col justify-center gap-1.5">
+    <div ref={setRoot} className={`flex h-full min-h-0 flex-col gap-1.5 ${tall && status === 'idle' ? '' : 'justify-center'}`}>
       {status === 'recording' ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-1.5">
           <Record weight="fill" aria-hidden="true" className="shrink-0 animate-pulse text-danger" />
@@ -167,6 +202,39 @@ export function QuickCaptureWidget({ mode }: { mode: QuickCaptureMode }) {
         <div className="flex items-center py-1">
           <StatusLine busy>{t('shell:dashboard.quickCapture.savingVoice')}</StatusLine>
         </div>
+      ) : tall ? (
+        // A taller card is a writing box: Enter saves, Shift+Enter starts a
+        // new line (a task stays one line).
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitText();
+          }}
+          className="flex min-h-0 flex-1 flex-col gap-1.5"
+        >
+          <textarea
+            value={text}
+            onChange={(e) => {
+              setText(mode === 'task' ? e.target.value.replace(/[\r\n]+/g, ' ') : e.target.value);
+              if (error) setError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              void submitText();
+            }}
+            placeholder={placeholder}
+            aria-label={t('shell:dashboard.w.quickCapture.name')}
+            disabled={status === 'saving'}
+            dir="auto"
+            className={`${SETTINGS_SELECT} min-h-0 w-full flex-1 resize-none`}
+          />
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+            {savedLink}
+            {errorLine}
+            {actions}
+          </div>
+        </form>
       ) : (
         <form
           onSubmit={(e) => {
@@ -187,35 +255,12 @@ export function QuickCaptureWidget({ mode }: { mode: QuickCaptureMode }) {
             disabled={status === 'saving'}
             className="min-w-[9rem] flex-1"
           />
-          <div className="ms-auto flex shrink-0 items-center gap-1.5">
-            <IconButton
-              label={t('shell:dashboard.quickCapture.voice')}
-              tone="accent"
-              disabled={status === 'saving'}
-              onClick={() => void startVoice()}
-            >
-              <Microphone aria-hidden="true" />
-            </IconButton>
-            <Button
-              type="submit"
-              action="add"
-              disabled={!text.trim() || status === 'saving'}
-            />
-          </div>
+          {actions}
         </form>
       )}
 
-      {saved && (
-        <button
-          type="button"
-          onClick={() => env.open(saved.id)}
-          className="self-start truncate text-meta font-medium text-accent hover:underline"
-        >
-          {t('shell:dashboard.quickCapture.savedTo', { title: saved.title })}
-        </button>
-      )}
-
-      {error && <StatusLine tone="danger">{error}</StatusLine>}
+      {!(tall && status === 'idle') && savedLink}
+      {!(tall && status === 'idle') && errorLine}
     </div>
   );
 }

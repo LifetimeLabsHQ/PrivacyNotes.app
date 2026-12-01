@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useAuth } from './auth';
 import { dropPhraseFragment } from './qrSignIn';
 import { QrLinkNotice } from './QrLinkNotice';
@@ -18,7 +19,8 @@ import {
   type PinWrapBlob,
   type ReplacedPinWrap,
 } from './biometric';
-import { shouldPromptForAppLock, markAppUnlocked, clearPinUnlock, hasPin, holdPinWrapUpgrade } from './pin';
+import { shouldPromptForAppLock, markAppUnlocked, clearPinUnlock, hasDuressPin, hasPin, holdPinWrapUpgrade } from './pin';
+import { executeDuressWipe, setLiveDuressHandle } from './duressWipe';
 import { clearPin, phraseMatches } from './pinRecovery';
 import { phraseOwnsThisDevice } from './authStorage';
 import { phraseSignsFor } from './identity';
@@ -114,6 +116,10 @@ if (hasStoredPhrase()) {
   } else {
     void import('./NotesView');
   }
+  // Preload Onboarding when a duress PIN is active so an offline/airplane-mode
+  // duress wipe on web lands cleanly on the signed-out screen instead of a
+  // missing chunk or browser offline error page.
+  if (hasDuressPin()) void import('./Onboarding').catch(() => {});
 } else {
   void import('./Onboarding');
 }
@@ -123,7 +129,35 @@ if (hasStoredPhrase()) {
 const ShortcutSignInCard = lazy(() => import('./ShortcutOffer').then((m) => ({ default: m.ShortcutSignInCard })));
 
 export default function App() {
-  const { auth, supabase, forceSignOut, signInWithPhrase, unlockLocally, finishPhraseChangeWithPin } = useAuth();
+  const { auth, supabase, forceSignOut, clearAuthMemoryForDuress, signInWithPhrase, unlockLocally, finishPhraseChangeWithPin } = useAuth();
+
+  useEffect(() => {
+    const authed =
+      auth.status === 'authenticated'
+        ? auth
+        : auth.status === 'device_limit_reached'
+          ? { pubkey: auth.pubkey, encryptionKey: auth.encryptionKey, signingPrivateKey: auth.signingPrivateKey, fpPepper: auth.fpPepper }
+          : auth.status === 'phrase_replaced'
+            ? { pubkey: auth.pubkey, encryptionKey: auth.encryptionKey }
+            : null;
+    setLiveDuressHandle({
+      authed,
+      supabase,
+      onWiped: () => {
+        unlockPhraseRef.current = null;
+        flushSync(() => {
+          clearAuthMemoryForDuress();
+          setLocked(false);
+          setMarketingSlug(null);
+          setQrLinkOpened(false);
+          setShortcutCardOpen(false);
+        });
+      },
+    });
+    return () => {
+      setLiveDuressHandle({ authed: null, supabase: null });
+    };
+  }, [auth, supabase, clearAuthMemoryForDuress]);
 
   // Explicit per-language marketing URL (/de, /en, ...). Locale slugs are the
   // public marketing site and stay browsable at that URL for everyone -
@@ -262,12 +296,11 @@ export default function App() {
     return shouldPromptForAppLock(settings.appLockTimeoutMinutes);
   });
 
-  // Arm the native cover the operating system photographs in place of the
-  // notes. Settings writes carry it from then on (writeLocal in
-  // userSettings.ts); a cold start writes nothing, so it starts here.
+  // Push the device-local capture block (and phone app-switcher cover) at boot
+  // so native state matches this device's stored switch, off included.
   // Spec: docs/internal/specs/app-switcher-privacy-screen.md
   useEffect(() => {
-    applyPrivacyScreen(loadLocalSettings().appLockEnabled);
+    applyPrivacyScreen();
   }, []);
 
   // In the apps a PIN wrap written before the device-key seal moves under it
@@ -707,6 +740,7 @@ export default function App() {
         onPinVerified={auth.status === 'authenticated' || auth.status === 'phrase_replaced' ? () => { markAppUnlocked(); setLocked(false); } : undefined}
         onWrapUpgraded={applyPinWrapUpgrade}
         onPendingPhraseChange={finishPhraseChangeWithPin}
+        onDuress={() => executeDuressWipe()}
         signInState={unlockSignIn}
         onRetrySignIn={() => {
           if (unlockPhraseRef.current) void runUnlockSignIn(unlockPhraseRef.current);

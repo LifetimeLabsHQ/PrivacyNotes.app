@@ -51,12 +51,12 @@ export function removeMedication(list: readonly MedicationTemplate[], id: string
 }
 
 /** What the Settings form edits beyond the name and the strength. */
-export type MedicationPlan = Pick<MedicationTemplate, 'form' | 'color' | 'asNeeded' | 'maxPerDay' | 'repeat' | 'doses' | 'endsOn' | 'startedAt'>;
+export type MedicationPlan = Pick<MedicationTemplate, 'form' | 'color' | 'asNeeded' | 'maxPerDay' | 'repeat' | 'afterTaken' | 'doses' | 'endsOn' | 'startedAt'>;
 
 /** The schedule of a template, compared to tell a schedule change. */
 function scheduleKey(m: MedicationTemplate): string {
-  const { doses, asNeeded, maxPerDay, repeat, endsOn } = currentSchedule(m);
-  return JSON.stringify([doses, !!asNeeded, maxPerDay ?? null, repeat ?? null, endsOn ?? null]);
+  const { doses, asNeeded, maxPerDay, repeat, afterTaken, endsOn } = currentSchedule(m);
+  return JSON.stringify([doses, !!asNeeded, maxPerDay ?? null, repeat ?? null, !!afterTaken, endsOn ?? null]);
 }
 
 /**

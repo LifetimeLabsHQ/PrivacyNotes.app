@@ -7,6 +7,7 @@
     "commandLock": "鎖定保險庫",
     "commandGenerate": "產生密碼並複製",
     "commandSaveBookmark": "把網頁存成書籤",
+    "commandSaveTabs": "把開啟的分頁存成書籤",
     "commandNewNote": "寫一則新筆記"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "用選取內容建立新筆記",
     "saveLinkBookmark": "把連結存成書籤",
     "saveLinkedPage": "把連結的網頁存成筆記",
-    "fillLogin": "填入這個網站的登入資訊",
-    "copyLogin": "複製這個網站的登入資訊",
-    "addLogin": "為這個網站新增登入資訊",
-    "generatePassword": "產生密碼"
+    "fillLogin": "填入登入資訊",
+    "copyLogin": "複製登入資訊",
+    "addLogin": "新增登入資訊",
+    "saveTabBookmark": "把分頁存成書籤",
+    "saveTabNote": "把分頁存成筆記",
+    "saveOpenTabs": "儲存開啟的分頁",
+    "saveSelectedTabs": "儲存選取的分頁",
+    "saveTabsInBrand": "在 PrivacyNotes 中儲存分頁"
   },
   "note": {
     "tagsHelp": "標籤之間用空格或逗號分開。# 可加可不加。",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "連結這個瀏覽器",
     "step1": "在這台電腦上開啟 PrivacyNotes，或前往 use.privacynotes.app。",
-    "step2": "開啟 設定 > 擴充功能，然後選擇「產生代碼」。",
+    "step2": "開啟「設定 > 下載 > 瀏覽器擴充功能」，然後選擇「產生代碼」。",
     "step3": "把代碼貼到這裡。",
     "codeLabel": "應用程式提供的代碼",
     "paste": "貼上",
     "connect": "連結",
     "badCode": "這組代碼不完整。請從應用程式重新複製。",
-    "usedCode": "這組代碼已經用過，或已超過 10 分鐘。請在應用程式中產生新的代碼。已連結的瀏覽器在 設定 > 擴充功能 中。",
+    "usedCode": "這組代碼已經用過，或已超過 10 分鐘。請在應用程式中產生新的代碼。已連結的瀏覽器在「設定 > 下載 > 瀏覽器擴充功能」中。",
     "offline": "無法連上 PrivacyNotes。請檢查網路連線後再試一次。",
     "connected": "已連結",
     "connectedClips": "擷取功能已就緒。",
@@ -146,11 +151,34 @@
     "publicKeyCopied": "已複製公鑰",
     "autoLock": "自動鎖定",
     "lockHeader": "在多久後鎖定保險庫",
+    "clearClipboard": "清除剪貼簿",
     "unlockToCopy": "解鎖後即可複製",
     "omniboxDefault": "在你的 PrivacyNotes 保險庫中搜尋 %s",
     "omniboxUnlock": "解鎖 PrivacyNotes 即可搜尋",
     "moreOptions": "更多選項",
-    "editNotSaved": "你對 {{name}} 的變更沒有存入保險庫，因此這筆登入資訊仍保留舊的值。請再編輯一次以儲存變更。"
+    "editNotSaved": "你對 {{name}} 的變更沒有存入保險庫，因此這筆登入資訊仍保留舊的值。請再編輯一次以儲存變更。",
+    "editCustomFieldsHelp": "新欄位會在下次同步時加入。現有欄位會保留在 PrivacyNotes 中。",
+    "customFieldTooLong": "自訂欄位名稱（最多 200 字元）或值（最多 4,000 字元）過長。"
+  },
+  "cards": {
+    "addTitle": "新增卡片",
+    "editTitle": "編輯卡片"
+  },
+  "ssh": {
+    "addTitle": "新增 SSH 金鑰",
+    "editTitle": "編輯 SSH 金鑰",
+    "generateEd25519": "產生 Ed25519 金鑰組",
+    "generating": "產生中...",
+    "generateUnsupported": "這個瀏覽器不支援 Ed25519。請手動貼上你的金鑰。",
+    "privateKeyReplacePlaceholder": "已儲存在 PrivacyNotes 保險庫 - 貼上或產生新的以取代",
+    "passphraseReplacePlaceholder": "已儲存在 PrivacyNotes 保險庫 - 輸入新的以取代",
+    "privateKeyEditHelp": "除非你貼上或產生新的私鑰，否則現有的私鑰會保留在 PrivacyNotes 中。",
+    "privateKeyRevealHint": "點一下輸入或顯示私鑰",
+    "hidePrivateKey": "隱藏私鑰",
+    "showPrivateKey": "顯示私鑰",
+    "fingerprintCopied": "已複製指紋",
+    "privateKeyCopied": "已複製私鑰",
+    "passphraseCopied": "已複製密碼短語"
   },
   "shortcuts": {
     "notSet": "未設定",
@@ -168,6 +196,8 @@
     "clearsIn": "{{seconds}} 秒後清除",
     "copyFailed": "無法複製",
     "loginSaved": "已儲存登入資訊",
+    "cardSaved": "已儲存卡片",
+    "sshSaved": "已儲存 SSH 金鑰",
     "vaultNextSync": "下次同步時會出現在你的「保險庫」中",
     "noteSaved": "已儲存筆記",
     "notesNextSync": "下次同步時會出現在「筆記」中",
@@ -216,6 +246,26 @@
     "title": "資料夾與標籤",
     "unlockToPick": "解鎖保險庫即可選取",
     "addTag": "新增標籤...",
-    "proFolders": "資料夾是 Pro 功能。開啟 PrivacyNotes 即可升級。"
+    "proFolders": "資料夾是 Pro 功能。開啟 PrivacyNotes 即可升級。",
+    "createInFolder": "在「{{parent}}」內"
+  },
+  "saveTabs": {
+    "title": "儲存分頁",
+    "bookmarkAgain": "再次加入書籤",
+    "emptyTitle": "沒有可儲存的網頁分頁",
+    "emptyBody": "請先在這個視窗中開啟一個或多個網站分頁。",
+    "collapsed_other": "已合併 {{count}} 個重複開啟的分頁",
+    "pinnedUnchecked": "已釘選的分頁預設不勾選",
+    "groupFolders": "將分頁群組整理成資料夾",
+    "groupFoldersHelp": "同步時會建立子資料夾：{{groups}}",
+    "groupFoldersPro": "分頁群組資料夾是 Pro 功能。開啟 PrivacyNotes 即可升級。",
+    "groupFoldersUnlock": "解鎖保險庫以將分頁群組整理成資料夾",
+    "closeTabs": "關閉已儲存的分頁",
+    "closeTabsHelp": "儲存後會關閉已勾選的分頁；已釘選的分頁會保持開啟。",
+    "saveButton_other": "儲存 {{count}} 個分頁",
+    "savedButton_other": "已儲存 {{count}} 個分頁",
+    "noticeSaved_other": "已儲存 {{count}} 個分頁",
+    "bookmarksNextSync": "下次同步時會出現在「書籤」中",
+    "failed": "無法儲存這些分頁。請再試一次。"
   }
 }

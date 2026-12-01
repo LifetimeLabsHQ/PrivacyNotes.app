@@ -7,6 +7,7 @@
     "commandLock": "Bloqueja la caixa forta",
     "commandGenerate": "Genera una contrasenya i copia-la",
     "commandSaveBookmark": "Desa la pàgina com a marcador",
+    "commandSaveTabs": "Desa les pestanyes obertes com a marcadors",
     "commandNewNote": "Escriu una nota nova"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nota nova a partir de la selecció",
     "saveLinkBookmark": "Desa l'enllaç com a marcador",
     "saveLinkedPage": "Desa la pàgina enllaçada com a nota",
-    "fillLogin": "Emplena l'inici de sessió d'aquest lloc",
-    "copyLogin": "Copia l'inici de sessió d'aquest lloc",
-    "addLogin": "Afegeix un inici de sessió per a aquest lloc",
-    "generatePassword": "Genera una contrasenya"
+    "fillLogin": "Emplena l'inici de sessió",
+    "copyLogin": "Copia l'inici de sessió",
+    "addLogin": "Afegeix un inici de sessió",
+    "saveTabBookmark": "Desa la pestanya com a marcador",
+    "saveTabNote": "Desa la pestanya com a nota",
+    "saveOpenTabs": "Desa les pestanyes obertes",
+    "saveSelectedTabs": "Desa les pestanyes seleccionades",
+    "saveTabsInBrand": "Desa les pestanyes a PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Un espai o una coma entre etiquetes. El # és opcional.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Connecta aquest navegador",
     "step1": "Obre PrivacyNotes en aquest ordinador o fes servir use.privacynotes.app.",
-    "step2": "Obre Configuració > Extensió i tria Crea un codi.",
+    "step2": "Obre Configuració > Baixades > Extensió del navegador i tria Crea un codi.",
     "step3": "Enganxa el codi aquí.",
     "codeLabel": "Codi de l'app",
     "paste": "Enganxa",
     "connect": "Connecta",
     "badCode": "Aquest codi no és complet. Torna'l a copiar de l'app.",
-    "usedCode": "Aquest codi ja s'ha fet servir o té més de 10 minuts. Crea'n un de nou a l'app. Els teus navegadors connectats són a Configuració > Extensió.",
+    "usedCode": "Aquest codi ja s'ha fet servir o té més de 10 minuts. Crea'n un de nou a l'app. Els teus navegadors connectats són a Configuració > Baixades > Extensió del navegador.",
     "offline": "No es pot connectar amb PrivacyNotes. Comprova la connexió i torna-ho a provar.",
     "connected": "Connectat",
     "connectedClips": "Retalls a punt.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Clau pública copiada",
     "autoLock": "Bloqueig automàtic",
     "lockHeader": "Bloqueja la caixa forta al cap de",
+    "clearClipboard": "Buida el porta-retalls",
     "unlockToCopy": "Desbloqueja per copiar",
     "omniboxDefault": "Cerca %s a la teva caixa forta de PrivacyNotes",
     "omniboxUnlock": "Desbloqueja PrivacyNotes per cercar",
     "moreOptions": "Més opcions",
-    "editNotSaved": "El teu canvi a {{name}} no ha arribat mai a la Caixa forta, així que l'inici de sessió conserva els valors antics. Torna'l a editar per desar el canvi."
+    "editNotSaved": "El teu canvi a {{name}} no ha arribat mai a la Caixa forta, així que l'inici de sessió conserva els valors antics. Torna'l a editar per desar el canvi.",
+    "editCustomFieldsHelp": "Els camps nous s'afegeixen a la propera sincronització. Els camps existents es queden a PrivacyNotes.",
+    "customFieldTooLong": "El nom (màx. 200) o el valor (màx. 4.000) del camp personalitzat és massa llarg."
+  },
+  "cards": {
+    "addTitle": "Afegeix una targeta",
+    "editTitle": "Edita la targeta"
+  },
+  "ssh": {
+    "addTitle": "Afegeix una clau SSH",
+    "editTitle": "Edita la clau SSH",
+    "generateEd25519": "Genera un parell de claus Ed25519",
+    "generating": "S'està generant...",
+    "generateUnsupported": "Aquest navegador no admet Ed25519. Enganxa les claus manualment.",
+    "privateKeyReplacePlaceholder": "Desada a la Caixa forta de PrivacyNotes - enganxa o genera per substituir-la",
+    "passphraseReplacePlaceholder": "Desada a la Caixa forta de PrivacyNotes - escriu per substituir-la",
+    "privateKeyEditHelp": "La teva clau privada actual es queda a PrivacyNotes llevat que n'enganxis o en generis una de nova.",
+    "privateKeyRevealHint": "Fes clic per introduir o mostrar la clau privada",
+    "hidePrivateKey": "Amaga la clau privada",
+    "showPrivateKey": "Mostra la clau privada",
+    "fingerprintCopied": "Empremta copiada",
+    "privateKeyCopied": "Clau privada copiada",
+    "passphraseCopied": "Frase de pas copiada"
   },
   "shortcuts": {
     "notSet": "Sense definir",
@@ -171,6 +199,8 @@
     "clearsIn": "S'esborra d'aquí a {{seconds}} s",
     "copyFailed": "No s'ha pogut copiar",
     "loginSaved": "Inici de sessió desat",
+    "cardSaved": "Targeta desada",
+    "sshSaved": "Clau SSH desada",
     "vaultNextSync": "Apareix a la teva Caixa forta a la propera sincronització",
     "noteSaved": "Nota desada",
     "notesNextSync": "Apareix a Notes a la propera sincronització",
@@ -219,6 +249,30 @@
     "title": "Carpeta i etiquetes",
     "unlockToPick": "Desbloqueja la Caixa forta per triar",
     "addTag": "Afegeix una etiqueta...",
-    "proFolders": "Les carpetes són una funció Pro. Obre PrivacyNotes per millorar el pla."
+    "proFolders": "Les carpetes són una funció Pro. Obre PrivacyNotes per millorar el pla.",
+    "createInFolder": "Dins de {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Desa les pestanyes",
+    "bookmarkAgain": "Torna a marcar",
+    "emptyTitle": "No hi ha pestanyes web per desar",
+    "emptyBody": "Obre primer una o més pestanyes de llocs web en aquesta finestra.",
+    "collapsed_other": "S'han agrupat {{count}} pestanyes obertes duplicades",
+    "pinnedUnchecked": "Les pestanyes fixades comencen desmarcades",
+    "groupFolders": "Desa els grups de pestanyes com a carpetes",
+    "groupFoldersHelp": "Crea subcarpetes en sincronitzar: {{groups}}",
+    "groupFoldersPro": "Les carpetes de grups de pestanyes són una funció Pro. Obre PrivacyNotes per millorar el pla.",
+    "groupFoldersUnlock": "Desbloqueja la Caixa forta per desar els grups de pestanyes com a carpetes",
+    "closeTabs": "Tanca les pestanyes desades",
+    "closeTabsHelp": "Tanca les pestanyes marcades un cop desades; les pestanyes fixades queden obertes.",
+    "saveButton_other": "Desa {{count}} pestanyes",
+    "savedButton_other": "S'han desat {{count}} pestanyes",
+    "noticeSaved_other": "{{count}} pestanyes desades",
+    "bookmarksNextSync": "Apareix a Marcadors a la propera sincronització",
+    "failed": "No s'han pogut desar aquestes pestanyes. Torna-ho a provar.",
+    "noticeSaved_one": "{{count}} pestanya desada",
+    "savedButton_one": "S'ha desat {{count}} pestanya",
+    "saveButton_one": "Desa {{count}} pestanya",
+    "collapsed_one": "S'ha agrupat {{count}} pestanya oberta duplicada"
   }
 }

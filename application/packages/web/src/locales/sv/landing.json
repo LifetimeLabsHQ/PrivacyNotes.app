@@ -83,7 +83,7 @@
       "file2": "strand.heic",
       "file3": "röstmemo.m4a",
       "file4": "hyresavtal.pdf",
-      "storage": "46 MB av 500 MB"
+      "storage": "46 MB av 1 GB"
     },
     "calendar": {
       "ev4": "Anas födelsedag",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI, för AI-agenter",
     "heading": "Dina AI-agenter skriver. Dina anteckningar sparar det.",
-    "intro": "Be din AI-agent spara planen den just skrev. Låt ett skript lämna kvällens rapport. Säg \"spara det här\" i en AI-chatt. Kommandoraden för PrivacyNotes, privacynotes, lägger varje sak i din mapp Agent, på alla dina enheter, krypterad på din dator.",
+    "intro": "Be din AI-agent spara en plan, låt ett skript lämna kvällens rapport eller säg \"spara det här\" i en AI-chatt. Direkt från start kan privacynotes bara lägga till i din mapp Agent, krypterat på din dator. Slå på valfri lokal åtkomst i skrivbordsappen för att även söka, läsa, organisera, redigera och slänga anteckningar i de mappar du väljer.",
     "tabsLabel": "Tre sätt att använda privacynotes",
     "tabScript": "Ett skript",
     "tabAgent": "En AI-kodagent",
@@ -153,7 +153,8 @@
     "earlier": "tidigare",
     "sampleNote1": "Stand-up måndag",
     "sampleNote2": "Läslista",
-    "factFolder": "En mapp",
+    "factScope": "Bara tillägg eller avgränsad lokal åtkomst",
+    "factFolder": "Mapp- och åtgärdskontroll",
     "factJson": "JSON för skript",
     "useHeading": "Vad folk sparar med privacynotes",
     "usePlanTitle": "Planer från din kodagent",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "Alfred för dina anteckningar.",
     "tileLead": "Lyder order. Blixtsnabbt.",
-    "tileBlurb": "Tryck {{key}} och skriv. Några bokstäver tar dig vart som helst, + skapar vad som helst med vanliga ord, > kör ett kommando. Händerna lämnar aldrig tangentbordet.",
+    "tileBlurb": "Tryck {{key}} och skriv. Hoppa vart som helst, kör kommandon eller lägg till uppgifter och händelser med vanliga ord, utan syntax att lära sig. Redan van vid Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian eller todo.txt? Ninja förstår de genvägarna också.",
     "chipDates": "Datum med vanliga ord",
+    "chipSyntax": "Populär snabbtilläggssyntax",
     "chipAppend": ">> till valfri lista",
     "chipTab": "Tabb för menyn",
     "chipTags": "Taggar och mappar",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "Räkna på det",
     "headingLive": "Dina appar kostar <cost>{{amount}}</cost> om året.<br />Vår börjar <free>gratis</free>. Pro kostar <free>{{pro}}, en gång</free>.",
+    "headingLiveEarly": "Dina appar kostar <cost>{{amount}}</cost> om året.<br />Vår börjar <free>gratis</free>. Pro kostar <was>{{full}}</was> <free>{{pro}}, en gång</free>.",
     "pick": "Tryck på det du betalar för i dag",
     "group": {
       "mood": "Humör och välmående",
@@ -441,7 +444,7 @@
     "usKicker": "Allt i en app, krypterat på din enhet.",
     "usFreeBig": "gratis för alltid",
     "usProOnce": "en gång, din för livet",
-    "usProLine": "Alla enheter, 50 versioner av varje anteckning, PIN-låsta anteckningar, insikter om välmående och 10 gånger så mycket lagring. Mer utrymme från ${{price}} om året, det enda vi tar betalt för per år."
+    "usProLine": "Alla enheter, 50 versioner av varje anteckning, PIN-låsta anteckningar, insikter om välmående och 1 GB lagring (20x gratisplanen). Mer utrymme från ${{price}} om året, det enda vi tar betalt för per år."
   },
   "extras": {
     "kicker": "Och dessutom",
@@ -553,7 +556,7 @@
   },
   "trust": {
     "openSourceHeading": "Öppen källkod",
-    "openSourceLink": "Läs källkoden på GitHub.com",
+    "openSourceLink": "Läs källkoden på GitHub",
     "openSourceBody": "Appen och krypteringen i den är publicerade, så vem som helst kan kontrollera hur dina anteckningar krypteras.",
     "dataStorageHeading": "Datalagring",
     "dataStorageBody": "Krypterade anteckningar, dagböcker och resten lagras i Zürich, <flag/> Schweiz. Nya bilder och filer från den aktuella appen lagras i EU.",
@@ -563,11 +566,14 @@
   },
   "feedback": {
     "title": "Skicka feedback",
-    "intro": "Buggar och funktionsönskemål hör hemma på GitHub, så att vi kan följa upp vart och ett.",
+    "checkFirstTitle": "Letar du efter en funktion eller ett svar? Kolla först",
+    "checkFirstBody": "Många önskemål är redan byggda eller planerade. Sök i Hjälpcenter, eller fråga din AI-agent med prompten som finns i hjälpcentret.",
+    "helpAndAi": "Hjälpcenter och AI-prompt",
+    "intro": "Saknar du fortfarande något eller har du hittat en bugg? Buggar och funktionsönskemål hör hemma på GitHub. Frågor hör hemma på Reddit.",
     "labelReportBug": "Rapportera en bugg",
     "descReportBug": "Din version redan ifylld",
-    "descGithub": "Idéer, frågor, översättningar",
-    "followHeading": "Följ oss",
+    "descGithub": "Funktionsönskemål, översättningar",
+    "followHeading": "Fråga på Reddit och följ oss",
     "outro": "Hittat ett säkerhetsproblem? Använd den <contact>privata säkerhetskontakten på GitHub</contact>, inte ett offentligt ärende."
   },
   "rate": {

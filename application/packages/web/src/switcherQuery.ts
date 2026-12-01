@@ -3,7 +3,7 @@ import type { QuickAdd } from './quickAdd';
 import { dayNumber, shiftDay } from './schedule';
 import { stripToPlainText } from './notesViewUtils';
 import { isDelimiterRow, isTableMarker } from './tableDelimiterRow';
-import { foldForMatch, textMatcher } from './textMatch';
+import { foldForMatch, parseSearchQuery, textMatcher, textTermsMatcher } from './textMatch';
 
 /**
  * What the quick switcher reads out of its query before it matches anything.
@@ -54,8 +54,9 @@ export function emptyMessage(mode: SwitcherMode, query: string, quickAdd: boolea
   return !query && quickAdd ? 'quickSwitcher.emptyVault' : 'quickSwitcher.empty';
 }
 
-/** Typed inside a quick add, it adds the text to an item that exists. */
-const APPEND_MARK = '>>';
+/** Typed inside a quick add, it adds the text to an item that exists.
+ *  Shared with `ninjaGuideData.ts` and verified by `tests/ninjaGuide.test.ts`. */
+export const APPEND_MARK = '>>';
 
 /** A list comma in any script: Latin, Arabic, the ideographic and the full-width one. */
 const LIST_COMMA = /[,،、，]/;
@@ -79,13 +80,26 @@ export function splitAppend(text: string): { text: string; target: string } | nu
 }
 
 /**
+ * Transform only the text before the last unquoted ">>" mark, keeping the
+ * mark and target name untouched. Falls back to transforming the whole query
+ * when no append mark is present.
+ */
+export function transformBeforeAppend(query: string, fn: (head: string) => string): string {
+  const masked = query.replace(QUOTED, (m) => ' '.repeat(m.length));
+  const at = masked.lastIndexOf(APPEND_MARK);
+  if (at < 0) return fn(query);
+  return `${fn(query.slice(0, at))}${query.slice(at)}`;
+}
+
+/**
  * The lines an append writes: a comma list becomes one line a part, with
  * the comma of any script. A comma inside quotes stays in its line, and the
- * quotes go, as they do from a quick add's title.
+ * quotes go, as they do from a quick add's title - unless `keepQuotes` is
+ * true, so a downstream quick-add parser still sees which tokens were quoted.
  */
-export function appendLines(text: string): string[] {
+export function appendLines(text: string, keepQuotes = false): string[] {
   const quoted: string[] = [];
-  const masked = text.replace(QUOTED, (m) => `\u0000${quoted.push(m.slice(1, -1)) - 1}\u0000`);
+  const masked = text.replace(QUOTED, (m) => `\u0000${quoted.push(keepQuotes ? m : m.slice(1, -1)) - 1}\u0000`);
   return masked
     .split(LIST_COMMA)
     .map((s) => s.replace(/\u0000(\d+)\u0000/g, (_, k: string) => quoted[Number(k)]!).replace(/\s+/g, ' ').trim())
@@ -146,10 +160,11 @@ function plainLine(line: string): string {
  * tried in query order; null when the body holds none of them.
  */
 export function bodySnippet(body: string, query: string): { text: string; start: number; end: number } | null {
-  const words = query.split(/\s+/).filter((w) => w.length > 1);
-  for (const word of words) {
-    const match = textMatcher(word);
-    const could = textMatcher(word.replace(EMPHASIS_MARKS, '') || word);
+  const terms = parseSearchQuery(query).filter((t) => t.raw.length > 1 || t.quoted);
+  for (const term of terms) {
+    const match = term.quoted ? textMatcher(term.raw) : textTermsMatcher(term.raw);
+    const bare = term.raw.replace(EMPHASIS_MARKS, '') || term.raw;
+    const could = term.quoted ? textMatcher(bare) : textTermsMatcher(bare);
     for (const raw of body.split('\n')) {
       // Stripping a line costs far more than matching it, and a long body
       // has thousands: strip only a line whose raw text, its emphasis and

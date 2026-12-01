@@ -14,3 +14,6 @@ export const FOLLOW_LINKS = [
 
 /** The GitHub template picker: every issue template plus the security contact. */
 export const GITHUB_NEW_ISSUE = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/new/choose';
+
+/** The public GitHub issues list (browsable without signing in). */
+export const GITHUB_ISSUES = 'https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues';

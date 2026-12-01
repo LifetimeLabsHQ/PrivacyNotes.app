@@ -59,9 +59,14 @@
     "copied": "Skopírované!",
     "copyField": "Kopírovať: {{label}}",
     "reveal": "Zobraziť",
+    "largeType": "Zobraziť veľkým písmom",
+    "largeTypeLower": "Malé písmeno",
+    "largeTypeUpper": "Veľké písmeno",
+    "largeTypeDigit": "Číslica",
+    "largeTypeSymbol": "Symbol",
     "fieldUrl": "URL",
     "fieldUser": "Používateľ",
-    "fieldPass": "Heslo",
+    "dropFilesHint": "Klikni a vyber súbory alebo ich sem pretiahni",
     "fieldName": "Meno",
     "fieldNumber": "Číslo",
     "fieldExpires": "Platnosť",
@@ -79,7 +84,18 @@
     "expiryNeedsBoth": "Zadaj mesiac aj rok platnosti alebo nechaj obe polia prázdne.",
     "customField": "Vlastné pole",
     "fieldNeedsName": "Daj každému vlastnému poľu názov.",
-    "saveFailed": "Nepodarilo sa uložiť. Tvoje zmeny sú stále tu."
+    "saveFailed": "Nepodarilo sa uložiť. Tvoje zmeny sú stále tu.",
+    "expired": "Platnosť vypršala",
+    "expiresToday": "Platnosť vyprší dnes",
+    "expiresIn_other": "Platnosť vyprší o {{count}} dní",
+    "expiredHint": "Platnosť tejto položky vypršala.",
+    "expiryOptional": "Voliteľný dátum platnosti",
+    "expiryReminder": "Pripomienka vypršania platnosti",
+    "expiryReminderDefault": "Predvolená ({{alert}})",
+    "expiryReminderNone": "Bez pripomienky",
+    "clearExpiry": "Vymazať dátum platnosti",
+    "expiresIn_one": "Platnosť vyprší o {{count}} deň",
+    "expiresIn_few": "Platnosť vyprší o {{count}} dni"
   },
   "fileTypes": {
     "audio": "Zvuk",
@@ -161,6 +177,9 @@
     "bookmarks": "Záložky",
     "contacts": "Kontakty",
     "calendar": "Kalendár"
+  },
+  "helpMenu": {
+    "learn": "Naučiť sa"
   },
   "browseToggle": {
     "label": "Prechádzať podľa",
@@ -247,8 +266,7 @@
     "endsAt": "Končí o",
     "noEnd": "Žiadny",
     "removeFromCalendar": "Odobrať z kalendára",
-    "makeEvent": "Previesť na <b>Udalosť</b>, aby sa dala opakovať",
-    "repeatRemoved": "Opakovanie je odstránené"
+    "repeatRemoved": "Prevod na Denník odstráni opakovanie"
   },
   "selectionToolbar": {
     "exitSelection": "Ukončiť výber",
@@ -300,7 +318,7 @@
     "groupsByLetter": "Zoskupené podľa prvého písmena",
     "groupsNoneForSize": "Nedostupné pri zoradení podľa veľkosti",
     "compactRows": "Kompaktné riadky",
-    "compactRowsHint": "Bez ikony, menšie medzery",
+    "compactRowsHint": "Bez ikony, krátky dátum, menšie medzery",
     "moodCalendar": "Zobrazovať nálady v kalendári"
   },
   "backfillPopover": {
@@ -497,7 +515,7 @@
     "quickAddPlaceholder": "Vlož alebo napíš odkaz…",
     "urlLabel": "Záložka (URL)",
     "urlInvalid": "Zadaj webovú adresu, napríklad example.com alebo https://example.com/page.",
-    "urlDuplicate": "Táto URL už patrí inej záložke, preto sa zmena neuložila.",
+    "urlDuplicate": "Túto URL už má iná záložka.",
     "copiedUrl": "Odkaz skopírovaný",
     "emptyNone": "Zatiaľ žiadne záložky.",
     "emptyTitle": "Ulož si stránky, ktoré stoja za to",
@@ -642,7 +660,14 @@
   "tabStrip": {
     "label": "Otvorené karty",
     "close": "Zavrieť {{title}}",
-    "moreTabs": "Ďalšie karty"
+    "moreTabs": "Ďalšie karty",
+    "buttonLabel_other": "{{count}} otvorených kariet",
+    "newTab": "Nová karta",
+    "findNote": "Nájsť poznámku",
+    "openInTabPrompt": "Otvor poznámku na novej karte…",
+    "empty": "Žiadne otvorené karty",
+    "buttonLabel_one": "{{count}} otvorená karta",
+    "buttonLabel_few": "{{count}} otvorené karty"
   },
   "shareInbox": {
     "saved": "Uložené do PrivacyNotes",
@@ -679,6 +704,7 @@
   "spaces": {
     "label": "Priestor",
     "all": "Všetko",
+    "allSpaces": "Všetky priestory",
     "personal": "Osobné",
     "work": "Práca",
     "moveToWork": "Presunúť do priestoru <b>Práca</b>",
@@ -704,6 +730,7 @@
     "moveToNextWeek": "Presunúť na budúci týždeň",
     "deleteEvent": "Odstrániť udalosť",
     "openContact": "Otvoriť kontakt",
+    "openVaultItem": "Otvoriť položku trezora",
     "newOnDay": "Nová udalosť v tento deň",
     "showDay": "Zobraziť tento deň",
     "countFrom": "Počítať dni odtiaľto",
@@ -750,9 +777,11 @@
       "note": "Poznámky",
       "task": "Zoznamy úloh",
       "journal": "Záznamy v denníku",
-      "contact": "Narodeniny a dátumy"
+      "contact": "Narodeniny a dátumy",
+      "vault": "Vypršania v trezore"
     },
     "birthdays": "Narodeniny",
+    "vaultExpiry": "{{name}}: vyprší platnosť",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} oslavuje {{count}} rok",
     "birthdayAge_few": "{{name}} oslavuje {{count}} roky",
@@ -790,24 +819,29 @@
     "allOccurrences": "Všetky výskyty",
     "label": "Opakovať",
     "never": "Neopakuje sa",
-    "daily_one": "Každý deň",
+    "dailySingle": "Každý deň",
+    "daily_one": "Každý {{count}} deň",
     "daily_few": "Každé {{count}} dni",
     "daily_many": "Každých {{count}} dňa",
     "daily_other": "Každých {{count}} dní",
     "weekdays": "Každý pracovný deň (pondelok až piatok)",
-    "weekly_one": "Každý týždeň: {{days}}",
+    "weeklySingle": "Každý týždeň: {{days}}",
+    "weekly_one": "Každý {{count}} týždeň: {{days}}",
     "weekly_few": "Každé {{count}} týždne: {{days}}",
     "weekly_many": "Každých {{count}} týždňa: {{days}}",
     "weekly_other": "Každých {{count}} týždňov: {{days}}",
-    "monthlyDay_one": "Každý mesiac v {{day}}. deň",
+    "monthlyDaySingle": "Každý mesiac v {{day}}. deň",
+    "monthlyDay_one": "Každý {{count}} mesiac v {{day}}. deň",
     "monthlyDay_few": "Každé {{count}} mesiace v {{day}}. deň",
     "monthlyDay_many": "Každých {{count}} mesiaca v {{day}}. deň",
     "monthlyDay_other": "Každých {{count}} mesiacov v {{day}}. deň",
-    "monthlyNth_one": "Každý mesiac, {{nth}} {{weekday}}",
+    "monthlyNthSingle": "Každý mesiac, {{nth}} {{weekday}}",
+    "monthlyNth_one": "Každý {{count}} mesiac, {{nth}} {{weekday}}",
     "monthlyNth_few": "Každé {{count}} mesiace, {{nth}} {{weekday}}",
     "monthlyNth_many": "Každých {{count}} mesiaca, {{nth}} {{weekday}}",
     "monthlyNth_other": "Každých {{count}} mesiacov, {{nth}} {{weekday}}",
-    "yearly_one": "Každý rok, {{date}}",
+    "yearlySingle": "Každý rok, {{date}}",
+    "yearly_one": "Každý {{count}} rok, {{date}}",
     "yearly_few": "Každé {{count}} roky, {{date}}",
     "yearly_many": "Každých {{count}} roka, {{date}}",
     "yearly_other": "Každých {{count}} rokov, {{date}}",
@@ -883,6 +917,7 @@
     "daysBeforeAt_many": "{{count}} dňa vopred o {{time}}",
     "daysBeforeAt_other": "{{count}} dní vopred o {{time}}",
     "custom": "Vlastné",
+    "specificDate": "Konkrétny dátum",
     "max": "Najviac päť upozornení.",
     "units": {
       "minutes": "minút",
@@ -894,31 +929,57 @@
     "remove": "Odobrať {{alert}}",
     "reminder": "Pripomienka",
     "medication": "Pripomienka liekov",
+    "vaultExpiry": "Položke trezora čoskoro vyprší platnosť",
+    "expiresOn": "Vyprší {{date}}",
     "snooze": "Odložiť o 10 min",
     "offOnPhone": "Pripomienky sú na tomto telefóne vypnuté",
     "turnOn": "Zapnúť"
   },
   "taskReminder": {
-    "set": "Nastaviť pripomienku",
-    "edit": "Upraviť pripomienku",
+    "set": "Nastaviť dátum",
+    "edit": "Upraviť dátum",
     "laterToday": "Neskôr dnes",
-    "pickDateTime": "Vybrať dátum a čas",
+    "startDate": "Dátum začiatku",
+    "dueDate": "Termín splnenia",
+    "onDueDate": "V termín splnenia",
+    "pickDateTime": "Vybrať dátum",
     "dateTime": "Dátum a čas",
-    "remove": "Odobrať pripomienku",
+    "remove": "Odobrať dátum",
+    "filterLabel": "Filtrovať podľa dátumu",
+    "filterUpcoming": "Nadchádzajúce",
+    "noTasksToday": "Na dnes nie sú žiadne úlohy",
+    "noTasksUpcoming": "Žiadne nadchádzajúce úlohy",
     "onSchedule": "Podľa plánu",
     "afterCompletion": "Po dokončení",
     "afterDone": "{{count}} {{unit}} po dokončení",
     "afterDoneHint": "Počíta sa odo dňa, keď túto úlohu zaškrtneš.",
     "weekdaysShort": "Pracovné dni",
+    "everyWeek": "Každý týždeň",
     "everyWeeks_other": "Každých {{count}} týždňov",
+    "everyMonth": "Každý mesiac",
     "everyMonths_other": "Každých {{count}} mesiacov",
+    "everyYear": "Každý rok",
     "everyYears_other": "Každých {{count}} rokov",
-    "everyYears_one": "Každý rok",
+    "everyYears_one": "Každý {{count}} rok",
     "everyYears_few": "Každé {{count}} roky",
-    "everyMonths_one": "Každý mesiac",
+    "everyMonths_one": "Každý {{count}} mesiac",
     "everyMonths_few": "Každé {{count}} mesiace",
-    "everyWeeks_one": "Každý týždeň",
+    "everyWeeks_one": "Každý {{count}} týždeň",
     "everyWeeks_few": "Každé {{count}} týždne"
+  },
+  "taskPriority": {
+    "set": "Nastaviť prioritu",
+    "edit": "Zmeniť prioritu",
+    "clear": "Vymazať prioritu",
+    "filterLabel": "Filtrovať podľa priority",
+    "level": {
+      "1": "Vysoká",
+      "2": "Stredná",
+      "3": "Nízka"
+    }
+  },
+  "taskDone": {
+    "label": "Hotovo {{when}}"
   },
   "quickAdd": {
     "group": "Vytvoriť",
@@ -967,6 +1028,13 @@
       "writeNote": "Napísať poznámku"
     },
     "keepAsText": "Ponechať ako text",
+    "plainHint": "Bez symbolov: {{words}}",
+    "plainHintApply": "Kliknutím použiješ bežné slová",
+    "appsHint": {
+      "label": "Prechádzaš z inej aplikácie?",
+      "detail": "Rozumie aj Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian a todo.txt",
+      "sample": "Káva s Annou #priatelia @13:00 t60m p1"
+    },
     "placeholder": "Názov, deň, čas, opakovanie…",
     "example": "Skús: {{example}}",
     "examples": {
@@ -1005,6 +1073,11 @@
         "examples": "1 h vopred · upozorniť 10 min",
         "insert": "1 h vopred"
       },
+      "priority": {
+        "label": "Priorita",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Priečinok a značka",
         "examples": "/Cestovanie · #škola",
@@ -1022,7 +1095,7 @@
       },
       "append": {
         "label": "Pridať do existujúceho zoznamu alebo poznámky",
-        "examples": "mlieko, vajcia >> Nákup · zavolať do banky >> Vybavovačky",
+        "examples": "mlieko, vajcia >> Nákup · zavolať zubárovi zajtra 9:00 p1 >> Vybavovačky",
         "insert": "mlieko, vajcia >>"
       }
     },
@@ -1181,7 +1254,33 @@
     "turnOff": "Vypnúť",
     "turnOffTitle": "Vypnúť CLI?",
     "turnOffHint": "Všetky pripojené počítače sa odpoja. Priečinok Agent zostane ako bežný priečinok aj so svojimi poznámkami.",
-    "demoSignUp": "Zaregistruj sa a pripoj privacynotes"
+    "demoSignUp": "Zaregistruj sa a pripoj privacynotes",
+    "localTitle": "Čítanie a správa poznámok na tomto počítači",
+    "localSub": "Umožni privacynotes a AI aplikáciám pracovať s tvojimi poznámkami, kým je PrivacyNotes otvorené a odomknuté.",
+    "localStatusError": "Nepodarilo sa spustiť",
+    "localErrorTitle": "Lokálny prístup na tomto počítači sa nepodarilo spustiť",
+    "localStoppedHint": "Lokálny prístup sa po opakovanom vypršaní časového limitu zastavil. Vypni ho a znova zapni, aby sa reštartoval.",
+    "localSeeHeading": "Čo agenti vidia",
+    "localAgentLocked": "Vždy zahrnuté",
+    "localUnfiled": "Poznámky mimo priečinkov",
+    "localAddFolder": "Pridať priečinok…",
+    "localRemoveFolder": "Odobrať {{name}} z lokálneho prístupu",
+    "localSeeHelp": "Položky Trezora, poznámky za PIN-om a chránené sekcie sa nikdy nezdieľajú. Zdieľaný priečinok sa zobrazuje aj s názvami nadradených priečinkov.",
+    "localDoHeading": "Čo agenti môžu robiť",
+    "localActRead": "Čítať",
+    "localActReadHelp": "Zobrazovať zoznam, hľadať a čítať poznámky v priečinkoch vyššie. Vždy zapnuté, kým je zapnutý lokálny prístup.",
+    "localActAdd": "Pridávať poznámky",
+    "localActOrganize": "Presúvať a označovať značkami",
+    "localActEdit": "Upravovať poznámky",
+    "localActEditHelp": "Agent nemôže upraviť poznámku, ktorú máš práve otvorenú. Text spred úprav agenta zostáva v Histórii poznámky.",
+    "localActTrash": "Presúvať do koša",
+    "localActTrashHelp": "Kôš sa sám vyprázdni po čase nastavenom v tvojich nastaveniach koša.",
+    "localNoticeAi": "AI aplikácia, ktorá číta poznámku, môže jej text poslať spoločnosti, ktorá ju prevádzkuje.",
+    "localNoticeUser": "Kým je toto zapnuté, môže ho použiť akýkoľvek program bežiaci pod tvojím účtom na tomto počítači.",
+    "localNoticeTray": "V oblasti oznámení zostáva PrivacyNotes odomknuté, takže toto zostáva dostupné, kým aplikáciu nezamkneš alebo neukončíš.",
+    "localTrayHint": "Funguje, kým je PrivacyNotes otvorené a odomknuté. Zapni „Bežať ďalej v oblasti oznámení“, aby zostal dostupný aj po zatvorení okna.",
+    "localOpenSystem": "Otvoriť nastavenia Systém",
+    "localActivityEmpty": "Zatiaľ žiadna lokálna aktivita."
   },
   "extensionConnect": {
     "clips": "Ukladanie stránok",

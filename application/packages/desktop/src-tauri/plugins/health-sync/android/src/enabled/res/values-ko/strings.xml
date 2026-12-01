@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">헬스 커넥트와 PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes는 일일 저널 트래커를 채우기 위해 사용자가 직접 켠 건강 지표(걸음 수, 수면, 안정 시 심박수, 혈압, 체중, 수분, 카페인, 운동 등)만 읽어요.\n\n건강 데이터는 기기에서 읽히고 암호화돼요. PrivacyNotes는 헬스 커넥트에 절대 쓰지 않으며, 건강 데이터를 판매하거나 공유하거나 광고에 사용하지 않아요.</string>
+    <string name="pn_hs_rationale_policy">개인정보 처리방침</string>
+    <string name="pn_hs_rationale_close">닫기</string>
+</resources>

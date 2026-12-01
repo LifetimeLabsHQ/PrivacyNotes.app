@@ -23,6 +23,19 @@ import { db } from './db';
 
 type Props = {
   breakdown: VaultStorageBreakdown;
+  /**
+   * The account's files are in its own storage (a developer build only,
+   * decision 8): they do not count here (docs/contrib/own-storage.md, section
+   * 5), so the headline, the share of the plan and the bar leave them out, as
+   * the rings do, and the Files row says so.
+   */
+  filesElsewhere?: boolean;
+  /**
+   * Step 3 (fig 16): the account's notes, their history and its settings are
+   * in its own storage too, so nothing of the vault counts here: the headline
+   * and the bar read zero, and a line says where everything is.
+   */
+  notesElsewhere?: boolean;
   /** Account storage cap in bytes, or null in local-only mode. */
   maxBytes: number | null;
   isPro: boolean;
@@ -132,6 +145,8 @@ function itemKindLabel(
  */
 export function StorageUsagePane({
   breakdown,
+  filesElsewhere,
+  notesElsewhere,
   maxBytes,
   isPro,
   localOnly,
@@ -142,6 +157,9 @@ export function StorageUsagePane({
   historyContext,
 }: Props) {
   const { t } = useTranslation(['settings', 'shell', 'notes', 'common']);
+  // The literal flag where the own storage branch is, so a release build keeps only the vault's figures.
+  const own = filesElsewhere === true;
+  const all = notesElsewhere === true;
   const syncing = useSyncing();
   const prevSyncingRef = useRef(syncing);
   const [syncDoneTick, setSyncDoneTick] = useState(0);
@@ -183,7 +201,8 @@ export function StorageUsagePane({
 
   // Inspect removed files kept alive only by Pro Note History.
   useEffect(() => {
-    if (!isPro || localOnly || isDemoMode() || !historyContext) {
+    // Not for an account whose files are in its own storage (imageGC.ts says why), nor with no store yet.
+    if (!isPro || localOnly || isDemoMode() || !historyContext || !historyContext.imageStore || own) {
       setHistoryBlobs(null);
       return;
     }
@@ -201,6 +220,7 @@ export function StorageUsagePane({
       historyContext.supabase,
       historyContext.pubkey,
       historyContext.encryptionKey,
+      historyContext.imageStore,
     ).then((res) => {
       if (cancelled) return;
       if (res !== null) {
@@ -210,7 +230,7 @@ export function StorageUsagePane({
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-inspect when vault totals or sync change
-  }, [isPro, localOnly, historyContext?.pubkey, breakdown.filesCount, breakdown.trashCount, breakdown.notesCount, syncDoneTick]);
+  }, [isPro, localOnly, historyContext?.pubkey, historyContext?.imageStore, own, breakdown.filesCount, breakdown.trashCount, breakdown.notesCount, syncDoneTick]);
 
   async function handleClearHistory() {
     if (!historyContext?.imageStore || !historyBlobs || historyBlobs.uuids.length === 0 || clearingHistory) return;
@@ -244,12 +264,14 @@ export function StorageUsagePane({
     }
   }
 
+  const usedBytes = all ? 0 : own ? breakdown.notesBytes + breakdown.trashNotesBytes : breakdown.totalBytes;
+  const trashBytes = all ? 0 : own ? breakdown.trashNotesBytes : breakdown.trashBytes;
   const hasCap = !localOnly && maxBytes !== null && maxBytes > 0;
-  const pct = hasCap ? Math.min((breakdown.totalBytes / maxBytes) * 100, 100) : 0;
+  const pct = hasCap ? Math.min((usedBytes / maxBytes) * 100, 100) : 0;
   const pctLabel = pct === 0 ? '0%' : pct < 1 ? '<1%' : `${Math.round(pct)}%`;
   const capLabel = hasCap ? formatCapLabel(maxBytes, t) : null;
-  const barDenom = hasCap ? Math.max(maxBytes, breakdown.totalBytes) : Math.max(breakdown.totalBytes, 1);
-  const widths = stackedBarWidths(breakdown.filesBytes, breakdown.notesBytes, breakdown.trashBytes, barDenom);
+  const barDenom = hasCap ? Math.max(maxBytes, usedBytes) : Math.max(usedBytes, 1);
+  const widths = stackedBarWidths(own || all ? 0 : breakdown.filesBytes, all ? 0 : breakdown.notesBytes, trashBytes, barDenom);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 pt-4 space-y-5">
@@ -257,7 +279,7 @@ export function StorageUsagePane({
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
           <div className="text-heading font-semibold text-pn tabular-nums">
-            <span>{formatBytes(breakdown.totalBytes)}</span>
+            <span>{formatBytes(usedBytes)}</span>
             {capLabel && (
               <>
                 {' '}
@@ -278,6 +300,12 @@ export function StorageUsagePane({
           </span>
         </div>
 
+        {all && (
+          <p className="mb-2 text-small text-pn-soft">
+            <span className="block font-medium text-pn">{t('ownStorage:app.nothingHere')}</span>
+            <span className="block">{t('ownStorage:app.nothingHereSub')}</span>
+          </p>
+        )}
         <div
           className="h-2.5 w-full rounded-full bg-track overflow-hidden flex"
           role="img"
@@ -309,6 +337,9 @@ export function StorageUsagePane({
                   })
                 : t('shell:noteRow.files', { count: breakdown.filesCount })}
             </span>
+            {own && (
+              <span className="text-small text-pn-muted">{t('ownStorage:app.filesNotCounted')}</span>
+            )}
             {onOpenFiles && breakdown.filesCount > 0 && (
               <button
                 type="button"
@@ -357,13 +388,13 @@ export function StorageUsagePane({
             )}
           </div>
           <span className="shrink-0 font-semibold text-pn tabular-nums">
-            {formatBytes(breakdown.trashBytes)}
+            {formatBytes(trashBytes)}
           </span>
         </div>
       </div>
 
       {/* Quiet note while recently deleted files finish their 24h server hold */}
-      {pendingGcCount > 0 && (
+      {pendingGcCount > 0 && !own && (
         <p className={`${SETTINGS_HELP} -mt-2`}>
           {t('common:storageBar.cleanupInfo')}
         </p>

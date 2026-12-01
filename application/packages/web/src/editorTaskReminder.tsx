@@ -3,7 +3,7 @@ import type { Fragment, Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { Transaction } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react';
 import { useTranslation } from 'react-i18next';
-import { BellSimple, Repeat as RepeatGlyph } from './icons';
+import { BellSimple, CalendarBlank, Repeat as RepeatGlyph } from './icons';
 import { atomDeleteKeys } from './editorAtomKeys';
 import { toLocalIso } from './intlFormat';
 import { suppressSoftKeyboard } from './softKeyboard';
@@ -15,7 +15,15 @@ import {
   taskReminderMarkdown,
   type TaskReminder,
 } from './taskReminderSyntax';
-import { formatTaskReminderLabel, formatTaskRepeatLabel, isTaskReminderOverdue } from './taskReminderText';
+import {
+  formatTaskAlertLabel,
+  formatTaskDateRangeLabel,
+  formatTaskReminderLabel,
+  formatTaskRepeatLabel,
+  isTaskReminderOverdue,
+} from './taskReminderText';
+import { paragraphWithTaskDone } from './editorTaskDone';
+import { taskDoneNow, type TaskDone } from './taskDoneSyntax';
 
 /**
  * Inline TipTap atom node for per-checkbox reminders: `:remind[YYYY-MM-DD HH:MM ...]`.
@@ -34,7 +42,7 @@ interface ReminderParseState {
 
 function taskReminderRule(state: ReminderParseState, silent: boolean): boolean {
   if (state.src.charCodeAt(state.pos) !== 0x3a) return false;
-  const slice = state.src.slice(state.pos, Math.min(state.posMax, state.pos + 80));
+  const slice = state.src.slice(state.pos, Math.min(state.posMax, state.pos + 112));
   const m = TASK_REMINDER_HEAD_RE.exec(slice);
   if (!m) return false;
   const parsed = parseTaskReminderSpec(m[1]!);
@@ -48,7 +56,7 @@ function taskReminderRule(state: ReminderParseState, silent: boolean): boolean {
 }
 
 /** Find the enclosing `taskItem` node position for a node position inside it. */
-function findEnclosingTaskItemPos(doc: ProseMirrorNode, pos: number): number | null {
+export function findEnclosingTaskItemPos(doc: ProseMirrorNode, pos: number): number | null {
   if (pos < 0 || pos > doc.content.size) return null;
   const $pos = doc.resolve(pos);
   for (let d = $pos.depth; d > 0; d--) {
@@ -105,6 +113,12 @@ function TaskReminderChipView({ node, editor, getPos, extension }: ReactNodeView
     opts.onOpenReminder?.(e.currentTarget, taskPos, parsed);
   };
 
+  const hasAlert = Boolean(parsed.time);
+  const splitAlert = Boolean(hasAlert && (parsed.start || (parsed.alertDay && parsed.alertDay !== parsed.day)));
+  const dateRangeLabel = splitAlert ? formatTaskDateRangeLabel(parsed, todayIso) : label;
+  const alertText = splitAlert ? formatTaskAlertLabel(parsed, todayIso) : '';
+  const chipClass = hasAlert ? 'pn-task-reminder-chip' : 'pn-task-date-chip';
+
   return (
     <NodeViewWrapper as="span" className="pn-task-reminder-wrap" data-pn-task-reminder={spec}>
       <button
@@ -114,10 +128,19 @@ function TaskReminderChipView({ node, editor, getPos, extension }: ReactNodeView
         onTouchStart={() => suppressSoftKeyboard(editor.view.dom as HTMLElement)}
         onClick={handleClick}
         aria-label={`${t('taskReminder.edit')}: ${label}${repeatText ? `, ${repeatText}` : ''}`}
-        className={`pn-task-reminder-chip${overdue ? ' pn-task-reminder-overdue' : ''}`}
+        className={`${chipClass}${overdue ? ' pn-task-reminder-overdue' : ''}`}
       >
-        <BellSimple className="pn-task-reminder-ico" aria-hidden="true" />
-        <span>{label}</span>
+        {hasAlert && !splitAlert
+          ? <BellSimple className="pn-task-reminder-ico" aria-hidden="true" />
+          : <CalendarBlank className="pn-task-reminder-ico" aria-hidden="true" />}
+        <span>{dateRangeLabel}</span>
+        {splitAlert && alertText && (
+          <>
+            <span className="pn-task-reminder-dot" aria-hidden="true">·</span>
+            <BellSimple className="pn-task-reminder-ico" aria-hidden="true" />
+            <span>{alertText}</span>
+          </>
+        )}
         {repeatText && (
           <>
             <span className="pn-task-reminder-dot" aria-hidden="true">·</span>
@@ -243,12 +266,15 @@ export function setTaskItemReminder(
   return true;
 }
 
-/** Recursively reset every nested `taskItem` inside a fragment to `checked: false`. */
+/** Recursively reset every nested `taskItem` inside a fragment to `checked: false`,
+ *  taking off the done stamp each one carried. */
 function uncheckNestedTasks(fragment: Fragment): ProseMirrorNode[] {
   const children: ProseMirrorNode[] = [];
   fragment.forEach((child) => {
     if (child.type.name === 'taskItem') {
-      children.push(child.type.create({ ...child.attrs, checked: false }, uncheckNestedTasks(child.content), child.marks));
+      const kids = uncheckNestedTasks(child.content);
+      if (kids[0]?.isTextblock) kids[0] = paragraphWithTaskDone(kids[0], null);
+      children.push(child.type.create({ ...child.attrs, checked: false }, kids, child.marks));
     } else if (child.content.size > 0) {
       children.push(child.type.create(child.attrs, uncheckNestedTasks(child.content), child.marks));
     } else {
@@ -294,7 +320,7 @@ function replaceReminderInParagraph(para: ProseMirrorNode, nextSpec: string): Pr
  * Complete a repeating `taskItem` at `pos` inside transaction `tr`:
  *   - Replaces it with a fresh unchecked copy carrying the next reminder date
  *     (and nested subtasks unchecked) plus the completed `[x]` copy with its
- *     reminder stripped.
+ *     reminder stripped and `done` stamped on it (`:done[...]`).
  * Returns the position of the completed `[x]` copy (for optional sinking/animation),
  * or null if the item at `pos` is not a repeating task.
  */
@@ -302,6 +328,7 @@ export function completeRepeatingTaskItem(
   tr: Transaction,
   pos: number,
   todayIso: string,
+  done: TaskDone = taskDoneNow(),
 ): number | null {
   const item = tr.doc.nodeAt(pos);
   if (!item || item.type.name !== 'taskItem' || !item.firstChild?.isTextblock) return null;
@@ -313,13 +340,13 @@ export function completeRepeatingTaskItem(
   const restChildren: ProseMirrorNode[] = [];
   for (let i = 1; i < item.childCount; i++) restChildren.push(item.child(i));
 
-  const nextPara = replaceReminderInParagraph(item.firstChild, formatTaskReminderSpec(next));
+  const nextPara = paragraphWithTaskDone(replaceReminderInParagraph(item.firstChild, formatTaskReminderSpec(next)), null);
   const nextRest = restChildren.map((child) =>
     child.content.size > 0 ? child.type.create(child.attrs, uncheckNestedTasks(child.content), child.marks) : child,
   );
   const nextItem = item.type.create({ ...item.attrs, checked: false }, [nextPara, ...nextRest], item.marks);
 
-  const donePara = stripReminderFromParagraph(item.firstChild);
+  const donePara = paragraphWithTaskDone(stripReminderFromParagraph(item.firstChild), done);
   const doneItem = item.type.create({ ...item.attrs, checked: true }, [donePara, ...restChildren], item.marks);
 
   tr.replaceWith(pos, pos + item.nodeSize, [nextItem, doneItem]);

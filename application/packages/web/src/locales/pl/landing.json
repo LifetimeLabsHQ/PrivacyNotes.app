@@ -83,7 +83,7 @@
       "file2": "plaża.heic",
       "file3": "notatka-głosowa.m4a",
       "file4": "umowa-najmu.pdf",
-      "storage": "46 MB z 500 MB"
+      "storage": "46 MB z 1 GB"
     },
     "calendar": {
       "ev4": "Urodziny Any",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI dla agentów AI",
     "heading": "Twoi agenci AI piszą. Twoje notatki to zachowują.",
-    "intro": "Poproś agenta AI, żeby zapisał plan, który właśnie napisał. Niech skrypt odłoży dzisiejszy raport. Powiedz \"zapisz to\" w czacie AI. Wiersz poleceń PrivacyNotes, privacynotes, umieszcza każdą z tych rzeczy w Twoim folderze Agent, na wszystkich Twoich urządzeniach, zaszyfrowaną na Twoim komputerze.",
+    "intro": "Poproś agenta AI, żeby zapisał plan, pozwól skryptowi odłożyć dzisiejszy raport albo powiedz \"zapisz to\" w czacie AI. Domyślnie privacynotes tylko dodaje do Twojego folderu Agent, zaszyfrowane na Twoim komputerze. Włącz opcjonalny dostęp lokalny w aplikacji na komputer, aby także wyszukiwać, czytać, porządkować, edytować i przenosić do kosza notatki w wybranych folderach.",
     "tabsLabel": "Trzy sposoby użycia privacynotes",
     "tabScript": "Skrypt",
     "tabAgent": "Agent AI do kodowania",
@@ -153,7 +153,8 @@
     "earlier": "wcześniej",
     "sampleNote1": "Stand-up w poniedziałek",
     "sampleNote2": "Lista lektur",
-    "factFolder": "Jeden folder",
+    "factScope": "Tylko dodawanie lub ograniczony dostęp lokalny",
+    "factFolder": "Kontrola folderów i akcji",
     "factJson": "JSON dla skryptów",
     "useHeading": "Co ludzie zapisują przez privacynotes",
     "usePlanTitle": "Plany od Twojego agenta do kodowania",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "Alfred dla Twoich notatek.",
     "tileLead": "Rozkazy wykonuje w mgnieniu oka.",
-    "tileBlurb": "Naciśnij {{key}} i pisz. Kilka liter przenosi Cię w dowolne miejsce, + tworzy cokolwiek zwykłymi słowami, > uruchamia polecenie. Ręce nie opuszczają klawiatury.",
+    "tileBlurb": "Naciśnij {{key}} i pisz. Przechodź w dowolne miejsce, uruchamiaj polecenia albo dodawaj zadania i wydarzenia zwykłymi słowami, bez nauki żadnej składni. Znasz już Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian lub todo.txt? Ninja rozumie też te skróty.",
     "chipDates": "Daty zwykłymi słowami",
+    "chipSyntax": "Popularna składnia szybkiego dodawania",
     "chipAppend": ">> do dowolnej listy",
     "chipTab": "Tab otwiera menu",
     "chipTags": "Tagi i foldery",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "Matematyka",
     "headingLive": "Twoje aplikacje kosztują <cost>{{amount}}</cost> rocznie.<br />Nasza na start jest <free>darmowa</free>. Pro kosztuje <free>{{pro}} jednorazowo</free>.",
+    "headingLiveEarly": "Twoje aplikacje kosztują <cost>{{amount}}</cost> rocznie.<br />Nasza na start jest <free>darmowa</free>. Pro kosztuje <was>{{full}}</was> <free>{{pro}} jednorazowo</free>.",
     "pick": "Dotknij tego, za co dziś płacisz",
     "group": {
       "mood": "Nastrój i samopoczucie",
@@ -438,7 +441,7 @@
     "usKicker": "Wszystko w jednej aplikacji, zaszyfrowane na Twoim urządzeniu.",
     "usFreeBig": "darmowe na zawsze",
     "usProOnce": "jednorazowo, Twoje na całe życie",
-    "usProLine": "Każde urządzenie, 50 wersji każdej notatki, notatki zablokowane PIN-em, analizy samopoczucia i 10 razy więcej pamięci. Więcej miejsca od ${{price}} rocznie, to jedyne, za co płacisz co roku.",
+    "usProLine": "Każde urządzenie, 50 wersji każdej notatki, notatki zablokowane PIN-em, analizy samopoczucia i 1 GB pamięci (20x więcej niż w darmowym planie). Więcej miejsca od ${{price}} rocznie - to jedyne, za co płacisz co roku.",
     "keepLine_few": "w ciągu {{count}} lat, nawet jeśli kupisz Pro.",
     "keepLine_many": "w ciągu {{count}} lat, nawet jeśli kupisz Pro.",
     "receiptCount_few": "{{count}} subskrypcje",
@@ -556,7 +559,7 @@
   },
   "trust": {
     "openSourceHeading": "Open source",
-    "openSourceLink": "Przeczytaj kod na GitHub.com",
+    "openSourceLink": "Przeczytaj kod na GitHubie",
     "openSourceBody": "Aplikacja i szyfrowanie w środku są opublikowane, więc każdy może sprawdzić, jak szyfrowane są Twoje notatki.",
     "dataStorageHeading": "Przechowywanie danych",
     "dataStorageBody": "Zaszyfrowane notatki, dzienniki i cała reszta są przechowywane w Zurychu, <flag/> Szwajcaria. Nowe obrazy i pliki z obecnej wersji aplikacji są przechowywane w UE.",
@@ -566,11 +569,14 @@
   },
   "feedback": {
     "title": "Wyślij opinię",
-    "intro": "Błędy i prośby o funkcje zgłaszaj na GitHubie, dzięki temu śledzimy każde z nich.",
+    "checkFirstTitle": "Szukasz funkcji lub odpowiedzi? Najpierw sprawdź",
+    "checkFirstBody": "Wiele próśb jest już zrealizowanych lub zaplanowanych. Przeszukaj centrum pomocy albo zapytaj swojego agenta AI, używając promptu z centrum pomocy.",
+    "helpAndAi": "Centrum pomocy i prompt AI",
+    "intro": "Wciąż czegoś brakuje albo trafiasz na błąd? Błędy i prośby o funkcje zgłaszaj na GitHubie. Pytania zadawaj na Reddicie.",
     "labelReportBug": "Zgłoś błąd",
     "descReportBug": "Z już wpisaną wersją",
-    "descGithub": "Pomysły, pytania, tłumaczenia",
-    "followHeading": "Obserwuj nas",
+    "descGithub": "Prośby o funkcje, tłumaczenia",
+    "followHeading": "Pytaj na Reddicie i bądź na bieżąco",
     "outro": "Luka w zabezpieczeniach? Skorzystaj z <contact>prywatnego kontaktu ds. bezpieczeństwa na GitHubie</contact>, a nie z publicznego zgłoszenia."
   },
   "rate": {

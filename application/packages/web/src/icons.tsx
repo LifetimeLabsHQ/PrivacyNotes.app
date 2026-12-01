@@ -2,13 +2,13 @@
 // Components import icons from here so the sitewide style stays in one place.
 // Style guide: docs/internal/design/ui-patterns.md (icon weights and sizes).
 //
-// - Default UI icons: ICON_WEIGHT (bold), sized by the type role around them
+// - Default UI icons: ICON_WEIGHT (regular), configurable via Settings > Design
 //   (IconDefaults; docs/contrib/design/type-scale.md).
 // - Active/toggled states (starred, pinned, selected): weight "fill".
 // - Large decorative icons (empty states, heroes): weight "duotone".
 
-import type { ReactNode } from 'react';
-import type { IconProps } from '@phosphor-icons/react';
+import { useMemo, type ReactNode } from 'react';
+import type { IconProps, IconWeight } from '@phosphor-icons/react';
 import { IconContext } from '@phosphor-icons/react';
 import {
   AddressBook,
@@ -28,6 +28,7 @@ import {
   FileMd,
   FileText,
   Paperclip,
+  Password,
   NotePencil,
   PenNib,
   PencilSimple,
@@ -68,7 +69,7 @@ import {
 } from '@phosphor-icons/react';
 
 // Spec: docs/internal/design/ui-patterns.md (sitewide icon style)
-const ICON_WEIGHT = 'bold' as const;
+const ICON_WEIGHT: IconWeight = 'regular';
 const ICON_WEIGHT_ACTIVE = 'fill' as const;
 /** No size: an icon without one draws no width attribute, so the svg rule in
  *  index.css sizes it from the type role around it (--icon-size). The data
@@ -76,9 +77,13 @@ const ICON_WEIGHT_ACTIVE = 'fill' as const;
 const ICON_DEFAULTS = { weight: ICON_WEIGHT, color: 'currentColor', 'data-pn-icon': '' } as IconProps;
 
 /** Wraps the app root; sets sitewide icon defaults for every Phosphor icon. */
-export function IconDefaults({ children }: { children: ReactNode }) {
+export function IconDefaults({ weight = ICON_WEIGHT, children }: { weight?: IconWeight; children: ReactNode }) {
+  const value = useMemo<IconProps>(
+    () => (weight === ICON_WEIGHT ? ICON_DEFAULTS : ({ weight, color: 'currentColor', 'data-pn-icon': '' } as IconProps)),
+    [weight],
+  );
   return (
-    <IconContext.Provider value={ICON_DEFAULTS}>
+    <IconContext.Provider value={value}>
       {children}
     </IconContext.Provider>
   );
@@ -172,6 +177,7 @@ export const NEW_GLYPHS = {
   bookmark: PhBookmark,
   contact: UserPlus,
   clip: Scissors,
+  generator: Password,
 } as const;
 
 /**

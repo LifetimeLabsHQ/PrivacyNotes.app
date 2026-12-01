@@ -3,7 +3,7 @@ import { createContext, useSyncExternalStore } from 'react';
 import i18n from './i18n';
 import { isDemoMode } from './demo';
 import type { LocalNote } from './db';
-import { journalDateOf } from './notesViewUtils';
+import { isCheckIn, journalDateOf } from './notesViewUtils';
 import { toLocalIso } from './intlFormat';
 import { createListeners } from './listeners';
 import { shiftDay } from './schedule';
@@ -11,7 +11,10 @@ import type { ReminderItem } from './reminders';
 import {
   EMOTION_TAGS,
   MOOD_ANCHORS,
+  bloodPressureText,
+  hasBloodPressure,
   hasLoggedTrackers,
+  hasManualTrackers,
   weightToDisplay,
   type ActivityLevel,
   type FactorDef,
@@ -20,7 +23,7 @@ import {
   type TrackerSettings,
 } from './trackerTypes';
 import { moodAnchor } from './moodMark';
-import { sleepHoursText, waterText, type TrackerUnits } from './trackerExport';
+import { bloodGlucoseText, caffeineText, sleepHoursText, waterText, type TrackerUnits } from './trackerExport';
 
 /**
  * The daily check-in (GitHub #439): which entry a day's check-in writes to,
@@ -48,6 +51,22 @@ export function checkInEntry(notes: readonly LocalNote[], day: string): LocalNot
 }
 
 /**
+ * An existing textless check-in / health-sync entry for `day` that starting a
+ * new journal entry should open and reuse instead of spawning a second note
+ * for the same day. Locked or gated entries are never reused.
+ */
+export function reusableCheckInForDay(
+  notes: readonly LocalNote[],
+  day: string,
+  isGated: (n: LocalNote) => boolean,
+): LocalNote | undefined {
+  const existing = checkInEntry(notes, day);
+  if (!existing || !isCheckIn(existing)) return undefined;
+  if (existing.locked === 1 || isGated(existing)) return undefined;
+  return existing;
+}
+
+/**
  * The check-in run that ends today, and the last seven days, oldest first
  * and today last. A check-in day is a day whose entry holds a tracker value
  * (the streaks plan's definition), so a sleep-only day keeps the run. An
@@ -63,7 +82,8 @@ export function checkInStreak(
   const days = new Set<string>();
   for (const n of notes) {
     if (n.type !== 'journal' || n.deleted !== 0 || n.trashed !== 0 || isGated(n)) continue;
-    if (!hasLoggedTrackers(n.trackers as Record<string, unknown> | undefined)) continue;
+    // Streaks count intentional check-ins, not passive phone health-sync days.
+    if (!hasManualTrackers(n.trackers as Record<string, unknown> | undefined)) continue;
     const d = journalDateOf(n);
     if (d) days.add(d);
   }
@@ -85,6 +105,33 @@ export function moodWord(mood: number): string {
  *  for the reason `chipFilter.ts` gives: the rows sit far below every list
  *  pane, and NotesView provides a value with a stable identity. */
 export const CheckInUnitsContext = createContext<TrackerUnits>({});
+
+/** Every built-in tracker included when summarizing a textless check-in row
+ *  or Graph inspector card. Units override via `CheckInUnitsContext`. */
+const SUMMARY_TRACKERS: TrackerSettings = {
+  activeBuiltins: [
+    'emotions', 'factors', 'habits', 'mindfulness', 'sleep', 'heartRate', 'hrv',
+    'bloodPressure', 'bloodOxygen', 'respiratoryRate', 'bloodGlucose', 'activity',
+    'energy', 'focus', 'pain', 'medication', 'steps', 'weight', 'bodyFat', 'water', 'caffeine',
+  ],
+  customTrackers: [],
+  archivedMedications: [],
+  habits: [],
+  weightUnit: 'kg',
+  waterUnit: 'glasses',
+  caffeineUnit: 'cups',
+  bloodGlucoseUnit: 'mgdL',
+};
+
+/** One-line summary of a textless check-in / health-sync journal entry. */
+export function checkInSummary(
+  data: JournalTrackerData,
+  units: TrackerUnits = {},
+): { mood: number | null; text: string } {
+  const mood = typeof data.mood === 'number' ? data.mood : null;
+  const parts = checkInParts(data, { ...SUMMARY_TRACKERS, ...units }, []);
+  return { mood, text: [mood !== null ? moodWord(mood) : null, ...parts].filter(Boolean).join(' · ') };
+}
 
 /**
  * The values a day holds besides its mood, short and in the pill order: the
@@ -122,9 +169,18 @@ export function checkInParts(data: JournalTrackerData, settings: TrackerSettings
       : t('habits.count', { yes: yes.length, total: answered.length }));
   }
   if (on('sleep') && data.sleep) {
-    const q = t(`sleep.quality.${data.sleep.quality as SleepQuality}`);
-    out.push(data.sleep.hours != null ? `${q} (${sleepHoursText(data.sleep.hours)})` : q);
+    const q = data.sleep.quality ? t(`sleep.quality.${data.sleep.quality as SleepQuality}`) : null;
+    const h = data.sleep.hours != null ? sleepHoursText(data.sleep.hours) : null;
+    if (q && h) out.push(`${q} (${h})`);
+    else if (q) out.push(q);
+    else if (h) out.push(h);
   }
+  if (on('heartRate') && data.heartRate != null) out.push(`${data.heartRate}${t('units.bpm')}`);
+  if (on('hrv') && data.hrv != null) out.push(`${data.hrv} ${t('units.ms')}`);
+  if (on('bloodPressure') && hasBloodPressure(data.bloodPressure)) out.push(`${bloodPressureText(data.bloodPressure)} ${t('units.mmHg')}`);
+  if (on('bloodOxygen') && data.bloodOxygen != null) out.push(`${data.bloodOxygen}${t('units.percent')}`);
+  if (on('respiratoryRate') && data.respiratoryRate != null) out.push(`${data.respiratoryRate} ${t('units.breathsPerMin')}`);
+  if (on('bloodGlucose') && data.bloodGlucose != null) out.push(bloodGlucoseText(data.bloodGlucose, settings.bloodGlucoseUnit));
   if (on('activity') && data.activity) out.push(t(`activity.level.${data.activity as ActivityLevel}`));
   const scale = (id: 'energy' | 'focus' | 'pain', max: number) => {
     const v = data[id];
@@ -133,10 +189,13 @@ export function checkInParts(data: JournalTrackerData, settings: TrackerSettings
   scale('energy', 10);
   scale('focus', 10);
   scale('pain', 10);
+  if (on('mindfulness') && data.mindfulness != null) out.push(`${data.mindfulness} ${t('units.min')}`);
   if (on('medication') && data.medications?.length) out.push(t('medication.takenCount', { count: data.medications.filter((m) => m.status === 'taken').length }));
   if (on('steps') && data.steps != null) out.push(`${data.steps} ${t('units.steps', { count: data.steps })}`);
   if (on('weight') && data.weight != null) out.push(`${weightToDisplay(data.weight, settings.weightUnit)}${t(`units.${settings.weightUnit}`)}`);
+  if (on('bodyFat') && data.bodyFat != null) out.push(`${data.bodyFat}${t('units.percent')}`);
   if (on('water') && data.water != null) out.push(waterText(data.water, settings.waterUnit));
+  if (on('caffeine') && data.caffeine != null) out.push(caffeineText(data.caffeine, settings.caffeineUnit));
   return out;
 }
 

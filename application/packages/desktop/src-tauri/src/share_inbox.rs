@@ -50,6 +50,8 @@ const META_DIR: &str = "ShareMeta";
 const CATALOG_FILE: &str = "ShareCatalog.json";
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))]
 const LAST_PICK_FILE: &str = "ShareLastPick";
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+const CLIP_PICTURES_FILE: &str = "ShareClipPictures";
 const PAYLOAD_FILE: &str = "payload";
 /// The largest per-file limit the app grants (the storage add-on); the app's
 /// own check names the lower limits to the user. The extension holds the same cap.
@@ -85,6 +87,7 @@ struct RawItem {
     task_list_id: Option<String>,
     folder_id: Option<String>,
     tags: Option<Vec<String>>,
+    clip_pictures: Option<bool>,
 }
 
 /// One item, as the frontend receives it. A `file` carries no bytes here: the
@@ -117,6 +120,8 @@ pub struct SharedItem {
     pub folder_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clip_pictures: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize, Debug, PartialEq, Clone)]
@@ -144,6 +149,8 @@ pub struct ShareCatalogInput {
     pub folders: Vec<ShareCatalogFolder>,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub clip_pictures: Option<bool>,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -154,6 +161,8 @@ struct ShareCatalogFile {
     task_lists: Vec<ShareCatalogTaskList>,
     folders: Vec<ShareCatalogFolder>,
     tags: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clip_pictures: Option<bool>,
 }
 
 /// A UUID in its canonical text form, either case. The only shape of name
@@ -229,6 +238,7 @@ fn sanitize_catalog(input: ShareCatalogInput) -> ShareCatalogFile {
         task_lists,
         folders,
         tags,
+        clip_pictures: input.clip_pictures,
     }
 }
 
@@ -358,6 +368,7 @@ fn parse_item(dir: &Path, id: &str, bytes: &[u8]) -> Option<SharedItem> {
         task_list_id: None,
         folder_id: None,
         tags: None,
+        clip_pictures: None,
     };
     match raw.kind.as_str() {
         "url" => match web_url(raw.url.clone()) {
@@ -369,6 +380,7 @@ fn parse_item(dir: &Path, id: &str, bytes: &[u8]) -> Option<SharedItem> {
                 let folder_id = (!matches!(target, Some("task" | "journal")))
                     .then(|| valid_folder_id(raw.folder_id))
                     .flatten();
+                let clip_pictures = (target == Some("clip")).then_some(raw.clip_pictures).flatten();
                 Some(SharedItem {
                     kind: "url",
                     url: Some(url),
@@ -378,6 +390,7 @@ fn parse_item(dir: &Path, id: &str, bytes: &[u8]) -> Option<SharedItem> {
                     task_list_id,
                     folder_id,
                     tags: (target != Some("task")).then_some(tags).flatten(),
+                    clip_pictures,
                     ..base
                 })
             }
@@ -591,6 +604,8 @@ pub fn clear_in(inbox: &Path, group: Option<&Path>) -> Result<(), String> {
             ".share-catalog.tmp",
             LAST_PICK_FILE,
             ".share-last-pick.tmp",
+            CLIP_PICTURES_FILE,
+            ".share-clip-pictures.tmp",
         ] {
             if std::fs::remove_file(meta_dir.join(name))
                 .is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound)
@@ -632,6 +647,8 @@ fn write_catalog_in(group: &Path, catalog: Option<ShareCatalogInput>) -> Result<
             ".share-catalog.tmp",
             LAST_PICK_FILE,
             ".share-last-pick.tmp",
+            CLIP_PICTURES_FILE,
+            ".share-clip-pictures.tmp",
         ] {
             if std::fs::remove_file(meta_dir.join(name))
                 .is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound)
@@ -986,6 +1003,8 @@ mod tests {
         std::fs::write(meta.join(".share-catalog.tmp"), "{}").unwrap();
         std::fs::write(meta.join(LAST_PICK_FILE), A).unwrap();
         std::fs::write(meta.join(".share-last-pick.tmp"), B).unwrap();
+        std::fs::write(meta.join(CLIP_PICTURES_FILE), "0").unwrap();
+        std::fs::write(meta.join(".share-clip-pictures.tmp"), "1").unwrap();
 
         clear_in(&dir, Some(&group)).unwrap();
 
@@ -998,6 +1017,8 @@ mod tests {
         assert!(!meta.join(".share-catalog.tmp").exists());
         assert!(!meta.join(LAST_PICK_FILE).exists());
         assert!(!meta.join(".share-last-pick.tmp").exists());
+        assert!(!meta.join(CLIP_PICTURES_FILE).exists());
+        assert!(!meta.join(".share-clip-pictures.tmp").exists());
         // Clearing when ShareInbox has not been created yet succeeds without creating it.
         let missing = group.join("MissingInbox");
         clear_in(&missing, Some(&group)).unwrap();
@@ -1014,38 +1035,41 @@ mod tests {
             &dir,
             A,
             &format!(
-                r#"{{"v":1,"kind":"url","created":1,"url":"https://example.com/flight","title":"Flight","target":"task","taskListId":"{list_id}","folderId":"work_1","tags":["travel"]}}"#
+                r#"{{"v":1,"kind":"url","created":1,"url":"https://example.com/flight","title":"Flight","target":"task","taskListId":"{list_id}","folderId":"work_1","tags":["travel"],"clipPictures":false}}"#
             ),
             None,
         );
         put(
             &dir,
             B,
-            r#"{"v":1,"kind":"url","created":2,"url":"https://example.com/read","title":"Guide","text":"Check section 2","target":"clip","taskListId":"not-a-uuid","folderId":"fld_123","tags":["  reading ","reading","","web"]}"#,
+            r#"{"v":1,"kind":"url","created":2,"url":"https://example.com/read","title":"Guide","text":"Check section 2","target":"clip","clipPictures":false,"taskListId":"not-a-uuid","folderId":"fld_123","tags":["  reading ","reading","","web"]}"#,
             None,
         );
         put(
             &dir,
             c,
-            r#"{"v":1,"kind":"text","created":3,"title":"Snippet","text":"Hello world","target":"journal","folderId":"../bad","tags":["daily"]}"#,
+            r#"{"v":1,"kind":"text","created":3,"title":"Snippet","text":"Hello world","target":"journal","folderId":"../bad","tags":["daily"],"clipPictures":false}"#,
             None,
         );
         let items = list_in(&dir);
         assert_eq!(items.len(), 3);
-        // Task target keeps taskListId, drops folderId and tags.
+        // Task target keeps taskListId, drops folderId, tags, and clipPictures.
         assert_eq!(items[0].target, Some("task"));
         assert_eq!(items[0].task_list_id.as_deref(), Some(list_id));
         assert_eq!(items[0].folder_id, None);
         assert_eq!(items[0].tags, None);
-        // Clip target keeps folderId, deduped tags, title & note text; drops taskListId.
+        assert_eq!(items[0].clip_pictures, None);
+        // Clip target keeps clipPictures, folderId, deduped tags, title & note text; drops taskListId.
         assert_eq!(items[1].target, Some("clip"));
+        assert_eq!(items[1].clip_pictures, Some(false));
         assert_eq!(items[1].task_list_id, None);
         assert_eq!(items[1].folder_id.as_deref(), Some("fld_123"));
         assert_eq!(items[1].text.as_deref(), Some("Check section 2"));
         assert_eq!(items[1].tags.as_deref(), Some(&["reading".to_string(), "web".to_string()][..]));
-        // Journal target drops folderId, keeps tags.
+        // Journal target drops folderId and clipPictures, keeps tags.
         assert_eq!(items[2].target, Some("journal"));
         assert_eq!(items[2].folder_id, None);
+        assert_eq!(items[2].clip_pictures, None);
         assert_eq!(items[2].tags.as_deref(), Some(&["daily".to_string()][..]));
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -1068,6 +1092,7 @@ mod tests {
                     ShareCatalogFolder { id: "../escape".into(), name: "Bad".into() },
                 ],
                 tags: vec![" urgent ".into(), "urgent".into(), " ".into(), "home".into()],
+                clip_pictures: Some(false),
             }),
         )
         .unwrap();
@@ -1082,6 +1107,7 @@ mod tests {
         assert_eq!(saved["folders"].as_array().unwrap().len(), 1);
         assert_eq!(saved["folders"][0]["id"], "fld_1");
         assert_eq!(saved["tags"], serde_json::json!(["urgent", "home"]));
+        assert_eq!(saved["clipPictures"], false);
 
         // When folders are locked (free plan), folders list is omitted.
         write_catalog_in(
@@ -1091,6 +1117,7 @@ mod tests {
                 task_lists: vec![],
                 folders: vec![ShareCatalogFolder { id: "fld_1".into(), name: "Projects".into() }],
                 tags: vec![],
+                clip_pictures: None,
             }),
         )
         .unwrap();
@@ -1099,12 +1126,15 @@ mod tests {
                 .unwrap();
         assert_eq!(free["foldersUnlocked"], false);
         assert_eq!(free["folders"].as_array().unwrap().len(), 0);
+        assert!(free.get("clipPictures").is_none());
 
-        // Clearing removes ShareCatalog.json and ShareLastPick.
+        // Clearing removes ShareCatalog.json, ShareLastPick, and ShareClipPictures.
         std::fs::write(group.join(META_DIR).join(LAST_PICK_FILE), valid_task_id).unwrap();
+        std::fs::write(group.join(META_DIR).join(CLIP_PICTURES_FILE), "0").unwrap();
         write_catalog_in(&group, None).unwrap();
         assert!(!group.join(META_DIR).join(CATALOG_FILE).exists());
         assert!(!group.join(META_DIR).join(LAST_PICK_FILE).exists());
+        assert!(!group.join(META_DIR).join(CLIP_PICTURES_FILE).exists());
         std::fs::remove_dir_all(&group).unwrap();
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect і PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes зчитує лише ті показники здоров’я, які ви явно вмикаєте (як-от кроки, сон, пульс у спокої, артеріальний тиск, вага, вода, кофеїн або тренування), щоб заповнювати трекери у вашому щоденнику.\n\nВаші дані здоров’я зчитуються й шифруються на вашому пристрої. PrivacyNotes ніколи не записує дані в Health Connect, ніколи не продає й не передає дані здоров’я та ніколи не використовує їх для реклами.</string>
+    <string name="pn_hs_rationale_policy">Політика конфіденційності</string>
+    <string name="pn_hs_rationale_close">Закрити</string>
+</resources>

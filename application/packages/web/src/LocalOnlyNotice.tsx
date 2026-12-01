@@ -13,7 +13,8 @@ export type LocalOnlyFeature =
   | 'browserExtension'
   | 'commandLine'
   | 'noteHistory'
-  | 'burnShare';
+  | 'burnShare'
+  | 'ownStorage';
 
 const FEATURE_KEYS: Record<LocalOnlyFeature, string> = {
   multiDevice: 'settings:localOnlyNotice.features.multiDevice',
@@ -27,6 +28,7 @@ const FEATURE_KEYS: Record<LocalOnlyFeature, string> = {
   commandLine: 'shell:cli.title',
   noteHistory: 'billing:upgrade.features.history',
   burnShare: 'settings:localOnlyNotice.features.burnShare',
+  ownStorage: 'settings:ownStorage.title',
 };
 
 /**

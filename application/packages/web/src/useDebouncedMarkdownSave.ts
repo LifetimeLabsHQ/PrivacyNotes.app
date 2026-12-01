@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import type { Editor as TipTapEditor, EditorEvents } from '@tiptap/react';
 import { cleanEmptyTaskItems, collapseMediaGaps } from './editorExtensions';
 import { stashPendingEdit } from './flushStash';
+import { isWipeSignOutActive } from './liveSignIn';
 import { writeDocCacheFromEditor } from './editorDocCache';
 
 /** Cancel the save still waiting (a debounce, or a large note's frame) and
@@ -38,6 +39,7 @@ function useFlushOnExitEffects(
     const editorInstance = editor;
     return () => {
       if (!takePendingSave(debounceRef, frameRef) || !editorInstance) return;
+      if (isWipeSignOutActive()) return;
       try {
         const md: string = collapseMediaGaps(cleanEmptyTaskItems(editorInstance.storage.markdown.getMarkdown()));
         onChangeRef.current(md);
@@ -54,6 +56,7 @@ function useFlushOnExitEffects(
     if (!editor) return;
     const flush = () => {
       if (takePendingSave(debounceRef, frameRef)) {
+        if (isWipeSignOutActive()) return;
         const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
         // Synchronous last-chance copy FIRST: the onChange save path is
         // async and a closing tab dies before its IndexedDB write

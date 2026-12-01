@@ -16,7 +16,7 @@ import { CLIP_MAX_BODY_BYTES, bodyFits, fencedText, utf8Length as utf8 } from '.
 
 export type { ClipImage } from './markdown';
 export { countFailures, placePictures, savePictures, CLIP_MAX_PICTURES, CLIP_MAX_PICTURE_BYTES } from './pictures';
-export { isSafeMarkdown, plainMarkdown } from './safety';
+export { isSafeMarkdown, plainMarkdown, editKeeps, appendKeeps } from './safety';
 export { CLIP_MAX_BODY_BYTES, bodyFits, inboxNoteFits } from './noteBody';
 export { isBlockedIp, isPrivateHost, parseIp } from './address';
 export type { PictureOutcome, PictureDeps, PictureFailure } from './pictures';

@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Vyexportuj svoj priestor z Craftu",
+      "metaTitle": "Ako exportovať poznámky z Craftu - PrivacyNotes",
+      "lead": "Vyexportuj svoj priestor z Craftu ako Markdown alebo TextBundle a PrivacyNotes znova vytvorí tvoje priečinky, zmení odkazy z Craftu na odkazy na poznámky, prevedie zvýraznenia, zbaliteľné sekcie a callouty a naimportuje tvoje obrázky a súbory.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Ponuka s tromi bodkami v Craft All Docs otvorená vpravo, zobrazujúca Show Daily Notes, Import, Export as Markdown a Export as TextBundle.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Export celého priestoru ako Markdown",
+          "steps": [
+            "Otvor Craft na webe alebo v počítači a v ľavom bočnom paneli klikni na All Docs.",
+            "Klikni na ponuku s tromi bodkami (...) vpravo hore nad zoznamom dokumentov.",
+            "Vyber „Export as Markdown“. Je to zadarmo v každom tarife Craftu a zbalí tvoje priečinky, poznámky, obrázky a priložené súbory do jedného archívu.",
+            "Keď Craft dokončí vytváranie exportu, klikni na Download a ulož súbor .zip. Ak Craft Web uloží súbor bez prípony (s názvom „zip“), premenuj ho tak, aby končil na .zip.",
+            "Tento súbor .zip pretiahni do PrivacyNotes tak, ako je, bez rozbaľovania."
+          ],
+          "p": [
+            "Ak máš Craft Plus a export vo formáte TextBundle už máš, pretiahni súbor .zip alebo .textpack do toho istého riadku Craft. Samostatný dokument cez Share > Export > Markdown (.md) sa tiež naimportuje, hoci pri exportoch jedného súboru zostanú obrázky vzdialenými odkazmi."
+          ]
+        },
+        {
+          "h": "Vyber Markdown alebo TextBundle, nie PDF ani Word",
+          "p": [
+            "Exporty PDF, Image a MS Word zjednodušia tvoje dokumenty a stratia odkazy medzi stránkami. Vyber „Export as Markdown“ v All Docs, aby sa tvoja hierarchia priečinkov, obrázky, súbory PDF a ďalšie prílohy zbalili spolu do priečinkov .assets."
+          ]
+        },
+        {
+          "h": "Čo sa prenesie",
+          "p": [
+            "Priečinky sa znova vytvoria vnorené presne tak, ako sú usporiadané, a dokumenty v Unsorted skončia na najvyššej úrovni. Podstránky a karty Craft vloží priamo do textu pod nadpisy, takže ich text zostane vo vnútri nadradenej poznámky.",
+            "Prenesú sa nadpisy, tučné písmo, kurzíva, prečiarknutie, kód v texte, zvýraznenia z Craftu (::text::), bloky kódu s jazykom, matematika v texte aj v bloku, tabuľky, vnorené zoznamy, oddeľovače a zoznamy úloh. Zbaliteľné sekcie (Toggles) sa zmenia na zbaliteľné callouty, Block decorations na bloky callout, [interné odkazy Craftu sa zmenia na odkazy na poznámky](/sk/help/note-links), #značky v texte zostanú značkami a obrázky, súbory PDF, zvuk a ďalšie priložené súbory sa naimportujú do tvojho úložiska.",
+            "Neprázdne Daily Notes sa naimportujú ako záznamy v denníku v deň, ku ktorému patria, a neprázdny Task inbox alebo Task logbook sa naimportuje ako zoznam úloh. Craft vo svojom exporte vynecháva označenie hviezdičkou a dokumenty v Recently Deleted."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Export priestoru z Anytype",

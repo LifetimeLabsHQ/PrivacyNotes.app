@@ -97,7 +97,7 @@ export function ExportProgressModal({ status, done, error, savedPath, steps, ste
             {savedPath && !error && detectPlatform() === 'desktop' && (
               <Button
                 icon={<FolderOpen aria-hidden="true" />}
-                onClick={() => void import('@tauri-apps/plugin-opener').then(({ revealItemInDir }) => revealItemInDir(savedPath)).catch(() => {})}
+                onClick={() => void import('./nativeShell').then(({ revealItemInDir }) => revealItemInDir(savedPath)).catch(() => {})}
               >
                 {t('exportProgress.showInFolder')}
               </Button>

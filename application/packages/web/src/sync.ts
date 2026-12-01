@@ -13,12 +13,13 @@ import { logAuthEvent } from './authDiag';
 import { recordSyncFault } from './syncFaults';
 import { ownsLocalData } from './authStorage';
 import { db, notesWriteCount, type LocalNote } from './db';
-import { heartbeat } from './devices';
+import { callSyncTick, consumeLastSyncTick, heartbeat, isSyncTickAvailable, type SyncTickOutcome } from './devices';
 import { isDemoMode } from './demo';
+import { signInStamp, signedOutSince } from './liveSignIn';
 import { assertMfaAccess, isMfaRefusal, MfaRequiredError } from './mfaStep';
 import { dmsGate, dropForeignDmsHold } from './dms';
 import { readSideField } from './localSeal';
-import { currentKeyEpoch, epochOf, keyEpochColumn, KeyEpochUnknown, openWithRing } from './keyRing';
+import { currentKeyEpoch, epochOf, keyEpochColumn, KeyEpochUnknown, openWithRing, ringKeyCopies } from './keyRing';
 import { isPhraseReplacedRefusal, PhraseReplacedError, phraseReplacedStop, reportPhraseReplaced } from './phraseReplaced';
 import {
   buildSyncBase,
@@ -34,14 +35,17 @@ import {
   resolveConflictFields,
   serverFieldsOf,
   serverStamp,
+  titleChangedSinceBase,
   trustedBase,
   type MergeSide,
   type NoteFields,
   type SyncBase,
 } from './noteMerge';
-import { nextStamp } from './notesRepo';
+import { healthDeleteTokensOf, nextStamp, rememberDeletedHealthSyncIds } from './notesRepo';
 import { rememberUnsyncedDeletes } from './unsyncedDeletes';
-import { normalizeSchedule } from './schedule';
+import { normalizeSchedule, SCHEDULE_KEYS } from './schedule';
+import { isRecord } from './isRecord';
+import { hasManualTrackers } from './trackerTypes';
 import { sameContent } from './editStamp';
 import { isServerWriteBlocked } from './syncPause';
 import { heldTombstones, holdTombstones, noteRefusedDelete, releaseTombstoneHold } from './massDelete';
@@ -49,6 +53,21 @@ import { keepCurrentText, keepReplacedCopies, type PullReplacement } from './rep
 import { recordUnopenedRows } from './unopenedRows';
 import { isUuid } from './uuid';
 import { checkTombstoneSeal, sealTombstone, type SealVerdict } from './tombstoneSeal';
+import type { ObjectStore } from './ownStorageObjects';
+import type { NotesStore } from './ownStorageUse';
+// Static on purpose: a list in this device's own database, every use behind
+// the literal `import.meta.env.DEV`, so a release build keeps none of it.
+import { addWaiting, dropWaiting, waitingCount, waitingList } from './waitingVersions';
+import {
+  clearLastNotesSyncMode,
+  clearVersionListState,
+  nextIsoAfter,
+  readLastNotesSyncMode,
+  recordVersionListNotes,
+  versionListDb,
+  writeLastNotesSyncMode,
+  type VersionListNoteEntry,
+} from './ownStorageVersionListState';
 
 /* ── Conflict types ─────────────────────────────────────────────── */
 
@@ -76,7 +95,8 @@ export interface NoteConflict {
   /** The server version's "last edited" stamp, when its payload carries one. */
   serverEditedAt?: string;
   /** The encrypted row from the server (for re-push after resolution). */
-  serverRow: { ciphertext: string; nonce: string; updated_at: string; changed_at?: string };
+  /** `ciphertext` is null for a version in the person's own storage (step 3). */
+  serverRow: { ciphertext: string | null; nonce: string; updated_at: string; changed_at?: string };
 }
 
 const LAST_SYNC_KEY = 'privacynotes.lastSync';
@@ -193,17 +213,40 @@ function noteBaseOf(note: LocalNote): SyncBase | undefined {
   return trustedBase(readSideField('notes', note), note.syncedNonce);
 }
 
+/** True when a local row is purely an automatically created/updated Health Sync
+ *  journal entry with no manual writing, rename, tags, star, folder, schedule,
+ *  location, or manual tracker edits. A server tombstone drops it cleanly
+ *  instead of resurrecting a copy under a random ID. */
+function isAutoHealthJournal(local: LocalNote): boolean {
+  const t = local.trackers;
+  if (titleChangedSinceBase(local.title, noteBaseOf(local))) return false;
+  return (
+    local.type === 'journal'
+    && local.body.trim() === ''
+    && local.tags.length === 0
+    && local.starred !== 1
+    && local.folderId == null
+    && isRecord(t)
+    && isRecord(t.healthSync)
+    && !hasManualTrackers(t, true)
+    && t.location === undefined
+    && !SCHEDULE_KEYS.some((k) => k !== 'journalDate' && t[k] !== undefined)
+  );
+}
+
 /**
  * The local row a tombstone is about to delete, kept as a new note when it
  * holds an edit that never reached the server: the server removed its content
  * at once, so this row is the last copy of that work. A fresh id, because the
  * resurrection guard drops every write to the tombstoned one; no sync record,
  * so the next push takes the first-insert path. A clean row, a row in the
- * trash and a local delete go with the tombstone.
+ * trash, a local delete, and a pure automatic Health Sync shell go with the
+ * tombstone.
  * Spec: docs/contrib/sync-protocol.md (section 3, an unsynced edit)
  */
 function tombstoneCopy(local: LocalNote | undefined): LocalNote | null {
   if (!local || (local.dirty !== 1 && local.dirty !== 2) || local.deleted === 1 || local.trashed === 1) return null;
+  if (isAutoHealthJournal(local)) return null;
   return copyUnderNewId(local);
 }
 
@@ -233,11 +276,20 @@ function removedByTombstone(local: LocalNote | undefined): boolean {
 }
 
 /** Delete tombstoned rows, keeping each unsynced edit as a new note. Call it
- *  inside a transaction on db.notes, so no autosave lands between the read
- *  and the delete. */
+ *  inside a transaction on db.notes and db.kv, so no autosave lands between
+ *  the read and the delete and deleted Health Sync IDs are remembered atomically. */
 async function applyTombstones(ids: string[]): Promise<void> {
-  const copies = (await db.notes.bulkGet(ids)).map(tombstoneCopy).filter((n): n is LocalNote => n !== null);
+  const rows = await db.notes.bulkGet(ids);
+  const copies: LocalNote[] = [];
+  const deletedHealthTokens: string[] = [];
+  for (const r of rows) {
+    if (!r) continue;
+    const copy = tombstoneCopy(r);
+    if (copy) copies.push(copy);
+    else deletedHealthTokens.push(...healthDeleteTokensOf(r));
+  }
   if (copies.length > 0) await db.notes.bulkAdd(copies);
+  if (deletedHealthTokens.length > 0) await rememberDeletedHealthSyncIds(deletedHealthTokens);
   await db.notes.bulkDelete(ids);
 }
 
@@ -253,7 +305,7 @@ async function applyTombstones(ids: string[]): Promise<void> {
  * applyTombstones.
  * Spec: docs/contrib/sync-protocol.md (section 3, sealed deletes)
  */
-async function settleTombstones(pubkey: string, ids: string[], seals: ReadonlyMap<string, SealVerdict>): Promise<number> {
+async function settleTombstones(pubkey: string, ids: string[], seals: ReadonlyMap<string, SealVerdict>, appliedOut?: string[]): Promise<number> {
   const rows = await db.notes.bulkGet(ids);
   const removable = ids.filter((_, i) => removedByTombstone(rows[i]));
   const refused = new Set(removable.filter((id) => seals.get(id) === 'bad'));
@@ -265,6 +317,7 @@ async function settleTombstones(pubkey: string, ids: string[], seals: ReadonlyMa
   }
   const now = ids.filter((id) => !held.has(id) && !refused.has(id));
   if (now.length > 0) await applyTombstones(now);
+  if (appliedOut) appliedOut.push(...now);
   return now.length + refused.size;
 }
 
@@ -329,7 +382,7 @@ async function keepUnderKeptIds(ids: string[]): Promise<void> {
  *  edit made while the question waited kept as a new note. */
 export async function deleteHeldNotes(pubkey: string): Promise<void> {
   const ids = heldTombstones(pubkey);
-  if (ids.length > 0) await db.transaction('rw', db.notes, () => applyTombstones(ids));
+  if (ids.length > 0) await db.transaction('rw', db.notes, db.kv, () => applyTombstones(ids));
   releaseTombstoneHold();
 }
 
@@ -395,7 +448,12 @@ export async function pushConflictAnswer(
   };
   const { fields, editedAt } = answerFields(fresh, server, 'local');
   const stamp = nextStamp(laterStamp(fresh.updatedAt, conflict.serverUpdatedAt));
-  if (isServerWriteBlocked()) {
+  // Step 3: where the notes are, read as the answer goes. A storage this
+  // device cannot reach, or one that does not take the answer, keeps it
+  // here as a block does, and the next pass puts it there.
+  const at: NotesStore = await (await import('./ownStorageUse')).notesStore(pubkey);
+  const step3 = at.where === 'storage' ? await import('./ownStorageNotes') : null;
+  const keep = async (): Promise<'deferred' | 'stale'> => {
     const kept = await db.transaction('rw', db.notes, async () => {
       const cur = await db.notes.get(noteId);
       if (!stillOpen(conflict, cur)) return false;
@@ -413,9 +471,19 @@ export async function pushConflictAnswer(
       return true;
     });
     return kept ? 'deferred' : 'stale';
-  }
+  };
+  if (isServerWriteBlocked() || ((at.where === 'unreachable'))) return keep();
   const leaveOut = archiveUnknownOf(fresh) && conflict.serverArchiveAbsent === true && !fields.archived;
   const { ciphertext, nonce } = seal({ ...fields, ...(leaveOut ? { archived: undefined } : {}), editedAt }, { id: noteId, kind: 'note', at: stamp });
+  // Read before the put: the epoch of the key that sealed the answer.
+  const epochColumn = keyEpochColumn();
+  if (step3 && at.where === 'storage') {
+    if (ciphertext.length > NOTE_MAX_STORED_BYTES) return 'not-landed';
+    const object = step3.versionObject(noteId, nonce);
+    const put = object ? await at.objects.put(object, base64ToBytes(ciphertext)).catch(() => null) : null;
+    if (put === 'exists') recordSyncFault({ step: 'bucket', code: 'exists', ref: noteId });
+    if (put !== 'created') return keep();
+  }
   rememberSent(noteId, nonce, fresh);
   // `.select('id')` is how a write that did not land shows: supabase-js
   // reports network and HTTP failures through `error` without throwing, and
@@ -424,19 +492,32 @@ export async function pushConflictAnswer(
   // the kept version on this device under a green check.
   const send = () => supabase
     .from('notes')
-    .update({ ciphertext, nonce, updated_at: stamp, ...keyEpochColumn(), ...clientBindColumn() })
+    .update({ ...(step3 ? { in_storage: true } : { ciphertext }), nonce, updated_at: stamp, ...epochColumn, ...clientBindColumn() })
     .eq('id', noteId)
     .eq('user_pubkey', pubkey)
     .eq('nonce', serverNonce)
-    .select('id');
+    .select(step3 ? 'id, changed_at' : 'id');
   let { data: forced, error: forceErr } = await send();
   // A refusal over the bind flag's column (missing, or required after all)
   // sets the flag right, and the answer goes once more at once.
   if (isClientBindMissing(forceErr)) ({ data: forced, error: forceErr } = await send());
   if (isPhraseReplacedRefusal(forceErr)) reportPhraseReplaced('write');
+  if (step3) {
+    // Landed, the version the dialog showed is no row's; refused for sure or
+    // matched by no row, the answer's own is not (8.6). A lost answer queues nothing.
+    const landed = !forceErr && forced && forced.length > 0;
+    const name = landed ? step3.versionName(pubkey, noteId, serverNonce) : !forceErr || step3.refusedForSure(forceErr) ? step3.versionName(pubkey, noteId, nonce) : null;
+    if (name) await step3.queueNames(supabase, pubkey, [name]);
+  }
   if (forceErr || !forced || forced.length === 0) {
     console.error('[conflict] keep-mine push did not land for', noteId, forceErr);
     return 'not-landed';
+  }
+  if (step3) {
+    const changedAt = (forced[0] as { changed_at?: unknown }).changed_at;
+    if (typeof changedAt === 'string' && changedAt.length > 0) {
+      await recordVersionListNotes([{ id: noteId, nonce, keyEpoch: epochOf(epochColumn.key_epoch), changedAt }]).catch(() => {});
+    }
   }
   await db.transaction('rw', db.notes, async () => {
     const cur = await db.notes.get(noteId);
@@ -491,10 +572,13 @@ export async function writeConflictAnswer(
     nonce: conflict.serverRow.nonce,
   };
   let current: typeof shown | null = null;
+  // Step 3: the server's version of a note in the person's storage is read
+  // from there; one this device cannot fetch is a version it cannot read.
+  const at: NotesStore = await (await import('./ownStorageUse')).notesStore(pubkey, { supabase, key: () => encryptionKey });
   try {
     const { data, error } = await supabase
       .from('notes')
-      .select('ciphertext, nonce, updated_at, deleted_at, changed_at')
+      .select(at.where === 'storage' ? (`${CONFLICT_READ}, in_storage` as typeof CONFLICT_READ) : CONFLICT_READ)
       .eq('id', noteId)
       .eq('user_pubkey', pubkey)
       .maybeSingle();
@@ -502,10 +586,23 @@ export async function writeConflictAnswer(
     // unreadable row, and the next push drops the note and keeps any copy
     // "Keep both" made.
     if (!error && data && !data.deleted_at) {
+      if ((at.where === 'server') && !data.ciphertext) {
+        (await import('./ownStorageUse')).resetOwnStorage(pubkey);
+        return 'stale';
+      }
       if (data.nonce === shown.nonce) {
         current = shown;
       } else {
-        const ct = base64ToBytes(data.ciphertext);
+        let ct: Uint8Array;
+        if ((data as { in_storage?: boolean }).in_storage === true) {
+          const object = at.where === 'storage' ? (await import('./ownStorageNotes')).versionObject(noteId, data.nonce) : null;
+          const fetched = object && at.where === 'storage' ? await at.objects.get(object).catch(() => null) : null;
+          const bytes = fetched ?? (data.ciphertext ? base64ToBytes(data.ciphertext) : null);
+          if (!bytes) throw new Error('not in the storage yet');
+          ct = bytes;
+        } else {
+          ct = base64ToBytes(data.ciphertext ?? '');
+        }
         const nonce = base64ToBytes(data.nonce);
         const payload = openWithRing('sync', encryptionKey, (key) => decryptNote(ct, nonce, key));
         // A payload written for another row, or a row older than the one
@@ -793,6 +890,9 @@ export function isNoteTooLargeError(err: { code?: string; message?: string } | n
  * Spec: packages/supabase/migrations/history/0009_abuse_limits.sql */
 export const NOTE_MAX_STORED_BYTES = 1_048_576;
 
+/** What the push's conflict read selects of the server's row (in the person's storage, `in_storage` too). */
+const CONFLICT_READ = 'ciphertext, nonce, updated_at, deleted_at, changed_at';
+
 /** What a push encrypts for a note: the one place the row's payload is built. */
 export function rowPayloadOf(note: LocalNote) {
   return { ...fieldsOfLocal(note), ...(archiveUnknownOf(note) ? { archived: undefined } : {}), editedAt: note.editedAt };
@@ -855,6 +955,17 @@ function olderThanSynced(base: SyncBase | undefined, rowUpdatedAt: string): bool
  *  of that push forgets it (pushOne). */
 const sentBack = new Set<string>();
 
+/** Step 3: notes whose last write on this device matched no row (a conflict, a
+ *  dialog not answered yet, a version not in the storage yet). Their next save
+ *  reads the row first and puts nothing unless the write can land, so a note
+ *  that keeps missing does not upload a version and queue its name every pass. */
+const missedRows = new Set<string>();
+/** Step 3: new notes our server refused on the note count, and when; each is
+ *  tried again (a version uploaded) at most once in COUNT_HOLD_MS. */
+const countHeldAt = new Map<string, number>();
+const COUNT_HOLD_MS = 15 * 60_000;
+const heldForCount = (id: string): boolean => Date.now() - (countHeldAt.get(id) ?? -Infinity) < COUNT_HOLD_MS;
+
 /**
  * The server holds an older generation of a note than the clean copy here,
  * and not this device's own: a rollback. Send this copy back, the way
@@ -904,8 +1015,11 @@ export const NOTE_TOO_LARGE_MSG = 'a note is over the 1 MB size limit';
 type RemoteRow = {
   id: string;
   user_pubkey: string;
-  ciphertext: string;
+  /** Migration 0187: null for a row whose version is in the person's own storage. */
+  ciphertext: string | null;
   nonce: string;
+  /** Migration 0187: the version is the object this nonce names in the person's storage (step 3). Absent on a server without it. */
+  in_storage?: boolean;
   created_at: string;
   updated_at: string;
   /** Tombstone timestamp. NULL = live row. Set by client on permanent delete. */
@@ -989,7 +1103,7 @@ export async function sync(
    * the push phase ever runs, but its JWT still authorizes note writes
    * (notes RLS keys off the pubkey claim only, not device registration),
    * so its unsynced rows can still be saved. */
-  opts?: { flushOnly?: boolean },
+  opts?: { flushOnly?: boolean; wantCustodial?: boolean; forceHeartbeat?: boolean },
 ): Promise<SyncResult> {
   // Demo mode never touches the server. No session, no pushes, no pulls.
   if (isDemoMode()) return { ran: false, pullOk: false, changed: false };
@@ -1021,6 +1135,10 @@ export async function sync(
   // with the zeroed buffer - pushing permanently undecryptable
   // ciphertext over good server rows, then clearing the dirty flags.
   const passKey = new Uint8Array(encryptionKey);
+  if (passKey.every((b) => b === 0)) {
+    syncInFlight = false;
+    return { ran: false, pullOk: false, changed: false };
+  }
   try {
     const inner = await syncInner(supabase, pubkey, passKey, deviceId, onBatch, onPushError, onConflict, opts);
     return {
@@ -1103,16 +1221,21 @@ async function syncInner(
   onBatch?: () => any,
   onPushError?: (noteId: string, message: string) => void,
   onConflict?: (conflict: NoteConflict) => void,
-  opts?: { flushOnly?: boolean },
+  opts?: { flushOnly?: boolean; wantCustodial?: boolean; forceHeartbeat?: boolean },
 ): Promise<{ pullOk: boolean; changed: boolean; pushed?: number; pulled?: number; halted?: PushHalt; quotaRefused?: boolean }> {
   // Flush-only mode (sign-out rescue): no heartbeat, no pull, no cursor
   // advance - jump straight to the push phase. See sync() docs.
   const flushOnly = opts?.flushOnly === true;
 
+  // Drop any unconsumed tick payload left by an earlier pass (e.g. a direct
+  // sync() caller) so a fallback or cooldown pass never reads stale state.
+  consumeLastSyncTick(pubkey);
+
   // Captured before any server work: if sign-out begins mid-pass
   // (suspendSync bumps the generation), this pass may finish its writes
   // but must not persist cursor or heal state afterwards.
   const generation = syncGeneration;
+  const signedInAt = signInStamp();
 
   // The session must prove it is THIS vault's session before any server
   // call. Under a missing or foreign pubkey claim, RLS does not error -
@@ -1207,6 +1330,62 @@ async function syncInner(
       cursorEpochMoved = true;
     }
   }
+
+  // Step 3 (sync-protocol.md section 9): where this account's notes are,
+  // read once a pass. In the person's storage every version this pass
+  // writes goes there first, create-only under its name, and its row then
+  // names it; the pass's helpers load only then. A release build reads
+  // nothing of own storage (decision 8): each step 3 branch below starts
+  // with the same literal.
+  const notesAt: NotesStore = await (await import('./ownStorageUse')).notesStore(pubkey, { supabase, key: () => encryptionKey });
+  if (notesAt.where === 'storage') {
+    await writeLastNotesSyncMode('storage').catch(() => {});
+  }
+  const objects: ObjectStore | null = notesAt.where === 'storage' ? notesAt.objects : null;
+  const step3 = objects ? await import('./ownStorageNotes') : null;
+  /** Notes this pass could not save in the person's storage, for the footer. */
+  let notSaved = 0;
+  /** Names this pass leaves for removal (own-storage.md 8.6), queued in one write when the push ends. */
+  const unnamed = new Set<string>();
+  /** Step 3: rows the sweep of this pass met, which its refetch of waiting versions leaves alone. */
+  const sweptIds = new Set<string>();
+  /** Step 3: a storage that fails three calls in a row is down for the rest
+   *  of the pass: no call goes to it any more, and its rows pause (pull step 4). */
+  let storageFails = 0;
+  let storageDown = false;
+  /** Step 3 (m4): re-check the record at most once per pass when a 'server'-mode pass meets a stored row. */
+  const serverMismatch: { current: NotesStore | null } = { current: null };
+  const stragglerHeals = new Map<string, { id: string; nonce: string; updatedAt: string }>();
+  let serverWaitingAdded = false;
+  /** Step 3: the notes waiting when the pass began; a straggler met again is not a new one. */
+  const waitingAtStart = new Set((await waitingList()).map((r) => r.id));
+  let pullSweepClean = false;
+  let leftStorageScanDone = false;
+  let leftStorageScanFailed = false;
+  const scannedNullStoredIds = new Set<string>();
+  const healedStragglerIds = new Set<string>();
+  /** Step 3 (C1): stragglers this device holds and tried to heal this pass, whose write did not land: the scan runs again. */
+  const healMissedIds = new Set<string>();
+  const resolveServerModeMismatch = async (): Promise<NotesStore> => {
+    if (serverMismatch.current !== null) return serverMismatch.current;
+    const mod = await import('./ownStorageUse');
+    mod.resetOwnStorage(pubkey);
+    serverMismatch.current = await mod.notesStore(pubkey, { supabase, key: () => encryptionKey });
+    return serverMismatch.current;
+    return { where: 'server' };
+  };
+  const fromStore = async <T>(call: () => Promise<T>): Promise<T> => {
+    if (storageDown) throw new Error('own storage: down this pass');
+    try {
+      const value = await call();
+      storageFails = 0;
+      return value;
+    } catch (err) {
+      storageFails += 1;
+      if (storageFails >= 3) storageDown = true;
+      throw err;
+    }
+  };
 
   // Heal flags are only committed after a clean sweep (see the persist
   // block after the pull). Setting them up front consumed the one-time
@@ -1317,6 +1496,7 @@ async function syncInner(
   // Every tombstone this pull read, settled together once the sweep is
   // clean, so the mass delete guard sees the whole delete at once.
   const passTombstones: string[] = [];
+  const passTombstoneStamps = new Map<string, string>();
   // What each pulled tombstone's seal says, read in processBatch.
   const passSeals = new Map<string, SealVerdict>();
   // Rows that did not decrypt in this pass. The cursor still moves past them
@@ -1414,6 +1594,10 @@ async function syncInner(
     /** Rows older than this device's clean copy and not its own generation:
      *  a rollback, which this device sends its copy back over (applyPage). */
     rollbacks: Array<{ id: string; nonce: string; updatedAt: string }>;
+    /** Step 3: rows whose version the person's storage does not hold yet. */
+    waitingRows: Array<{ id: string; nonce: string }>;
+    /** Step 3: rows in a storage this device cannot reach this pass: the cursor stops before them. */
+    pausedIds: Set<string>;
   }> {
     const toPut: PulledRow[] = [];
     const tombstoneIds: string[] = [];
@@ -1422,12 +1606,35 @@ async function syncInner(
     const heldIds = new Set<string>();
     const echoIds = new Set<string>();
     const rollbacks: Array<{ id: string; nonce: string; updatedAt: string }> = [];
+    const waitingRows: Array<{ id: string; nonce: string }> = [];
+    const pausedIds = new Set<string>();
     // Bulk-fetch local copies to avoid N sequential db.notes.get() calls.
     const ids = rows.map((r) => r.id);
     const locals = await db.notes.bulkGet(ids);
     const localMap = new Map(
       locals.filter(Boolean).map((n) => [n!.id, n!])
     );
+    // Step 3: the versions this page may open from the person's storage,
+    // fetched eight at a time before the rows are read: a live row this
+    // device holds no unsynced edit of and does not hold at that version
+    // (the base heal reads its own too). Null: not there yet, or no answer.
+    const fromStorage = new Map<string, Uint8Array | 'missing' | 'failed'>();
+    if (objects && rows.some((r) => r.in_storage === true)) {
+      const wanted = rows.filter((r) => {
+        if (r.in_storage !== true || r.deleted_at) return false;
+        const l = localMap.get(r.id);
+        if (l && (l.dirty === 1 || l.dirty === 2)) return false;
+        return !(l && l.syncedNonce === r.nonce && !(healBases && noteBaseOf(l) === undefined));
+      });
+      for (let k = 0; k < wanted.length && !storageDown; k += 8) {
+        await Promise.all(wanted.slice(k, k + 8).map(async (r) => {
+          const object = step3?.versionObject(r.id, r.nonce) ?? null;
+          if (!object || !objects) return void fromStorage.set(r.id, 'missing');
+          const got = await fromStore(() => objects.get(object)).then((b) => b ?? 'missing' as const, () => 'failed' as const);
+          fromStorage.set(r.id, got);
+        }));
+      }
+    }
     for (const row of rows) {
       // Tombstone wins over everything - including a local dirty edit.
       // The row goes: bringing it back under its id would be the
@@ -1435,10 +1642,30 @@ async function syncInner(
       // (applyTombstones), because the server kept none of it.
       if (row.deleted_at) {
         tombstoneIds.push(row.id);
+        if (row.changed_at) passTombstoneStamps.set(row.id, row.changed_at);
         passSeals.set(row.id, checkTombstoneSeal(row.delete_seal, pubkey, row.id, encryptionKey, Date.parse(row.changed_at)));
         continue;
       }
       const local = localMap.get(row.id);
+      if ((row.in_storage === true) && notesAt.where === 'server') {
+        const realMode = await resolveServerModeMismatch();
+        if (realMode.where !== 'server') {
+          if (!row.ciphertext) {
+            healIds.delete(row.id);
+            pausedIds.add(row.id);
+            continue;
+          }
+        } else if (!row.ciphertext) {
+          healIds.delete(row.id);
+          if (local && local.dirty === 0 && local.deleted === 0 && local.syncedNonce === row.nonce) {
+            stragglerHeals.set(row.id, { id: row.id, nonce: row.nonce, updatedAt: row.updated_at });
+          } else {
+            waitingRows.push({ id: row.id, nonce: row.nonce });
+            serverWaitingAdded = true;
+          }
+          continue;
+        }
+      }
       if (local?.syncedNonce === row.nonce) echoIds.add(row.id);
       // Both dirty values win over a pull: 1 is a plaintext-era unsynced
       // edit, 2 is a sealed unsynced edit (the value old bundles cannot
@@ -1471,7 +1698,33 @@ async function syncInner(
         (local.syncedNonce == null || local.syncedNonce === row.nonce)
       ) continue;
       try {
-        const ct = base64ToBytes(row.ciphertext);
+        let ct: Uint8Array;
+        if (row.in_storage === true) {
+          // Step 3: the object its nonce names, or in our copy's week our
+          // ciphertext of the same version when the storage does not hold it
+          // yet. With no storage this pass and no copy, the pull of such rows
+          // pauses: the cursor stops before it (sync-protocol.md section 9).
+          if (!objects && !row.ciphertext) {
+            healIds.delete(row.id);
+            pausedIds.add(row.id);
+            continue;
+          }
+          const got = fromStorage.get(row.id);
+          const bytes = got instanceof Uint8Array ? got : (row.ciphertext ? base64ToBytes(row.ciphertext) : null);
+          if (!bytes) {
+            healIds.delete(row.id);
+            // A version the storage does not hold yet, or one object it did
+            // not answer for, waits; this copy stays as it is and the cursor
+            // moves on (waitingVersions.ts). A storage down for this pass
+            // pauses the row instead, as one that cannot be reached at all.
+            if (got === 'missing' || (got === 'failed' && !storageDown)) waitingRows.push({ id: row.id, nonce: row.nonce });
+            else pausedIds.add(row.id);
+            continue;
+          }
+          ct = bytes;
+        } else {
+          ct = base64ToBytes(row.ciphertext ?? '');
+        }
         const nonce = base64ToBytes(row.nonce);
         const decrypted = openWithRing('sync', encryptionKey, (key) => decryptNote(ct, nonce, key), epochOf(row.key_epoch), Date.parse(row.changed_at));
         const verdict = checkNoteBind(decrypted.bind, { id: row.id, kind: 'note', updatedAt: row.updated_at }, row.changed_at);
@@ -1548,19 +1801,10 @@ async function syncInner(
         recordSyncFault({ step: 'pull', code: 'decrypt' });
       }
     }
-    return { toPut, tombstoneIds, healIds, failedIds, heldIds, echoIds, rollbacks };
+    return { toPut, tombstoneIds, healIds, failedIds, heldIds, echoIds, rollbacks, waitingRows, pausedIds };
   }
 
   if (!flushOnly) {
-    // Heartbeat - if the server tells us our device row is gone, stop and
-    // let the caller force a sign-out. Fired here but NOT awaited yet: it
-    // runs in parallel with the phase-1 pull request below, saving a full
-    // round-trip (~400 ms) on the first sync after boot. The verdict is
-    // still awaited BEFORE any pulled row is processed or written, so a
-    // revoked device never persists fresh server data; its in-flight pull
-    // response is discarded when DeviceRevokedError unwinds the sync.
-    const heartbeatPromise = heartbeat(supabase, deviceId);
-
     // Ascending keyset sweep over `changed_at` (migrations 0065 + 0066).
     //
     // `changed_at` is a server-assigned change clock - a trigger stamps
@@ -1617,29 +1861,106 @@ async function syncInner(
         .limit(limit);
     };
 
-    // ── Phase 1: first page, rendered as soon as it lands ─────────
-    // Promise.resolve() subscribes to the PostgREST builder immediately so
-    // the request goes out in parallel with the heartbeat above.
-    const phase1Promise = Promise.resolve(
-      pullPage(cursorAt, cursorId, PHASE1_SIZE),
-    );
+    const handleHeartbeatVerdict = (verdict: boolean | 'phrase_replaced' | 'mfa_required') => {
+      if (!verdict) throw new DeviceRevokedError();
+      // The account changed its phrase and this device holds an earlier one
+      // (heartbeat() reported it): no pulled row is processed and nothing is
+      // written. Every unsynced edit stays for the pass after the new phrase.
+      // Spec: docs/internal/plans/phrase-change.md (section 7)
+      if (verdict === 'phrase_replaced') throw new PhraseReplacedError('retired');
+      // The 2FA gate refused the heartbeat. A quiet pull touches no row and is
+      // never refused, so the pass stops here, as on a refused read: the sync
+      // catch asks whether the account replaced its phrase, then for a code.
+      // Spec: docs/internal/plans/phrase-change.md (section 7)
+      if (verdict === 'mfa_required') throw new MfaRequiredError();
+    };
 
-    // Await the heartbeat verdict before touching any pulled data.
-    const stillRegistered = await heartbeatPromise;
-    if (!stillRegistered) {
-      throw new DeviceRevokedError();
+    const handleTickOutcome = (outcome: SyncTickOutcome): boolean => {
+      if (outcome.kind === 'revoked') throw new DeviceRevokedError();
+      if (outcome.kind === 'phrase_replaced') {
+        if (generation === syncGeneration && ownsLocalData(pubkey) && !signedOutSince(signedInAt)) {
+          reportPhraseReplaced('heartbeat');
+        }
+        throw new PhraseReplacedError('retired');
+      }
+      if (outcome.kind === 'mfa_required') throw new MfaRequiredError();
+      if (outcome.kind === 'session_expired') throw new SessionExpiredError();
+      return outcome.kind === 'ok';
+    };
+
+    // Unified sync_tick (migration 0192): replaces device_heartbeat inside
+    // syncInner. When this device holds a valid compound cursor and no pending
+    // heals, decrypt retries, held tombstones, or step-3 storage holds, a clean
+    // tick (`notes_changed === false`) skips the notes SELECT completely while
+    // Phase 2 PUSH still runs unconditionally for any local dirty rows. On cold
+    // boot or any pending work, sync_tick runs in parallel with phase 1 pull
+    // (zero added latency). Any unexpected tick error fails open to legacy
+    // heartbeat() + pullPage() for this pass.
+    const retryIds = readRetryIds((await db.kv.get(PULL_RETRY_KEY))?.value);
+    const step3Hold = notesAt.where !== 'server' || waitingAtStart.size > 0 || (await readLastNotesSyncMode()) === 'storage';
+    const tickCanSkipPull =
+      cursorAt > EPOCH_CURSOR &&
+      cursorId !== null &&
+      isUuid(cursorId) &&
+      !cursorEpochMoved &&
+      healFlagsPending.length === 0 &&
+      retryIds.length === 0 &&
+      heldTombstones(pubkey).length === 0 &&
+      !step3Hold;
+
+    let skipPull = false;
+    let phase1Promise: Promise<Awaited<ReturnType<typeof pullPage>>> | null = null;
+
+    if (isSyncTickAvailable() && tickCanSkipPull) {
+      const outcome = await callSyncTick(supabase, pubkey, deviceId, {
+        notesAt: cursorAt,
+        notesId: cursorId,
+        wantCustodial: opts?.wantCustodial === true,
+      });
+      if (handleTickOutcome(outcome) && outcome.kind === 'ok') {
+        if (outcome.data.notes_changed === false) {
+          skipPull = true;
+        } else {
+          phase1Promise = Promise.resolve(pullPage(cursorAt, cursorId, PHASE1_SIZE));
+        }
+      } else {
+        const heartbeatPromise = heartbeat(supabase, deviceId, opts?.forceHeartbeat === true);
+        phase1Promise = Promise.resolve(pullPage(cursorAt, cursorId, PHASE1_SIZE));
+        try {
+          handleHeartbeatVerdict(await heartbeatPromise);
+        } catch (err) {
+          void phase1Promise.catch(() => {});
+          throw err;
+        }
+      }
+    } else if (isSyncTickAvailable()) {
+      const tickPromise = callSyncTick(supabase, pubkey, deviceId, {
+        notesAt: null,
+        notesId: null,
+        wantCustodial: opts?.wantCustodial === true,
+      });
+      phase1Promise = Promise.resolve(pullPage(cursorAt, cursorId, PHASE1_SIZE));
+      try {
+        const outcome = await tickPromise;
+        if (!handleTickOutcome(outcome)) {
+          handleHeartbeatVerdict(await heartbeat(supabase, deviceId, opts?.forceHeartbeat === true));
+        }
+      } catch (err) {
+        void phase1Promise.catch(() => {});
+        throw err;
+      }
+    } else {
+      const heartbeatPromise = heartbeat(supabase, deviceId, opts?.forceHeartbeat === true);
+      phase1Promise = Promise.resolve(pullPage(cursorAt, cursorId, PHASE1_SIZE));
+      try {
+        handleHeartbeatVerdict(await heartbeatPromise);
+      } catch (err) {
+        void phase1Promise.catch(() => {});
+        throw err;
+      }
     }
-    // The account changed its phrase and this device holds an earlier one
-    // (heartbeat() reported it): no pulled row is processed and nothing is
-    // written. Every unsynced edit stays for the pass after the new phrase.
-    // Spec: docs/internal/plans/phrase-change.md (section 7)
-    if (stillRegistered === 'phrase_replaced') throw new PhraseReplacedError('retired');
-    // The 2FA gate refused the heartbeat. A quiet pull touches no row and is
-    // never refused, so the pass stops here, as on a refused read: the sync
-    // catch asks whether the account replaced its phrase, then for a code.
-    // Spec: docs/internal/plans/phrase-change.md (section 7)
-    if (stillRegistered === 'mfa_required') throw new MfaRequiredError();
 
+    if (!skipPull && phase1Promise) {
     const { data: phase1, error: p1Err, status: p1Status } = await phase1Promise;
 
     if (p1Err) {
@@ -1672,7 +1993,14 @@ async function syncInner(
         // way: local storage that another account now owns must not
         // receive this account's decrypted rows.
         if (generation !== syncGeneration || !ownsLocalData(pubkey)) return;
-        const { toPut, tombstoneIds, healIds, failedIds, heldIds, echoIds, rollbacks } = await processBatch(rows);
+        if (moveCursor) for (const r of rows) sweptIds.add(r.id);
+        const { toPut, tombstoneIds, healIds, failedIds, heldIds, echoIds, rollbacks, waitingRows, pausedIds } = await processBatch(rows);
+        // Step 3: what waits on the person's storage now, and what waits no
+        // more: a row that opened, carries this device's own version, became
+        // a tombstone, did not open (damage, as today) or is of an epoch
+        // this device holds no key for (the retry list's).
+        await addWaiting(waitingRows);
+        await dropWaiting([...toPut.map((n) => n.id), ...echoIds, ...tombstoneIds, ...failedIds, ...heldIds]);
         for (const row of rows) decryptFailed.delete(row.id);
         for (const id of failedIds) decryptFailed.add(id);
         // A row that does not open leaves this device's copy as it is, and
@@ -1732,10 +2060,22 @@ async function syncInner(
             pulledCount += safe.length;
           });
         }
+        if (notesAt.where === 'storage') {
+          const rowById = new Map(rows.map((r) => [r.id, r]));
+          const listUpdates: VersionListNoteEntry[] = [];
+          for (const id of [...toPut.map((n) => n.id), ...echoIds]) {
+            const r = rowById.get(id);
+            if (r && !r.deleted_at && r.in_storage === true && r.changed_at) {
+              listUpdates.push({ id: r.id, nonce: r.nonce, keyEpoch: epochOf(r.key_epoch), changedAt: r.changed_at });
+            }
+          }
+          if (listUpdates.length > 0) await recordVersionListNotes(listUpdates).catch(() => {});
+        }
         if (rollbacks.length > 0) await sendBackOver(rollbacks);
-        if (heldIds.size > 0) sweepHeld = true;
-        // The cursor stops before the first held row, and the sweep ends.
-        const firstHeld = moveCursor ? rows.findIndex((r) => heldIds.has(r.id)) : -1;
+        if (heldIds.size > 0 || ((pausedIds.size > 0))) sweepHeld = true;
+        // The cursor stops before the first held row (or, step 3, one in a
+        // storage this device cannot reach), and the sweep ends.
+        const firstHeld = moveCursor ? rows.findIndex((r) => heldIds.has(r.id) || (pausedIds.has(r.id))) : -1;
         const last = firstHeld >= 0 ? rows[firstHeld - 1] : rows[rows.length - 1];
         // A stamp this device cannot read never becomes the cursor.
         if (moveCursor && last && Number.isFinite(Date.parse(last.changed_at))) {
@@ -1813,22 +2153,94 @@ async function syncInner(
           await recordUnopenedRows({ failed: [], settled: ids.filter((id) => !returned.has(id)) });
         }
       }
+
+      // Step 3: the versions that wait on the person's storage, fetched again
+      // by id and applied without moving the cursor. A row our server no
+      // longer has waits no more; a fetch that fails keeps the list as it is.
+      if (!batchHadError && !storageDown && generation === syncGeneration && ownsLocalData(pubkey)) {
+        // Not again in this pass: a row the sweep just met was fetched once already.
+        const waitingIds = (await waitingList()).map((r) => r.id).filter((id) => !sweptIds.has(id));
+        for (let i = 0; i < waitingIds.length; i += RETRY_CHUNK) {
+          const ids = waitingIds.slice(i, i + RETRY_CHUNK);
+          const { data: again, error: againErr } = await supabase.from('notes').select('*').eq('user_pubkey', pubkey).in('id', ids);
+          if (againErr) break;
+          await applyPage((again ?? []) as RemoteRow[], false);
+          const returned = new Set(((again ?? []) as RemoteRow[]).map((r) => r.id));
+          await dropWaiting(ids.filter((id) => !returned.has(id)));
+        }
+      }
+
+      // Step 3 (C1): a device that last synced in 'storage' mode may have
+      // pushed a ciphertext:null straggler and already echoed it past its own
+      // pullCursor before own_storage_records was removed. Confirm 'server'
+      // mode once, then keyset-page all live in_storage=true rows so
+      // stragglerHeals discovers every straggler this device holds cleanly.
+      if (!batchHadError && notesAt.where === 'server' && generation === syncGeneration && ownsLocalData(pubkey)) {
+        if ((await readLastNotesSyncMode()) === 'storage') {
+          const realMode = await resolveServerModeMismatch();
+          if (realMode.where === 'server') {
+            let afterId = '';
+            for (;;) {
+              let scanQ = supabase
+                .from('notes')
+                .select('*')
+                .eq('user_pubkey', pubkey)
+                .is('deleted_at', null)
+                .eq('in_storage', true)
+                .order('id', { ascending: true })
+                .limit(PHASE2_CHUNK);
+              if (afterId) scanQ = scanQ.gt('id', afterId);
+              const { data: storedPage, error: scanErr } = await scanQ;
+              if (scanErr || !Array.isArray(storedPage)) {
+                if (isMfaRefusal(scanErr)) throw new MfaRequiredError();
+                if (isAuthError(scanErr)) throw new SessionExpiredError();
+                leftStorageScanFailed = true;
+                break;
+              }
+              const rows = storedPage as RemoteRow[];
+              for (const r of rows) {
+                if (!r.ciphertext) scannedNullStoredIds.add(r.id);
+              }
+              if (rows.length > 0) await applyPage(rows, false);
+              if (rows.length < PHASE2_CHUNK) {
+                leftStorageScanDone = true;
+                break;
+              }
+              afterId = rows[rows.length - 1]!.id;
+            }
+          }
+        }
+      }
+    }
     }
 
     // The tombstones go once the sweep is clean, past the mass delete guard.
     // A sweep that failed applies none: its cursor is not kept, so the next
     // pass reads them again.
     if (!batchHadError && passTombstones.length > 0 && generation === syncGeneration && ownsLocalData(pubkey)) {
-      await db.transaction('rw', db.notes, async () => {
-        const settled = await settleTombstones(pubkey, passTombstones, passSeals);
+      const settledTombstoneIds: string[] = [];
+      await db.transaction('rw', db.notes, db.kv, async () => {
+        const settled = await settleTombstones(pubkey, passTombstones, passSeals, settledTombstoneIds);
         if (settled > 0) changed = true;
         pulledCount += settled;
       });
+      if ((notesAt.where === 'storage') && settledTombstoneIds.length > 0) {
+        const tombUpdates: VersionListNoteEntry[] = [];
+        for (const id of settledTombstoneIds) {
+          const stamp = passTombstoneStamps.get(id);
+          if (stamp) tombUpdates.push({ id, changedAt: stamp, deleted: true });
+        }
+        if (tombUpdates.length > 0) await recordVersionListNotes(tombUpdates).catch(() => {});
+      }
     }
 
     // A held pull keeps the cursor it reached, but it is not a full pull:
     // the rows it held are not on this device.
-    pullOk = !batchHadError && !sweepHeld;
+    // Step 3: nor is one that leaves a version waiting on the person's storage:
+    // the purge, the restore, the heals and the file sweeps read a full pull as
+    // this device holding every row, and a waiting row is not here yet.
+    pullSweepClean = !batchHadError && !sweepHeld;
+    pullOk = pullSweepClean && !(((await waitingCount()) > 0));
 
     // Persist pull progress NOW, before the push phase. A push that
     // throws (quota freeze, expired session) must not cost the pull its
@@ -1923,12 +2335,139 @@ async function syncInner(
   // change made the caller re-read the whole vault every pass (issue #643).
   const writesBeforePush = notesWriteCount();
 
+  // Step 3 (m4): in confirmed 'server' mode (left or post-record-removal),
+  // self-heal missing-ciphertext straggler rows whose exact clean version this
+  // device holds locally under a fresh 24-byte nonce.
+  if ((serverMismatch.current?.where === 'server') && stragglerHeals.size > 0) {
+    for (const h of stragglerHeals.values()) {
+      if (await pushOwnershipLost()) break;
+      const local = await db.notes.get(h.id);
+      if (!local || local.dirty !== 0 || local.deleted !== 0 || local.syncedNonce !== h.nonce) continue;
+      const nextUpdatedAt = bindStamp(serverStamp(nextStamp(laterStamp(local.updatedAt, h.updatedAt))));
+      const editedAt = local.editedAt ?? local.updatedAt;
+      const payload = { ...fieldsOfLocal(local), ...(archiveUnknownOf(local) ? { archived: undefined } : {}), editedAt };
+      const { ciphertext: healCt, nonce: healNonceBytes } = encryptNote(payload, encryptionKey, { id: local.id, kind: 'note', at: nextUpdatedAt });
+      const newNonce = bytesToBase64(healNonceBytes);
+      const healB64 = bytesToBase64(healCt);
+      if (healB64.length > NOTE_MAX_STORED_BYTES) {
+        await addWaiting([{ id: h.id, nonce: h.nonce }]);
+        serverWaitingAdded = true;
+        pullOk = false;
+        continue;
+      }
+      rememberSent(local.id, newNonce, local);
+      const sendHeal = () => supabase
+        .from('notes')
+        .update({
+          ciphertext: healB64,
+          nonce: newNonce,
+          updated_at: nextUpdatedAt,
+          in_storage: false,
+          ...keyEpochColumn(),
+          ...clientBindColumn(),
+        })
+        .eq('id', local.id)
+        .eq('user_pubkey', pubkey)
+        .eq('nonce', h.nonce)
+        .eq('in_storage', true)
+        .is('deleted_at', null)
+        .select('id');
+      let { data: healed, error: healErr } = await sendHeal();
+      if (isClientBindMissing(healErr)) ({ data: healed, error: healErr } = await sendHeal());
+      if (isMfaRefusal(healErr)) throw new MfaRequiredError();
+      if (isPhraseReplacedRefusal(healErr)) throw phraseReplacedStop('write');
+      if (isAuthError(healErr)) throw new SessionExpiredError();
+      if (!healErr && healed && healed.length > 0) {
+        const base = buildSyncBase(fieldsOfLocal(local), newNonce, nextUpdatedAt);
+        await db.transaction('rw', db.notes, async () => {
+          const cur = await db.notes.get(local.id);
+          if (cur && unchangedSince(cur, local)) {
+            await db.notes.update(local.id, {
+              editedAt,
+              updatedAt: nextUpdatedAt,
+              syncedNonce: newNonce,
+              syncBase: base,
+            });
+          }
+        });
+        await dropWaiting([local.id]);
+        healedStragglerIds.add(local.id);
+        pushedCount += 1;
+      } else {
+        await addWaiting([{ id: h.id, nonce: h.nonce }]);
+        healMissedIds.add(h.id);
+        serverWaitingAdded = true;
+        pullOk = false;
+      }
+    }
+    if (pullSweepClean && healedStragglerIds.size > 0 && (await waitingCount()) === 0) {
+      pullOk = true;
+    }
+  }
+  if (leftStorageScanDone && !leftStorageScanFailed && serverMismatch.current?.where === 'server' && generation === syncGeneration && ownsLocalData(pubkey)) {
+    // Every straggler the scan met is healed here, or waits (refetched by id at every pass) because this
+    // device holds no clean copy of it: that one is another device's to send again, and must not keep the
+    // scan running for good. A heal this device tried and missed keeps it running.
+    const waitingNow = new Set((await waitingList()).map((r) => r.id));
+    let allAccounted = true;
+    for (const id of scannedNullStoredIds) {
+      if (healMissedIds.has(id) || (!healedStragglerIds.has(id) && !waitingNow.has(id))) {
+        allAccounted = false;
+        break;
+      }
+    }
+    if (allAccounted) {
+      await clearLastNotesSyncMode().catch(() => {});
+      await clearVersionListState(versionListDb).catch(() => {});
+    }
+  }
+
   // anyOf, not equals(1): sealed unsynced rows carry dirty 2 so that
   // bundles without the seal reader cannot pick them up and push
   // gutted payloads. This bundle reads both and pushes both.
   const dirty = await db.notes.where('dirty').anyOf(1, 2).toArray();
   const toDelete = dirty.filter((n) => n.deleted === 1);
-  const toUpsert = dirty.filter((n) => n.deleted !== 1);
+  // Step 3: notes in a storage this device cannot reach, or of a record it
+  // could not read (or a stale 'server' cache whose re-check moved off server),
+  // are saved nowhere this pass, never on our server instead (T4): they wait,
+  // dirty, and the footer says why.
+  const toUpsert =
+    notesAt.where === 'unreachable' || (serverMismatch.current !== null && serverMismatch.current.where !== 'server')
+      ? []
+      : dirty.filter((n) => n.deleted !== 1);
+
+  /** Step 3: the version goes to the storage before its row moves,
+   *  create-only under its name (S12). False leaves the note dirty for the
+   *  next pass: a storage that did not take it (its module recorded the
+   *  fault), or a name it holds already, which a fresh nonce never is. */
+  const putFirst = async (noteId: string, nonce: string, sealed: string | Uint8Array): Promise<boolean> => {
+    if (!(step3 && objects)) return true;
+    const object = step3.versionObject(noteId, nonce);
+    notSaved += 1;
+    if (!object) return false;
+    try {
+      if ((await fromStore(() => objects.put(object, typeof sealed === 'string' ? base64ToBytes(sealed) : sealed))) === 'created') {
+        notSaved -= 1;
+        return true;
+      }
+      recordSyncFault({ step: 'bucket', code: 'exists', ref: noteId });
+    } catch {
+      // Not taken: the store recorded its fault, and the note waits.
+    }
+    return false;
+  };
+  /** The row a first insert sends: in the storage, the same without its ciphertext. */
+  const sentRow = (row: { ciphertext: string } & Record<string, unknown>): Record<string, unknown> => {
+    if (!(step3)) return row;
+    const { ciphertext: _inTheStorage, ...rest } = row;
+    return { ...rest, in_storage: true as const };
+  };
+  /** A version's object that no row names, or one a landed write superseded: left for removal (8.6). */
+  const unname = (noteId: string, nonce: string | null | undefined): void => {
+    if (!(step3) || !nonce) return;
+    const name = step3.versionName(pubkey, noteId, nonce);
+    if (name) unnamed.add(name);
+  };
 
   // 2a. Batch tombstone - set deleted_at on the server. Other devices
   // see the tombstone via the changed_at pull sweep and bulkDelete locally.
@@ -2031,9 +2570,27 @@ async function syncInner(
           }
         }
         if (confirmed.size > 0) {
+          // Step 3: each deleted note's last version is no row's now (8.6).
+          for (const n of toDelete) if (confirmed.has(n.id)) unname(n.id, n.syncedNonce);
+          if (step3) {
+            const byId = new Map(toDelete.map((n) => [n.id, n]));
+            const tombUpdates: VersionListNoteEntry[] = [...confirmed].map((id) => ({
+              id,
+              changedAt: nextIsoAfter(byId.get(id)?.updatedAt),
+              deleted: true,
+            }));
+            await recordVersionListNotes(tombUpdates, { provisional: true }).catch(() => {});
+          }
           await db.transaction('rw', db.notes, db.kv, async () => {
+            const confirmedIds = [...confirmed];
+            const confirmedRows = await db.notes.bulkGet(confirmedIds);
+            const healthTokens: string[] = [];
+            for (const r of confirmedRows) {
+              if (r) healthTokens.push(...healthDeleteTokensOf(r));
+            }
+            if (healthTokens.length > 0) await rememberDeletedHealthSyncIds(healthTokens);
             await rememberUnsyncedDeletes(noRow);
-            await db.notes.bulkDelete([...confirmed]);
+            await db.notes.bulkDelete(confirmedIds);
           });
           pushedCount += confirmed.size;
         }
@@ -2173,12 +2730,37 @@ async function syncInner(
           sendable.push(note);
         }
         if (rows.length === 0) continue;
+        // Step 3: each version in the storage first; a note it did not take
+        // waits for the next pass while the rest go on, and a note our server
+        // refused on the note count waits a while (countHeldAt).
+        if (step3) {
+          for (let k = rows.length - 1; k >= 0; k--) {
+            if (!heldForCount(rows[k]!.id)) continue;
+            rows.splice(k, 1);
+            sendable.splice(k, 1);
+          }
+          const took: boolean[] = [];
+          for (let k = 0; k < rows.length; k += 8) {
+            took.push(...(await Promise.all(rows.slice(k, k + 8).map((r) => putFirst(r.id, r.nonce, r.ciphertext)))));
+          }
+          for (let k = rows.length - 1; k >= 0; k--) {
+            if (took[k]) continue;
+            rows.splice(k, 1);
+            sendable.splice(k, 1);
+          }
+          if (rows.length === 0) continue;
+        }
         // Remembered before the send, as the per-note path does: an insert
         // whose answer is lost has landed, and the per-note path that retries
         // it must read the row as this device's own (beta #197 item 9).
         sendable.forEach((note, k) => rememberSent(note.id, rows[k]!.nonce));
-        const { error, status: insertStatus } = await supabase.from('notes').insert(rows);
+        const bulkReq = supabase.from('notes').insert(step3 ? rows.map(sentRow) : rows);
+        const { data: insertedRows, error, status: insertStatus } = step3
+          ? await bulkReq.select('id, changed_at')
+          : await bulkReq;
         if (error) {
+          // Refused for sure: no row names these versions (a lost answer may have landed them).
+          if (step3?.refusedForSure(error)) for (const r of rows) unname(r.id, r.nonce);
           // A server without the flag's column: the per-note path below
           // sends these rows again without it.
           if (isClientBindMissing(error)) {
@@ -2191,6 +2773,7 @@ async function syncInner(
           if (isAuthError(error)) throw new SessionExpiredError();
           if (isQuotaError(error)) {
             quotaRefused = true;
+            if (step3) for (const r of rows) countHeldAt.set(r.id, Date.now());
             break;
           }
           if (isRlsError(error)) {
@@ -2205,6 +2788,23 @@ async function syncInner(
           continue;
         }
         await recordPushed(sendable.map((note, i) => ({ note, nonce: rows[i]!.nonce })));
+        if (step3) {
+          const stampById = new Map<string, string>();
+          if (Array.isArray(insertedRows)) {
+            for (const ir of insertedRows as Array<{ id?: string; changed_at?: string }>) {
+              if (typeof ir.id === 'string' && typeof ir.changed_at === 'string' && ir.changed_at.length > 0) {
+                stampById.set(ir.id, ir.changed_at);
+              }
+            }
+          }
+          const vlUpdates = rows
+            .map((r) => {
+              const changedAt = stampById.get(r.id);
+              return changedAt ? { id: r.id, nonce: r.nonce, keyEpoch: epochOf(r.key_epoch), changedAt } : null;
+            })
+            .filter((u): u is { id: string; nonce: string; keyEpoch: number; changedAt: string } => u !== null);
+          if (vlUpdates.length > 0) await recordVersionListNotes(vlUpdates).catch(() => {});
+        }
       }
       // After a quota refusal the new notes wait, the ones retried per note
       // included: each insert would only meet the same refusal.
@@ -2220,6 +2820,7 @@ async function syncInner(
       endPush('per-note', [note.id]);
       return;
     }
+    if ((serverMismatch.current !== null) && serverMismatch.current.where !== 'server') return;
     const row = buildRow(note);
 
     // No retry can make this row fit, so it costs nothing but the report.
@@ -2228,6 +2829,32 @@ async function syncInner(
     if (row.ciphertext.length > NOTE_MAX_STORED_BYTES) {
       if (onPushError) onPushError(note.id, NOTE_TOO_LARGE_MSG);
       return;
+    }
+    // The epoch of the key that sealed the row, read now: in the storage an
+    // await (the put) comes before the write, and a phrase change landing in
+    // it must not label this version with the new epoch.
+    const epochColumn = keyEpochColumn();
+    const serverRow = () => supabase
+      .from('notes')
+      .select(step3 ? (`${CONFLICT_READ}, in_storage` as typeof CONFLICT_READ) : CONFLICT_READ)
+      .eq('id', note.id)
+      .eq('user_pubkey', pubkey)
+      .maybeSingle();
+    // Step 3: a note whose last write here missed reads the row first, and
+    // puts a version only when the write can land (missedRows).
+    let read: Awaited<ReturnType<typeof serverRow>> | null = null;
+    let uploaded = false;
+    if (step3 && missedRows.has(note.id)) {
+      read = await serverRow();
+      if (!read.error && read.data && !read.data.deleted_at && read.data.nonce === note.syncedNonce) {
+        missedRows.delete(note.id);
+        read = null;
+      }
+    }
+    if (!read) {
+    if (step3) {
+      if (!(await putFirst(note.id, row.nonce, row.ciphertext))) return;
+      uploaded = true;
     }
 
     // The update lands only while the server row still carries the nonce
@@ -2241,18 +2868,20 @@ async function syncInner(
     const { data: updated, error: updateErr, status: updateStatus } = await supabase
       .from('notes')
       .update({
-        ciphertext: row.ciphertext,
+        // In the storage the flag and no ciphertext: 0187 makes a write that sends one a row of today.
+        ...(step3 ? { in_storage: true } : { ciphertext: row.ciphertext }),
         nonce: row.nonce,
         updated_at: row.updated_at,
-        ...keyEpochColumn(),
+        ...epochColumn,
         ...clientBindColumn(),
       })
       .eq('id', note.id)
       .eq('user_pubkey', pubkey)
       .eq('nonce', note.syncedNonce ?? UNRECORDED_GENERATION)
-      .select('id');
+      .select(step3 ? 'id, changed_at' : 'id');
 
     if (updateErr) {
+      if (step3?.refusedForSure(updateErr)) unname(note.id, row.nonce);
       // A server without the flag's column: the note stays dirty, and the
       // next pass sends it without the flag.
       if (isClientBindMissing(updateErr)) return;
@@ -2289,18 +2918,30 @@ async function syncInner(
     }
 
     if (updated && updated.length > 0) {
+      // Step 3: the version this write replaced is no row's now.
+      unname(note.id, note.syncedNonce);
+      missedRows.delete(note.id);
       await recordPushed([{ note, nonce: row.nonce }]);
+      if (step3) {
+        const changedAt = (updated[0] as { changed_at?: unknown }).changed_at;
+        if (typeof changedAt === 'string' && changedAt.length > 0) {
+          await recordVersionListNotes([{ id: note.id, nonce: row.nonce, keyEpoch: epochOf(epochColumn.key_epoch), changedAt }]).catch(() => {});
+        }
+      }
       return;
     }
 
     // 0 rows updated - either the server moved past this device's
     // generation, or the note does not exist there yet (first push).
-    const { data: existing, error: fetchErr, status: fetchStatus } = await supabase
-      .from('notes')
-      .select('ciphertext, nonce, updated_at, deleted_at, changed_at')
-      .eq('id', note.id)
-      .eq('user_pubkey', pubkey)
-      .maybeSingle();
+    // Step 3: the version this pass put is no row's unless the insert below
+    // lands it. In the storage the read says where the server's version is.
+    if (step3) {
+      unname(note.id, row.nonce);
+      missedRows.add(note.id);
+    }
+    read = await serverRow();
+    }
+    const { data: existing, error: fetchErr, status: fetchStatus } = read;
 
     if (fetchErr) {
       recordSyncFault({ step: 'push', status: fetchStatus, code: fetchErr.code || undefined, ref: note.id });
@@ -2315,13 +2956,30 @@ async function syncInner(
     // exactly as it does in the pull, the edit kept as a new note, and its
     // row holds no content to merge against.
     if (existing?.deleted_at) {
-      await db.transaction('rw', db.notes, () => applyTombstones([note.id]));
+      await db.transaction('rw', db.notes, db.kv, () => applyTombstones([note.id]));
+      if (step3 && existing.changed_at) {
+        await recordVersionListNotes([{ id: note.id, changedAt: existing.changed_at, deleted: true }]).catch(() => {});
+      }
       return;
     }
 
     if (!existing) {
-      // No row on server - first-time insert.
-      const { error: insertErr, status: insertStatus } = await supabase.from('notes').insert(row);
+      // No row on server - first-time insert, which names the version put.
+      // Step 3: one our server refused on the note count waits a while; one
+      // read first (a missed write before) puts its version now.
+      if (step3) {
+        if (heldForCount(note.id)) return;
+        if (!uploaded) {
+          if (!(await putFirst(note.id, row.nonce, row.ciphertext))) return;
+          rememberSent(note.id, row.nonce);
+        }
+        unnamed.delete(step3.versionName(pubkey, note.id, row.nonce) ?? '');
+      }
+      const insReq = supabase.from('notes').insert(step3 ? sentRow(row) : row);
+      const { data: insRows, error: insertErr, status: insertStatus } = step3
+        ? await insReq.select('id, changed_at')
+        : await insReq;
+      if (step3?.refusedForSure(insertErr)) unname(note.id, row.nonce);
       if (isClientBindMissing(insertErr)) return;
       if (insertErr) {
         if (!isNoteTooLargeError(insertErr)) recordSyncFault({ step: 'push', status: insertStatus, code: insertErr.code || undefined, ref: note.id });
@@ -2330,6 +2988,7 @@ async function syncInner(
         if (isAuthError(insertErr)) throw new SessionExpiredError();
         if (isQuotaError(insertErr)) {
           quotaRefused = true;
+          if (step3) countHeldAt.set(note.id, Date.now());
           return;
         }
         if (isNoteTooLargeError(insertErr)) {
@@ -2348,7 +3007,15 @@ async function syncInner(
         console.error('[sync] insert failed for', note.id, insertErr);
         if (onPushError) onPushError(note.id, insertErr.message ?? 'insert failed');
       } else {
+        missedRows.delete(note.id);
+        countHeldAt.delete(note.id);
         await recordPushed([{ note, nonce: row.nonce }]);
+        if (step3) {
+          const changedAt = Array.isArray(insRows) ? (insRows[0] as { changed_at?: unknown })?.changed_at : undefined;
+          if (typeof changedAt === 'string' && changedAt.length > 0) {
+            await recordVersionListNotes([{ id: note.id, nonce: row.nonce, keyEpoch: epochOf(epochColumn.key_epoch), changedAt }]).catch(() => {});
+          }
+        }
       }
       return;
     }
@@ -2359,7 +3026,28 @@ async function syncInner(
     // rollback met here is still recorded, by the rollback check below.
     sentBack.delete(note.id);
     try {
-      const existingCt = base64ToBytes(existing.ciphertext);
+      if ((notesAt.where === 'server') && !existing.deleted_at && !existing.ciphertext) {
+        const realMode = await resolveServerModeMismatch();
+        if (realMode.where === 'server') {
+          await addWaiting([{ id: note.id, nonce: existing.nonce }]);
+          serverWaitingAdded = true;
+        }
+        return;
+      }
+      let existingCt: Uint8Array;
+      if ((existing as { in_storage?: boolean }).in_storage === true) {
+        // Step 3: the server's version is the object its nonce names. One the
+        // storage does not hold yet, or a storage that did not answer, leaves
+        // the note dirty for the next pass, with no merge fault.
+        const object = step3?.versionObject(note.id, existing.nonce) ?? null;
+        const fetched = object && objects ? await fromStore(() => objects.get(object)).catch(() => null) : null;
+        // In our copy's week, our ciphertext of the same version stands in.
+        const bytes = fetched ?? (existing.ciphertext ? base64ToBytes(existing.ciphertext) : null);
+        if (!bytes) return;
+        existingCt = bytes;
+      } else {
+        existingCt = base64ToBytes(existing.ciphertext);
+      }
       const existingNonce = base64ToBytes(existing.nonce);
       let serverPayload: ReturnType<typeof decryptNote>;
       try {
@@ -2413,6 +3101,9 @@ async function syncInner(
       // made while it was in flight: what it grew from is the base, so only
       // what was typed since counts as this device's.
       const echo = sentNonces.get(note.id)?.find((e) => e.nonce === existing.nonce);
+      // Step 3: our own write landed with its answer lost, so the version it
+      // replaced is no row's now, and nobody else knows to queue it.
+      if (echo && existing.nonce !== note.syncedNonce) unname(note.id, note.syncedNonce);
       // A server row older than the generation this device last synced is a
       // rollback: this device's note goes up over it, and no field of the old
       // generation is merged into it.
@@ -2476,6 +3167,8 @@ async function syncInner(
         // server's generation is the result, so record it as synced without
         // a write.
         const base = buildSyncBase(serverFields, existing.nonce, existing.updated_at);
+        // Step 3: synced at the server's generation, its next write can land.
+        missedRows.delete(note.id);
         await db.transaction('rw', db.notes, async () => {
           const current = await db.notes.get(note.id);
           if (current && unchangedSince(current, note)) {
@@ -2504,6 +3197,18 @@ async function syncInner(
         { id: note.id, kind: 'note', at: mergedAt },
       );
       const mergedNonce = bytesToBase64(mergedNonceBytes);
+      const mergedB64 = bytesToBase64(mergedCt);
+      // Read before the put, as the per-note write does.
+      const mergedEpochColumn = keyEpochColumn();
+      // Step 3: the merge is a version like any other, held to the size rule
+      // (our server's check never sees it) and put before its row names it.
+      if (step3) {
+        if (mergedB64.length > NOTE_MAX_STORED_BYTES) {
+          if (onPushError) onPushError(note.id, NOTE_TOO_LARGE_MSG);
+          return;
+        }
+        if (!(await putFirst(note.id, mergedNonce, mergedCt))) return;
+      }
       rememberSent(note.id, mergedNonce, note);
       // Conditional on the generation the merge was computed against, plus
       // `.select('id')` to learn whether the write landed: a newer push
@@ -2513,18 +3218,25 @@ async function syncInner(
       const { data: mergedRows, error: mergeErr, status: mergeStatus } = await supabase
         .from('notes')
         .update({
-          ciphertext: bytesToBase64(mergedCt),
+          ...(step3 ? { in_storage: true } : { ciphertext: mergedB64 }),
           nonce: mergedNonce,
           updated_at: mergedAt,
-          ...keyEpochColumn(),
+          ...mergedEpochColumn,
           ...clientBindColumn(),
         })
         .eq('id', note.id)
         .eq('user_pubkey', pubkey)
         .eq('nonce', existing.nonce)
-        .select('id');
+        .select(step3 ? 'id, changed_at' : 'id');
+      if (step3) {
+        // Landed, the server's version is superseded; refused for sure or
+        // matched by no row, the merge's own is no row's.
+        if (!mergeErr && mergedRows && mergedRows.length > 0) unname(note.id, existing.nonce);
+        else if (!mergeErr || step3.refusedForSure(mergeErr)) unname(note.id, mergedNonce);
+      }
       if (!mergeErr && mergedRows && mergedRows.length > 0) {
         if (rollback) recordSyncFault({ step: 'push', code: 'rollback', ref: note.id });
+        missedRows.delete(note.id);
         const base = buildSyncBase(merged, mergedNonce, mergedAt);
         await db.transaction('rw', db.notes, async () => {
           const current = await db.notes.get(note.id);
@@ -2546,6 +3258,12 @@ async function syncInner(
           }
         });
         pushedCount += 1;
+        if (step3) {
+          const changedAt = (mergedRows[0] as { changed_at?: unknown }).changed_at;
+          if (typeof changedAt === 'string' && changedAt.length > 0) {
+            await recordVersionListNotes([{ id: note.id, nonce: mergedNonce, keyEpoch: epochOf(mergedEpochColumn.key_epoch), changedAt }]).catch(() => {});
+          }
+        }
         console.log('[sync] merged note', note.id);
       } else if (isClientBindMissing(mergeErr)) {
         console.warn('[sync] merge sent again next pass without the bind flag for', note.id);
@@ -2621,6 +3339,32 @@ async function syncInner(
       pushWorker,
     ),
   );
+  // Step 3: what this pass left for removal, in one write (8.6), and for
+  // the footer how many notes wait on the storage: not saved there this
+  // pass (all of them when it cannot be reached), or not fetched yet.
+  if (step3 && unnamed.size > 0) await step3.queueNames(supabase, pubkey, [...unnamed]);
+  if (step3 && objects && !storageDown && generation === syncGeneration && ownsLocalData(pubkey)) {
+    await (await import('./ownStorageVersionList')).publishVersionListIfDue({
+      supabase,
+      pubkey,
+      deviceId,
+      encryptionKey,
+      objects,
+      force: Boolean(flushOnly),
+      database: versionListDb,
+      epoch: currentKeyEpoch(),
+      ringCopies: ringKeyCopies,
+    }).catch(() => {});
+  }
+  if (notesAt.where !== 'server') {
+    const unsaved = notesAt.where === 'unreachable' ? dirty.filter((n) => n.deleted !== 1).length : notSaved;
+    (await import('./ownStorageUse')).setNotesWaiting(pubkey, unsaved + (await waitingCount()));
+  } else if (notesAt.where === 'server') {
+    if (serverWaitingAdded && serverMismatch.current?.where === 'server' && (await waitingList()).some((r) => !waitingAtStart.has(r.id))) {
+      (await import('./ownStorageUse')).retryLeftNotesBack(pubkey);
+    }
+    (await import('./ownStorageUse')).setNotesWaiting(pubkey, await waitingCount());
+  }
   if (pushAbort !== null) throw pushAbort;
   // A stop also leaves every note no worker claimed: the whole per-note
   // queue when an earlier stage stopped, since no worker starts after it.

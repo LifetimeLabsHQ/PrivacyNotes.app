@@ -26,7 +26,8 @@ import { Button, IconButton } from '@web/ui/Button';
 import { Badge, Callout, StatusLine } from '@web/ui/feedback';
 import { Kbd } from '@web/ui/misc';
 import { groupTotpCode } from '@web/TotpRing';
-import { SecretInput } from '@web/PasscodeInput';
+import { SecretInput, useKeepSecretFocused } from '@web/PasscodeInput';
+import type { PinInputHandle } from '@web/PinInput';
 import { useProgressiveReveal } from '@web/useProgressiveReveal';
 import { SectionEyebrow, SETTINGS_HELP } from '@web/settingsUI';
 import { ProMark } from '@web/proMark';
@@ -35,13 +36,15 @@ import { forgetLocal, type Connection } from '../../src/connection';
 import { allEntries, dismissNotSaved, isUnlocked, lockLogins, pull, pullInFlight, ROWS_KEY, SESSION_KEY, shortcutUrl, unlock, type OrganizerData } from '../../src/logins';
 import { biometricReady, unlockWithBiometric } from '../../src/biometric';
 import { copyAndClear, copyPlain } from '../../src/copy';
-import { CLEAR_AFTER_MS } from '../../src/clipboard';
 import { clippable } from '../../src/clipping';
 import type { FillOutcome } from '../../src/fill/types';
 import type { BackgroundMessage } from '../../src/messages';
 import { useNotify, type Notice } from './Footer';
 import { TOTP_RED_S, TotpBar, useSecondTick } from './TotpBar';
 import { useViewPrefs } from './SettingsView';
+import { toLocalIso } from '@web/localDate';
+import { cardExpiryDayFromParts, vaultExpiryStatus } from '@web/vaultExpiry';
+import { VaultExpiryBadge } from '@web/VaultExpiryBadge';
 import { byName, forSite, searchEntries } from '../../src/match';
 import { byLastFill, readLastFill, type LastFill } from '../../src/lastFill';
 import { displayHost, faviconOf } from '../../src/favicon';
@@ -67,6 +70,7 @@ export interface Vault {
   /** Login edits the Vault never got, shown until dismissed (beta #130). */
   notSaved: NotSavedEdit[];
   dismissNotSaved: (row: string) => Promise<void>;
+  refresh: () => void;
   onUnlocked: () => void;
   lock: () => Promise<void>;
 }
@@ -136,6 +140,7 @@ export function useVault(enabled: boolean): Vault {
       await dismissNotSaved(row);
       await load();
     },
+    refresh,
     onUnlocked: () => {
       setUnlocked(true);
       void load();
@@ -178,10 +183,12 @@ export function Unlock({ connection, onUnlocked, focusNonce, pageOpened = false 
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, []);
   const [value, setValue] = useState('');
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ tone: 'warning' | 'danger'; text: string } | null>(null);
   const [fingerprint, setFingerprint] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<PinInputHandle>(null);
   const kind = connection.secretKind ?? 'pin';
 
   useEffect(() => {
@@ -189,7 +196,7 @@ export function Unlock({ connection, onUnlocked, focusNonce, pageOpened = false 
   }, []);
   // A click on the locked search lands here.
   useEffect(() => {
-    if (focusNonce > 0) box.current?.querySelector<HTMLInputElement>('input')?.focus();
+    if (focusNonce > 0) inputRef.current?.focus();
   }, [focusNonce]);
 
   const answer = async (run: () => ReturnType<typeof unlock>) => {
@@ -199,6 +206,7 @@ export function Unlock({ connection, onUnlocked, focusNonce, pageOpened = false 
     setBusy(false);
     setValue('');
     if (result.kind === 'ok') return onUnlocked();
+    if (!pageOpened) inputRef.current?.clear();
     if (result.kind === 'wrong') return setError({ tone: 'warning', text: t('logins.wrong', { count: result.left }) });
     if (result.kind === 'offline') return setError({ tone: 'danger', text: t('logins.unreachable') });
     if (result.kind === 'disconnected') {
@@ -208,14 +216,27 @@ export function Unlock({ connection, onUnlocked, focusNonce, pageOpened = false 
     setError({ tone: 'danger', text: t('logins.unreachable') });
   };
 
+  // Keep the secret field active whenever the user opened the popup and it is
+  // locked (never on a `pageOpened` prompt, beta #127).
+  useKeepSecretFocused({
+    enabled: !pageOpened && !busy,
+    kind,
+    inputRef,
+    valueRef,
+    onChange: setValue,
+    onComplete: (v) => {
+      if (clicked.current) void answer(() => unlock({ secret: v }));
+    },
+  });
+
   // The PIN boxes fill the width at the lock screen's height, the same on
   // every PIN screen; fingerprint or face is a button with words, and the cost
   // of wrong tries shows before the first one.
   return (
-    <div className="rounded-lg border border-divider bg-surface-2 p-4 shadow-xs space-y-3" ref={box}>
+    <div className="rounded-lg border border-divider bg-surface-2 p-4 shadow-xs space-y-3">
       <div className="text-center text-body font-semibold text-pn">{kind === 'pin' ? t('logins.unlockPin') : t('logins.unlockPasscode')}</div>
       <div className={busy ? 'opacity-50' : undefined}>
-        <SecretInput kind={kind} value={value} onChange={setValue} onComplete={(v) => {
+        <SecretInput ref={inputRef} kind={kind} value={value} onChange={setValue} onComplete={(v) => {
           if (clicked.current) void answer(() => unlock({ secret: v }));
         }} autoFocus={!pageOpened} disabled={busy} fill />
       </div>
@@ -305,7 +326,7 @@ function FillTool({ onFill, keys }: { onFill: () => Promise<void>; keys?: string
 }
 
 /** What the footer says when a fill wrote nothing, or not all of the login. */
-function fillNotice(outcome: FillOutcome, t: (k: string) => string): Notice {
+export function fillNotice(outcome: FillOutcome, t: (k: string) => string): Notice {
   switch (outcome) {
     case 'usernameOnly':
       return { title: t('fill.usernameOnly'), detail: t('fill.usernameOnlyNext') };
@@ -361,7 +382,7 @@ export function Tile({ url, letter, glyph }: { url?: string; letter: string; gly
 // adds a second line under them: its site under the username, and the 2FA
 // block under the tools, as wide as the tools or as its own one line,
 // whichever is wider; the words give way (owner, 2026-11-12, option A).
-function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, copy, menu, code }: {
+function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, copy, menu, code, onOpen }: {
   entry: CopyEntry;
   tile: ReactNode;
   title: string;
@@ -377,27 +398,58 @@ function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, copy, menu,
   menu: OpenMenu;
   /** A 2FA code the row does not show: its menu copies it. */
   code?: string | null;
+  /** Open the read-only detail view for this vault item. */
+  onOpen?: () => void;
 }) {
   const { t } = useTranslation('extension');
   const site = siteOf(entry);
   const items = () => rowMenu(entry, t, copy, code);
+  const expiryDay = entry.kind === 'card'
+    ? cardExpiryDayFromParts(entry.expMonth, entry.expYear)
+    : entry.kind === 'login' || entry.kind === 'ssh'
+      ? (entry.expires ?? null)
+      : null;
+  const expiryStatus = expiryDay ? vaultExpiryStatus(expiryDay, toLocalIso(new Date())) : null;
+  const showExpiry = expiryStatus !== null && expiryStatus.state !== 'future';
+  const words = (
+    <>
+      <div className={`text-body font-medium text-pn truncate ${onOpen ? 'group-hover:text-accent-strong transition-colors' : ''}`} dir="auto">
+        {entry.pinned && <PushPin aria-hidden="true" className="inline-block me-1 text-pn-muted align-[-2px]" weight="fill" />}
+        {title}
+        {titleEnd}
+        {showExpiry && (
+          <span className="ms-1.5 inline-flex align-middle"><VaultExpiryBadge status={expiryStatus} /></span>
+        )}
+        {isPendingItem(entry.item) && (
+          <span className="ms-1.5 inline-flex align-middle"><Badge tone="info">{t('common:state.saving')}</Badge></span>
+        )}
+      </div>
+      <div className="text-meta text-pn-muted truncate" dir="auto">{meta}</div>
+    </>
+  );
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg border border-divider bg-surface-2 px-3 py-2.5 shadow-xs transition-colors hover:border-accent/40" onContextMenu={ROW_MENU ? (e) => { e.preventDefault(); menu(e, items()); } : undefined}>
-      {/* The icon opens the site too, as the open button does (owner,
-          2026-11-12). Out of the tab order: the open button is the stop. */}
+      {/* The icon opens the site when there is one, or the item view otherwise. */}
       {site ? (
         <button type="button" tabIndex={-1} aria-label={t('logins.openSite')} onClick={() => openUrl(site)} className="shrink-0 rounded-md cursor-pointer hover:opacity-80">
           {tile}
         </button>
+      ) : onOpen ? (
+        <button type="button" tabIndex={-1} onClick={onOpen} className="shrink-0 rounded-md cursor-pointer hover:opacity-80">
+          {tile}
+        </button>
       ) : tile}
-      <div className="min-w-0">
-        <div className="text-body font-medium text-pn truncate" dir="auto">
-          {entry.pinned && <PushPin aria-hidden="true" className="inline-block me-1 text-pn-muted align-[-2px]" weight="fill" />}
-          {title}
-          {titleEnd}
-        </div>
-        <div className="text-meta text-pn-muted truncate" dir="auto">{meta}</div>
-      </div>
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          className="group min-w-0 text-start cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {words}
+        </button>
+      ) : (
+        <div className="min-w-0">{words}</div>
+      )}
       <div className="flex items-center justify-end gap-2">
         {tools}
         {site && (
@@ -428,7 +480,7 @@ function Row({ entry, tile, title, titleEnd, meta, tools, sub, side, copy, menu,
   );
 }
 
-function LoginRow({ login, pro, copy, menu, onFill, fillKeys, onEdit }: { login: LoginCopyEntry; pro: boolean; copy: Copy; menu: OpenMenu; onFill?: () => Promise<void>; fillKeys?: string; onEdit?: () => void }) {
+function LoginRow({ login, pro, copy, menu, onFill, fillKeys, onView, onEdit }: { login: LoginCopyEntry; pro: boolean; copy: Copy; menu: OpenMenu; onFill?: () => Promise<void>; fillKeys?: string; onView?: () => void; onEdit?: () => void }) {
   const { t } = useTranslation('extension');
   const { showTotp, totpBar } = useViewPrefs();
   const totp = login.totp ? parseTotpInput(login.totp) : null;
@@ -439,6 +491,7 @@ function LoginRow({ login, pro, copy, menu, onFill, fillKeys, onEdit }: { login:
   return (
     <Row
       entry={login}
+      onOpen={onView}
       tile={<Tile url={login.urls[0]} letter={login.name || login.username} glyph={login.urls[0] ? undefined : <GlobeSimple />} />}
       title={login.name || login.username}
       titleEnd={login.passkeys?.length ? (
@@ -504,13 +557,14 @@ function LoginRow({ login, pro, copy, menu, onFill, fillKeys, onEdit }: { login:
   );
 }
 
-function CardRow({ card, copy, menu }: { card: CardCopyEntry; copy: Copy; menu: OpenMenu }) {
+function CardRow({ card, copy, menu, onView, onEdit }: { card: CardCopyEntry; copy: Copy; menu: OpenMenu; onView?: () => void; onEdit?: () => void }) {
   const { t } = useTranslation('extension');
   const last4 = card.number.replace(/\D/g, '').slice(-4);
   const expiry = card.expMonth && card.expYear ? `${card.expMonth}/${card.expYear.slice(-2)}` : '';
   return (
     <Row
       entry={card}
+      onOpen={onView}
       tile={<Tile letter={card.name} glyph={<CreditCard />} />}
       title={card.name || card.holder}
       meta={[card.network, last4 ? `•••• ${last4}` : '', expiry].filter(Boolean).join(' · ')}
@@ -518,26 +572,42 @@ function CardRow({ card, copy, menu }: { card: CardCopyEntry; copy: Copy; menu: 
       menu={menu}
       tools={
         <>
-          <CopyTool label={t('common:cardForm.copyCardNumber')} done={t('vault.numberCopied')} value={card.number} copy={copy}><CreditCard aria-hidden="true" /></CopyTool>
-          <CopyTool label={t('vault.copyExpiry')} done={t('vault.expiryCopied')} value={expiry} copy={copy}><Copy aria-hidden="true" /></CopyTool>
-          <CopyTool label={t('vault.copyCvv')} done={t('vault.cvvCopied')} value={card.cvv} copy={copy}><Key aria-hidden="true" /></CopyTool>
+          {onEdit && (
+            <IconButton label={t('common:actions.edit')} onClick={onEdit}>
+              <PencilSimple aria-hidden="true" />
+            </IconButton>
+          )}
+          {card.number && <CopyTool label={t('common:cardForm.copyCardNumber')} done={t('vault.numberCopied')} value={card.number} copy={copy}><CreditCard aria-hidden="true" /></CopyTool>}
+          {expiry && <CopyTool label={t('vault.copyExpiry')} done={t('vault.expiryCopied')} value={expiry} copy={copy}><Copy aria-hidden="true" /></CopyTool>}
+          {card.cvv && <CopyTool label={t('vault.copyCvv')} done={t('vault.cvvCopied')} value={card.cvv} copy={copy}><Key aria-hidden="true" /></CopyTool>}
         </>
       }
     />
   );
 }
 
-function SshKeyRow({ sshKey, copy, menu }: { sshKey: SshKeyCopyEntry; copy: Copy; menu: OpenMenu }) {
+function SshKeyRow({ sshKey, copy, menu, onView, onEdit }: { sshKey: SshKeyCopyEntry; copy: Copy; menu: OpenMenu; onView?: () => void; onEdit?: () => void }) {
   const { t } = useTranslation('extension');
+  const showLabel = sshKey.label && sshKey.label !== sshKey.name ? sshKey.label : '';
   return (
     <Row
       entry={sshKey}
+      onOpen={onView}
       tile={<Tile letter={sshKey.name} glyph={<Key />} />}
       title={sshKey.name}
-      meta={[sshKey.keyType, sshKey.fingerprint].filter(Boolean).join(' · ')}
+      meta={[sshKey.host, showLabel, sshKey.keyType, sshKey.fingerprint].filter(Boolean).join(' · ')}
       copy={copy}
       menu={menu}
-      tools={<CopyTool label={t('common:sshKeyForm.copyPublicKey')} done={t('vault.publicKeyCopied')} value={sshKey.publicKey} copy={copy}><Copy aria-hidden="true" /></CopyTool>}
+      tools={
+        <>
+          {onEdit && (
+            <IconButton label={t('common:actions.edit')} onClick={onEdit}>
+              <PencilSimple aria-hidden="true" />
+            </IconButton>
+          )}
+          <CopyTool label={t('common:sshKeyForm.copyPublicKey')} done={t('vault.publicKeyCopied')} value={sshKey.publicKey} copy={copy}><Copy aria-hidden="true" /></CopyTool>
+        </>
+      }
     />
   );
 }
@@ -565,15 +635,26 @@ function BookmarkRow({ bookmark, copy, menu }: { bookmark: BookmarkCopyEntry; co
   );
 }
 
-function EntryRow({ entry, pro, copy, menu, fill, fillKeys, edit }: { entry: CopyEntry; pro: boolean; copy: Copy; menu: OpenMenu; fill?: (item: string) => Promise<void>; fillKeys?: string; edit?: (login: LoginCopyEntry) => void }) {
+function EntryRow({ entry, pro, copy, menu, fill, fillKeys, view, edit, editCard, editSsh }: {
+  entry: CopyEntry;
+  pro: boolean;
+  copy: Copy;
+  menu: OpenMenu;
+  fill?: (item: string) => Promise<void>;
+  fillKeys?: string;
+  view?: (entry: LoginCopyEntry | CardCopyEntry | SshKeyCopyEntry) => void;
+  edit?: (login: LoginCopyEntry) => void;
+  editCard?: (card: CardCopyEntry) => void;
+  editSsh?: (ssh: SshKeyCopyEntry) => void;
+}) {
   switch (entry.kind) {
     case 'login':
-      // A login this browser made that the copy does not hold yet has no item to edit.
-      return <LoginRow login={entry} pro={pro} copy={copy} menu={menu} onFill={fill && (() => fill(entry.item))} fillKeys={fillKeys} onEdit={edit && !isPendingItem(entry.item) ? () => edit(entry) : undefined} />;
+      // An item this browser made that the copy does not hold yet has no vault id to edit.
+      return <LoginRow login={entry} pro={pro} copy={copy} menu={menu} onFill={fill && (() => fill(entry.item))} fillKeys={fillKeys} onView={view && (() => view(entry))} onEdit={edit && !isPendingItem(entry.item) ? () => edit(entry) : undefined} />;
     case 'card':
-      return <CardRow card={entry} copy={copy} menu={menu} />;
+      return <CardRow card={entry} copy={copy} menu={menu} onView={view && (() => view(entry))} onEdit={editCard && !isPendingItem(entry.item) ? () => editCard(entry) : undefined} />;
     case 'ssh':
-      return <SshKeyRow sshKey={entry} copy={copy} menu={menu} />;
+      return <SshKeyRow sshKey={entry} copy={copy} menu={menu} onView={view && (() => view(entry))} onEdit={editSsh && !isPendingItem(entry.item) ? () => editSsh(entry) : undefined} />;
     case 'bookmark':
       return <BookmarkRow bookmark={entry} copy={copy} menu={menu} />;
   }
@@ -618,7 +699,7 @@ function Section({ icon, title, count, tools, children }: { icon: typeof GlobeSi
   );
 }
 
-export function VaultSections({ vault, url, tabId, query, typeFilter, menu, loginKeys, onEdit }: {
+export function VaultSections({ vault, url, tabId, query, typeFilter, menu, loginKeys, onView, onEdit, onEditCard, onEditSsh }: {
   vault: Vault;
   url: string;
   /** The tab the window was opened for; without it no row offers Fill. */
@@ -628,8 +709,12 @@ export function VaultSections({ vault, url, tabId, query, typeFilter, menu, logi
   menu: OpenMenu;
   /** The browser's key for Copy login, for the hint under one match. */
   loginKeys?: string;
-  /** Edit on each login row (passkeys.md section 6), while the switch is on. */
+  /** Open read-only detail view on click of a login, card, or SSH key row. */
+  onView?: (entry: LoginCopyEntry | CardCopyEntry | SshKeyCopyEntry) => void;
+  /** Edit on each login, card, or SSH key row. */
   onEdit?: (login: LoginCopyEntry) => void;
+  onEditCard?: (card: CardCopyEntry) => void;
+  onEditSsh?: (ssh: SshKeyCopyEntry) => void;
 }) {
   const { t } = useTranslation('extension');
   const notify = useNotify();
@@ -654,6 +739,7 @@ export function VaultSections({ vault, url, tabId, query, typeFilter, menu, logi
     return () => el.removeEventListener('scroll', grow);
   }, [onScroll]);
 
+  const { clearClipboard } = useViewPrefs();
   const copy: Copy = async (value, done, secret = true) => {
     if (!(await isUnlocked())) {
       await vault.lock();
@@ -662,7 +748,7 @@ export function VaultSections({ vault, url, tabId, query, typeFilter, menu, logi
     const ok = secret ? await copyAndClear(value) : await copyPlain(value);
     // The words go to the footer, so the list never moves under the pointer.
     notify(ok
-      ? { title: done, clearsAt: secret ? Date.now() + CLEAR_AFTER_MS : undefined }
+      ? { title: done, clearsAt: secret && clearClipboard > 0 ? Date.now() + clearClipboard * 1000 : undefined }
       : { tone: 'danger', title: t('notice.copyFailed'), detail: t('auth:signIn.tryAgain') });
     return ok;
   };
@@ -683,7 +769,7 @@ export function VaultSections({ vault, url, tabId, query, typeFilter, menu, logi
   const entries = filterByType(vault.entries, typeFilter);
   const rows = (list: CopyEntry[], canFill = false) => (
     <ul className="space-y-2">
-      {list.map((e) => <EntryRow key={e.item} entry={e} pro={vault.pro} copy={copy} menu={menu} fill={canFill ? fill : undefined} fillKeys={loginKeys} edit={passkeysReleased() ? onEdit : undefined} />)}
+      {list.map((e) => <EntryRow key={e.item} entry={e} pro={vault.pro} copy={copy} menu={menu} fill={canFill ? fill : undefined} fillKeys={loginKeys} view={onView} edit={onEdit} editCard={onEditCard} editSsh={onEditSsh} />)}
     </ul>
   );
   const checking = vault.pulling && <StatusLine busy>{t('vault.checking')}</StatusLine>;

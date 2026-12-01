@@ -26,6 +26,9 @@ export type MediaRef = {
   mime: string;
   /** Optional image caption shown below the picture in the viewer (#969). */
   caption?: string;
+  /** Optional handler to open the Edit PDF modal for this PDF ref (carries
+   *  the chip's in-place Replace/Save callbacks when opened from a note). */
+  onEdit?: () => void;
 };
 
 export const IMAGE_REF_PREFIX = 'pn:img/';
@@ -159,10 +162,13 @@ export function openMediaViewer(req: ViewerRequest): void {
 }
 
 /** Open the viewer on the node at `pos`, moving through the rest of its note. */
-export function openMediaViewerInDoc(doc: PMNode, pos: number): void {
+export function openMediaViewerInDoc(doc: PMNode, pos: number, onEditCurrent?: () => void): void {
   const { refs, positions } = mediaInDoc(doc);
   const index = positions.indexOf(pos);
-  if (index >= 0) openMediaViewer({ items: refs, index });
+  if (index >= 0) {
+    if (onEditCurrent) refs[index] = { ...refs[index]!, onEdit: onEditCurrent };
+    openMediaViewer({ items: refs, index });
+  }
 }
 
 export function openPicturePicker(req: PickerRequest): void {

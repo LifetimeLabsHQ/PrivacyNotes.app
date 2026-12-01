@@ -66,7 +66,29 @@ export function detectCardNetwork(num: string): string {
   if ((n2 >= 51 && n2 <= 55) || (n6 >= 222100 && n6 <= 272099)) return 'Mastercard';
   if (n2 === 34 || n2 === 37) return 'Amex';
   if (n2 === 36 || (n2 >= 38 && n2 <= 39) || (n4 >= 3000 && n4 <= 3059) || (n4 >= 3095 && n4 <= 3095) || (n4 >= 3600 && n4 <= 3699)) return 'Diners';
-  if (n4 >= 6011 || n2 === 65 || (n6 >= 644000 && n6 <= 649999)) return 'Discover';
+  if (n4 === 6011 || n2 === 65 || (n6 >= 644000 && n6 <= 649999)) return 'Discover';
   if (n4 >= 3528 && n4 <= 3589) return 'JCB';
   return '';
+}
+
+/** Format card number with spaces every 4 digits. */
+export function formatCardNumber(raw: string): string {
+  const d = raw.replace(/\D/g, '');
+  return d.replace(/(.{4})/g, '$1 ').trim();
+}
+
+/** Derive a display title like "Visa ending in 4242". */
+export function deriveCardTitle(cardNumber: string): string {
+  const digits = cardNumber.replace(/\D/g, '');
+  if (digits.length < 4) return '';
+  const last4 = digits.slice(-4);
+  const network = detectCardNetwork(digits);
+  return network ? `${network} ending in ${last4}` : `Card ending in ${last4}`;
+}
+
+const AUTO_CARD_TITLE_RE = /^(Visa|Mastercard|Amex|Diners|Discover|JCB|Card) ending in \d{4}$/;
+
+/** True when a card title matches the auto-derived `"<Network> ending in 1234"` format. */
+export function isAutoCardTitle(title: string): boolean {
+  return AUTO_CARD_TITLE_RE.test(title.trim());
 }

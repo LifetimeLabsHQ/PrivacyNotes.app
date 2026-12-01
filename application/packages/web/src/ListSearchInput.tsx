@@ -126,7 +126,7 @@ export function ListSearchInput({
         enterKeyHint="search"
         autoComplete="off"
         {...NO_TEXT_ASSIST}
-        className={`pn-search-well w-full h-10 rounded-md bg-surface-2 border border-divider ps-8 ${
+        className={`pn-search-well w-full h-10 [@media(hover:none)]:h-11 rounded-md bg-surface-2 border border-divider ps-8 ${
           draft || commandsHere ? 'pe-10' : 'pe-3'
         } text-row focus:outline-none focus:border-accent placeholder:text-pn-muted`}
       />

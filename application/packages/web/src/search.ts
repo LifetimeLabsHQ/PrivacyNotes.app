@@ -5,11 +5,17 @@ import type { LocalNote } from './db';
 import { withoutArabicArticle } from './arabicFold';
 import { hasCJK, segmentWords } from './cjkSegment';
 import { foldText } from './textFold';
-import { foldForMatch, textMatcher } from './textMatch';
+import {
+  buildFoldedTermsPredicate,
+  foldForMatch,
+  parseSearchQuery,
+  textMatcher,
+  textTermsMatcher,
+} from './textMatch';
 import { perfSpan } from './perf';
 import { contactSearchText, parseContactBody } from './contactBody';
 import { parseScene, sceneText } from './drawing/scene';
-import { isPublicField, loginExtrasOf } from './loginExtras';
+import { cardExtrasOf, isPublicField, loginExtrasOf, sshExtrasOf } from './loginExtras';
 import { withoutDoodleData } from './doodle/doodleFence';
 import { readLocation } from './noteLocation';
 import { effectiveNoteTags } from './inlineTags';
@@ -99,8 +105,14 @@ export function indexedBodyText(n: LocalNote): string {
       const extras = [...e.extraUrls, ...e.fields.flatMap((f) => (isPublicField(f) ? [f.label, f.value] : [f.label]))];
       return [d.url ?? '', d.username ?? '', d.notes ?? '', ...extras].join(' ');
     }
-    if (n.type === 'card') return [d.cardholderName ?? '', d.notes ?? ''].join(' ');
-    return [d.label ?? '', d.publicKey ?? '', d.notes ?? ''].join(' ');
+    if (n.type === 'card') {
+      const e = cardExtrasOf(n.trackers);
+      const extras = e.fields.flatMap((f) => (isPublicField(f) ? [f.label, f.value] : [f.label]));
+      return [d.cardholderName ?? '', d.notes ?? '', ...extras].join(' ');
+    }
+    const e = sshExtrasOf(n.trackers);
+    const extras = e.fields.flatMap((f) => (isPublicField(f) ? [f.label, f.value] : [f.label]));
+    return [d.label ?? '', d.host ?? '', d.publicKey ?? '', d.notes ?? '', ...extras].join(' ');
   } catch {
     return n.body;
   }
@@ -320,18 +332,18 @@ export function updateSearchIndex(
 }
 
 /**
- * The notes whose folded copy holds the whole query, anywhere: the rule every
- * other list follows (`textMatcher`). A word-prefix index cannot answer it for
- * a match inside a word ("wagen" in "Einkaufswagen"), a katakana word typed
- * in hiragana, or a Japanese word the segmenter cut another way. The notes
- * list shows the ones the index did not return after its ranked hits. A
- * phrase stays inside one line.
+ * The notes whose folded copy holds every query term: a word-prefix index
+ * cannot answer a match inside a word ("wagen" in "Einkaufswagen"), a katakana
+ * word typed in hiragana, a Japanese word the segmenter cut another way, or a
+ * compound word split across two words ("cleanup" for "Clean Up"). Quoted
+ * phrases stay inside one line; unquoted multi-word queries match all terms in
+ * any order. The notes list shows these after the index's ranked hits.
  */
 export function notesHolding(query: string): Set<string> {
   const found = new Set<string>();
-  const needle = foldForMatch(query).trim();
-  if (!needle) return found;
-  for (const [id, folded] of foldedNotes) if (folded.includes(needle)) found.add(id);
+  const matches = buildFoldedTermsPredicate(query);
+  if (!matches) return found;
+  for (const [id, folded] of foldedNotes) if (matches(folded)) found.add(id);
   return found;
 }
 
@@ -351,16 +363,20 @@ export function searchNotes(query: string): string[] {
  * runs on each query change, and a long note is paid for only up to the
  * words it needs. Empty when the note was a hit on its title or its tags
  * alone, which the editor has no text for. A note the index did not return,
- * listed because it holds the query inside a word (`notesHolding`), gets the
- * body's own text where the query matched. The find bar tries these after
- * the typed string (GitHub #288).
+ * listed because it holds the query inside a word or across a compound split
+ * (`notesHolding`), gets the body's own text where the query matched. The find
+ * bar tries these after the typed string (GitHub #288).
  */
 export function searchBodyTerms(query: string, id: string): string[] {
   if (!index || !query.trim()) return [];
   const hit = index.search(query).find((r) => String(r.id) === id);
   if (!hit) {
-    const match = textMatcher(query);
-    for (const line of String(index.getStoredFields(id)?.body ?? '').split('\n')) {
+    const terms = parseSearchQuery(query);
+    const body = String(index.getStoredFields(id)?.body ?? '');
+    if (!body) return [];
+    const literal = terms.length === 1 && terms[0]!.quoted ? terms[0]!.raw : query;
+    const match = terms.length === 1 && !terms[0]!.quoted ? textTermsMatcher(query) : textMatcher(literal);
+    for (const line of body.split('\n')) {
       const found = match(line);
       if (found) return [line.slice(found.start, found.end)];
     }
@@ -406,21 +422,24 @@ export function isPhraseQuery(query: string): boolean {
 
 /**
  * What the find bar tries for a hit, in order. A phrase goes in as typed and
- * nothing else: the bar matches a literal run of text, the list only holds
- * notes that say the phrase, and a note that does not say it gets no bar
- * rather than one term of it. A phrase typed without the accents the note
- * writes is listed and opens no bar, for the same reason. A single term goes
- * in as typed first - the reader's own string, and a prefix lights up inside
- * every word it starts - then the note's own spellings of the words the index
- * matched, shortest first, for the text the typed string cannot reach as
- * written (a word typed without its accents, its diacritics or its Arabic
- * article). A spelling that differs from the typed string only in case is
+ * nothing else: the bar matches a literal run of text, and a note that holds
+ * the words scattered gets no bar rather than one term of it. A single quoted
+ * phrase unwraps its quotes so `"encrypted on this device"` highlights inside
+ * the note. A phrase typed without the accents the note writes is listed and
+ * opens no bar, for the same reason. A single term goes in as typed first -
+ * the reader's own string, and a prefix lights up inside every word it starts
+ * - then the note's own spellings of the words the index matched, shortest
+ * first, for the text the typed string cannot reach as written (a word typed
+ * without its accents, its diacritics, its Arabic article, or a compound
+ * split). A spelling that differs from the typed string only in case is
  * dropped: the bar ignores case, so it would repeat the first try. Empty when
  * nothing in the body matched.
  */
 export function searchSeedCandidates(query: string, bodyTerms: string[]): string[] {
   if (bodyTerms.length === 0) return [];
-  const typed = query.trim().replace(/\s+/g, ' ');
+  const terms = parseSearchQuery(query);
+  const raw = terms.length === 1 && terms[0]!.quoted ? terms[0]!.raw : query;
+  const typed = raw.trim().replace(/\s+/g, ' ');
   if (isPhraseQuery(typed)) return [typed];
   const lower = typed.toLowerCase();
   const resolved = bodyTerms.filter((t) => t.toLowerCase() !== lower).sort((a, b) => a.length - b.length);

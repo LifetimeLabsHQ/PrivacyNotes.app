@@ -29,6 +29,7 @@ import { deriveDisplayTitle } from '../notesViewUtils';
 import { stashPendingEdit } from '../flushStash';
 import { dataUrlToFile, pictureDataUrl, storeDrawingPicture } from './pictures';
 import { parseScene, serializeScene, withoutFrames } from './scene';
+import { keepExtraThinOption, type ExtraThinHandle } from './extraThin';
 import { keepLinkPopupInView } from './linkPopup';
 import { useDrawingTips } from './DrawingTips';
 import { DrawingToolbar, type DrawingToolState } from './DrawingToolbar';
@@ -88,13 +89,42 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
   const keys = useDrawingKeys();
   const tips = useDrawingTips();
   // What the toolbar shows: the canvas reports it on every change.
-  const [toolState, setToolState] = useState<DrawingToolState>({ tool: 'selection', locked: false, zoom: 1, phone: false, styled: false, styleOpen: false });
-  const commands = useRef<{ toggleStyle: () => void; clear: () => void; escape: () => void; closeMenu: () => void; steps: () => void; linkShapeHeight: () => number | null } | null>(null);
+  const [toolState, setToolState] = useState<DrawingToolState>({ tool: 'selection', locked: false, zoom: 1, phone: false, styled: false, styleOpen: false, extraThin: false });
+  const commands = useRef<{
+    toggleStyle: () => void;
+    resetView: () => void;
+    setExtraThin: () => void;
+    clear: () => void;
+    escape: () => void;
+    closeMenu: () => void;
+    steps: () => void;
+    linkShapeHeight: () => number | null;
+  } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const paneRef = useRef<HTMLDivElement | null>(null);
   const windowRef = useRef<HTMLDivElement | null>(null);
+  const extraThinHandle = useRef<ExtraThinHandle | null>(null);
+  const extraThinRef = useRef(toolState.extraThin);
+  extraThinRef.current = toolState.extraThin;
+  const extraThinLabel = t('drawing.tools.extraThin');
   const latestBody = useRef(note.body);
   useEffect(() => keepLinkPopupInView(fullScreen ? windowRef.current : paneRef.current, () => commands.current?.linkShapeHeight() ?? null), [fullScreen]);
+  useEffect(() => {
+    const handle = keepExtraThinOption(
+      fullScreen ? windowRef.current : paneRef.current,
+      extraThinLabel,
+      extraThinRef.current,
+      () => commands.current?.setExtraThin(),
+    );
+    extraThinHandle.current = handle;
+    return () => {
+      if (extraThinHandle.current === handle) extraThinHandle.current = null;
+      handle.dispose();
+    };
+  }, [fullScreen, extraThinLabel]);
+  useEffect(() => {
+    extraThinHandle.current?.setActive(toolState.extraThin);
+  }, [toolState.extraThin]);
   const flush = useRef<(() => void) | null>(null);
   const moveTo = (full: boolean) => {
     flush.current?.();
@@ -181,12 +211,14 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
     </Suspense>
   );
 
+  const hideStyle = !toolState.phone && toolState.styled && !toolState.styleOpen;
+
   // The canvas has a right-click menu of its own (DrawingMenu.tsx), so the
   // app's menu stays out of it (`data-no-app-menu`). Issue #681.
   return (
     <>
-      {!fullScreen && <DrawingToolbar canvasRef={paneRef} state={toolState} readOnly={readOnly} onShowKeys={keys.open} onStyle={() => commands.current?.toggleStyle()} onSteps={() => commands.current?.steps()} onReset={() => setConfirmReset(true)} slot={toolbarSlot} />}
-      <div ref={paneRef} data-no-app-menu className="relative flex min-h-0 flex-1 flex-col" onKeyDownCapture={keys.onKeyDownCapture} onPointerOver={tips.onPointerOver} onPointerLeave={onPointerLeave} onPointerDown={tips.onPointerDown}>
+      {!fullScreen && <DrawingToolbar canvasRef={paneRef} state={toolState} readOnly={readOnly} onShowKeys={keys.open} onStyle={() => commands.current?.toggleStyle()} onSteps={() => commands.current?.steps()} onResetView={() => commands.current?.resetView()} onReset={() => setConfirmReset(true)} slot={toolbarSlot} />}
+      <div ref={paneRef} data-no-app-menu data-pn-style-hidden={hideStyle ? '' : undefined} className="relative flex min-h-0 flex-1 flex-col" onKeyDownCapture={keys.onKeyDownCapture} onPointerOver={tips.onPointerOver} onPointerLeave={onPointerLeave} onPointerDown={tips.onPointerDown}>
         {!fullScreen && canvas('pane')}
       </div>
       {keys.window}
@@ -216,8 +248,8 @@ export function DrawingItem({ note, readOnly, onBodyChange, onOpenNoteLink, open
           closeOnBackdrop={false}
           className="flex h-full max-w-none flex-col overflow-hidden"
         >
-          <DrawingToolbar canvasRef={windowRef} state={toolState} readOnly={readOnly} onShowKeys={keys.open} onStyle={() => commands.current?.toggleStyle()} onSteps={() => commands.current?.steps()} onReset={() => setConfirmReset(true)} />
-          <div ref={windowRef} data-no-app-menu className="relative flex min-h-0 flex-1 flex-col" onKeyDownCapture={keys.onKeyDownCapture} onPointerOver={tips.onPointerOver} onPointerLeave={onPointerLeave} onPointerDown={tips.onPointerDown}>
+          <DrawingToolbar canvasRef={windowRef} state={toolState} readOnly={readOnly} onShowKeys={keys.open} onStyle={() => commands.current?.toggleStyle()} onSteps={() => commands.current?.steps()} onResetView={() => commands.current?.resetView()} onReset={() => setConfirmReset(true)} />
+          <div ref={windowRef} data-no-app-menu data-pn-style-hidden={hideStyle ? '' : undefined} className="relative flex min-h-0 flex-1 flex-col" onKeyDownCapture={keys.onKeyDownCapture} onPointerOver={tips.onPointerOver} onPointerLeave={onPointerLeave} onPointerDown={tips.onPointerDown}>
             {canvas('window')}
           </div>
         </Modal>

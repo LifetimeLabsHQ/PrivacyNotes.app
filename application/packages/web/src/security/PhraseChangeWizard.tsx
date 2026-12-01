@@ -12,6 +12,7 @@ import { Button, Callout, Checkbox, Modal, ModalFooter, Spinner, StatusLine } fr
 import type { ChangeState, PreparedChange } from '../phraseChange';
 import { PhraseView } from './PhraseView';
 import { PhraseWordCheck, usePhraseCheck } from './PhraseWordCheck';
+import { failureKey } from './phraseChangeFailure';
 
 type Module = Awaited<ReturnType<ReturnType<typeof useAuth>['loadPhraseChange']>>;
 type Step = 'loading' | 'blocked' | 'intro' | 'pin' | 'phrase' | 'check' | 'running' | 'failed' | 'unknown' | 'signIn' | 'done';
@@ -27,23 +28,11 @@ const DEMO_STATE: ChangeState = {
   ],
   signInPasskeys: 0,
   settings: { nonce: null, keyEpoch: 1, plain: null, localRev: 0 },
+  storage: null,
 };
 
 const PROVIDER = { google: 'Google', apple: 'Apple', github: 'GitHub' } as const;
 
-/** The refusal codes the wizard names; any other reads as "did not change". */
-function failureKey(code: string): string {
-  if (code === 'phrase_change_too_many') return 'phraseChange.failedTooMany';
-  if (code === 'phrase_change_settings_moved') return 'phraseChange.failedSettingsMoved';
-  if (code === 'phrase_change_conflict') return 'phraseChange.failedMoved';
-  if (code.startsWith('mfa_') || code === 'phrase_change_keep_factor') return 'phraseChange.failedTwoFactor';
-  if (code === 'key_ring_incomplete') return 'phraseChange.failedKeyRing';
-  if (code === 'biometric_required') return 'phraseChange.failedBiometric';
-  if (code === 'biometric_cannot_bind') return 'phraseChange.failedCannotBind';
-  if (code === 'settings_unsynced') return 'phraseChange.failedUnsynced';
-  if (code === 'phrase_change_unavailable_now' || code === 'account_unavailable' || code === 'settings_unavailable') return 'phraseChange.failedOffline';
-  return 'phraseChange.failed';
-}
 
 /**
  * The phrase change, in one window over Settings: what happens and what the
@@ -324,6 +313,7 @@ export function PhraseChangeWizard({ words, reason, onClose, onOpenTwoFactor }: 
           onComplete={() => { if (secretReady(kind, pin)) setStep('phrase'); }}
           ariaLabel={kind === 'passcode' ? t('pinTab.kindPasscode') : t('pinTab.kindPin')}
           autoFocus
+          fill
         />
         {pinError && <p role="alert" className="text-small text-danger text-center">{pinError}</p>}
       </div>

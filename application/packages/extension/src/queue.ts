@@ -36,8 +36,8 @@ const KEY = 'queue';
 const MAX_GROUPS = 50;
 const MAX_BYTES = 8_000_000;
 export const FLUSH_ALARM = 'flush-queue';
-// The server answers `ok` to a repeat of a settled login edit for 90 days
-// (migration 0132), so a repeat must never outlive that memory. A row with
+// The server answers `ok` to a repeat of a settled vault edit for 90 days
+// (migration 0132 / 0183), so a repeat must never outlive that memory. A row with
 // `since` is counted on the server's clock: clip-inbox refuses it 80 days
 // after `since` (`too_old`), and the refusal drops it, whatever this
 // browser's clock says (beta #129). A row without one (queued before the
@@ -46,6 +46,8 @@ export const FLUSH_ALARM = 'flush-queue';
 // with no `at` at all. That fallback still trusts two readings of this
 // browser's clock. Spec: docs/contrib/passkeys.md (section 16, finding 6)
 const LOGINEDIT_MAX_AGE_MS = 80 * 24 * 60 * 60 * 1000;
+const EDIT_KINDS: ReadonlySet<InboxKind> = new Set(['loginedit', 'logineditplus', 'cardedit', 'sshedit']);
+const TRACKED_KINDS: ReadonlySet<InboxKind> = new Set(['login', 'loginplus', 'card', 'ssh', 'loginedit', 'logineditplus', 'cardedit', 'sshedit']);
 
 async function read(): Promise<Queued[]> {
   return ((await browser.storage.local.get(KEY))[KEY] as Queued[] | undefined) ?? [];
@@ -153,14 +155,14 @@ async function flushOnce(now: () => number): Promise<FlushResult> {
   for (;;) {
     const item = (await read())[0];
     if (!item) break;
-    if (item.kind === 'loginedit' && item.since === undefined && (item.at === undefined || now() - item.at > LOGINEDIT_MAX_AGE_MS)) {
+    if (EDIT_KINDS.has(item.kind) && item.since === undefined && (item.at === undefined || now() - item.at > LOGINEDIT_MAX_AGE_MS)) {
       await drop(item.group, dropped);
       continue;
     }
     const answer = await call('clip-inbox', { token: connection.token, id: item.id, kind: item.kind, payload: item.payload, ...(item.since === undefined ? {} : { since: item.since }) });
     if (landed(answer)) {
       sent.push(item.id);
-      if (answer.serverTime && item.kind === 'loginedit') accepted.set(item.id, answer.serverTime);
+      if (answer.serverTime && TRACKED_KINDS.has(item.kind)) accepted.set(item.id, answer.serverTime);
       await update((items) => ({ items: items.filter((r) => r.id !== item.id), result: null }));
       continue;
     }

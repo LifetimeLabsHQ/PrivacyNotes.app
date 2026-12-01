@@ -17,7 +17,7 @@
     "copyLink": "Kopiera länk till det här svaret",
     "openAnswer": "Öppna det här svaret",
     "copied": "Länk kopierad",
-    "feedbackPrompt": "Fick du inte svar på din fråga här? Hör av dig:",
+    "feedbackPrompt": "Har du fortfarande en fråga? Fråga på Reddit. Hittade du en bugg eller saknar du en funktion? Öppna ett ärende på GitHub.",
     "sourcesTitle": "Läs källkoden",
     "sourcesNote": "Vår källkod och dokumentation finns på GitHub, på engelska.",
     "docsRail": "Dokumentation",
@@ -25,9 +25,12 @@
     "askMini": "Fråga din AI-agent i stället",
     "askBody": "Du får svar på några sekunder i stället för att vänta på oss. Din assistent läser alla {{total}} svar och varje importguide på en gång, så den kan kombinera dem, följa upp din fråga och förklara den med dina ord. Vi ser ingenting av det, eftersom vi inte har någon chattbot.",
     "askStep1": "Kopiera prompten.",
-    "askStep2": "Klistra in den i ChatGPT, Claude, Gemini eller någon annan AI-assistent.",
+    "askStep2": "Klistra in den i Lumo, Mistral Vibe, Duck.ai, ChatGPT, Claude, Gemini eller någon annan AI-assistent.",
     "askStep3": "Ställ din fråga, på ditt eget språk.",
     "askStep4": "Låt chatten vara öppen. Nästa gång frågar du direkt.",
+    "askOpenIn": "Öppna direkt i:",
+    "askCopyOpenTitle": "Kopierar prompten och öppnar {{app}} - tryck på klistra in där",
+    "askCopyOpenCopied": "Kopierad, klistra in i {{app}}",
     "askCopy": "Kopiera AI-prompt",
     "askCopyShort": "Kopiera",
     "askCopied": "Kopierad",
@@ -62,6 +65,7 @@
     "accountRecovery": "Konto och återställning",
     "syncDevices": "Synk och enheter",
     "storageFiles": "Lagring och filer",
+    "selfHosting": "Egen drift",
     "yourData": "Dina data",
     "backupRestore": "Säkerhetskopiering och återställning",
     "pricingPro": "Priser och Pro",
@@ -139,9 +143,9 @@
     "phrase-vs-password": {
       "q": "Varför en återställningsfras i stället för användarnamn och lösenord?",
       "a": [
-        "Det kan kännas bakvänt först, men en enda återställningsfras är den starkare konstruktionen. Med användarnamn och lösenord är användarnamnet ingen hemlighet (det dyker upp i varje läcka), så hela säkerheten vilar på lösenordet, och lösenord som människor väljer landar på kanske 30 till 40 bitars entropi. [Din återställningsfras ger garanterat 128 bitar eller mer](/sv/help/twelve-word-phrase), genererade av din enhet, aldrig valda av en människa och aldrig återanvända från en annan sajt.",
+        "Det kan kännas bakvänt först, men en enda återställningsfras är den starkare konstruktionen. Med användarnamn och lösenord är användarnamnet ingen hemlighet (det dyker upp i varje läcka), så hela säkerheten vilar på lösenordet, och lösenord som människor väljer landar på kanske 30 till 40 bitars entropi. [Din återställningsfras ger garanterat 128 bitar, eller 256 med 24 ord](/sv/help/twelve-word-phrase), genererade av din enhet, aldrig valda av en människa och aldrig återanvända från en annan sajt.",
         "Det finns inte heller något lösenord för oss att förlora. En lösenordsinloggning innebär att servern lagrar åtminstone en lösenordshash, och den kan läcka, knäckas eller nätfiskas. [Med egen förvaring](/sv/help/threat-model-levels) lämnar din fras aldrig din enhet, om du inte lägger till [en passkey för inloggning](/sv/help/passkey-sign-in): då behåller servern en kopia som bara den passkeyn öppnar (med ett passkey-lösenord som du väljer på din enhet när din passkey-app behöver ett; varken passkeyns hemlighet eller det lösenordet når vår server). Frasen härleder dina krypteringsnycklar lokalt, och servern ser bara krypterade data. Den behåller bara en hash av en inloggningsuppgift som din enhet härleder från frasen, som inte går att göra om till frasen och inte öppnar någon anteckning, och det finns inget flöde för lösenordsåterställning som en angripare kan utnyttja.",
-        "Känns det klumpigt att skriva in frasen? Du kan spara frasen i din lösenordshanterare med ett tryck (Inställningar > Säkerhet > Fras), och då känns inloggningen som vilken annan som helst. Vill du hellre ha ett välbekant flöde? [Inloggning med Google, Apple eller GitHub fungerar också](/sv/help/signup-options): du får ändå en fras under huven, och du väljer själv om den stannar på din enhet eller om vi förvarar den åt dig."
+        "Känns det klumpigt att skriva in frasen? Du kan spara frasen i en separat lösenordshanterare med ett tryck (Inställningar > Säkerhet > Fras), och då känns inloggningen som vilken annan som helst. Vill du hellre ha ett välbekant flöde? [Inloggning med Google, Apple eller GitHub fungerar också](/sv/help/signup-options): du får ändå en fras under huven, och du väljer själv om den stannar på din enhet eller om vi förvarar den åt dig."
       ]
     },
     "threat-model-levels": {
@@ -165,10 +169,9 @@
     "twelve-word-phrase": {
       "q": "Är en återställningsfras på 12 ord säker nog? Varför inte 24 ord som i Bitcoin-plånböcker?",
       "a": [
-        "Ja, 12 ord räcker. [En BIP-39-fras på 12 ord](/sv/help/bip39-wordlist) kodar 128 bitars entropi. Att gissa sig igenom 128 bitar är inte ett problem av typen ”skaffa en större dator”, det är ett problem av typen ”mer energi än mänskligheten producerar”. Det finns ingen realistisk attack som knäcker 128 bitar men misslyckas vid 256.",
-        "Bitcoin-jämförelsen visar faktiskt varför 24 ord mest är marknadsföring: Bitcoin-nycklar ligger på kurvan secp256k1, som i sig bara ger runt 128 bitars säkerhet. En fras på 24 ord matar in 256 bitars entropi i ett lås som ändå bara kräver runt 128 bitars arbete att bryta. Det är också därför många stora plånböcker fortfarande har 12 ord som standard.",
-        "PrivacyNotes siktar på samma 128-bitarsnivå hela vägen: din fras körs genom en nyckelhärledningsfunktion, och krypteringen den skyddar (XChaCha20-Poly1305) använder nycklar som matchar den nivån. Att gå över till 24 ord skulle dubbla vad du måste skriva ner och skriva in utan att ge någon praktisk säkerhet, så vi stannar vid 12.",
-        "Det som spelar roll är var du förvarar frasen, inte hur många ord den har. Förvara den i en lösenordshanterare, skriv inte in den någon annanstans, så överlever 12 ord oss alla."
+        "Ja, 12 ord räcker, och 24 ord finns om du vill ha extra marginal. [En BIP-39-fras på 12 ord](/sv/help/bip39-wordlist) kodar 128 bitars entropi. Att gissa sig igenom 128 bitar är inte ett problem av typen ”skaffa en större dator”, det är ett problem av typen ”mer energi än mänskligheten producerar”. Det finns ingen realistisk attack som knäcker 128 bitar men misslyckas vid 256.",
+        "En fras på 24 ord kodar 256 bitar. Den fördubblar det du skriver ner och skriver in, så den passar bättre för en fras du förvarar i en separat lösenordshanterare än på papper. Välj den när du skapar ditt konto med ”Använd 24 ord i stället”, eller byt senare under Inställningar > Säkerhet > Fras: varje annan enhet ber då om den nya frasen en gång.",
+        "Det som spelar störst roll är var du förvarar frasen, inte hur många ord den har. Förvara den på papper eller i en separat lösenordshanterare (inte i PrivacyNotes-valvet), skriv aldrig in den någon annanstans, så överlever båda längderna oss alla."
       ]
     },
     "guess-phrase": {
@@ -183,14 +186,14 @@
       "q": "Kan någon annan få samma återställningsfras som jag?",
       "a": [
         "Nej, inte i praktiken. Din enhet väljer din fras slumpmässigt bland ett enormt antal möjliga fraser. Även om varje människa på jorden skapade ett konto vore två likadana fraser mindre sannolikt än att vinna en jackpot med 1 chans på 300 miljoner två gånger i rad. Samma siffror är skälet till att [ingen kan gissa din fras](/sv/help/guess-phrase).",
-        "Ditt konto-ID kommer från frasen. Om du [raderar ett konto](/sv/help/delete-account) och loggar in igen med samma fras får du alltså ett nytt, tomt valv med samma konto-ID. Ingenting från det raderade valvet kommer tillbaka. [När du har flyttat till en ny fras](/sv/help/phrase-compromised), ta bort den gamla ur din lösenordshanterare, så att du aldrig loggar in på det gamla kontot av misstag."
+        "Ditt konto-ID kommer från frasen. Om du [raderar ett konto](/sv/help/delete-account) och loggar in igen med samma fras får du alltså ett nytt, tomt valv med samma konto-ID. Ingenting från det raderade valvet kommer tillbaka. [När du har flyttat till en ny fras](/sv/help/phrase-compromised), ta bort den gamla ur din separata lösenordshanterare, så att du aldrig loggar in på det gamla kontot av misstag."
       ]
     },
     "enable-2fa": {
       "q": "Hur aktiverar jag tvåfaktorsautentisering (2FA)?",
       "a": [
         "Aktivera valfri tvåfaktorsinloggning i Inställningar > Säkerhet > 2FA. Skanna QR-koden med en autentiseringsapp eller ange konfigurationsnyckeln manuellt. Spara reservnyckeln för 2FA utanför PrivacyNotes, bekräfta den sparade kopian och ange en aktuell kod för att slutföra.",
-        "Efter inställningen kräver en ny serversession din fras eller [en ansluten leverantör](/sv/help/connected-logins), följt av en autentiseringskod. När du slår på 2FA kopplas webbläsartillägget och kommandoraden bort, så anslut tillägget igen under Inställningar > Tillägg, och kommandoraden under Inställningar > CLI. Med egen förvaring behöver du fortfarande frasen för att dekryptera anteckningar. Hantera leverantörer i Inställningar > Konto > Konton; att ansluta en leverantör [ändrar inte nyckelförvaringen](/sv/help/threat-model-levels).",
+        "Efter inställningen kräver en ny serversession din fras eller [en ansluten leverantör](/sv/help/connected-logins), följt av en autentiseringskod. När du slår på 2FA kopplas webbläsartillägget och kommandoraden bort, så anslut tillägget igen under Inställningar > Nedladdningar > Webbläsartillägg, och kommandoraden under Inställningar > CLI. Med egen förvaring behöver du fortfarande frasen för att dekryptera anteckningar. Hantera leverantörer i Inställningar > Konto > Konton; att ansluta en leverantör [ändrar inte nyckelförvaringen](/sv/help/threat-model-levels).",
         "[Om du förlorar autentiseringsappen](/sv/help/lost-2fa) kan du lägga till den sparade reservnyckeln för 2FA i en annan autentiseringsapp. Om du förlorar båda kan vi inte återställa åtkomsten till servern. Anteckningar som redan är upplåsta på en enhet går fortfarande att läsa och exportera. Tvåfaktorsinloggning lägger inte till kryptering och skyddar inte en enhet som redan är upplåst."
       ]
     },
@@ -220,7 +223,7 @@
       "q": "Använder PrivacyNotes AI på mina anteckningar?",
       "a": [
         "Ingen AI läser dina anteckningar om du inte slår på det, och ingenting du skriver går någonsin till en AI-tjänst. Det finns ingen chattbot, ingen AI på våra servrar och ingen träning på ditt innehåll. Ninja och sökningen är vanlig kod på din enhet. [Dina anteckningar är alltid krypterade, på din enhet och på vägen till servern](/sv/help/what-can-you-see), och en moln-AI skulle ta dem ur den krypteringen, så ingen anteckning går någonsin till en.",
-        "Undantagen är frivilliga plugins under Inställningar > Plugins, och de körs bara på din enhet. Smarta kopplingar hittar anteckningar med samma innebörd. Text i bilder läser texten i en bild, en skanning eller en PDF. Översätt anteckningar översätter en anteckning. Tal till text gör om en inspelning till text. Du slår på vart och ett själv. Det laddas ner en gång, eller använder motorn som är inbyggd i din enhet, och fungerar sedan utan uppkoppling; Ta bort tar bort det från enheten. Ett plugin ändrar aldrig en anteckning på egen hand: du ser resultatet först och väljer att lägga till det. Inget det räknar ut om en anteckning sparas eller skickas."
+        "Undantagen är frivilliga plugins under Inställningar > Nedladdningar > Plugins, och de körs bara på din enhet. Smarta kopplingar hittar anteckningar med samma innebörd. Text i bilder läser texten i en bild, en skanning eller en PDF. Översätt anteckningar översätter en anteckning. Tal till text gör om en inspelning till text. Du slår på vart och ett själv. Det laddas ner en gång, eller använder motorn som är inbyggd i din enhet, och fungerar sedan utan uppkoppling; Ta bort tar bort det från enheten. Ett plugin ändrar aldrig en anteckning på egen hand: du ser resultatet först och väljer att lägga till det. Inget det räknar ut om en anteckning sparas eller skickas."
       ]
     },
     "vibe-coded": {
@@ -259,9 +262,9 @@
     "lost-phrase": {
       "q": "Jag har tappat bort min återställningsfras. Kan ni återställa mitt konto?",
       "a": [
-        "Är du fortfarande inloggad på någon enhet: ja, då kan du hämta den själv. Öppna Inställningar > Säkerhet > Fras och spara den i din lösenordshanterare på en gång.",
+        "Är du fortfarande inloggad på någon enhet: ja, då kan du hämta den själv. Öppna Inställningar > Säkerhet > Fras och spara den på papper eller i en separat lösenordshanterare på en gång.",
         "Har du varken en inloggad enhet eller frasen [beror det på vem som har nyckeln](/sv/help/threat-model-levels). Lät du oss förvara den när du registrerade dig med Google, Apple eller GitHub, logga in med den inloggningen så är du inne igen. Med egen förvaring kan bara [en passkey för inloggning](/sv/help/passkey-sign-in) som du har lagt till (plus dess passkey-lösenord, om du har satt ett) hjälpa: annars når din fras aldrig våra servrar, så det finns ingenting att återställa och inget supportärende som hjälper. Varje tjänst som kan återskapa dina krypterade data efter en total förlust sitter på dina nycklar.",
-        "Åtgärden tar tio sekunder: lägg frasen i en lösenordshanterare samma dag du skapar ditt konto. Är den redan borta och du betalar för ett lagringstillägg fakturerar Paddle dig direkt och kan avsluta det utan din fras: se [ändra eller avsluta ett tillägg](/sv/help/manage-storage-addon)."
+        "Åtgärden tar tio sekunder: spara frasen på papper eller i en separat lösenordshanterare (utanför PrivacyNotes-valvet) samma dag du skapar ditt konto. Är den redan borta och du betalar för ett lagringstillägg fakturerar Paddle dig direkt och kan avsluta det utan din fras: se [ändra eller avsluta ett tillägg](/sv/help/manage-storage-addon)."
       ]
     },
     "lost-2fa": {
@@ -275,7 +278,7 @@
     "oauth-recovery": {
       "q": "Jag loggar in med Google, Apple eller GitHub. Vad händer om jag förlorar tillgången till det kontot?",
       "a": [
-        "Du har fortfarande en återställningsfras under huven, och [frasen ensam loggar in dig på vilken enhet som helst](/sv/help/add-second-device) - varken Google, Apple eller GitHub behövs. Öppna Inställningar > Säkerhet > Fras och spara den i din lösenordshanterare.",
+        "Du har fortfarande en återställningsfras under huven, och [frasen ensam loggar in dig på vilken enhet som helst](/sv/help/add-second-device) - varken Google, Apple eller GitHub behövs. Öppna Inställningar > Säkerhet > Fras och spara den på papper eller i en separat lösenordshanterare.",
         "Gör det en gång så kostar det dig ingenting att förlora Google-, Apple- eller GitHub-kontot: logga bara in med frasen i stället."
       ]
     },
@@ -360,7 +363,7 @@
       "q": "Vilka filer kan jag bifoga, och hur stora får de vara?",
       "a": [
         "[Vilken filtyp som helst: bilder](/sv/help/image-quality), PDF:er, ljud, arkiv, vad du än släpper in. Varje fil är alltid krypterad, på din enhet och på vägen till servern, precis som anteckningstext, och vyn Filer samlar alla bilagor på ett ställe.",
-        "Gränsen per fil är 5 MB på gratisplanen och 50 MB med Pro. Filer räknas mot ditt totala synkutrymme (50 MB gratis, 500 MB med Pro, [utbyggbart till 5,5 GB med lagringstillägg](/sv/help/storage-addons)), och [lagringsmätaren](/sv/help/storage-usage) under Inställningar > Lagring visar alltid var du står."
+        "Gränsen per fil är 5 MB på gratisplanen och 50 MB med Pro. Filer räknas mot ditt totala synkutrymme (50 MB gratis, 1 GB med Pro, [utbyggbart till 101 GB med lagringstillägg](/sv/help/storage-addons)), och [lagringsmätaren](/sv/help/storage-usage) under Inställningar > Lagring visar alltid var du står."
       ]
     },
     "vault": {
@@ -397,14 +400,14 @@
       "q": "Vad är gratis och vad är Pro?",
       "a": [
         "Gratis är hela produkten, inte ett smakprov: anteckningar, uppgifter, dagbok och valv, allt krypterat på din enhet, offlineanvändning, import och export - [på upp till 2 enheter](/sv/help/device-limit) med 50 MB synkutrymme.",
-        "[Pro är ett engångsköp](/sv/help/one-time-pricing) som lägger till obegränsat antal enheter, [500 MB synkutrymme (utbyggbart)](/sv/help/storage-addons), [anteckningshistorik](/sv/help/note-history), [större bilagor](/sv/help/attachment-limits), [låsning och PIN-skydd av anteckningar](/sv/help/locked-vs-protected), [avancerad uppföljning av välmående](/sv/help/statistics), [zenläge](/sv/help/zen-mode) och [alla färgteman](/sv/help/appearance)."
+        "[Pro är ett engångsköp](/sv/help/one-time-pricing) som lägger till obegränsat antal enheter, [1 GB synkutrymme (utbyggbart)](/sv/help/storage-addons), [anteckningshistorik](/sv/help/note-history), [större bilagor](/sv/help/attachment-limits), [låsning och PIN-skydd av anteckningar](/sv/help/locked-vs-protected), [avancerad uppföljning av välmående](/sv/help/statistics), [zenläge](/sv/help/zen-mode) och [alla färgteman](/sv/help/appearance)."
       ]
     },
     "one-time-pricing": {
       "q": "Hur kan en engångsbetalning finansiera en synktjänst för alltid?",
       "a": [
         "För att tjänsten är medvetet billig att driva. Appen är lokal först och anteckningar är små krypterade block, så servern gör knappt mer än att lagra dem och skicka dem vidare mellan dina enheter. Ingen analys av det du skriver, inga pixlar eller spårare från tredje part, ingen AI som körs på våra servrar, ingen supportavdelning.",
-        "Den enda kostnaden som växer över tid är lagring, och den är prissatt därefter: lagring utöver de 500 MB som ingår är [ett litet årligt tillägg](/sv/help/storage-addons). Engångskostnader prissätts en gång, återkommande kostnader återkommer. Modellen behöver bara betala för sig själv, och det gör den."
+        "Den enda kostnaden som växer över tid är lagring, och den är prissatt därefter: lagring utöver den 1 GB som ingår är [ett litet årligt tillägg](/sv/help/storage-addons). Engångskostnader prissätts en gång, återkommande kostnader återkommer. Modellen behöver bara betala för sig själv, och det gör den."
       ]
     },
     "discounts": {
@@ -424,7 +427,7 @@
     "storage-addons": {
       "q": "Hur fungerar lagringstilläggen?",
       "a": [
-        "I Pro ingår 500 MB krypterat synkutrymme. Behöver du mer staplas tilläggspaket ovanpå: 1 GB för 4,80 USD per år, 2 GB för 8,40 USD eller 5 GB för 18 USD, upp till 5,5 GB totalt. Tilläggen är det enda återkommande köpet i produkten, eftersom lagring är det enda som kostar oss pengar varje månad du använder den.",
+        "I Pro ingår 1 GB krypterat synkutrymme. Behöver du mer staplas tilläggspaket ovanpå: 10 GB för 18 USD per år, 50 GB för 48 USD eller 100 GB för 84 USD, upp till 101 GB totalt. Tilläggen är det enda återkommande köpet i produkten, eftersom lagring är det enda som kostar oss pengar varje månad du använder den.",
         "Allt sköts under Inställningar > Lagring: byt till ett större paket (du betalar bara mellanskillnaden proportionellt) eller [avsluta prenumerationen när som helst](/sv/help/manage-storage-addon) och behåll utrymmet tills perioden du betalat för tar slut. Pro i sig är ditt för alltid oavsett."
       ]
     },
@@ -496,7 +499,7 @@
     "languages": {
       "q": "Vilka språk talar appen?",
       "a": [
-        "Engelska, tyska, franska, italienska, spanska, nederländska, polska, tjeckiska, slovakiska, katalanska, turkiska, svenska, ukrainska, ryska, japanska, koreanska, traditionell kinesiska, thailändska, arabiska och portugisiska i både europeisk och brasiliansk variant. Appen följer ditt systemspråk som standard, eller så låser du ett språk uttryckligen under Inställningar > Språk på varje enhet.",
+        "Engelska, tyska, franska, italienska, spanska, nederländska, polska, tjeckiska, slovakiska, katalanska, turkiska, svenska, ukrainska, ryska, japanska, koreanska, förenklad kinesiska, traditionell kinesiska, thailändska, arabiska och portugisiska i både europeisk och brasiliansk variant. Appen följer ditt systemspråk som standard, eller så låser du ett språk uttryckligen under Inställningar > Språk på varje enhet.",
         "[Översättningar är gratis för alla](/sv/help/translation-quality), ingen Pro-förmån. Fler språk är på gång; saknas ditt, säg till på [GitHub](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues) eller [Reddit](https://www.reddit.com/r/PrivacyNotes/)."
       ]
     },
@@ -525,7 +528,8 @@
       "q": "Hur fungerar uppgifter?",
       "a": [
         "Varje rad du skriver som - [ ] i en anteckning blir en uppgift, och vyn Uppgifter i sidofältet samlar dem alla på ett ställe. Bockar du av en uppgift där uppdateras anteckningen den bor i, och öppnar du en uppgift hoppar du till den anteckningen. Det finns ingen separat uppgiftsdatabas att underhålla: uppgifter är bara rader i dina anteckningar, krypterade som allt annat.",
-        "Snabbfältet högst upp i Uppgifter lägger till i en anteckning som heter Quick Tasks (skapas åt dig första gången), så det tar ett tangenttryck att fånga en lös att göra-punkt, inte ett arkiveringsbeslut. Samma vy erbjuder tre layouter (Blandad, Samlad, Lista), en växel för slutförda uppgifter och sökning bland uppgifter, och knappen + i vyn Alla kan starta en uppgiftsanteckning direkt. Var du än är kan du skriva `mjölk, ägg >> mat` i Ninja för att [lägga till uppgifter i en lista utan att öppna den](/sv/help/ninja-add-to-list)."
+        "Enskilda kryssrutor kan ha en prioritet (`P1` Hög, `P2` Medel, `P3` Låg) och en [påminnelse eller upprepning](/sv/help/reminders). Hovra över en kryssruta och klicka på dess flagg- eller klockikon, använd `/priority` eller `/remind`, eller skriv `p1 `, `!high ` eller `!1 ` direkt på en kryssruterad. Hela uppgiftslistor kan också ha en prioritet, från deras \"...\"-meny eller från [Ninja](/sv/help/ninja-quick-add), och Uppgifter låter dig filtrera efter prioritet när det finns prioriterade uppgifter.",
+        "Snabbtilläggsfältet högst upp i Uppgifter (och i uppgiftswidgeten på Hem) lägger till i en anteckning som heter Quick Tasks (skapas åt dig första gången) och förstår både vanliga ord och [vanliga genvägar för snabbtillägg](/sv/help/ninja-short-syntax), så datum, tider, upprepningar och prioriteter blir automatiskt påminnelse- och prioritetsbrickor i texten. Samma vy erbjuder list- och rutnätslayouter, en växel för klara uppgifter och sökning bland uppgifter, och knappen + i vyn Alla kan starta en uppgiftsanteckning direkt. Var du än är kan du skriva `mjölk, ägg >> mat` i Ninja för att [lägga till uppgifter i en lista utan att öppna den](/sv/help/ninja-add-to-list)."
       ]
     },
     "journal": {
@@ -552,16 +556,17 @@
       ]
     },
     "command-line": {
-      "q": "Kan jag lägga till anteckningar från kommandoraden (CLI) eller med en AI-agent?",
+      "q": "Kan jag använda PrivacyNotes från kommandoraden (CLI) eller med en AI-agent?",
       "a": [
-        "Ja, med `privacynotes`, kommandoradsgränssnittet (CLI) för PrivacyNotes. Allt som kan köras i en terminal kan använda det: dina egna skript, schemalagda jobb och AI-kodningsagenter. Skicka in Markdown, lägg till en titel och taggar, så hamnar anteckningen i mappen Agent bland dina anteckningar, på alla dina enheter efter nästa synk. `privacynotes` kan bara lägga till anteckningar: det kan inte öppna, ändra eller radera de anteckningar du har. Det kräver [Node.js](https://nodejs.org/en/download) 20 eller senare och ingår i Pro.",
-        "För att ställa in det öppnar du skrivbordsappen och sedan Inställningar > CLI och väljer Slå på. Välj Installera, som lägger kommandot `privacynotes` på den här datorn, och sedan Skapa en kod. Kör `privacynotes login` i en ny terminal och klistra in koden. Spara sedan din första anteckning:",
+        "Ja, med `privacynotes`, kommandoradsgränssnittet (CLI) för PrivacyNotes. Allt som kan köras i en terminal kan använda det: dina egna skript, schemalagda jobb och AI-kodningsagenter. Det kräver [Node.js](https://nodejs.org/en/download) 20 eller senare och ingår i Pro.",
+        "Som standard ansluter `privacynotes` via en molninkorg som bara kan lägga till: skicka in Markdown, lägg till en titel och taggar, så hamnar anteckningen i mappen Agent på alla dina enheter efter nästa synk, även när appen är stängd. I skrivbordsappen kan du också slå på valfri **Lokal åtkomst** under Inställningar > CLI för en dator, så att `privacynotes` kan lista, söka, läsa, organisera, redigera och flytta anteckningar till papperskorgen medan PrivacyNotes är öppet och upplåst.",
+        "För att ställa in molnanslutningen öppnar du Inställningar > CLI i skrivbordsappen och väljer Slå på. Välj Installera, som lägger kommandot `privacynotes` på den här datorn, och sedan Skapa en kod. Kör `privacynotes login` i en ny terminal och klistra in koden. Spara sedan din första anteckning:",
         "`echo \"# Hello\" | privacynotes save`",
-        "`privacynotes` har få kommandon, eftersom det gör ett enda jobb. Varje kommando skriver ut en kort sammanställning för en person, eller en rad JSON med `--json` för ett skript:",
-        "- `privacynotes login` ansluter den här datorn med en engångskod från Inställningar > CLI. Klistra in koden, eller skicka in den.\n- `privacynotes save note.md` lägger till en anteckning från en fil, och `privacynotes save` ensamt läser Markdown som skickas in. `--title` anger titeln, annars används den första `#`-rubriken eller den första raden. `--tag work,ideas` lägger till taggar.\n- `privacynotes status` visar anslutningen som sparats på den här datorn och vilken anteckning den sparade senast. Det frågar inte servern: när du har tagit bort datorn i Inställningar > CLI visas den som ansluten tills en sparning nekas.\n- `privacynotes logout` kopplar från den här datorn.\n- `privacynotes mcp` kör kommandot som ett verktyg för en AI-app utan terminal, se [MCP](/sv/help/mcp).\n- `privacynotes help` (eller `privacynotes --help`) listar alla kommandon och alternativ, och `privacynotes --version` skriver ut versionen.",
-        "Med en AI-kodningsagent ansluter du `privacynotes` en gång på datorn där agenten körs och ber sedan med vanliga ord: \"Save this plan to my PrivacyNotes with privacynotes save, tagged project.\" Agenten kan läsa `privacynotes --help` för detaljerna, skriver Markdown och skickar in det. Samma kommando fungerar i dina egna skript och schemalagda jobb:",
+        "För att slå på lokal åtkomst på en dator (fungerar även för valv i läget Endast lokalt) slår du på **Läs och hantera anteckningar på den här datorn** under Inställningar > CLI, väljer vilka mappar agenter får se och väljer vilka åtgärder de får utföra (Läsa, Lägga till anteckningar, Flytta och tagga, Redigera anteckningar, Flytta till papperskorgen). Valvobjekt, anteckningar bakom en PIN och skyddade avsnitt delas aldrig, och lokal åtkomst kan inte tömma papperskorgen. Varje kommando skriver ut en kort sammanställning för en person, eller JSON med `--json` för ett skript:",
+        "- `privacynotes login` ansluter den här datorns molninkorg med en engångskod från Inställningar > CLI. Klistra in koden, eller skicka in den.\n- `privacynotes save note.md` lägger till en anteckning från en fil, och `privacynotes save` ensamt läser Markdown som skickas in. `--title` anger titeln, `--tag work,ideas` lägger till taggar och `--folder Work` väljer en mapp när lokal åtkomst är på.\n- `privacynotes ls`, `privacynotes search QUERY`, `privacynotes cat ID`, `privacynotes folders` och `privacynotes tags` bläddrar bland och läser anteckningar inom din lokala åtkomst.\n- `privacynotes mv ID... --to F` och `privacynotes tag ID... --add a,b --remove c` organiserar upp till 100 anteckningar åt gången.\n- `privacynotes edit ID --base REV [FILE]` ersätter en antecknings text bara om versionen fortfarande stämmer (eller `--append` lägger till i slutet). Redigeringar nekas medan anteckningen är öppen i PrivacyNotes, och texten före ändringen sparas i anteckningshistoriken.\n- `privacynotes rm ID...` och `privacynotes restore ID...` flyttar anteckningar till eller från papperskorgen.\n- `privacynotes status` visar både din molnanslutning och status för lokal åtkomst (fungerar utan `privacynotes login`).\n- `privacynotes logout` kopplar från den här datorns molninkorgstoken.\n- `privacynotes mcp` kör kommandot som en MCP-server för en AI-app utan terminal, se [MCP](/sv/help/mcp).\n- `privacynotes help` (eller `privacynotes --help`) listar alla kommandon och alternativ, och `privacynotes --version` skriver ut versionen.",
+        "Med en AI-kodningsagent ansluter du `privacynotes` en gång på datorn där agenten körs och ber sedan med vanliga ord: \"Save this plan to my PrivacyNotes with privacynotes save, tagged project\" eller \"Search my Work notes for launch tasks.\" Samma kommando fungerar i dina egna skript och schemalagda jobb:",
         "- `git log --oneline -20 | privacynotes save --title \"Recent commits\"` sparar dina senaste commits.\n- `pbpaste | privacynotes save --tag inbox` sparar det du kopierade, på en Mac.\n- `privacynotes save --tag daily report.md` i ett nattligt jobb sparar en genererad rapport.\n- En tangent som du väljer i systemets inställningar kan också köra `privacynotes save`, se [Kan jag lägga till en anteckning med ett kortkommando, utan att öppna appen?](/sv/help/quick-note-shortcut)",
-        "En anteckning rymmer upp till 700 KB Markdown, 20 taggar och en titel på 200 tecken, och `privacynotes` kontrollerar detta innan det skickar. Det avslutar med 0 när anteckningen är sparad, 1 när servern vägrar den, 2 vid felaktig indata, 3 när datorn inte är ansluten och 4 när nätverk saknas, så att ett skript kan reagera. En sparad anteckning väntar, förseglad, tills någon av dina appar öppnas; om ingen gör det inom 90 dagar, eller om du tar bort datorn dessförinnan, raderas den. För att koppla från en dator väljer du Ta bort bredvid den i Inställningar > CLI. Vad kommandot och en agent kan se står i [Kan kommandoradsverktyget eller en AI-agent läsa mina anteckningar?](/sv/help/cli-security)."
+        "En anteckning rymmer upp till 700 KB Markdown, 20 taggar och en titel på 200 tecken. Slutkoder låter skript reagera tydligt: 0 klart, 1 nekat, 2 felaktig indata, 3 inte ansluten eller appen går inte att nå, 4 tidsgräns eller inget nätverk, 5 konflikt eller anteckningen är öppen i appen. En molnsparad anteckning väntar, förseglad, tills någon av dina appar öppnas; om ingen gör det inom 90 dagar, eller om du tar bort datorn dessförinnan, raderas den. Vad kommandot och en agent kan se står i [Kan kommandoradsverktyget eller en AI-agent läsa mina anteckningar?](/sv/help/cli-security)."
       ]
     },
     "quick-note-shortcut": {
@@ -574,12 +579,13 @@
       ]
     },
     "mcp": {
-      "q": "Kan en AI-app spara anteckningar i PrivacyNotes via MCP?",
+      "q": "Kan en AI-app arbeta med PrivacyNotes via MCP?",
       "a": [
-        "Ja. MCP (Model Context Protocol) är standardsättet för AI-appar att koppla in verktyg, och `privacynotes`, kommandoradsgränssnittet för PrivacyNotes, kan köras som ett sådant. Lägg till det en gång, så kan du i vilken chatt som helst be med vanliga ord: \"Spara en sammanfattning av den här chatten i mina anteckningar, med taggen meeting.\" Appen anropar verktyget save_note i `privacynotes`, och anteckningen hamnar i mappen Agent bland dina anteckningar, på alla dina enheter efter nästa synk. Verktyget kan bara lägga till anteckningar, så [en chatt kan inte öppna, ändra eller radera de anteckningar du har](/sv/help/no-ai). Det ingår i Pro.",
-        "[Ställ först in kommandot `privacynotes`](/sv/help/command-line) på samma dator och anslut det med `privacynotes login`. Öppna sedan din AI-apps MCP-inställningar, en inställningsskärm eller en fil som mcp.json, lägg till den här posten under `mcpServers` och starta om appen:",
+        "Ja. MCP (Model Context Protocol) är standardsättet för AI-appar att koppla in verktyg, och `privacynotes`, kommandoradsgränssnittet för PrivacyNotes, körs som en lokal MCP-server. Lägg till det en gång, så kan du i vilken chatt som helst be med vanliga ord: \"Spara en sammanfattning av den här chatten i mina anteckningar, med taggen meeting.\" Med bara molnanslutningen på lägger `save_note` till anteckningar i mappen Agent och kan inte öppna, ändra eller radera befintliga anteckningar. Det ingår i Pro.",
+        "När du också slår på **Lokal åtkomst** under Inställningar > CLI i skrivbordsappen på den datorn får MCP-servern verktyg för att läsa och hantera anteckningar medan PrivacyNotes är öppet och upplåst: `list_notes`, `search_notes`, `read_note`, `list_folders`, `list_tags`, `move_notes`, `tag_notes`, `edit_note`, `trash_notes` och `restore_notes`. Varje verktyg följer de mappar och åtgärdsval du gjort, lämnar aldrig ut valvobjekt, PIN-skyddade anteckningar eller skyddade avsnitt och berättar i klartext för AI-appen om en åtgärd är avstängd eller om appen är stängd.",
+        "[Installera först kommandot `privacynotes`](/sv/help/command-line) från Inställningar > CLI (och anslut det med `privacynotes login` om du vill kunna spara till molnet medan appen är stängd). Öppna sedan din AI-apps MCP-inställningar, en inställningsskärm eller en fil som mcp.json, lägg till den här posten under `mcpServers` och starta om appen:",
         "`\"privacynotes\": { \"command\": \"privacynotes\", \"args\": [\"mcp\"] }`",
-        "Verktyget tar Markdown, och som tillval en titel och taggar, med samma gränser som `privacynotes save`: 700 KB, 20 taggar och en titel på 200 tecken. När något hindrar en sparning berättar verktyget det för appen i ord, så att appen kan säga det till dig: kommandot är inte anslutet än, anteckningen är för stor eller servern vägrade den.",
+        "Varje anteckning du låter en AI-app läsa kan skickas av den appen till AI-företaget som driver den, så dela bara de mappar du vill att appen ska se ([mer om CLI-säkerhet](/sv/help/cli-security)).",
         "Om appen säger att den inte kan starta `privacynotes`, ange hela sökvägen som kommando: den som `which privacynotes` skriver ut, eller `where privacynotes` i Windows. Appar som startas från Dock eller Start-menyn ser ofta inte de sökvägar som din terminal ser. Kommandot kräver [Node.js](https://nodejs.org/en/download) 20 eller senare på den datorn."
       ]
     },
@@ -587,14 +593,15 @@
       "q": "Finns det ett webbläsartillägg för PrivacyNotes?",
       "a": [
         "Ja, för Chromium- och Firefox-baserade webbläsare på en dator, och det är gratis. Det sparar sidan du läser som en anteckning, med huvudtext och bilder, eller som ett bokmärke, det skriver en ny egen anteckning, och det kan visa inloggningar, kort, SSH-nycklar och bokmärken för webbplatsen du är på. Kopiera ett värde med ett klick, eller välj Fyll i (eller tryck på Alt+Shift+L) så skriver tillägget in inloggningen för webbplatsen på sidan. Det fyller aldrig i formulär av sig självt.",
-        "Öppna Inställningar > Tillägg, lägg till tillägget från webbläsarens butik, välj vad det får göra och välj sedan Skapa en kod. Kopiera engångskoden och klistra in den i tillägget. Vill du ta bort det väljer du Ta bort bredvid det under Webbläsartillägg på samma sida. Ett tillägg använder inte en av dina enhetsplatser. Ett gratiskonto ansluter en webbläsare; Pro ansluter upp till 10. [Så skyddar det dina anteckningar](/sv/help/browser-extension-security)."
+        "Öppna Inställningar > Nedladdningar > Webbläsartillägg, lägg till tillägget från webbläsarens butik, välj vad det får göra och välj sedan Skapa en kod. Kopiera engångskoden och klistra in den i tillägget. Vill du ta bort det väljer du Ta bort bredvid det under Webbläsartillägg på samma sida. Ett tillägg använder inte en av dina enhetsplatser. Ett gratiskonto ansluter en webbläsare; Pro ansluter upp till 10. [Så skyddar det dina anteckningar](/sv/help/browser-extension-security)."
       ]
     },
     "cli-security": {
       "q": "Kan kommandoradsverktyget eller en AI-agent läsa mina anteckningar?",
       "a": [
-        "Nej. Kommandot `privacynotes` har en token som bara kan lägga till anteckningar och en publik nyckel som bara kan försegla en anteckning åt ditt konto, aldrig nyckeln som öppnar dina anteckningar. En anteckning krypteras på datorn som kör det och väntar på servern, förseglad, tills någon av dina appar öppnar den och lägger den i mappen Agent. Så en agent, eller vem som helst som kopierar token, kan lägga till anteckningar men inte öppna, ändra eller radera de anteckningar du har.",
-        "Token förvaras i en fil som bara ditt användarkonto på den datorn kan läsa. För att direkt stänga ute en dator väljer du Ta bort bredvid den i Inställningar > CLI; Stäng av kopplar från alla. Servern ser att en anteckning kom, när, och dess storlek avrundad uppåt. Detaljerna finns i vår [hotmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Inte som standard. Med bara molnanslutningen på har `privacynotes` en token som bara kan lägga till och en publik nyckel som bara kan försegla en anteckning åt ditt konto, aldrig nyckeln som öppnar dina anteckningar. En anteckning krypteras på datorn som kör det och väntar på servern, förseglad, tills någon av dina appar öppnar den och lägger den i mappen Agent.",
+        "På en dator kan du välja att slå på **Lokal åtkomst** under Inställningar > CLI (av som standard, per dator, synkas aldrig). Medan det är på och PrivacyNotes är öppet och upplåst (inklusive i systemfältet) kan `privacynotes` lista, söka, läsa, organisera, redigera eller flytta anteckningar till papperskorgen i de mappar och för de åtgärder du tillåter, genom att fråga skrivbordsappen över en lokal socket som är begränsad till ditt användarkonto. `privacynotes` har fortfarande ingen nyckel som öppnar anteckningar och lagrar inga anteckningar. Valvobjekt, anteckningar bakom en PIN och skyddade avsnitt delas aldrig, och papperskorgen kan inte tömmas.",
+        "Medan lokal åtkomst är på kan alla program som körs under ditt användarkonto på den datorn använda den, och en AI-app som läser en anteckning kan skicka dess text till företaget som driver den. Stäng av den när som helst under Inställningar > CLI, eller ta bort en molnansluten dator där. De fullständiga säkerhetsgränserna finns i vår [hotmodell](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "browser-extension-security": {
@@ -698,9 +705,9 @@
     "phrase-compromised": {
       "q": "Min återställningsfras har läckt. Vad gör jag?",
       "a": [
-        "Betrakta valvet som bränt. En fras kan inte ändras eller roteras, eftersom frasen är nyckeln som allt är krypterat under - lösningen är alltså att flytta till ett nytt valv. Exportera först allt i det gamla kontot: Inställningar > Säkerhetskopiering > Manuellt > ”Allt, inte krypterat (.zip)”.",
-        "Logga ut, skapa ett nytt valv (12 nya ord) och ta in exporten igen via Inställningar > Säkerhetskopiering > Återställ > ”Fullständig säkerhetskopia (.zip)”. Radera sedan [det gamla kontot](/sv/help/delete-account) från valfri enhet som fortfarande är inloggad på det: Inställningar > Konto > ”Radera konto och data...”. Det tar bort dess synkade data och stänger ute alla som har den gamla frasen. Loggade du in med Google, Apple eller GitHub, radera det gamla kontot först och logga sedan in med samma Google-, Apple- eller GitHub-konto igen för att starta det nya valvet.",
-        "Två saker först: [avsluta ett aktivt lagringstillägg](/sv/help/manage-storage-addon), eftersom raderingen kräver det, och räkna med att [Pro stannar på kontot det köptes på](/sv/help/pro-after-leak) i stället för att följa med till det nya valvet. Håll sedan den nya frasen i en lösenordshanterare och ingen annanstans, för det är hela förebyggandet."
+        "Byt den direkt under **Inställningar > Säkerhet > Fras** med ”Byt fras”. Appen skapar en ny fras, den läckta slutar fungera överallt och dina anteckningar, filer, din historik, Pro och ditt konto-ID finns kvar. Varje annan enhet ber om den nya frasen en gång, och anslutna webbläsare och kommandoraden ansluter igen.",
+        "I första steget avmarkerar du alla anslutna inloggningssätt eller 2FA-faktorer du inte känner igen: de tas bort vid bytet. [Slå sedan på 2FA](/sv/help/enable-2fa) om det är av, eftersom någon som har den läckta frasen annars skulle kunna byta den först, och med 2FA på behöver de också din telefon. Titta under Inställningar > Konto > ”Registrerade enheter” och [ta bort en enhet](/sv/help/remove-device) som du inte känner igen.",
+        "Data som skrevs före bytet krypteras igen i bakgrunden på var och en av dina enheter som har den nya frasen. Förvara den nya frasen på papper eller i en separat lösenordshanterare och ingen annanstans."
       ]
     },
     "lost-device": {
@@ -708,6 +715,13 @@
       "a": [
         "Öppna Inställningar > Konto > ”Registrerade enheter” från valfri inloggad enhet och [ta bort den borttappade](/sv/help/remove-device). Nästa gång den enheten kommer online loggas den ut och dess lokala data raderas, inom ungefär en minut efter att den används igen. Den ligger kvar under ”Nyligen borttagna” i 72 timmar så att du kan bekräfta att den är borta.",
         "Slå på applåset (PIN eller biometri) på allt som är bärbart och låt operativsystemets skärmlås vara på. En enhet raderas så fort den kopplar upp sig nästa gång, så fram till dess är det de lokala grindarna som står mellan en borttappad telefon och dina anteckningar. Den verkliga nyckeln är frasen: den som har den kan logga in igen. Misstänker du att själva frasen läckt, följ [handboken för läckt fras](/sv/help/phrase-compromised) i stället."
+      ]
+    },
+    "own-storage-lost-device": {
+      "q": "Jag tappade bort en enhet som använde min egen lagring. Vad gör jag?",
+      "a": [
+        "[Ta bort enheten](/sv/help/lost-device) som för vilken borttappad enhet som helst. Skapa sedan en ny nyckel eller ett nytt lösenord hos din lagringsleverantör, radera den gamla nyckeln där och välj ”Använd en ny nyckel” eller ”Använd ett nytt lösenord” på lagringens kort under Inställningar > Lagring > Egen lagring. Den borttappade enheten hade din lagringshemlighet, och bara en ny hos leverantören stänger ute den från din lagring.",
+        "Ett frasbyte ensamt räcker inte för det här, eftersom lagringshemligheten aldrig når vår server. Anteckningar, bilder och filer som fortfarande väntade på att laddas upp från den borttappade enheten går förlorade med den, till exempel på en telefon som var borta från en NAS du bara når hemma. Det som redan finns i din lagring ligger kvar där."
       ]
     },
     "device-limit": {
@@ -758,6 +772,13 @@
       "a": [
         "Nej. Synk håller varje enhet likadan, så när en anteckning raderas på en enhet raderas den på alla. Ett misstag, en bugg eller en stulen enhet kan ta bort anteckningar överallt på en gång, och synk kan inte ge tillbaka dem.",
         "En säkerhetskopia är en kopia från en tidigare dag som synk inte rör. [Automatiska säkerhetskopior](/sv/help/automatic-backups) skriver den kopian i en mapp du väljer och sparar flera dagars kopior. Om en säkerhetskopia innehåller långt färre poster än den före den, och den hade 20 eller fler, behåller PrivacyNotes de äldre kopiorna tills du bekräftar, så ett valv som tömts av misstag inte trycker ut dina goda säkerhetskopior."
+      ]
+    },
+    "own-storage-backup": {
+      "q": "Säkerhetskopierar PrivacyNotes min egen lagring?",
+      "a": [
+        "Nej. Det är du som sköter din egen lagring: vi kan inte reparera eller återställa den, och vår säkerhetskopia omfattar den inte. Om din lagring förlorar en anteckningsversion, en bild eller en fil är den borta där tills någon av dina enheter som fortfarande har den laddar upp den igen. [Automatiska säkerhetskopior](/sv/help/automatic-backups) fortsätter fungera, så håll dem på.",
+        "”Kontrollera min lagring” under Inställningar > Lagring > Egen lagring listar anteckningarna och filerna som saknas i din lagring och erbjuder sig att lägga tillbaka dem som den här enheten har. Din lagring behåller också saker på eget initiativ: i en bucket som sparar gamla versioner ligger de kvar efter en radering och efter ett frasbyte tills du tar bort dem i leverantörens konsol, och Nextcloud behåller raderade och ersatta filer i sin papperskorg och versionshistorik tills de löper ut."
       ]
     },
     "backup-cloud-folder": {
@@ -823,11 +844,19 @@
         "Öppna sedan Inställningar > Säkerhetskopiering > Återställ, välj ”Krypterad säkerhetskopia (.pnbackup, .pnbackupz)” och välj den senaste filen i [din säkerhetskopiemapp](/sv/help/automatic-backups). Återställningen lägger till det som kontot saknar och behåller det som redan finns ([så fungerar en återställning](/sv/help/restore-backup)). En krypterad säkerhetskopia öppnas bara i kontot som gjorde den."
       ]
     },
+    "restore-own-storage": {
+      "q": "Hur återställer jag mina anteckningar från min egen lagring?",
+      "a": [
+        "I skrivbordsapparna (macOS, Windows och Linux) eller iPhone- och Android-apparna väljer du ”Återställ från min lagring” på startskärmen på en enhet utan konto. Det kräver din återställningsfras, adressen till din lagring och dess hemlighet, inget från oss: appen läser bara från din lagring och frågar inte våra servrar om något.",
+        "Appen frågar efter hemligheten i ett eget fönster som anger din lagring och inget konto: läs adressen innan du skriver. Valvet stannar på den enheten tills du loggar in. Om du använde en PIN ställer du in den igen: den finns inte i din lagring. Historiken ligger kvar i din lagring, oläst.",
+        "En anteckning som saknas eller inte går att öppna utelämnas och räknas. Efter ett frasbyte kräver en återställning att en av dina enheter har synkat sedan dess. Konto-ID under Inställningar > ID & Sync hoppar bara över sökningen efter din mapp och öppnar inget som inte din fras öppnar."
+      ]
+    },
     "backup-lost-phrase": {
       "q": "Jag har tappat bort min återställningsfras. Kan mina säkerhetskopior ändå hjälpa mig?",
       "a": [
         "Nej, inte om ingen kan logga in dig igen. En krypterad säkerhetskopia öppnas bara med din frasnyckel, så med egen förvaring och ingen fras kan ingen öppna den, och inte vi heller. Om du lät oss lagra din nyckel när du registrerade dig med Google, Apple eller GitHub, logga in med den inloggningen, så öppnas dina säkerhetskopior som förut ([förlorad fras](/sv/help/lost-phrase)).",
-        "En ”Allt, inte krypterat (.zip)” som gjorts för hand är den enda filen som återställs till ett nytt konto, eftersom den inte behöver någon fras. Den bästa lösningen tar tio sekunder: spara din återställningsfras i en lösenordshanterare i dag."
+        "En ”Allt, inte krypterat (.zip)” som gjorts för hand är den enda filen som återställs till ett nytt konto, eftersom den inte behöver någon fras. Den bästa lösningen tar tio sekunder: spara din återställningsfras på papper eller i en separat lösenordshanterare i dag."
       ]
     },
     "restore-backup": {
@@ -861,7 +890,7 @@
     "upload-failed": {
       "q": "Varför misslyckades min filuppladdning?",
       "a": [
-        "Felmeddelandet säger vilken gräns du nådde. Per fil: 5 MB på Gratis, 50 MB med Pro, [100 MB med valfritt lagringstillägg](/sv/help/storage-addons). Totalt: allt du synkar måste rymmas i kontots lagring (50 MB Gratis, 500 MB Pro, mer med tillägg), så fullt lagringsutrymme får en uppladdning att misslyckas även när filen är liten. Alla filtyper accepteras.",
+        "Felmeddelandet säger vilken gräns du nådde. Per fil: 5 MB på Gratis, 50 MB med Pro, [100 MB med valfritt lagringstillägg](/sv/help/storage-addons). Totalt: allt du synkar måste rymmas i kontots lagring (50 MB Gratis, 1 GB Pro, mer med tillägg), så fullt lagringsutrymme får en uppladdning att misslyckas även när filen är liten. Alla filtyper accepteras.",
         "Kolla lagringsmätaren i vyn Filer eller under Inställningar > Lagring och välj sedan den billigaste lösningen: [frigör utrymme](/sv/help/storage-usage), uppgradera, eller krymp filen (mobilfoton är ofta original på flera MB; [en komprimerad JPEG](/sv/help/image-quality) är en bråkdel så stor). En uppladdning som misslyckas i brist på uppkoppling sparas i stället för att gå förlorad: filen stannar på den här enheten och laddas upp av sig själv när du är online igen, och till dess räknar Inställningar > ID & Sync den som väntande."
       ]
     },
@@ -878,6 +907,13 @@
         "Bara kopian på servern. När funktionen är på och ingen av dina enheter går online, och inget anslutet webbläsartillägg eller ingen kommandorad används, under den tid du valde, allt från 1 månad till 5 år, raderar servern dina krypterade anteckningar, deras historik, dina filer och dina inställningar. Den väntar två veckor till efter att tiden har gått ut innan den raderar något (i sällsynta fall upp till tre veckor, när många konton står på tur samtidigt), som säkerhetsmarginal: en enhet som går online under den tiden stoppar fortfarande raderingen. Ditt konto finns kvar, så din återställningsfras loggar fortfarande in dig, och Pro finns kvar. En eventuell lagringsprenumeration finns också kvar och fortsätter att förnyas. Ingen varning skickas via e-post, och raderingen går inte att ångra. Krypterade kopior av de raderade filerna kan finnas kvar i vår papperskorg för filer och i säkerhetskopior i upp till 40 dagar.",
         "Dina enheter behåller sina anteckningar. När en enhet är online igen efter en radering slutar den synka och frågar dig först: ladda ner en säkerhetskopia av allt den har, som du kan [återställa](/sv/help/restore-backup) senare, och ta sedan bort anteckningarna från enheten. Den loggar ut, och nästa inloggning börjar i det tomma kontot. En fil som den här enheten aldrig har öppnat kan redan vara borta från servern, och då listas den som saknad i säkerhetskopian. Håll appen uppdaterad på alla enheter, eftersom en äldre version inte kan fråga först.",
         "Slå på det under Inställningar > ID & Sync > ”Död mans grepp” och välj tiden. När du öppnar appen online på någon av dina enheter, eller använder ett anslutet webbläsartillägg eller en kommandorad, startar tiden om, så ta bort en kommandorad som sparar av sig själv, annars väntar funktionen på den. Datumet ”Raderas den” på den fliken visar den tidigaste dag raderingen kan ske, med de två veckorna inräknade. Stäng av funktionen när som helst för att stoppa den."
+      ]
+    },
+    "own-storage-dead-mans-switch": {
+      "q": "Vad gör död mans grepp med min egen lagring?",
+      "a": [
+        "Det tömmer den, via dina enheter. Vår server kan inte nå din lagring, så när död mans grepp löser ut raderar servern sin egen sida, och den första av dina enheter som går online efteråt raderar det här kontots anteckningar, historik, inställningar och filer i din lagring. En enhet gör det bara om dess egna inställningar säger att du slog på död mans grepp medan dina anteckningar låg där, och vår server kan inte skriva de inställningarna. Om ingen av dina enheter går online ligger ditt krypterade innehåll kvar i din lagring.",
+        "Slå därför på det i en skrivbordsapp (macOS, Windows eller Linux) eller i iPhone- eller Android-appen: en enhet som inte kan nå din lagring kan inte ställa in det. Om du slog på det innan dina anteckningar flyttades ber Inställningar > ID & Sync > ”Död mans grepp” dig att slå av och på det igen. Varje enhet erbjuder fortfarande en säkerhetskopia av sin egen kopia innan den tar bort den, precis som för [vad död mans grepp raderar](/sv/help/dead-mans-switch)."
       ]
     },
     "leaving": {
@@ -1027,7 +1063,7 @@
       "q": "Vad händer om jag rensar webbläsardata eller kakor?",
       "a": [
         "Webbappen håller dina anteckningar i webbläsarens eget lagringsutrymme, så att rensa webbplatsdata för PrivacyNotes sopar bort den lokala kopian och loggar ut dig. Allt som redan synkat är i säkerhet: logga in med din återställningsfras så kommer det tillbaka. Det som inte hunnit synka är borta, för vi hade aldrig någon kopia av det.",
-        "Gör därför två saker. Kolla att sidfoten säger \"Synkat\" innan du rensar något, och håll frasen i en lösenordshanterare, för en tömd webbläsare kan inte be dig snällt om den. [Skrivbords- och mobilapparna](/sv/help/platforms) berörs inte alls: [de har eget lagringsutrymme](/sv/help/data-on-disk), som en webbläsarstädning aldrig rör."
+        "Gör därför två saker. Kolla att sidfoten säger ”Synkat” innan du rensar något, och förvara frasen på papper eller i en separat lösenordshanterare, för en tömd webbläsare kan inte be dig snällt om den. [Skrivbords- och mobilapparna](/sv/help/platforms) berörs inte alls: [de har eget lagringsutrymme](/sv/help/data-on-disk), som en webbläsarstädning aldrig rör."
       ]
     },
     "phrase-not-saved": {
@@ -1097,8 +1133,8 @@
     "pro-after-leak": {
       "q": "Min återställningsfras har läckt. Förlorar jag Pro?",
       "a": [
-        "Pro stannar på kontot du köpte det på, och det kontot tillhör din återställningsfras. Om frasen läcker och du flyttar till ett nytt valv följer Pro inte med, och ingen kan flytta det för hand, inte vi heller. Appen varnar för det vid registreringen och igen innan du loggar ut.",
-        "Om du köpte Pro under de senaste 30 dagarna kan du få [full återbetalning](/sv/help/refunds) och köpa igen på det nya valvet. Varje återbetalning kostar oss betalningsavgifter, så spara den till en verklig läcka. Stegen för att flytta dina anteckningar och stänga det gamla valvet finns i [vad du gör när din fras har läckt](/sv/help/phrase-compromised). Håll den nya frasen i en lösenordshanterare och skriv in den ingen annanstans."
+        "Nej. Byt frasen under **Inställningar > Säkerhet > Fras** med ”Byt fras”, så finns Pro kvar, eftersom det tillhör ditt konto och inte orden. Dina anteckningar, filer, lagringstillägg och ditt konto-ID finns också kvar.",
+        "Stegen och vad du bör kontrollera efteråt finns i [vad du gör när din fras har läckt](/sv/help/phrase-compromised). Slå på [2FA](/sv/help/enable-2fa) efter bytet, och förvara den nya frasen på papper eller i en separat lösenordshanterare utan att skriva in den någon annanstans."
       ]
     },
     "business-use": {
@@ -1121,6 +1157,57 @@
       "a": [
         "Utrymmet kommer tillbaka ungefär ett dygn efter att du raderat. En raderad fil räknas fortfarande [mot din lagring](/sv/help/storage-usage) tills själva den krypterade filen har tagits bort ur lagringen, på servern lika väl som på den här enheten. När det har skett, tryck på uppdateringsikonen bredvid mätaren om den fortfarande visar den gamla siffran: den räknar om från servern. En enhet som varit offline håller kvar sin egen senaste räkning tills den kommit ikapp.",
         "Den väntan på den krypterade filen är avsiktlig. Att radera en fil ur lagringen är oåterkalleligt, det finns ingen papperskorg att fiska upp den ur. En enhet som inte synkat klart har en ofullständig bild av dina anteckningar och skulle kunna radera en bild som en annan anteckning fortfarande visar. Därför väntar en fil minst 24 timmar, och bara en enhet med en rent avslutad synkning tar bort den. Fram till dess räknas den fortfarande, så radera tidigt när du är nära din gräns."
+      ]
+    },
+    "own-storage": {
+      "q": "Kan jag lagra mina anteckningar och filer i min egen S3-bucket eller WebDAV-mapp?",
+      "a": [
+        "Ja, med Pro, utan extra kostnad. Inställningar > Lagring > Egen lagring flyttar dina anteckningar, deras historik, dina inställningar, dina bilder och dina filer till lagring du själv väljer, krypterade på din enhet. Det fungerar med [kompatibla S3- och WebDAV-leverantörer](/sv/help/own-storage-supported). Vi sköter fortfarande inloggning, synk och uppdateringar, och [en liten del stannar hos oss](/sv/help/own-storage-what-moves).",
+        "Du behöver en bucket eller mapp, helst tom, [en egen nyckel eller användare](/sv/help/own-storage-providers) som får läsa, skriva, lista och radera där, samt en https-adress med [ett publikt certifikat](/sv/help/own-storage-certificate). Inställningen testar din lagring, kopierar sedan allt och kontrollerar varje objekt innan ditt konto växlar över. Det fungerar i skrivbordsapparna (macOS, Windows och Linux) och i iPhone- och Android-apparna. Appen når din lagring direkt, aldrig via en systemproxy, så ett nätverk som bara släpper ut trafik via proxy blockerar det."
+      ]
+    },
+    "own-storage-supported": {
+      "q": "Vilka lagringsleverantörer fungerar med egen lagring?",
+      "a": [
+        "Alla S3-kompatibla buckets och WebDAV-servrar som stöder överskrivningsskydd fungerar. Det inbyggda installationstestet kontrollerar det automatiskt innan något flyttas:",
+        "- **S3-kompatibla:** Cloudflare R2, Amazon S3, Hetzner, Wasabi, Scaleway, OVHcloud, RustFS och SeaweedFS.\n- **WebDAV:** Nextcloud, Synology WebDAV Server och Apache.\n- **Inte kompatibla:** Backblaze B2, Garage, nginx och rclone WebDAV hoppar över överskrivningsskydd och nekas för att förhindra dataförlust.\n- **Molndiskar för privatpersoner:** iCloud, Google Drive, Dropbox och OneDrive erbjuder ingen vanlig S3- eller WebDAV-lagring.\n- **Proton Drive:** Stöds inte ännu på grund av begränsningar hos Proton: deras SDK är begränsad till personligt, icke-kommersiellt bruk och kräver nycklar för hela kontot i stället för en nyckel som gäller en mapp.",
+        "För en krypterad kopia på en molndisk för privatpersoner kan du på datorn peka [automatiska säkerhetskopior mot en synkad mapp](/sv/help/backup-cloud-folder). Se [leverantörsinstallation](/sv/help/own-storage-providers) för behörigheter."
+      ]
+    },
+    "own-storage-what-moves": {
+      "q": "Vad flyttas till min egen lagring, och vad stannar hos PrivacyNotes?",
+      "a": [
+        "Dina anteckningar, deras historik, dina inställningar, dina bilder och dina filer flyttas, krypterade. Vår server behåller ditt konto, dina enheter och Pro, samt ett litet index per anteckning: dess ID, version, ändringstid och om den har raderats. Var din lagring finns (adressen, bucketen eller mappen, nyckel-ID eller användarnamn) sparas också hos oss, låst med en nyckel från din återställningsfras. [Din lagringshemlighet når oss aldrig](/sv/help/own-storage-secret). Din PIN stannar hos oss, krypterad.",
+        "Webbläsartillägget, kommandoraden och burn notes fortsätter fungera: deras små krypterade synkkopior och inkorg stannar på PrivacyNotes servrar medan dina anteckningar, historik, inställningar och filer ligger i din egen lagring. Våra kopior av dina anteckningar och filer tas bort en vecka efter flytten, var och en först efter att en av dina enheter har kontrollerat att din lagring har den."
+      ]
+    },
+    "own-storage-devices": {
+      "q": "Varför visar en enhet inga anteckningar efter att jag flyttade till min egen lagring?",
+      "a": [
+        "Den enheten kan inte nå din lagring. Webbappen kan inte göra det ännu, så när dina anteckningar ligger i din egen lagring visar den ett meddelande i stället för dina anteckningar, deras historik och dina inställningar. Skrivbordsapparna (macOS, Windows och Linux) och iPhone- och Android-apparna kan nå den. Före flytten anger inställningen varje enhet du har som inte kan det.",
+        "Det som en sådan enhet redan har stannar kvar på den, bakom meddelandet, och inget av det skickas längre till PrivacyNotes. Meddelandet erbjuder en säkerhetskopia av alltihop, inklusive ändringar som aldrig skickades, som du kan [återställa](/sv/help/restore-backup) i en app som når din lagring. Inloggning, enhetslistan samt plan och fakturering fortsätter fungera där."
+      ]
+    },
+    "own-storage-secret": {
+      "q": "Var ska jag förvara min egen lagrings hemliga nyckel eller lösenord?",
+      "a": [
+        "På en säker plats utanför PrivacyNotes, till exempel på papper eller i en separat lösenordshanterare (inte i PrivacyNotes-valvet). Vi får den aldrig. Varje enhet frågar efter den en gång och sparar den lokalt, så varje ny enhet frågar igen, och vi kan inte ge tillbaka den.",
+        "Om du tappar bort den skapar du en ny nyckel eller ett nytt lösenord hos din leverantör. Öppna Inställningar > Lagring > Egen lagring, gå till lagringens kort och välj ”Använd en ny nyckel” eller ”Använd ett nytt lösenord”. Varje annan enhet bekräftar ändringen och frågar efter den en gång. Med S3 får en ny nyckel också ett nytt nyckel-ID.",
+        "Appen frågar bara efter hemligheten i ett eget fönster som anger din lagring och ditt konto: läs adressen innan du skriver. Allt annat som ber om din lagringshemlighet, inklusive ett fält inuti sidan, är inte appen."
+      ]
+    },
+    "own-storage-providers": {
+      "q": "Hur ställer jag in Nextcloud, Synology eller en bucket för PrivacyNotes?",
+      "a": [
+        "Ge PrivacyNotes en egen inloggning som bara når en enda plats. På Nextcloud skapar du en användare enbart för PrivacyNotes och ett applösenord för den, eftersom ett applösenord för din egen användare når alla dina filer, kalendrar och kontakter. På Synology använder du en användare som inte är administratör, med behörighet bara till en enda delad mapp. För en bucket skapar du en accessnyckel som får läsa, skriva, lista och radera i den bucketen och inget annat. På Amazon S3 skapar du en IAM-användare vars policy bara anger den bucketen, och sedan en accessnyckel för den.",
+        "Två konton i samma bucket hålls bara isär med nycklar som var och en bara når det egna kontots mapp, eftersom en nyckel för hela bucketen når båda. Ge därför varje konto sin egen bucket, eller på WebDAV sin egen användare. På WebDAV skapar du mappen först och använder dess fullständiga adress, till exempel `https://cloud.example.net/remote.php/dav/files/anna/PrivacyNotes/`. På Synology ser den ut så här: `https://<name>.synology.me:5006/<shared folder>/`."
+      ]
+    },
+    "own-storage-certificate": {
+      "q": "Min NAS använder ett eget certifikat. Hur skaffar jag ett som appen godtar?",
+      "a": [
+        "Appen godtar bara certifikat från publika certifikatutfärdare. En NAS med certifikatet den levererades med misslyckas i testet med ”Din NAS använder ett eget certifikat som appen inte kan kontrollera.”, och samma sak gäller ett certifikat från en egen certifikatutfärdare hemma. Tre vägar leder till ett publikt certifikat:",
+        "- Den kostnadsfria adress som din NAS-tillverkare erbjuder, med ett Let's Encrypt-certifikat (Synology, QNAP). Den verifieras via DNS och kräver ingen öppen port.\n- Ett Tailscale-namn, med HTTPS påslaget i ditt tailnet. Varje enhet som använder det måste vara med i ditt tailnet, och datorns namn syns i de publika certifikatloggarna. `tailscale serve` förnyar certifikatet automatiskt; en `tailscale cert`-fil måste förnyas för hand innan den går ut.\n- En egen domän, med ett certifikat från Let's Encrypt. Dess vanliga kontroll kräver att port 80 är öppen."
       ]
     },
     "spoiler-text": {
@@ -1153,6 +1240,17 @@
         "Det här är funktionerna, och de kan kombineras med `+`, `-`, `*`, `/`, `^` för en potens och parenteser:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` och `COUNT` fungerar över ett område, som i `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` och `LOG` fungerar på ett enskilt värde, som i `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` och `PHI` är konstanter, och `RAND` ger ett slumptal\n- `=B7-B2` drar en cell från en annan, och `=SUM(B2:B10)*0.2` tar en procentandel av en summa",
         "Klicka på en cell som visar ett svar så kommer formeln tillbaka, redo att ändras. Din anteckning lagrar själva formeln, aldrig resultatet, så en export och vilken annan Markdown-app som helst visar `=SUM(B2:B10)` precis som du skrev den."
+      ]
+    },
+    "gpx-tracks": {
+      "q": "Kan jag lägga till GPS-spår, rutter eller GPX-filer i en anteckning?",
+      "a": [
+        "Ja. Dra en `.gpx`-, `.kml`-, `.kmz`- eller `.geojson`-fil direkt in i en anteckning, eller välj **Karta / GPS-spår** i formatfältets Infoga-meny och byt till **Spår / rutt**. För större arkiv från Strava, Google Maps, Organic Maps eller en mapp med GPX-filer öppnar du Inställningar > Överföring > Importera.",
+        "För att testa alla diagram och all statistik som stöds på en gång laddar du ner exempel-GPX-filen och släpper in den i en anteckning (eller importerar den under Inställningar > Överföring > Importera).",
+        "[Exempel på GPS-spår (.gpx)](/help/gpx-track-example.gpx)",
+        "PrivacyNotes ritar ut rutten på vår egen karta (`maps.privacynotes.app`) och visar bara den statistik och de diagram som finns i din fil:",
+        "- Distans, rörelsetid och total tid, snitt- och maxtempo eller -hastighet samt höjdmeter upp och ner\n- Interaktiva diagram som du kan hovra eller dra över för att flytta en markör längs spåret: Höjd, Tempo / Hastighet, Puls och Effekt\n- Mellantider per kilometer eller engelsk mil som markerar varje sträcka på kartan när du klickar\n- Kadens, omgivningstemperatur, kalorier och namngivna vägpunktsbrickor när de finns i filen",
+        "Växla mellan **Metriska (km, m, °C)** och **Imperiska (mi, ft, °F)** under Inställningar > Kalender > Datum och tid. Spår lagras inuti vanliga Markdown-kodblock och är krypterade på din enhet tillsammans med resten av anteckningen, och du kan exportera vilket spår som helst tillbaka till en `.gpx`-fil när som helst."
       ]
     },
     "statistics": {
@@ -1202,23 +1300,34 @@
     "ninja-quick-add": {
       "q": "Hur lägger jag till en händelse eller en uppgift genom att skriva en mening?",
       "a": [
-        "Tryck på Cmd+K eller Ctrl+K, skriv `+` och meningen, till exempel `+Tandläkare fre kl 15 1 tim före`, och tryck på Enter. Ninja läser ut dagen, tiden, en längd, en upprepning och en avisering, och resten blir titeln. Varje del som lästs ut visas som en chip innan du trycker på Enter, så du ser resultatet först. Tryck på Q var som helst för att öppna rutan med `+` redan skrivet.",
-        "Skriv `uppgift`, `anteckning` eller `dagbok` först eller sist för att välja sort; utan något av dem får du en händelse. `/Resor` lägger objektet i en mapp, `#skola` lägger till en tagg och `@arbete` lägger det i ett utrymme. Vill du behålla ett ord som text, sätt det inom citationstecken (`\"fredag\" fest`) eller klicka på dess chip. Se [datumen som Ninja förstår](/sv/help/ninja-dates). Ninja och kalendern är gratis, och [aviseringar ringer med Pro](/sv/help/reminders)."
+        "Tryck på Cmd+K eller Ctrl+K, skriv `+` och meningen, till exempel `+Tandläkare fre kl 15 1 tim före`, och tryck på Enter. Ninja läser ut dagen, tiden, en längd, en upprepning, en avisering och en prioritet, och resten blir titeln. Varje del som lästs ut visas som en bricka innan du trycker på Enter, så du ser resultatet först. Tryck på Q var som helst för att öppna rutan med `+` redan skrivet.",
+        "Skriv `uppgift`, `anteckning` eller `dagbok` först eller sist för att välja sort; utan något av dem får du en händelse (eller en uppgiftslista när du skriver en prioritet utan datum). `/Resor` lägger objektet i en mapp, `#skola` lägger till en tagg, `@arbete` lägger det i ett utrymme, och `hög prioritet` eller `p1` anger prioritet. Kommer du från en annan app? [Ninja förstår också genvägar för snabbtillägg från Super Productivity, Todoist, TickTick, Obsidian med flera](/sv/help/ninja-short-syntax), och översätter dem till vanliga ord medan du skriver. Vill du behålla ett ord som text, sätt det inom citationstecken (`\"fredag\" fest`) eller klicka på dess bricka. Se [datumen som Ninja förstår](/sv/help/ninja-dates). Ninja och kalendern är gratis, och [aviseringar ringer med Pro](/sv/help/reminders)."
       ]
     },
     "ninja-dates": {
       "q": "Vilka datum och tider kan jag skriva i Ninja?",
       "a": [
-        "Ninja läser datum så som du skulle säga dem till en person. Skriv ett datum ensamt, till exempel `i morgon` eller `31 okt`, så öppnar första raden kalendern på den dagen. Efter `+` anger samma ord dagen för ett nytt objekt:",
-        "- Dagar: `i kväll`, `på lördag`, `i övermorgon`, `om 3 dagar`, `31 okt`, `2026-12-24`\n- Tider och längder: `klockan 12`, `kl 15`, `9-17`, `kl 15 i 30 min`, `i 3 dagar`\n- Intervall: `fre till sön`, `20-25 okt`\n- Upprepningar: `varje vardag`, `varje fredag till 20 dec`, `varje måndag 10 gånger`\n- Aviseringar: `1 tim före`, `påminn 1 d och 1 tim`",
-        "Ett datum i siffror följer **Datumformat** i Inställningar > Datum och tid, så `3/4` läses med månaden först eller dagen först beroende på vad du har ställt in. Ett år förblir ett år: `31 okt 2027` blir aldrig 20:27. Datumorden följer appens språk, och ordet `skapa` fungerar som `+`, liksom `add` på engelska. [Ninja är gratis](/sv/help/ninja)."
+        "Ninja läser datum så som du skulle säga dem till en person. Skriv ett datum ensamt, till exempel `i morgon` eller `31 okt`, så öppnar första raden kalendern på den dagen. Efter `+` schemalägger samma ord ett nytt objekt, och före `>>` [ställer de in en påminnelse eller upprepning i texten på en uppgift](/sv/help/ninja-add-to-list) (kl. 09:00 om du utelämnar klockslaget):",
+        "- Dagar: `i kväll`, `på lördag`, `i övermorgon`, `om 3 dagar`, `31 okt`, `2026-12-24`\n- Tider och längder: `klockan 12`, `kl 15`, `9-17`, `kl 15 i 30 min`, `i 3 dagar`\n- Intervall: `fre till sön`, `20-25 okt`\n- Upprepningar: `varje vardag`, `varannan fredag`, `sista fredagen i varje månad`, `varje fredag till 20 dec`, `varje måndag 10 gånger`\n- Händelseaviseringar: `1 tim före`, `påminn 1 d och 1 tim`",
+        "Ett datum i siffror följer **Datumformat** under Inställningar > Kalender > Datum och tid, så `3/4` läses med månaden först eller dagen först beroende på vad du har ställt in. Ett år förblir ett år: `31 okt 2027` blir aldrig 20:27. Datumorden följer appens språk, och ordet `skapa` fungerar som `+`, liksom `add` på engelska. Föredrar du symbolgenvägar från en annan app? Se [snabbtilläggssyntax som stöds](/sv/help/ninja-short-syntax). [Ninja är gratis](/sv/help/ninja), och [påminnelser ringer med Pro](/sv/help/reminders)."
+      ]
+    },
+    "ninja-short-syntax": {
+      "q": "Förstår Ninja snabbtilläggssyntax från Todoist, Super Productivity, TickTick eller andra appar?",
+      "a": [
+        "Ja - och du behöver aldrig lära dig något av det utantill. Ninja är byggd för att förstå vanliga ord på ditt språk, utan någon syntax att lära sig. Men om fingrarna redan kan genvägar från en annan app förstår både Ninja (`Cmd+K` eller `Q`), `>>`-tillägg till listor och snabbtilläggsfältet i Uppgifter dem också - och visar försiktigt varianten med vanliga ord undertill medan du skriver.",
+        "`+Träffa Anna på kaffe #vänner @13:00 t60m p1`",
+        "Den raden skapar ett objekt i dag kl. 13:00 till 14:00, taggat `#vänner`, med Hög prioritet (`P1`) - och Ninja viskar `Inga symboler behövs: 13:00 i 60 min hög prioritet` precis under. Klicka på förslaget för att byta till vanliga ord, eller klicka på en bricka för att behålla ordet i titeln i stället.",
+        "**Syntax som stöds per app:**",
+        "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (datum), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (längd), `+Folder`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` eller `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Folder`, `#tag`, naturliga datum\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, naturliga datum och tider\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Folder`, naturliga datum och tider\n- **Obsidian Tasks:** `#tag`, prioritet (`🔺` / `⏫` Hög, `🔼` Medel, `🔽` Låg), datum (`📅` / `🛫` / `⏳ 2026-12-12`), upprepningar (`🔁 every week`)\n- **todo.txt:** inledande `(A)` / `(B)` / `(C)`, `+Folder`, `due:2026-12-12`, `t:2026-12-12`",
+        "E-postadresser (`max@example.com`), koder med versaler (`Fix P1`), filtyper (`mp3`) och skiljetecken (`Klart!`) lämnas orörda i titeln. Allt körs lokalt på din enhet. [Ninja](/sv/help/ninja) och prioriteter är gratis, och [uppgiftspåminnelser](/sv/help/reminders) ingår i Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Hur lägger jag till uppgifter i en lista utan att öppna den?",
       "a": [
-        "Skriv uppgifterna i Ninja, sedan `>>` och listans namn, och tryck på Enter: `mjölk, ägg >> mat` lägger två uppgifter sist i din lista Matvaror, och du stannar där du är. Några bokstäver av namnet räcker. Ett namn som ingen lista har ännu skapar den listan med uppgifterna i. I en anteckning eller ett dagboksinlägg läggs texten in som ett stycke.",
-        "Kommatecken delar upp uppgifterna, och citationstecken behåller ett komma, så `\"strumpor, varma\", laddare` blir två. Ett meddelande bekräftar vad som lades till, och när listan är öppen tar ett enda Ångra tillbaka det. Ninja skriver aldrig i [ett objekt bakom din PIN](/sv/help/locked-vs-protected), ett skrivskyddat objekt eller en Kanban-tavla. [Uppgifter](/sv/help/tasks) och Ninja är gratis."
+        "Skriv uppgifterna i Ninja, sedan `>>` och listans namn, och tryck på Enter: `mjölk, ägg >> mat` lägger två uppgifter sist i din lista Matvaror utan att du lämnar din anteckning. Några bokstäver av namnet räcker, och ett nytt namn skapar den listan åt dig. I en uppgiftslista förhandsvisas och sparas [datum, tider, upprepningar](/sv/help/ninja-dates) och prioriteter (som `Ring tandläkaren i morgon kl 9 p1 >> Ärenden`) som påminnelse- och prioritetsbrickor i texten (09:00 om inget klockslag anges). I en anteckning eller ett dagboksinlägg läggs texten in som ett stycke.",
+        "Kommatecken delar upp uppgifterna, och citationstecken behåller ett komma, så `\"strumpor, varma\", laddare` blir två. Ett meddelande bekräftar vad som lades till, och när listan är öppen tar ett enda Ångra tillbaka det. Ninja skriver aldrig i [ett objekt bakom din PIN](/sv/help/locked-vs-protected), ett skrivskyddat objekt eller en kanbantavla. [Uppgifter](/sv/help/tasks), prioriteter och Ninja är gratis; [uppgiftspåminnelser](/sv/help/reminders) kräver Pro."
       ]
     },
     "window-zoom": {
@@ -1238,7 +1347,7 @@
     "date-format": {
       "q": "Kan jag ändra hur datum visas?",
       "a": [
-        "Ja, under Inställningar > Datum och tid. **Datumformat** erbjuder Automatiskt, Dag först, Månad först och År först (ISO), och **Tidsformat** erbjuder Automatiskt, 24 timmar och 12 timmar. Automatiskt följer appens språk och varje enhets region, och ditt val gäller på alla dina enheter.",
+        "Ja, under Inställningar > Kalender > Datum och tid. **Datumformat** erbjuder Automatiskt, Dag först, Månad först och År först (ISO), och **Tidsformat** erbjuder Automatiskt, 24 timmar och 12 timmar. Automatiskt följer appens språk och varje enhets region, och ditt val gäller på alla dina enheter.",
         "[Dagboksinlägg får sin titel från datumet](/sv/help/journal), och **Dagbokstitlar** på samma ställe erbjuder färdiga format i ditt datumformat, eller **Eget mönster** för att bygga ditt eget av tokener som `YYYY`, `MMMM` och `ddd`, där ord inom hakparenteser behålls precis som du skriver dem. Ett nytt mönster gäller bara nya inlägg. För att infoga dagens datum i en anteckning trycker du på Cmd+; på en Mac eller Ctrl+; på Windows och Linux, och lägger till Shift för att få med tiden också. Allt detta är gratis."
       ]
     },
@@ -1246,7 +1355,7 @@
       "q": "Kan jag rensa, sortera eller ordna om en uppgiftslista?",
       "a": [
         "Ja. Anteckningens \"...\"-meny har **Avmarkera alla punkter** för att återanvända en lista, **Radera markerade punkter** för att rensa bort de klara, och **Sortera punkter efter status** för att flytta markerade punkter under resten. Varje alternativ visas bara när det skulle ändra något. Radera frågar först, och sortering och avmarkering kan ångras med Cmd+Z eller Ctrl+Z. Längst ner i anteckningen visas hur långt du har kommit, till exempel \"3 av 6 markerade\".",
-        "För att ordna om för hand drar du i greppet i slutet av en punkt. Indragna punkter följer med, och Escape avbryter dragningen. Greppet visas när du hovrar på en dator och syns svagt hela tiden på en pekskärm. En markerad punkt flyttas som standard under de omarkerade i sin lista; stäng av det med **Flytta markerade punkter nedåt** under Inställningar > Redigerare. Allt detta är gratis."
+        "För att ordna om för hand drar du i greppet i slutet av en punkt. Indragna punkter följer med, och Escape avbryter dragningen. Greppet visas när du hovrar på en dator och syns svagt hela tiden på en pekskärm. En markerad punkt flyttas som standard under de omarkerade i sin lista; ändra det till **Behåll på plats** eller **Grupperade** (i ett hopfällbart avsnitt för Slutförda) under **Vid markering** i Inställningar > Uppgifter. Allt detta är gratis."
       ]
     },
     "find-in-note": {
@@ -1281,7 +1390,7 @@
       "q": "Fungerar kalenderpåminnelser när appen är stängd?",
       "a": [
         "På en telefon, ja: upp till 64 aviseringar, upp till 400 dagar framåt, lämnas över till själva telefonen, så de ringer även när PrivacyNotes är stängt; när du öppnar och låser upp appen lämnas fler över. I skrivbordsappen ringer en påminnelse medan appen körs, och i en webbläsare medan PrivacyNotes är öppet i en flik. Varje enhet planerar sina påminnelser utifrån de objekt den har, så ingen påminnelse kommer från servern, och ett objekts titel, tid och dag synkas bara inuti det krypterade objektet.",
-        "Lägg till en avisering från raden Avisering i ett objekts Schema-vy, upp till fem per objekt, och ställ in standardvärdena under Inställningar > Datum och tid > Kalender, där även ”Visa titlar i påminnelser” finns. [Ett objekt bakom din PIN](/sv/help/locked-vs-protected) ringer alltid som ”Påminnelse” och tiden, och det gör även varje avisering som schemaläggs medan applåset är på. En avisering som lämnades över innan låset var på kan behålla sin titel tills den ringer. Påminnelser ingår i Pro; [själva kalendern är gratis](/sv/help/calendar)."
+        "Lägg till en avisering från raden Avisering i ett objekts Schema-vy, upp till fem per objekt, och ställ in standardvärdena under Inställningar > Kalender. Där finns även ”Visa titlar i påminnelser”, med brickor per typ så att du kan välja vilka aviseringar som visar namn på låsskärmen (Valvobjekt och mediciner förblir dolda som standard). [Ett objekt bakom din PIN](/sv/help/locked-vs-protected) ringer alltid som ”Påminnelse” och tiden, och det gör även varje avisering som schemaläggs medan applåset är på. En avisering som lämnades över innan låset var på kan behålla sin titel tills den ringer. Påminnelser ingår i Pro; [själva kalendern är gratis](/sv/help/calendar)."
       ]
     },
     "calendar-time-zones": {
@@ -1372,8 +1481,8 @@
     "medication-reminder-privacy": {
       "q": "Visar en medicinpåminnelse medicinens namn?",
       "a": [
-        "Nej. Varje medicinpåminnelse lyder ”Medicinpåminnelse” och tiden, oavsett medicin, så en låsskärm eller en lista med aviseringar visar aldrig vad du tar. Det gäller även när ”Visa titlar i påminnelser” är på [för dina kalenderobjekt](/sv/help/reminders).",
-        "På en telefon lämnas påminnelsetiderna till telefonen i förväg så att de ringer medan appen är stängd, och de aviseringarna innehåller bara den texten och tiden. Ett tryck på en öppnar appen vid dagens incheckning, där du markerar dosen."
+        "Inte som standard. Medicinpåminnelser lyder ”Medicinpåminnelse” och tiden, så att en låsskärm eller en lista med aviseringar inte visar vad du tar. Om du vill att medicinens namn ska visas slår du på brickan **Mediciner** under Inställningar > Kalender > Visa titlar i påminnelser [för dina aviseringar](/sv/help/reminders); aviseringar förblir ändå allmänt hållna medan applåset är på.",
+        "På en telefon lämnas påminnelsetiderna till telefonen i förväg så att de ringer medan appen är stängd. Ett tryck på en öppnar appen vid dagens incheckning, där du markerar dosen."
       ]
     },
     "medication-supply": {

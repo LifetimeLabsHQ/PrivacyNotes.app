@@ -83,7 +83,7 @@
       "file2": "strand.heic",
       "file3": "spraakmemo.m4a",
       "file4": "huurcontract.pdf",
-      "storage": "46 MB van 500 MB"
+      "storage": "46 MB van 1 GB"
     },
     "calendar": {
       "ev4": "Verjaardag van Ana",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI, voor AI-agents",
     "heading": "Je AI-agents schrijven. Je notities bewaren het.",
-    "intro": "Vraag je AI-agent het plan op te slaan dat hij net heeft geschreven. Laat een script het rapport van vanavond neerzetten. Zeg \"sla dit op\" in een AI-chat. De opdrachtregel van PrivacyNotes, privacynotes, zet elk ervan in je Agent-map, op al je apparaten, versleuteld op je computer.",
+    "intro": "Vraag je AI-agent een plan op te slaan, laat een script het rapport van vanavond neerzetten of zeg \"sla dit op\" in een AI-chat. Standaard voegt privacynotes alleen toe aan je Agent-map, versleuteld op je computer. Zet optionele lokale toegang aan in je desktop-app om ook notities te zoeken, lezen, ordenen, bewerken en naar de prullenbak te verplaatsen in de mappen die jij kiest.",
     "tabsLabel": "Drie manieren om privacynotes te gebruiken",
     "tabScript": "Een script",
     "tabAgent": "Een AI-codeeragent",
@@ -153,7 +153,8 @@
     "earlier": "eerder",
     "sampleNote1": "Stand-up maandag",
     "sampleNote2": "Leeslijst",
-    "factFolder": "Eén map",
+    "factScope": "Alleen toevoegen of begrensde lokale toegang",
+    "factFolder": "Map- en actiebeheer",
     "factJson": "JSON voor scripts",
     "useHeading": "Wat mensen met privacynotes opslaan",
     "usePlanTitle": "Plannen van je codeeragent",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "Alfred voor je notities.",
     "tileLead": "Zeg het, en het is al gedaan.",
-    "tileBlurb": "Druk op {{key}} en typ. Een paar letters brengen je overal, + maakt alles in gewone woorden, > voert een opdracht uit. Je handen blijven op het toetsenbord.",
+    "tileBlurb": "Druk op {{key}} en typ. Spring overal naartoe, voer opdrachten uit of voeg taken en afspraken toe in gewone woorden, zonder syntaxis te leren. Al gewend aan Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian of todo.txt? Ninja spreekt die snelkoppelingen ook.",
     "chipDates": "Datums in gewone woorden",
+    "chipSyntax": "Populaire sneltoevoegsyntaxis",
     "chipAppend": ">> in elke lijst",
     "chipTab": "Tab voor het menu",
     "chipTags": "Tags en mappen",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "De rekensom",
     "headingLive": "Je apps kosten <cost>{{amount}}</cost> per jaar.<br />De onze begint <free>gratis</free>. Pro kost <free>{{pro}}, eenmalig</free>.",
+    "headingLiveEarly": "Je apps kosten <cost>{{amount}}</cost> per jaar.<br />De onze begint <free>gratis</free>. Pro kost <was>{{full}}</was> <free>{{pro}}, eenmalig</free>.",
     "pick": "Tik aan waar je nu voor betaalt",
     "group": {
       "mood": "Stemming en welzijn",
@@ -441,7 +444,7 @@
     "usKicker": "Alles in één app, versleuteld op je apparaat.",
     "usFreeBig": "voor altijd gratis",
     "usProOnce": "eenmalig, voor altijd van jou",
-    "usProLine": "Elk apparaat, 50 versies van elke notitie, met een PIN beveiligde notities, welzijnsinzichten en 10x zoveel opslag. Meer ruimte vanaf ${{price}} per jaar, het enige wat we jaarlijks factureren."
+    "usProLine": "Elk apparaat, 50 versies van elke notitie, met een PIN beveiligde notities, welzijnsinzichten en 1 GB opslag (20x gratis). Meer ruimte vanaf ${{price}} per jaar, het enige wat we jaarlijks factureren."
   },
   "extras": {
     "kicker": "En verder",
@@ -553,7 +556,7 @@
   },
   "trust": {
     "openSourceHeading": "Open source",
-    "openSourceLink": "Lees de broncode op GitHub.com",
+    "openSourceLink": "Lees de broncode op GitHub",
     "openSourceBody": "De app en de versleuteling erin zijn gepubliceerd, dus iedereen kan controleren hoe je notities worden versleuteld.",
     "dataStorageHeading": "Gegevensopslag",
     "dataStorageBody": "Versleutelde notities, dagboeken en de rest opgeslagen in Zürich, <flag/> Zwitserland. Nieuwe afbeeldingen en bestanden uit de huidige app opgeslagen in de EU.",
@@ -563,11 +566,14 @@
   },
   "feedback": {
     "title": "Feedback sturen",
-    "intro": "Bugs en functieverzoeken horen op GitHub, zodat we ze allemaal kunnen bijhouden.",
+    "checkFirstTitle": "Zoek je een functie of antwoord? Kijk eerst hier",
+    "checkFirstBody": "Veel verzoeken zijn al gebouwd of gepland. Doorzoek het helpcentrum, of vraag het je AI-agent met de prompt uit het helpcentrum.",
+    "helpAndAi": "Helpcentrum & AI-prompt",
+    "intro": "Mis je nog iets of heb je een bug gevonden? Bugs en functieverzoeken horen op GitHub. Vragen horen op Reddit.",
     "labelReportBug": "Bug melden",
     "descReportBug": "Met je versie al ingevuld",
-    "descGithub": "Ideeën, vragen, vertalingen",
-    "followHeading": "Volg ons",
+    "descGithub": "Functieverzoeken, vertalingen",
+    "followHeading": "Stel je vraag op Reddit en volg ons",
     "outro": "Een beveiligingsprobleem gevonden? Gebruik het <contact>privé-beveiligingscontact op GitHub</contact>, geen openbare issue."
   },
   "rate": {

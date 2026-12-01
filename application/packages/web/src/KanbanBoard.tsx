@@ -19,15 +19,30 @@ import { TextSelection, type Transaction } from '@tiptap/pm/state';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from './ContextMenu';
 import { COLOR_MENU_WIDTH, ColorSwatchRow, IconButton } from './ui';
 import { BackRow } from './ui/BackRow';
-import { ActionItem, Group, OptionsMenu } from './OptionsMenu';
+import { ActionItem, Group, OptionsMenu, ToggleItem } from './OptionsMenu';
 import type { LookColor } from './itemStyles';
-import { ArrowLeft, ArrowRight, Check, Columns, DotsThree, Kanban, Palette, Plus, Shapes, Trash, XSquare } from './icons';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowsLeftRight,
+  Check,
+  CheckCircle,
+  CheckSquare,
+  Columns,
+  DotsThree,
+  Kanban,
+  Palette,
+  Plus,
+  Shapes,
+  Trash,
+  XSquare,
+} from './icons';
 import { PathGlyph } from './looks/LookGlyph';
 import { useLookPaths } from './looks/lookIconsLoader';
-import { isColumnColor } from './calloutKeywords';
+import { columnColorOf } from './calloutKeywords';
 import { BlockGrip } from './BlockGrip';
 import { activeColumnsAt } from './columns';
-import { writeKanbanPref } from './editorPrefs';
+import { readKanbanPref, writeKanbanPref } from './editorPrefs';
 import { DEFAULT_COLORS, slotName, startLayout } from './kanbanLayout';
 import {
   CARD_MENU_EVENT,
@@ -35,8 +50,10 @@ import {
   MAX_COLUMNS,
   MIN_COLUMNS,
   addColumn,
+  boardOptionsOf,
   columnsOf,
   deleteColumn,
+  doneColumnIndex,
   isBoard,
   isPlaceholderTask,
   leadIconOf,
@@ -45,9 +62,11 @@ import {
   moveColumn,
   removeBoard,
   setBoardIcon,
+  setBoardOptions,
   setColumnColor,
   setColumnCount,
   setColumnIcon,
+  setDoneColumn,
 } from './kanban';
 
 const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ default: m.LookPicker })));
@@ -60,17 +79,17 @@ export interface KanbanOptions {
 }
 
 
-/** Inserts a new board where the caret is: the count and colors of the last
- *  board on this device, the default names in the reader's language. */
+/** Inserts a new board where the caret is: the count, colors and options of
+ *  the last board on this device, the default names in the reader's language. */
 export function insertKanbanBoard(editor: TipTapEditor, t: TFunction) {
   if (activeColumnsAt(editor.state)) return;
-  const { names, colors, icons } = startLayout(t);
+  const { names, colors, icons, checkboxes, syncDone } = startLayout(t);
   const count = names.length as 3 | 4;
   editor
     .chain()
     .focus()
     .command(({ tr, state, dispatch }) => {
-      const board = makeBoard(state.schema, names, colors, icons);
+      const board = makeBoard(state.schema, names, colors, icons, { checkboxes, syncDone });
       if (dispatch) {
         const from = tr.selection.from;
         tr.replaceSelectionWith(board);
@@ -90,18 +109,30 @@ export function insertKanbanBoard(editor: TipTapEditor, t: TFunction) {
       return true;
     })
     .run();
-  writeKanbanPref({ count, colors });
+  writeKanbanPref({ count, colors, checkboxes, syncDone });
 }
 
-/** Remembers a board of 3 or 4 columns for the next insert. */
+/** Remembers a board's options and (for 3 or 4 columns) its layout for the next insert. */
 function rememberBoard(board: PMNode | null | undefined) {
   if (!board || !isBoard(board)) return;
+  const { checkboxes, syncDone } = boardOptionsOf(board);
   const cols = columnsOf(board);
-  if (cols.length !== 3 && cols.length !== 4) return;
-  const defaults = DEFAULT_COLORS[cols.length];
+  if (cols.length === 3 || cols.length === 4) {
+    const defaults = DEFAULT_COLORS[cols.length];
+    writeKanbanPref({
+      count: cols.length,
+      colors: cols.map((c, i) => columnColorOf(c.attrs.meta as string | null) ?? defaults[i]!),
+      checkboxes,
+      syncDone,
+    });
+    return;
+  }
+  const prev = readKanbanPref();
   writeKanbanPref({
-    count: cols.length,
-    colors: cols.map((c, i) => (isColumnColor(c.attrs.meta) ? (c.attrs.meta as string) : defaults[i]!)),
+    count: prev?.count ?? 3,
+    colors: prev?.colors ?? DEFAULT_COLORS[3],
+    checkboxes,
+    syncDone,
   });
 }
 
@@ -166,6 +197,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
   });
 
   const unlocked = options.kanbanUnlocked();
+  const boardOpts = boardOptionsOf(node);
   // Each column's color, as the dots at the end of the Color row.
   const colorDots = (
     <span className="inline-flex items-center gap-1" aria-hidden="true">
@@ -173,7 +205,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
         <span
           key={i}
           className="w-3 h-3 rounded-full border border-divider"
-          style={{ background: `var(--pn-label-${isColumnColor(col.attrs.meta) ? (col.attrs.meta as string) : 'gray'}-ink)` }}
+          style={{ background: `var(--pn-label-${columnColorOf(col.attrs.meta as string | null) ?? 'gray'}-ink)` }}
         />
       ))}
     </span>
@@ -185,8 +217,8 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
       view={menu}
       onClose={closeMenu}
       onEscape={() => (menu === 'main' ? closeMenu() : setMenu('main'))}
-      // The Color view holds two rows of seven swatches; the main view only short rows.
-      className={menu === 'color' ? COLOR_MENU_WIDTH : 'w-60'}
+      // The Color view holds two rows of seven swatches; the main view holds short rows and toggles.
+      className={menu === 'color' ? COLOR_MENU_WIDTH : 'w-72'}
     >
       {menu === 'color' ? (
         <>
@@ -196,7 +228,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
               <div key={i} className="flex flex-col gap-1.5">
                 <span className="text-compact text-pn-muted truncate" dir="auto">{columnName(col, t)}</span>
                 <ColorSwatchRow
-                  selected={isColumnColor(col.attrs.meta) ? (col.attrs.meta as LookColor) : 'none'}
+                  selected={(columnColorOf(col.attrs.meta as string | null) as LookColor | null) ?? 'none'}
                   noneLabel={t('color.remove')}
                   colorLabel={(c) => t(`color.names.${c}`)}
                   onPick={(c) => edit((tr, pos) => setColumnColor(tr, pos, i, c))}
@@ -251,6 +283,22 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
             />
           </Group>
           <Group>
+            <ToggleItem
+              label={t('settings:appearance.checkboxesTitle')}
+              icon={<CheckSquare aria-hidden="true" />}
+              checked={boardOpts.checkboxes}
+              onClick={() => edit((tr, pos) => setBoardOptions(tr, pos, { checkboxes: !boardOpts.checkboxes }))}
+            />
+            {boardOpts.checkboxes && (
+              <ToggleItem
+                label={t('kanban.syncDone')}
+                icon={<ArrowsLeftRight aria-hidden="true" />}
+                checked={boardOpts.syncDone}
+                onClick={() => edit((tr, pos) => setBoardOptions(tr, pos, { syncDone: !boardOpts.syncDone }))}
+              />
+            )}
+          </Group>
+          <Group>
             <ActionItem
               label={t('kanban.removeBoard')}
               icon={<XSquare aria-hidden="true" />}
@@ -272,6 +320,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
       className={`pn-callout pn-callout-kanban${count > 0 ? ' pn-kanban-has-columns' : ''}${ownIcon ? ' pn-kanban-own-icon' : ''}`}
       data-callout=""
       data-type="kanban"
+      data-kanban-checkboxes={boardOpts.checkboxes ? undefined : 'false'}
       role="group"
       aria-label={titleEmpty ? t('callout.types.kanban') : `${t('callout.types.kanban')}: ${node.firstChild?.textContent ?? ''}`}
       style={{ ['--kanban-cols' as string]: Math.max(1, count) } as React.CSSProperties}
@@ -344,7 +393,7 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const dotsRef = useRef<HTMLSpanElement | null>(null);
   // The theme's label tokens, the colors the swatches show: gray without a color.
-  const own = isColumnColor(node.attrs.meta as string | null) ? (node.attrs.meta as LookColor) : null;
+  const own = columnColorOf(node.attrs.meta as string | null) as LookColor | null;
   const key = own ?? 'gray';
   // The icon that leads the title, the one the Icons & logos row sets.
   const iconPaths = useLookPaths(leadIconOf(node));
@@ -377,6 +426,8 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
 
   const p = menu ? place() : null;
   const total = p ? columnsOf(p.board).length : 0;
+  const syncDone = p ? boardOptionsOf(p.board).syncDone : false;
+  const isDoneCol = p ? doneColumnIndex(p.board) === p.index : false;
   const pick = (edit: (tr: Transaction, boardPos: number, index: number) => boolean) => {
     closeMenu();
     run(edit);
@@ -396,7 +447,7 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
           <BackRow title={t('shell:noteOptionsMenu.color')} onBack={() => setMenu('main')} />
           <div className="px-4 py-3">
             <ColorSwatchRow
-              selected={isColumnColor(node.attrs.meta as string | null) ? (node.attrs.meta as LookColor) : 'none'}
+              selected={own ?? 'none'}
               noneLabel={t('color.remove')}
               colorLabel={(c) => t(`color.names.${c}`)}
               onPick={(c) => run((tr, b, i) => setColumnColor(tr, b, i, c))}
@@ -432,6 +483,16 @@ export function KanbanColumnView({ node, editor, getPos }: NodeViewProps) {
               }}
             />
           </Group>
+          {syncDone && (
+            <Group>
+              <ActionItem
+                label={t('kanban.doneColumn')}
+                icon={<CheckCircle aria-hidden="true" />}
+                value={isDoneCol ? <Check aria-hidden="true" className="text-accent" /> : undefined}
+                onClick={() => pick((tr, b, i) => setDoneColumn(tr, b, i))}
+              />
+            </Group>
+          )}
           <Group>
             <ActionItem
               label={t('formatBar.moveLeft')}

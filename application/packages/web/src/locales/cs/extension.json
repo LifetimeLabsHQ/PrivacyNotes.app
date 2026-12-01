@@ -7,6 +7,7 @@
     "commandLock": "Zamknout trezor",
     "commandGenerate": "Vygenerovat heslo a zkopírovat ho",
     "commandSaveBookmark": "Uložit stránku jako záložku",
+    "commandSaveTabs": "Uložit otevřené karty jako záložky",
     "commandNewNote": "Napsat novou poznámku"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nová poznámka z výběru",
     "saveLinkBookmark": "Uložit odkaz jako záložku",
     "saveLinkedPage": "Uložit odkazovanou stránku jako poznámku",
-    "fillLogin": "Vyplnit přihlašovací údaje pro tento web",
-    "copyLogin": "Kopírovat přihlašovací údaje pro tento web",
-    "addLogin": "Přidat přihlašovací údaje pro tento web",
-    "generatePassword": "Vygenerovat heslo"
+    "fillLogin": "Vyplnit přihlašovací údaje",
+    "copyLogin": "Kopírovat přihlašovací údaje",
+    "addLogin": "Přidat přihlašovací údaje",
+    "saveTabBookmark": "Uložit kartu jako záložku",
+    "saveTabNote": "Uložit kartu jako poznámku",
+    "saveOpenTabs": "Uložit otevřené karty",
+    "saveSelectedTabs": "Uložit vybrané karty",
+    "saveTabsInBrand": "Uložit karty do PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Značky odděl mezerou nebo čárkou. Znak # je nepovinný.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Připojit tento prohlížeč",
     "step1": "Otevři PrivacyNotes na tomto počítači nebo use.privacynotes.app.",
-    "step2": "Otevři Nastavení > Rozšíření a zvol Vytvořit kód.",
+    "step2": "Otevři Nastavení > Ke stažení > Rozšíření prohlížeče a zvol Vytvořit kód.",
     "step3": "Vlož kód sem.",
     "codeLabel": "Kód z aplikace",
     "paste": "Vložit",
     "connect": "Připojit",
     "badCode": "Tento kód není úplný. Zkopíruj ho z aplikace znovu.",
-    "usedCode": "Tento kód je už použitý nebo starší než 10 minut. Vytvoř v aplikaci nový. Připojené prohlížeče najdeš v Nastavení > Rozšíření.",
+    "usedCode": "Tento kód je už použitý nebo starší než 10 minut. Vytvoř v aplikaci nový. Připojené prohlížeče najdeš v Nastavení > Ke stažení > Rozšíření prohlížeče.",
     "offline": "Nelze se spojit s PrivacyNotes. Zkontroluj připojení a zkus to znovu.",
     "connected": "Připojeno",
     "connectedClips": "Ukládání stránek je připravené.",
@@ -152,11 +157,34 @@
     "publicKeyCopied": "Veřejný klíč zkopírován",
     "autoLock": "Automatické zamykání",
     "lockHeader": "Zamknout trezor po",
+    "clearClipboard": "Vymazat schránku",
     "unlockToCopy": "Odemkni a kopíruj",
     "omniboxDefault": "Hledat %s v trezoru PrivacyNotes",
     "omniboxUnlock": "Odemkni PrivacyNotes a hledej",
     "moreOptions": "Další možnosti",
-    "editNotSaved": "Tvoje změna u {{name}} se do Trezoru nikdy nedostala, takže přihlašovací údaje mají pořád staré hodnoty. Uprav je znovu a změnu ulož."
+    "editNotSaved": "Tvoje změna u {{name}} se do Trezoru nikdy nedostala, takže přihlašovací údaje mají pořád staré hodnoty. Uprav je znovu a změnu ulož.",
+    "editCustomFieldsHelp": "Nová pole se přidají při příští synchronizaci. Stávající pole zůstávají v PrivacyNotes.",
+    "customFieldTooLong": "Název vlastního pole (max. 200) nebo hodnota (max. 4 000) je příliš dlouhá."
+  },
+  "cards": {
+    "addTitle": "Přidat kartu",
+    "editTitle": "Upravit kartu"
+  },
+  "ssh": {
+    "addTitle": "Přidat SSH klíč",
+    "editTitle": "Upravit SSH klíč",
+    "generateEd25519": "Vygenerovat pár klíčů Ed25519",
+    "generating": "Generování...",
+    "generateUnsupported": "Tento prohlížeč nepodporuje Ed25519. Vlož klíče ručně.",
+    "privateKeyReplacePlaceholder": "Uloženo v Trezoru PrivacyNotes - vlož nebo vygeneruj nový pro nahrazení",
+    "passphraseReplacePlaceholder": "Uloženo v Trezoru PrivacyNotes - napiš novou pro nahrazení",
+    "privateKeyEditHelp": "Tvůj stávající privátní klíč zůstává v PrivacyNotes, dokud nevložíš nebo nevygeneruješ nový.",
+    "privateKeyRevealHint": "Klikni pro zadání nebo zobrazení privátního klíče",
+    "hidePrivateKey": "Skrýt privátní klíč",
+    "showPrivateKey": "Zobrazit privátní klíč",
+    "fingerprintCopied": "Otisk zkopírován",
+    "privateKeyCopied": "Privátní klíč zkopírován",
+    "passphraseCopied": "Přístupová fráze zkopírována"
   },
   "shortcuts": {
     "notSet": "Nenastaveno",
@@ -174,6 +202,8 @@
     "clearsIn": "Vymaže se za {{seconds}} s",
     "copyFailed": "Nepodařilo se zkopírovat",
     "loginSaved": "Přihlašovací údaje uloženy",
+    "cardSaved": "Karta uložena",
+    "sshSaved": "SSH klíč uložen",
     "vaultNextSync": "V Trezoru se objeví při příští synchronizaci",
     "noteSaved": "Poznámka uložena",
     "notesNextSync": "V Poznámkách se objeví při příští synchronizaci",
@@ -222,6 +252,34 @@
     "title": "Složka a značky",
     "unlockToPick": "Odemkni Trezor pro výběr",
     "addTag": "Přidat značku...",
-    "proFolders": "Složky jsou funkce Pro. Otevři PrivacyNotes a přejdi na Pro."
+    "proFolders": "Složky jsou funkce Pro. Otevři PrivacyNotes a přejdi na Pro.",
+    "createInFolder": "Uvnitř {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Uložit karty",
+    "bookmarkAgain": "Uložit do záložek znovu",
+    "emptyTitle": "Žádné webové karty k uložení",
+    "emptyBody": "Nejdřív v tomto okně otevři jednu nebo více karet s weby.",
+    "collapsed_other": "Sloučeno {{count}} duplicitních otevřených karet",
+    "pinnedUnchecked": "Připnuté karty jsou na začátku nezaškrtnuté",
+    "groupFolders": "Ukládat skupiny karet jako složky",
+    "groupFoldersHelp": "Při synchronizaci vytvoří podsložky: {{groups}}",
+    "groupFoldersPro": "Složky ze skupin karet jsou funkce Pro. Otevři PrivacyNotes a přejdi na Pro.",
+    "groupFoldersUnlock": "Odemkni Trezor, aby se skupiny karet ukládaly jako složky",
+    "closeTabs": "Zavřít uložené karty",
+    "closeTabsHelp": "Po uložení zavře zaškrtnuté karty; připnuté karty zůstanou otevřené.",
+    "saveButton_other": "Uložit {{count}} karet",
+    "savedButton_other": "Uloženo {{count}} karet",
+    "noticeSaved_other": "Uloženo {{count}} karet",
+    "bookmarksNextSync": "V Záložkách se objeví při příští synchronizaci",
+    "failed": "Tyto karty se nepodařilo uložit. Zkus to znovu.",
+    "noticeSaved_one": "Uložena {{count}} karta",
+    "noticeSaved_few": "Uloženy {{count}} karty",
+    "savedButton_one": "Uložena {{count}} karta",
+    "savedButton_few": "Uloženy {{count}} karty",
+    "saveButton_one": "Uložit {{count}} kartu",
+    "saveButton_few": "Uložit {{count}} karty",
+    "collapsed_one": "Sloučena {{count}} duplicitní otevřená karta",
+    "collapsed_few": "Sloučeny {{count}} duplicitní otevřené karty"
   }
 }

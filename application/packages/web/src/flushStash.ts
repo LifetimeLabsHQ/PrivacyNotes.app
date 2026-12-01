@@ -12,6 +12,7 @@ import {
 } from '@notes/shared';
 import { logAuthEvent } from './authDiag';
 import { credentialKey, isDemoMode } from './demo';
+import { isWipeSignOutActive } from './liveSignIn';
 import { readStringList } from './localStore';
 
 /**
@@ -180,6 +181,9 @@ export function stashGeneration(): number {
 export function stashPendingEdit(noteId: string, body: string): void {
   // The demo keeps nothing once its tab closes, so it has nothing to stash.
   if (isDemoMode()) return;
+  // A destructive wipe already started (or announced in another tab): never resurrect edits into storage.
+  // Forced sign-outs that keep unsynced notes use a plain signout.* mark and stay unaffected.
+  if (isWipeSignOutActive()) return;
   if (body.length > MAX_STASH_BYTES) return;
   const stamp = { at: new Date().toISOString(), tab: TAB_ID, seq: ++stashCount };
   try {

@@ -252,8 +252,11 @@ export function PhraseInput({
         <ol
           dir="ltr" // rtl-ok: BIP-39 phrase word positions 1..24 always run LTR
           aria-hidden="true"
+          tabIndex={-1}
           data-phrase-chips=""
-          className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 select-none"
+          className={`grid grid-cols-3 sm:grid-cols-4 gap-1.5 select-none${
+            parsedWords.length > 12 ? ' max-h-28 overflow-y-auto sm:max-h-none sm:overflow-visible' : ''
+          }`}
         >
           {parsedWords.map((item) => (
             <li

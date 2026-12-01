@@ -1,3 +1,5 @@
+import { TOUCH_TARGET } from './touchTarget';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ACTIONS } from './ui/actions';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +16,7 @@ import { WindowedNoteRow, WindowedNoteCard } from './WindowedNoteItem';
 import { StorageBar } from './StorageBar';
 import { HoverLabel } from './HoverLabel';
 import { OverflowTip } from './OverflowTip';
+import { TodayRow, useTodayOpen, type TodayCards } from './TodayRow';
 import { JournalCalendarCard, JournalCalendarPopover, useJournalCalendarMood, useJournalCalendarShown, type CalendarCardExtras } from './JournalCalendar';
 import { EmptyState, KindChips } from './ui';
 import { TrashReplacedCopies } from './notesView/TrashReplacedCopies';
@@ -83,7 +86,7 @@ export interface NotesListProps {
   onClearTag: () => void;
   /** Bookmark row actions, for the link rows this list shows in All and
    *  Pinned. The Bookmarks pillar draws the same pair. */
-  onEditBookmark: (note: LocalNote) => void;
+  onOpenBookmark: (note: LocalNote) => void;
   onTrashBookmark: (note: LocalNote) => void;
   listHeaderLabel: string;
   /** Pillar switcher + drawer button, folded into this pane's title row. */
@@ -177,6 +180,9 @@ export interface NotesListProps {
   onNewEvent: (isoDate: string) => void;
   /** The check-in card, first in the list when the view shows it. */
   checkInCard?: ReactNode;
+  /** All and Notes: which of the cards above are in the list today, and what
+   *  the folded Today row reads to sum them up (TodayRow). */
+  today?: Omit<TodayCards, 'calendar'>;
   /** Trash: opens a note restored from a replaced copy of a note that is
    *  gone (notesView/TrashReplacedCopies.tsx). The list shows only with it. */
   onRestoredCopy?: (id: string) => void;
@@ -240,7 +246,7 @@ export function NotesList({
   onScopedListPrefsChange,
   onClearFolder,
   onClearTag,
-  onEditBookmark,
+  onOpenBookmark,
   onTrashBookmark,
   listHeaderLabel,
   onSelectView,
@@ -297,6 +303,7 @@ export function NotesList({
   onCreateDated,
   onNewEvent,
   checkInCard,
+  today,
   onRestoredCopy,
   checkInCardToggle,
   medicationCardToggle,
@@ -479,6 +486,10 @@ export function NotesList({
 
   const ItemComponent = viewMode === 'grid' ? WindowedNoteCard : WindowedNoteRow;
   const calendarShown = useJournalCalendarShown();
+  // All and Notes fold their cards behind one Today row; Journals keeps them open.
+  const todayOpen = useTodayOpen();
+  const calendarHere = ((view === 'all' && datedLists.notes) || (view === 'home' && datedLists.all)) && calendarShown && !search.trim() && !selectionMode;
+  const todayHere = (view === 'home' || view === 'all') && !!today && (today.checkIn || today.medication || calendarHere);
   const moodLook = useJournalCalendarMood();
   // The calendar card under a focus dots only the tracker's days, each in
   // the tone of its value; the day panel still lists every item.
@@ -530,7 +541,7 @@ export function NotesList({
           moreItems={selectionMore}
         />
       ) : (
-      <div className="shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
+      <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
         <ListNav
           hiddenViews={hiddenViews}
           view={view as Parameters<typeof ListNav>[0]['view']}
@@ -748,8 +759,9 @@ export function NotesList({
           />
         )}
       </div>
-      {/* The Files and Tasks pattern: one switch under the search for the
-          entries a list leaves out. Journals only: All follows it.
+      {/* One switch under the search for the entries the list leaves out,
+          kept in its own row here as the pillar's own (ui-patterns.md
+          section 220). Journals only: All follows it.
           Spec: docs/internal/issues/0439.md (Spec) */}
       {checkInToggle && view === 'journal' && (
         <div className="shrink-0 px-4 py-2 border-b border-divider">
@@ -775,14 +787,17 @@ export function NotesList({
       )}
       {view === 'calendar' ? calendarBody : view === 'dashboard' ? dashboard?.body : (
       <ItemList list={list} grid={viewMode === 'grid'} pullToSync onMouseDown={suppressShiftTextSelection}>
-        {checkInCard}
+        {todayHere && today && (
+          <TodayRow cards={{ ...today, calendar: calendarHere }} open={todayOpen} grid={viewMode === 'grid'} />
+        )}
+        {(!todayHere || todayOpen) && checkInCard}
         {view === 'journal' && calendarShown && !search.trim() && !selectionMode && (
           <JournalCalendarCard grid={viewMode === 'grid'} entries={calendarDays} onOpen={onOpenCalendarItem} onPick={onBackfillDate} onToday={() => onNew()} creates="journal" onEvent={onNewEvent} moodOf={moodLook && journalMoods && !focusMarks ? (d) => journalMoods.get(d) : undefined} marks={focusMarks ?? undefined} {...calendarExtras} />
         )}
         {/* Notes and All draw the same card once they hold a dated item. A day
             makes a note in Notes and a journal entry in All, where a date
             reads as a journal day. Spec: docs/internal/specs/note-date.md (section 4) */}
-        {((view === 'all' && datedLists.notes) || (view === 'home' && datedLists.all)) && calendarShown && !search.trim() && !selectionMode && (
+        {calendarHere && (!todayHere || todayOpen) && (
           <JournalCalendarCard
             grid={viewMode === 'grid'}
             entries={calendarDays}
@@ -902,7 +917,7 @@ export function NotesList({
             trailing={n.type === 'link' && view !== 'trash' && !selectionMode ? (
               <BookmarkRowActions
                 note={n}
-                onEdit={onEditBookmark}
+                onOpen={onOpenBookmark}
                 onTrash={onTrashBookmark}
                 onMenu={(note, e) => onOpenMenu(e, buildNoteMenu(note))}
                 tipPos={viewMode === 'grid' ? 'above-start' : 'start'}
@@ -979,12 +994,12 @@ function VaultKindChips({ filter, counts, onChange }: {
     Icon: k.Icon,
     count: counts?.[k.key],
   }));
-  return <KindChips kinds={kinds} value={filter} onChange={onChange} />;
+  return <KindChips variant="surface" expandActive kinds={kinds} value={filter} onChange={onChange} />;
 }
 
 /** The search row's square tools (the list options, Statistics): bordered, accent while open. */
 function listToolClass(on: boolean): string {
-  return `shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${
+  return `shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${TOUCH_TARGET} ${
     on ? 'bg-accent/10 border-accent text-accent-strong' : 'bg-surface-2 border-divider text-pn-muted hover:border-accent hover:text-accent'
   }`;
 }

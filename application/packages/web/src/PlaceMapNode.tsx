@@ -1,33 +1,66 @@
 /**
- * A map inside a note's body, put there with Insert > Location. Stored as a
- * fenced block that any Markdown app shows as readable text:
+ * A map (or GPS track map) inside a note's body, put there with Insert >
+ * Location, a GPX/KML/GeoJSON import, or dragging a route file into the note.
+ * Stored as a fenced block that any Markdown app shows as readable text:
  *
  *     ```map
  *     35.3606, 138.7274
  *     Taishikan hut
  *     ```
  *
- * The first line is the place, the second its optional name. The map loads by
- * itself when the note opens (owner, 2026-11-11): the person put it there on
- * purpose, as the map in the place window does when it opens. A
- * `geo:` link that came in with an import stays a plain link and never loads
- * anything. A fence the parse cannot read stays a code block, so nothing is
- * lost.
+ * An optional third line (`track: {...}`) carries simplified polyline points,
+ * waypoints and stats; when present, `PlaceTrackView` lazy-loads to draw the
+ * route, stats, elevation scrubber, and GPX download without adding bytes to
+ * the boot path.
  * Spec: docs/internal/specs/note-location.md (section 4b)
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Node, mergeAttributes } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { useTranslation } from 'react-i18next';
 import { MapPin, Notches } from './icons';
 import { HoverLabel } from './HoverLabel';
+import { lazyPart } from './chunkLoad';
 import { intlLocale } from './languages';
 import { IMAGE_WIDTH_MAX, clampImageWidth } from './imageWidth';
 import { openExternal } from './openExternal';
 import { MAP_FENCE, MAP_HEIGHT_DEFAULT, clampMapHeight, formatCoordinates, makeLocation, mapFenceBody, osmUrl, parseMapFence } from './noteLocation';
 import { ShownMap } from './notesView/NoteLocationChip';
 
-type MapAttrs = { lat: number; lng: number; label: string | null; width: number | null; height: number | null };
+const PlaceTrackViewLazy = lazyPart(() => import('./notesView/PlaceTrackView').then((m) => m.default));
+
+const TRACK_LINE_PREFIX = 'track: ';
+
+/** Split a ` ```map ` fence body into place lines + optional raw `track:` payload without pulling in `geoTrack.ts`. */
+function splitFenceTrackLine(raw: string): { placeText: string; trackRaw: string | null } {
+  const lines = raw.trim().split('\n');
+  let trackRaw: string | null = null;
+  const placeLines: string[] = [];
+  for (const line of lines) {
+    if (trackRaw === null && line.startsWith(TRACK_LINE_PREFIX)) {
+      const payload = line.slice(TRACK_LINE_PREFIX.length).trim();
+      if (payload.startsWith('{') && payload.length <= 65_536) trackRaw = payload;
+    } else {
+      placeLines.push(line);
+    }
+  }
+  return { placeText: placeLines.join('\n'), trackRaw };
+}
+
+function serializeFenceWithRawTrack(place: NonNullable<ReturnType<typeof makeLocation>>, trackRaw: string | null): string {
+  const base = mapFenceBody(place);
+  if (!trackRaw) return base;
+  return `${base}\n${TRACK_LINE_PREFIX}${trackRaw.replace(/`{3,}/g, '``')}`;
+}
+
+type MapAttrs = {
+  lat: number;
+  lng: number;
+  label: string | null;
+  track: string | null;
+  width: number | null;
+  height: number | null;
+};
 
 function PlaceMapView({ node, selected, editor, updateAttributes }: NodeViewProps) {
   const { t } = useTranslation('notes');
@@ -35,10 +68,7 @@ function PlaceMapView({ node, selected, editor, updateAttributes }: NodeViewProp
   const place = makeLocation(attrs.lat, attrs.lng, attrs.label ?? undefined);
   const width = clampImageWidth(attrs.width ?? IMAGE_WIDTH_MAX) ?? IMAGE_WIDTH_MAX;
   const height = clampMapHeight(attrs.height ?? MAP_HEIGHT_DEFAULT) ?? MAP_HEIGHT_DEFAULT;
-  // Tracked, not read once, as a file chip does (EncryptedAttachment.tsx):
-  // Read-only switches the same editor, which draws no block again, so a
-  // handle read at render time stayed on a read-only note and stayed away
-  // once the note could be edited again. `setEditable` emits an update.
+
   const [editable, setEditable] = useState(editor.isEditable);
   useEffect(() => {
     const sync = () => setEditable(editor.isEditable);
@@ -47,9 +77,6 @@ function PlaceMapView({ node, selected, editor, updateAttributes }: NodeViewProp
     return () => { editor.off('update', sync); };
   }, [editor]);
 
-  // The corner handle, as a picture's (EncryptedImage.tsx): the width is a
-  // percent of the column, the height is pixels, both follow the pointer and
-  // are written once, on release. The map's start edge and top stay put.
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [dragSize, setDragSize] = useState<{ width: number; height: number } | null>(null);
   const drag = useRef<{ x: number; y: number; px: number; h: number; column: number; dir: number } | null>(null);
@@ -84,82 +111,84 @@ function PlaceMapView({ node, selected, editor, updateAttributes }: NodeViewProp
     setDragSize(null);
   };
 
+  const resizeOverlay = editable ? (
+    <>
+      <div className="pn-map-resize">
+        <HoverLabel label={t('media:image.resizeHint')} position="start" disabled={dragSize !== null}>
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={t('media:image.resizeHint')}
+            className="pn-resize-plate cursor-nwse-resize rtl:cursor-nesw-resize"
+            onPointerDown={resizeStart}
+            onPointerMove={resizeMove}
+            onPointerUp={resizeEnd}
+            onPointerCancel={resizeEnd}
+            onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+            onDragStart={(e) => e.preventDefault()}
+          >
+            <Notches aria-hidden="true" className="rtl:-scale-x-100" />
+          </button>
+        </HoverLabel>
+      </div>
+      {dragSize && (
+        <span className="pn-map-resize-value">
+          {(dragSize.width / 100).toLocaleString(intlLocale(), { style: 'percent' })}
+        </span>
+      )}
+    </>
+  ) : null;
+
   return (
     <NodeViewWrapper
-      // my-6 (24px), one line of body text, as the file block has: the gap
-      // above and below holds the "Add a line" hint (editorAddLine.ts) with
-      // room for the pointer.
       className={`pn-place-map my-6 rounded-lg ${selected ? 'outline outline-2 outline-accent' : ''}`}
       contentEditable={false}
     >
       {place && (
         <div ref={boxRef} className="flex flex-col gap-1.5" style={{ width: `${shown.width}%` }}>
-          {/* The header is the block's drag handle; a press on the map moves
-              the map (stopEvent below). A div, not a p: the editor sizes
-              every p as body text. */}
-          <div data-drag-handle className="flex cursor-grab items-center gap-1.5 text-small text-pn-muted active:cursor-grabbing">
-            <MapPin className="shrink-0 text-accent" aria-hidden="true" />
-            <a
-              href={osmUrl(place.lat, place.lng)}
-              // A drag that starts on the name moves the block, never the link.
-              draggable={false}
-              className="truncate underline"
-              dir="auto"
-              onClick={(e) => {
-                if (e.defaultPrevented) return;
-                e.preventDefault();
-                openExternal(osmUrl(place.lat, place.lng), { browser: true });
-              }}
-            >
-              {place.label ?? formatCoordinates(place)}
-            </a>
-          </div>
-          <div
-            className="relative"
-            data-map-surface=""
-            // The browser's own drag (a credit link, a stray selection) would
-            // drop the block's page text into the note: the map area never
-            // starts one. The map pans on its own pointer events.
-            onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
-          >
-            <ShownMap place={place} height={shown.height} />
-            {editable && (
-              <>
-                {/* A button so ProseMirror leaves its events alone, out of
-                    the Tab order like a picture's; above the credit line. */}
-                <div className="pn-map-resize">
-                  <HoverLabel label={t('media:image.resizeHint')} position="start" disabled={dragSize !== null}>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-label={t('media:image.resizeHint')}
-                      className="pn-resize-plate cursor-nwse-resize rtl:cursor-nesw-resize"
-                      onPointerDown={resizeStart}
-                      onPointerMove={resizeMove}
-                      onPointerUp={resizeEnd}
-                      onPointerCancel={resizeEnd}
-                      onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-                      onDragStart={(e) => e.preventDefault()}
-                    >
-                      <Notches aria-hidden="true" className="rtl:-scale-x-100" />
-                    </button>
-                  </HoverLabel>
-                </div>
-                {dragSize && (
-                  <span className="pn-map-resize-value">
-                    {(dragSize.width / 100).toLocaleString(intlLocale(), { style: 'percent' })}
-                  </span>
-                )}
-              </>
-            )}
-          </div>
+          {attrs.track ? (
+            <Suspense fallback={<div style={{ height: shown.height }} aria-hidden="true" />}>
+              <PlaceTrackViewLazy
+                place={place}
+                rawTrack={attrs.track}
+                height={shown.height}
+                resizeOverlay={resizeOverlay}
+              />
+            </Suspense>
+          ) : (
+            <>
+              <div data-drag-handle className="flex cursor-grab items-center gap-1.5 text-small text-pn-muted active:cursor-grabbing">
+                <MapPin className="shrink-0 text-accent" aria-hidden="true" />
+                <a
+                  href={osmUrl(place.lat, place.lng)}
+                  draggable={false}
+                  className="truncate underline"
+                  dir="auto"
+                  onClick={(e) => {
+                    if (e.defaultPrevented) return;
+                    e.preventDefault();
+                    openExternal(osmUrl(place.lat, place.lng), { browser: true });
+                  }}
+                >
+                  {place.label ?? formatCoordinates(place)}
+                </a>
+              </div>
+              <div
+                className="relative"
+                data-map-surface=""
+                onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
+              >
+                <ShownMap place={place} height={shown.height} />
+                {resizeOverlay}
+              </div>
+            </>
+          )}
         </div>
       )}
     </NodeViewWrapper>
   );
 }
 
-/** Whether the last press in a map block began on the map (one pointer at a time). */
 let pressInMap = false;
 
 export const PlaceMapNode = Node.create({
@@ -174,7 +203,7 @@ export const PlaceMapNode = Node.create({
       lat: { default: 0 },
       lng: { default: 0 },
       label: { default: null },
-      // Null is the default size: the full column, MAP_HEIGHT_DEFAULT tall.
+      track: { default: null },
       width: { default: null },
       height: { default: null },
     };
@@ -183,14 +212,13 @@ export const PlaceMapNode = Node.create({
   parseHTML() {
     return [
       {
-        // Above the code block's own `pre` rule: a `map` fence that reads as a
-        // place becomes this node, anything else stays a code block.
         tag: 'pre',
         priority: 60,
         getAttrs(dom) {
           const code = (dom as HTMLElement).querySelector('code');
           if (!code || !code.classList.contains(`language-${MAP_FENCE}`)) return false;
-          const place = parseMapFence(code.textContent ?? '');
+          const { placeText, trackRaw } = splitFenceTrackLine(code.textContent ?? '');
+          const place = parseMapFence(placeText);
           if (!place) return false;
           const el = dom as HTMLElement;
           const w = el.dataset['width'] ? clampImageWidth(Number(el.dataset['width'])) : null;
@@ -199,6 +227,7 @@ export const PlaceMapNode = Node.create({
             lat: place.lat,
             lng: place.lng,
             label: place.label ?? null,
+            track: trackRaw,
             width: w === IMAGE_WIDTH_MAX ? null : w,
             height: h === MAP_HEIGHT_DEFAULT ? null : h,
           };
@@ -209,22 +238,16 @@ export const PlaceMapNode = Node.create({
 
   renderHTML({ node, HTMLAttributes }) {
     const place = makeLocation(node.attrs['lat'], node.attrs['lng'], node.attrs['label'] ?? undefined);
+    const trackRaw = typeof node.attrs['track'] === 'string' ? node.attrs['track'] : null;
     const size = {
       ...(node.attrs['width'] ? { 'data-width': String(node.attrs['width']) } : {}),
       ...(node.attrs['height'] ? { 'data-height': String(node.attrs['height']) } : {}),
     };
-    return ['pre', mergeAttributes(HTMLAttributes, size), ['code', { class: `language-${MAP_FENCE}` }, place ? mapFenceBody(place) : '']];
+    return ['pre', mergeAttributes(HTMLAttributes, size), ['code', { class: `language-${MAP_FENCE}` }, place ? serializeFenceWithRawTrack(place, trackRaw) : '']];
   },
 
   addNodeView() {
     return ReactNodeViewRenderer(PlaceMapView as never, {
-      // The map's own area keeps its presses, drags, pinches and wheel: the
-      // editor never sees them, so it neither selects nor starts to drag the
-      // block from there. A block dragged over the map can still drop. Every
-      // other event (the header, the drag handle) goes to the editor.
-      // A drag counts by where the press began: with the block selected, the
-      // browser starts a selection drag whose target is the whole block, so a
-      // press on the map would otherwise move the block (into a table, once).
       stopEvent: ({ event }) => {
         const target = event.target as Element | null;
         const inMap = Boolean(target?.closest?.('[data-map-surface]'));
@@ -248,17 +271,11 @@ export const PlaceMapNode = Node.create({
         ) {
           const place = makeLocation(node.attrs.lat, node.attrs.lng, node.attrs.label ?? undefined);
           if (!place) return;
-          // The size rides on the fence line, only where it is not the default.
           const size = `${node.attrs.width ? ` width=${node.attrs.width}` : ''}${node.attrs.height ? ` height=${node.attrs.height}` : ''}`;
-          // The name is one line with no run of three backticks (makeLocation,
-          // mapFenceBody), so the closing fence is always this one.
-          state.write(`\`\`\`${MAP_FENCE}${size}\n${mapFenceBody(place)}\n\`\`\``);
+          state.write(`\`\`\`${MAP_FENCE}${size}\n${serializeFenceWithRawTrack(place, node.attrs.track)}\n\`\`\``);
           state.closeBlock(node);
         },
-        parse: {
-          // The fence comes in through markdown-it as `pre > code.language-map`,
-          // which parseHTML above turns into this node.
-        },
+        parse: {},
       },
     };
   },

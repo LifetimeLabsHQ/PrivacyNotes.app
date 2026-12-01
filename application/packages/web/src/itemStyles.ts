@@ -61,6 +61,29 @@ export const LOOK_COLORS = [
 ] as const;
 export type LookColor = (typeof LOOK_COLORS)[number];
 
+/**
+ * Pre-composited light-mode note background hex for each LookColor: the exact
+ * `--pn-label-<color>-tint` (18% alpha) composited over `#ffffff`. Used by
+ * standalone HTML exports, PDF/print stylesheets, and native print margin fills
+ * so layered print surfaces (`@page`, `html`, `body`, `.pn-print-sheet`) never
+ * double-blend a translucent wash.
+ * Pinned against `packages/web/src/index.css` in `tests/labelContrast.test.ts`.
+ */
+export const NOTE_LIGHT_BG: Readonly<Record<LookColor, string>> = {
+  gray: '#e9ebec',
+  red: '#ffe4e4',
+  orange: '#ffebd9',
+  yellow: '#fef6d5',
+  lime: '#eff9d7',
+  green: '#d9f2e0',
+  teal: '#d3f2f4',
+  blue: '#daedfc',
+  indigo: '#e2e7fe',
+  purple: '#ece6fe',
+  grape: '#f6e2fb',
+  pink: '#fce3ec',
+};
+
 export function isLookColor(v: unknown): v is LookColor {
   return typeof v === 'string' && (LOOK_COLORS as readonly string[]).includes(v);
 }
@@ -469,6 +492,21 @@ export function resolveNoteLook(
   return color ? { color, style } : null;
 }
 
+/**
+ * Background color a note shows in the editor (ignoring temporary list
+ * filters), or null when the note sits on plain paper. Shared by HTML export,
+ * PDF/print, and burn shares so every output matches the open note 1:1 (#1020).
+ */
+export function resolveNoteBackgroundColor(
+  note: { id: string; tags: readonly string[]; folderId?: string | null },
+  styles: ItemStyles,
+  tintNotes: boolean,
+  style: NoteColorStyle,
+): LookColor | null {
+  const look = resolveNoteLook(note.id, note.tags, note.folderId, styles, tintNotes, style);
+  return look?.style === 'background' ? look.color : null;
+}
+
 /** The icon of a folder or tag whose "Show on notes" switch is on, else null. */
 function iconOnNotes(styles: ItemStyles, key: string): string | null {
   const entry = styles[key];
@@ -483,6 +521,8 @@ function iconOnNotes(styles: ItemStyles, key: string): string | null {
  * parents. Else null: the type icon. Every item type takes it, as an own icon
  * replaces every type icon; the type's box color still tells the type.
  * `folderChain` is the item's folder followed by its ancestors, nearest first.
+ * `isLiveIcon` skips references to deleted custom icons so inheritance still
+ * applies instead of falling back to the type icon.
  * Spec: docs/internal/specs/folder-tag-icons.md (section 4.11)
  */
 export function resolveNoteIcon(
@@ -490,16 +530,82 @@ export function resolveNoteIcon(
   tags: readonly string[],
   folderChain: readonly string[],
   styles: ItemStyles,
+  isLiveIcon?: (icon: string) => boolean,
 ): string | null {
-  const own = noteOwnIcon(styles, noteId);
+  const usable = (icon: string | null) => (icon && (!isLiveIcon || isLiveIcon(icon)) ? icon : null);
+  const own = usable(noteOwnIcon(styles, noteId));
   if (own) return own;
   for (const tag of sortTags([...tags])) {
-    const icon = iconOnNotes(styles, tagLookKey(tag));
+    const icon = usable(iconOnNotes(styles, tagLookKey(tag)));
     if (icon) return icon;
   }
   for (const id of folderChain) {
-    const icon = iconOnNotes(styles, folderLookKey(id));
+    const icon = usable(iconOnNotes(styles, folderLookKey(id)));
     if (icon) return icon;
   }
   return null;
+}
+
+export interface OverriddenItemIcons {
+  /** Note ids with a per-note icon that overrides this folder or tag. */
+  noteIds: string[];
+  /** Subfolder ids whose own "Apply to all items" switch overrides this folder. */
+  subfolderIds: string[];
+}
+
+/**
+ * Finds per-note icons and (for folders) subfolder `notes` switches inside
+ * the target folder or tag that would override its "Apply to all items" icon.
+ */
+export function findOverriddenItemIcons(
+  target: { kind: 'folder'; folderId: string } | { kind: 'tag'; tag: string },
+  items: readonly { id: string; folderId: string | null; tags: readonly string[] }[],
+  folders: FolderDef[],
+  styles: ItemStyles,
+  isLiveIcon?: (icon: string) => boolean,
+): OverriddenItemIcons {
+  const usable = (icon: string | null) => (icon && (!isLiveIcon || isLiveIcon(icon)) ? icon : null);
+  const noteIds: string[] = [];
+  const subfolderIds: string[] = [];
+
+  if (target.kind === 'folder') {
+    const scopeIds = subtreeIds(folders, target.folderId);
+    for (const id of scopeIds) {
+      if (id !== target.folderId && usable(iconOnNotes(styles, folderLookKey(id)))) {
+        subfolderIds.push(id);
+      }
+    }
+    for (const item of items) {
+      if (item.folderId && scopeIds.has(item.folderId) && usable(noteOwnIcon(styles, item.id))) {
+        noteIds.push(item.id);
+      }
+    }
+  } else {
+    for (const item of items) {
+      if (item.tags.includes(target.tag) && usable(noteOwnIcon(styles, item.id))) {
+        noteIds.push(item.id);
+      }
+    }
+  }
+
+  return { noteIds, subfolderIds };
+}
+
+/**
+ * Clears per-note icons and (for folders) subfolder `notes` switches so every
+ * item in the target folder or tag inherits its icon. Leaves note colors and
+ * subfolder sidebar icons untouched.
+ */
+export function clearOverriddenItemIcons(
+  styles: ItemStyles,
+  overridden: Pick<OverriddenItemIcons, 'noteIds' | 'subfolderIds'>,
+): ItemStyles {
+  let next = styles;
+  for (const id of overridden.noteIds) {
+    next = setItemLook(next, noteLookKey(id), { icon: null });
+  }
+  for (const id of overridden.subfolderIds) {
+    next = setItemLook(next, folderLookKey(id), { notes: null });
+  }
+  return next;
 }

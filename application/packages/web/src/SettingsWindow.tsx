@@ -4,13 +4,14 @@ import { ensureSettingsSearchLoaded } from './i18n';
 import { isImeComposing } from './imeComposing';
 import { APP_KEYS, keyText, matchesKey } from './shortcutMatch';
 import { useEdgeSwipe, EDGE_START_PX } from './useEdgeSwipe';
-import { ArrowLeft, ArrowSquareOut, CaretRight, X } from './icons';
+import { ArrowLeft, ArrowSquareOut, X } from './icons';
 import { HoverLabel } from './HoverLabel';
-import { AccentBar, HeadlineRule, SETTINGS_EYEBROW } from './settingsUI';
+import { AccentBar, HeadlineRule, SETTINGS_CARD, SETTINGS_CARD_REST, SETTINGS_EYEBROW } from './settingsUI';
 import { PaneTabMemory } from './settingsPaneTab';
 import type { SettingsShellProps as Props } from './SettingsShell';
 import { Button, CloseButton, FIELD_CLASS, Kbd } from './ui';
 import { NO_TEXT_ASSIST } from './formFields';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import {
   ANDROID_LIKE,
   NATIVE_PHONE,
@@ -75,6 +76,8 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
     edge,
     wide,
     docked,
+    canDock,
+    canFull,
     isMobile,
     insets,
     mountReady,
@@ -141,13 +144,19 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
     changeQuery('');
   }
 
-  function openCategory(id: string, tab?: string) {
+  function openCategory(id: string, tab?: string, settingId?: string) {
     if (query) clearSearch();
     paneTabs.clear();
-    setLanding(tab ? { id, tab, flash: false } : null);
+    setLanding(
+      settingId
+        ? { id: settingId, ...(tab ? { tab } : {}), flash: true }
+        : tab
+          ? { id, tab, flash: false }
+          : null,
+    );
     setActiveId(id);
-    // A landing on a tab remounts the pane, which opens on it.
-    if (tab) setPaneKey((k) => k + 1);
+    // A landing on a tab or row remounts the pane, which opens on it.
+    if (tab || settingId) setPaneKey((k) => k + 1);
   }
 
   function pick(hit: Hit) {
@@ -215,15 +224,18 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
   const active = categories.find((c) => c.id === activeId && !c.href) ?? null;
 
   // Phone: a swipe from the left edge goes back from a page to the list, as
-  // the arrow does (#839) and as Android Back does through `onEscape`. Only
-  // while Settings is the topmost overlay, and never from a field or a slider.
+  // the arrow does (#839) and as Android Back does through `onEscape`, and
+  // from the list it closes Settings, so nobody has to reach for the X at
+  // the top. Only while Settings is the topmost overlay, and never from a
+  // field or a slider.
   useEdgeSwipe(
     () => {
       if (!onTop()) return;
+      if (!active) { onClose(); return; }
       setLanding(null);
       setActiveId(null);
     },
-    isMobile && !docked && !!active,
+    isMobile && !docked,
     (t) => {
       if (t.clientX > EDGE_START_PX) return false;
       const el = t.target instanceof Element ? t.target : null;
@@ -368,7 +380,8 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
     <WindowSizeButtons
       docked={docked}
       wide={wide}
-      isMobile={isMobile}
+      canDock={canDock}
+      canFull={canFull}
       pickSize={pickSize}
       flipEdge={flipEdge}
     />
@@ -388,7 +401,9 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
   const phoneHeight = ANDROID_LIKE ? 'h-full' : 'h-[var(--pn-app-h,100%)]';
   const phoneFill = docked
     ? dockPanelClass(edge)
-    : `w-full flex flex-col text-pn bg-surface-2 ${phoneHeight} ${SAFE_INSET_PAD} sm:p-0 sm:max-w-2xl sm:h-[92vh] sm:max-h-[min(960px,100%)] sm:rounded-lg sm:border sm:border-divider`;
+    : wide
+      ? `w-full h-full max-h-full flex flex-col text-pn bg-surface-2 ${SAFE_INSET_PAD}`
+      : `w-full flex flex-col text-pn bg-surface-2 ${phoneHeight} ${SAFE_INSET_PAD} sm:p-0 sm:max-w-2xl sm:h-[92vh] sm:max-h-[min(960px,100%)] sm:rounded-lg sm:border sm:border-divider`;
   // The docked panel takes the focus and its own Escape (see `onDockedKey`).
   const dockProps = docked ? { ref: dockRef, tabIndex: -1, onKeyDown: onDockedKey } : {};
   if (stacked) {
@@ -414,6 +429,14 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
         </div>,
       );
     }
+    const grouped: { group: string; items: typeof categories }[] = [];
+    for (const c of categories) {
+      const name = c.group ?? '';
+      const last = grouped[grouped.length - 1];
+      if (last && last.group === name) last.items.push(c);
+      else grouped.push({ group: name, items: [c] });
+    }
+    const tileClass = `${SETTINGS_CARD} ${SETTINGS_CARD_REST} !px-3 !py-2.5 text-body text-pn`;
     return backdrop(
       <div className={phoneFill} {...dockProps}>
         <div className="flex items-center justify-between px-4 py-3 border-b border-divider">
@@ -424,47 +447,60 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
         {searching ? (
           <div className="flex-1 min-h-0 flex flex-col">{results}</div>
         ) : (
-          <nav className="flex-1 overflow-y-auto py-1">
-            {categories.map((c, i) => (
-              <Fragment key={c.id}>
-                {c.group && c.group !== categories[i - 1]?.group && (
-                  <div className={`px-4 pt-3 pb-1 ${SETTINGS_EYEBROW}`}>
-                    {c.group}
+          <nav className="flex-1 overflow-y-auto px-4 pt-2 pb-4 space-y-4">
+            {grouped.map((g, gi) => (
+              <div key={g.group || gi} className="space-y-1.5">
+                {g.group && (
+                  <div className={SETTINGS_EYEBROW}>
+                    {g.group}
                   </div>
                 )}
-                {c.href ? (
-                  <a
-                    href={c.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full flex items-center gap-3 px-4 py-3 text-body text-start text-pn hover:bg-surface-1 transition"
-                  >
-                    <span className="shrink-0 text-accent">{c.icon}</span>
-                    <span className="flex-1 inline-flex items-center gap-1.5">
-                      {c.label}
-                      <ArrowSquareOut className="text-accent shrink-0" />
-                    </span>
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => openCategory(c.id)}
-                    aria-label={c.badgeTip ? `${c.label} - ${c.badgeTip}` : undefined}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-body text-start text-pn hover:bg-surface-1 transition"
-                  >
-                    <span className="relative inline-flex shrink-0 text-accent">
-                      {c.icon}
-                      {c.badgeTip && <UpdateDot ring="ring-surface-2" />}
-                    </span>
-                    <span className="flex-1">{c.label}</span>
-                    <CaretRight className="text-pn-muted shrink-0" />
-                  </button>
-                )}
-              </Fragment>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(9.75rem,1fr))] gap-2">
+                  {g.items.map((c) =>
+                    c.href ? (
+                      <a
+                        key={c.id}
+                        href={c.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={tileClass}
+                      >
+                        <span className="shrink-0 text-accent">{c.icon}</span>
+                        <span className="min-w-0 flex-1 inline-flex items-center gap-1.5">
+                          <span className="truncate font-medium">{c.label}</span>
+                          <ArrowSquareOut className="text-accent shrink-0" />
+                        </span>
+                      </a>
+                    ) : (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => openCategory(c.id)}
+                        aria-label={c.badgeTip ? `${c.label} - ${c.badgeTip}` : undefined}
+                        className={tileClass}
+                      >
+                        <span className="relative inline-flex shrink-0 text-accent">
+                          {c.icon}
+                          {c.badgeTip && <UpdateDot ring="ring-surface-2" />}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-medium">{c.label}</span>
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
             ))}
+            {/* On a phone Sign out ends the list. Pinned under it, the
+                button sat where the thumb rests and was pressed by accident;
+                the docked desktop panel keeps it pinned below. */}
+            {footer && isMobile && !docked && (
+              <div className="border-t border-divider pt-3">
+                {footer}
+              </div>
+            )}
           </nav>
         )}
-        {footer && !searching && (
+        {footer && !searching && !(isMobile && !docked) && (
           <div className="border-t border-divider p-3">
             {footer}
           </div>
@@ -499,7 +535,10 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
         ? 'border border-divider rounded-lg max-w-2xl max-h-[min(85vh,100%)]'
         : 'border border-divider rounded-lg max-w-4xl xl:max-w-5xl h-[92vh] max-h-[min(960px,100%)]'
     }`}>
-      <div className="flex items-center gap-4 px-5 py-3 border-b border-divider">
+      <div
+        {...(wide && !NATIVE_PHONE ? MAC_DRAG_PROPS : {})}
+        className={`flex items-center gap-4 px-5 py-3 border-b border-divider${wide && !NATIVE_PHONE ? ' pn-mac-full-head' : ''}`}
+      >
         {alone ? (
           <button
             type="button"

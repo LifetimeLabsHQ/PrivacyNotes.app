@@ -298,6 +298,9 @@
     "collapse": "Bölümü daralt",
     "expand": "Bölümü genişlet"
   },
+  "completedTasks": {
+    "title": "Tamamlananlar"
+  },
   "math": {
     "sourceLabel": "LaTeX kodu"
   },
@@ -379,6 +382,8 @@
     "columnCount_other": "{{count}} sütun",
     "cardCount_other": "{{count}} kart",
     "addColumn": "Sütun ekle",
+    "syncDone": "İşaretlileri Tamamlandı'ya taşı",
+    "doneColumn": "Tamamlandı sütunu",
     "removeBoard": "Panoyu kaldır",
     "moveTo": "Şuraya taşı",
     "cardCount_one": "{{count}} kart",

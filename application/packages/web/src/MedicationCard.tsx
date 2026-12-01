@@ -9,7 +9,8 @@ import { checkInEntry } from './checkIn';
 import { useToday } from './ListGroupHeader';
 import { activeLocale } from './i18n';
 import { MedicationRows } from './trackers/MedicationPill';
-import { medicationRowsOn, takenOfRows } from './medicationDoses';
+import { historyDaysOf, medicationRowsOn, takenOfRows, upcomingAfterTaken } from './medicationDoses';
+import { useTrackerHistory } from './trackerLastLogged';
 import { Badge, Button, EmptyState, ProgressBar, Snackbar } from './ui';
 import type { JournalTrackerData, MedicationLogEntry, MedicationTemplate } from './trackerTypes';
 import type { TrackerSetupTab } from './TrackerConfig';
@@ -112,8 +113,11 @@ export function MedicationCard(p: Props) {
   const entry = checkInEntry(p.notes, today);
   const guarded = !!entry && (p.isGated(entry) || entry.locked === 1);
   const logs = entry && !guarded ? (entry.trackers as JournalTrackerData | undefined)?.medications : undefined;
-  const rows = medicationRowsOn(p.medications, logs, today);
-  if (rows.length === 0) {
+  const history = useTrackerHistory();
+  const historyDays = historyDaysOf(history);
+  const rows = medicationRowsOn(p.medications, logs, today, historyDays, today);
+  const upcoming = upcomingAfterTaken(p.medications, today, historyDays, logs, today);
+  if (rows.length === 0 && upcoming.length === 0) {
     if (!p.home) return null;
     return shell(
       <div className="flex h-full flex-col items-center justify-center gap-2 py-2 text-center">
@@ -201,11 +205,13 @@ export function MedicationCard(p: Props) {
           <Pill aria-hidden="true" className="shrink-0 text-accent" />
           <span className="truncate">{t('trackers:labels.medication')}</span>
         </span>
-        {expected > 0 && (
+        {expected > 0 ? (
           <Badge tone={taken === expected ? 'success' : 'neutral'}>
             <span className="tabular-nums">{taken}/{expected}</span>
           </Badge>
-        )}
+        ) : rows.length === 0 && upcoming.length > 0 ? (
+          <Badge tone="neutral">{t('trackers:medication.noneDueToday')}</Badge>
+        ) : null}
         <span className="flex-1" />
         {gear}
       </div>
@@ -222,7 +228,9 @@ export function MedicationCard(p: Props) {
           onChange={(next: MedicationLogEntry[]) => {
             // Auto-fold only when completing the final scheduled dose; keep the
             // reopened card open when logging as-needed doses or adjusting rows.
-            if (expected > 0 && taken < expected && takenOfRows(rows, next).taken === expected) setOpen(false);
+            const nextRows = medicationRowsOn(p.medications, next, today, historyDays, today);
+            const nextCount = takenOfRows(nextRows, next);
+            if (expected > 0 && taken < expected && nextCount.expected > 0 && nextCount.taken === nextCount.expected) setOpen(false);
             void p.onSave(today, { medications: next });
           }}
           templates={p.medications}

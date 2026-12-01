@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { ArrowLineDown, BellRinging, BellSimple, CalendarCheck, CalendarDots, Cake, Clock, Devices, Hash, Eye, Globe, Sun } from './icons';
+import { ArrowLineDown, BellRinging, BellSimple, CalendarCheck, CalendarDots, Cake, Check, Clock, Devices, Hash, Eye, Globe, Lock, Sun } from './icons';
 import { FeedSubscribeForm, SubscribedFeeds, type FeedsControl } from './calendarFeedUI';
-import { ROW_TITLE, RowTitle, SectionEyebrow, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsSegClass, ResetDefaultsButton } from './settingsUI';
+import { ROW_TITLE, RowTitle, SectionEyebrow, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsChipClass, settingsSegClass, ResetDefaultsButton } from './settingsUI';
 import { Switch } from './Switch';
 import { Callout, ProMark, Select } from './ui';
 import { formatDay, toLocalIso, weekdayDate, weekdayLabel, WEEK_STARTS, WEEK_START_DAY, type WeekStart } from './intlFormat';
@@ -10,8 +10,9 @@ import { firstWeekday } from './MonthGrid';
 import { isTime } from './schedule';
 import { TimeInput as TimeField } from './TimeInput';
 import { alertLabel, ALL_DAY_ALERTS, TIMED_ALERTS } from './scheduleText';
+import { VAULT_EXPIRY_ALERT_DAYS } from './vaultExpiry';
 import type { CalendarSettings as Settings } from './userSettings';
-import { defaultCalendarSettings, defaultSettings } from './userSettingsShape';
+import { defaultCalendarSettings, defaultReminderTitleKinds, defaultSettings, type ReminderTitleKind } from './userSettingsShape';
 import { ReminderPermissionControl, useReminderPermission, useRemindersThrough, REMINDER_PLATFORM } from './notesView/useReminders';
 
 /**
@@ -25,6 +26,14 @@ import { ReminderPermissionControl, useReminderPermission, useRemindersThrough, 
 
 const FIELD = 'w-24 rounded-md bg-track border border-divider px-2.5 py-1.5 text-body text-pn text-center tabular-nums focus:border-accent focus:outline-none';
 const NONE = 'none';
+
+const REMINDER_TITLE_CHIPS: readonly { key: ReminderTitleKind; label: (t: ReturnType<typeof useTranslation<'settings'>>['t'], ts: ReturnType<typeof useTranslation<'shell'>>['t']) => string }[] = [
+  { key: 'notes', label: (t) => t('calendar.reminderTitleNotes') },
+  { key: 'tasks', label: (_, ts) => ts('tagsRail.tasks') },
+  { key: 'birthdays', label: (_, ts) => ts('calendar.birthdays') },
+  { key: 'vault', label: (t) => t('calendar.reminderTitleVault') },
+  { key: 'medications', label: (t) => t('calendar.reminderTitleMedications') },
+];
 
 /** A time field of a settings row; it cannot be emptied. */
 export function TimeInput({ value, onCommit, label }: { value: string; onCommit: (t: string) => void; label: string }) {
@@ -58,7 +67,13 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
   }));
   const firstDay = weekdayLabel(weekdayDate(firstWeekday(intlLocale(), weekStart)), 'long');
 
-  const dayAlertRow = (icon: typeof Sun, title: string, current: { days: number; at: string } | null, write: (v: { days: number; at: string } | null) => void) => (
+  const dayAlertRow = (
+    icon: typeof Sun,
+    title: string,
+    current: { days: number; at: string } | null,
+    write: (v: { days: number; at: string } | null) => void,
+    options: readonly number[] = ALL_DAY_ALERTS,
+  ) => (
     <div className={SETTINGS_ROW}>
       <RowTitle icon={icon}>{title}</RowTitle>
       <div className="flex items-center gap-2 text-body">
@@ -69,7 +84,7 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
           aria-label={title}
         >
           <option value={NONE}>{ts('alerts.none')}</option>
-          {ALL_DAY_ALERTS.map((days) => (
+          {options.map((days) => (
             <option key={days} value={days}>{days === 0 ? ts('alerts.onDay') : ts('alerts.daysBefore', { count: days })}</option>
           ))}
         </Select>
@@ -134,16 +149,53 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
           <ReminderPermissionControl />
         </div>
         {/* The daily check-in reminder lives in Settings > Trackers > Check-in. */}
-        <Switch
-          setting="calendar.reminderTitles"
-          label={t('calendar.reminderTitles')}
-          icon={<Eye className="text-accent" />}
-          labelClassName={ROW_TITLE}
-          description={t('calendar.reminderTitlesHelp')}
-          checked={value.reminderTitles}
-          onChange={(on) => set({ reminderTitles: on })}
-          className="py-3"
-        />
+        <div data-setting="calendar.reminderTitles" className="py-3">
+          <Switch
+            label={t('calendar.reminderTitles')}
+            icon={<Eye className="text-accent" />}
+            labelClassName={ROW_TITLE}
+            description={t('calendar.reminderTitlesHelp')}
+            checked={value.reminderTitles}
+            onChange={(on) => {
+              if (on && !Object.values(value.reminderTitleKinds).some(Boolean)) {
+                const nextKinds = defaultReminderTitleKinds();
+                set({ reminderTitles: true, reminderTitleKinds: nextKinds, privateVaultReminders: !nextKinds.vault });
+              } else {
+                set({ reminderTitles: on });
+              }
+            }}
+          />
+          {value.reminderTitles && (
+            <div className="mt-3 flex flex-col gap-1.5">
+              <span className={SETTINGS_EYEBROW}>{t('calendar.reminderTitlesFor')}</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('calendar.reminderTitlesFor')}>
+                {REMINDER_TITLE_CHIPS.map(({ key, label }) => {
+                  const on = value.reminderTitleKinds[key];
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        const nextKinds = { ...value.reminderTitleKinds, [key]: !on };
+                        const anyOn = Object.values(nextKinds).some(Boolean);
+                        set({
+                          reminderTitles: anyOn,
+                          reminderTitleKinds: nextKinds,
+                          privateVaultReminders: !nextKinds.vault,
+                        });
+                      }}
+                      className={`${settingsChipClass(on)} gap-1.5`}
+                    >
+                      {on && <Check size={12} aria-hidden="true" />}
+                      {label(t, ts)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
       <SectionEyebrow icon={BellSimple} className="px-6 pt-6">{t('calendar.groupDefaults')} {pro}</SectionEyebrow>
       <p className={`${SETTINGS_HELP} px-6 mt-1`}>{t('calendar.alertsHelp')}</p>
@@ -164,6 +216,7 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
         </div>
         <div data-setting="calendar.alertAllDay">{dayAlertRow(Sun, t('calendar.alertAllDay'), value.alertAllDay, (v) => set({ alertAllDay: v }))}</div>
         <div data-setting="calendar.alertBirthday">{dayAlertRow(Cake, ts('calendar.birthdays'), value.alertBirthday, (v) => set({ alertBirthday: v }))}</div>
+        <div data-setting="calendar.alertVaultExpiry">{dayAlertRow(Lock, ts('calendar.kinds.vault'), value.alertVaultExpiry, (v) => set({ alertVaultExpiry: v }), VAULT_EXPIRY_ALERT_DAYS)}</div>
       </div>
       {/* The device's own reminder switch is not a synced setting, so the reset leaves it. */}
       <div className="px-6 pb-6">

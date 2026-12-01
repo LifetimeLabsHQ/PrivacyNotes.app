@@ -8,7 +8,8 @@ import { marketingHomeHref, siteHref } from './siteLinks';
 import { activeLocale } from './languages';
 import { helpPath } from './localeRoutes';
 import { matchesKey } from './shortcutMatch';
-import { openExternalAsync } from './openExternal';
+import { versionCopyText } from './bugReportUrl';
+import { CopyButton } from './ui';
 
 /**
  * Custom About window content (desktop only). The macOS "About PrivacyNotes"
@@ -16,8 +17,9 @@ import { openExternalAsync } from './openExternal';
  * main.tsx routes here instead of mounting the app. Replaces the unstylable
  * system About panel. See desktop/src-tauri/src/lib.rs (open_about_window).
  *
- * Links call openExternalAsync: this window renders outside App.tsx, so its
- * capture-phase anchor interceptor is not active here.
+ * Links call the opener plugin directly: this window holds `opener:default`
+ * and none of the app's own commands (capabilities/about.json), whereas
+ * `openExternalAsync` calls `open_url` (`main_only` in src/shell_gate.rs).
  */
 
 async function closeWindow() {
@@ -25,7 +27,11 @@ async function closeWindow() {
   await getCurrentWindow().close();
 }
 
-const openExternal = (url: string) => openExternalAsync(url, { browser: true });
+async function openExternal(url: string) {
+  if (!/^https?:\/\//i.test(url)) return;
+  const { openUrl } = await import('@tauri-apps/plugin-opener');
+  await openUrl(url);
+}
 
 const buttonClass =
   'w-full rounded-lg border border-divider py-1.5 text-compact text-pn-soft transition hover:bg-pn/10';
@@ -51,9 +57,12 @@ export default function AboutWindow() {
       <h1 className="text-heading text-pn">
         <Brand />
       </h1>
-      <p className="select-text text-small text-pn-muted">
-        {t('about.windowVersion', { version: VERSION })}
-      </p>
+      <div className="flex items-center justify-center gap-1">
+        <p className="select-text text-small text-pn-muted">
+          {t('about.windowVersion', { version: VERSION })}
+        </p>
+        <CopyButton value={versionCopyText()} label={t('common:actions.copy')} position="end" />
+      </div>
       <p className="text-small text-pn-muted">© 2026 Lifetime Labs LLC</p>
       {/* Labels reuse the site header keys. /changelog and /themes are
           English-only pages, so only the homepage and the help hub take a

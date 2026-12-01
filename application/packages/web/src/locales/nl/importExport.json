@@ -23,8 +23,14 @@
     "guideAria": "Importgids voor {{app}}",
     "guideLabel": "Gids",
     "searchPlaceholder": "Zoek je app",
+    "groupPlaces": "Plaatsen en tracks",
     "groupCalendar": "Agenda en contacten",
-    "noMatch": "Geen app gevonden. De meeste notitie-apps kunnen Markdown-bestanden exporteren, en Markdown-bestanden kun je hier importeren."
+    "noMatch": "Geen app gevonden. De meeste notitie-apps kunnen Markdown-bestanden exporteren, en Markdown-bestanden kun je hier importeren.",
+    "healthGroup": "Gezondheid en fitness",
+    "healthDetail": "Synchronisatie op het apparaat",
+    "healthDescIos": "Importeer je eerdere stappen, slaap, hartslag in rust, bloeddruk, gewicht, water, cafeïne en work-outs rechtstreeks uit Apple Health op deze telefoon.",
+    "healthDescAndroid": "Importeer je eerdere stappen, slaap, hartslag in rust, bloeddruk, gewicht, water, cafeïne en work-outs rechtstreeks uit Health Connect op deze telefoon.",
+    "healthOpenAction": "Gezondheidsimport instellen"
   },
   "folderImport": {
     "tagLabel": "Notities ook taggen per map",
@@ -117,6 +123,7 @@
     "joplin": "Het .jex-bestand uit File > Export all > \"JEX - Joplin Export File\". Notitieboeken worden mappen, en tags, taken, notitielinks en bijlagen komen mee.",
     "anytype": "De Any-Block v1 JSON-.zip uit de space-instellingen > Export, met bestanden en gearchiveerde objecten erbij. Collecties worden mappen, en tags, taken, aandachtsblokken, toggles, tabellen, notitielinks en bestanden komen mee.",
     "capacities": "De .zip uit Capacities: Settings > Full Export > Manual Full Export, met media erbij. Objecttypen worden mappen, en tags, eigenschappen, datums, links tussen objecten, tabellen, afbeeldingen en bestanden komen mee.",
+    "craft": "Open in Craft All Docs, klik op het menu ... en kies Export as Markdown (gratis bij elk plan) of Export as TextBundle (Plus), en sleep de .zip hierheen. Bouwt mappen opnieuw op, zet markeringen, toggles, aandachtsblokken, wiskunde en interne links om in notitielinks, en neemt afbeeldingen, bestanden, dagelijkse notities en takenlijsten mee.",
     "siyuan": "De Data.zip uit het SiYuan-menu > Data migration > Data.zip > Export, of een notitieboek geëxporteerd als SiYuan .sy.zip. Notitieboeken en geneste documenten worden mappen, en tags, blokverwijzingen, aandachtsblokken, wiskunde, tabellen en assets komen mee.",
     "onenote": "Het .onepkg-bestand uit OneNote voor Windows: File > Export > Notebook > OneNote Package. Een sectiebestand (.one) of een gezipte notitieblokmap werkt ook. Secties en sectiegroepen worden mappen, en subpagina's, taken, notitietags, tabellen, paginalinks, afbeeldingen en bijgevoegde bestanden komen mee.",
     "upnote": "In UpNote: Settings > Backup > Backup now, en zip daarna alles in de back-upmap. Behoudt notitieboeken, tags, vastgezette notities, notitielinks, opmaak en bijlagen. Exports per notitie uit de telefoon-apps werken ook - kies \"Export to HTML\".",
@@ -125,21 +132,60 @@
     "browserBookmarks": "Het bladwijzerbestand (.html) uit \"Export bookmarks\" in je browser, of de .zip die Safari schrijft. Chrome, Firefox, Safari, Edge, Opera, Brave en Vivaldi bevatten allemaal hetzelfde bestand. Mappen en datums gaan mee.",
     "vcard": "Het .vcf-bestand dat je adresboek exporteert: iPhone en Mac via iCloud of Contacten, Android, Google Contacten. Elke kaart komt mee, foto's inbegrepen, en hetzelfde bestand twee keer importeren slaat de mensen over die je al hebt.",
     "bitwarden": "Onversleutelde kluisexport uit Bitwarden (Tools > Export vault > .json, of .zip (with attachments)). Logins, kaarten, SSH-sleutels, beveiligde notities, TOTP-codes, passkeys en bijlagen komen allemaal mee.",
-    "browserPasswords": "Het wachtwoordbestand (.csv) uit Chrome, Edge, Brave, Opera, Vivaldi, Firefox of Safari, of de .zip die Safari schrijft. Elke regel wordt een login. Gooi het bestand weg als je klaar bent - het bevat je wachtwoorden in platte tekst."
+    "browserPasswords": "Het wachtwoordbestand (.csv) uit Chrome, Edge, Brave, Opera, Vivaldi, Firefox of Safari, of de .zip die Safari schrijft. Elke regel wordt een login. Gooi het bestand weg als je klaar bent - het bevat je wachtwoorden in platte tekst.",
+    "gpx": "Importeer wandelingen, hardloop- of fietstochten of routepunten (.gpx, of meerdere samen in een .zip) uit Garmin, Komoot, AllTrails, OsmAnd of Apple Watch-apps. Elke track wordt een notitie met een interactieve routekaart, afstand, hoogte en datum.",
+    "strava": "Vraag in Strava je archief aan onder Settings > My Account > Download or Delete Your Account en sleep de .zip hierheen, of sleep een losse .gpx-activiteit. Behoudt titels, datums, sporttags, beschrijvingen en GPX-routes.",
+    "googleMaps": "Importeer Saved Places uit Google Takeout (Saved Places.json, Saved/*.csv of de Takeout .zip) of een Google My Maps .kml/.kmz. Elke opgeslagen lijst wordt een map met vastgezette notities op je Plaatsenkaart.",
+    "organicMaps": "Exporteer een bladwijzerlijst of track uit Organic Maps als .kmz, .kml of .gpx en sleep die hierheen. Behoudt je lijstmappen, speldnotities en routes op de Plaatsenkaart.",
+    "kmlGeoJson": "Importeer universele kaartbestanden (.kml, .kmz, .geojson of .zip) uit Google Earth, uMap, QGIS of reisplanners. Brengt zowel puntspelden als routelijnen over naar notities en je Plaatsenkaart.",
+    "spreadsheets": "Importeer .xlsx-, .ods-, .csv- of .tsv-bestanden (of een .zip ervan) uit Excel, Google Sheets, LibreOffice, OpenOffice of Apple Numbers. Elk tabblad wordt een notitie met een tabel, waarbij ondersteunde formules actief blijven en voor de rest de opgeslagen resultaten worden bewaard.",
+    "documents": "Importeer .docx- of .odt-bestanden (of een .zip ervan, inclusief Google Drive Takeout) uit Word, Google Docs, LibreOffice, OpenOffice of Apple Pages. Behoudt koppen, opmaak, lijsten, links, tabellen en afbeeldingen."
   },
   "sourceLabel": {
     "privacynotes": "Volledige back-up van PrivacyNotes",
     "browserBookmarks": "Browserbladwijzers",
     "browserPasswords": "Browserwachtwoorden",
     "vcard": "Contacten (vCard)",
-    "markdownFolder": "Markdown-bestanden"
+    "markdownFolder": "Markdown-bestanden",
+    "gpx": "GPX-tracks",
+    "kmlGeoJson": "KML & GeoJSON",
+    "spreadsheets": "Spreadsheets",
+    "documents": "Documentbestanden"
   },
   "restorePick": {
     "intro": "Herstel een PrivacyNotes-back-up die je eerder hebt geëxporteerd.",
     "fullBackupTitle": "Volledige back-up (.zip)",
     "fullBackupDesc": "Herstel notities, dagboeken, kluisitems, taken, afbeeldingen, audio en bestanden. Een notitie die je al hebt blijft staan, of wordt bijgewerkt als de back-up er een nieuwere versie van bevat.",
     "encryptedBackupTitle": "Versleutelde back-up (.pnbackup, .pnbackupz)",
-    "encryptedBackupDesc": "Herstel een versleutelde back-up met de sleutel van je herstelzin. Een .pnbackupz brengt alles terug, bestanden inbegrepen; een .pnbackup bevat alleen tekst en metagegevens. Back-ups van een ander apparaat of account vragen om de herstelzin van die back-up."
+    "encryptedBackupDesc": "Herstel een versleutelde back-up met de sleutel van je herstelzin. Een .pnbackupz brengt alles terug, bestanden inbegrepen; een .pnbackup bevat alleen tekst en metagegevens. Back-ups van een ander apparaat of account vragen om de herstelzin van die back-up.",
+    "settingsBackupTitle": "Alleen instellingen (.json)",
+    "settingsBackupDesc": "Herstel een opgeslagen momentopname van je instellingen. Vervangt je huidige weergave, editor, indeling, zijbalk, werkbalk, Home-indeling en eigen thema's, zonder notities, mappen of vergrendelingen aan te raken."
+  },
+  "settingsBackup": {
+    "label": "Back-up van instellingen",
+    "previewTitle": "Controleer voor het herstellen",
+    "exportedAt": "Opgeslagen {{when}}",
+    "includes": "Inbegrepen instellingen",
+    "overwriteWarning": "Herstellen vervangt je huidige aangepaste instellingen op dit apparaat en synchroniseert accountvoorkeuren naar je andere apparaten. Je notities, mappen, PIN, app-vergrendeling en privé-agendalinks blijven ongewijzigd.",
+    "restoreButton": "Instellingen herstellen",
+    "restoring": "Instellingen herstellen…",
+    "restoredToast": "Instellingen hersteld.",
+    "exportedToast": "Back-up van instellingen opgeslagen.",
+    "invalidJson": "Dit bestand is geen geldige JSON. Kies een back-up van instellingen die uit PrivacyNotes is geëxporteerd.",
+    "wrongFormat": "Dit bestand is geen back-up van instellingen van PrivacyNotes. Gebruik Volledige back-up of Versleutelde back-up om notities te herstellen.",
+    "newerVersion": "Deze back-up van instellingen is opgeslagen met een nieuwere versie van PrivacyNotes. Werk de app bij en probeer het opnieuw.",
+    "emptyFile": "Deze back-up van instellingen bevat geen instellingen om te herstellen.",
+    "tooLarge": "Dit bestand is te groot om een back-up van instellingen te zijn.",
+    "groups": {
+      "design": "Weergave, thema's en pictogrammen",
+      "editor": "Editor- en schrijfvoorkeuren",
+      "layout": "Indeling, zijbalk en lijsten",
+      "toolbar": "Opmaakbalk",
+      "home": "Home-indeling",
+      "dates": "Voorkeuren voor datum, tijd en agenda",
+      "trackers": "Voorkeuren voor trackers en check-ins",
+      "language": "Taal en sneltoetsen"
+    }
   },
   "restoreForeign": {
     "title": "Ontgrendelen met een andere herstelzin",
@@ -232,6 +278,9 @@
     "intro": "Je gegevens zijn van jou. Exporteer wanneer je wilt, gratis.",
     "manualIntro": "Een kopie van alles, nu gemaakt. Bewaar hem op een veilige plek.",
     "fullBackupHeading": "Volledige back-up",
+    "settingsOnlyHeading": "Alleen instellingen",
+    "settingsBackupTitle": "Back-up van instellingen (.json)",
+    "settingsBackupDesc": "Je weergave, editor, indeling, zijbalk, werkbalk, Home-indeling en eigen thema's, zonder notities, bestanden, PIN-codes of privé-agendalinks. Gewone JSON, over te zetten tussen apparaten.",
     "portableHeading": "Overdraagbare export",
     "vaultOnlyHeading": "Alleen kluis",
     "zipBackupTitle": "Alles, niet versleuteld (.zip)",
@@ -248,6 +297,8 @@
     "textBackupDesc": "Alle tekst en metagegevens als gewone JSON. Geen afbeeldingen of bestanden. Bewaar het op een plek die je vertrouwt - dit is niet versleuteld.",
     "vaultExportTitle": "Kluisexport (.json)",
     "vaultExportDesc": "Logins, kaarten en SSH-sleutels in een Bitwarden-compatibel formaat. Te importeren in de meeste wachtwoordmanagers. Onversleuteld - ga er zorgvuldig mee om.",
+    "placesExportTitle": "Plaatsen en tracks (.geojson)",
+    "placesExportDesc": "Elke notitie met een plaats en elke GPS-route in standaard GeoJSON-formaat, klaar voor QGIS, uMap of een andere kaartviewer. Met PIN beveiligde items en de prullenbak blijven erbuiten.",
     "bookmarksOnlyHeading": "Alleen bladwijzers",
     "bookmarksExportTitle": "Bladwijzerbestand (.html)",
     "bookmarksExportDesc": "Het standaard bladwijzerbestand dat elke browser leest. Importeer het in Chrome, Firefox, Safari of Edge met je mappen erbij.",

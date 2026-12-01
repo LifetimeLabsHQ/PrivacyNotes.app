@@ -77,6 +77,14 @@ export function teamThemeEntries(): CustomThemeEntry[] {
   return [...read(TEAM_THEMES, false), ...read(community, true)];
 }
 
+/** Snapshot for one shipped team theme by id, for quick seasonal picks. */
+export function teamThemeSnapshotById(id: string): CustomSnapshot | null {
+  const found = TEAM_THEMES.find((t) => t.id === id);
+  if (!found) return null;
+  const parsed = parseThemeCode(found.code);
+  return parsed ? snapshotOf(found.id, parsed) : null;
+}
+
 /** The name of a custom, team or community theme, by its id. */
 export function themeNameOf(id: string, themes: CustomThemes): string | null {
   const entry = [...customThemeEntries(themes), ...teamThemeEntries()].find((e) => e.id === id);
@@ -125,7 +133,7 @@ export interface ThemeGalleryCtx {
 /** Your own themes, the team's and the community's of one mode, as gallery
  *  cards: the first EXTRA_COLLAPSED and the one the slot shows, every one
  *  after Show all, or the ones a search finds by name or author. */
-export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount = 0, expanded = false, onExpand, only }: {
+export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount = 0, expanded = false, onExpand, only, skipIds }: {
   mode: Theme;
   compact: boolean;
   ctx: ThemeGalleryCtx;
@@ -136,8 +144,10 @@ export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount =
   expanded?: boolean;
   /** Draws the Show all button and takes its click. */
   onExpand?: (open: boolean) => void;
-  /** One theme by id, for the quick menu; it draws nothing when the theme is gone. */
+  /** One theme by id, for the quick menu or seasonal slot beside Default; draws nothing when absent. */
   only?: string;
+  /** Exclude theme ids already promoted earlier in the same gallery grid. */
+  skipIds?: readonly string[];
 }) {
   const { t } = useTranslation('settings');
   const team = useMemo(() => teamThemeEntries(), []);
@@ -145,16 +155,25 @@ export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount =
   const [deleting, setDeleting] = useState<CustomThemeEntry | null>(null);
   const active = mode === 'dark' ? ctx.darkTheme : ctx.lightTheme;
   // Your own first: they are the ones a person looks for.
-  const all = useMemo(() => [...own, ...team].filter((e) => e.snapshot.mode === mode), [own, team, mode]);
+  const all = useMemo(() => {
+    const skipped = skipIds?.length ? new Set(skipIds) : null;
+    return [...own, ...team].filter((e) => e.snapshot.mode === mode && (!skipped || !skipped.has(e.id)));
+  }, [own, team, mode, skipIds]);
+  const collapsedLimit = Math.max(0, EXTRA_COLLAPSED - (skipIds?.length ?? 0));
   const entries = useMemo(() => {
-    if (only !== undefined) return [...team, ...own].filter((e) => e.id === only);
+    if (only !== undefined) {
+      const single = [...team, ...own].filter((e) => e.id === only);
+      if (!query) return single;
+      const match = textMatcher(query);
+      return single.filter((e) => match(e.theme.name) || (e.theme.author && match(e.theme.author)));
+    }
     if (query) {
       const match = textMatcher(query);
       return all.filter((e) => match(e.theme.name) || (e.theme.author && match(e.theme.author)));
     }
     if (expanded) return all;
-    return all.filter((e, i) => i < EXTRA_COLLAPSED || active === customChoice(e.id));
-  }, [team, own, all, only, query, expanded, active]);
+    return all.filter((e, i) => i < collapsedLimit || active === customChoice(e.id));
+  }, [team, own, all, only, query, expanded, active, collapsedLimit]);
 
   function copyCode(entry: CustomThemeEntry) {
     void navigator.clipboard?.writeText(entry.snapshot.code).then(() => ctx.onCopied(entry.theme.name));
@@ -223,14 +242,14 @@ export function ExtraThemeCards({ mode, compact, ctx, query = '', builtinCount =
           entry={entry}
           active={active === customChoice(entry.id)}
           compact={compact}
-          locked={!ctx.isPro}
+          locked={!ctx.isPro && !isFreeTheme(customChoice(entry.id))}
           marked={!compact && ctx.quickMarks[mode].includes(customChoice(entry.id))}
           onStar={!compact && ctx.openBuilder ? () => ctx.star(mode, customChoice(entry.id)) : undefined}
           onPick={() => ctx.pick(mode, customChoice(entry.id), entry.snapshot)}
           onMenu={!compact && ctx.openBuilder ? (e) => openMenu(e, entry) : undefined}
         />
       ))}
-      {onExpand && !query && all.length > EXTRA_COLLAPSED && (
+      {onExpand && !query && all.length > collapsedLimit && (
         <Button
           icon={expanded ? <CaretUp aria-hidden="true" /> : <CaretDown aria-hidden="true" />}
           aria-expanded={expanded}
@@ -337,8 +356,15 @@ export function ThemePasteField({ ctx, onClose }: { ctx: ThemeGalleryCtx; onClos
   const passes = theme ? themePasses(theme) : false;
   const code = entry?.snapshot.code ?? null;
   const builtin = code ? builtinOf(code) : null;
-  // Default is free, so its code is too.
-  const savable = ctx.canSave || (builtin !== null && isFreeTheme(builtin.choice));
+  const freeTeam = entry
+    ? teamThemeEntries().find(
+        (e) =>
+          isFreeTheme(customChoice(e.id)) &&
+          serializeThemeCode(withoutAuthor(e.theme)) === serializeThemeCode(withoutAuthor(entry.theme)),
+      ) ?? null
+    : null;
+  // Default and seasonal free team themes can be kept without Pro.
+  const savable = ctx.canSave || (builtin !== null && isFreeTheme(builtin.choice)) || freeTeam !== null;
 
   // Show the pasted theme while it is in the field, and stop showing it when
   // the field changes or closes without a save. Only a code that passes is

@@ -21,8 +21,8 @@ import { pluginBusy, stopJobsForPlugin } from './jobs';
 import { cleanupShown } from './pluginDoors';
 import { pluginFlagOn, setPluginFlag, setSuggestionsOn, usePluginState, usePluginStates, useSuggestionsOn, type PluginId, type PluginKey, type PluginState } from './pluginState';
 import { revealPluginFolder } from './pluginStore';
-import { cancelPluginDownload, checkKeptPlugin, downloadPlugin, engineStorage, pluginStorage, removeAllPlugins, removePlugin, setPluginOn } from './pluginManager';
-import { checkAppleSpeech, modelLanguageName, pluginEntry, RUNTIME_FILES, TRANSLATE_MODEL, translateFiles, voiceOffered } from './registry';
+import { cancelPluginDownload, checkKeptPlugin, checkKeptPlugins, downloadPlugin, engineStorage, pluginStorage, removeAllPlugins, removePlugin, setPluginOn } from './pluginManager';
+import { checkAppleSpeech, modelLanguageName, pluginEntry, RUNTIME_FILES, TRANSLATE_MODELS, translateFiles, voiceOffered } from './registry';
 import type { UpgradeTrigger } from '../UpgradeModal';
 
 /**
@@ -191,7 +191,7 @@ const SIMPLE = {
   cleanup: { setting: 'plugins.cleanup', title: 'plugins.cleanup.title', desc: 'plugins.cleanup.desc', Icon: MagicWand, engine: 'dpdfnet', apple: 'dpdfnet', trigger: 'cleanup' },
 } as const satisfies Record<SimpleId, { engine: keyof typeof ENGINE; apple: keyof typeof ENGINE; trigger: UpgradeTrigger } & Record<string, unknown>>;
 
-const MODELS = [...new Set(Object.values(TRANSLATE_MODEL))] as string[];
+const MODELS: readonly string[] = TRANSLATE_MODELS;
 const LANG_KEYS: readonly PluginKey[] = MODELS.map((m) => `translate.${m}` as PluginKey);
 
 export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestionsChange, notes, folders, dismissed, onNotDuplicates, onOpenNotes }: {
@@ -240,7 +240,7 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
   // What this device holds, once when the pane opens.
   useEffect(() => {
     if (meaning.status === 'off') void checkKeptModel();
-    for (const key of ['ocr', 'voice', 'cleanup', ...MODELS.map((m) => `translate.${m}`)] as PluginKey[]) void checkKeptPlugin(key, unlocked);
+    void checkKeptPlugins(['ocr', 'voice', 'cleanup', ...LANG_KEYS], unlocked);
     // Once per open, and again when the plan changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlocked]);

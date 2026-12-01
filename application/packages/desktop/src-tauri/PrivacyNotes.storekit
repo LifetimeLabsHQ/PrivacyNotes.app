@@ -43,9 +43,93 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "17.99",
+          "displayPrice" : "83.99",
           "familyShareable" : false,
           "groupNumber" : 1,
+          "internalID" : "a1b2c3d4-0100-4000-8000-000000000100",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Adds 100 GB of end-to-end encrypted sync storage.",
+              "displayName" : "100 GB Encrypted Storage",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "app.privacynotes.storage.100gb",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Storage 100 GB",
+          "subscriptionGroupID" : "1e090de8-0eaf-4503-9c7e-3fb41fa892b7",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "47.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "a1b2c3d4-0050-4000-8000-000000000050",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Adds 50 GB of end-to-end encrypted sync storage.",
+              "displayName" : "50 GB Encrypted Storage",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "app.privacynotes.storage.50gb",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Storage 50 GB",
+          "subscriptionGroupID" : "1e090de8-0eaf-4503-9c7e-3fb41fa892b7",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "17.99",
+          "familyShareable" : false,
+          "groupNumber" : 3,
+          "internalID" : "a1b2c3d4-0010-4000-8000-000000000010",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Adds 10 GB of end-to-end encrypted sync storage.",
+              "displayName" : "10 GB Encrypted Storage",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "app.privacynotes.storage.10gb",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Storage 10 GB",
+          "subscriptionGroupID" : "1e090de8-0eaf-4503-9c7e-3fb41fa892b7",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "17.99",
+          "familyShareable" : false,
+          "groupNumber" : 4,
           "internalID" : "54e55b49-b9f3-49e8-8332-ab98b3aeb80b",
           "introductoryOffer" : null,
           "localizations" : [
@@ -73,7 +157,7 @@
           ],
           "displayPrice" : "8.99",
           "familyShareable" : false,
-          "groupNumber" : 2,
+          "groupNumber" : 5,
           "internalID" : "de654873-8ca0-4b3a-a5d6-209e4cb7d615",
           "introductoryOffer" : null,
           "localizations" : [
@@ -101,7 +185,7 @@
           ],
           "displayPrice" : "4.99",
           "familyShareable" : false,
-          "groupNumber" : 3,
+          "groupNumber" : 6,
           "internalID" : "0c62b8ea-4eeb-4074-96a1-ee8d63877910",
           "introductoryOffer" : null,
           "localizations" : [

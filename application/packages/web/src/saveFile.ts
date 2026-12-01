@@ -148,7 +148,7 @@ async function saveNative(blob: Blob, filename: string): Promise<string | null> 
   // Native: the webview cannot download, so prompt for a location and write the
   // bytes ourselves. `save` returns null when the user cancels the dialog.
   const [{ save }, fs] = await Promise.all([
-    import('@tauri-apps/plugin-dialog'),
+    import('./nativeShell'),
     import('@tauri-apps/plugin-fs'),
   ]);
   const path = await save({ defaultPath: filename });

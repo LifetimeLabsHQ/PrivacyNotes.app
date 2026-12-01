@@ -15,9 +15,22 @@ import { editedAtOf, toLocalIso } from '../notesViewUtils';
 import { backfillLedger, firstCountedDay, firstLedgerDay, readLedger, type LedgerRow } from '../dayLedger';
 import { intlLocale } from '../languages';
 import { PALETTE } from '../editorColors';
+import { useElementSize } from '../useElementSize';
+import { useTheme } from '../theme';
 import { formatDelta, moodColor, type WellnessModel } from './wellnessModel';
 
 export const RHYTHM_WEEKS = 26;
+/** A Home card shows as many weeks as its shape holds: a quarter in a tall
+ *  narrow card, a year in a wide one, so the grid fills the box it is given. */
+const RHYTHM_FIT_WEEKS = [13, 53] as const;
+
+/** The weeks whose grid (15 units a week, 16 for the day names, 112 high)
+ *  comes nearest a box's shape without being wider than it. */
+function rhythmWeeksFor(width: number, height: number): number {
+  if (width <= 0 || height <= 0) return RHYTHM_WEEKS;
+  const weeks = Math.floor(((112 * width) / height - 16) / 15);
+  return Math.max(RHYTHM_FIT_WEEKS[0], Math.min(RHYTHM_FIT_WEEKS[1], weeks));
+}
 /** Days of ledger read: this week, the week before, and the hours window. */
 const LEDGER_DAYS = 30;
 
@@ -31,11 +44,15 @@ const dayOf = (iso: string | number) => toLocalIso(new Date(iso));
 const fmt = (n: number) => n.toLocaleString(intlLocale());
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-function DotRow({ days, color }: { days: boolean[]; color: string }) {
+/** `beside` is for a row of tiles where a neighbor holds `MiniBars`: the
+ *  dots take the bars' height, so every tile's label, number and last line
+ *  sit on the same lines. */
+function DotRow({ days, color, beside = false }: { days: boolean[]; color: string; beside?: boolean }) {
+  const high = beside ? 28 : 14;
   return (
-    <svg viewBox={`0 0 ${days.length * 17} 14`} className="mt-1 block h-auto w-full" style={{ maxWidth: days.length * 17, color: 'var(--color-pn-muted, currentColor)' }} aria-hidden="true">
+    <svg viewBox={`0 0 ${days.length * 17} ${high}`} className="mt-1 block h-auto w-full" style={{ maxWidth: days.length * 17, color: 'var(--color-pn-muted, currentColor)' }} aria-hidden="true">
       {days.map((on, i) => (
-        <circle key={i} cx={8 + i * 17} cy={7} r={5} fill={on ? color : 'none'} stroke={on ? 'none' : 'currentColor'} strokeOpacity={0.5} strokeWidth={1} />
+        <circle key={i} cx={8 + i * 17} cy={high / 2} r={5} fill={on ? color : 'none'} stroke={on ? 'none' : 'currentColor'} strokeOpacity={0.5} strokeWidth={1} />
       ))}
     </svg>
   );
@@ -156,14 +173,14 @@ export function WeekTiles({ stats, live, month, ledger, gridClass }: {
         {ledger?.since && <MiniBars values={wordsWeek} color="#10b981" />}
       </Tile>
       <Tile label={t('overview.activeDays')} value={t('overview.daysLoggedOf', { logged: sum(activePerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(activePerDay(weekDays))} before={sum(activePerDay(prevDays))} />}>
-        <DotRow days={activePerDay(weekDays).map(Boolean)} color="#10b981" />
+        <DotRow beside days={activePerDay(weekDays).map(Boolean)} color="#10b981" />
       </Tile>
       <Tile label={t('overview.notesCreated')} value={fmt(sum(createdPerDay(weekDays)))} sub={<VsLastWeek now={sum(createdPerDay(weekDays))} before={sum(createdPerDay(prevDays))} />}>
         <MiniBars values={createdPerDay(weekDays)} color={PALETTE.blue} />
       </Tile>
       {tracks ? (
         <Tile label={t('overview.checkIns')} value={t('overview.daysLoggedOf', { logged: sum(checkInPerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(checkInPerDay(weekDays))} before={sum(checkInPerDay(prevDays))} />}>
-          <DotRow days={checkInPerDay(weekDays).map(Boolean)} color={PALETTE.blue} />
+          <DotRow beside days={checkInPerDay(weekDays).map(Boolean)} color={PALETTE.blue} />
         </Tile>
       ) : (
         <Tile label={t('writing.tags')} value={fmt(stats.uniqueTags)} />
@@ -215,18 +232,25 @@ export function RhythmHeatmap({ heatmap, moodHeatmap, tracks, header, fit = fals
 }) {
   const { t } = useTranslation('stats');
   const today = toLocalIso(new Date());
+  const dark = useTheme().theme === 'dark';
+  const [fitBox, setFitBox] = useState<HTMLElement | null>(null);
+  const fitSize = useElementSize(fitBox);
+  const weeks = fit ? rhythmWeeksFor(fitSize.width, fitSize.height) : RHYTHM_WEEKS;
+  // The day names keep a reading size in a grid drawn larger than its units.
+  const scale = fit && fitSize.height > 0 ? Math.min(fitSize.height / 112, fitSize.width / (weeks * 15 + 16)) : 1;
+  const nameSize = Math.min(9, 11 / Math.max(scale, 0.1));
   const rhythm = useMemo(() => {
     const end = new Date(`${today}T12:00:00`);
     const dow = (end.getDay() + 6) % 7;
     const last = shiftDay(today, 6 - dow);
-    const first = shiftDay(last, -(RHYTHM_WEEKS * 7 - 1));
+    const first = shiftDay(last, -(weeks * 7 - 1));
     const cells: { date: string; edits: number; mood: number | null; future: boolean }[] = [];
-    for (let i = 0; i < RHYTHM_WEEKS * 7; i++) {
+    for (let i = 0; i < weeks * 7; i++) {
       const date = shiftDay(first, i);
       cells.push({ date, edits: heatmap[date] ?? 0, mood: moodHeatmap[date] ?? null, future: date > today });
     }
     return { first, cells };
-  }, [heatmap, moodHeatmap, today]);
+  }, [heatmap, moodHeatmap, today, weeks]);
   const [localLayer, setLocalLayer] = useState<RhythmLayer>('both');
   const layer = controlledLayer ?? localLayer;
   const maxEdits = Math.max(1, ...rhythm.cells.map((c) => c.edits));
@@ -241,17 +265,22 @@ export function RhythmHeatmap({ heatmap, moodHeatmap, tracks, header, fit = fals
   const body = (
     <>
       {header(layerSwitch)}
-      <div dir="ltr" className={fit ? 'flex min-h-0 flex-1 items-center justify-center' : undefined}>
-        <svg viewBox={`0 0 ${RHYTHM_WEEKS * 15 + 16} 112`} width="100%" height={fit ? '100%' : undefined} role="img" aria-label={t('overview.rhythmLegend')} style={{ display: 'block' }}>
+      <div ref={fit ? setFitBox : undefined} dir="ltr" className={fit ? 'flex min-h-0 flex-1 items-center justify-center' : undefined}>
+        <svg viewBox={`0 0 ${weeks * 15 + 16} 112`} width="100%" height={fit ? '100%' : undefined} role="img" aria-label={t('overview.rhythmLegend')} style={{ display: 'block' }}>
           {/* Rows run Monday first, so rows 0, 2 and 4 are Monday, Wednesday and Friday (0 = Sunday). */}
           {[1, 3, 5].map((wd, i) => (
-            <text key={wd} x={2} y={i * 30 + 12} fontSize={9} fill="currentColor" opacity={0.6}>{weekdayLabel(weekdayDate(wd), 'narrow')}</text>
+            <text key={wd} x={2} y={i * 30 + 6.5 + nameSize * 0.36} fontSize={nameSize} fill="currentColor" opacity={0.6}>{weekdayLabel(weekdayDate(wd), 'narrow')}</text>
           ))}
           {rhythm.cells.map((c, i) => {
             const x = 16 + Math.floor(i / 7) * 15;
             const y = (i % 7) * 15;
             const level = c.edits === 0 ? 0 : Math.min(4, Math.ceil((c.edits / maxEdits) * 4));
-            const fills = ['rgba(127,127,127,0.12)', '#d1fae5', '#6ee7b7', '#10b981', '#047857'];
+            // More written is the stronger cell in both themes: pale to deep
+            // on a light page, deep to bright on a dark one, where the pale
+            // first step was the brightest thing on the card.
+            const fills = dark
+              ? ['rgba(127,127,127,0.14)', '#064e3b', '#047857', '#10b981', '#6ee7b7']
+              : ['rgba(127,127,127,0.12)', '#d1fae5', '#6ee7b7', '#10b981', '#047857'];
             return (
               <g key={c.date}>
                 <title>{`${formatDay(c.date, 'date')}: ${c.edits}${c.mood !== null ? `, ${c.mood}/10` : ''}`}</title>

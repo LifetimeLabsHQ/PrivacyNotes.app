@@ -45,15 +45,17 @@ async function dropExpired(nowMs: number): Promise<void> {
   if (expired.length > 0) await db.replacedCopies.bulkDelete(expired);
 }
 
-/** The copies that make room for one more, from a list newest first. */
-function makeRoom(list: ReplacedCopy[], nowMs: number): string[] {
+/** The copies that make room for one more, from a list newest first.
+ *  A bridge copy replaces the oldest copy at the cap, and the same-day run
+ *  branch never evicts a bridge copy (cli-local-access.md section 5.5 step 5). */
+function makeRoom(list: ReplacedCopy[], nowMs: number, by?: 'bridge'): string[] {
   if (list.length < MAX_COPIES_PER_NOTE) return [];
-  const inRun = nowMs - Date.parse(list[0]!.at) < RUN_MS;
+  const inRun = by !== 'bridge' && list[0]!.by !== 'bridge' && nowMs - Date.parse(list[0]!.at) < RUN_MS;
   const out = inRun ? [list[0]!, ...list.slice(MAX_COPIES_PER_NOTE)] : list.slice(MAX_COPIES_PER_NOTE - 1);
   return out.map((c) => c.id);
 }
 
-function copyOf(old: LocalNote, nowMs: number): ReplacedCopy {
+function copyOf(old: LocalNote, nowMs: number, by?: 'bridge'): ReplacedCopy {
   return {
     id: crypto.randomUUID(),
     noteId: old.id,
@@ -64,6 +66,7 @@ function copyOf(old: LocalNote, nowMs: number): ReplacedCopy {
     tags: [...old.tags],
     ...(old.trackers ? { trackers: old.trackers } : {}),
     type: old.type,
+    ...(by ? { by } : {}),
   };
 }
 
@@ -99,15 +102,16 @@ export async function keepReplacedCopies(pairs: PullReplacement[], nowMs = Date.
  * extension edit of a login. The change is then never the only copy of
  * what it replaces. No second copy of the same text.
  */
-export async function keepCurrentText(note: LocalNote, nowMs = Date.now()): Promise<void> {
+export async function keepCurrentText(note: LocalNote, nowMs = Date.now(), opts?: { by?: 'bridge' }): Promise<void> {
   if (isDemoMode()) return;
   await db.transaction('rw', db.replacedCopies, async () => {
     await dropExpired(nowMs);
     const list = (await db.replacedCopies.where('noteId').equals(note.id).toArray()).sort((a, b) => b.at.localeCompare(a.at));
-    if (list.some((c) => c.title === note.title && c.body === note.body)) return;
-    const drop = makeRoom(list, nowMs);
+    const trackersKey = JSON.stringify(note.trackers ?? null);
+    if (list.some((c) => c.title === note.title && c.body === note.body && JSON.stringify(c.trackers ?? null) === trackersKey)) return;
+    const drop = makeRoom(list, nowMs, opts?.by);
     if (drop.length > 0) await db.replacedCopies.bulkDelete(drop);
-    await db.replacedCopies.add(copyOf(note, nowMs));
+    await db.replacedCopies.add(copyOf(note, nowMs, opts?.by));
   });
 }
 

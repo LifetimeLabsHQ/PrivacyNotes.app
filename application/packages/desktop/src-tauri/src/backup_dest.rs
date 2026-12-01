@@ -486,7 +486,13 @@ pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T,
 #[tauri::command]
 pub async fn backup_dest_pick(app: tauri::AppHandle, window: tauri::WebviewWindow) -> Result<Option<DestInfo>, String> {
     main_only(&window)?;
-    blocking(move || platform::pick(&app, &window)).await
+    blocking(move || {
+        // Never beside the prompt for a storage secret: the picked path comes
+        // back to the page (own-storage.md, PR 4, rule 13; gate.rs).
+        let _beside = crate::gate::dialog();
+        platform::pick(&app, &window)
+    })
+    .await
 }
 
 /// The stored destination and whether it can be reached now. None when

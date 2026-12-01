@@ -68,6 +68,12 @@ export interface GraphCanvasProps {
   layoutEpoch?: number;
   /** When true, dragging anywhere (even starting on a node) pans the canvas safely without moving or pinning nodes. */
   layoutLocked?: boolean;
+  /** A small box (a Home card): the fit keeps a thin margin, where the
+   *  pane's margins left the nodes a third of the box, and the graph fits
+   *  again when the box changes size and when the layout comes to rest. The
+   *  page keeps its scroll: the plain wheel and one finger are the page's,
+   *  Ctrl or Cmd with the wheel and two fingers zoom and move the graph. */
+  compact?: boolean;
   canvasUnavailableLabel?: string;
   dark: boolean;
   ariaLabel: string;
@@ -334,6 +340,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
   onPositionsSettled,
   layoutEpoch = 0,
   layoutLocked = false,
+  compact = false,
   canvasUnavailableLabel,
   dark,
   ariaLabel,
@@ -475,6 +482,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
     searchMatchIds,
     onPositionsSettled,
     layoutLocked,
+    compact,
   });
   propsRef.current = {
     nodes,
@@ -487,6 +495,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
     searchMatchIds,
     onPositionsSettled,
     layoutLocked,
+    compact,
   };
 
   // Precomputed node, neighbor, and bidirectional-link maps for O(1) lookup per frame
@@ -574,10 +583,11 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
     }
     if (!Number.isFinite(minX)) return;
 
-    const spanX = Math.max(120, maxX - minX + 96);
-    const spanY = Math.max(100, maxY - minY + 96);
-    const padX = Math.max(36, width * 0.08);
-    const padY = Math.max(36, height * 0.09);
+    const tight = propsRef.current.compact;
+    const spanX = Math.max(120, maxX - minX + (tight ? 36 : 96));
+    const spanY = Math.max(100, maxY - minY + (tight ? 36 : 96));
+    const padX = tight ? 10 : Math.max(36, width * 0.08);
+    const padY = tight ? 10 : Math.max(36, height * 0.09);
     const availW = Math.max(80, width - padX * 2);
     const availH = Math.max(80, height - padY * 2);
     const targetZoom = Math.max(MIN_ZOOM, Math.min(1.65, Math.min(availW / spanX, availH / spanY)));
@@ -799,6 +809,9 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
       const physicsMoving = sim.step();
       if (wasMovingRef.current && !physicsMoving) {
         propsRef.current.onPositionsSettled?.(toPositionsMap(sim.exportPositions()));
+        // A card's first fit is taken while the layout still draws together:
+        // fit again at rest, or the nodes end as a knot in a third of the card.
+        if (propsRef.current.compact && hasAutoFitRef.current) fitGraph(true);
       }
       wasMovingRef.current = physicsMoving;
 
@@ -1385,11 +1398,15 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
 
     const updateSize = () => {
       const rect = container.getBoundingClientRect();
+      const before = sizeRef.current;
       sizeRef.current = { width: rect.width, height: rect.height };
       if (!hasAutoFitRef.current && propsRef.current.nodes.length > 0 && rect.width > 0 && rect.height > 0) {
         const sim = simRef.current;
         if (sim) prewarmSimulation(sim);
         hasAutoFitRef.current = true;
+        fitGraph(false);
+      } else if (propsRef.current.compact && hasAutoFitRef.current && (Math.abs(rect.width - before.width) > 8 || Math.abs(rect.height - before.height) > 8)) {
+        // A card made larger or smaller: the nodes take the new box.
         fitGraph(false);
       }
       schedule();
@@ -1416,6 +1433,9 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
     watchDpr();
 
     const onWheel = (e: WheelEvent) => {
+      // In a card the plain wheel is the page's: Ctrl or Cmd with it (and a
+      // trackpad pinch, which arrives as Ctrl) zooms, as on a map in a note.
+      if (propsRef.current.compact && !e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       if (e.deltaY === 0) return;
       const rect = canvas.getBoundingClientRect();
@@ -1443,7 +1463,9 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
     const canvas = canvasRef.current;
     if (!canvas) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    canvas.focus({ preventScroll: true });
+    // A finger that starts a page scroll on a card's graph does not leave
+    // the keyboard's focus (and its ring) on it.
+    if (!(propsRef.current.compact && e.pointerType === 'touch')) canvas.focus({ preventScroll: true });
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
@@ -1627,7 +1649,9 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
         cancelLongPress();
         clearHoverTip();
       }
-      if (panDrag.moved) {
+      // In a card one finger scrolls the page (`touch-action`), so it does
+      // not also pull the nodes along before the browser takes the swipe.
+      if (panDrag.moved && !(propsRef.current.compact && e.pointerType === 'touch')) {
         cameraAnimRef.current = null;
         cameraRef.current.panX = panDrag.origPanX + (sx - panDrag.startX);
         cameraRef.current.panY = panDrag.origPanY + (sy - panDrag.startY);
@@ -1935,7 +1959,7 @@ export const GraphCanvas = forwardRef<GraphCanvasHandle, GraphCanvasProps>(funct
         onPointerLeave={handlePointerLeave}
         onContextMenu={handleContextMenu}
         onKeyDown={handleKeyDown}
-        className="block h-full w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+        className={`block h-full w-full ${compact ? 'touch-pan-x touch-pan-y' : 'touch-none'} outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent`}
         style={{ cursor: cursorStyle }}
       />
 

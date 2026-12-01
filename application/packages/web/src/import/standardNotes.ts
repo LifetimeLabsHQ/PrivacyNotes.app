@@ -198,6 +198,7 @@ export const standardNotesImporter: Importer = {
 
     onProgress?.(i18n.t('importLog:shared.buildingNotes'));
     const notes: ImportedNote[] = [];
+    const usedTagIds = new Set<string>();
     let missingTitleCount = 0;
     let linkifiedCount = 0;
     let starredCount = 0;
@@ -281,6 +282,7 @@ export const standardNotesImporter: Importer = {
             });
           }
           authEntryCount += entries.length;
+          if (entries.length > 0) for (const id of noteTagIds) usedTagIds.add(id);
           if (trashed) trashedImportCount += entries.length;
           continue;
         }
@@ -372,6 +374,8 @@ export const standardNotesImporter: Importer = {
       // links. Caught in the v0.300.0 importer audit.
       const body = linkifyMarkdown(source);
       if (body !== source || madeLinks > 0) linkifiedCount++;
+
+      for (const id of noteTagIds) usedTagIds.add(id);
 
       notes.push({
         // Pass title through verbatim - including empty. Standard Notes
@@ -491,6 +495,14 @@ export const standardNotesImporter: Importer = {
       warnings.push(
         i18n.t('importLog:shared.missingTitle', { count: missingTitleCount })
       );
+    }
+
+    let emptyTagCount = 0;
+    for (const id of tagIndex.tagName.keys()) {
+      if (!usedTagIds.has(id) && !tagIndex.tagFolder.has(id)) emptyTagCount++;
+    }
+    if (emptyTagCount > 0) {
+      warnings.push(msg('emptyTags', { count: emptyTagCount }));
     }
 
     const uniqueTags = new Set<string>();

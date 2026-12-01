@@ -1244,7 +1244,7 @@ export const CATALOG_PARTS: readonly CatalogPartDef[] = [
     name: 'ThemeSwatchCard',
     category: 'Inputs & Settings',
     status: 'canonical',
-    summary: 'Three-band color theme preview card with active ring, compact mode, Pro corner rocket, quick dot, and hover actions.',
+    summary: 'Three-band color theme preview card with active ring, compact mode, Pro corner rocket with hover label, quick dot, and hover actions.',
     importCode: "import { ThemeSwatchCard } from './ui';",
     source: 'ui/ThemeSwatchCard.tsx',
     useFor: 'Built-in and custom theme grids in AppearanceSheet and ThemeBuilder.',

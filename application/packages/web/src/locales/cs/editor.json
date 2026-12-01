@@ -309,6 +309,9 @@
     "collapse": "Sbalit sekci",
     "expand": "Rozbalit sekci"
   },
+  "completedTasks": {
+    "title": "Dokončené"
+  },
   "math": {
     "sourceLabel": "Kód LaTeX"
   },
@@ -394,6 +397,8 @@
     "cardCount_few": "{{count}} karty",
     "cardCount_other": "{{count}} karet",
     "addColumn": "Přidat sloupec",
+    "syncDone": "Přesunout zaškrtnuté do sloupce Hotovo",
+    "doneColumn": "Sloupec Hotovo",
     "removeBoard": "Odebrat tabuli",
     "moveTo": "Přesunout do"
   },

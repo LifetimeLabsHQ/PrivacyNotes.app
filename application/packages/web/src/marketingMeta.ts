@@ -30,6 +30,7 @@ export const HREFLANG: Record<string, string> = {
   'pt-BR': 'pt-BR',
   ja: 'ja',
   ko: 'ko',
+  'zh-CN': 'zh-CN',
   'zh-TW': 'zh-TW',
   ca: 'ca',
   cs: 'cs',
@@ -55,9 +56,10 @@ export const HREFLANG: Record<string, string> = {
  */
 const HREFLANG_ALIASES: Record<string, string[]> = {
   'pt-PT': ['pt'],
-  // Traditional Chinese answers to the generic script tag and to the two other
-  // regions that read it. Mirrors the fallbackLng map in i18n.ts. Bare `zh` is
-  // left off on purpose (it reads as Simplified).
+  // Simplified Chinese answers to the generic script tag, Singapore/Malaysia,
+  // and bare `zh`. Traditional Chinese answers to zh-Hant, Hong Kong and
+  // Macau. Mirrors the fallbackLng map in i18n.ts.
+  'zh-CN': ['zh-Hans', 'zh-SG', 'zh-MY', 'zh'],
   'zh-TW': ['zh-Hant', 'zh-HK', 'zh-MO'],
 };
 
@@ -105,6 +107,10 @@ export const META: Record<string, { title: string; description: string }> = {
   ko: {
     title: 'PrivacyNotes: 암호화된 노트, 할 일, 저널',
     description: '노트, 할 일, 저널을 위한 비공개 작업 공간이에요. 기기에서 암호화돼요. 무료로 시작하고, 노트를 가져오고, Pro는 한 번만 결제하세요.',
+  },
+  'zh-CN': {
+    title: 'PrivacyNotes：加密笔记、任务与日记',
+    description: '一个只属于你的私密空间，记笔记、管任务、写日记，在你的设备上加密。免费开始，导入你的笔记，Pro 只需付款一次。',
   },
   'zh-TW': {
     title: 'PrivacyNotes: 加密的筆記、任務與日誌',
@@ -202,6 +208,7 @@ const OG_LOCALE: Record<string, string> = {
   'pt-BR': 'pt_BR',
   ja: 'ja_JP',
   ko: 'ko_KR',
+  'zh-CN': 'zh_CN',
   'zh-TW': 'zh_TW',
   ca: 'ca_ES',
   cs: 'cs_CZ',

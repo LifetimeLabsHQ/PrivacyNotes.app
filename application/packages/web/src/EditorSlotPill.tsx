@@ -118,6 +118,7 @@ export function EditorSlotPanel({
   count,
   closeLabel,
   closeKeys,
+  widthClass = 'w-max max-w-96',
   onClose,
   children,
 }: {
@@ -130,6 +131,8 @@ export function EditorSlotPanel({
   count?: number;
   closeLabel: string;
   closeKeys?: string;
+  /** Width sizing classes; defaults to hugging content up to 384px. */
+  widthClass?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -140,7 +143,7 @@ export function EditorSlotPanel({
       onKeyDown={(e) => {
         if (e.key === 'Escape') { e.preventDefault(); onClose(); }
       }}
-      className="order-last pointer-events-auto select-none mt-1 min-w-0 w-max max-w-96 flex flex-col overflow-hidden rounded-xl border border-divider bg-surface-1 shadow-lg"
+      className={`order-last pointer-events-auto select-none mt-1 min-w-0 ${widthClass} flex flex-col overflow-hidden rounded-xl border border-divider bg-surface-1 shadow-lg`}
     >
       <div className="flex items-center gap-2 ps-3 pe-1.5 py-1.5 border-b border-divider">
         <span className="flex shrink-0 text-accent">{icon}</span>

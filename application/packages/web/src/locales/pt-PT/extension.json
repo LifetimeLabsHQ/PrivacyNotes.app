@@ -7,6 +7,7 @@
     "commandLock": "Bloquear o cofre",
     "commandGenerate": "Gerar uma palavra-passe e copiá-la",
     "commandSaveBookmark": "Guardar a página como marcador",
+    "commandSaveTabs": "Guardar separadores abertos como marcadores",
     "commandNewNote": "Escrever uma nova nota"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nova nota a partir da seleção",
     "saveLinkBookmark": "Guardar ligação como marcador",
     "saveLinkedPage": "Guardar página ligada como nota",
-    "fillLogin": "Preencher login deste site",
-    "copyLogin": "Copiar login deste site",
-    "addLogin": "Adicionar um login para este site",
-    "generatePassword": "Gerar uma palavra-passe"
+    "fillLogin": "Preencher login",
+    "copyLogin": "Copiar login",
+    "addLogin": "Adicionar login",
+    "saveTabBookmark": "Guardar separador como marcador",
+    "saveTabNote": "Guardar separador como nota",
+    "saveOpenTabs": "Guardar separadores abertos",
+    "saveSelectedTabs": "Guardar separadores selecionados",
+    "saveTabsInBrand": "Guardar separadores no PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Espaço ou vírgula entre etiquetas. O # é opcional.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Ligar este navegador",
     "step1": "Abre o PrivacyNotes neste computador ou vai a use.privacynotes.app.",
-    "step2": "Abre Definições > Extensão e escolhe Criar um código.",
+    "step2": "Abre Definições > Transferências > Extensão do navegador e escolhe Criar um código.",
     "step3": "Cola o código aqui.",
     "codeLabel": "Código da app",
     "paste": "Colar",
     "connect": "Ligar",
     "badCode": "Este código não está completo. Copia-o outra vez da app.",
-    "usedCode": "Este código já foi usado ou tem mais de 10 minutos. Cria um novo na app. Os teus navegadores ligados estão em Definições > Extensão.",
+    "usedCode": "Este código já foi usado ou tem mais de 10 minutos. Cria um novo na app. Os teus navegadores ligados estão em Definições > Transferências > Extensão do navegador.",
     "offline": "Não foi possível contactar o PrivacyNotes. Verifica a tua ligação e tenta novamente.",
     "connected": "Ligado",
     "connectedClips": "Recortes prontos.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Chave pública copiada",
     "autoLock": "Bloqueio automático",
     "lockHeader": "Bloquear o cofre após",
+    "clearClipboard": "Limpar área de transferência",
     "unlockToCopy": "Desbloqueia para copiar",
     "omniboxDefault": "Procurar %s no teu cofre do PrivacyNotes",
     "omniboxUnlock": "Desbloqueia o PrivacyNotes para procurar",
     "moreOptions": "Mais opções",
-    "editNotSaved": "A tua alteração a {{name}} nunca chegou ao teu Cofre, por isso o login mantém os valores antigos. Edita-o outra vez para guardar a alteração."
+    "editNotSaved": "A tua alteração a {{name}} nunca chegou ao teu Cofre, por isso o login mantém os valores antigos. Edita-o outra vez para guardar a alteração.",
+    "editCustomFieldsHelp": "Os novos campos são adicionados na próxima sincronização. Os campos existentes ficam no PrivacyNotes.",
+    "customFieldTooLong": "O nome (máx. 200) ou o valor (máx. 4000) do campo personalizado é demasiado longo."
+  },
+  "cards": {
+    "addTitle": "Adicionar cartão",
+    "editTitle": "Editar cartão"
+  },
+  "ssh": {
+    "addTitle": "Adicionar chave SSH",
+    "editTitle": "Editar chave SSH",
+    "generateEd25519": "Gerar par de chaves Ed25519",
+    "generating": "A gerar...",
+    "generateUnsupported": "Ed25519 não é suportado neste navegador. Cola as tuas chaves manualmente.",
+    "privateKeyReplacePlaceholder": "Guardada no Cofre do PrivacyNotes - cola ou gera para substituir",
+    "passphraseReplacePlaceholder": "Guardada no Cofre do PrivacyNotes - escreve para substituir",
+    "privateKeyEditHelp": "A tua chave privada existente fica no PrivacyNotes, a não ser que coles ou geres uma nova.",
+    "privateKeyRevealHint": "Clica para introduzir ou revelar a chave privada",
+    "hidePrivateKey": "Ocultar chave privada",
+    "showPrivateKey": "Mostrar chave privada",
+    "fingerprintCopied": "Impressão digital copiada",
+    "privateKeyCopied": "Chave privada copiada",
+    "passphraseCopied": "Frase-passe copiada"
   },
   "shortcuts": {
     "notSet": "Não definido",
@@ -171,6 +199,8 @@
     "clearsIn": "Apaga-se em {{seconds}} s",
     "copyFailed": "Não foi possível copiar",
     "loginSaved": "Login guardado",
+    "cardSaved": "Cartão guardado",
+    "sshSaved": "Chave SSH guardada",
     "vaultNextSync": "Aparece no teu Cofre na próxima sincronização",
     "noteSaved": "Nota guardada",
     "notesNextSync": "Aparece em Notas na próxima sincronização",
@@ -219,6 +249,30 @@
     "title": "Pasta e etiquetas",
     "unlockToPick": "Desbloqueia o Cofre para escolher",
     "addTag": "Adicionar etiqueta...",
-    "proFolders": "As pastas são uma funcionalidade Pro. Abre o PrivacyNotes para passares para Pro."
+    "proFolders": "As pastas são uma funcionalidade Pro. Abre o PrivacyNotes para passares para Pro.",
+    "createInFolder": "Dentro de {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Guardar separadores",
+    "bookmarkAgain": "Guardar novamente como marcador",
+    "emptyTitle": "Sem separadores web para guardar",
+    "emptyBody": "Abre primeiro um ou mais separadores de sites nesta janela.",
+    "collapsed_other": "{{count}} separadores abertos duplicados agrupados",
+    "pinnedUnchecked": "Os separadores fixados começam desmarcados",
+    "groupFolders": "Guardar grupos de separadores como pastas",
+    "groupFoldersHelp": "Cria subpastas ao sincronizar: {{groups}}",
+    "groupFoldersPro": "As pastas de grupos de separadores são uma funcionalidade Pro. Abre o PrivacyNotes para passares para Pro.",
+    "groupFoldersUnlock": "Desbloqueia o Cofre para guardar grupos de separadores como pastas",
+    "closeTabs": "Fechar separadores guardados",
+    "closeTabsHelp": "Fecha os separadores marcados depois de guardar; os separadores fixados ficam abertos.",
+    "saveButton_other": "Guardar {{count}} separadores",
+    "savedButton_other": "{{count}} separadores guardados",
+    "noticeSaved_other": "{{count}} separadores guardados",
+    "bookmarksNextSync": "Aparece em Marcadores na próxima sincronização",
+    "failed": "Não foi possível guardar estes separadores. Tenta novamente.",
+    "noticeSaved_one": "{{count}} separador guardado",
+    "savedButton_one": "{{count}} separador guardado",
+    "saveButton_one": "Guardar {{count}} separador",
+    "collapsed_one": "{{count}} separador aberto duplicado agrupado"
   }
 }

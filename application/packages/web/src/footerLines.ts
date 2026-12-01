@@ -1,5 +1,5 @@
 import { STATIC_TIP_CSS } from './staticTip.ts';
-import { buildPool, linesStartPaused, mountTypewriter, type TypewriterLook } from './typewriter.ts';
+import { buildPool, linesStartPaused, mountTypewriter, TYPEWRITER_CSS } from './typewriter.ts';
 
 // The typewriter lines as the site footer's closing line (owner, 2026-10-23,
 // variant B of the mockups, moved onto the seam 2026-10-23): a pill with the
@@ -43,36 +43,20 @@ const PAUSE_ICON =
 const PLAY_ICON =
   '<svg data-ic viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M72 39.9v176.2a8 8 0 0 0 12.2 6.8l140.9-88.1a8 8 0 0 0 0-13.6L84.2 33.1A8 8 0 0 0 72 39.9Z"/></svg>';
 
-/** The footer is a dark slab in both themes, so the colors are literals. */
-const FOOTER_LOOK: TypewriterLook = {
-  caret: 'fl-caret',
-  caretBlink: 'fl-blink',
-  caretPulse: 'fl-blink',
-  select: 'fl-sel',
-  strike: 'fl-strike',
-  cipher: 'fl-cipher',
-  scanner: 'fl-scan',
-};
-
 /**
  * The button's tooltip is the shared static one (`STATIC_TIP_CSS`), above it
- * and anchored to its end edge so it never leaves the page on a phone.
+ * and anchored to its end edge so it never leaves the page on a phone. The
+ * footer is a dark slab in both themes, so `.fl-pill` sets `--tw-*` literals
+ * and `.pn-seam .fl-pill` (LandingPage.tsx) overrides them for the washi seam.
  */
 export const FOOTER_LINES_CSS = `.fl{position:relative;z-index:1;height:0;display:flex;align-items:flex-start;justify-content:center;padding:0 16px}
-.fl-pill{display:flex;align-items:center;gap:10px;width:min(100%,calc(var(--fl-ch,49) * 1ch + 70px));padding:5px 5px 5px 16px;border:1px solid #3D362A;border-radius:20px;background:var(--wl-footer,var(--footer,#161210));transform:translateY(-50%);font:var(--fs-body)/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#A69E8F}
+.fl-pill{--tw-accent:#7B8CF0;--tw-ink:#fff;--tw-muted:#A69E8F;--tw-danger:#F87171;display:flex;align-items:center;gap:10px;width:min(100%,calc(var(--fl-ch,49) * 1ch + 70px));padding:5px 5px 5px 16px;border:1px solid #3D362A;border-radius:20px;background:var(--wl-footer,var(--footer,#161210));transform:translateY(-50%);font:var(--fs-body)/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#A69E8F}
 .fl-line{flex:1 1 auto;min-width:0;min-height:1.5em;text-align:center;overflow-wrap:anywhere;user-select:none;-webkit-user-select:none}
-.fl-caret{background:#A69E8F}
-.fl-blink{animation:fl-blink 1.1s steps(1,end) infinite}
-@keyframes fl-blink{50%{opacity:0}}
-.fl-sel{border-radius:2px;background:rgba(79,107,213,.4);color:#fff}
-.fl-strike{text-decoration:line-through;text-decoration-thickness:1.5px}
-.fl-cipher{color:#7B8CF0}
-.fl-scan{border-radius:2px;background:rgba(79,107,213,.45);color:#fff}
 .fl-btn{position:relative;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid #2E2820;border-radius:50%;background:transparent;color:#A69E8F;cursor:pointer;transition:color .15s,border-color .15s}
 .fl-btn:hover{color:#fff;border-color:#3D362A}
 .fl-btn:focus-visible{outline:2px solid #4F6BD5;outline-offset:2px}
 @media (max-width:639px){.fl{margin-bottom:10px}.fl-pill{gap:8px;padding-left:12px;font-size:var(--fs-small)}}
-@media (prefers-reduced-motion:reduce){.fl-blink{animation:none}}
+${TYPEWRITER_CSS}
 ${STATIC_TIP_CSS}`;
 
 function esc(value: string): string {
@@ -109,7 +93,6 @@ export function mountFooterLines(root: HTMLElement): () => void {
   let paused = linesStartPaused(PAUSED_KEY);
   const engine = mountTypewriter(host, {
     pool: buildPool(strings(root.dataset.lines), strings(root.dataset.loadingLines)),
-    look: FOOTER_LOOK,
     human: true,
     paused,
     running: false,

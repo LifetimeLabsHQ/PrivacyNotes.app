@@ -78,6 +78,12 @@ pub fn update_icon<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// Remove the tray icon before an early process exit (e.g. clean Linux AppImage restart).
+#[cfg(target_os = "linux")]
+pub fn remove<R: Runtime>(app: &AppHandle<R>) {
+    let _ = app.remove_tray_by_id(TRAY_ID);
+}
+
 fn on_menu<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     match event.id.as_ref() {
         OPEN_ID => reveal(app),
@@ -85,7 +91,10 @@ fn on_menu<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
             reveal(app);
             let _ = app.emit("pn-tray-settings", ());
         }
-        QUIT_ID => app.exit(0),
+        QUIT_ID => {
+            crate::bridge::stop_now();
+            app.exit(0);
+        }
         _ => {}
     }
 }
@@ -94,6 +103,16 @@ fn on_click<R: Runtime>(tray: &TrayIcon<R>, event: TrayIconEvent) {
     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
         reveal(tray.app_handle());
     }
+}
+
+/// Whether a `WindowEvent::Resized` means the window was minimized.
+/// Tao has no minimize event: a resize that leaves the window minimized is one.
+/// On Windows that resize is to 0 x 0 while `is_minimized()` still answers
+/// false inside this handler; on Linux and macOS a 0 x 0 resize can arrive when
+/// a display disconnects during sleep (GitHub #987), so only `is_minimized()`
+/// counts there.
+fn resize_means_minimized(is_windows: bool, width: u32, height: u32, is_minimized: bool) -> bool {
+    is_minimized || (is_windows && width == 0 && height == 0)
 }
 
 /// The main window's close and minimize, while tray mode is on.
@@ -106,10 +125,14 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
             api.prevent_close();
             put_away(window);
         }
-        // Tao has no minimize event: a resize that leaves the window
-        // minimized is one. On Windows that resize is to 0 x 0, and
-        // `is_minimized` inside this handler still answers false.
-        WindowEvent::Resized(size) if (size.width == 0 && size.height == 0) || window.is_minimized().unwrap_or(false) => {
+        WindowEvent::Resized(size)
+            if resize_means_minimized(
+                cfg!(target_os = "windows"),
+                size.width,
+                size.height,
+                window.is_minimized().unwrap_or(false),
+            ) =>
+        {
             put_away(window)
         }
         _ => {}
@@ -254,8 +277,14 @@ fn apply(window: &impl MainWindow, show: Show) {
 
 static STARTED: Mutex<Started> = Mutex::new(Started { shown: false, login_decided: false });
 
-/// Show the main window for `ask`, or not, as `decide` says.
+/// Show the main window for `ask`, or not, as `decide` says. Nothing moves
+/// while the prompt for a storage secret is open (gate.rs): a second launch
+/// and `set_tray_mode(false)` both come here.
+/// Spec: docs/contrib/own-storage.md (PR 4, rule 13)
 pub fn show<R: Runtime>(app: &AppHandle<R>, ask: Ask) {
+    if crate::gate::is_open() {
+        return;
+    }
     let at_login = crate::autostart::started_at_login();
     let window = app.get_webview_window("main");
     show_via(
@@ -516,6 +545,25 @@ mod tests {
         // the timer's ask waits. The answer reaches the main thread first,
         // so the window shows once, minimized, and the timer shows nothing.
         assert_eq!(timer_then(true, Ask::LoginChoice { minimized: true, tray: false }), [true]);
+    }
+
+    #[test]
+    fn zero_resize_hides_only_on_windows() {
+        use super::resize_means_minimized;
+
+        // Linux / macOS: a 0x0 resize from a sleeping or disconnected display
+        // must not hide a non-minimized window (#987).
+        assert!(!resize_means_minimized(false, 0, 0, false));
+        assert!(!resize_means_minimized(false, 1280, 723, false));
+        assert!(resize_means_minimized(false, 1280, 723, true));
+        assert!(resize_means_minimized(false, 0, 0, true));
+
+        // Windows: WM_SIZE SIZE_MINIMIZED sends 0x0 before is_minimized flips.
+        assert!(resize_means_minimized(true, 0, 0, false));
+        assert!(resize_means_minimized(true, 1280, 723, true));
+        assert!(!resize_means_minimized(true, 0, 723, false));
+        assert!(!resize_means_minimized(true, 1280, 0, false));
+        assert!(!resize_means_minimized(true, 1280, 723, false));
     }
 
     /// No top-level `src/*.rs` file other than this one and ninja.rs (the

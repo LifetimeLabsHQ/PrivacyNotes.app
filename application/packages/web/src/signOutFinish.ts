@@ -56,6 +56,7 @@ import {
   shareInboxPendingKey,
   signOutFinishSettled,
   signOutMarkLeft,
+  signOutMarkChosen,
   trackSignOutFinish,
 } from './liveSignIn';
 import {
@@ -81,6 +82,7 @@ interface DeviceLeftoverCleaners {
   clearDestination: () => Promise<void>;
   clearPluginFolders: () => Promise<void>;
   clearShareInbox?: () => Promise<boolean>;
+  clearPhoneFill?: () => Promise<boolean>;
 }
 
 /**
@@ -94,6 +96,16 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
   const shareInboxCleared = cleaners?.clearShareInbox
     ? await cleaners.clearShareInbox()
     : await clearPhoneShareInbox();
+  let phoneFillCleared = true;
+  try {
+    if (cleaners?.clearPhoneFill) {
+      phoneFillCleared = await cleaners.clearPhoneFill();
+    } else {
+      phoneFillCleared = await clearPhoneAutofillSafe('all');
+    }
+  } catch {
+    phoneFillCleared = false;
+  }
   try {
     const { forgetFolder } = cleaners ?? (await import('./markdownFolder/folderMemory'));
     await forgetFolder();
@@ -102,6 +114,8 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
     const { clearDestination } = cleaners ?? (await import('./autoBackup/destination'));
     await clearDestination();
   } catch { /* ignore */ }
+  // The storage this device holds and its secret (own-storage.md, PR 4, rule 10): a wipe signs out too.
+  await import('./ownStorageNative').then((m) => m.forgetStorage()).catch(() => {});
   // The tracker range under its name from before the app's prefix
   // (stats/wellnessRange.ts); the sweep takes the new one.
   try { localStorage.removeItem('pn-wellness-range'); } catch { /* ignore */ }
@@ -119,7 +133,7 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
   } catch {
     /* nothing to clear */
   }
-  return shareInboxCleared;
+  return shareInboxCleared && phoneFillCleared;
 }
 
 /**
@@ -154,6 +168,7 @@ export function clearAllStorageKeys(keepKey?: string): void {
         owned &&
         k !== REMINDER_TO_CANCEL_KEY &&
         k !== shareInboxPendingKey() &&
+        k !== credentialKey('privacynotes.phoneFillClearPending') &&
         k !== keepKey
       ) {
         keys.push(k);
@@ -172,8 +187,9 @@ function clearFlushStashKeys(): void {
 }
 
 /** The credentials and caches of the account that left, every one of them
- *  synchronous. */
-function removeAccountKeys(keepUnsentSettings: boolean): void {
+ *  synchronous. Exported for `duressWipe.ts` so settings (including any plain
+ *  PIN wrap on trusted web), flush stash, and credentials clear before the first await. */
+export function removeAccountKeys(keepUnsentSettings: boolean): void {
   clearSupabaseAuthKeys();
   trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
   removeBiometricCredential();
@@ -194,6 +210,8 @@ function removeAccountKeys(keepUnsentSettings: boolean): void {
   }
   clearPinCache();
   clearLocalSettings(keepUnsentSettings);
+  // The own storage of the account that left, in the app (own-storage.md, PR 4, rule 10).
+  { const asked = performance.now(); void import('./ownStorageNative').then((m) => m.forgetStorage(asked)).catch(() => {}); }
 }
 
 /** Marks the phone share inbox as needing a clear before any vault opens. */
@@ -229,6 +247,38 @@ export async function flushPendingShareInbox(): Promise<boolean> {
   return clearPhoneShareInbox();
 }
 
+async function clearPhoneAutofillSafe(mode: 'keep-outbox' | 'all'): Promise<boolean> {
+  const platform = detectPlatform();
+  if (platform !== 'ios' && platform !== 'android') return true;
+  try {
+    const { clearPhoneAutofill } = await import('./phoneFillCopy');
+    return await clearPhoneAutofill({ mode });
+  } catch {
+    return false;
+  }
+}
+
+async function flushPendingPhoneFillSafe(): Promise<boolean> {
+  const platform = detectPlatform();
+  if (platform !== 'ios' && platform !== 'android') return true;
+  try {
+    const { flushPendingPhoneFillClear } = await import('./phoneFillCopy');
+    return await flushPendingPhoneFillClear();
+  } catch {
+    return false;
+  }
+}
+
+function hasPhoneFillClearPendingFlag(): boolean {
+  if (isDemoMode()) return false;
+  try {
+    const v = localStorage.getItem(credentialKey('privacynotes.phoneFillClearPending'));
+    return v === 'all' || v === 'keep-outbox';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * At start, before anything reads a session: finish a sign-out or a wipe
  * this browser began and did not end. Answers whether there was one; the
@@ -238,9 +288,12 @@ export function finishInterruptedSignOut(): boolean {
   if (isDemoMode()) return false;
   const mark = signOutMarkLeft();
   if (mark === null) {
-    if (hasShareInboxClearPending()) {
+    if (hasShareInboxClearPending() || hasPhoneFillClearPendingFlag()) {
       trackSignOutFinish(
-        flushPendingShareInbox().then(() => {}).catch(() => {}),
+        Promise.all([
+          flushPendingShareInbox().catch(() => {}),
+          flushPendingPhoneFillSafe().catch(() => {}),
+        ]).then(() => {}),
       );
     }
     return false;
@@ -285,8 +338,9 @@ export function finishInterruptedSignOut(): boolean {
         clearLocalSettings(false);
       }
       const [, shareInboxCleared] = await Promise.all([
-        clearLocalDatabase({ keepUnsyncedNotes: !fullLocalOnlyWipe }),
+        clearLocalDatabase({ keepUnsyncedNotes: !fullLocalOnlyWipe, chosen: signOutMarkChosen(mark) }),
         clearPhoneShareInbox(),
+        clearPhoneAutofillSafe(fullLocalOnlyWipe ? 'all' : 'keep-outbox'),
       ]);
       if (!shareInboxCleared) markPhoneShareInboxPending();
       // Only now: a start that ends during the wipe finishes it again.

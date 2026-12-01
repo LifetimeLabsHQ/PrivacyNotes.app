@@ -1,0 +1,1670 @@
+{
+  "page": {
+    "importTitle": "导入到 PrivacyNotes",
+    "importSteps": [
+      "打开 PrivacyNotes，进入设置 > 迁移。",
+      "选择 **{{app}}** 作为来源。",
+      "拖入你刚导出的文件，或点击浏览选择。",
+      "查看预览中显示将要导入的内容，然后开始导入。"
+    ],
+    "otherGuides": "其他导入指南"
+  },
+  "guides": {
+    "1password": {
+      "app": "1Password",
+      "title": "导出你的 1Password 保险库",
+      "metaTitle": "如何导出你的 1Password 保险库 - PrivacyNotes",
+      "lead": "1Password App 会把你的账户导出为一个 .1pux 文件，PrivacyNotes 会把其中的登录信息、卡片、笔记和身份信息转换为保险库项目和笔记。",
+      "sections": [
+        {
+          "h": "从 1Password 导出",
+          "steps": [
+            "在电脑上打开 1Password App 并解锁。",
+            "选择 File > Export，然后选择你的账户。",
+            "输入你的账户密码，保持 1PUX 格式并保存文件。"
+          ]
+        },
+        {
+          "h": "1PUX 还是 CSV",
+          "p": [
+            "请选择 1PUX。CSV 导出只包含登录信息：没有卡片、笔记和身份信息，也没有自定义字段。"
+          ]
+        },
+        {
+          "h": "各项内容的去向",
+          "p": [
+            "每条登录信息都会变成[保险库登录信息](/cn/help/vault)并保留其 2FA 密钥，所以[你的验证码继续有效](/cn/help/vault-totp)，其额外网站和自定义字段也会一并导入。卡片变成卡片，安全笔记或身份信息变成笔记。标签保持为标签，嵌套的标签也一样，收藏项目导入后会置顶，已归档的项目进入归档。附件文件不会导入：请从 1Password 中保存它们，再添加到这里。",
+            "导出的文件以明文包含你的密码。导入后请检查所有内容是否都已到位，然后删除这个文件。"
+          ]
+        }
+      ]
+    },
+    "google-calendar": {
+      "app": "Google Calendar",
+      "title": "导出你的 Google Calendar",
+      "metaTitle": "如何导出你的 Google Calendar - PrivacyNotes",
+      "lead": "Google Calendar 可以在电脑上从设置中把你管理的所有日历导出为一个 .zip 文件。PrivacyNotes 直接读取这个 .zip，无需解压。",
+      "sections": [
+        {
+          "h": "一次导出所有日历",
+          "steps": [
+            "在电脑上用浏览器打开 [Google Calendar](https://calendar.google.com)。手机 App 没有导出功能。",
+            "点击右上角的齿轮，然后点击“Settings”。",
+            "在左侧列表中点击“Import & export”。",
+            "在 Export 部分点击 Export 按钮。浏览器会下载一个 .zip 文件，其中每个日历对应一个 .ics 文件。",
+            "保持 .zip 原样即可。"
+          ],
+          "p": [
+            "这个 .zip 包含所有你拥有“Make changes and manage sharing”权限的日历，包括你自己的日历。你只能查看的日历，例如节假日或同事的日历，不在其中。在工作或学校账户上，你的管理员可能会限制导出。"
+          ]
+        },
+        {
+          "h": "或者导出单个日历",
+          "steps": [
+            "在左侧列表的“My calendars”下，把指针悬停在该日历名称上，点击“More”（三个点），然后点击“Settings and sharing”。",
+            "在“Calendar settings”下点击“Export calendar”。浏览器会下载一个包含该日历 .ics 文件的 .zip。保持原样即可。"
+          ]
+        },
+        {
+          "h": "会导入哪些内容",
+          "p": [
+            "每个日程都会连同日期、时间和时长一起导入，包括跨多天的日程。重复日程保留其规则，你在 Google 中移动或删除的某一次也会保持移动或删除的状态。每个日历会变成一个文件夹。",
+            "你为日程设置的提醒也会导入，包括邮件提醒：[它们会变成 App 提醒](/cn/help/reminders)，需要 PrivacyNotes Pro 才能响起。使用日历默认提醒的日程导入后不带提醒，因为 Google 不会把默认值写入文件。地点、视频通话链接、参与者和说明会写入日程的文字中。[时间按你导入时这台设备上的显示方式呈现](/cn/help/calendar-time-zones)。",
+            "来自任何日历 App 的单个 .ics 文件也可以使用，包括 Apple Calendar 和 Outlook。",
+            "以后再次导入同一个文件时，已存在的日程会被跳过，只添加新的日程。"
+          ]
+        }
+      ]
+    },
+    "google-keep": {
+      "app": "Google Keep",
+      "title": "导出你的 Google Keep 笔记",
+      "metaTitle": "用 Takeout 导出 Google Keep 笔记 - PrivacyNotes",
+      "lead": "Google Keep 的 App 内没有导出按钮，官方的导出方式是 Google Takeout。大约需要五分钟，PrivacyNotes 直接读取 Takeout 文件，无需解压。",
+      "sections": [
+        {
+          "h": "从 Google Keep 导出你的笔记",
+          "steps": [
+            "访问 [takeout.google.com](https://takeout.google.com)，并用拥有这些笔记的 Google 账户登录。",
+            "点击“Deselect all”，然后向下滚动产品列表，只勾选“Keep”。",
+            "点击“Next step”，保持默认设置：导出一次，.zip 文件。",
+            "点击“Create export”。Google 会准备归档文件并通过电子邮件发送下载链接；只导出 Keep 时通常只需几分钟，而不是几小时。",
+            "下载 .zip。保持原样即可。"
+          ]
+        },
+        {
+          "h": "会导入哪些内容",
+          "p": [
+            "标题、笔记文字和格式都会完整导入。Keep 的清单会转换为 [PrivacyNotes 原生任务列表](/cn/help/tasks)，你的 Keep 标签会变成 PrivacyNotes 标签。",
+            "把整个 Takeout .zip 拖入导入工具。如果你已经解压了它，Takeout/Keep 文件夹中的单个 .json 笔记文件也可以使用。"
+          ]
+        }
+      ]
+    },
+    "apple-notes": {
+      "app": "Apple Notes",
+      "title": "导出你的 Apple Notes",
+      "metaTitle": "如何把 Apple Notes 导出为 Markdown - PrivacyNotes",
+      "lead": "Apple 备忘录（Apple Notes）自身没有批量导出功能，所以在 Mac 上可行的办法是使用免费的 Exporter App，它会把你的笔记导出为 Markdown。PrivacyNotes 直接读取这份导出内容，包括图片。",
+      "sections": [
+        {
+          "h": "在 Mac 上导出你的笔记",
+          "steps": [
+            "从 Mac App Store 安装免费的“Exporter”App。",
+            "打开它并导出你的笔记。你会得到一个装有 Markdown 文件的文件夹，按账户和文件夹整理，图片放在一旁。",
+            "在访达中，右键点击该文件夹并选择“压缩”，把它变成 .zip。"
+          ]
+        },
+        {
+          "h": "来自 iPhone 或 iPad",
+          "p": [
+            "从 iOS 分享的单条笔记 zip（一个小 .zip，包含该笔记的 Markdown 和一个 Attachments 文件夹）也可以使用：一次拖入一个。如果是整个笔记库，上面的 Mac 方式要快得多。"
+          ]
+        },
+        {
+          "h": "会导入哪些内容",
+          "p": [
+            "文件夹结构、笔记文字和嵌入的图片都会保留。笔记保留其标题，附件会和各自的笔记一起保存到[加密文件存储](/cn/help/attachment-limits)中。"
+          ]
+        }
+      ]
+    },
+    "bear": {
+      "app": "Bear",
+      "title": "导出你的 Bear 笔记",
+      "metaTitle": "如何导出你的 Bear 笔记 - PrivacyNotes",
+      "lead": "Bear 会把整个库导出为一个备份文件，带上这个文件就够了：它包含所有笔记，归档和回收站里的也在内。",
+      "sections": [
+        {
+          "h": "创建 Bear 备份",
+          "steps": [
+            "在 Mac 上打开 Bear。",
+            "选择 File > Backup Notes...",
+            "保存文件。你会得到一个 .bear2bk 文件，里面包含整个库。",
+            "把这个 .bear2bk 原样拖进来。"
+          ]
+        },
+        {
+          "h": "备份比导出带得更全",
+          "p": [
+            "File > Export Notes... 只会写出当前打开视图里的笔记，所以归档和回收站里的笔记会被漏掉。备份则包含全部笔记，还记得哪些笔记被置顶、归档、移到回收站或设为只读。",
+            "如果你只有 Markdown 或 Text Bundle 导出文件，请先压缩成 zip，再把 zip 拖进来。文字、标签和附件都能带过来，但归档、回收站和置顶不行，因为这些导出本来就不会写入它们。",
+            "要手动从 Bear 导出？请至少选择两条笔记。只选一条笔记时会打开保存面板，可能给文件加上错误的扩展名。"
+          ]
+        },
+        {
+          "h": "会带来什么",
+          "p": [
+            "你的标签会作为标签带过来。像 #work/projects 这样的嵌套标签还会重建为文件夹，每条笔记会放进它最深一级标签对应的文件夹。[笔记之间的链接会变成笔记链接](/cn/help/note-links)，指向标题的链接也会指向那个标题。",
+            "格式会保留：标题、粗体、斜体、下划线、删除线、保持 Bear 颜色的高亮、任务列表、表格、代码块、引用、标注、数学公式和脚注。图片会以全宽打开，折叠的标题会以展开状态导入。",
+            "置顶的笔记仍然置顶，[归档的笔记会进入归档](/cn/help/archive)，回收站里的笔记会进入回收站，只读笔记仍然只读，每条笔记都保留原来的日期。",
+            "笔记里附带的图片和文件会导入到你的存储空间。如果某条笔记指向备份里没有的文件，它仍会导入，导入预览会告诉你有多少个链接受影响。"
+          ]
+        }
+      ]
+    },
+    "obsidian": {
+      "app": "Obsidian",
+      "title": "导出你的 Obsidian 仓库",
+      "metaTitle": "如何导出 Obsidian 仓库 - PrivacyNotes",
+      "lead": "Obsidian 没有导出步骤，也不需要：库本来就是一个装满 Markdown 文件的文件夹。所以这是最简单的迁移。把库压缩成 zip，拖进来就行。",
+      "sections": [
+        {
+          "h": "导出你的仓库",
+          "steps": [
+            "在磁盘上找到你的仓仓库文件夹。如果不确定它在哪里，在库切换器里点击库名称，Obsidian 会显示路径。",
+            "把文件夹压缩成 .zip：在 macOS 上右键点击 > 压缩，在 Windows 上选择“发送到 > 压缩(zipped)文件夹”。",
+            "这个 zip 就是导入文件。不需要插件，也不需要导出。"
+          ]
+        },
+        {
+          "h": "会带来什么",
+          "p": [
+            "你的文件夹结构会重建为真正的文件夹，不会被压平成标签，无论嵌套多深。Work/Projects 里的笔记会进入 Work > Projects 文件夹。重新导入同一个库时，会复用已创建的文件夹，不会重复创建。",
+            "在免费方案中，你可以直接浏览这些文件夹；[创建、重命名和移动文件夹是 Pro 功能](/cn/help/folders)，所以导入 Obsidian 是升级前试用它的好办法。",
+            "YAML frontmatter 能被识别：标签、别名和创建日期都会被采用，正文里的行内 #标签会合并到标签字段。导入时你还可以勾选“同时按文件夹为笔记添加标签”，把每个文件夹名也加为标签，如果你也喜欢按标签筛选，这会很方便。",
+            "你的 [[...]] 链接继续有效：[PrivacyNotes 会把它们呈现为笔记链接](/cn/help/note-links)，所以笔记之间的关联在迁移后依然保留。.obsidian 配置文件夹和 .trash 会被自动跳过。"
+          ]
+        }
+      ]
+    },
+    "siyuan": {
+      "app": "SiYuan",
+      "title": "导出你的 SiYuan 笔记",
+      "metaTitle": "如何把 SiYuan 笔记导出为 Data.zip - PrivacyNotes",
+      "lead": "思源笔记（SiYuan）会把整个工作空间导出为一个 Data.zip。这个文件会带上每个笔记本，以及其中的嵌套文档、标签、块引用、资源和日期。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/siyuan-export.webp",
+            "alt": "SiYuan 的 Data migration 对话框，已选中 Data.zip 一行，并高亮显示其 Export 按钮。",
+            "width": 1576,
+            "height": 1076
+          },
+          "h": "把工作空间导出为 Data.zip",
+          "steps": [
+            "在电脑上打开 SiYuan。",
+            "点击左上角的 SiYuan 菜单，选择“数据迁移”（Data migration）。",
+            "在 SiYuan 下，把指针悬停在“Data.zip”上，点击它的 Export 按钮。",
+            "选择一个文件夹。SiYuan 会写出一个 .zip，里面包含工作空间中的所有笔记本。",
+            "把这个 .zip 原样拖进来。"
+          ],
+          "p": [
+            "如果只想迁移一个笔记本，在“文档”面板（Documents）中右键点击它，选择 Export > “SiYuan .sy.zip”。我们读取这个文件的方式相同。"
+          ]
+        },
+        {
+          "h": "解锁加密的笔记本并单独导出",
+          "p": [
+            "Data.zip 会让加密的笔记本保持加密，所以我们无法读取。我们会跳过它，导入预览会列出它的名称。请在 SiYuan 中解锁该笔记本，把它导出为“SiYuan .sy.zip”，再把那个文件也拖进来：这种导出是可读的。"
+          ]
+        },
+        {
+          "h": "选 Data.zip，不要选 Markdown",
+          "p": [
+            "Markdown .zip 导出会保留文字，但漏掉文档标签和日期，还会把块引用写成纯文本或脚注。如果你只有这个，我们也能读取，每条笔记的日期会是导入当天。"
+          ]
+        },
+        {
+          "h": "会带来什么",
+          "p": [
+            "每个笔记本会变成一个文件夹，嵌套的文档会变成嵌套的文件夹。既有子文档又有自己正文的文档，会变成同名文件夹里的一条笔记。每条笔记都保留它的标签，以及 SiYuan 记录的创建和更新日期。",
+            "标题、列表、清单、引用、带语言的代码、保留对齐方式的表格、数学公式、标注、高亮和文字颜色都会原样带过来。[块引用会变成笔记链接](/cn/help/note-links)，图片和文件会导入到你的存储空间，加了书签的文档会导入后保持置顶。",
+            "数据库会变成包含其可见列的表格，标签页会变成折叠块，思维导图会变成嵌套列表。闪卡保留为纯文本，嵌入查询保留为代码。SiYuan 的导出里没有回收站，所以已删除的文档会留在它的历史记录中。"
+          ]
+        }
+      ]
+    },
+    "standard-notes": {
+      "app": "Standard Notes",
+      "title": "导出你的 Standard Notes",
+      "metaTitle": "如何导出你的 Standard Notes 备份 - PrivacyNotes",
+      "lead": "Standard Notes 会把你的账户导出为一个解密的备份。它会带上保留格式的 Super 笔记，以及清单、标签和 2FA 验证码。",
+      "sections": [
+        {
+          "h": "从 Standard Notes 导出笔记",
+          "steps": [
+            "打开 Standard Notes（网页版在 app.standardnotes.com，或使用桌面 App）并登录。",
+            "点击左下角的账户图标，然后选择 Account settings > Backups。",
+            "在 Data backups 下选择 Decrypted，然后点击 Download backup。这一个文件包含所有笔记，包括 Super 笔记。",
+            "你会得到一个 .zip，里面有一个名为“Standard Notes Backup and Import File.txt”的文件。请保持 zip 原样。"
+          ]
+        },
+        {
+          "h": "Super 笔记、清单和 2FA 验证码都保持原样",
+          "p": [
+            "Super 笔记会保留格式：标题、列表、清单、表格、代码块、高亮、颜色、文字对齐和可折叠区域。[指向另一条笔记的链接会变成笔记链接](/cn/help/note-links)，正文里的 #标签会变成这条笔记的标签。清单会进入任务，电子表格会变成表格，验证器条目会变成[带 2FA 密钥的保险库登录信息](/cn/help/vault-totp)。嵌套标签会变成文件夹，每条笔记也仍保留它的标签。",
+            "你上传到 Standard Notes 的文件仍留在它们的服务器上，所以备份里只有文件名。每条导入的笔记都会标出文件原来的位置。请从 Standard Notes 下载这些文件，再重新添加到笔记里。"
+          ]
+        },
+        {
+          "h": "不支持加密备份",
+          "p": [
+            "加密的 Standard Notes 备份是密文，只有你的 Standard Notes 密码才能打开，所以导入器无法读取。如果你导出的是加密版本，请重新导出并选择 Decrypted。由于该文件以纯文本包含你的笔记，导入完成后请把它删除。",
+            "把整个 .zip 拖进导入器，或者如果已经解压，只拖 .txt 文件也行。"
+          ]
+        }
+      ]
+    },
+    "simplenote": {
+      "app": "Simplenote",
+      "title": "导出你的 Simplenote 笔记",
+      "metaTitle": "如何导出你的 Simplenote 笔记 - PrivacyNotes",
+      "lead": "Simplenote 自带简洁的导出功能，只需点三下，PrivacyNotes 可以直接读取导出的 zip。",
+      "sections": [
+        {
+          "h": "从 Simplenote 导出笔记",
+          "steps": [
+            "登录 [app.simplenote.com](https://app.simplenote.com)（或打开桌面 App）。",
+            "打开侧边栏菜单，进入 Settings。",
+            "在 Account 下选择“Export Notes”。.zip 会立即开始下载。"
+          ]
+        },
+        {
+          "h": "会带来什么",
+          "p": [
+            "这个 zip 包含权威的 notes.json，里面有你的所有笔记及其元数据：标签会带过来，创建日期也会保留。把整个 .zip 原样拖进导入器即可。"
+          ]
+        }
+      ]
+    },
+    "samsung-notes": {
+      "app": "Samsung Notes",
+      "title": "导出你的 Samsung Notes",
+      "metaTitle": "如何把 Samsung Notes 导出为 Word - PrivacyNotes",
+      "lead": "Samsung Notes 每条笔记导出一个文件，有两种格式。优先选择 Microsoft Word (.docx) 导出：它会保留格式，而纯文本导出会丢失格式。",
+      "sections": [
+        {
+          "h": "从 Samsung Notes 导出笔记",
+          "steps": [
+            "在 Samsung Notes 中，长按选择要导出的笔记（或选择“Select all”）。",
+            "点击三点菜单，选择“Save as file”。",
+            "如果要保留格式，选择“Microsoft Word file” (.docx)；如果只要纯文本，选择“Text file” (.txt)。",
+            "Samsung 会把每条笔记保存为一个文件，放在设备存储空间里。如果导出的笔记不止几条，请把它们收集到一个 .zip 里（在文件管理器中选中它们并压缩）。"
+          ]
+        },
+        {
+          "h": "会带来什么",
+          "p": [
+            "从 .docx 导出：粗体、斜体、下划线、删除线、项目符号列表和编号列表，以及复选框（会变成[原生任务列表](/cn/help/tasks)）都会保留。从 .txt 导出：只有文字，别的都没有。",
+            "Samsung 笔记中嵌入的图片需要手动带过来：导入器会标出每条含有图片的笔记，让你清楚知道该把图片放回哪里。笔记正文、标题和日期会一并导入。"
+          ]
+        }
+      ]
+    },
+    "bitwarden": {
+      "app": "Bitwarden",
+      "title": "导出你的 Bitwarden 密码库",
+      "metaTitle": "如何导出你的 Bitwarden 密码库 - PrivacyNotes",
+      "lead": "Bitwarden 会把整个密码库导出为一个未加密的 .json 文件，或带附件的 .zip，PrivacyNotes 会把每个条目放到合适的位置：登录信息、卡片、SSH 密钥和安全笔记。",
+      "sections": [
+        {
+          "h": "从 Bitwarden 导出密码库",
+          "steps": [
+            "打开 Bitwarden 网页版密码库（或桌面 App）并登录。",
+            "进入 Tools，然后选择“Export vault”。",
+            "文件格式选择 .json，或选择“.zip (with attachments)”以同时带上附件。不要选择“.json (Encrypted)”。",
+            "用你的主密码确认，然后下载文件。"
+          ]
+        },
+        {
+          "h": "各项内容的去向",
+          "p": [
+            "登录会变成[保险库登录信息](/cn/help/vault)（带网站图标），卡片会变成卡片条目，SSH 密钥会变成 SSH 密钥条目，安全笔记和身份信息会导入为可读笔记。Bitwarden 的文件夹会对应为标签，收藏项会导入后带星标。验证器密钥（TOTP）也会带过来，所以[你的 2FA 验证码继续有效](/cn/help/vault-totp)，你在 Bitwarden 中保存的通行密钥也一样。从 .zip 导入时，每个附件会放到它所属的条目上。",
+            "导出文件以纯文本包含你的密码，所以请先导入，确认所有内容都已导入，然后妥善删除该文件。在 PrivacyNotes 中，这一切都会加密，在你的设备上，传输到服务器的途中也一样。"
+          ]
+        }
+      ]
+    },
+    "enpass": {
+      "app": "Enpass",
+      "title": "导出你的 Enpass 密码库",
+      "metaTitle": "如何导出你的 Enpass 密码库 - PrivacyNotes",
+      "lead": "Enpass 会把一个密码库导出为一个 .json 文件，PrivacyNotes 会把其中的登录信息、卡片、笔记和身份信息转成保险库条目和笔记。",
+      "sections": [
+        {
+          "h": "从 Enpass 导出",
+          "steps": [
+            "在电脑上打开 Enpass 并解锁。",
+            "选择 File > Export，选择密码库和 .json 格式。",
+            "保存文件，然后输入你的主密码。每个密码库要分别导出。"
+          ]
+        },
+        {
+          "h": "各项内容的去向",
+          "p": [
+            "每条登录信息都会变成一条带 2FA 密钥的[保险库登录信息](/cn/help/vault)，所以[你的验证码继续有效](/cn/help/vault-totp)，它的额外网站和自定义字段也会带过来。卡片会变成卡片，安全笔记或身份信息会变成笔记。文件夹会变成标签，嵌套的也一样，收藏项会导入后保持置顶，已归档的条目会进入归档。Enpass 回收站里的条目和附件文件不会带过来。",
+            "导出文件以纯文本包含你的密码。导入后，确认所有内容都已导入，再删除该文件。"
+          ]
+        }
+      ]
+    },
+    "evernote": {
+      "app": "Evernote",
+      "title": "导出你的 Evernote 笔记",
+      "metaTitle": "如何把 Evernote 笔记导出为 ENEX - PrivacyNotes",
+      "lead": "Evernote 一次只能导出一个笔记本，而且只能在桌面 App 中进行。选择 ENEX 格式，你的笔记会完整导入：格式、标签、附件、网页剪藏，以及笔记之间的链接。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/evernote-export-menu.webp",
+            "alt": "Evernote 桌面 App 的笔记本右键菜单，已高亮“Export notebook...”。",
+            "width": 1576,
+            "height": 652
+          },
+          "h": "导出一个笔记本",
+          "steps": [
+            "在 Mac 或 Windows 上打开 Evernote。网页版和手机 App 无法写出 .enex 文件。",
+            "在侧边栏中右键点击笔记本，选择“Export notebook...”。",
+            "选择“ENEX format (.enex)”，并让 Export note attributes 下的每个复选框都保持勾选：它们承载着你的标签、日期、提醒和网页剪藏 URL。",
+            "保存文件。Evernote 会用笔记本名称命名它，这个名称会成为这边的文件夹名，所以请保留。",
+            "把这个 .enex 原样拖进来。如果你有多个笔记本，请对每个重复导出，然后把这些 .enex 文件压缩到一个 zip 里，一次性拖进来。"
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/evernote-export-format.webp",
+            "alt": "Evernote 的导出对话框，已选中 ENEX format (.enex)，并勾选了每个导出笔记属性。",
+            "width": 1576,
+            "height": 1120
+          },
+          "h": "选 ENEX，不要选 HTML 或 PDF 导出",
+          "p": [
+            "另外三种格式经不起迁移。两种 HTML 导出都会让每条笔记膨胀，附上同一份样式表的副本，还会丢掉每个非图片附件的文件名和下载链接；PDF 导出则把笔记本融合成一个文档，笔记之间的边界荡然无存。如果你误拖进来其中一种，我们会明确告知，而不是只导入半个笔记本。",
+            "除非笔记本里有数 GB 的扫描件，否则请保持“Split file size by”关闭。"
+          ]
+        },
+        {
+          "h": "一次一个笔记本",
+          "p": [
+            "Evernote 没有整个账户的导出，笔记本组也无法作为一个整体导出。手动挑选笔记时，每次导出最多 100 条，所以右键点击笔记本既更快，也是突破这个上限的唯一办法。笔记本组也不会写入文件，所以你的文件夹会以扁平结构导入。",
+            "免费方案也可以导出，只有一个限制：免费方案只允许连接一台设备，而导出需要桌面 App。"
+          ]
+        },
+        {
+          "h": "哪些会带过来，哪些不会",
+          "p": [
+            "表格、代码块、高亮、下划线、文字颜色和公式都会保留。[清单会变成任务列表](/cn/help/tasks)，笔记提醒会变成笔记顶部的一项任务，附件和图片会重新加密并放进你的存储空间，网页剪藏会保留来源 URL，语音笔记会保留转录文字。[内部链接会变成笔记链接](/cn/help/note-links)，按被链接笔记的标题匹配，因为 Evernote 的导出不含笔记 ID。",
+            "任务不会带过来：导出会在每个任务块原来的位置留下一个“Content not supported”占位符，没有可读的标题、截止日期或完成状态。加密的块会保持加密，所以请先在 Evernote 中解密。自定义字体、文字对齐和嵌套标签层级会被丢弃。"
+          ]
+        },
+        {
+          "h": "如果导出中途失败",
+          "p": [
+            "Evernote 把你的笔记保存在它的服务器上，写出导出文件时才逐步拉取，所以大笔记本可能停在 13%，再停在 40%，最后才完成。请再运行同一个导出：每次尝试都会在本地缓存更多内容，比上一次走得更远。"
+          ]
+        }
+      ]
+    },
+    "markdown": {
+      "app": "Markdown",
+      "title": "导入 Markdown 文件",
+      "metaTitle": "将 Markdown 文件导入 PrivacyNotes",
+      "lead": "适用于其他所有情况的通用方式：任何能导出 Markdown 的 App 都可以迁移到 PrivacyNotes。单个 .md 文件可以，整个文件夹的 .zip 压缩包也可以。",
+      "sections": [
+        {
+          "h": "准备文件",
+          "steps": [
+            "导出或收集你的 .md 文件。来源不限：另一个笔记 App、静态网站，或一个装满 README 的文件夹。",
+            "文件较多时，先把文件夹打成 .zip。",
+            "把压缩包（或单个 .md 文件）拖进导入器。"
+          ]
+        },
+        {
+          "h": "文件如何被读取",
+          "p": [
+            "如果有 YAML frontmatter，我们会直接采用：title、created、updated 和 tags 字段都会被使用，这也让它成为[恢复 PrivacyNotes 自己导出的 Markdown 的途径](/cn/help/export)。正文中以 #话题标签 写成的标签同样会被读取。没有 frontmatter 的普通文件，则以文件名作为标题、内容作为正文。解析器刻意放宽了要求：.md、.markdown、.mdown、.mkd 和 .txt 都可以接受。",
+            "把整个文件夹打成 zip，结构也会一起带过来。子文件夹会按任意层级重建为真正的文件夹，笔记所链接的图片和文件也会一并导入。没有任何链接指向的内容会被留下并计数，所以装满过期截图的文件夹不会占用你的存储空间。"
+          ]
+        }
+      ]
+    },
+    "notion": {
+      "app": "Notion",
+      "title": "导出你的 Notion 工作区",
+      "metaTitle": "如何导出你的 Notion 工作区 - PrivacyNotes",
+      "lead": "把 Notion 工作区导出为 HTML 或 Markdown & CSV 压缩包，PrivacyNotes 会去掉 Notion 的 32 个字符的 ID，把子页面重建为文件夹，保留分栏和颜色，并把页面链接转换为笔记链接。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/notion-settings.webp",
+            "alt": "Notion 设置的“General”页面，显示 Export 区域，Workspace content 旁有 Export 按钮。",
+            "width": 1576,
+            "height": 754
+          },
+          "h": "导出整个工作区",
+          "steps": [
+            "在网页或桌面端打开 Notion，从工作区菜单中打开 Settings。",
+            "在 Workspace 下打开 General，滚动到 Export。",
+            "点击 Workspace content 旁的 Export。",
+            "如果只想导出单个页面及其子页面，请打开该页面的三点菜单，选择 More > Export。"
+          ],
+          "p": [
+            "Notion 会在后台生成较大的工作区导出文件，并通过邮件把下载链接发给你。把这个 .zip 原样拖进 PrivacyNotes，不需要解压，压缩包里嵌套的分卷 zip 会自动处理。"
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/notion-export.webp",
+            "alt": "Notion 导出对话框：已选择 Markdown & CSV，Page content 设为 Everything，Include private pages 和 Create folders for subpages 均已打开。",
+            "width": 1576,
+            "height": 600
+          },
+          "h": "选择 HTML（推荐）或 Markdown & CSV，并打开文件夹选项",
+          "steps": [
+            "把 Export format 设为“HTML”，以保留并排分栏、分栏宽度、文字颜色和高亮。如果你没有用到分栏或颜色，“Markdown & CSV”也可以。",
+            "把 Page content 设为“Everything”，这样图片、PDF 和附件文件都会包含在内。",
+            "打开“Include private pages”（单页面导出则是“Include subpages”）和“Create folders for subpages”。",
+            "点击 Export，保存 .zip 文件。"
+          ],
+          "p": [
+            "Notion 导入器无法读取 PDF 导出文件。请选择“HTML”，让分栏、颜色、结构、链接和格式都完整带过来；想要纯 Markdown 则选择“Markdown & CSV”。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "Notion 会在每个导出的文件名和内部链接后面追加一个 32 个字符的 ID。PrivacyNotes 会从所有标题和文件夹名中去掉这些 ID，移除最外层的“Private & Shared”文件夹，并把嵌套的子页面重建为文件夹。",
+            "标题、列表、嵌套的任务列表、表格、带语言的代码块、数学公式、下划线和引用都会原样带过来。使用 HTML 导出时，并排分栏（2 到 5 栏，含比例）、文字颜色和高亮也会一并带过来。Notion 的标注会转换为 PrivacyNotes 的标注，[导出页面之间的链接和提及会变成笔记链接](/cn/help/note-links)，上传的图片、PDF 和文件会导入到你的存储空间。",
+            "数据库的行页面会作为笔记导入，放在以数据库命名的文件夹里，Tags 属性会被添加为标签。数据库的 CSV 表格文件会被跳过，并计入摘要。Notion 自己的 Markdown 导出会把分栏拍平，也不包含文字颜色、高亮和回收站中的页面。"
+          ]
+        }
+      ]
+    },
+    "notesnook": {
+      "app": "Notesnook",
+      "title": "导出你的 Notesnook 笔记",
+      "metaTitle": "如何导出你的 Notesnook 笔记 - PrivacyNotes",
+      "lead": "Notesnook 可以把你的整个账户写成一个文件夹。选择 HTML 导出，就不会丢下任何东西：格式、笔记本、标签、附件，以及笔记之间的链接都能完整迁移。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/notesnook-export.webp",
+            "alt": "Notesnook 设置的“Backup & export”页面，“Export as”下拉菜单已展开，并选中了 HTML。",
+            "width": 1576,
+            "height": 963
+          }
+        },
+        {
+          "h": "导出你的笔记",
+          "steps": [
+            "打开 Notesnook，前往 Settings > Backup & export。",
+            "找到“Export all notes”，打开“Export as”下拉菜单。",
+            "选择 HTML。这一步很关键：它是 Notesnook 唯一不会先剥掉格式再写出的格式。",
+            "Notesnook 会保存一个 .zip，里面每条笔记一个文件，外加一个附件文件夹。这个 zip 就是你的导入文件。"
+          ]
+        },
+        {
+          "h": "选 HTML，不要选 Markdown",
+          "p": [
+            "Notesnook 的导出下拉菜单提供 Text、Markdown、Markdown + Frontmatter 和 HTML。只有 HTML 能保留全部内容。",
+            "两种 Markdown 选项都会在写出之前把笔记拍平：下划线、字号和文字对齐在文件到我们这里之前就已经丢失了。纯 Markdown 选项还不会写出标签和原始日期，所以每条导入的笔记都没有标签，日期也会变成今天。两种我们都接受，也会告诉你丢失了什么，但最好选 HTML。",
+            "Text 导出没有可读取的结构，不被接受。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "[你的笔记本会重建为真正的文件夹](/cn/help/folders)，而不是被拍平成标签，层级深度与 Notesnook 中的嵌套一致。位于 Work > Projects 的笔记，会落到 Work > Projects 文件夹里。",
+            "已置顶和已收藏的笔记会保持标记。Notesnook 把 Pin 和 Favorite 当作两个独立的属性；PrivacyNotes 只有一个“已置顶”列表，所以符合其中任何一个的笔记都会落到那里。",
+            "高亮、文字颜色、字号、上标、下标、数学公式和文字对齐都会原样带过来：每种颜色会对应到我们调色板里最接近的颜色，你选的字号会变成小、大或特大，公式会重新渲染为数学公式，居中或右对齐的块会保持对齐。这里没有自定义字体的对应项，所以字体会被丢弃，文字会保留。"
+          ]
+        },
+        {
+          "h": "备份文件不是导出文件",
+          "p": [
+            "Notesnook 还能保存以 .nnbackupz 结尾的备份文件。那是另一回事：它以 Notesnook 自己的加密格式存放所有附件，只有 Notesnook 能解开。如果拖进来这样的文件，我们会直接告诉你，而不是只导入一半。请改用“Export all notes”并选择 HTML。"
+          ]
+        }
+      ]
+    },
+    "apple-journal": {
+      "app": "Apple Journal",
+      "title": "导出你的 Apple Journal 条目",
+      "metaTitle": "如何导出你的 Apple Journal 条目 - PrivacyNotes",
+      "lead": "Apple Journal 会为每个条目导出一个 HTML 文件，外加一个存放所有照片、视频和语音备忘录的文件夹。PrivacyNotes 会读取整个导出内容，把每一条重建为日记条目，日期就是你写下它的那一天。",
+      "sections": [
+        {
+          "h": "在 Mac 上导出日记",
+          "steps": [
+            "打开 Journal，在菜单栏中选择“File > Export”。",
+            "选择保存位置。Journal 会写出一个名为 AppleJournalEntries 的文件夹，里面有 Entries 文件夹和 Resources 文件夹。",
+            "右键点击该文件夹，选择“压缩”。旁边会出现 AppleJournalEntries.zip，这就是要导入的文件。"
+          ]
+        },
+        {
+          "h": "从 iPhone 或 iPad 导出",
+          "steps": [
+            "打开 Journal。在“Journals”标题下，轻点你的日记本将其打开（除非你改过名，它就叫 Journal，并显示其中的条目数）。",
+            "在条目列表中，轻点右上角的 … 按钮，选择 Export，再轻点 Export 按钮确认。",
+            "将其存储到你的手机。",
+            "打开“文件”App，找到它写出的名为 AppleJournalEntries 的文件夹。",
+            "长按该文件夹，选择“压缩”。旁边出现的 .zip 就是要导入的文件。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "[每个条目都会落到日记中](/cn/help/journal)，而不是笔记中，日期就是 Journal 在条目上方显示的那一天，所以你的历史会保持原有的样子。",
+            "照片和实况照片会作为图片导入，视频和语音备忘录会作为附件导入。Apple 的照片是 HEIC 格式，大多数浏览器无法显示，所以 PrivacyNotes 会[在导入时把每张都转换为 JPEG](/cn/help/image-quality)。这是大批量导入中最慢的部分：几百张照片可能要几分钟，进度行会为你计数。",
+            "粗体、斜体、下划线、删除线、文字颜色、项目符号列表和编号列表，以及块引用都会保留。"
+          ]
+        },
+        {
+          "h": "照片、视频与你的存储空间",
+          "p": [
+            "装满照片的日记比纯文字的日记大得多，而且[它和其他内容一样会占用你的存储空间](/cn/help/storage-usage)。导入预览会在你确认之前把总量算出来，如果放不下，就不会开始导入。"
+          ]
+        },
+        {
+          "h": "你的位置会去哪里",
+          "p": [
+            "Journal 会记录条目发生的地点。带坐标的地点会在条目末尾的“地点”部分变成一张地图，第一个地点同时也是该条目自己的地点，显示在它的位置标签上。",
+            "Journal 只记了名字的地点没有可以标注的位置，所以会变成一个在 OpenStreetMap 上搜索该名称的链接。地图会在你打开条目时从我们自己的服务器 maps.privacynotes.app 加载。搜索链接在你点击之前不会发送任何内容。"
+          ]
+        },
+        {
+          "h": "心境",
+          "p": [
+            "如果你记录过“心境”（State of Mind），只要 Apple 的措辞与我们的某个追踪项目对得上，PrivacyNotes 就会在该条目上[填入心情和情绪追踪项目](/cn/help/choose-trackers)。对不上的内容，以及你标记的生活领域，会保留为一行文字，不会丢失。"
+          ]
+        },
+        {
+          "h": "不会带过来什么",
+          "p": [
+            "Journal 为锻炼、联系人和你播放过的媒体生成的建议卡片，会保留文字，但不保留插图。语音备忘录会作为录音带过来，但不含 Apple 为它生成的转录文字：导出程序会去掉其中所有的空格，写出来的是一长串连在一起的字符。我们选择把它留下，而不是导入一段无法阅读的内容。",
+            "Mac 导出的语音备忘录是 CAF 文件，任何浏览器都无法播放。它们可以正常导入和下载，但你在 App 里听不到。iPhone 导出的同样录音是 M4A，可以直接播放，所以如果可以选，请用手机导出。"
+          ]
+        }
+      ]
+    },
+    "upnote": {
+      "app": "UpNote",
+      "title": "导出你的 UpNote 笔记",
+      "metaTitle": "如何导出你的 UpNote 笔记 - PrivacyNotes",
+      "lead": "UpNote 的导出叫作备份：它会把你的整个账户写入磁盘上的一个文件夹，免费方案也可以。把这个文件夹打成 zip，所有内容都能迁移：笔记及其完整格式、笔记本、标签、置顶、笔记链接、图片和附件。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/upnote-backup.webp",
+            "alt": "UpNote 设置的 Backup 页面，可以看到 Backup attachments、Backup now 和 View backup folder。",
+            "width": 1576,
+            "height": 1070
+          },
+          "h": "创建本地备份",
+          "steps": [
+            "在电脑上打开 UpNote，前往 Settings > Backup。",
+            "打开“Backup attachments”。它默认是关闭的，不打开的话，你的图片和文件会被留下。",
+            "点击“Backup now”，等待“Last backup at”一行更新。",
+            "点击“View backup folder”。UpNote 会打开它刚写出的文件夹。"
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/upnote-folder.webp",
+            "alt": "UpNote 备份文件夹，其中 data、files、Markdown 和 revisions 文件夹已选中，右键菜单停在“压缩”上。",
+            "width": 1576,
+            "height": 642
+          },
+          "h": "把该文件夹里的所有内容打成 zip",
+          "steps": [
+            "选中备份文件夹里的所有内容：data、files，以及与它们并列的其他项目。",
+            "压缩所选内容：在 macOS 上右键 > 压缩，在 Windows 上选择“发送到 > 压缩(zipped)文件夹”。",
+            "这个 .zip 就是你的导入文件。"
+          ],
+          "p": [
+            "请压缩整个文件夹，而不只是里面的 Markdown 文件夹。那些 markdown 副本是拍平后的版本：下划线、颜色、高亮、可折叠区域和文字对齐在里面都已经丢失。笔记的完整格式保存在 data 文件夹里，我们读取的正是它。如果拖进来的 zip 里没有它，我们会直接告诉你，而不是导入那些拍平的副本。"
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/upnote-export-menu.webp",
+            "alt": "iOS 上 UpNote 的 Export 菜单，提供 Export to Text、PDF、Markdown 和 HTML。",
+            "width": 1576,
+            "height": 1235
+          },
+          "h": "在 iPhone 或 Android 上：逐条导出笔记",
+          "steps": [
+            "UpNote 的手机 App 无法写出备份。请改为打开一条笔记，轻点角落里的三个点。",
+            "选择 Export > “Export to HTML”。不要选 Markdown：UpNote 在写出 Markdown 之前会把标注、文字颜色、对齐以及上下标拍平，而 HTML 会保留全部内容。",
+            "把结果分享到“文件”App，或发给你自己，然后原样拖到这里。",
+            "要迁移多条笔记？把导出的文件存到“文件”App，全选后压缩：这一个 zip 就能一次导入。"
+          ],
+          "p": [
+            "HTML 导出会完整带过来你的格式。逐条导出带不走的是笔记库结构：笔记本、置顶和日期只存在于备份里，所以等你用上电脑，上面的备份方式可以补全迁移。Markdown 导出也可以接受，只是会带有拍平造成的损失。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "你的笔记本会重建为真正的文件夹，嵌套深度与 UpNote 中一致。同时位于多个笔记本的笔记，会落到第一个笔记本里，其余的作为标签保留。",
+            "Pinned 和 Quick Access 的笔记会成为已置顶。回收站中的笔记会进入回收站，模板会作为带 #template 标签的笔记导入，[笔记之间的链接会变成笔记链接](/cn/help/note-links)，每条笔记都保留原来的日期。",
+            "格式会保留：任务列表、表格、代码块、数学公式、下划线、上下标、文字对齐和高亮。可折叠区域会变成可折叠的标注，并保持展开或收起的状态。文字颜色和高亮颜色都会对应到编辑器自己的调色板，所以黄色高亮仍是黄色，绿色高亮仍是绿色。每条笔记按其现状导入，采用 UpNote 最后保存的版本。"
+          ]
+        },
+        {
+          "h": "如果缺少图片或文件",
+          "p": [
+            "在你勾选“Backup attachments”之前做的备份里没有文件，导入预览会警告你，有笔记引用了备份中没有的附件。如果出现这种情况，请取消，在 UpNote 里打开该设置，再次点击“Backup now”，把新的文件夹打成 zip，然后导入它。"
+          ]
+        }
+      ]
+    },
+    "joplin": {
+      "app": "Joplin",
+      "title": "导出你的 Joplin 笔记",
+      "metaTitle": "如何将 Joplin 笔记导出为 JEX - PrivacyNotes",
+      "lead": "Joplin 可以把所有笔记本一次导出为一个 JEX 文件。你的笔记会连同笔记本、标签、待办事项、笔记链接和附件一起迁移过来。",
+      "sections": [
+        {
+          "h": "全部导出为 JEX",
+          "steps": [
+            "在电脑上打开 Joplin。",
+            "选择 File > Export all > “JEX - Joplin Export File”。",
+            "保存文件。你会得到一个包含所有笔记本的 .jex 文件，不需要再压缩。",
+            "直接把这个 .jex 拖进来。"
+          ],
+          "p": [
+            "Tools > Create backup 会写出内容完全相同的文件，名为 all_notebooks.jex，位于你主文件夹里的 JoplinBackup 文件夹中。如果 Joplin 已经在为你自动备份，用最新的那个备份也一样。"
+          ]
+        },
+        {
+          "h": "选 JEX，不要选 Markdown、HTML 或 PDF",
+          "p": [
+            "Export all 还提供 MD、MD + Front Matter、HTML directory 和 PDF。这些是为了在其他 App 中阅读而生成的副本。JEX 文件是 Joplin 自己对每条笔记、笔记本、标签和附件的完整记录，也是我们读取的格式。如果拖进来的是其他导出格式，我们会直接告诉你，而不会只导入其中一部分。",
+            "如果你已经导出了“RAW - Joplin Export Directory”，请把那个文件夹压缩成 zip 再拖进来。它包含的内容和 JEX 文件相同。"
+          ]
+        },
+        {
+          "h": "导出前先把笔记从回收站里移出来",
+          "p": [
+            "Joplin 的每次导出和每个备份都不包含回收站。导出前，请把想保留的笔记移出回收站，否则它们会留在 Joplin 里。"
+          ]
+        },
+        {
+          "h": "会迁移哪些内容",
+          "p": [
+            "你的笔记本会重建为真正的文件夹，嵌套层级与 Joplin 中一致，每条笔记都保留标签，以及 Joplin 显示的创建日期和更新日期。",
+            "[待办事项会变成任务笔记](/cn/help/tasks)，带有可勾选的复选框，已完成的待办事项会保持已勾选，截止日期则写在标题旁边。[笔记之间的链接会变成笔记链接](/cn/help/note-links)。图片和附件会导入你的存储空间，并保持在笔记中的原位置。以 HTML 保存的笔记，例如许多网页剪藏，会连同格式一起转换。",
+            "Joplin 的 Conflicts 笔记本中的笔记会带上“conflict”标签导入，方便你查找和整理。如果你使用了 Joplin 的加密，请先等它完成解密再导出：仍处于加密状态的条目会被跳过，导入预览会告诉你跳过了多少条。"
+          ]
+        }
+      ]
+    },
+    "browser-passwords": {
+      "app": "浏览器密码",
+      "title": "导出你的浏览器密码",
+      "metaTitle": "导出浏览器中保存的密码 - PrivacyNotes",
+      "lead": "Chrome、Edge、Firefox 和 Safari 都能把保存的密码导出为纯文本 .csv 文件，PrivacyNotes 全部支持读取，每行对应一条登录信息。Safari 会把 .csv 放进 .zip 里，你可以不用解压，直接拖进来。",
+      "sections": [
+        {
+          "h": "从 Chrome、Edge、Brave、Opera 或 Vivaldi 导出",
+          "steps": [
+            "打开浏览器的 Settings，进入密码页面。在 Chrome 中是“Passwords and autofill” > Google Password Manager > Settings；在 Edge 中是“Profiles > Passwords”。",
+            "找到“Export passwords”，选择“Download file”。",
+            "用设备密码或指纹确认。文件通常叫 passwords.csv。"
+          ]
+        },
+        {
+          "h": "从 Firefox 导出",
+          "steps": [
+            "在地址栏输入 about:logins，然后按回车键。",
+            "点击右上角的“...”按钮，选择“Export Logins...”。",
+            "用设备密码确认。文件名为 logins.csv。"
+          ]
+        },
+        {
+          "h": "从 Safari 导出",
+          "img": {
+            "src": "/help/img/safari-export-menu.webp",
+            "alt": "Safari 的 File 菜单，底部附近高亮显示“Export Browsing Data to File...”",
+            "width": 1576,
+            "height": 1226
+          },
+          "steps": [
+            "在菜单栏中选择 File > “Export Browsing Data to File...”。",
+            "关闭 Passwords 以外的所有选项，然后点击 Export。",
+            "用触控 ID 或 Mac 密码确认。Safari 会保存一个包含 Passwords.csv 的 .zip，你可以直接把这个 .zip 拖进来。",
+            "macOS 15 及更高版本中的“密码”App 可以通过 File > “Export All Passwords...”导出同样的内容，格式为纯文本 .csv。"
+          ]
+        },
+        {
+          "h": "只保留 Passwords 开关",
+          "img": {
+            "src": "/help/img/browser-passwords-safari-export.webp",
+            "alt": "Safari 的 Export Browsing Data 窗口，Passwords 已打开，其他所有类型都已关闭",
+            "width": 1576,
+            "height": 1358
+          },
+          "p": [
+            "同一个窗口还能导出你的书签、历史记录和已保存的银行卡。每个你保持打开的开关，都会往同一个压缩包里多写入一个未加密的文件，所以请把它们关掉。有一种例外：如果你也想在这里导入书签，就把两个开关都打开，然后把同一个 .zip 拖进两个导入工具，因为每个导入工具只会从中读取属于自己的那个文件。"
+          ]
+        },
+        {
+          "h": "会迁移哪些内容",
+          "p": [
+            "每一行都会变成一条登录信息，包含网站、用户名和密码，以及浏览器随它保存的备注。三者之中只有 Firefox 会写入日期，所以它的登录信息会保留你首次保存的日期，其他浏览器的则以今天的日期导入。只有 Safari 会导出验证器密钥，而且仅限你把验证码保存在 Safari 中的情况；一旦导出，[验证码在这里也能继续使用](/cn/help/vault-totp)。",
+            "浏览器会为每个登录页面分别保存一条记录，所以较大的导出文件里，同一家公司往往有好几行。它们都会被导入，之后你可以合并或删除。",
+            "浏览器把密码存放在一个扁平的列表里，所以没有文件夹结构可以重建。每条登录信息都会带上标签，一次点击就能把整批内容调出来。"
+          ]
+        },
+        {
+          "h": "用完后请删除导出文件：里面是你的明文密码",
+          "p": [
+            "导出的 .csv 里没有任何内容是加密的，无论它是否放在 .zip 里。任何人打开它，都能读到你保存的每一个密码，所以请把它留在你自己的电脑上，导入后确认一切都已到位，然后删除这个文件并清空回收站。在 PrivacyNotes 里，你的密码在你的设备上以及传输到服务器的途中都是加密的。"
+          ]
+        }
+      ]
+    },
+    "browser-bookmarks": {
+      "app": "浏览器书签",
+      "title": "导出你的浏览器书签",
+      "metaTitle": "从任意浏览器导出书签 - PrivacyNotes",
+      "lead": "所有桌面浏览器导出的都是同一种书签 .html 文件，PrivacyNotes 读取时会保留你的文件夹和日期。Safari 会把这个文件放进 .zip 里，你可以不用解压，直接拖进来。手机浏览器都无法导出，所以请打开浏览器自带的同步，再在电脑上导出。",
+      "sections": [
+        {
+          "h": "从 Chrome、Edge、Brave、Opera 或 Vivaldi 导出",
+          "steps": [
+            "打开书签管理器：Ctrl+Shift+O，在 Mac 上是 Cmd+Option+B。在 Edge 中，同一个页面叫 Favorites。",
+            "点击管理器右上角的“...”按钮，选择“Export bookmarks”。Edge 中是“Export favorites”。",
+            "保存文件。它是一个 .html 文件，文件名里带有当天的日期。"
+          ]
+        },
+        {
+          "h": "从 Firefox 导出",
+          "steps": [
+            "按 Ctrl+Shift+O，在 Mac 上按 Cmd+Shift+O，打开 Library 窗口。",
+            "点击窗口工具栏中的“Import and Backup”，选择“Export Bookmarks to HTML...”。",
+            "保存它。文件名为 bookmarks.html。"
+          ]
+        },
+        {
+          "h": "从 Safari 导出",
+          "img": {
+            "src": "/help/img/safari-export-menu.webp",
+            "alt": "Safari 的 File 菜单，底部附近高亮显示“Export Browsing Data to File...”",
+            "width": 1576,
+            "height": 1226
+          },
+          "steps": [
+            "在菜单栏中选择 File > “Export Browsing Data to File...”。",
+            "关闭 Bookmarks 以外的所有选项，然后点击 Export。",
+            "Safari 会保存一个 .zip。你可以直接把这个 .zip 拖进来，也可以拖里面的 Bookmarks.html，两种都行。",
+            "较旧版本的 Safari 使用 File > Export > “Bookmarks...”，并保存为普通的 .html 文件。"
+          ]
+        },
+        {
+          "h": "只保留 Bookmarks 开关",
+          "img": {
+            "src": "/help/img/browser-bookmarks-safari-export.webp",
+            "alt": "Safari 的 Export Browsing Data 窗口，Bookmarks 已打开，其他所有类型都已关闭",
+            "width": 1576,
+            "height": 1356
+          },
+          "p": [
+            "同一个窗口还提供 History、Extensions、Credit Cards 和 Passwords。请把它们保持关闭。PrivacyNotes 只会从压缩包中读取书签，但多出来、之后还得删除的导出文件，就是又一份躺在“下载”文件夹里的密码明文副本。"
+          ]
+        },
+        {
+          "h": "会迁移哪些内容",
+          "p": [
+            "你原有的每个文件夹都会迁移过来，嵌套结构保持不变，全部放进一个名为 Bookmarks 的新文件夹里。书签栏是例外：它的内容会上移一层，而不是变成一个文件夹，因为每个浏览器在每种语言里对这个栏的叫法都不一样。Safari 不做任何标记，所以它的 Favorites 会作为一个文件夹导入。",
+            "每个书签的保存日期也会一起迁移。Safari 是唯一完全不写入日期的浏览器，所以 Safari 的导出会以今天的日期导入。",
+            "Firefox 还是唯一会随书签保存标签和地址栏关键字的浏览器。如果你的文件带有它们，预览中会提供一个复选框来保留它们，两者都会在这里变成标签。",
+            "有三样内容会被有意留下。像 Most Visited 这样只存在于浏览器内的快捷方式不是真正的链接，所以会被计数后跳过。网站图标也不会从文件中读取，因为文件里保存的那份副本会过时；[PrivacyNotes 会改为获取新的图标](/cn/help/bookmarks)。此外，不含任何书签的文件夹不会重建。",
+            "同一个文件导入两次是安全的。地址已保存过的书签会被跳过，而不会重复添加，预览会告诉你跳过了多少个。"
+          ]
+        },
+        {
+          "h": "再把它们导出来",
+          "p": [
+            "前往设置 > 迁移 > 导出，选择“书签文件（.html）”。你会得到同样的标准文件，文件夹也都在，每个浏览器都能读取。你的书签永远不会被锁在这里。"
+          ]
+        }
+      ]
+    },
+    "typora": {
+      "app": "Typora",
+      "title": "导出你的 Typora 笔记",
+      "metaTitle": "如何导出你的 Typora 笔记 - PrivacyNotes",
+      "lead": "Typora 编辑的是你磁盘文件夹里现成的 .md 文件，所以不需要导出这一步。把文件夹压缩后拖进来就行。",
+      "sections": [
+        {
+          "h": "压缩你写作用的文件夹",
+          "steps": [
+            "找到存放 .md 文件的文件夹。Typora 没有自己的笔记库，所以它就是你当初选择保存文件的位置。",
+            "右键点击该文件夹，选择“压缩”（macOS），或选择“发送到 > 压缩(zipped)文件夹”（Windows）。",
+            "把 .zip 拖进导入工具。"
+          ]
+        },
+        {
+          "h": "压缩前先确定好图片存放在哪里",
+          "p": [
+            "Typora 可以把图片放在笔记旁边、放进 assets 子文件夹，或者保留在你拖入图片时的原位置。只有位于你压缩的文件夹内的图片才能迁移过来。请打开 Preferences > Image，设置为把图片复制到笔记自己的 assets 文件夹，对于图片仍指向别处的旧笔记，请使用“Format > Image > Copy image files to...”。"
+          ]
+        },
+        {
+          "h": "会迁移哪些内容",
+          "p": [
+            "子文件夹会变成真正的文件夹，层级不限。标题、表格、任务列表、代码块、脚注、数学公式和高亮都会保留，裸 URL 会变成可点击的链接。YAML front matter 会被读取，用来获取标题、日期和标签。",
+            "标签有两种来源：YAML front matter，以及正文中写的 #话题标签。代码块里的话题标签仍是代码，像 #4711 这样的纯数字仍是工单编号。"
+          ]
+        }
+      ]
+    },
+    "ia-writer": {
+      "app": "iA Writer",
+      "title": "导出你的 iA Writer 库",
+      "metaTitle": "如何导出你的 iA Writer 库 - PrivacyNotes",
+      "lead": "iA Writer 把你的文稿以纯文本 .md 文件存放在它的 Library 里，所以 Library 文件夹就是导出内容。唯一需要注意的是，要先让 iCloud 交出真正的文件。",
+      "sections": [
+        {
+          "h": "先从 iCloud 里取出文件夹，再压缩",
+          "steps": [
+            "在 iA Writer 中，右键点击 Library 边栏里的文件夹，选择 Show in Finder。",
+            "在访达中，右键点击该文件夹，选择“立即下载”，这样 iCloud 会取回每个文件，而不是只留下占位符。",
+            "再次右键点击它，选择“压缩”。",
+            "把 .zip 拖进导入工具。"
+          ]
+        },
+        {
+          "h": "在 iPhone 或 iPad 上",
+          "p": [
+            "打开“文件”App，进入“iCloud 云盘”> iA Writer，按住该文件夹，选择“压缩”。把 .zip 分享给 PrivacyNotes，或者打开 PrivacyNotes，从“文件”中选取它。"
+          ]
+        },
+        {
+          "h": "占位符陷阱",
+          "p": [
+            "开启“优化 Mac 存储空间”后，iCloud 会把你最近没打开过的文件替换成很小的占位符。在这种状态下压缩文件夹，得到的是一个全是空壳的压缩包：导入会正常运行并显示成功，却几乎什么都导入不了。请先“立即下载”，导入前再检查 .zip 的大小是否与你的文稿大致相当。"
+          ]
+        },
+        {
+          "h": "会迁移哪些内容",
+          "p": [
+            "Library 文件夹会变成真正的文件夹，层级不限，笔记链接到的图片和文件也会一起迁移。标题、表格、任务列表、代码块和脚注都会保留，裸 URL 会变成可点击的链接。Front matter 会被读取，用来获取标题、日期和标签。",
+            "内容块用于在写作时把一个文件引入另一个文件，它们会以其书写形式的链接导入，而不是被引入的文本。"
+          ]
+        }
+      ]
+    },
+    "zettlr": {
+      "app": "Zettlr",
+      "title": "导出你的 Zettlr 笔记",
+      "metaTitle": "如何导出你的 Zettlr 笔记 - PrivacyNotes",
+      "lead": "Zettlr 直接处理一个装满 .md 文件的文件夹，所以你现有的工作区就是导出内容。压缩后拖进来就行。",
+      "sections": [
+        {
+          "h": "压缩工作区",
+          "steps": [
+            "在 Zettlr 中，右键点击文件树顶部的工作区，选择 Show in Finder，在 Windows 上则是 Show in Explorer。",
+            "在那里右键点击该文件夹并压缩它。",
+            "把 .zip 拖进导入工具。"
+          ]
+        },
+        {
+          "h": "Zettelkasten 链接保留的是文字，而不是目标",
+          "p": [
+            "Zettlr 用 ID 来链接笔记，所以链接写作 [[20260823120000]]。[我们会原样保留笔记链接](/cn/help/note-links)，这意味着 ID 链接只有在确实有一条笔记以该 ID 命名时才能在这里解析。用文件名书写的链接可以正常解析，所以如果你依赖它们，请在导出前把内部链接格式改为文件名。",
+            "像 [@doe2026] 这样的引用键，对我们来说只是文本。它们会原样迁移，但不再可点击。"
+          ]
+        },
+        {
+          "h": "会迁移哪些内容",
+          "p": [
+            "工作区的子文件夹会变成真正的文件夹，层级不限，笔记链接到的图片和文件也会一起迁移。标题、表格、任务列表、代码块、脚注、数学公式和高亮都会保留。标签会从 YAML front matter 和正文中写的 #话题标签读取，所以基于话题标签搭建的 Zettelkasten 会保留原有的归类。"
+          ]
+        }
+      ]
+    },
+    "nextcloud-notes": {
+      "app": "Nextcloud Notes",
+      "title": "导出你的 Nextcloud Notes",
+      "metaTitle": "如何导出你的 Nextcloud Notes - PrivacyNotes",
+      "lead": "Nextcloud Notes 不需要导出这一步：每条笔记都已经是你自己服务器上同一个文件夹里的纯文本文件，Nextcloud 会把整个文件夹打包成 .zip 交给你。它使用的两种文件扩展名在这里都能读取，所以不需要先转换。",
+      "sections": [
+        {
+          "h": "下载 Notes 文件夹",
+          "steps": [
+            "在浏览器中打开你的 Nextcloud 里的 Files。",
+            "找到 Notes 文件夹。除非管理员改过名，否则它就叫 Notes。",
+            "打开该文件夹的“...”菜单，选择 Download。Nextcloud 会把整个文件夹打包成 .zip。",
+            "把 .zip 拖进导入工具。"
+          ]
+        },
+        {
+          "h": "会迁移哪些内容",
+          "p": [
+            "分类以子文件夹的形式存放，所以会作为真正的文件夹导入。笔记日期取自文件本身，而不是导入时间。标题、表格、任务列表、代码块、脚注和数学公式都会保留，裸 URL 会变成可点击的链接。",
+            "这只会导入一份副本。你的 Nextcloud 里不会删除任何内容，也不会有任何内容同步回去，所以在你对导入结果满意之前，请继续保留服务器作为存档。"
+          ]
+        },
+        {
+          "h": "两种文件扩展名都可以",
+          "p": [
+            "Notes 默认写出 .txt，当你或管理员更改设置后则写出 .md。这里两者都能读取，同时还支持 .markdown、.mdown 和 .mkd，所以导出前你不必重命名任何文件，也不必改动服务器。"
+          ]
+        }
+      ]
+    },
+    "contacts": {
+      "app": "联系人（vCard）",
+      "title": "导出你的联系人",
+      "metaTitle": "如何将联系人导出为 vCard - PrivacyNotes",
+      "lead": "每部手机和每个通讯录都能把联系人导出为一个 .vcf 文件，PrivacyNotes 可直接读取该文件，照片也一并导入。",
+      "sections": [
+        {
+          "h": "从 iPhone 导出",
+          "steps": [
+            "打开“通讯录”，轻点左上角的“列表”。",
+            "长按“所有联系人”，然后选择“导出”。",
+            "把 .vcf 文件存到“文件”App，或用 AirDrop 发送到你要导入的设备。"
+          ]
+        },
+        {
+          "h": "从 Mac 或 iCloud 导出",
+          "steps": [
+            "在“通讯录”中选择“所有联系人”，然后按 Command-A。",
+            "选择“文件”>“导出”>“导出 vCard”。",
+            "在 [icloud.com/contacts](https://www.icloud.com/contacts) 上全选，然后打开“...”菜单，选择“导出 vCard”。"
+          ]
+        },
+        {
+          "h": "从 Android 或 Google 通讯录导出",
+          "steps": [
+            "在 Google 通讯录 App 中，轻点“Fix & manage”>“Export to file”。",
+            "在 [contacts.google.com](https://contacts.google.com) 上选择 Export，然后选择“vCard (for iOS Contacts)”。",
+            "在三星手机上，打开 Contacts > Manage contacts > Import or export contacts > Export。"
+          ]
+        },
+        {
+          "h": "选 vCard，不要选 CSV",
+          "p": [
+            "Google 除 vCard 外还提供两种 CSV 格式。导入工具只读取 .vcf 文件，所以 CSV 不会出现在文件选择器中。请重新导出，并选择 vCard。"
+          ]
+        },
+        {
+          "h": "会导入哪些内容",
+          "p": [
+            "文件中的每张联系人卡片都会导入：姓名、电话、电子邮件地址、邮寄地址、生日和其他日期、网站、社交资料以及备注。你自己写的标签会保持原样，所以“Mom's work line”仍然是“Mom's work line”。",
+            "文件内嵌的照片会一并导入。只是网页链接的照片仍保持为链接，不会下载任何内容。[如果照片超出你的存储空间](/cn/help/storage-usage)，联系人仍会导入，只是不含照片。"
+          ]
+        },
+        {
+          "h": "随时可以再次导入同一个文件",
+          "p": [
+            "再次导入时，会跳过你已有的联系人。匹配顺序是：先按卡片 ID，再按姓名加相同的电话号码，最后按相同的电子邮件地址。已保存的联系人不会被改动，所以你在这里的修改是安全的。"
+          ]
+        }
+      ]
+    },
+    "craft": {
+      "app": "Craft",
+      "title": "导出你的 Craft 空间",
+      "metaTitle": "如何导出 Craft 笔记 - PrivacyNotes",
+      "lead": "把 Craft 空间导出为 Markdown 或 TextBundle，PrivacyNotes 会重建你的文件夹，把 Craft 链接变成笔记链接，转换高亮、折叠块和标注，并导入你的图片和文件。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Craft 的 All Docs 页面，右侧的三点菜单已展开，显示 Show Daily Notes、Import、Export as Markdown 和 Export as TextBundle。",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "把整个空间导出为 Markdown",
+          "steps": [
+            "在网页或桌面端打开 Craft，点击左侧边栏的 All Docs。",
+            "点击文档列表右上角的三点菜单（...）。",
+            "选择“Export as Markdown”。每个 Craft 方案都可免费使用，它会把你的文件夹、笔记、图片和附件文件打包成一个压缩包。",
+            "Craft 生成完导出文件后，点击 Download 并保存 .zip 文件。如果 Craft 网页版保存的文件没有扩展名（名为“zip”），请把它重命名，使其以 .zip 结尾。",
+            "把这个 .zip 原样拖进 PrivacyNotes，不需要解压。"
+          ],
+          "p": [
+            "如果你使用 Craft Plus，并且已经导出为 TextBundle，把那个 .zip 或 .textpack 文件拖进同一个 Craft 行即可。通过 Share > Export > Markdown (.md) 导出的单个文档也可以单独导入，不过单文件导出里的图片仍是远程链接。"
+          ]
+        },
+        {
+          "h": "选 Markdown 或 TextBundle，不要选 PDF 或 Word",
+          "p": [
+            "PDF、Image 和 MS Word 导出会把文档压平，并丢掉页面之间的链接。请在 All Docs 里选择“Export as Markdown”，这样你的文件夹层级、图片、PDF 和其他附件会一起打包在 .assets 文件夹里。"
+          ]
+        },
+        {
+          "h": "会带来什么",
+          "p": [
+            "文件夹会按你的整理方式重建为嵌套结构，Unsorted 里的文档会放到最上层。子页面和卡片由 Craft 内联在标题之下，所以它们的文字会留在父笔记里。",
+            "标题、粗体、斜体、删除线、行内代码、Craft 高亮（::文字::）、带语言的代码块、行内和块级数学公式、表格、嵌套列表、分隔线和清单都会带过来。折叠块会转换为折叠标注，Block decorations 会转换为标注块，[Craft 内部链接会变成笔记链接](/cn/help/note-links)，行内 #标签仍是标签，图片、PDF、音频和其他附件文件会导入到你的存储空间。",
+            "非空的 Daily Notes 会作为日记条目导入到对应的日历日期，非空的 Task inbox 或 Task logbook 会导入为任务列表。Craft 的导出不包含星标状态，也不包含 Recently Deleted 里的文档。"
+          ]
+        }
+      ]
+    },
+    "anytype": {
+      "app": "Anytype",
+      "title": "导出你的 Anytype 空间",
+      "metaTitle": "如何导出你的 Anytype 空间 - PrivacyNotes",
+      "lead": "Anytype 会把整个空间一次性导出为一个 zip，采用 Any-Block JSON 格式。该文件会带上你的页面及其标签、集合、任务、链接和文件。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/anytype-export.webp",
+            "alt": "Anytype 空间设置的 Export 页面：Any-Block v1，File Format 为 JSON 和 Zip archive，已开启 Include files data 和 Include archived objects。",
+            "width": 1576,
+            "height": 800
+          },
+          "h": "将空间导出为 Any-Block JSON",
+          "steps": [
+            "在电脑上打开 Anytype，进入你想迁移的空间。",
+            "选择 File > Export。Anytype 会打开空间设置的 Export 页面。较新的版本把空间称为 channel，所以页面显示为“Export Channel”。",
+            "选择“Any-Block v1”，File Format 保持 JSON。",
+            "开启“Zip archive”“Include files data”和“Include archived objects”。",
+            "点击“Export data”并选择一个文件夹。Anytype 会写出一个以空间名和日期命名的 .zip 文件。",
+            "直接把这个 .zip 拖进来即可。"
+          ],
+          "p": [
+            "一次导出只包含一个空间。如果你的笔记分布在多个空间，请逐个导出，再依次拖入这些 zip。"
+          ]
+        },
+        {
+          "h": "选 Any-Block JSON，不要选 Markdown 或 Protobuf",
+          "p": [
+            "Markdown 导出会保留文字，但会丢掉下划线、颜色、标注、对齐和代码语言，也不含集合。如果你只有这个文件，我们也能读取，导入预览会说明丢失了什么。",
+            "Any-Block 还提供 Protobuf 文件格式。它以二进制形式保存同样的数据，我们不读取，所以请改用 JSON 导出。Any-Block v2 在 Anytype 中被标为预览版，不是备份。"
+          ]
+        },
+        {
+          "h": "会带上哪些内容",
+          "p": [
+            "页面、笔记、任务和书签会变成笔记，并带上它们的标签，以及 Anytype 记录的创建和更新日期。Anytype 没有文件夹，所以集合中的页面会放进一个以该集合命名的文件夹，其余页面都放在顶层。",
+            "标题、列表、清单、引用、带语言的代码、表格、数学公式和 Mermaid 图表都会原样导入。折叠列表会变成折叠块，标注会变成标注。[页面之间的链接和提及会变成笔记链接](/cn/help/note-links)，图片和文件会导入到你的存储空间。",
+            "任务会作为任务笔记导入，已完成的会打上勾。自定义属性会以简短列表的形式写在笔记顶部。Anytype 回收站中的页面会进入你的回收站，你可以在那里恢复或删除它们。",
+            "页面图标和封面不会导入，导入预览会告诉你有多少。收藏不在导出文件中，所以导入后请重新置顶这些笔记。"
+          ]
+        }
+      ]
+    },
+    "apple-calendar": {
+      "app": "Apple 日历",
+      "title": "导出你的 Apple 日历",
+      "metaTitle": "如何导出你的 Apple 日历 - PrivacyNotes",
+      "lead": "Mac 上的“日历”每次导出一个日历，生成一个 .ics 文件，PrivacyNotes 会原样读取该文件。每个日历会变成一个文件夹。",
+      "sections": [
+        {
+          "h": "在 Mac 的“日历”中导出日历",
+          "steps": [
+            "打开“日历”，在左侧显示日历列表（“显示”>“显示日历列表”）。",
+            "点击你想导入的日历。",
+            "选择“文件”>“导出”>“导出…”，并保存 .ics 文件。",
+            "对你想导入的其他日历重复同样的操作。每个日历是单独的文件。"
+          ]
+        },
+        {
+          "h": "会带上哪些内容",
+          "p": [
+            "每个日程都会连同日期、时间和时长一起导入，全天日程和跨多天的日程也包括在内。重复日程会保留其重复规则。",
+            "日历的默认提醒保存在“日历”的设置中，而不在日程里，所以导出文件不含它们，检查步骤会告诉你有多少个即将到来的日程没有提醒。你为某个日程单独设置的提醒会一并导入。再次导入同一个文件时，会跳过你已有的日程。"
+          ]
+        }
+      ]
+    },
+    "keepass": {
+      "app": "KeePass",
+      "title": "导出你的 KeePass 数据库",
+      "metaTitle": "如何导出你的 KeePass 数据库 - PrivacyNotes",
+      "lead": "KeePass 会把整个数据库导出为一个 KeePass XML 文件，PrivacyNotes 会把每个条目变成一条登录信息或一条笔记。XML 比 CSV 导出保留的内容更多。",
+      "sections": [
+        {
+          "h": "从 KeePass 导出",
+          "steps": [
+            "在 KeePass 中打开你的数据库并解锁。",
+            "选择 File > Export。",
+            "选择“KeePass XML (2.x)”并保存 .xml 文件。"
+          ]
+        },
+        {
+          "h": "选 XML，不要选 .kdbx",
+          "p": [
+            "你的 .kdbx 数据库文件由主密钥锁定，PrivacyNotes 无法读取，拖入后导入会提示这一点。KeePass 的 CSV 导出也可以用，但只保留标题、用户名、密码、网站和备注。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "带有用户名、密码、网站或 2FA 密钥的条目会变成[保险库登录信息](/cn/help/vault)，其他条目会变成安全笔记。额外的网站和你自己的字段会一并导入，受保护的字段保持隐藏，到期日期会变成一个字段。2FA 密钥也会一并导入，所以[你的验证码可以继续使用](/cn/help/vault-totp)。附件也会一并导入，放在登录信息的“文件”部分或笔记末尾。分组和标签会变成标签。Recycle Bin 中的条目和条目的旧版本不会导入。",
+            "导出文件以明文保存你的密码。导入后，请确认所有内容都已到位，然后删除该文件。"
+          ]
+        }
+      ]
+    },
+    "keepassxc": {
+      "app": "KeePassXC",
+      "title": "导出你的 KeePassXC 数据库",
+      "metaTitle": "如何导出你的 KeePassXC 数据库 - PrivacyNotes",
+      "lead": "KeePassXC 可以把数据库导出为 XML 文件或 CSV 文件，PrivacyNotes 两种都能读取。XML 导出会保留 CSV 遗漏的所有内容。",
+      "sections": [
+        {
+          "h": "从 KeePassXC 导出",
+          "steps": [
+            "在 KeePassXC 中打开你的数据库并解锁。",
+            "选择 Database > Export > “XML File...”。",
+            "确认关于未加密文件的警告，然后保存。"
+          ]
+        },
+        {
+          "h": "XML 还是 CSV",
+          "p": [
+            "请选 XML。CSV 保留标题、用户名、密码、网站、备注、2FA 密钥、日期和分组，但没有标签、没有自定义字段、没有第二个网站、没有到期日期，也没有附件。你的 .kdbx 文件本身是锁定的，PrivacyNotes 无法读取。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "带有用户名、密码、网站或 2FA 密钥的条目会变成[保险库登录信息](/cn/help/vault)，其他条目会变成安全笔记。自定义字段会作为字段导入，受保护的字段保持隐藏，2FA 密钥也会一并导入，所以[你的验证码可以继续使用](/cn/help/vault-totp)。附件也会一并导入，放在登录信息的“文件”部分或笔记末尾。分组和标签会变成标签。回收站中的条目和条目的旧版本不会导入。",
+            "导出文件以明文保存你的密码。导入后，请确认所有内容都已到位，然后删除该文件。"
+          ]
+        }
+      ]
+    },
+    "lastpass": {
+      "app": "LastPass",
+      "title": "导出你的 LastPass 保险库",
+      "metaTitle": "如何导出你的 LastPass 保险库 - PrivacyNotes",
+      "lead": "LastPass 会把你的保险库导出为一个 .csv 文件，PrivacyNotes 会把其中的密码变成登录信息，把安全笔记变成笔记或卡片。",
+      "sections": [
+        {
+          "h": "从 LastPass 导出",
+          "steps": [
+            "在浏览器中登录你的 LastPass 保险库。",
+            "选择 Advanced options > Export。",
+            "选择“Export data for use anywhere”，并用你的主密码确认。LastPass 会保存一个 .csv 文件。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "每个密码都会变成带有 2FA 密钥的[保险库登录信息](/cn/help/vault)，所以[你的验证码可以继续使用](/cn/help/vault-totp)。安全笔记会变成笔记，支付卡笔记会变成卡片。文件夹会变成标签，嵌套的文件夹也一样，收藏项会以置顶状态导入。文件中没有日期，所以每个条目都使用你导入当天的日期。",
+            "导出文件以明文保存你的密码。导入后，请确认所有内容都已到位，然后删除该文件。"
+          ]
+        }
+      ]
+    },
+    "msecure": {
+      "app": "mSecure",
+      "title": "导出你的 mSecure 保险库",
+      "metaTitle": "如何导出你的 mSecure 保险库 - PrivacyNotes",
+      "lead": "mSecure 的桌面版可以把你的记录导出为一个 .csv 文件，PrivacyNotes 会把它们变成保险库登录信息、卡片和笔记，自定义字段也包括在内。",
+      "sections": [
+        {
+          "h": "从 mSecure 导出",
+          "steps": [
+            "在电脑上打开 mSecure 并解锁。",
+            "打开 Settings，选择 Backups。",
+            "在 Import and Export records 下，选择 Export records to CSV file。",
+            "选择 Export all records。保持“Only export field data”关闭，这样文件会保留每个字段的名称。",
+            "选择 Export 并保存 .csv 文件。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "每条登录信息都会变成带有 2FA 密钥的[保险库登录信息](/cn/help/vault)，所以[你的验证码可以继续使用](/cn/help/vault-totp)，它的额外网站和自定义字段也会带着名称一起导入。PIN 码或恢复码之类的机密字段保持隐藏。银行卡会变成卡片。安全笔记会变成笔记，其他记录类型，例如身份信息或银行账户，会变成列出各字段的笔记，并标上记录类型的标签。你的标签仍是标签。文件中没有日期和收藏，所以每个条目都使用你导入当天的日期。",
+            "导出文件以明文保存你的密码。导入后，请确认所有内容都已到位，然后删除该文件。"
+          ]
+        }
+      ]
+    },
+    "nordpass": {
+      "app": "NordPass",
+      "title": "导出你的 NordPass 保险库",
+      "metaTitle": "如何导出你的 NordPass 保险库 - PrivacyNotes",
+      "lead": "NordPass 会把你的保险库导出为一个 .csv 文件，PrivacyNotes 会把其中的密码、笔记、卡片和个人信息变成保险库条目。",
+      "sections": [
+        {
+          "h": "从 NordPass 导出",
+          "steps": [
+            "打开 NordPass 并解锁。",
+            "进入 Settings，选择“Export Items”。",
+            "用你的主密码确认，并保存 .csv 文件。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "每个密码都会变成带有额外网站和自定义字段的[保险库登录信息](/cn/help/vault)，隐藏的字段仍保持隐藏。笔记会作为笔记导入，卡片作为卡片导入，个人信息会变成一条笔记，每项详情各占一行。每个条目所在的文件夹会变成标签。文件只记录条目所在的那一层文件夹，不含上层文件夹。",
+            "在免费方案下，NordPass 不保存 2FA 密钥，所以文件中没有。导出文件以明文保存你的密码。导入后，请确认所有内容都已到位，然后删除该文件。"
+          ]
+        }
+      ]
+    },
+    "proton-pass": {
+      "app": "Proton Pass",
+      "title": "导出你的 Proton Pass 保险库",
+      "metaTitle": "如何导出你的 Proton Pass 保险库 - PrivacyNotes",
+      "lead": "Proton Pass 可以把你的保险库导出为 .zip、.csv 或 PGP 加密文件。PrivacyNotes 读取 .zip 和 .csv，其中 .zip 保留的内容最多。",
+      "sections": [
+        {
+          "h": "从 Proton Pass 导出",
+          "steps": [
+            "打开 Proton Pass，进入 Settings > Export。",
+            "在 File format 下选择 ZIP。",
+            "点击 Export，并用你的 Proton 密码确认。"
+          ]
+        },
+        {
+          "h": "选 ZIP，不要选 PGP 加密",
+          "p": [
+            "PGP 加密文件由你的密码短语锁定，PrivacyNotes 无法读取，导入时会提示这一点。.csv 也可以用，但没有自定义字段。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "每条登录信息都会变成带有额外网站、自定义字段和日期的[保险库登录信息](/cn/help/vault)。它的 2FA 密钥也会一并导入，所以[你的验证码可以继续使用](/cn/help/vault-totp)。当一个条目同时有电子邮件和用户名时，用户名会填入登录信息，电子邮件会变成一个字段。笔记会作为笔记导入，卡片作为卡片导入，身份信息会变成笔记，每项详情各占一行。每个 hide-my-email 别名会变成一条带有该地址的笔记，这样你就保留了一份清单，记录每个地址给了哪个网站；只要你的 Proton 账户还开着，Proton 会继续转发它的邮件。如果有多个保险库，每个保险库会变成一个标签。回收站中的条目不会导入。",
+            "导出文件以明文保存你的密码。导入后，请确认所有内容都已到位，然后删除该文件。"
+          ]
+        }
+      ]
+    },
+    "raindrop": {
+      "app": "Raindrop.io",
+      "title": "导出你的 Raindrop.io 书签",
+      "metaTitle": "如何导出你的 Raindrop.io 书签 - PrivacyNotes",
+      "lead": "把你的 Raindrop.io 书签导出为一个 .csv 备份，PrivacyNotes 会把它们变成同样集合下的书签，并带上你的笔记、摘录和高亮。",
+      "sections": [
+        {
+          "h": "获取完整备份",
+          "steps": [
+            "在浏览器或 App 中打开 Raindrop.io 并登录。",
+            "打开 All bookmarks，选择 Export > Get backup。",
+            "等待邮件通知备份已就绪，通常需要几分钟。",
+            "打开 Settings > Backups，在新备份旁选择 CSV。"
+          ]
+        },
+        {
+          "h": "选 CSV，不要选 HTML",
+          "p": [
+            "HTML 文件保留链接和你的笔记，但不含摘录和高亮。如果只想迁移一个集合，请打开它并选择 Export > CSV。该菜单里的 .zip 也可以用。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "每个书签都会放在 Bookmarks 下，每个集合对应一个文件夹，嵌套关系与你原来的一致。未分类的书签直接放在 Bookmarks 下。你的笔记、摘录以及每条带便签的高亮会放进书签的备注，收藏项保持置顶。标签仍是标签，每个书签都保留你保存它的日期。",
+            "文件中没有回收站、提醒和高亮颜色，所以这些不会导入。封面图片也不会导入：每个书签改为显示其网站的图标。"
+          ]
+        }
+      ]
+    },
+    "dashlane": {
+      "app": "Dashlane",
+      "title": "导出你的 Dashlane 保险库",
+      "metaTitle": "如何导出你的 Dashlane 保险库 - PrivacyNotes",
+      "lead": "Dashlane 会把你的保险库导出为一个包含 CSV 文件的 .zip，PrivacyNotes 会把其中的登录信息、安全笔记和支付卡变成保险库条目和笔记。",
+      "sections": [
+        {
+          "h": "从 Dashlane 导出",
+          "steps": [
+            "在浏览器扩展或网页版中打开你的 Dashlane 保险库。",
+            "选择 Settings > Export data。",
+            "选择 CSV 格式并保存 .zip 文件。"
+          ]
+        },
+        {
+          "h": "选 CSV，不要选 .dash",
+          "p": [
+            "请选 CSV。.dash 导出由它自己的密码锁定，拖入后 PrivacyNotes 会提示这一点。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "每条登录信息都会变成带有 2FA 密钥的[保险库登录信息](/cn/help/vault)，所以[你的验证码可以继续使用](/cn/help/vault-totp)。安全笔记会变成笔记，支付卡会变成卡片。证件和个人信息会变成带有详情的笔记。分类会变成标签，嵌套的分类也一样。Dashlane 每条登录信息只保存一个网站，所以文件中没有第二个网站。",
+            "导出文件以明文保存你的密码。导入后，请确认所有内容都已到位，然后删除该文件。"
+          ]
+        }
+      ]
+    },
+    "daylio": {
+      "app": "Daylio",
+      "title": "导出你的 Daylio 记录",
+      "metaTitle": "如何导出 Daylio 备份 - PrivacyNotes",
+      "lead": "Daylio 可在 More > Backup & Restore 中导出 .daylio 备份。PrivacyNotes 会读取这个文件，把每条记录重建为日记条目，并保留心情、活动和照片。",
+      "sections": [
+        {
+          "h": "导出 .daylio 备份",
+          "steps": [
+            "完全关闭 Daylio，再重新打开。刚写完新记录就备份，可能会漏掉那条记录，重启 App 后才会补上。",
+            "依次选择 More > Backup & Restore > Advanced Options > Export。",
+            "Daylio 会打开分享面板，而不是保存对话框。请把文件保存到你的文件中，或保存到这台设备上能打开的云盘。",
+            "你保存的 .daylio 文件就是要导入的文件。"
+          ]
+        },
+        {
+          "h": "选备份，不要选 CSV",
+          "p": [
+            "More > Export Entries 会生成 CSV，这是 Daylio 的 Premium 功能。PrivacyNotes 也能读取它，但 CSV 不含照片、语音备忘和心情分组，所以你自己命名或重命名的心情，会以文字形式出现在条目里，而不是进入心情追踪项目。只要可以，就用 .daylio 备份。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "[每条记录都会进入日记](/cn/help/journal)，日期和时间与 Daylio 显示的一致，同一天的两条记录仍是两条。每个心情会根据它在 Daylio 中的心情分组填入[心情追踪项目](/cn/help/choose-trackers)，所以改过名的心情在量表上位置不变，你自己命名的心情也会出现在条目开头。",
+            "活动会变成[因素](/cn/help/factors)，新的因素保留它在 Daylio 中的分组。Energy 或 Stress 这类量表会以列表形式放在条目末尾。笔记标题、粗体、斜体、下划线、删除线和列表都会保留，照片导入为图片，语音备忘导入为附件，加星标的条目仍有星标。目标和重要日子不会带过来，导入摘要会统计它们。"
+          ]
+        }
+      ]
+    },
+    "diaro": {
+      "app": "Diaro",
+      "title": "导出你的 Diaro 日记",
+      "metaTitle": "如何导出 Diaro 备份 - PrivacyNotes",
+      "lead": "Diaro 可在手机 App 中把整本日记导出为 .zip 备份，PrivacyNotes 会把每条记录导入日记，并保留文件夹、标签、心情、地点、天气和照片。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/diaro-backup-menu.webp",
+            "alt": "Diaro 的 Data 设置界面，显示 Backup & restore 和备份文件存储文件夹",
+            "width": 1576,
+            "height": 732
+          },
+          "h": "在 Diaro App 中创建未加密备份",
+          "steps": [
+            "在 Android 或 iOS 上打开 Diaro，打开左侧菜单，轻点设置齿轮。",
+            "选择 Data，向下滚动到 Backup & restore，然后轻点 Backup & restore。",
+            "轻点右上角的 + 按钮。",
+            "保持“Encrypt entries in backup file”和“Do not backup attachments”都不勾选，然后轻点 Backup。",
+            "从 Storage directories 下显示的备份文件夹中（如果你同步到了 Dropbox，也可以从 Dropbox 中）复制 Diaro_YYYYMMDD.zip 文件，再拖进 PrivacyNotes。"
+          ],
+          "p": [
+            "在手机 App 中创建备份是免费的，不需要 Pro 订阅。Diaro Online 只有付费方案才能导出 PDF、DOCX 和 TXT，也没有备份下载按钮。"
+          ]
+        },
+        {
+          "img": {
+            "src": "/help/img/diaro-backup-dialog.webp",
+            "alt": "Diaro 的 Backup 对话框，Encrypt entries in backup file 和 Do not backup attachments 都未勾选",
+            "width": 1576,
+            "height": 817
+          },
+          "h": "选未加密的 .zip 备份，不要选 PDF、TXT、CSV 或加密备份",
+          "p": [
+            "未加密的备份会把 DiaroBackup.xml 和你的媒体或照片文件夹写进同一个 .zip 文件。如果你勾选了“Encrypt entries in backup file”，Diaro 会改写成 DiaroBackup.denc，PrivacyNotes 无法解锁它，并会提醒你关闭加密后重试。",
+            "单独一个 DiaroBackup.xml 文件可以导入全部文字和元数据，但没有照片，摘要会统计每张缺失的图片。取消勾选“Do not backup attachments”，再拖入完整的 .zip，就能带上照片。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "[每条记录都会进入日记](/cn/help/journal)，日期按条目记录的时区偏移计算。没有标题的条目会使用当天新建条目的日期标题，单独的网页链接会变成可点击的链接。",
+            "Diaro 的文件夹会变成文件夹，标签仍是标签，心情会根据 Diaro 的权重填入[心情追踪项目](/cn/help/choose-trackers)（自定义的心情名称也会出现在条目开头）。带坐标的位置会填入条目的位置标签，只有名称的地点和天气会放在顶部的一行里，照片按原来的顺序导入。"
+          ]
+        }
+      ]
+    },
+    "diarium": {
+      "app": "Diarium",
+      "title": "导出你的 Diarium 日记",
+      "metaTitle": "如何导出 Diarium 日记 - PrivacyNotes",
+      "lead": "Diarium 可在 Export 菜单中把日记导出为 JSON。PrivacyNotes 会读取这份导出文件，把每条记录重建为日记条目，并保留评分、标签和附件。",
+      "sections": [
+        {
+          "h": "导出带附件的 JSON",
+          "steps": [
+            "打开 Diarium，从菜单中选择 Export。",
+            "格式选 JSON，并打开 Attachments。",
+            "选择 Save to local storage，再选一个文件夹。Diarium 会保存一个 .zip，里面有 JSON 以及你的照片和文件。",
+            "这个 .zip 就是要导入的文件。"
+          ]
+        },
+        {
+          "h": "保持 Attachments 开启",
+          "p": [
+            "关闭 Attachments 时，Diarium 只会保存一个单独的 .json。PrivacyNotes 能导入其中的文字，但所有照片和文件都不会带过来，导入摘要会统计它们。请开启 Attachments 重新导出，并改为拖入 .zip。",
+            "是否选择 Create separate file for each entry 没有区别：PrivacyNotes 会读取 .zip 中的每个 JSON 文件。DOCX、TXT、HTML 和 PDF 导出以及 .diary 备份都无法导入，所以请选 JSON。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "[每条记录都会进入日记](/cn/help/journal)，日期和时间与 Diarium 显示的一致。星级评分会填入[心情追踪项目](/cn/help/choose-trackers)。标签会变成笔记标签和[因素](/cn/help/factors)，人物会变成“People”分组下的因素。",
+            "粗体、斜体、下划线、删除线、高亮、文字颜色、列表和链接都会保留，指向另一条记录的链接，在那条记录也在同一份导出中时，会变成[笔记链接](/cn/help/note-links)。追踪项目会以列表形式放在条目末尾，天气、日月信息放在顶部的一行里，位置会变成条目的地点。照片导入为图片，视频、音频和 PDF 导入为附件。"
+          ]
+        }
+      ]
+    },
+    "google-journal": {
+      "app": "Google Journal",
+      "title": "导出你的 Google Journal 记录",
+      "metaTitle": "如何导出 Google Journal 记录 - PrivacyNotes",
+      "lead": "开启备份后，Google Journal 可通过 Google Takeout 导出。PrivacyNotes 会读取 Takeout 的 .zip，把每条记录重建为日记条目，并保留照片和视频。",
+      "sections": [
+        {
+          "h": "先开启备份",
+          "p": [
+            "在 Journal 备份到你的 Google 账户之前，Takeout 里不会出现 Journal。请先开启备份，否则在 Takeout 列表里找不到 Journal。"
+          ],
+          "steps": [
+            "在你的 Pixel 上打开 Journal，进入 Settings。",
+            "打开 Back up your journal。",
+            "等待几分钟。备份开启后，Journal 才会出现在 Takeout 中。"
+          ]
+        },
+        {
+          "h": "从 Google Takeout 导出 Journal",
+          "steps": [
+            "打开 takeout.google.com，并用同一个 Google 账户登录。",
+            "点击 Deselect all，然后只勾选 Journal（“Your journal entries and attachments from Journal”）。",
+            "点击 Next step，保持 .zip 文件类型，然后点击 Create export。",
+            "归档准备好后，Google 会给你发一个链接。下载那个 .zip，它就是要导入的文件。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "[每条记录都会进入日记](/cn/help/journal)，日期是你在 Journal 中为它选的那一天。每条记录都保留标题和文字，照片和视频会导入为图片和附件。条目上的地图会作为图片带过来。",
+            "Takeout 不包含地点名称、写作提示、书签和 Journal 的回顾，所以这些会留在 Journal 中，导入摘要里会说明。"
+          ]
+        }
+      ]
+    },
+    "capacities": {
+      "app": "Capacities",
+      "title": "导出你的 Capacities 空间",
+      "metaTitle": "如何导出 Capacities 空间 - PrivacyNotes",
+      "lead": "Capacities 会一次性把所有空间导出为一个 zip，里面是 Markdown 文件和它们的媒体。这个 zip 会把你的页面、每日笔记和自定义对象连同标签、属性、链接、表格和图片一起带过来。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/capacities-export.webp",
+            "alt": "Capacities 设置中的 Full Export 页面，Manual Full Export 下 Include media 已开启，旁边是 Export All Spaces 按钮。",
+            "width": 1576,
+            "height": 802
+          },
+          "h": "进行完整导出",
+          "steps": [
+            "在电脑上打开 Capacities，并打开 Settings。",
+            "选择 Full Export。",
+            "在 Manual Full Export 下打开 Options，保持“Include media”开启。另外两个选项保持原样即可：两种链接样式我们都能读取，并会去掉正文中重复的标题行。",
+            "点击“Export All Spaces”。Capacities 会在后台生成 zip，并保存到你的下载文件夹，文件名为“Capacities”加日期和时间。",
+            "把这个 .zip 原样拖进来。"
+          ],
+          "p": [
+            "只有在你设备上的图片和文件，Capacities 才会放进 zip。如果有缺失，请把 Settings > Offline & Sync > Media loading 设为“Everything”，等下载完成后再导出一次。"
+          ]
+        },
+        {
+          "h": "会一起带过来什么",
+          "p": [
+            "每个页面、每日笔记和你自己类型的对象，都会变成一条笔记，并保留标签和 Capacities 存储的日期。每种对象类型会变成一个文件夹，所以你的页面进入 Pages，每日笔记进入 DailyNotes，像 Books 这样的类型则有自己的文件夹。",
+            "标题、列表、待办、引用、带语言的代码、数学公式和表格都会原样带过来。Capacities 导出时会把表格公式写成它的结果，所以数字会带过来，公式不会。[我们的表格支持同样的公式](/cn/help/table-formulas)，名称和单元格引用都相同，在单元格里输入 `=` 就能重新设置。[对象之间的链接和提及会变成笔记链接](/cn/help/note-links)，图片和文件会导入到你的存储空间。",
+            "自定义类型的属性，比如评分或类型，会以一小段列表写在笔记顶部。查询是没有文字的已保存搜索，所以不会带过来。Capacities 不会导出回收站、它的集合，也不会导出折叠块和彩色块的外观：折叠块会变成列表，里面的文字会保留。"
+          ]
+        }
+      ]
+    },
+    "onenote": {
+      "app": "OneNote",
+      "title": "导出你的 OneNote 笔记本",
+      "metaTitle": "如何导出 OneNote 笔记本 - PrivacyNotes",
+      "lead": "Windows 版 OneNote 可把整个笔记本导出为一个 OneNote Package 文件（.onepkg）。这个文件会把你的分区、页面和子页面连同待办、表格、图片和附件一起带过来。",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/onenote-export.webp",
+            "alt": "Windows 版 OneNote 的 File > Export，Export Current 下选中 Notebook，Select Format 下选中 OneNote Package，旁边是 Export 按钮。",
+            "width": 1576,
+            "height": 548
+          },
+          "h": "把笔记本导出为 OneNote Package",
+          "steps": [
+            "在 Windows 版 OneNote（桌面应用）中打开笔记本。存放在 OneDrive 的笔记本也能在那里打开。",
+            "选择 File > Export。",
+            "在“Export Current”下选择“Notebook”。",
+            "在“Select Format”下选择“OneNote Package (*.onepkg)”，然后点击 Export 按钮。",
+            "选一个文件夹并保存。OneNote 会写出一个以笔记本命名的 .onepkg 文件。",
+            "把这个 .onepkg 原样拖进来。"
+          ],
+          "p": [
+            "一个包只包含一个笔记本。如果你有多个笔记本，请逐个导出，再依次拖入这些文件。网页版、Mac 版和手机版 OneNote 都没有导出功能，所以这一步请用 Windows 电脑。"
+          ]
+        },
+        {
+          "h": "先解锁受保护的分区",
+          "p": [
+            "带密码的分区在包里仍是加密的，只有 OneNote 能打开。请在 OneNote 中逐个解锁，在 Review > Password > Remove Password 下移除密码，然后重新导出。导入预览会列出被迫跳过的分区。"
+          ]
+        },
+        {
+          "h": "会一起带过来什么",
+          "p": [
+            "笔记本会变成一个文件夹，其中每个分区组和分区各有一个文件夹。每个页面会变成它所在分区文件夹里的一条笔记，日期是 OneNote 创建它的日期，子页面会紧跟在它的页面后面，放在同一个文件夹里。",
+            "标题、粗体、斜体、下划线、颜色、高亮、项目符号列表和编号列表、表格以及代码段落都会原样带过来。待办标记会变成清单项，已完成的会打勾，Important 或 Question 这类其他笔记标记会变成笔记上的标签。[页面之间的链接会变成笔记链接](/cn/help/note-links)，图片和附件会导入到你的存储空间。",
+            "单独的分区文件（.one）或压缩后的笔记本文件夹也可以导入。用笔手绘的内容、录音和公式在这里没有对应形式，所以导入预览会统计它们，OneNote 回收站里的页面不属于这个包。"
+          ]
+        }
+      ]
+    },
+    "day-one": {
+      "app": "Day One",
+      "title": "导出你的 Day One 日记",
+      "metaTitle": "如何导出 Day One 日记 - PrivacyNotes",
+      "lead": "Day One 可把你的日记导出为带媒体的 JSON .zip，PrivacyNotes 会把每条记录带进日记，并保留日期、标签、地点、天气和照片。",
+      "sections": [
+        {
+          "h": "导出带媒体的 JSON",
+          "steps": [
+            "在网页上打开 Day One，选择你要迁移的日记。",
+            "选择 Edit Journal，打开 Journal Settings，然后选择 Export Journal。",
+            "选择 Export journal JSON file，再选 Include media。Day One 会保存一个包含记录和附件的 .zip。",
+            "把这个 .zip 原样拖进来。"
+          ],
+          "p": [
+            "在 Mac 或 iOS 上，请改为选择 File > Export > JSON。你可以每次导出一本日记，也可以把所有日记导出到一个 .zip 里。"
+          ]
+        },
+        {
+          "h": "选 JSON，不要选 PDF 或纯文本",
+          "p": [
+            "JSON 是能保留日期、时区、标签、星标、位置、天气、条目链接和媒体的格式。单独一个 .json 文件只会导入文字，不含照片或文件，摘要会统计找不到的附件。"
+          ]
+        },
+        {
+          "h": "会带过来什么",
+          "p": [
+            "[每条记录都会进入日记](/cn/help/journal)，日期按该条目自己的时区计算。开头的标题会成为条目标题，没有标题的条目会用日期作标题。加星标和置顶的条目仍然置顶，标签仍是标签。",
+            "你的位置会填入条目的位置标签，天气、活动和音乐放在顶部的一行里。照片导入为图片，音频、视频和 PDF 导入为附件，条目之间的链接会变成[笔记链接](/cn/help/note-links)。当一个 .zip 里有多本日记时，每本日记会变成一个文件夹。"
+          ]
+        }
+      ]
+    },
+    "microsoft-to-do": {
+      "app": "Microsoft To Do",
+      "title": "Microsoft To Do 导出工具",
+      "metaTitle": "Microsoft To Do 导出工具 - 免费浏览器工具 - PrivacyNotes",
+      "lead": "在 2027 年 6 月停止服务之前，用我们免费的纯浏览器 Microsoft To Do 导出工具，导出你的 Microsoft To Do 列表、子任务、笔记和附件。",
+      "sections": [
+        {
+          "h": "三步导出你的 Microsoft To Do 任务",
+          "p": [
+            "Microsoft To Do 目前没有内置的导出按钮，所以我们做了一个免费的开源 [Microsoft To Do 导出工具](https://todo.privacynotes.app)，直接在你的浏览器中运行，支持 Windows、Mac、Linux 和手机。"
+          ],
+          "steps": [
+            "打开 [todo.privacynotes.app](https://todo.privacynotes.app)，点击 **Sign in with Microsoft**。",
+            "允许只读访问（`Tasks.Read`），这样浏览器可以读取你的列表，而不会修改或删除任何内容。",
+            "点击 **Fetch my Microsoft To Do data**，再点击 **Download ZIP (recommended)**，把你的列表、任务、子任务、笔记和附件保存到本地。"
+          ]
+        },
+        {
+          "h": "为什么 2027 年 6 月之前要用纯浏览器导出工具",
+          "p": [
+            "Microsoft 宣布，Microsoft To Do 将于 2027 年 6 月 30 日停止服务，个人 Microsoft 账户没有替代产品。工作和学校账户会迁移到 Microsoft Planner，个人用户则被建议改用其他任务 App。",
+            "我们的网页导出工具不需要安装命令行程序，也不需要手动复制开发者令牌，只需一键就能让你的浏览器直接连接 Microsoft Graph，个人账户（outlook.com、hotmail.com、live.com）和 Microsoft 365 账户都能使用。"
+          ]
+        },
+        {
+          "h": "隐私优先的设计：数据不经过我们的服务器",
+          "p": [
+            "这个导出工具是一个静态页面，没有后端，也没有跟踪。你的浏览器直接从 Microsoft 获取任务，并在你的设备上生成 ZIP，所以你的列表不会经过我们的服务器。登录令牌只保存在浏览器的临时会话存储中，退出登录或关闭标签页后就会清除。"
+          ]
+        },
+        {
+          "h": "ZIP 里有什么，哪些内容会迁移过来",
+          "p": [
+            "ZIP 包含结构化的 `microsoft-to-do-export.json` 备份、每个列表一份便于阅读的 Markdown 清单、可直接用于电子表格的 `tasks.csv`，以及你下载的附件。你可以把这份导出内容导入 PrivacyNotes，也可以导入任何其他支持 Markdown 或 CSV 的 App。",
+            "在 PrivacyNotes 中，每个列表都会变成一个[任务列表](/cn/help/tasks)，保留未完成和已完成的任务、子任务、重要标记、到期日期、重复计划、作为标签的分类、笔记、关联项目和附件文件，而且你的笔记在你的设备上加密。清单中单个项目的提醒不会迁移，并会计入导入摘要。导出工具或 Microsoft Graph API 生成的单个 `.json` 文件也可以导入，只是不含附件。"
+          ]
+        }
+      ]
+    },
+    "todoist": {
+      "app": "Todoist",
+      "title": "导出你的 Todoist 任务",
+      "metaTitle": "如何导出你的 Todoist 任务 - PrivacyNotes",
+      "lead": "把 Todoist 项目导出为备份 .zip 或项目 .csv 文件，PrivacyNotes 会把每个项目变成一个任务列表，保留分区、子任务和评论。",
+      "sections": [
+        {
+          "h": "下载备份，或把项目导出为 CSV",
+          "steps": [
+            "在 Todoist 中，如果你使用 Pro 或 Business 方案，打开 Settings > Backups，下载最新的备份 .zip。里面为每个活跃项目提供一个 .csv 文件。",
+            "如果使用免费方案，打开一个项目，选择三点菜单 > Import & export > Export as CSV，然后保存 .csv 文件。",
+            "把 .zip 或 .csv 文件拖入 PrivacyNotes。"
+          ]
+        },
+        {
+          "h": "导出单个项目时关闭相对日期",
+          "p": [
+            "在 Export as CSV 菜单中，关闭“Use relative dates”，这样到期日期会保存为 2026-12-15 这样的日历日期，而不是“in 21 days”。两种写法都会作为文本导入到任务行中，但日历日期之后仍然准确。",
+            "Todoist 的 CSV 导出和备份不包含已完成的任务和已归档的项目，所以文件里只有活跃的任务。"
+          ]
+        },
+        {
+          "h": "内容会放到哪里",
+          "p": [
+            "每个项目都会变成[任务](/cn/help/tasks)中的一个任务列表，以项目名称命名。无论是列表项目还是看板项目，分区都会变成标题，子任务保持相同的嵌套层级。P1 到 P3 优先级、到期日期、时长、截止日期和行内 @label 都会保留在各自的行上，每个也会作为标签添加到该列表。",
+            "任务描述、任务评论和项目评论都会一并导入，无法完成的标题任务会保留为加粗的项目符号，而不是复选框。单个任务行上的提醒不会迁移，并会计入摘要。"
+          ]
+        }
+      ]
+    }
+  }
+}

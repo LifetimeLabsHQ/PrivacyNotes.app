@@ -15,8 +15,8 @@
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowsInSimple, ArrowsOutSimple, Crosshair, MapPin, PencilSimple, ShieldCheck } from '../icons';
-import { Button, Callout, CopyButton, DeleteButton, FeedbackButton, IconButton, IconUpgrade, Modal, Popover, RowChip, SETTINGS_HELP, StatusLine, TextField } from '../ui';
+import { ArrowsInSimple, ArrowsOutSimple, Crosshair, MapPin, Path, PencilSimple, ShieldCheck } from '../icons';
+import { Button, Callout, CopyButton, DeleteButton, FeedbackButton, IconButton, Modal, Popover, RowChip, SETTINGS_HELP, SETTINGS_TRACK, StatusLine, TextField, settingsSegClass } from '../ui';
 import { lazyPart } from '../chunkLoad';
 import { useTheme } from '../theme';
 import { activeLocale } from '../i18n';
@@ -34,14 +34,16 @@ import {
   type LocationParse,
   type NoteLocation,
 } from '../noteLocation';
+import type { GeoTrack } from '../geoTrack';
 import { canReadPosition, readCurrentPosition, type PositionResult } from '../currentPosition';
 import { turnAutoLocation, useAutoLocation, type AutoLocationType } from '../autoLocation';
 import { Switch } from '../Switch';
 import { ROW_TITLE } from '../settingsUI';
 import type { PlaceHit, PlaceList } from '../placeSearch';
 
-// MapLibre, the map style, and place search load with the first place UI, never on the boot path.
+// MapLibre, the map style, track upload, and place search load on demand, never on the boot path.
 const NoteLocationMapLazy = lazyPart(() => import('./NoteLocationMap').then((m) => m.default));
+const TrackUploadTabLazy = lazyPart(() => import('./TrackUploadTab').then((m) => m.default));
 
 type ParseError = Extract<LocationParse, { ok: false }>['error'];
 type FixError = Extract<PositionResult, { ok: false }>['error'];
@@ -157,7 +159,7 @@ function writeExpandedPref(on: boolean): void {
  * map into the body (`onSave`). One form for both, so a town, a paste and the
  * phone's position work the same way in each.
  */
-export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, startEditing = false, saveText, layout = 'popup', onExpand, onCollapse, onEdit, onSaved, onCancel, autoType, onShowOnMap, placesPro = false }: {
+export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, startEditing = false, saveText, layout = 'popup', onExpand, onCollapse, onEdit, onSaved, onCancel, autoType, onShowOnMap, placesPro = false, onInsertTrack, hasNotePlace = false }: {
   place: NoteLocation | undefined;
   readOnly: boolean;
   onDone: () => void;
@@ -187,10 +189,15 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
   onShowOnMap?: () => void;
   /** Show the Pro rocket badge on the Places map door for free accounts. */
   placesPro?: boolean;
+  /** Insert > Location: lets the user switch to Track / route and pick a .gpx/.kml/.kmz/.geojson file. */
+  onInsertTrack?: (result: { place: NoteLocation; track: GeoTrack; alsoSetNotePlace: boolean }) => Promise<boolean>;
+  /** Whether the note already has a `trackers.location` (controls default of "Also set as this note's place"). */
+  hasNotePlace?: boolean;
 }) {
   const { t } = useTranslation('notes');
   const townListId = useId();
   const [editing, setEditing] = useState((!place || startEditing) && !readOnly);
+  const [mode, setMode] = useState<'place' | 'track'>('place');
   const [input, setInput] = useState(place ? (place.label ?? formatCoordinates(place)) : '');
   const [name, setName] = useState(place?.label ?? '');
   // A town picked from the list, or the place the window opened with: its
@@ -299,15 +306,8 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
     const toolButtons = (
       <>
         {onShowOnMap && (
-          <IconButton label={t('location.showOnMap')} onClick={() => { onDone(); onShowOnMap(); }}>
-            <span className="relative flex">
-              <MapPin aria-hidden="true" />
-              {placesPro && (
-                <span className="pointer-events-none absolute -top-1.5 -end-1.5 flex" aria-hidden="true">
-                  <IconUpgrade size={9} />
-                </span>
-              )}
-            </span>
+          <IconButton label={t('location.showOnMap')} pro={placesPro} onClick={() => { onDone(); onShowOnMap(); }}>
+            <MapPin aria-hidden="true" />
           </IconButton>
         )}
         {!readOnly && (
@@ -374,10 +374,62 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
 
   const cancelEdit = () => (place && !startEditing ? setEditing(false) : (onCancel ?? onDone)());
 
+  const modeTabs = onInsertTrack ? (
+    <div role="group" aria-label={t('location.title')} className={SETTINGS_TRACK}>
+      <button
+        type="button"
+        aria-pressed={mode === 'place'}
+        onClick={() => { setMode('place'); setSaveFailed(false); }}
+        className={`${settingsSegClass(mode === 'place', true)} inline-flex items-center justify-center gap-1.5`}
+      >
+        <MapPin size={15} aria-hidden="true" className="shrink-0" />
+        <span>{t('editor:callout.types.place')}</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={mode === 'track'}
+        onClick={() => { setMode('track'); setSaveFailed(false); }}
+        className={`${settingsSegClass(mode === 'track', true)} inline-flex items-center justify-center gap-1.5`}
+      >
+        <Path size={15} aria-hidden="true" className="shrink-0" />
+        <span>{t('location.modeTrack')}</span>
+      </button>
+    </div>
+  ) : null;
+
+  if (mode === 'track' && onInsertTrack) {
+    return (
+      <div
+        className="flex flex-col gap-2 px-1.5 pb-1"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            cancelEdit();
+          }
+        }}
+      >
+        {modeTabs}
+        <Suspense fallback={<div className="h-24" aria-hidden="true" />}>
+          <TrackUploadTabLazy
+            onInsertTrack={onInsertTrack}
+            hasNotePlace={hasNotePlace}
+            {...(saveText ? { saveText } : {})}
+            onDone={onDone}
+            onCancel={cancelEdit}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
   return (
     <form
       className="flex flex-col gap-2 px-1.5 pb-1"
-      onSubmit={(e) => { e.preventDefault(); void save(); }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -386,6 +438,7 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
         }
       }}
     >
+      {modeTabs}
       {canReadPosition() && (
         <>
           <Button icon={<Crosshair aria-hidden="true" />} onClick={() => void useCurrent()} aria-busy={fix.busy}>
@@ -452,17 +505,17 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
         onChange={(e) => setName(e.target.value)}
       />
       {saveFailed && <StatusLine tone="danger">{t('location.saveFailed')}</StatusLine>}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5 pt-1">
+        <Button action="cancel" className="w-full justify-center" onClick={cancelEdit} />
         {saveText
-          ? <Button type="submit" variant="primary" icon={<MapPin aria-hidden="true" />}>{saveText}</Button>
-          : <Button action="save" type="submit" />}
-        <Button action="cancel" onClick={cancelEdit} />
-        {place && onRemove && !readOnly && (
-          <span className="ms-auto">
-            <DeleteButton kind="remove" label={t('location.remove')} onConfirm={() => void remove()} />
-          </span>
-        )}
+          ? <Button type="submit" variant="primary" className="w-full justify-center" icon={<MapPin aria-hidden="true" />}>{saveText}</Button>
+          : <Button action="save" type="submit" className="w-full justify-center" />}
       </div>
+      {place && onRemove && !readOnly && (
+        <div className="flex justify-end">
+          <DeleteButton kind="remove" label={t('location.remove')} onConfirm={() => void remove()} />
+        </div>
+      )}
       {/* Only the switch for this item's type, under a rule (owner, 2026-11-11). */}
       {autoType && canReadPosition() && (
         <AutoLocationSwitch
@@ -476,11 +529,17 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
 }
 
 /**
- * The map of a place with its credit line: in the place window after "Show
- * map", and in a note's body after Insert > Location (PlaceMapNode.tsx).
+ * The map of a place or GPS track with its credit line: in the place window
+ * after "Show map", and in a note's body after Insert > Location (PlaceMapNode.tsx).
  */
-export function ShownMap({ place, scrollZoom = false, bleed = false, height = MAP_HEIGHT_DEFAULT }: {
+export function ShownMap({ place, track, scrubPoint, highlightSegment, scrollZoom = false, bleed = false, height = MAP_HEIGHT_DEFAULT }: {
   place: NoteLocation;
+  /** Optional GPS route / waypoints to draw on top of the basemap. */
+  track?: GeoTrack;
+  /** Live `[lat, lng]` coordinate highlighted while scrubbing a telemetry chart. */
+  scrubPoint?: [number, number] | null;
+  /** Optional `[lat, lng][]` segment highlighted when selecting a split row. */
+  highlightSegment?: Array<[number, number]> | null;
   scrollZoom?: boolean;
   /** Edge to edge with no frame (the place window). */
   bleed?: boolean;
@@ -526,6 +585,9 @@ export function ShownMap({ place, scrollZoom = false, bleed = false, height = MA
           key={attempt}
           lat={place.lat}
           lng={place.lng}
+          {...(track ? { track } : {})}
+          {...(scrubPoint !== undefined ? { scrubPoint } : {})}
+          {...(highlightSegment !== undefined ? { highlightSegment } : {})}
           dark={theme === 'dark'}
           lang={activeLocale()}
           source={mapSource()}

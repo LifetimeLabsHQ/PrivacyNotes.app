@@ -29,6 +29,7 @@ import { isPhraseReplacedRefusal } from './phraseReplaced';
 import { recordStorageFault } from './syncFaults';
 import { sha256Hex } from './sha256Hex';
 import { isUuid } from './uuid';
+import { ownStorageBackend } from './ownStorageUse';
 
 /** One bucket for every encrypted blob, pictures and files alike. */
 const BUCKET = 'encrypted-images';
@@ -531,10 +532,20 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
  */
 const STORAGE_DIRECT = false;
 
-/** The store this account's blobs live in. A build for another sync server
- *  keeps that server's Storage: the Worker serves the official project only,
- *  and a token of another server never goes to our host. */
-export function blobBackend(supabase: SupabaseClient, pubkey: string): BlobBackend {
+/** Our own store for this account. A build for another sync server keeps
+ *  that server's Storage: the Worker serves the official project only, and a
+ *  token of another server never goes to our host. The own storage setting
+ *  reads it directly, to see what is left on our storage. */
+export function ourBlobBackend(supabase: SupabaseClient, pubkey: string): BlobBackend {
   if (STORAGE_DIRECT || !usesOfficialServer()) return supabaseBackend(supabase, pubkey);
   return workerBackend(supabase, pubkey);
+}
+
+/** The store this account's blobs live in: ours, or with own storage (a
+ *  developer build only, decision 8) the account's bucket once its key record
+ *  is active, and no store while the record cannot be read (ownStorageUse.ts;
+ *  docs/contrib/own-storage.md, PR 2b, T3 and T4). */
+export function blobBackend(supabase: SupabaseClient, pubkey: string): BlobBackend {
+  const ours = ourBlobBackend(supabase, pubkey);
+  return ownStorageBackend(pubkey, ours);
 }

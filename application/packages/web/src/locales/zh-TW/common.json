@@ -19,6 +19,9 @@
     "add": "新增",
     "clearSearch": "清除搜尋"
   },
+  "pro": {
+    "feature": "Pro 功能"
+  },
   "state": {
     "loading": "載入中…",
     "saving": "儲存中…",
@@ -52,7 +55,58 @@
   "hotkeys": {
     "heading": "快速鍵說明",
     "typingNote": "在文字欄位輸入時多數快速鍵會被忽略，因此 J、K 等一般按鍵仍會照常輸入。",
-    "cheatSheet": "可列印的快速鍵速查表"
+    "cheatSheet": "可列印的快速鍵速查表",
+    "desktopMore": "桌面版應用程式還有更多快速鍵：分頁、區段與新增項目。",
+    "groups": {
+      "navigation": "導覽",
+      "drawTools": "工具",
+      "drawEditing": "編輯"
+    },
+    "actions": {
+      "quickSwitcher": "開啟 Ninja：尋找、新增或執行任何東西",
+      "focusSearch": "聚焦搜尋",
+      "commandMode": "指令（或在搜尋中輸入 >）",
+      "moveInList": "在清單中下移 / 上移",
+      "listStep": "清單中的上一個 / 下一個",
+      "history": "在瀏覽記錄中上一頁 / 下一頁",
+      "goToSection": "側邊欄區段 1 到 9",
+      "switchSpace": "切換空間：個人 / 工作（Pro）",
+      "movePanes": "下一個 / 上一個窗格",
+      "clearSearch": "清除搜尋 / 篩選 / 關閉筆記",
+      "newMenu": "新增項目，接著按它的字母",
+      "quickAdd": "快速新增：標題加上日期與時間",
+      "calendarKeys": "日曆：今天 / 日 / 週 / 月 / 新增",
+      "vaultKeys": "保險庫：使用者/密碼/2FA/URL/開啟/大字/編輯",
+      "moveToTrash": "刪除 / 詢問",
+      "selectSeveral": "選取多個項目",
+      "selectRange": "選取範圍（選取時）",
+      "openInTab": "在分頁中開啟（或中鍵點按）",
+      "closeTab": "關閉分頁",
+      "nextTab": "下一個 / 上一個分頁",
+      "findInNote": "在筆記中尋找（再按一次關閉）",
+      "toggleOutline": "顯示或隱藏大綱",
+      "toggleConnections": "顯示或隱藏關聯",
+      "insertLink": "插入連結（編輯時）",
+      "markdownView": "開啟 / 關閉 Markdown 檢視",
+      "invisibles": "開啟 / 關閉不可見字元",
+      "insertDate": "插入日期 / 日期與時間",
+      "undoRedo": "復原 / 重做",
+      "headings": "標題",
+      "indentOutdent": "清單增加縮排 / 減少縮排",
+      "insertCallout": "標註（在空白行輸入 [!）",
+      "openSettings": "設定 / 鍵盤說明",
+      "toggleSidebar": "顯示或隱藏側邊欄",
+      "toggleTheme": "切換淺色 / 深色模式",
+      "appZoom": "放大 / 縮小應用程式",
+      "zenMode": "Zen（Pro）/ 全螢幕",
+      "drawHand": "移動畫布（手形工具）",
+      "drawEditText": "編輯文字 / 完成編輯",
+      "drawGroup": "群組 / 取消群組",
+      "drawZoom": "放大 / 縮小",
+      "drawZoomReset": "重設縮放 / 縮放至適當大小",
+      "drawSearch": "搜尋繪圖",
+      "drawHelp": "顯示這份清單"
+    }
   },
   "palette": {
     "label": "指令",
@@ -172,8 +226,13 @@
   "sshKeyForm": {
     "label": "名稱",
     "labelPlaceholder": "例如 GitHub 部署金鑰",
+    "host": "使用者 / 主機",
+    "hostPlaceholder": "例如 ubuntu@192.168.1.100",
+    "copyHost": "複製使用者 / 主機",
     "publicKey": "Public key",
     "copyPublicKey": "複製公鑰",
+    "fingerprint": "金鑰指紋",
+    "copyFingerprint": "複製指紋",
     "privateKey": "Private key",
     "copyPrivateKey": "複製私鑰",
     "downloadPublicKey": "下載公鑰",

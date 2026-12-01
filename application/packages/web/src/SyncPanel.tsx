@@ -8,8 +8,11 @@ import {
   CircleNotch,
   CloudArrowUp,
   CloudCheck,
+  Clock,
   CloudSlash,
   Copy,
+  HardDrives,
+  Key,
   Lock,
   Pause,
   SealCheck,
@@ -48,6 +51,7 @@ import { Switch } from './Switch';
 import { VERSION } from './version';
 import { SwissFlag } from './SwissFlag';
 import { UnopenedNotesList } from './UnopenedNotesList';
+import { filesInOwnStorage, notesInStorageNow, onOwnStorageChoice, ownStorageStanding } from './ownStorageUse';
 
 /**
  * The redesigned sync readout: one status word with its age, the recent
@@ -60,6 +64,78 @@ import { UnopenedNotesList } from './UnopenedNotesList';
  * people here, so this panel must never answer a different question
  * than the thing they clicked.
  */
+const FLOW_NODE = 'rounded-md border border-divider bg-track px-2 py-1 whitespace-nowrap';
+
+/**
+ * Settings > ID & Sync, "Where your notes go": this device, encrypted, the
+ * server in Switzerland. For an account whose files are in its own storage
+ * (docs/contrib/own-storage.md, fig 8) the line is "Notes", and a second one
+ * says "Files" go to "Your storage". Exported for its test.
+ */
+export function WhereYourNotesGo({ ownFiles, ownNotes = false }: { ownFiles: boolean; ownNotes?: boolean }) {
+  const { t } = useTranslation('settings');
+  // A developer build only (decision 8): the literal lets a release build drop the second line and its words.
+  const own = ownFiles;
+  // Step 3 (fig 16): the notes go to the person's storage too, and our server keeps the index.
+  const all = ownNotes;
+  if (all) {
+    return (
+      <div data-setting="me.where" className="flex flex-col rounded-lg border border-divider px-3.5 py-3 sm:col-span-3">
+        <span className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}><EyebrowGlyph icon={CloudArrowUp} />{t('syncPanel.whereTitle')}</span>
+        <div className="flex items-center gap-1.5 flex-wrap text-small text-pn-soft">
+          <span className="font-medium text-pn">{t('shell:tagsRail.notes')}</span>
+          <span className={FLOW_NODE}>{t('settings:devices.thisDevice')}</span>
+          <Lock className="text-pn-muted shrink-0" aria-hidden="true" />
+          <span className={FLOW_NODE}>{t('syncPanel.nodeEncrypted')}</span>
+          <HardDrives className="text-pn-muted shrink-0" aria-hidden="true" />
+          <span className={FLOW_NODE}>{t('ownStorage:app.card')}</span>
+        </div>
+        <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-small text-pn-soft">
+          <span className="font-medium text-pn">{t('ownStorage:app.indexLabel')}</span>
+          <span className={FLOW_NODE}>{t('ownStorage:app.indexWhat')}</span>
+          <CloudArrowUp className="text-pn-muted shrink-0" aria-hidden="true" />
+          <span className="rounded-md border border-emerald-600/40 bg-track px-2 py-1 whitespace-nowrap">{t('syncPanel.nodeRegion')} <SwissFlag /></span>
+        </div>
+        <p className="mt-2 mb-2.5 text-help text-pn-soft">{t('ownStorage:app.sealedNotes')}</p>
+        <p className="mt-auto border-t border-divider pt-2.5 text-help text-pn-soft">
+          {t('syncPanel.offlineFact')}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div data-setting="me.where" className="flex flex-col rounded-lg border border-divider px-3.5 py-3 sm:col-span-3">
+      <span className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}><EyebrowGlyph icon={CloudArrowUp} />{t('syncPanel.whereTitle')}</span>
+      <div className="flex items-center gap-1.5 flex-wrap text-small text-pn-soft">
+        {own && <span className="font-medium text-pn">{t('shell:tagsRail.notes')}</span>}
+        <span className={FLOW_NODE}>{t('settings:devices.thisDevice')}</span>
+        <Lock className="text-pn-muted shrink-0" aria-hidden="true" />
+        <span className={FLOW_NODE}>{t('syncPanel.nodeEncrypted')}</span>
+        <CloudArrowUp className="text-pn-muted shrink-0" aria-hidden="true" />
+        <span className="rounded-md border border-emerald-600/40 bg-track px-2 py-1 whitespace-nowrap">{t('syncPanel.nodeRegion')} <SwissFlag /></span>
+      </div>
+      {own && (
+        <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-small text-pn-soft">
+          <span className="font-medium text-pn">{t('shell:tagsRail.files')}</span>
+          <span className={FLOW_NODE}>{t('settings:devices.thisDevice')}</span>
+          <Lock className="text-pn-muted shrink-0" aria-hidden="true" />
+          <span className={FLOW_NODE}>{t('syncPanel.nodeEncrypted')}</span>
+          <HardDrives className="text-pn-muted shrink-0" aria-hidden="true" />
+          <span className={FLOW_NODE}>{t('ownStorage:app.card')}</span>
+        </div>
+      )}
+      {/* No local-at-rest line here: the seal's residuals need
+          caveats a settings card has no room for. This card only
+          makes the claim the product advertises; THREAT_MODEL.md
+          carries the honest detail. */}
+      <p className="mt-2 mb-2.5 text-help text-pn-soft">{own ? t('ownStorage:app.sealedOwn') : t('syncPanel.sealed')}</p>
+      <p className="mt-auto border-t border-divider pt-2.5 text-help text-pn-soft">
+        {t('syncPanel.offlineFact')}
+      </p>
+    </div>
+  );
+}
+
 export function SyncPanel({
   pubkey,
   onSyncNow,
@@ -96,6 +172,9 @@ export function SyncPanel({
   const online = useOnlineStatus();
   const syncing = useSyncing();
   const pending = usePendingUploads();
+  // The own storage lines read the choice as they render: a choice that settles or changes renders the panel again.
+  const [, setOwnSeen] = useState(0);
+  useEffect(() => (onOwnStorageChoice(() => setOwnSeen((n) => n + 1))), []);
   const belowFloor = useBelowVersionFloor();
   const paused = useSyncPaused();
   const wifi = useFilesWifiOnly();
@@ -311,8 +390,12 @@ export function SyncPanel({
 
   // Same rule as the pill: no green check before a clean pull is logged.
   const standing = pullStanding(log);
+  // The pill's own storage state, in the same place of the order (a developer build only, fig 8).
+  const own = pubkey ? ownStorageStanding(pubkey, pending.count, readSyncFaults()) : null;
+  // Step 3: with the notes in the storage too, a storage that does not answer pauses all of sync, and the words say so.
+  const ownNotes = pubkey ? notesInStorageNow(pubkey) : false;
 
-  const state: 'demo' | 'floor' | 'paused' | 'offline' | 'syncing' | 'notBackedUp' | 'notSynced' | 'wifiHold' | 'storageFull' | 'uploading' | 'synced' =
+  const state: 'demo' | 'floor' | 'paused' | 'offline' | 'syncing' | 'notBackedUp' | 'notSynced' | 'own' | 'wifiHold' | 'storageFull' | 'uploading' | 'synced' =
     demo ? 'demo'
     : belowFloor ? 'floor'
     : paused ? 'paused'
@@ -320,6 +403,7 @@ export function SyncPanel({
     : syncing ? 'syncing'
     : failures.size > 0 || halt ? 'notBackedUp'
     : standing !== 'ok' ? 'notSynced'
+    : own ? 'own'
     : pending.count > 0 && wifi.held ? 'wifiHold'
     : pending.count > 0 && pending.blocked >= pending.count ? 'storageFull'
     : pending.count > 0 ? 'uploading'
@@ -327,7 +411,7 @@ export function SyncPanel({
 
   const amber = 'text-warning';
   const green = 'text-success';
-  const heads: Record<typeof state, { icon: React.ReactNode; word: string; cls: string }> = {
+  const heads: Record<Exclude<typeof state, 'own'>, { icon: React.ReactNode; word: string; cls: string }> = {
     demo: { icon: <CloudSlash />, word: t('syncStatus.notSaved'), cls: amber },
     floor: { icon: <Warning />, word: t('common:updateToast.required'), cls: amber },
     paused: { icon: <Pause weight="bold" />, word: t('syncStatus.paused'), cls: amber },
@@ -340,7 +424,15 @@ export function SyncPanel({
     uploading: { icon: <Spinner />, word: t('syncStatus.uploading'), cls: 'text-accent' },
     synced: { icon: <Check weight="bold" />, word: t('syncStatus.synced'), cls: green },
   };
-  const head = heads[state];
+  // Worded as the pill words them.
+  const ownHead = own
+    ? own === 'enter-secret' ? { icon: <Lock />, word: t('ownStorage:app.enterSecret'), cls: amber }
+      : own === 'unreachable' ? { icon: <CloudSlash />, word: t('ownStorage:app.unreachable'), cls: amber }
+      : own === 'clock' ? { icon: <Clock />, word: t('ownStorage:app.clock'), cls: amber }
+      : own === 'no-reach' ? { icon: <CloudSlash />, word: t('ownStorage:app.noReach'), cls: amber }
+      : { icon: <Key />, word: own === 'keys-refused' ? t('ownStorage:app.keysRefused') : t('ownStorage:app.secretRefused'), cls: 'text-danger' }
+    : null;
+  const head = state === 'own' ? ownHead ?? heads.notSynced : heads[state];
 
   const lastOk = lastOkSyncAt();
   const waiting = unsynced + pending.count;
@@ -357,6 +449,14 @@ export function SyncPanel({
         : t('syncStatus.notBackedUpAria', { count: failures.size })
     : state === 'notSynced'
       ? standing === 'never' ? t('syncStatus.firstSyncPending') : t('syncStatus.pullFailed')
+    : state === 'own'
+      ? own === 'enter-secret' ? t('ownStorage:app.enterSecretAria')
+        : own === 'secret-refused' ? t('ownStorage:app.secretRefusedAria')
+        : own === 'keys-refused' ? t('ownStorage:app.keysRefusedAria')
+        : own === 'clock' ? t('ownStorage:app.clockAria', { count: pending.count })
+        : own === 'no-reach' ? t('ownStorage:app.noReachAria')
+        : ownNotes ? t('ownStorage:app.unreachableAriaAll')
+        : t('ownStorage:app.unreachableAria', { count: pending.count })
     : state === 'wifiHold' ? t('syncStatus.wifiHoldTooltip')
     : state === 'storageFull' ? t('syncStatus.pendingBlobsBlocked', { count: pending.blocked })
     : state === 'uploading' ? t('syncStatus.pendingBlobs', { count: pending.count })
@@ -373,7 +473,10 @@ export function SyncPanel({
             ? 'border-s-emerald-500 bg-[linear-gradient(100deg,rgba(16,185,129,0.07),transparent_65%)]'
             : state === 'syncing' || state === 'uploading'
               ? 'border-s-accent bg-[linear-gradient(100deg,rgb(var(--pn-accent)/0.07),transparent_65%)]'
-              : 'border-s-amber-500 bg-[linear-gradient(100deg,rgba(245,158,11,0.07),transparent_65%)]'
+              : head.cls === 'text-danger'
+                // The storage refused the secret or the keys: the frame takes the word's tone.
+                ? 'border-s-danger bg-[linear-gradient(100deg,rgb(var(--pn-danger)/0.07),transparent_65%)]'
+                : 'border-s-amber-500 bg-[linear-gradient(100deg,rgba(245,158,11,0.07),transparent_65%)]'
         }`}
       >
         <div className="flex items-center gap-2">
@@ -601,24 +704,7 @@ export function SyncPanel({
           )}
         </div>
 
-        <div data-setting="me.where" className="flex flex-col rounded-lg border border-divider px-3.5 py-3 sm:col-span-3">
-          <span className={`${SETTINGS_EYEBROW} ${EYEBROW_ICON_ROW} mb-2`}><EyebrowGlyph icon={CloudArrowUp} />{t('syncPanel.whereTitle')}</span>
-          <div className="flex items-center gap-1.5 flex-wrap text-small text-pn-soft">
-            <span className="rounded-md border border-divider bg-track px-2 py-1 whitespace-nowrap">{t('settings:devices.thisDevice')}</span>
-            <Lock className="text-pn-muted shrink-0" aria-hidden="true" />
-            <span className="rounded-md border border-divider bg-track px-2 py-1 whitespace-nowrap">{t('syncPanel.nodeEncrypted')}</span>
-            <CloudArrowUp className="text-pn-muted shrink-0" aria-hidden="true" />
-            <span className="rounded-md border border-emerald-600/40 bg-track px-2 py-1 whitespace-nowrap">{t('syncPanel.nodeRegion')} <SwissFlag /></span>
-          </div>
-          {/* No local-at-rest line here: the seal's residuals need
-              caveats a settings card has no room for. This card only
-              makes the claim the product advertises; THREAT_MODEL.md
-              carries the honest detail. */}
-          <p className="mt-2 mb-2.5 text-help text-pn-soft">{t('syncPanel.sealed')}</p>
-          <p className="mt-auto border-t border-divider pt-2.5 text-help text-pn-soft">
-            {t('syncPanel.offlineFact')}
-          </p>
-        </div>
+        <WhereYourNotesGo ownFiles={pubkey ? filesInOwnStorage(pubkey) : false} ownNotes={ownNotes} />
       </div>
 
       {/* ── Account ID (ID & Sync only) ── */}
@@ -743,6 +829,7 @@ function AccountIdRow({
         version: VERSION,
         mode,
         storage,
+        ownStorage: filesInOwnStorage(pubkey),
         unsynced,
         pendingUploads: pendingCount,
         lastOkAt: lastOkSyncAt(),

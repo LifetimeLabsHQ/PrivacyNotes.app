@@ -25,6 +25,7 @@ export function SuggestionItem({
   label,
   hint,
   shortcut,
+  shortcutClassName = '',
   onSelect,
   onMouseEnter,
   style,
@@ -35,6 +36,7 @@ export function SuggestionItem({
   label: ReactNode;
   hint?: ReactNode;
   shortcut?: ReactNode;
+  shortcutClassName?: string;
   onSelect: () => void;
   onMouseEnter?: () => void;
   style?: CSSProperties;
@@ -61,7 +63,11 @@ export function SuggestionItem({
         {label}
         {hint && <span className="ms-1.5 text-small text-pn-muted">{hint}</span>}
       </span>
-      {shortcut && <span className="shrink-0 text-meta text-pn-muted">{shortcut}</span>}
+      {shortcut && (
+        <span className={`shrink-0 text-meta text-pn-muted${shortcutClassName ? ` ${shortcutClassName}` : ''}`}>
+          {shortcut}
+        </span>
+      )}
     </button>
   );
 }

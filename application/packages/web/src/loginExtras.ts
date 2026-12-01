@@ -29,7 +29,13 @@ export interface LoginExtras {
   fields: LoginField[];
 }
 
+/** Custom fields stored on a card (`trackers.card`) or SSH key (`trackers.ssh`). */
+export interface VaultFieldExtras {
+  fields: LoginField[];
+}
+
 const EMPTY_LOGIN_EXTRAS: LoginExtras = { extraUrls: [], fields: [] };
+const EMPTY_FIELD_EXTRAS: VaultFieldExtras = { fields: [] };
 
 /** Read the extras from a stored `trackers.login` value. Anything malformed
  *  reads as absent rather than throwing. */
@@ -39,6 +45,11 @@ function parseLoginExtras(raw: unknown): LoginExtras {
     ? raw.extraUrls.filter((u): u is string => typeof u === 'string')
     : [];
   return { extraUrls, fields: parseFieldList(raw.fields) };
+}
+
+function parseVaultFieldExtras(raw: unknown): VaultFieldExtras {
+  if (!isRecord(raw)) return EMPTY_FIELD_EXTRAS;
+  return { fields: parseFieldList(raw.fields) };
 }
 
 /** The well-formed fields of a stored list; a malformed entry is dropped. */
@@ -110,6 +121,74 @@ export function mergeLoginExtras(local: unknown, remote: unknown): unknown {
     extraUrls: [...new Set([...r.extraUrls, ...l.extraUrls])],
     fields: [...byId.values()],
   };
+}
+
+function withVaultFieldExtras(
+  trackers: Record<string, unknown> | undefined,
+  key: 'card' | 'ssh',
+  extras: VaultFieldExtras,
+): Record<string, unknown> {
+  const next = { ...(trackers ?? {}) };
+  const prev = next[key];
+  if (extras.fields.length === 0) {
+    delete next[key];
+    return next;
+  }
+  const carried = isRecord(prev) ? prev : {};
+  next[key] = { ...carried, fields: extras.fields };
+  return next;
+}
+
+function mergeVaultFieldExtras(local: unknown, remote: unknown): unknown {
+  if (!isRecord(local)) return remote;
+  if (!isRecord(remote)) return local;
+  const l = parseVaultFieldExtras(local);
+  const r = parseVaultFieldExtras(remote);
+  const byId = new Map<string, LoginField>();
+  for (const f of [...r.fields, ...l.fields]) byId.set(f.id, f);
+  return {
+    ...remote,
+    ...local,
+    fields: [...byId.values()],
+  };
+}
+
+export function cardExtrasOf(trackers: Record<string, unknown> | undefined): VaultFieldExtras {
+  return parseVaultFieldExtras(trackers?.card);
+}
+
+export function hasCardExtras(e: VaultFieldExtras): boolean {
+  return e.fields.length > 0;
+}
+
+export function withCardExtras(
+  trackers: Record<string, unknown> | undefined,
+  extras: VaultFieldExtras,
+): Record<string, unknown> {
+  return withVaultFieldExtras(trackers, 'card', extras);
+}
+
+export function mergeCardExtras(local: unknown, remote: unknown): unknown {
+  return mergeVaultFieldExtras(local, remote);
+}
+
+export function sshExtrasOf(trackers: Record<string, unknown> | undefined): VaultFieldExtras {
+  return parseVaultFieldExtras(trackers?.ssh);
+}
+
+export function hasSshExtras(e: VaultFieldExtras): boolean {
+  return e.fields.length > 0;
+}
+
+export function withSshExtras(
+  trackers: Record<string, unknown> | undefined,
+  extras: VaultFieldExtras,
+): Record<string, unknown> {
+  return withVaultFieldExtras(trackers, 'ssh', extras);
+}
+
+export function mergeSshExtras(local: unknown, remote: unknown): unknown {
+  return mergeVaultFieldExtras(local, remote);
 }
 
 /** The address to open for a stored website, or null when it is not a web

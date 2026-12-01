@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { hasAnyCustomThemeSlot, reconcileCustomSlots } from '../theme';
+import { hasAnyCustomThemeSlot, reconcileCustomSlots, useActiveSeasonalEffect } from '../theme';
+import { useSeasonalEffectEnabled } from '../seasonalThemes';
 import { canSaveCustomTheme, saveCustomTheme, type CustomThemes } from '../customThemes';
 import { deleteCustomIcon, saveThemeIcon, themeIconDataUrl, type CustomIcons } from '../customIcons';
 import { hasSettingsPulled, type UserSettings } from '../userSettings';
@@ -7,6 +8,26 @@ import { isDemoMode } from '../demo';
 import type { SpaceView } from '../spaces';
 
 const ThemeBuilder = lazy(() => import('../ThemeBuilder').then((m) => ({ default: m.ThemeBuilder })));
+const SeasonalEffectOverlay = lazy(() =>
+  import('../SeasonalEffectOverlay').then((m) => ({ default: m.SeasonalEffectOverlay })),
+);
+
+/**
+ * Isolated host for seasonal theme ambient canvas effects (falling snow,
+ * midnight fireworks). Subscribes independently so toggling an effect or
+ * switching themes never re-renders NotesView, and lazy-loads the canvas
+ * engine only when a seasonal theme is active and enabled.
+ */
+export function SeasonalEffectHost() {
+  const activeEffect = useActiveSeasonalEffect();
+  const enabled = useSeasonalEffectEnabled();
+  if (!activeEffect || !enabled) return null;
+  return (
+    <Suspense fallback={null}>
+      <SeasonalEffectOverlay effect={activeEffect} />
+    </Suspense>
+  );
+}
 
 /** What the builder opens on: a saved theme (id and code), a code to start
  *  from (a copy, a pasted code or a built-in palette's code), or nothing, for

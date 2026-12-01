@@ -301,7 +301,7 @@ function uniqueAlerts(list: Alert[]): Alert[] {
     seen.add(k);
     return true;
   });
-  const lead = (a: Alert) => ('before' in a ? a.before : a.days * 1440 - (Number(a.at.slice(0, 2)) * 60 + Number(a.at.slice(3))));
+  const lead = (a: Alert) => ('before' in a ? a.before : 'on' in a ? 1_000_000 : a.days * 1440 - (Number(a.at.slice(0, 2)) * 60 + Number(a.at.slice(3))));
   return out.sort((a, b) => lead(a) - lead(b));
 }
 

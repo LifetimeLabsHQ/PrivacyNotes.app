@@ -17,7 +17,7 @@
     "copyLink": "Kopírovat odkaz na tuto odpověď",
     "openAnswer": "Otevřít tuto odpověď",
     "copied": "Odkaz zkopírován",
-    "feedbackPrompt": "Tvoje otázka tu odpověď nenašla? Ozvi se:",
+    "feedbackPrompt": "Pořád máš otázku? Zeptej se na Redditu. Narazíš na chybu nebo ti chybí funkce? Otevři issue na GitHubu.",
     "sourcesTitle": "Přečti si kód",
     "sourcesNote": "Náš kód i dokumentace jsou na GitHubu, anglicky.",
     "docsRail": "Dokumentace",
@@ -25,9 +25,12 @@
     "askMini": "Zeptej se radši svého AI agenta",
     "askBody": "Odpověď máš během pár vteřin, místo abys čekal na naši. Tvůj asistent přečte všech {{total}} odpovědí a všechny průvodce importem najednou, takže je umí propojit, doptat se na tvoji otázku a vysvětlit ji tvými slovy. My z toho nevidíme nic, protože žádného chatbota neprovozujeme.",
     "askStep1": "Zkopíruj prompt.",
-    "askStep2": "Vlož ho do ChatGPT, Claude, Gemini nebo jiného AI asistenta.",
+    "askStep2": "Vlož ho do Lumo, Mistral Vibe, Duck.ai, ChatGPT, Claude, Gemini nebo jiného AI asistenta.",
     "askStep3": "Zeptej se ve svém jazyce.",
     "askStep4": "Nech si ten chat otevřený. Příště se zeptej rovnou.",
+    "askOpenIn": "Otevřít rovnou v:",
+    "askCopyOpenTitle": "Zkopíruje prompt a otevře {{app}} - tam ho vlož",
+    "askCopyOpenCopied": "Zkopírováno, vlož do {{app}}",
     "askCopy": "Kopírovat AI prompt",
     "askCopyShort": "Kopírovat",
     "askCopied": "Zkopírováno",
@@ -62,6 +65,7 @@
     "accountRecovery": "Účet a obnovení",
     "syncDevices": "Synchronizace a zařízení",
     "storageFiles": "Úložiště a soubory",
+    "selfHosting": "Vlastní hosting",
     "yourData": "Tvoje data",
     "backupRestore": "Záloha a obnovení",
     "pricingPro": "Ceny a Pro",
@@ -139,9 +143,9 @@
     "phrase-vs-password": {
       "q": "Proč obnovovací fráze místo uživatelského jména a hesla?",
       "a": [
-        "Zpočátku to může působit obráceně, ale jedna obnovovací fráze je silnější konstrukce. U jména a hesla není jméno tajné (objeví se v každém uniklém seznamu), takže celá bezpečnost leží na heslu, a hesla vymyšlená lidmi mají v průměru možná 30 až 40 bitů entropie. [Tvoje obnovovací fráze má garantovaných 128 bitů nebo víc](/cs/help/twelve-word-phrase), vygenerovalo ji tvoje zařízení, nevymýšlel ji člověk a nikde jinde ji nepoužíváš.",
-        "A my nemáme žádné heslo, které bychom mohli ztratit. Přihlášení heslem znamená, že server ukládá aspoň hash hesla, a ten může uniknout, dá se prolomit nebo vyphishovat. [Při vlastní správě](/cs/help/threat-model-levels) tvoje fráze nikdy neopustí tvoje zařízení, pokud si nepřidáš [přístupový klíč pro přihlášení](/cs/help/passkey-sign-in): pak server drží kopii, kterou otevře jen tento přístupový klíč (s heslem k přístupovému klíči, které si nastavíš na svém zařízení, když ho tvoje aplikace pro přístupové klíče potřebuje - tajný klíč přístupového klíče ani toto heslo se na náš server nikdy nedostanou). Šifrovací klíče z fráze vznikají lokálně a server vždycky vidí jen šifrovaná data. Uchovává jen hash přihlašovacího údaje, který tvoje zařízení z fráze odvodí, ten nejde převést zpátky na frázi a neotevře žádnou poznámku, a není tu žádné obnovení hesla, které by šlo zneužít.",
-        "Pokud ti psaní fráze přijde nepraktické: frázi si můžeš jedním klepnutím uložit do správce hesel (Nastavení > Zabezpečení > Fráze) a přihlašování pak vypadá jako každé jiné. Máš radši známý postup? [Funguje i přihlášení přes Google, Apple nebo GitHub](/cs/help/signup-options): fráze na tebe pod povrchem čeká taky a ty si vybereš, jestli zůstane na tvém zařízení, nebo ji uložíme my."
+        "Zpočátku to může působit obráceně, ale jedna obnovovací fráze je silnější konstrukce. U jména a hesla není jméno tajné (objeví se v každém uniklém seznamu), takže celá bezpečnost leží na heslu, a hesla vymyšlená lidmi mají v průměru možná 30 až 40 bitů entropie. [Tvoje obnovovací fráze má garantovaných 128 bitů, nebo 256 u 24 slov](/cs/help/twelve-word-phrase), vygenerovalo ji tvoje zařízení, nevymýšlel ji člověk a nikdy ji nepoužíváš na jiném webu.",
+        "Taky tu není žádné heslo, které bychom mohli ztratit. Přihlášení heslem znamená, že server ukládá aspoň hash hesla, a ten může uniknout, dá se prolomit nebo vyphishovat. [Při vlastní správě](/cs/help/threat-model-levels) tvoje fráze nikdy neopustí tvoje zařízení, pokud si nepřidáš [přístupový klíč pro přihlášení](/cs/help/passkey-sign-in): pak server drží kopii, kterou otevře jen tento přístupový klíč (s heslem k přístupovému klíči, které si nastavíš na svém zařízení, když ho tvoje aplikace pro přístupové klíče potřebuje - tajný klíč přístupového klíče ani toto heslo se na náš server nikdy nedostanou). Šifrovací klíče z fráze vznikají lokálně a server vždycky vidí jen šifrovaná data. Uchovává jen hash přihlašovacího údaje, který tvoje zařízení z fráze odvodí, ten nejde převést zpátky na frázi a neotevře žádnou poznámku, a není tu žádné obnovení hesla, které by šlo zneužít.",
+        "Pokud ti psaní fráze přijde nepraktické: frázi si můžeš jedním klepnutím uložit do samostatného správce hesel (Nastavení > Zabezpečení > Fráze) a přihlašování pak vypadá jako každé jiné. Máš radši známý postup? [Funguje i přihlášení přes Google, Apple nebo GitHub](/cs/help/signup-options): fráze na tebe pod povrchem čeká taky a ty si vybereš, jestli zůstane na tvém zařízení, nebo ji uložíme my."
       ]
     },
     "threat-model-levels": {
@@ -165,10 +169,9 @@
     "twelve-word-phrase": {
       "q": "Je obnovovací fráze z 12 slov dost bezpečná? Proč ne 24 slov jako u bitcoinových peněženek?",
       "a": [
-        "Ano, 12 slov stačí. [Fráze z 12 slov podle BIP-39](/cs/help/bip39-wordlist) kóduje 128 bitů entropie. Prolomit 128 bitů hrubou silou není problém typu „potřebujeme větší počítač“, ale typu „potřebujeme víc energie, než lidstvo vyrobí“. Neexistuje reálný útok, který by zlomil 128 bitů a na 256 selhal.",
-        "Srovnání s Bitcoinem vlastně ukazuje, proč je 24 slov hlavně marketing: bitcoinové klíče leží na křivce secp256k1, která sama poskytuje jen asi 128 bitů bezpečnosti. Fráze z 24 slov nasype 256 bitů entropie do zámku, jehož rozlomení pořád stojí jen asi 128 bitů práce. Taky proto má řada velkých peněženek dodnes ve výchozím stavu 12 slov.",
-        "PrivacyNotes míří na stejnou 128bitovou úroveň bezpečnosti od začátku do konce: tvoje fráze projde funkcí pro derivaci klíče a šifrování, které chrání (XChaCha20-Poly1305), je nastavené tak, aby tomu odpovídalo. 24 slov by zdvojnásobilo, co si musíš zapsat a napsat, aniž by to přidalo jakoukoli praktickou bezpečnost, takže zůstáváme u 12.",
-        "Záleží na tom, kde frázi máš, ne z kolika slov je. Měj ji ve správci hesel, nikam jinam ji nepiš, a 12 slov nás všechny přežije."
+        "Ano, 12 slov stačí a 24 slov je tu pro případ, že chceš větší rezervu. [Fráze z 12 slov podle BIP-39](/cs/help/bip39-wordlist) kóduje 128 bitů entropie. Prolomit 128 bitů hrubou silou není problém typu „potřebujeme větší počítač“, ale typu „potřebujeme víc energie, než lidstvo vyrobí“. Neexistuje reálný útok, který by zlomil 128 bitů a na 256 selhal.",
+        "Fráze z 24 slov kóduje 256 bitů. Zdvojnásobuje to, co si zapisuješ a zadáváš, takže se hodí spíš pro frázi uloženou v samostatném správci hesel než na papíře. Vyber ji při vytváření účtu volbou „Použít raději 24 slov“, nebo přejdi později v Nastavení > Zabezpečení > Fráze: každé další zařízení si pak jednou vyžádá novou frázi.",
+        "Nejdůležitější je, kde frázi uchováváš, ne kolik má slov. Ulož ji na papír nebo do samostatného správce hesel (ne do Trezoru v PrivacyNotes), nikam jinam ji nepiš a obě délky nás všechny přežijí."
       ]
     },
     "guess-phrase": {
@@ -182,15 +185,15 @@
     "same-phrase": {
       "q": "Může někdo jiný dostat stejnou obnovovací frázi jako já?",
       "a": [
-        "Ne, v praxi ne. Tvoje zařízení vybere frázi náhodně z obrovského množství možných frází. I kdyby si účet založil každý člověk na Zemi, dvě stejné fráze by byly méně pravděpodobné než dvakrát za sebou vyhrát loterijní jackpot se šancí 1 ku 300 milionům. Ze stejných čísel plyne, proč [tvoji frázi nikdo neuhodne](/cs/help/guess-phrase).",
-        "Tvoje ID účtu vychází z fráze. [Když tedy účet smažeš](/cs/help/delete-account) a znovu se přihlásíš stejnou frází, dostaneš nový, prázdný trezor se stejným ID účtu. Nic ze smazaného trezoru se nevrátí. [Po přechodu na novou frázi](/cs/help/phrase-compromised) smaž tu starou ze správce hesel, ať se nikdy omylem nepřihlásíš do starého účtu."
+        "Ne, v praxi to nehrozí. Tvoje zařízení vybere frázi náhodně z obrovského množství možných frází. I kdyby si účet založil každý člověk na Zemi, dvě stejné fráze by byly méně pravděpodobné než dvakrát za sebou vyhrát loterijní jackpot se šancí 1 ku 300 milionům. Ze stejných čísel plyne, proč [tvoji frázi nikdo neuhodne](/cs/help/guess-phrase).",
+        "Tvoje ID účtu vychází z fráze. [Když tedy účet smažeš](/cs/help/delete-account) a znovu se přihlásíš stejnou frází, dostaneš nový, prázdný trezor se stejným ID účtu. Nic ze smazaného trezoru se nevrátí. [Po přechodu na novou frázi](/cs/help/phrase-compromised) smaž tu starou ze samostatného správce hesel, ať se nikdy omylem nepřihlásíš do starého účtu."
       ]
     },
     "enable-2fa": {
       "q": "Jak zapnout dvoufaktorové ověřování (2FA)?",
       "a": [
         "Volitelné dvoufaktorové přihlášení zapneš v Nastavení > Zabezpečení > 2FA. Naskenuj QR kód aplikací autentizátoru nebo zadej nastavovací klíč ručně. Ulož záložní klíč 2FA mimo PrivacyNotes, potvrď uloženou kopii a pro dokončení zadej aktuální kód.",
-        "Po nastavení potřebuje nová relace na serveru frázi nebo [propojeného poskytovatele](/cs/help/connected-logins) a pak kód z autentizátoru. Zapnutí 2FA odpojí rozšíření prohlížeče a příkazový řádek, takže rozšíření připoj znovu v Nastavení > Rozšíření, příkazový řádek v Nastavení > CLI. Při vlastní správě je fráze stále potřeba k dešifrování poznámek. Účty poskytovatelů spravuješ v Nastavení > Účet > Účty; propojení účtu [nemění správu klíče](/cs/help/threat-model-levels).",
+        "Po nastavení potřebuje nová relace na serveru frázi nebo [propojeného poskytovatele](/cs/help/connected-logins) a pak kód z autentizátoru. Zapnutí 2FA odpojí rozšíření prohlížeče a příkazový řádek, takže rozšíření připoj znovu v Nastavení > Ke stažení > Rozšíření prohlížeče, příkazový řádek v Nastavení > CLI. Při vlastní správě je fráze stále potřeba k dešifrování poznámek. Účty poskytovatelů spravuješ v Nastavení > Účet > Účty; propojení účtu [nemění správu klíče](/cs/help/threat-model-levels).",
         "[Pokud ztratíš autentizátor](/cs/help/lost-2fa), přidej uložený záložní klíč 2FA do jiné aplikace autentizátoru. Pokud ztratíš obojí, nemůžeme obnovit přístup k serveru. Poznámky už odemčené na zařízení zůstávají čitelné a dají se exportovat. Dvoufaktorové přihlášení nepřidává šifrování ani nechrání už odemčené zařízení."
       ]
     },
@@ -220,7 +223,7 @@
       "q": "Používá PrivacyNotes na mých poznámkách AI?",
       "a": [
         "Ne, žádná AI tvoje poznámky nečte, dokud ji nezapneš, a nic, co napíšeš, nikdy neputuje do žádné AI služby. Není tu žádný chatbot, žádná AI na našich serverech a žádné trénování na tvém obsahu. Ninja a hledání jsou obyčejný kód na tvém zařízení. [Tvoje poznámky jsou vždy zašifrované, na tvém zařízení i cestou na server](/cs/help/what-can-you-see) a cloudová AI by je z tohoto šifrování vyjmula, proto žádná poznámka do žádné nikdy nejde.",
-        "Výjimkou jsou volitelné pluginy v Nastavení > Pluginy, které běží jen na tvém zařízení. Chytrá propojení najdou poznámky se stejným významem. Text v obrázcích přečte text z obrázku, skenu nebo PDF. Překlad poznámek přeloží poznámku. Hlas na text převede nahrávku na text. Každý z nich zapneš jen ty. Stáhne se jednou, nebo použije jádro zabudované v tvém zařízení, a pak funguje i bez připojení; Odebrat ho ze zařízení odstraní. Plugin nikdy nezmění poznámku sám od sebe: nejdřív uvidíš jeho výsledek a rozhodneš, jestli ho přidáš. Nic, co o poznámce zjistí, se neukládá ani neodesílá."
+        "Výjimkou jsou volitelné pluginy v Nastavení > Ke stažení > Pluginy, které běží jen na tvém zařízení. Chytrá propojení najdou poznámky se stejným významem. Text v obrázcích přečte text z obrázku, skenu nebo PDF. Překlad poznámek přeloží poznámku. Hlas na text převede nahrávku na text. Každý z nich zapneš jen ty. Stáhne se jednou, nebo použije jádro zabudované v tvém zařízení, a pak funguje i bez připojení; Odebrat ho ze zařízení odstraní. Plugin nikdy nezmění poznámku sám od sebe: nejdřív uvidíš jeho výsledek a rozhodneš, jestli ho přidáš. Nic, co o poznámce zjistí, se neukládá ani neodesílá."
       ]
     },
     "vibe-coded": {
@@ -259,9 +262,9 @@
     "lost-phrase": {
       "q": "Nemám obnovovací frázi. Můžete mi obnovit účet?",
       "a": [
-        "Pokud máš ještě někde přihlášené zařízení: ano, dostaneš se k ní. Otevři Nastavení > Zabezpečení > Fráze a hned si ji ulož do správce hesel.",
+        "Pokud máš ještě někde přihlášené zařízení: ano, dostaneš se k ní. Otevři Nastavení > Zabezpečení > Fráze a hned si ji ulož na papír nebo do samostatného správce hesel.",
         "Pokud nemáš přihlášené zařízení ani frázi, [záleží na tom, kdo drží klíč](/cs/help/threat-model-levels). Pokud klíč při registraci přes Google, Apple nebo GitHub zůstal uložený u nás, přihlas se tímto přihlášením a jsi zpátky. Při vlastní správě to dokáže jen [přístupový klíč pro přihlášení](/cs/help/passkey-sign-in), který máš přidaný (spolu s heslem k přístupovému klíči, pokud sis nějaké nastavil): jinak se tvoje fráze na naše servery nikdy nedostane, takže není co resetovat a nepomůže ani žádný ticket na podporu. Každá služba, která ti po úplné ztrátě dokáže obnovit šifrovaná data, drží tvoje klíče.",
-        "Náprava zabere deset sekund: ulož si frázi do správce hesel v den, kdy si zakládáš účet. Pokud je fráze už pryč a platíš si rozšíření úložiště: účtuje ti ho přímo Paddle a dokáže ho zrušit i bez tvojí fráze, viz [změna nebo zrušení rozšíření](/cs/help/manage-storage-addon)."
+        "Náprava zabere deset sekund: ulož si frázi na papír nebo do samostatného správce hesel (mimo Trezor v PrivacyNotes) v den, kdy si zakládáš účet. Pokud je fráze už pryč a platíš si rozšíření úložiště: účtuje ti ho přímo Paddle a dokáže ho zrušit i bez tvojí fráze, viz [změna nebo zrušení rozšíření](/cs/help/manage-storage-addon)."
       ]
     },
     "lost-2fa": {
@@ -275,8 +278,8 @@
     "oauth-recovery": {
       "q": "Přihlašuju se přes Google, Apple nebo GitHub. Co když o ten účet přijdu?",
       "a": [
-        "Pod povrchem máš i tak obnovovací frázi a [samotná fráze tě přihlásí na jakémkoli zařízení](/cs/help/add-second-device) - Google, Apple ani GitHub k tomu nepotřebuješ. Otevři Nastavení > Zabezpečení > Fráze a ulož si ji do správce hesel.",
-        "Udělej to jednou a ztráta účtu Google, Apple nebo GitHub tě nebude stát nic: prostě se přihlas frází."
+        "Pod povrchem máš i tak obnovovací frázi a [samotná fráze tě přihlásí na jakémkoli zařízení](/cs/help/add-second-device) - Google, Apple ani GitHub k tomu nepotřebuješ. Otevři Nastavení > Zabezpečení > Fráze a ulož si ji na papír nebo do samostatného správce hesel.",
+        "Udělej to jednou a ztráta toho účtu tě nebude stát nic: prostě se přihlas frází."
       ]
     },
     "forgot-pin": {
@@ -359,8 +362,8 @@
     "attachment-limits": {
       "q": "Jaké soubory můžu přikládat a jak velké?",
       "a": [
-        "[Jakýkoli typ souboru: obrázky](/cs/help/image-quality), PDF, zvuk, archivy, cokoli tam přetáhneš. Každý soubor je vždy zašifrovaný, na tvém zařízení i cestou na server, přesně jako text poznámky, a zobrazení Soubory shromažďuje všechny přílohy na jednom místě.",
-        "Limit na soubor je 5 MB v bezplatném tarifu a 50 MB v Pro. Soubory se počítají do celkového synchronizačního úložiště (50 MB zdarma, 500 MB v Pro, [rozšiřitelné až na 5,5 GB pomocí rozšíření úložiště](/cs/help/storage-addons)) a [ukazatel](/cs/help/storage-usage) v Nastavení > Úložiště vždycky zobrazuje, jak na tom jsi."
+        "[Jakýkoli typ souboru: obrázky](/cs/help/image-quality), PDF, zvuk, archivy, cokoli tam přetáhneš. Každý soubor je vždy šifrovaný, na tvém zařízení i cestou na server, přesně jako text poznámky, a zobrazení Soubory shromažďuje všechny přílohy na jednom místě.",
+        "Limit na soubor je 5 MB v bezplatném tarifu a 50 MB v Pro. Soubory se počítají do celkového synchronizačního úložiště (50 MB zdarma, 1 GB v Pro, [rozšiřitelné až na 101 GB pomocí rozšíření úložiště](/cs/help/storage-addons)) a [ukazatel](/cs/help/storage-usage) v Nastavení > Úložiště vždycky zobrazuje, jak na tom jsi."
       ]
     },
     "vault": {
@@ -397,14 +400,14 @@
       "q": "Co je zdarma a co je Pro?",
       "a": [
         "Zdarma je celý produkt, ne ukázka: poznámky, úkoly, deník a trezor, vše šifrované na tvém zařízení, práce offline, import i export - [na maximálně 2 zařízeních](/cs/help/device-limit) a s 50 MB synchronizačního úložiště.",
-        "[Pro je jednorázový nákup](/cs/help/one-time-pricing), který přidává neomezený počet zařízení, [500 MB synchronizačního úložiště (rozšiřitelné)](/cs/help/storage-addons), [historii verzí poznámek](/cs/help/note-history), [větší přílohy](/cs/help/attachment-limits), [uzamykání poznámek a ochranu PINem](/cs/help/locked-vs-protected), [pokročilé sledování pohody](/cs/help/statistics), [režim Zen](/cs/help/zen-mode) a [všechna barevná témata](/cs/help/appearance)."
+        "[Pro je jednorázový nákup](/cs/help/one-time-pricing), který přidává neomezený počet zařízení, [1 GB synchronizačního úložiště (rozšiřitelné)](/cs/help/storage-addons), [historii verzí poznámky](/cs/help/note-history), [větší přílohy](/cs/help/attachment-limits), [uzamykání poznámek a ochranu PINem](/cs/help/locked-vs-protected), [pokročilé sledování pohody](/cs/help/statistics), [režim Zen](/cs/help/zen-mode) a [všechna barevná témata](/cs/help/appearance)."
       ]
     },
     "one-time-pricing": {
       "q": "Jak může jednorázová platba financovat synchronizační službu navždy?",
       "a": [
         "Protože je ta služba záměrně levná na provoz. Aplikace je local-first a poznámky jsou malé šifrované bloky, takže server nedělá o mnoho víc, než že je uloží a přeposílá mezi tvými zařízeními. Žádná analytika toho, co píšeš, žádné pixely ani sledovací prvky třetích stran, žádná AI běžící na našich serverech, žádné oddělení podpory.",
-        "Jediná položka, která s časem roste, je úložiště, a je podle toho i zpoplatněná: úložiště nad zahrnutých 500 MB je [malý roční příplatek](/cs/help/storage-addons). Jednorázové náklady se platí jednou, opakované se opakují. Model se musí uživit jen sám, a to zvládá."
+        "Jediná položka, která s časem roste, je úložiště, a je podle toho i zpoplatněná: úložiště nad zahrnutý 1 GB je [malý roční příplatek](/cs/help/storage-addons). Jednorázové náklady se platí jednou, opakované se opakují. Model se musí uživit jen sám, a to zvládá."
       ]
     },
     "discounts": {
@@ -424,7 +427,7 @@
     "storage-addons": {
       "q": "Jak funguje rozšíření úložiště?",
       "a": [
-        "Pro obsahuje 500 MB šifrovaného synchronizačního úložiště. Když potřebuješ víc, přidávají se balíčky navrch: 1 GB za 4,80 $ ročně, 2 GB za 8,40 $ nebo 5 GB za 18 $, celkem až 5,5 GB. Rozšíření je jediný opakovaný nákup v produktu, protože úložiště je jediná věc, která nás stojí peníze každý měsíc, kdy ho používáš.",
+        "Pro obsahuje 1 GB šifrovaného synchronizačního úložiště. Když potřebuješ víc, přidávají se balíčky navrch: 10 GB za 18 $ ročně, 50 GB za 48 $ nebo 100 GB za 84 $, celkem až 101 GB. Rozšíření je jediný opakovaný nákup v produktu, protože úložiště je jediná věc, která nás stojí peníze každý měsíc, kdy ho používáš.",
         "Všechno se spravuje v Nastavení > Úložiště: přejdi na větší balíček (doplatíš jen poměrný rozdíl) nebo [kdykoli zruš](/cs/help/manage-storage-addon) a místo si nech do konce období, které máš zaplacené. Samotné Pro je tvoje navždy tak i tak."
       ]
     },
@@ -496,7 +499,7 @@
     "languages": {
       "q": "Jakými jazyky aplikace mluví?",
       "a": [
-        "Angličtina, němčina, francouzština, italština, španělština, nizozemština, polština, čeština, slovenština, katalánština, turečtina, švédština, ukrajinština, ruština, japonština, korejština, tradiční čínština, thajština, arabština a portugalština v evropské i brazilské variantě. Aplikace se ve výchozím nastavení řídí jazykem systému, nebo si na každém zařízení můžeš jeden pevně nastavit v Nastavení > Jazyk.",
+        "Angličtina, němčina, francouzština, italština, španělština, nizozemština, polština, čeština, slovenština, katalánština, turečtina, švédština, ukrajinština, ruština, japonština, korejština, zjednodušená čínština, tradiční čínština, thajština, arabština a portugalština v evropské i brazilské variantě. Aplikace se ve výchozím nastavení řídí jazykem systému, nebo si na každém zařízení můžeš jeden pevně nastavit v Nastavení > Jazyk.",
         "[Překlady jsou zdarma pro všechny](/cs/help/translation-quality), ne bonus k Pro. Další jazyky jsou v plánu; pokud ten tvůj chybí, napiš nám na [GitHub](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues) nebo [Reddit](https://www.reddit.com/r/PrivacyNotes/)."
       ]
     },
@@ -525,7 +528,8 @@
       "q": "Jak fungují úkoly?",
       "a": [
         "Každý řádek, který v jakékoli poznámce napíšeš jako - [ ], se stane úkolem a zobrazení Úkoly v postranním panelu je posbírá na jedno místo. Když tam úkol odškrtneš, změna se propíše do poznámky, ve které leží, a otevřením úkolu skočíš do té poznámky. Není tu žádná samostatná databáze úkolů, kterou by bylo potřeba udržovat: úkoly jsou prostě řádky ve tvých poznámkách, zašifrované jako všechno ostatní.",
-        "Pole pro rychlé přidání nahoře v Úkolech připisuje do poznámky Quick Tasks (vytvoří se sama při prvním použití), takže zachytit nápad na úkol stojí jedno stisknutí klávesy, ne rozhodování, kam ho zařadit. Stejné zobrazení nabízí tři rozvržení (Hybridní, Souhrnné, Seznam), přepínač hotových úkolů a hledání v úkolech, a tlačítko + v zobrazení Vše umí založit poznámku s úkoly přímo. Odkudkoli napiš do Ninja `mléko, vejce >> nák` a [přidej úkoly do seznamu, aniž bys ho otevíral](/cs/help/ninja-add-to-list)."
+        "Jednotlivá zaškrtávací políčka mohou mít prioritu (`P1` Vysoká, `P2` Střední, `P3` Nízká) a [připomínku nebo opakování](/cs/help/reminders). Najeď ukazatelem na jakékoli zaškrtávací políčko a klikni na ikonu vlajky nebo zvonku, použij `/priority` či `/remind`, nebo rovnou na řádku se zaškrtávacím políčkem napiš `p1 `, `!high ` nebo `!1 `. Prioritu může mít i celý seznam úkolů, z jeho nabídky „...“ nebo přes [Ninja](/cs/help/ninja-quick-add), a když máš úkoly s prioritou, zobrazení Úkoly ti umožní podle priority filtrovat.",
+        "Pole pro rychlé přidání nahoře v Úkolech (a ve widgetu Úkoly na Domově) připisuje do poznámky Quick Tasks (vytvoří se sama při prvním použití) a rozumí běžným slovům i [oblíbeným zkratkám rychlého přidání](/cs/help/ninja-short-syntax), takže data, časy, opakování a priority automaticky převádí na štítky připomínek a priorit přímo v řádku. Stejné zobrazení nabízí rozvržení Seznam a Mřížka, přepínač hotových úkolů a hledání v úkolech, a tlačítko + v zobrazení Vše umí založit poznámku s úkoly přímo. Odkudkoli napiš do Ninja `mléko, vejce >> nák` a [přidej úkoly do seznamu bez jeho otevírání](/cs/help/ninja-add-to-list)."
       ]
     },
     "journal": {
@@ -552,16 +556,17 @@
       ]
     },
     "command-line": {
-      "q": "Můžu přidávat poznámky z příkazového řádku (CLI) nebo od AI agenta?",
+      "q": "Můžu používat PrivacyNotes z příkazového řádku (CLI) nebo přes AI agenta?",
       "a": [
-        "Ano, pomocí `privacynotes`, příkazového řádku PrivacyNotes (CLI). Použít ho může cokoli, co běží v terminálu: tvoje vlastní skripty, plánované úlohy i AI agenti pro programování. Pošleš Markdown, přidáš název a značky a poznámka skončí ve složce Agent mezi tvými poznámkami, na všech tvých zařízeních po jejich příští synchronizaci. `privacynotes` umí poznámky jen přidávat: nemůže otevřít, změnit ani smazat poznámky, které už máš. Potřebuje [Node.js](https://nodejs.org/en/download) 20 nebo novější a je součástí Pro.",
-        "Nastavíš ho takhle: v desktopové aplikaci otevři Nastavení > CLI a zvol Zapnout. Zvol Nainstalovat, což na tento počítač nainstaluje příkaz `privacynotes`, a pak Vytvořit kód. V novém terminálu spusť `privacynotes login` a kód vlož. Potom ulož svou první poznámku:",
+        "Ano, pomocí `privacynotes`, příkazového řádku PrivacyNotes (CLI). Použít ho může cokoli, co běží v terminálu: tvoje vlastní skripty, plánované úlohy i AI agenti pro programování. Potřebuje [Node.js](https://nodejs.org/en/download) 20 nebo novější a je součástí Pro.",
+        "Ve výchozím stavu se `privacynotes` připojuje přes cloudovou schránku jen pro přidávání: pošli na vstup Markdown, přidej název a značky a poznámka skončí ve složce Agent na všech tvých zařízeních po jejich příští synchronizaci, i když je aplikace zavřená. V desktopové aplikaci můžeš v Nastavení > CLI pro jeden počítač zapnout i volitelný **Lokální přístup**, díky kterému `privacynotes` může vypisovat, vyhledávat, číst, třídit, upravovat a přesouvat poznámky do koše, dokud je PrivacyNotes otevřené a odemčené.",
+        "Cloudové připojení nastavíš takhle: v desktopové aplikaci otevři Nastavení > CLI a zvol Zapnout. Zvol Nainstalovat, což na tento počítač nainstaluje příkaz `privacynotes`, a pak Vytvořit kód. V novém terminálu spusť `privacynotes login` a kód vlož. Potom ulož svou první poznámku:",
         "`echo \"# Hello\" | privacynotes save`",
-        "`privacynotes` má jen pár příkazů, protože dělá jednu věc. Každý vypíše krátkou kartu pro člověka, nebo s `--json` jeden řádek JSON pro skript:",
-        "- `privacynotes login` připojí tento počítač pomocí jednorázového kódu z Nastavení > CLI. Kód vlož, nebo ho pošli na vstup.\n- `privacynotes save note.md` přidá poznámku ze souboru a samotné `privacynotes save` přečte Markdown ze vstupu. `--title` nastaví název, jinak se použije první nadpis `#` nebo první řádek. `--tag work,ideas` přidá značky.\n- `privacynotes status` ukáže připojení uložené na tomto počítači a poslední poznámku, kterou uložil. Server se neptá: když počítač odebereš v Nastavení > CLI, zobrazí se jako připojený, dokud se uložení neodmítne.\n- `privacynotes logout` tento počítač odpojí.\n- `privacynotes mcp` spustí příkaz jako nástroj pro AI aplikaci bez terminálu, viz [MCP](/cs/help/mcp).\n- `privacynotes help` (nebo `privacynotes --help`) vypíše všechny příkazy a volby a `privacynotes --version` vypíše verzi.",
-        "S AI agentem pro programování připoj `privacynotes` jednou na počítači, kde agent běží, a pak se zeptej normálně: „Ulož tenhle plán do mých PrivacyNotes přes privacynotes save se značkou project.“ Agent si podrobnosti přečte z `privacynotes --help`, napíše Markdown a pošle ho na vstup. Stejný příkaz funguje i ve tvých skriptech a plánovaných úlohách:",
-        "- `git log --oneline -20 | privacynotes save --title \"Recent commits\"` uloží tvoje poslední commity.\n- `pbpaste | privacynotes save --tag inbox` uloží, co jsi zkopíroval, na Macu.\n- `privacynotes save --tag daily report.md` v noční úloze uloží vygenerovaný report.\n- Klávesa, kterou zvolíš v nastavení systému, umí spustit i `privacynotes save`, viz [Můžu přidat poznámku klávesovou zkratkou, aniž bych otevřel aplikaci?](/cs/help/quick-note-shortcut)",
-        "Poznámka může mít až 700 KB Markdownu, 20 značek a název o 200 znacích a `privacynotes` to před odesláním zkontroluje. Skončí s kódem 0, když je poznámka uložená, 1, když ji server odmítne, 2 při špatném vstupu, 3, když počítač není připojený, a 4, když není síť, takže skript může zareagovat. Uložená poznámka čeká zapečetěná, dokud se neotevře některá z tvých aplikací; pokud se to do 90 dnů nestane, nebo počítač dřív odebereš, smaže se. Chceš-li počítač odpojit, zvol vedle něj Odebrat v Nastavení > CLI. Co příkaz a agent uvidí, je v otázce [Může nástroj příkazového řádku nebo AI agent číst moje poznámky?](/cs/help/cli-security)."
+        "Lokální přístup zapneš na počítači (funguje i u trezorů v režimu Jen lokálně) přepnutím volby **Čtení a správa poznámek na tomto počítači** v Nastavení > CLI: vyber, které složky agenti uvidí, a jaké akce smí provádět (Číst, Přidávat poznámky, Přesouvat a přidávat značky, Upravovat poznámky, Přesouvat do koše). Položky trezoru, poznámky za PINem a chráněné sekce se nikdy nesdílí a lokální přístup nemůže vysypat koš. Každý příkaz vypíše krátkou kartu pro člověka, nebo s `--json` výstup JSON pro skript:",
+        "- `privacynotes login` připojí cloudovou schránku tohoto počítače pomocí jednorázového kódu z Nastavení > CLI. Kód vlož, nebo ho pošli na vstup.\n- `privacynotes save note.md` přidá poznámku ze souboru a samotné `privacynotes save` přečte Markdown ze vstupu. `--title` nastaví název, `--tag work,ideas` přidá značky a `--folder Work` vybere složku, když je zapnutý lokální přístup.\n- `privacynotes ls`, `privacynotes search QUERY`, `privacynotes cat ID`, `privacynotes folders` a `privacynotes tags` procházejí a čtou poznámky v rozsahu tvého lokálního přístupu.\n- `privacynotes mv ID... --to F` a `privacynotes tag ID... --add a,b --remove c` uspořádají až 100 poznámek najednou.\n- `privacynotes edit ID --base REV [FILE]` nahradí text poznámky jen tehdy, když její revize pořád souhlasí (nebo `--append` připíše na konec). Úpravy se odmítnou, dokud je poznámka v PrivacyNotes otevřená, a text před úpravou zůstává v Historii poznámky.\n- `privacynotes rm ID...` a `privacynotes restore ID...` přesouvají poznámky do koše a z něj.\n- `privacynotes status` ukáže stav cloudového připojení i lokálního přístupu (funguje i bez `privacynotes login`).\n- `privacynotes logout` odpojí token cloudové schránky tohoto počítače.\n- `privacynotes mcp` spustí příkaz jako MCP server pro AI aplikaci bez terminálu, viz [MCP](/cs/help/mcp).\n- `privacynotes help` (nebo `privacynotes --help`) vypíše všechny příkazy a volby a `privacynotes --version` vypíše verzi.",
+        "S AI agentem pro programování připoj `privacynotes` jednou na počítači, kde agent běží, a pak se zeptej běžnými slovy: „Ulož tenhle plán do mých PrivacyNotes přes privacynotes save se značkou project“ nebo „Vyhledej v mých poznámkách Práce úkoly ke spuštění.“ Stejný příkaz funguje i ve tvých skriptech a plánovaných úlohách:",
+        "- `git log --oneline -20 | privacynotes save --title \"Recent commits\"` uloží tvoje poslední commity.\n- `pbpaste | privacynotes save --tag inbox` uloží to, co máš zkopírované, na Macu.\n- `privacynotes save --tag daily report.md` v noční úloze uloží vygenerovaný report.\n- Klávesa, kterou zvolíš v nastavení systému, umí spustit i `privacynotes save`, viz [Můžu přidat poznámku klávesovou zkratkou bez otevření aplikace?](/cs/help/quick-note-shortcut)",
+        "Poznámka pojme až 700 KB Markdownu, 20 značek a název o 200 znacích. Návratové kódy dovolují skriptům čistě reagovat: 0 hotovo, 1 odmítnuto, 2 chybný vstup, 3 nepřipojeno nebo aplikace nedostupná, 4 vypršel čas nebo není síť, 5 konflikt nebo je poznámka v aplikaci otevřená. Poznámka uložená přes cloud čeká zapečetěná, dokud se neotevře některá z tvých aplikací; pokud se to do 90 dnů nestane, nebo počítač dřív odebereš, smaže se. Co příkaz a agent uvidí, je v otázce [Může nástroj příkazového řádku nebo AI agent číst moje poznámky?](/cs/help/cli-security)."
       ]
     },
     "quick-note-shortcut": {
@@ -574,12 +579,13 @@
       ]
     },
     "mcp": {
-      "q": "Může AI aplikace ukládat poznámky do PrivacyNotes přes MCP?",
+      "q": "Může AI aplikace pracovat s PrivacyNotes přes MCP?",
       "a": [
-        "Ano. MCP (Model Context Protocol) je standardní způsob, jak AI aplikace připojují nástroje, a `privacynotes`, příkazový řádek PrivacyNotes, může jedním z nich být. Přidáš ho jednou a v libovolném chatu pak můžeš říct normálně: „Ulož shrnutí tohoto chatu do mých poznámek se značkou meeting.“ Aplikace zavolá nástroj save_note z `privacynotes` a poznámka skončí ve složce Agent mezi tvými poznámkami, na všech tvých zařízeních po jejich příští synchronizaci. Nástroj umí poznámky jen přidávat, takže [chat nemůže otevřít, změnit ani smazat poznámky, které už máš](/cs/help/no-ai). Je součástí Pro.",
-        "Nejdřív [nastav příkaz `privacynotes`](/cs/help/command-line) na stejném počítači a připoj ho přes `privacynotes login`. Pak otevři nastavení MCP své AI aplikace, obrazovku nastavení nebo soubor jako mcp.json, přidej tuhle položku pod `mcpServers` a aplikaci restartuj:",
+        "Ano. MCP (Model Context Protocol) je standardní způsob, jak AI aplikace připojují nástroje, a `privacynotes`, příkazový řádek PrivacyNotes, běží jako lokální MCP server. Přidáš ho jednou a v libovolném chatu pak můžeš říct běžnými slovy: „Ulož shrnutí tohoto chatu do mých poznámek se značkou meeting.“ Když je zapnuté jen cloudové připojení, nástroj `save_note` přidává poznámky do složky Agent a nemůže otevřít, změnit ani smazat existující poznámky. Je součástí Pro.",
+        "Když v desktopové aplikaci na tom počítači v Nastavení > CLI zapneš i **Lokální přístup**, získá MCP server nástroje pro čtení a správu, dokud je PrivacyNotes otevřené a odemčené: `list_notes`, `search_notes`, `read_note`, `list_folders`, `list_tags`, `move_notes`, `tag_notes`, `edit_note`, `trash_notes` a `restore_notes`. Každý nástroj respektuje zvolené složky a přepínače akcí, nikdy nevydá položky trezoru, poznámky chráněné PINem ani chráněné sekce a běžnými slovy AI aplikaci sdělí, pokud je akce vypnutá nebo aplikace zavřená.",
+        "Nejdřív [nainstaluj příkaz `privacynotes`](/cs/help/command-line) z Nastavení > CLI (a připoj ho přes `privacynotes login`, pokud chceš ukládat přes cloud, i když je aplikace zavřená). Pak otevři nastavení MCP své AI aplikace, obrazovku nastavení nebo soubor jako mcp.json, přidej tuhle položku pod `mcpServers` a aplikaci restartuj:",
         "`\"privacynotes\": { \"command\": \"privacynotes\", \"args\": [\"mcp\"] }`",
-        "Nástroj přijímá Markdown a volitelně název a značky, se stejnými limity jako `privacynotes save`: 700 KB, 20 značek a název o 200 znacích. Když něco uložení zastaví, nástroj to aplikaci sdělí slovy, aby ti to mohla říct: příkaz ještě není připojený, poznámka je příliš velká, nebo ji server odmítl.",
+        "Jakoukoli poznámku, kterou necháš AI aplikaci přečíst, může tato aplikace poslat AI firmě, která ji provozuje, proto sdílej jen složky, které má aplikace vidět ([více o bezpečnosti CLI](/cs/help/cli-security)).",
         "Pokud aplikace hlásí, že `privacynotes` nemůže spustit, zadej jako příkaz celou cestu: tu, kterou vypíše `which privacynotes`, nebo `where privacynotes` ve Windows. Aplikace spuštěné z Docku nebo z nabídky Start často nevidí cesty, které vidí tvůj terminál. Příkaz na tom počítači potřebuje [Node.js](https://nodejs.org/en/download) 20 nebo novější."
       ]
     },
@@ -587,14 +593,15 @@
       "q": "Existuje rozšíření PrivacyNotes pro prohlížeč?",
       "a": [
         "Ano, pro prohlížeče postavené na Chromiu a Firefoxu na počítači, a je zdarma. Uloží stránku, kterou čteš, jako poznámku (její hlavní text a obrázky) nebo jako záložku, umožní napsat vlastní novou poznámku a umí zobrazit přihlašovací údaje, karty, klíče SSH a záložky pro web, na kterém jsi. Hodnotu zkopíruješ jedním kliknutím, nebo zvol Vyplnit (či stiskni Alt+Shift+L) a rozšíření vepíše přihlašovací údaje pro daný web do stránky. Formuláře nikdy nevyplňuje samo.",
-        "Otevři Nastavení > Rozšíření, přidej rozšíření z obchodu svého prohlížeče, vyber, co smí dělat, a pak zvol Vytvořit kód. Zkopíruj jednorázový kód a vlož ho do rozšíření. Chceš-li ho odebrat, zvol vedle něj Odebrat v části Rozšíření prohlížeče na stejné stránce. Rozšíření nezabírá jedno z míst pro tvá zařízení. Bezplatný účet připojí jeden prohlížeč, Pro až 10. [Jak chrání tvé poznámky](/cs/help/browser-extension-security)."
+        "Otevři Nastavení > Ke stažení > Rozšíření prohlížeče, přidej rozšíření z obchodu svého prohlížeče, vyber, co smí dělat, a pak zvol Vytvořit kód. Zkopíruj jednorázový kód a vlož ho do rozšíření. Chceš-li ho odebrat, zvol vedle něj Odebrat v části Rozšíření prohlížeče na stejné stránce. Rozšíření nezabírá jedno z míst pro tvá zařízení. Bezplatný účet připojí jeden prohlížeč, Pro až 10. [Jak chrání tvé poznámky](/cs/help/browser-extension-security)."
       ]
     },
     "cli-security": {
       "q": "Může nástroj příkazového řádku nebo AI agent číst moje poznámky?",
       "a": [
-        "Ne. Příkaz `privacynotes` drží token, který umí jen přidávat poznámky, a veřejný klíč, který umí jen zapečetit poznámku pro tvůj účet, nikdy ne klíč, který tvoje poznámky otevírá. Poznámka se zašifruje na počítači, na kterém příkaz běží, a čeká na serveru zapečetěná, dokud ji některá z tvých aplikací neotevře a nezařadí do složky Agent. Agent, nebo kdokoli, kdo token zkopíruje, tak může poznámky přidávat, ale nemůže otevřít, změnit ani smazat poznámky, které už máš.",
-        "Token je uložený v souboru, který na tom počítači přečte jen tvůj uživatelský účet. Chceš-li jeden počítač odpojit hned, zvol vedle něj Odebrat v Nastavení > CLI; Vypnout odpojí všechny. Server vidí, že poznámka dorazila, kdy a její velikost zaokrouhlenou nahoru. Podrobnosti jsou v našem [modelu hrozeb](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "Ve výchozím stavu ne. Když je zapnuté jen cloudové připojení, příkaz `privacynotes` drží token jen pro přidávání a veřejný klíč, který umí jen zapečetit poznámku pro tvůj účet, nikdy ne klíč, který tvoje poznámky otevírá. Poznámka se zašifruje na počítači, na kterém příkaz běží, a čeká na serveru zapečetěná, dokud ji některá z tvých aplikací neotevře a nezařadí do složky Agent.",
+        "Na počítači můžeš v Nastavení > CLI volitelně zapnout **Lokální přístup** (ve výchozím stavu vypnutý, pro každý počítač zvlášť, nikdy se nesynchronizuje). Dokud je zapnutý a PrivacyNotes je otevřené a odemčené (včetně běhu v oznamovací oblasti), `privacynotes` může vypisovat, vyhledávat, číst, třídit, upravovat nebo přesouvat do koše poznámky ve složkách a s akcemi, které povolíš, tím, že se ptá desktopové aplikace přes lokální socket omezený na tvůj uživatelský účet. `privacynotes` přitom stále nedrží žádný klíč, který poznámky otevírá, a žádnou poznámku neukládá. Položky trezoru, poznámky za PINem a chráněné sekce se nikdy nesdílí a koš nelze vysypat.",
+        "Dokud je lokální přístup zapnutý, může ho použít jakýkoli program běžící pod tvým uživatelským účtem na tom počítači a AI aplikace, která poznámku přečte, může její text poslat firmě, která ji provozuje. Kdykoli ho vypneš v Nastavení > CLI, nebo tam odebereš počítač připojený přes cloud. Úplné bezpečnostní hranice jsou v našem [modelu hrozeb](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "browser-extension-security": {
@@ -698,9 +705,9 @@
     "phrase-compromised": {
       "q": "Unikla mi obnovovací fráze. Co mám dělat?",
       "a": [
-        "Ber ten trezor jako spálený. Frázi nejde změnit ani vyměnit, protože právě fráze je klíč, kterým je všechno zašifrované - řešením je tedy přesun do nového trezoru. Nejdřív si ve starém účtu vyexportuj všechno: Nastavení > Záloha > Ručně > „Všechno, bez šifrování (.zip)“.",
-        "Odhlas se, vytvoř nový trezor (nových 12 slov) a export nahraj zpátky přes Nastavení > Záloha > Obnovit > „Kompletní záloha (.zip)“. Pak [smaž starý účet](/cs/help/delete-account) z jakéhokoli zařízení, které je do něj ještě přihlášené: Nastavení > Účet > „Smazat účet a data...“. Tím zmizí jeho synchronizovaná data a zavřou se dveře komukoli, kdo drží starou frázi. Pokud se přihlašuješ přes Google, Apple nebo GitHub, smaž nejdřív starý účet a pak se znovu přihlas stejným účtem Google, Apple nebo GitHub, aby vznikl nový trezor.",
-        "Dvě věci vyřeš nejdřív: [zruš aktivní rozšíření úložiště](/cs/help/manage-storage-addon), protože smazání to vyžaduje, a počítej s tím, že [Pro zůstane na účtu, kde bylo koupené](/cs/help/pro-after-leak), místo aby přešlo do nového trezoru. Novou frázi pak měj ve správci hesel a nikde jinde: v tom je celá prevence."
+        "Hned ji změň v Nastavení > Zabezpečení > Fráze volbou „Změnit frázi“. Aplikace vytvoří novou frázi, uniklá přestane všude fungovat a tvoje poznámky, soubory, historie, Pro i ID účtu zůstanou. Každé další zařízení si jednou vyžádá novou frázi a připojené prohlížeče i příkazový řádek se připojí znovu.",
+        "V prvním kroku odškrtni jakýkoli propojený způsob přihlášení nebo faktor 2FA, který neznáš: při změně se odebere. Pak [zapni 2FA](/cs/help/enable-2fa), pokud je vypnuté, protože kdokoli s uniklou frází by ji jinak mohl změnit dřív, zatímco se zapnutým 2FA potřebuje i tvůj telefon. Zkontroluj Nastavení > Účet > „Registrovaná zařízení“ a [odeber zařízení](/cs/help/remove-device), které neznáš.",
+        "Data zapsaná před změnou se na pozadí znovu zašifrují, na každém z tvých zařízení s novou frází. Novou frázi uchovávej na papíře nebo v samostatném správci hesel a nikde jinde."
       ]
     },
     "lost-device": {
@@ -708,6 +715,13 @@
       "a": [
         "Z jakéhokoli přihlášeného zařízení otevři Nastavení > Účet > „Registrovaná zařízení“ a [to ztracené odeber](/cs/help/remove-device). Až se příště připojí, odhlásí se a jeho lokální data se vymažou, přibližně do minuty od dalšího použití. Zůstane 72 hodin vypsané pod „Nedávno odebraná“, ať si můžeš potvrdit, že je venku.",
         "Zapni zámek aplikace (PIN nebo biometrika) na všem přenosném a nech zapnutý systémový zámek obrazovky. Zařízení se smaže, jakmile se příště připojí, takže do té doby stojí mezi ztraceným telefonem a tvými poznámkami právě tyhle lokální branky. Skutečným klíčem je fráze: kdokoli s tvou frází se může přihlásit znovu. Pokud máš podezření, že unikla samotná fráze, postupuj místo toho podle [postupu při úniku fráze](/cs/help/phrase-compromised)."
+      ]
+    },
+    "own-storage-lost-device": {
+      "q": "Co dělat, když přijdu o zařízení, které používalo moje vlastní úložiště?",
+      "a": [
+        "[Odeber zařízení](/cs/help/lost-device) stejně jako u každého ztraceného zařízení. Pak u svého poskytovatele úložiště vytvoř nový klíč nebo heslo, starý klíč tam smaž a na kartě svého úložiště v Nastavení > Úložiště > Vlastní úložiště zvol „Použít nový klíč“ nebo „Použít nové heslo“. Ztracené zařízení si ponechalo tajný klíč tvého úložiště a přístup mu zavře jedině nový klíč u poskytovatele.",
+        "Samotná změna fráze to nevyřeší, protože tajný klíč úložiště se nikdy nedostane na náš server. Poznámky, obrázky a soubory, které na ztraceném zařízení ještě čekaly na nahrání, jsou pryč s ním, například v telefonu mimo dosah NASu dostupného jen doma. Co už je v tvém úložišti, tam zůstává."
       ]
     },
     "device-limit": {
@@ -758,6 +772,13 @@
       "a": [
         "Ne. Synchronizace drží všechna zařízení stejná, takže když se poznámka smaže na jednom zařízení, smaže se na všech. Omyl, chyba nebo ukradené zařízení může odstranit poznámky všude najednou a synchronizace je nevrátí.",
         "Záloha je kopie z dřívějšího dne, kterou synchronizace nezasáhne. [Automatické zálohy](/cs/help/automatic-backups) tuto kopii zapisují do tebou vybrané složky a uchovávají kopie z několika dní. Pokud záloha obsahuje mnohem méně položek než ta předchozí a ta jich měla 20 nebo víc, PrivacyNotes starší kopie ponechá, dokud to nepotvrdíš, takže trezor omylem vyprázdněný nevytlačí tvoje dobré zálohy."
+      ]
+    },
+    "own-storage-backup": {
+      "q": "Zálohuje PrivacyNotes moje vlastní úložiště?",
+      "a": [
+        "Ne. Své úložiště si hlídáš na vlastní pěst: nemůžeme ho opravit ani obnovit a naše záloha ho nepokrývá. Pokud tvoje úložiště ztratí verzi poznámky, obrázek nebo soubor, chybí tam, dokud ho znovu nenahraje některé z tvých zařízení, které ho ještě má. [Automatické zálohy](/cs/help/automatic-backups) fungují dál, tak je nech zapnuté.",
+        "Volba „Zkontrolovat moje úložiště“ v Nastavení > Úložiště > Vlastní úložiště vypíše poznámky a soubory, které v tvém úložišti chybí, a nabídne vrácení těch, které má toto zařízení. Tvoje úložiště si také samo od sebe uchovává některé věci: v bucketu, který ukládá staré verze, zůstanou i po smazání a po změně fráze, dokud je neodstraníš v konzoli poskytovatele, a Nextcloud drží smazané a nahrazené soubory ve svém koši a ve verzích, dokud jim nevyprší platnost."
       ]
     },
     "backup-cloud-folder": {
@@ -823,11 +844,19 @@
         "Pak otevři Nastavení > Záloha > Obnovit, vyber „Šifrovaná záloha (.pnbackup, .pnbackupz)“ a vyber nejnovější soubor ze [složky se zálohami](/cs/help/automatic-backups). Obnovení přidá to, co účtu chybí, a ponechá to, co už v něm je ([jak obnovení funguje](/cs/help/restore-backup)). Šifrovaná záloha se otevře jen v účtu, který ji vytvořil."
       ]
     },
+    "restore-own-storage": {
+      "q": "Jak obnovím poznámky ze svého vlastního úložiště?",
+      "a": [
+        "V desktopových aplikacích (macOS, Windows a Linux) nebo v aplikacích pro iPhone a Android zvol na úvodní obrazovce zařízení bez účtu „Obnovit z mého úložiště“. Potřebuje jen tvoji obnovovací frázi, adresu tvého úložiště a jeho tajný klíč, nic od nás: aplikace čte jen z tvého úložiště a našich serverů se na nic neptá.",
+        "Aplikace si tajný klíč vyžádá ve vlastním okně, kde je uvedené tvoje úložiště a žádný účet: než začneš psát, přečti si adresu. Trezor zůstane na tom zařízení, dokud se nepřihlásíš. Pokud používáš PIN, nastav ho znovu: v tvém úložišti uložený není. Historie zůstává v tvém úložišti, nepřečtená.",
+        "Poznámka, která chybí nebo nejde otevřít, se vynechá a započítá. Po změně fráze vyžaduje obnovení, aby se od té doby synchronizovalo alespoň jedno z tvých zařízení. ID účtu z Nastavení > ID & Sync jen přeskočí hledání tvojí složky a neotevře nic, co neotevře tvoje fráze."
+      ]
+    },
     "backup-lost-phrase": {
       "q": "Ztratila se mi obnovovací fráze. Můžou mi zálohy ještě pomoct?",
       "a": [
         "Ne, pokud tě nikdo nemůže znovu přihlásit. Šifrovaná záloha se otevře jen klíčem z tvojí fráze, takže při vlastní správě a bez fráze ji nikdo otevřít nedokáže, ani my. Pokud je při registraci přes Google, Apple nebo GitHub tvůj klíč uložený u nás, přihlas se tím přihlášením a zálohy se otevřou jako dřív ([ztracená fráze](/cs/help/lost-phrase)).",
-        "„Všechno, bez šifrování (.zip)“ vytvořené ručně je jediný soubor, který se obnoví do nového účtu, protože frázi nepotřebuje. Nejlepší oprava stojí deset vteřin: ulož si obnovovací frázi ještě dnes do správce hesel."
+        "„Všechno, bez šifrování (.zip)“ vytvořené ručně je jediný soubor, který se obnoví do nového účtu, protože frázi nepotřebuje. Nejlepší oprava stojí deset vteřin: ulož si obnovovací frázi ještě dnes na papír nebo do samostatného správce hesel."
       ]
     },
     "restore-backup": {
@@ -861,7 +890,7 @@
     "upload-failed": {
       "q": "Proč se nahrání souboru nepodařilo?",
       "a": [
-        "Chyba ti řekne, na který strop jsi narazil. Na soubor: 5 MB v bezplatném tarifu, 50 MB v Pro, [100 MB s jakýmkoli rozšířením úložiště](/cs/help/storage-addons). Celkem: všechno, co synchronizuješ, se musí vejít do úložiště tvého účtu (50 MB v bezplatném tarifu, 500 MB v Pro, více s rozšířeními), takže plná kvóta shodí nahrání i u malého souboru. Přijímáme jakýkoli typ souboru.",
+        "Chyba ti řekne, jaký strop se překročil. Na soubor: 5 MB v bezplatném tarifu, 50 MB v Pro, [100 MB s jakýmkoli rozšířením úložiště](/cs/help/storage-addons). Celkem: všechno, co synchronizuješ, se musí vejít do úložiště tvého účtu (50 MB v bezplatném tarifu, 1 GB v Pro, více s rozšířeními), takže plná kvóta shodí nahrání i u malého souboru. Přijímáme jakýkoli typ souboru.",
         "Zkontroluj ukazatel úložiště v zobrazení Soubory nebo v Nastavení > Úložiště a pak vyber nejlevnější řešení: [uvolni místo](/cs/help/storage-usage), přejdi na vyšší tarif, nebo soubor zmenši (fotky z telefonu mají v originále často několik MB; [komprimovaný JPEG](/cs/help/image-quality) je zlomek velikosti). Nahrávání, které selže kvůli chybějícímu připojení, se neztratí: soubor zůstane na tomto zařízení a nahraje se sám, jakmile budeš zpátky online, a do té doby ho Nastavení > ID & Sync počítá jako čekající."
       ]
     },
@@ -878,6 +907,13 @@
         "Jen kopii na serveru. Když je spínač zapnutý a po zvolenou dobu, kdekoli od 1 měsíce do 5 let, nebude online žádné z tvých zařízení a nepoužije se žádné připojené rozšíření prohlížeče ani příkazový řádek, server smaže tvoje šifrované poznámky, jejich historii, tvoje soubory a nastavení. Po uplynutí doby čeká pro jistotu ještě dva týdny, než cokoli smaže (výjimečně až tři týdny, když na řadu přijde mnoho účtů najednou): zařízení, které se během této doby připojí online, smazání ještě zastaví. Tvůj účet zůstává, takže tě obnovovací fráze dál přihlásí, a Pro zůstává. Případné předplatné rozšíření úložiště zůstává také a dál se obnovuje. Žádné varování e-mailem nepřijde a smazání nejde vrátit zpět. Zašifrované kopie smazaných souborů můžou zůstat v našem koši souborů a v zálohách až 40 dní.",
         "Tvoje zařízení si poznámky ponechají. Když se zařízení po smazání vrátí online, přestane synchronizovat a nejdřív se tě zeptá: stáhni si zálohu všeho, co obsahuje, kterou můžeš později [obnovit](/cs/help/restore-backup), a pak poznámky z tohoto zařízení odeber. Zařízení se odhlásí a další přihlášení začne v prázdném účtu. Soubor, který toto zařízení nikdy neotevřelo, už ze serveru může být pryč a záloha ho pak uvede jako chybějící. Aplikaci udržuj aktuální na každém zařízení, protože starší verze se nejdřív zeptat neumí.",
         "Zapneš ho v Nastavení > ID & Sync > „Spínač mrtvého muže“, kde zvolíš dobu. Odpočet spustí znovu otevření aplikace online na kterémkoli z tvých zařízení nebo použití připojeného rozšíření prohlížeče či příkazového řádku, takže příkazový řádek, který ukládá sám, odpoj, jinak na něj spínač čeká. Datum „Smaže se dne“ na této kartě ukazuje nejbližší den, kdy může ke smazání dojít, včetně těch dvou týdnů. Spínač můžeš kdykoli vypnout a smazání tím zastavit."
+      ]
+    },
+    "own-storage-dead-mans-switch": {
+      "q": "Co udělá spínač mrtvého muže s mým vlastním úložištěm?",
+      "a": [
+        "Vyprázdní ho, a to přes tvoje zařízení. Náš server se k tvému úložišti nedostane, takže když spínač sepne, smaže svou stranu a první z tvých zařízení, které se potom připojí online, smaže v tvém úložišti poznámky, historii, nastavení a soubory tohoto účtu. Zařízení to udělá jen tehdy, když jeho vlastní nastavení potvrzuje, že se spínač zapnul v době, kdy tam tvoje poznámky byly, a toto nastavení náš server přepsat nemůže. Pokud se žádné z tvých zařízení nepřipojí online, zůstane tvůj šifrovaný obsah v tvém úložišti.",
+        "Spínač proto zapni v desktopové aplikaci (macOS, Windows nebo Linux) nebo v aplikaci pro iPhone či Android: zařízení, které se k tvému úložišti nedostane, to nastavit nemůže. Pokud je zapnutý z doby před přesunem poznámek, Nastavení > ID & Sync > „Spínač mrtvého muže“ tě vyzve, ať ho vypneš a znovu zapneš. Každé zařízení stále nabídne zálohu své vlastní kopie před jejím odstraněním, stejně jako u toho, [co spínač maže](/cs/help/dead-mans-switch)."
       ]
     },
     "leaving": {
@@ -1027,7 +1063,7 @@
       "q": "Co se stane, když smažu data prohlížeče nebo cookies?",
       "a": [
         "Webová aplikace drží tvoje poznámky v úložišti samotného prohlížeče, takže smazání dat webu PrivacyNotes smaže místní kopii a odhlásí tě. Všechno, co už se zesynchronizovalo, je v bezpečí: přihlas se obnovovací frází a vrátí se to. Co se ještě nezesynchronizovalo, je pryč, protože jsme o tom nikdy neměli kopii.",
-        "Udělej tedy dvě věci. Zkontroluj, že patička říká „Synchronizováno“, než cokoli smažeš, a nech si frázi ve správci hesel, protože vyprázdněný prohlížeč si o ni slušně neřekne. [Desktopové a mobilní aplikace](/cs/help/platforms) se to netýká vůbec: [mají vlastní úložiště](/cs/help/data-on-disk), kterého se úklid prohlížeče nikdy nedotkne."
+        "Udělej tedy dvě věci. Zkontroluj, že patička říká „Synchronizováno“, než cokoli smažeš, a nech si frázi na papíře nebo v samostatném správci hesel, protože vyčištěný prohlížeč si o ni slušně neřekne. [Desktopové a mobilní aplikace](/cs/help/platforms) se to netýká vůbec: [mají vlastní úložiště](/cs/help/data-on-disk), kterého se úklid prohlížeče nikdy nedotkne."
       ]
     },
     "phrase-not-saved": {
@@ -1097,8 +1133,8 @@
     "pro-after-leak": {
       "q": "Unikla mi obnovovací fráze. Přijdu o Pro?",
       "a": [
-        "Pro zůstává na účtu, na kterém bylo zakoupeno, a ten účet patří k tvé obnovovací frázi. Když fráze unikne a přejdeš do nového trezoru, Pro s tebou nepřejde a nikdo ho nemůže přesunout ručně, ani my. Aplikace na to upozorňuje při registraci a znovu před odhlášením.",
-        "Pokud jsi Pro koupil v posledních 30 dnech, můžeš dostat [plné vrácení peněz](/cs/help/refunds) a koupit ho znovu na nový trezor. Každé vrácení peněz nás stojí poplatky za platbu, tak si ho prosím nech pro skutečný únik. Jak přesunout poznámky a zavřít starý trezor, najdeš v článku [co dělat, když fráze unikne](/cs/help/phrase-compromised). Novou frázi měj ve správci hesel a nikam jinam ji nepiš."
+        "Ne. Změň frázi v Nastavení > Zabezpečení > Fráze volbou „Změnit frázi“ a Pro zůstane, protože patří k tvému účtu, ne k těm slovům. Zůstanou také tvoje poznámky, soubory, rozšíření úložiště i ID účtu.",
+        "Postup a co potom zkontrolovat najdeš v článku [co dělat, když fráze unikne](/cs/help/phrase-compromised). Po změně zapni [2FA](/cs/help/enable-2fa) a novou frázi uchovávej na papíře nebo v samostatném správci hesel a nikam jinam ji nepiš."
       ]
     },
     "business-use": {
@@ -1121,6 +1157,57 @@
       "a": [
         "Místo se vrátí zhruba za den po smazání. Smazaný soubor se dál počítá [do tvé kvóty](/cs/help/storage-usage), dokud se samotný šifrovaný soubor neodstraní z úložiště, na serveru stejně jako na tomhle zařízení. Jakmile se tak stane, stiskni vedle pruhu ikonu obnovení, pokud pořád ukazuje staré číslo: přepočítá to ze serveru. Zařízení, které bylo offline, si drží svůj poslední součet, dokud nedožene zbytek.",
         "To čekání na šifrovaný soubor je záměr. Smazat soubor z úložiště je nevratné, není koš, ze kterého by se dal vylovit. Zařízení, které nedokončilo synchronizaci, má o tvých poznámkách neúplný obraz, takže by mohlo smazat obrázek, který jiná poznámka pořád ukazuje. Soubor proto čeká nejméně 24 hodin a odstraní ho jen zařízení, které dokončilo čistou synchronizaci. Do té doby se dál počítá, takže když jsi blízko limitu, mažeš s předstihem."
+      ]
+    },
+    "own-storage": {
+      "q": "Můžu mít poznámky a soubory ve vlastním S3 bucketu nebo složce WebDAV?",
+      "a": [
+        "Ano, s Pro, bez příplatku. Nastavení > Úložiště > Vlastní úložiště přesune tvoje poznámky, jejich historii, nastavení, obrázky a soubory do úložiště, které si vybereš, nejdřív zašifrované na tvém zařízení. Funguje s [kompatibilními poskytovateli S3 a WebDAV](/cs/help/own-storage-supported). Přihlášení, synchronizaci a aktualizace dál zajišťujeme my a [malá část zůstává u nás](/cs/help/own-storage-what-moves).",
+        "Potřebuješ bucket nebo složku, nejlépe prázdnou, [samostatný klíč nebo uživatele](/cs/help/own-storage-providers) s oprávněním číst, zapisovat, vypisovat a mazat v tomto místě a adresu https s [veřejným certifikátem](/cs/help/own-storage-certificate). Nastavení tvé úložiště otestuje, pak všechno zkopíruje a každou položku ověří, než se tvůj účet přepne. Funguje v desktopových aplikacích (macOS, Windows a Linux) a v aplikacích pro iPhone a Android. Aplikace se k tvému úložišti připojuje přímo, nikdy přes systémové proxy, takže síť, která pouští provoz ven jen přes proxy, připojení zablokuje."
+      ]
+    },
+    "own-storage-supported": {
+      "q": "Která úložiště fungují s vlastním úložištěm?",
+      "a": [
+        "Funguje jakýkoli bucket kompatibilní se S3 nebo server WebDAV, který podporuje ochranu proti přepsání. Vestavěný test při nastavení to ověří automaticky ještě předtím, než se cokoli přesune:",
+        "- **Kompatibilní se S3:** Cloudflare R2, Amazon S3, Hetzner, Wasabi, Scaleway, OVHcloud, RustFS a SeaweedFS.\n- **WebDAV:** Nextcloud, Synology WebDAV Server a Apache.\n- **Nekompatibilní:** Backblaze B2, Garage, nginx a rclone WebDAV ochranu proti přepsání přeskakují, a proto je kvůli ochraně před ztrátou dat odmítneme.\n- **Spotřebitelská cloudová úložiště:** iCloud, Google Drive, Dropbox a OneDrive standardní úložiště S3 ani WebDAV nenabízejí.\n- **Proton Drive:** zatím není podporovaný kvůli omezením na straně Protonu: jejich SDK je určené jen pro osobní, nekomerční použití a vyžaduje klíče k celému účtu, ne klíč omezený na jednu složku.",
+        "Pro šifrovanou kopii ve spotřebitelském úložišti nasměruj na desktopu [automatické zálohy do synchronizované složky](/cs/help/backup-cloud-folder). Oprávnění najdeš v [nastavení u jednotlivých poskytovatelů](/cs/help/own-storage-providers)."
+      ]
+    },
+    "own-storage-what-moves": {
+      "q": "Co se přesune do mého vlastního úložiště a co zůstává u PrivacyNotes?",
+      "a": [
+        "Tvoje poznámky, jejich historie, tvoje nastavení, obrázky a soubory se přesunou zašifrované. Náš server uchovává tvůj účet, tvoje zařízení a Pro a u každé poznámky malý index: její id, verzi, čas úpravy a zda byla smazána. U nás se ukládá i umístění tvého úložiště (adresa, bucket nebo složka, ID klíče nebo uživatelské jméno), zamčené klíčem z tvojí obnovovací fráze. [Tajný klíč tvého úložiště se k nám nikdy nedostane](/cs/help/own-storage-secret). Tvůj PIN zůstává u nás, zašifrovaný.",
+        "Rozšíření prohlížeče, příkazový řádek i sebezničující poznámky fungují dál: jejich malé zašifrované synchronizační kopie a schránka zůstávají na serverech PrivacyNotes, zatímco tvoje poznámky, historie, nastavení a soubory žijí v tvém vlastním úložišti. Naše kopie tvých poznámek a souborů se odstraní týden po přesunu, každá z nich až poté, co některé z tvých zařízení ověří, že ji tvé úložiště drží."
+      ]
+    },
+    "own-storage-devices": {
+      "q": "Proč některé zařízení po přesunu na moje vlastní úložiště nezobrazuje žádné poznámky?",
+      "a": [
+        "Toto zařízení se k tvému úložišti nedostane. Webová aplikace to zatím neumí, takže jakmile jsou tvoje poznámky v tvém úložišti, zobrazí místo poznámek, jejich historie a nastavení upozornění. Desktopové aplikace (macOS, Windows a Linux) a aplikace pro iPhone a Android to umí. Před přesunem ti nastavení vyjmenuje všechna tvoje zařízení, která to neumí.",
+        "Co takové zařízení už má u sebe, na něm zůstane za tímto upozorněním a nic z toho už se do PrivacyNotes neodesílá. Upozornění nabízí zálohu všeho včetně neodeslaných úprav, kterou můžeš [obnovit](/cs/help/restore-backup) v aplikaci, která se k tvému úložišti dostane. Přihlášení, seznam zařízení i tarif a fakturace tam fungují dál."
+      ]
+    },
+    "own-storage-secret": {
+      "q": "Kde mám uchovávat tajný klíč nebo heslo ke svému vlastnímu úložišti?",
+      "a": [
+        "Na bezpečném místě mimo PrivacyNotes, například na papíře nebo v samostatném správci hesel (ne v Trezoru v PrivacyNotes). Nikdy ho nedostaneme. Každé z tvých zařízení si ho jednou vyžádá a uloží si ho u sebe, takže každé nové zařízení se na něj zeptá znovu a my ti ho nemůžeme vrátit.",
+        "Pokud ho ztratíš, vytvoř si u svého poskytovatele nový klíč nebo heslo. Pak na kartě svého úložiště v Nastavení > Úložiště > Vlastní úložiště zvol „Použít nový klíč“ nebo „Použít nové heslo“. Každé další zařízení změnu potvrdí a jednou si ho vyžádá. U S3 přichází nový klíč i s novým ID klíče.",
+        "Aplikace si tajný klíč vyžádá jen ve vlastním okně, kde je uvedené tvoje úložiště i tvůj účet: než začneš psát, přečti si adresu. Cokoli jiného, co chce tajný klíč tvého úložiště, včetně políčka uvnitř stránky, není tato aplikace."
+      ]
+    },
+    "own-storage-providers": {
+      "q": "Jak nastavím Nextcloud, Synology nebo bucket pro PrivacyNotes?",
+      "a": [
+        "Dej PrivacyNotes vlastní účet, který dosáhne jen na jedno místo. V Nextcloudu vytvoř uživatele jen pro PrivacyNotes a pro něj heslo aplikace, protože heslo aplikace tvého vlastního uživatele dosáhne ke všem tvým souborům, kalendářům a kontaktům. Na Synology použij uživatele, který není správce, s právy jen na jednu sdílenou složku. Pro bucket vytvoř přístupový klíč, který smí v tom bucketu číst, zapisovat, vypisovat a mazat a nic jiného. Na Amazon S3 vytvoř uživatele IAM, jehož zásady jmenují jen ten jeden bucket, a pak pro něj přístupový klíč.",
+        "Dva účty v jednom bucketu oddělí jen klíče, z nichž každý dosáhne jen do složky jednoho účtu, protože klíč pro celý bucket dosáhne k oběma. Proto dej každému účtu vlastní bucket, nebo na WebDAV vlastního uživatele. Na WebDAV nejdřív vytvoř složku a použij její celou adresu, například `https://cloud.example.net/remote.php/dav/files/anna/PrivacyNotes/`. Na Synology vypadá třeba takto: `https://<name>.synology.me:5006/<shared folder>/`."
+      ]
+    },
+    "own-storage-certificate": {
+      "q": "Můj NAS používá vlastní certifikát. Jak získám takový, který aplikace přijme?",
+      "a": [
+        "Aplikace přijímá jen certifikáty od veřejných certifikačních autorit. NAS s výchozím certifikátem v testu neprojde s hláškou „Tvůj NAS používá vlastní certifikát, který aplikace nedokáže ověřit.“ a totéž platí pro certifikát z domácí certifikační autority. K veřejnému certifikátu vedou tři cesty:",
+        "- Bezplatná adresa, kterou nabízí výrobce tvého NASu, s certifikátem Let's Encrypt (Synology, QNAP). Ověřuje se přes DNS a nepotřebuje otevřený port.\n- Název v Tailscale se zapnutým HTTPS ve tvém tailnetu. Každé zařízení, které ho používá, musí být ve tvém tailnetu, a název stroje se objeví ve veřejných záznamech certifikátů. `tailscale serve` certifikát obnovuje sám; soubor z `tailscale cert` je potřeba před vypršením obnovit ručně.\n- Vlastní doména s certifikátem od Let's Encrypt. Její obvyklé ověření vyžaduje otevřený port 80."
       ]
     },
     "spoiler-text": {
@@ -1153,6 +1240,17 @@
         "Tohle jsou funkce a dají se kombinovat pomocí `+`, `-`, `*`, `/`, `^` pro mocninu a závorek:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` a `COUNT` pracují s celým rozsahem, například `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` a `LOG` pracují s jednou hodnotou, například `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` a `PHI` jsou konstanty a `RAND` vrátí náhodné číslo\n- `=B7-B2` odečte jednu buňku od druhé a `=SUM(B2:B10)*0.2` spočítá procento z celkového součtu",
         "Klikni na buňku s výsledkem a vrátí se vzorec, připravený k úpravě. Poznámka ukládá samotný vzorec, nikdy výsledek, takže export i jakákoli jiná aplikace s Markdownem ukážou `=SUM(B2:B10)` přesně v podobě, v jaké je vzorec zapsaný."
+      ]
+    },
+    "gpx-tracks": {
+      "q": "Můžu do poznámky přidat GPS záznamy, trasy nebo soubory GPX?",
+      "a": [
+        "Ano. Přetáhni soubor `.gpx`, `.kml`, `.kmz` nebo `.geojson` rovnou do poznámky, nebo v nabídce Vložit na panelu nástrojů vyber **Mapa / trasa GPS** a přepni na **Trasa / záznam**. Pro hromadné archivy ze Stravy, Google Maps, Organic Maps nebo složku se soubory GPX otevři Nastavení > Přenos > Import.",
+        "Chceš-li vyzkoušet všechny podporované grafy a statistiky najednou, stáhni si ukázkový soubor GPX a přetáhni ho do poznámky (nebo ho naimportuj v Nastavení > Přenos > Import).",
+        "[Ukázkový GPX záznam (.gpx)](/help/gpx-track-example.gpx)",
+        "PrivacyNotes vykreslí trasu na naší vlastní mapě (`maps.privacynotes.app`) a zobrazí jen statistiky a grafy, které jsou v tvém souboru:",
+        "- Vzdálenost, čas v pohybu a celkový čas, průměrné a maximální tempo nebo rychlost a stoupání i klesání\n- Interaktivní grafy, po kterých můžeš přejet ukazatelem nebo táhnout a posouvat živý bod podél trasy: Převýšení, Tempo / Rychlost, Tepová frekvence a Výkon\n- Mezičasy po kilometrech nebo mílích, které po kliknutí zvýrazní příslušný úsek na mapě\n- Kadence, okolní teplota, kalorie a štítky pojmenovaných bodů na trase, pokud je soubor obsahuje",
+        "Mezi volbami **Metrické (km, m, °C)** a **Imperiální (mi, ft, °F)** přepneš v Nastavení > Kalendář > Datum a čas. Trasy jsou uložené uvnitř standardních bloků Markdownu a zašifrované na tvém zařízení spolu se zbytkem poznámky a jakoukoli trasu můžeš kdykoli vyexportovat zpět do souboru `.gpx`."
       ]
     },
     "statistics": {
@@ -1202,23 +1300,34 @@
     "ninja-quick-add": {
       "q": "Jak přidám událost nebo úkol napsáním věty?",
       "a": [
-        "Stiskni Cmd+K nebo Ctrl+K, napiš `+` a větu, například `+Zubař pá 15:00 1 h předem`, a stiskni Enter. Ninja přečte den, čas, délku, opakování i upozornění a zbytek se stane názvem. Každá část, kterou Ninja přečetl, se před stisknutím Enter ukáže jako štítek, takže výsledek vidíš dopředu. Q kdekoli otevře okno s už napsaným `+`.",
-        "Napiš na začátek nebo na konec `úkol`, `poznámka` nebo `deník` a vybereš druh; bez toho vznikne událost. `/Cestování` ji uloží do složky, `#škola` přidá značku a `@práce` ji zařadí do prostoru. Aby slovo zůstalo textem, dej ho do uvozovek (`\"pátek\" večírek`) nebo klikni na jeho štítek. Viz [data, kterým Ninja rozumí](/cs/help/ninja-dates). Ninja i kalendář jsou zdarma a [upozornění zvoní s Pro](/cs/help/reminders)."
+        "Stiskni Cmd+K nebo Ctrl+K, napiš `+` a větu, například `+Zubař pá 15:00 1 h předem`, a stiskni Enter. Ninja přečte den, čas, délku, opakování, upozornění i prioritu a zbytek se stane názvem. Každá část, kterou Ninja přečetl, se před stisknutím Enter ukáže jako štítek, takže výsledek vidíš dopředu. Q kdekoli otevře okno s už napsaným `+`.",
+        "Napiš na začátek nebo na konec `úkol`, `poznámka` nebo `deník` a vybereš druh; bez toho vznikne událost (nebo seznam úkolů, když zadáš prioritu bez data). `/Cestování` ji uloží do složky, `#škola` přidá značku, `@práce` ji zařadí do prostoru a `high priority` nebo `p1` nastaví prioritu. Přecházíš z jiné aplikace? [Ninja umí i zkratky rychlého přidání ze Super Productivity, Todoistu, TickTicku, Obsidianu a dalších](/cs/help/ninja-short-syntax) a při psaní je překládá do běžných slov. Aby slovo zůstalo textem, dej ho do uvozovek (`\"pátek\" večírek`) nebo klikni na jeho štítek. Viz [data, kterým Ninja rozumí](/cs/help/ninja-dates). Ninja i kalendář jsou zdarma a [upozornění zvoní s Pro](/cs/help/reminders)."
       ]
     },
     "ninja-dates": {
       "q": "Jaká data a časy můžu psát do Ninja?",
       "a": [
-        "Ninja čte data tak, jak bys je řekl člověku. Napiš samotné datum, třeba `zítra` nebo `příští pátek`, a první řádek otevře kalendář v ten den. Za `+` stejná slova určí den nové položky:",
-        "- Dny: `dnes večer`, `tento pátek`, `pozítří`, `2026-12-24`\n- Časy a délky: `poledne`, `15:00`, `9-17`, `15:00 na 30 min`, `na 3 dny`\n- Rozsahy: `pá až ne`\n- Opakování: `každý den`, `každý druhý pátek`, `každý poslední pátek`, `každý pátek do 2026-12-20`, `každé pondělí 10 krát`\n- Upozornění: `1 h předem`, `upozornit 1 d a 1 h`",
-        "Datum číslicemi se řídí **Formátem data** v Nastavení > Datum a čas, takže `5.11.` se čte měsícem napřed nebo dnem napřed podle toho, jak to nastavíš. Rok zůstane rokem: `31.10.2027` nikdy není 20:27. Slova pro data se řídí jazykem aplikace a slovo `přidat` funguje jako `+`, stejně jako `add` v angličtině. [Ninja je zdarma](/cs/help/ninja)."
+        "Ninja čte data tak, jak je řekneš člověku. Napiš samotné datum, třeba `zítra` nebo `příští pátek`, a první řádek otevře kalendář v ten den. Za `+` stejná slova určí den nové položky a před `>>` [nastaví úkolu připomínku nebo opakování přímo v řádku](/cs/help/ninja-add-to-list) (v 9:00, když vynecháš čas):",
+        "- Dny: `dnes večer`, `tuto sobotu`, `pozítří`, `za 3 dny`, `31.10.`, `2026-12-24`\n- Časy a délky: `poledne`, `15:00`, `9-17`, `15:00 na 30 min`, `na 3 dny`\n- Rozsahy: `pá až ne`, `20.-25.10.`\n- Opakování: `každý pracovní den`, `každý druhý pátek`, `poslední pátek každý měsíc`, `každý pátek do 20.12.`, `každé pondělí 10 krát`\n- Upozornění události: `1 h předem`, `upozornit 1 d a 1 h`",
+        "Datum číslicemi se řídí **Formátem data** v Nastavení > Kalendář > Datum a čas, takže `5.11.` se čte měsícem napřed nebo dnem napřed podle toho, jak to nastavíš. Rok zůstane rokem: `31.10.2027` nikdy není 20:27. Slova pro data se řídí jazykem aplikace a slovo `přidat` funguje jako `+`, stejně jako `add` v angličtině. Máš radši symbolové zkratky z jiné aplikace? Viz [podporovaná syntaxe rychlého přidání](/cs/help/ninja-short-syntax). [Ninja je zdarma](/cs/help/ninja) a [připomínky zvoní s Pro](/cs/help/reminders)."
+      ]
+    },
+    "ninja-short-syntax": {
+      "q": "Rozumí Ninja syntaxi rychlého přidání z Todoistu, Super Productivity, TickTicku nebo jiných aplikací?",
+      "a": [
+        "Ano - a nic z toho si nemusíš pamatovat. Ninja je navržený tak, aby rozuměl přirozeným běžným slovům v tvém jazyce, bez učení jakékoli syntaxe. Pokud ale tvoje prsty už znají zkratky z jiné aplikace, Ninja (`Cmd+K` nebo `Q`), přidávání do seznamu přes `>>` i pole pro rychlé přidání v Úkolech jim rozumí také - a při psaní ti pod řádkem nenápadně ukážou verzi běžnými slovy.",
+        "`+Meet Anna for coffee #friends @13:00 t60m p1`",
+        "Tento řádek vytvoří na dnešek položku od 13:00 do 14:00 se značkou `#friends` a vysokou prioritou (`P1`) - a Ninja hned pod ním napoví `Bez symbolů: 13:00 na 60 min high priority`. Kliknutím na nápovědu přepneš na běžná slova, nebo kliknutím na libovolný štítek ponecháš dané slovo v názvu.",
+        "**Podporovaná syntaxe podle aplikace:**",
+        "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (datum), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (délka), `+Folder`, `#tag`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` nebo `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Folder`, `#tag`, přirozená data\n- **Things 3:** `#tag`, `tod` / `tom`, `this evening`, přirozená data a časy\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#tag`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#tag`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#tag`\n- **Vikunja:** `+Folder`, přirozená data a časy\n- **Obsidian Tasks:** `#tag`, priorita (`🔺` / `⏫` Vysoká, `🔼` Střední, `🔽` Nízká), data (`📅` / `🛫` / `⏳ 2026-12-12`), opakování (`🔁 every week`)\n- **todo.txt:** na začátku `(A)` / `(B)` / `(C)`, `+Folder`, `due:2026-12-12`, `t:2026-12-12`",
+        "E-maily (`max@example.com`), kódy velkými písmeny (`Fix P1`), typy souborů (`mp3`) a interpunkce (`Done!`) zůstávají v názvu beze změny. Všechno běží lokálně na tvém zařízení. [Ninja](/cs/help/ninja) i priority jsou zdarma a [připomínky úkolů](/cs/help/reminders) jsou součástí Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Jak přidám úkoly do seznamu, aniž bych ho otevřel?",
       "a": [
-        "V Ninja napiš úkoly, pak `>>` a název seznamu a stiskni Enter: `mléko, vejce >> nák` přidá dva úkoly na konec seznamu Nákup a ty zůstaneš tam, kde jsi. Stačí pár písmen názvu. Název, který žádný seznam zatím nemá, založí nový seznam s těmito úkoly. Do poznámky nebo záznamu v deníku se text vloží jako odstavec.",
-        "Čárky oddělují úkoly a uvozovky čárku zachovají, takže `\"ponožky, teplé\", nabíječka` vytvoří dva. Oznámení potvrdí, co se přidalo, a když je ten seznam otevřený, jedno Vrátit zpět to vezme zpět. Ninja nikdy nezapisuje do [položky za tvým PINem](/cs/help/locked-vs-protected), do položky jen pro čtení ani do nástěnky Kanban. [Úkoly](/cs/help/tasks) i Ninja jsou zdarma."
+        "V Ninja napiš úkoly, pak `>>` a název seznamu a stiskni Enter: `mléko, vejce >> nák` přidá dva úkoly na konec seznamu Nákup a ty zůstaneš ve své poznámce. Stačí pár písmen názvu a nový název ti ten seznam rovnou založí. V seznamu úkolů se [data, časy, opakování](/cs/help/ninja-dates) a priority (třeba `Zavolat zubaři zítra 9:00 p1 >> Pochůzky`) zobrazí v náhledu a uloží jako štítky připomínky a priority přímo v řádku (v 9:00, když neuvedeš čas). Do poznámky nebo záznamu v deníku se text vloží jako odstavec.",
+        "Čárky oddělují úkoly a uvozovky čárku zachovají, takže `\"ponožky, teplé\", nabíječka` vytvoří dva. Oznámení potvrdí, co se přidalo, a když je ten seznam otevřený, jedno Vrátit zpět to vezme zpět. Ninja nikdy nezapisuje do [položky za tvým PINem](/cs/help/locked-vs-protected), do položky jen pro čtení ani do kanbanové tabule. [Úkoly](/cs/help/tasks), priority i Ninja jsou zdarma; [připomínky úkolů](/cs/help/reminders) potřebují Pro."
       ]
     },
     "window-zoom": {
@@ -1238,7 +1347,7 @@
     "date-format": {
       "q": "Můžu změnit, jak se zobrazuje datum?",
       "a": [
-        "Ano, v Nastavení > Datum a čas. **Formát data** nabízí Automaticky, Nejdřív den, Nejdřív měsíc a Nejdřív rok (ISO) a **Formát času** nabízí Automaticky, 24hodinový a 12hodinový. Automaticky se řídí jazykem aplikace a regionem každého zařízení a tvoje volba platí na všech tvých zařízeních.",
+        "Ano, v Nastavení > Kalendář > Datum a čas. **Formát data** nabízí Automaticky, Nejdřív den, Nejdřív měsíc a Nejdřív rok (ISO) a **Formát času** nabízí Automaticky, 24hodinový a 12hodinový. Automaticky se řídí jazykem aplikace a regionem každého zařízení a tvoje volba platí na všech tvých zařízeních.",
         "[Záznamy v deníku dostávají název podle data](/cs/help/journal) a **Názvy záznamů v deníku** na stejném místě nabízejí hotové formáty ve tvém formátu data, nebo **Vlastní vzor**, ve kterém si sestavíš vlastní z tokenů jako `YYYY`, `MMMM` a `ddd`, přičemž slova v hranatých závorkách zůstanou tak, jak je napíšeš. Nový vzor platí jen pro nové záznamy. Dnešní datum vložíš do kterékoli poznámky zkratkou Cmd+; na Macu nebo Ctrl+; na Windows a Linuxu, a když přidáš Shift, vloží se i čas. Všechno je to zdarma."
       ]
     },
@@ -1246,7 +1355,7 @@
       "q": "Jde seznam úkolů vyčistit, seřadit nebo přeskládat?",
       "a": [
         "Ano. Nabídka „...“ u poznámky má **Odškrtnout všechny položky**, když chceš seznam použít znovu, **Smazat zaškrtnuté položky**, když chceš odklidit hotové, a **Seřadit položky podle stavu**, které přesune zaškrtnuté položky pod ostatní. Každá z nich se ukáže, jen když by něco změnila. Mazání se nejdřív zeptá a řazení i odškrtnutí všech jde vrátit zpět přes Cmd+Z nebo Ctrl+Z. Dole v poznámce se počítá tvůj postup, třeba „Zaškrtnuto 3 z 6“.",
-        "Ručně položky přeskládáš tak, že přetáhneš úchyt na konci položky. Vnořené položky se přesunou s ní a Esc přetahování zruší. Na počítači se úchyt ukáže, když na položku najedeš ukazatelem, a na dotykové obrazovce zůstává slabě vidět. Zaškrtnutá položka se ve výchozím nastavení přesune pod nezaškrtnuté ve svém seznamu; vypnout to můžeš volbou **Přesouvat zaškrtnuté položky dolů** v Nastavení > Editor. Všechno je to zdarma."
+        "Ručně položky přeskládáš tak, že přetáhneš úchyt na konci položky. Vnořené položky se přesunou s ní a Esc přetahování zruší. Na počítači se úchyt ukáže, když na položku najedeš ukazatelem, a na dotykové obrazovce zůstává slabě vidět. Zaškrtnutá položka se ve výchozím nastavení přesune pod nezaškrtnuté ve svém seznamu; v Nastavení > Úkoly pod volbou **Po zaškrtnutí** to můžeš změnit na **Ponechat na místě** nebo **Seskupit** (do sbalitelné sekce Dokončené). Všechno je to zdarma."
       ]
     },
     "find-in-note": {
@@ -1281,7 +1390,7 @@
       "q": "Fungují připomínky z kalendáře, i když je aplikace zavřená?",
       "a": [
         "Na telefonu ano: až 64 upozornění, nejvýš 400 dní dopředu, se předá přímo telefonu, takže zazvoní, i když je PrivacyNotes zavřené; otevřením a odemknutím aplikace se předají další. V desktopové aplikaci připomínka zazvoní, dokud aplikace běží, a v prohlížeči, dokud je PrivacyNotes otevřené v kartě. Každé zařízení si plánuje připomínky z položek, které má u sebe, takže žádná připomínka nepřichází ze serveru a název, čas a den položky se synchronizují jen uvnitř zašifrované položky.",
-        "Upozornění přidáš z řádku Upozornění v zobrazení Termín u položky, nejvýš pět na položku, a výchozí hodnoty nastavíš v Nastavení > Datum a čas > Kalendář, kde je také „Zobrazovat názvy v připomínkách“. [Položka za tvým PINem](/cs/help/locked-vs-protected) vždycky zazvoní jen jako „Připomínka“ a čas, a stejně tak každé upozornění naplánované, když je zapnutý zámek aplikace. Upozornění předané dřív, než byl zámek zapnutý, si může název ponechat, dokud nezazvoní. Připomínky jsou součástí Pro; [samotný kalendář je zdarma](/cs/help/calendar)."
+        "Upozornění přidáš z řádku Upozornění v zobrazení Termín u položky, nejvýš pět na položku, a výchozí hodnoty nastavíš v Nastavení > Kalendář. Najdeš tam i volbu „Zobrazovat názvy v připomínkách“ se štítky podle typu, takže si vybereš, která upozornění ukážou název na zamykací obrazovce (položky trezoru a léky zůstávají ve výchozím nastavení skryté). [Položka za tvým PINem](/cs/help/locked-vs-protected) vždycky zazvoní jen jako „Připomínka“ a čas, a stejně tak každé upozornění naplánované, když je zapnutý zámek aplikace. Upozornění předané dřív, než byl zámek zapnutý, si může název ponechat, dokud nezazvoní. Připomínky jsou součástí Pro; [samotný kalendář je zdarma](/cs/help/calendar)."
       ]
     },
     "calendar-time-zones": {
@@ -1372,8 +1481,8 @@
     "medication-reminder-privacy": {
       "q": "Ukazuje připomínka léku jeho název?",
       "a": [
-        "Ne. Každá připomínka léku hlásí „Připomínka léků“ a čas, ať jde o jakýkoli lék, takže zamčená obrazovka ani seznam oznámení nikdy neukáže, co bereš. Platí to i tehdy, když je [pro tvoje položky v kalendáři](/cs/help/reminders) zapnuté „Zobrazovat názvy v připomínkách“.",
-        "V telefonu se časy připomínek předají telefonu předem, aby zazvonily i při zavřené aplikaci, a tato upozornění nesou jen tento text a čas. Klepnutí na jedno z nich otevře aplikaci u dnešního záznamu nálady, kde dávku označíš."
+        "Ve výchozím nastavení ne. Připomínky léků hlásí „Připomínka léků“ a čas, takže zamčená obrazovka ani seznam oznámení neukáže, co bereš. Pokud chceš zobrazovat i název léku, zapni [pro svá upozornění](/cs/help/reminders) štítek **Léky** v Nastavení > Kalendář > Zobrazovat názvy v připomínkách; dokud je zapnutý zámek aplikace, zůstávají upozornění i nadále obecná.",
+        "V telefonu se časy připomínek předají telefonu předem, aby zazvonily i při zavřené aplikaci. Klepnutí na jedno z nich otevře aplikaci u dnešního záznamu nálady, kde dávku označíš."
       ]
     },
     "medication-supply": {

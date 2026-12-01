@@ -2,8 +2,9 @@
  * Inline `#tags` in Markdown note bodies.
  *
  * One grammar and one scanner shared across the live editor decorations,
- * sidebar tag counts/filtering, search, graph, bulk rename/delete, importers,
- * the Markdown folder adapter, and HTML export rendering.
+ * sidebar tag counts for explicit tags, filtering, search, graph, bulk
+ * rename/delete, importers, the Markdown folder adapter, and HTML export
+ * rendering.
  *
  * Kept free of Dexie, TipTap and React imports so BurnNote / export chunks and
  * the boot path stay light.
@@ -16,8 +17,9 @@ import { MARKDOWN_NOTE_TYPES } from './noteTypes';
 /** Max characters in a single tag. Kept equal to `TAG_MAX_LENGTH` in notesRepo.ts. */
 const INLINE_TAG_MAX_LENGTH = 30;
 
-/** A tag that can appear inline as `#tag` without breaking at whitespace. */
-export const INLINE_TAG_RE = /^[\p{L}_][\p{L}\p{N}_/-]*$/u;
+/** A tag that can appear inline as `#tag` without breaking at whitespace.
+ *  Slash separates segments; trailing or empty segments (`foo/`, `a//b`) are not tags. */
+export const INLINE_TAG_RE = /^[\p{L}_][\p{L}\p{N}_-]*(?:\/[\p{L}\p{N}_-]+)*$/u;
 
 /** CSS hex color lengths rejected so `#fff`, `#f46d24` and `#1e40af80` stay colors. */
 const CSS_HEX_RE = /^([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -55,9 +57,9 @@ export function findInlineTagSpansInText(text: string): InlineTagSpan[] {
   let match: RegExpExecArray | null;
   while ((match = INLINE_TAG_SCAN_RE.exec(text)) !== null) {
     const raw = match[2];
-    if (!raw || !/^[\p{L}_]/u.test(raw)) continue;
+    if (!raw || !INLINE_TAG_RE.test(raw)) continue;
     if (CSS_HEX_RE.test(raw)) continue;
-    const tag = clipGraphemes(raw, INLINE_TAG_MAX_LENGTH);
+    const tag = clipGraphemes(raw, INLINE_TAG_MAX_LENGTH).replace(/\/+$/, '');
     if (!tag) continue;
     const from = match.index + match[1]!.length;
     spans.push({ tag, raw, from, to: from + 1 + raw.length });
@@ -244,18 +246,6 @@ export function noteHasTag(
     return false;
   }
   return effectiveNoteTags(note, false).includes(tag);
-}
-
-/** Whether `note` carries at least one note-level or inline tag. */
-export function noteHasAnyTag(
-  note: TagBearingNote,
-  isLocked = false,
-): boolean {
-  if (note.tags.length > 0) return true;
-  if (isLocked || !hasMarkdownBody(note.type) || !note.body || !note.body.includes('#')) {
-    return false;
-  }
-  return effectiveNoteTags(note, false).length > 0;
 }
 
 /** Whether two markdown bodies contain the exact same set of inline `#tags`.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect &amp; PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes liest nur die Gesundheitswerte, die du ausdrücklich einschaltest (wie Schritte, Schlaf, Ruhepuls, Blutdruck, Gewicht, Wasser, Koffein oder Training), um deine täglichen Tagebuch-Tracker auszufüllen.\n\nDeine Gesundheitsdaten werden auf deinem Gerät gelesen und verschlüsselt. PrivacyNotes schreibt nie in Health Connect, verkauft oder teilt Gesundheitsdaten nie und nutzt sie nie für Werbung.</string>
+    <string name="pn_hs_rationale_policy">Datenschutzerklärung</string>
+    <string name="pn_hs_rationale_close">Schließen</string>
+</resources>

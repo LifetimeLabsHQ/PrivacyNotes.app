@@ -134,6 +134,7 @@ export default function GraphWidget() {
           showFolderHalos={false}
           repelStrength={3600}
           layoutLocked
+          compact
           dark={dark}
           ariaLabel={t('notes:footer.graph')}
         />

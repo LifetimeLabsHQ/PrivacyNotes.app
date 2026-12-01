@@ -298,6 +298,9 @@
     "collapse": "Sectie inklappen",
     "expand": "Sectie uitklappen"
   },
+  "completedTasks": {
+    "title": "Voltooid"
+  },
   "math": {
     "sourceLabel": "LaTeX-broncode"
   },
@@ -381,6 +384,8 @@
     "cardCount_one": "{{count}} kaart",
     "cardCount_other": "{{count}} kaarten",
     "addColumn": "Kolom toevoegen",
+    "syncDone": "Afgevinkte naar Klaar verplaatsen",
+    "doneColumn": "Kolom Klaar",
     "removeBoard": "Bord verwijderen",
     "moveTo": "Verplaatsen naar"
   },

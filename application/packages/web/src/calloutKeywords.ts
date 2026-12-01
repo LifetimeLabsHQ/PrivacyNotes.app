@@ -113,13 +113,84 @@ const COLUMN_COLORS = {
 
 export type ColumnColor = keyof typeof COLUMN_COLORS;
 
+/** Metadata token (`> [!fold|completed]- Completed`) marking the collapsible
+ *  section where grouped completed tasks live. */
+export const COMPLETED_FOLD_META = 'completed';
+
 export function isColumnColor(key: string | null | undefined): key is ColumnColor {
   return !!key && Object.prototype.hasOwnProperty.call(COLUMN_COLORS, key);
 }
 
+/** Per-board options carried in `> [!kanban|...]+` callout metadata.
+ *  A bare `> [!kanban]+` has checkboxes off and Done-column sync on.
+ *  Opting in to checkboxes writes `check` (`> [!kanban|check]+`); turning off
+ *  Done-column sync writes `nosync` (`> [!kanban|check-nosync]+`). */
+export interface KanbanBoardOptions {
+  checkboxes: boolean;
+  syncDone: boolean;
+}
+
+const CHECK_TOKEN = 'check';
+const NOSYNC_TOKEN = 'nosync';
+const DONE_TOKEN = 'done';
+
+function metaTokens(meta: string | null | undefined): string[] {
+  return meta ? meta.split('-').filter(Boolean) : [];
+}
+
+/** Reads board options from `> [!kanban|<meta>]+`. */
+export function parseKanbanMeta(meta: string | null | undefined): KanbanBoardOptions {
+  const tokens = metaTokens(meta).map((t) => t.toLowerCase());
+  return {
+    checkboxes: tokens.includes(CHECK_TOKEN),
+    syncDone: !tokens.includes(NOSYNC_TOKEN),
+  };
+}
+
+/** Serializes board options back into callout metadata, preserving any unknown tokens. */
+export function formatKanbanMeta(opts: KanbanBoardOptions, existing?: string | null): string | null {
+  const rest = metaTokens(existing).filter((t) => {
+    const low = t.toLowerCase();
+    return low !== CHECK_TOKEN && low !== NOSYNC_TOKEN;
+  });
+  if (opts.checkboxes) rest.push(CHECK_TOKEN);
+  if (!opts.syncDone) rest.push(NOSYNC_TOKEN);
+  return rest.length ? rest.join('-') : null;
+}
+
+/** True when a column's metadata explicitly marks it as the board's Done column. */
+export function isColumnMarkedDone(meta: string | null | undefined): boolean {
+  return metaTokens(meta).some((t) => t.toLowerCase() === DONE_TOKEN);
+}
+
+/** Serializes a column's color and Done flag into callout metadata, preserving unknown tokens. */
+export function formatColumnMeta(color: string | null, done: boolean, existing?: string | null): string | null {
+  const rest = metaTokens(existing).filter((t) => {
+    const low = t.toLowerCase();
+    return !isColumnColor(low) && low !== DONE_TOKEN;
+  });
+  const out: string[] = [];
+  if (color) out.push(color);
+  out.push(...rest);
+  if (done) out.push(DONE_TOKEN);
+  return out.length ? out.join('-') : null;
+}
+
+/** The palette color carried by a column's metadata (`green`, `green-done`), or null. */
+export function columnColorOf(meta: string | null | undefined): ColumnColor | null {
+  for (const token of metaTokens(meta)) {
+    const low = token.toLowerCase();
+    if (isColumnColor(low)) return low;
+  }
+  return null;
+}
+
 /** The color of a callout: a column reads its metadata, every other type its table row. */
 export function calloutColorOf(type: CalloutType, meta: string | null | undefined): CalloutColor {
-  if (type === 'column' && isColumnColor(meta)) return COLUMN_COLORS[meta];
+  if (type === 'column') {
+    const col = columnColorOf(meta);
+    if (col) return COLUMN_COLORS[col];
+  }
   return CALLOUT_COLORS[type];
 }
 

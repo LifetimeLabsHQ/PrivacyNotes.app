@@ -10,10 +10,10 @@
  */
 import { browser } from 'wxt/browser';
 
-export type ShortcutCommand = '_execute_action' | 'copy-login' | 'save-note' | 'lock-vault' | 'generate-password' | 'save-bookmark' | 'new-note';
+export type ShortcutCommand = '_execute_action' | 'copy-login' | 'save-note' | 'lock-vault' | 'generate-password' | 'save-bookmark' | 'save-tabs' | 'new-note';
 export type Shortcuts = Partial<Record<ShortcutCommand, string>>;
 
-export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = ['_execute_action', 'copy-login', 'save-note', 'save-bookmark', 'new-note', 'generate-password', 'lock-vault'];
+export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = ['_execute_action', 'copy-login', 'save-note', 'save-bookmark', 'save-tabs', 'new-note', 'generate-password', 'lock-vault'];
 
 /** Each command's key, or no entry when it has none. Firefox names the
  *  toolbar command `_execute_action` like Chrome under Manifest V3. */

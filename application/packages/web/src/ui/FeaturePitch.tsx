@@ -40,10 +40,12 @@ export function PitchBadge({ children }: { children: ReactNode }) {
   );
 }
 
-export function FeaturePitch({ banner, intro, chips, uses, facts, tagline, actions, footer }: {
+export function FeaturePitch({ banner, intro, chips, chipsNote, uses, facts, tagline, actions, footer }: {
   banner: { tone: keyof typeof BANNER; icon: ReactNode; title: string; sub: string; badge?: ReactNode };
   intro: ReactNode;
   chips: readonly PitchItem[];
+  /** Quiet clarification centered under the chip row. */
+  chipsNote?: ReactNode;
   /** Three short use tiles; leave them out when richer examples follow the pitch. */
   uses?: readonly PitchItem[];
   facts: readonly [PitchFact, PitchFact];
@@ -65,9 +67,9 @@ export function FeaturePitch({ banner, intro, chips, uses, facts, tagline, actio
         {banner.badge}
       </div>
 
-      <p className="text-small text-pn-muted text-center mb-3">{intro}</p>
+      <p className="text-small text-pn-muted text-center text-pretty mb-3">{intro}</p>
 
-      <div className="flex flex-wrap justify-center gap-1.5 mb-4">
+      <div className={`flex flex-wrap justify-center gap-1.5 ${chipsNote ? 'mb-2' : 'mb-4'}`}>
         {chips.map(({ icon, label }) => (
           <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-divider px-2.5 py-1 text-small text-pn-soft">
             <span className="text-pn-muted">{icon}</span>
@@ -76,11 +78,13 @@ export function FeaturePitch({ banner, intro, chips, uses, facts, tagline, actio
         ))}
       </div>
 
+      {chipsNote && <p className="text-meta text-pn-muted text-center text-pretty mb-4">{chipsNote}</p>}
+
       {uses && <div className="grid grid-cols-3 gap-2 mb-3">
         {uses.map(({ icon, label }) => (
           <div key={label} className="rounded-md bg-surface-1 px-2 py-2.5 text-center">
             <span className="flex justify-center text-pn-muted">{icon}</span>
-            <p className="mt-1.5 text-meta leading-snug text-pn-soft">{label}</p>
+            <p className="mt-1.5 text-meta leading-snug text-pn-soft text-pretty">{label}</p>
           </div>
         ))}
       </div>}
@@ -90,8 +94,8 @@ export function FeaturePitch({ banner, intro, chips, uses, facts, tagline, actio
           <div key={f.title} className={`flex flex-1 items-center gap-2 ${i ? 'border-s border-divider ps-3' : ''}`}>
             <span className="shrink-0">{f.icon}</span>
             <div className="min-w-0">
-              <p className="text-small font-medium text-pn leading-snug">{f.title}</p>
-              <p className="text-meta text-pn-muted leading-snug">{f.sub}</p>
+              <p className="text-small font-medium text-pn leading-snug text-pretty">{f.title}</p>
+              <p className="text-meta text-pn-muted leading-snug text-pretty">{f.sub}</p>
             </div>
           </div>
         ))}
@@ -99,7 +103,7 @@ export function FeaturePitch({ banner, intro, chips, uses, facts, tagline, actio
 
       <div className={`flex items-center gap-2 ${actions ? '' : 'justify-center'}`}>
         <span className="shrink-0 text-pn-muted">{tagline.icon}</span>
-        <p className={`min-w-0 text-small text-pn-muted leading-snug ${actions ? 'flex-1' : 'text-center'}`}>{tagline.label}</p>
+        <p className={`min-w-0 text-small text-pn-muted leading-snug text-pretty ${actions ? 'flex-1' : 'text-center'}`}>{tagline.label}</p>
         {actions}
       </div>
 

@@ -1,4 +1,5 @@
-import { db, IDENTITY_BINDING_KEY, KEY_RING_CACHE_KEY, QUICK_NOTE_INBOX_KEY, reopenDb, requestPersistence, type LocalNote } from './db';
+import { db, IDENTITY_BINDING_KEY, KEY_RING_CACHE_KEY, notesWriteCount, QUICK_NOTE_INBOX_KEY, reopenDb, requestPersistence, type LocalNote } from './db';
+import { isRecord } from './isRecord';
 import { startAutoLocation } from './autoLocation';
 import { bumpNotesCreated } from './notesCreated';
 import { perfSpan } from './perf';
@@ -10,9 +11,16 @@ import { recordLedgerWrite, type LedgerWrite } from './dayLedger';
 import { withoutSourceIdentity } from './schedule';
 import { storedHoldIds } from './massDelete';
 import { UNOPENED_ROWS_KEY, unopenedRowIds } from './unopenedRows';
+// Step 3's list of versions that wait on the person's storage: every use behind the literal.
+import { clearWaiting } from './waitingVersions';
+import { clearHistoryBlobRefs } from './historyBlobRefs';
+import { clearLastNotesSyncMode, clearVersionListState, readLastNotesSyncMode } from './ownStorageVersionListState';
+import { clearCleanupState } from './ownStorageCleanupState';
+import { clearRestoreRecord } from './ownStorageRestoreState';
 import { clipGraphemes } from './clipText';
 import { isDemoMode } from './demo';
 import { isLocalTruthOnly, LOCAL_ONLY_OWNER_KEY, NEVER_SYNCED_OWNER_KEY } from './localOnly';
+import { BRIDGE_LOG_KEY, BRIDGE_REVS_KEY, BRIDGE_SETTINGS_KEY } from './bridge/bridgeKeys';
 import {
   extractInlineTags,
   noteHasInlineTag,
@@ -223,11 +231,17 @@ export async function createNote(
   {
     counted = true,
     id,
+    pinProtected = false,
+    trackers,
   }: {
     counted?: boolean;
     /** A derived id, for an item every device must create under the same
      *  id (an extension clip). The caller checks that none exists. */
     id?: string;
+    /** Initial PIN gate set atomically at creation (never unguarded in IndexedDB). */
+    pinProtected?: boolean;
+    /** Initial trackers map set atomically at creation (so custom fields / extra URLs never need a second write). */
+    trackers?: Record<string, unknown>;
   } = {},
 ): Promise<LocalNote> {
   // First real write is the contextual moment to ask for persistent
@@ -247,9 +261,10 @@ export async function createNote(
     trashed: 0,
     starred: starred ? 1 : 0,
     locked: 0,
-    pinProtected: 0,
+    pinProtected: pinProtected ? 1 : 0,
     type,
     folderId,
+    ...(trackers ? { trackers } : {}),
   };
   await db.notes.put(note);
   // Count the create for milestones and the ledger. The importer writes rows
@@ -297,11 +312,13 @@ export async function updateNote(
   return written;
 }
 
-type NotePatch = Partial<Pick<LocalNote, 'title' | 'body' | 'tags' | 'type' | 'trackers' | 'folderId'>>;
+type NotePatch = Partial<Pick<LocalNote, 'title' | 'body' | 'tags' | 'type' | 'trackers' | 'folderId' | 'starred' | 'pinProtected'>>;
 
 type UpdateOpts = {
   edit?: false;
   editedAt?: string;
+  /** When false, skip recording writing stats in dayLedger (e.g. agent edits). */
+  counted?: boolean;
   /** Told the stamps the write stored, inside its transaction. */
   onWrite?: (stored: { updatedAt: string; editedAt: string }) => void;
 };
@@ -330,6 +347,327 @@ export async function updateNoteFrom(
   });
   if (ledger.write) recordLedgerWrite(ledger.write);
   return written;
+}
+
+/** `db.kv` key holding opaque UUIDs and `day:YYYY-MM-DD` tokens of permanently
+ *  deleted Health Sync journal entries so Empty Trash / cross-device deletes
+ *  (both derived-ID and check-in-created random-ID entries) never resurrect
+ *  once sync removes the local tombstone row. Contains zero note text or health
+ *  values and is cleared in ACCOUNT_KV_KEYS on sign-out. */
+const HEALTH_SYNC_DELETED_IDS_KEY = 'healthSyncDeletedIds';
+const HEALTH_SYNC_DELETED_IDS_CAP = 2000;
+
+/** Extract deletion-memory tokens (`[note.id, 'day:YYYY-MM-DD']`) for a
+ *  journal row carrying Health Sync provenance. */
+export function healthDeleteTokensOf(note: LocalNote): string[] {
+  if (note.type !== 'journal' || !isRecord(note.trackers?.healthSync)) return [];
+  const out = [note.id];
+  const jd = note.trackers.journalDate;
+  if (typeof jd === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(jd)) {
+    out.push(`day:${jd}`);
+  }
+  return out;
+}
+
+async function readDeletedHealthSyncIds(): Promise<Set<string>> {
+  const raw = (await db.kv.get(HEALTH_SYNC_DELETED_IDS_KEY))?.value;
+  if (typeof raw !== 'string') return new Set();
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((x): x is string => typeof x === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+/** Remember opaque IDs of permanently deleted Health Sync journal entries so
+ *  later Health Sync passes never recreate them. Call inside a Dexie
+ *  transaction that includes `db.kv`. */
+export async function rememberDeletedHealthSyncIds(ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const prev = [...(await readDeletedHealthSyncIds())];
+  const seen = new Set(prev);
+  let added = false;
+  for (const id of ids) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      prev.push(id);
+      added = true;
+    }
+  }
+  if (!added) return;
+  const kept = prev.length > HEALTH_SYNC_DELETED_IDS_CAP ? prev.slice(prev.length - HEALTH_SYNC_DELETED_IDS_CAP) : prev;
+  await db.kv.put({ key: HEALTH_SYNC_DELETED_IDS_KEY, value: JSON.stringify(kept) });
+}
+
+export type HealthSyncBatchDecision =
+  | { kind: 'noop' }
+  | { kind: 'update'; id: string; trackers: Record<string, unknown> }
+  | { kind: 'create'; id: string; title: string; trackers: Record<string, unknown>; editedAt: string }
+  | { kind: 'tombstone'; id: string; trackers: Record<string, unknown> };
+
+export interface HealthSyncBatchResult {
+  created: Array<{ day: string; id: string }>;
+  updated: Array<{ id: string; trackers: Record<string, unknown>; updatedAt: string }>;
+  tombstoned: Array<{ day: string; id: string }>;
+  quotaStopped: boolean;
+}
+
+/** Lightweight ID-only journal index reused across chunks of one Health Sync
+ *  run so multi-chunk backfills avoid rescanning every note body inside an
+ *  `rw` transaction while `notesWriteCount()` stays unchanged. */
+export interface HealthJournalIndex {
+  writeCount: number;
+  idsByDay: Map<string, string[]>;
+}
+
+/**
+ * Commit one chunk of Health Sync journal changes atomically inside a single
+ * Dexie `rw` transaction, reusing `writePatch` (`edit: false`) so `editedAt`
+ * and version history stay untouched on existing entries, and never inflating
+ * `dayLedger`, `notesCreated`, or `startAutoLocation` on newly created rows.
+ * Deterministic HMAC IDs must be precomputed BEFORE calling this function.
+ * Spec: docs/internal/plans/health-sync.md (section 4.3)
+ */
+export async function applyHealthSyncBatch(params: {
+  days: readonly string[];
+  derivedIds: Readonly<Record<string, string>>;
+  maxLiveNotes: number;
+  isPersonal: (n: LocalNote) => boolean;
+  pickEntry: (candidates: readonly LocalNote[], day: string) => LocalNote | undefined;
+  journalDayOf: (n: LocalNote) => string | null;
+  isStillActive: () => boolean;
+  journalIndex?: HealthJournalIndex;
+  decide: (
+    day: string,
+    ctx: {
+      existing: LocalNote | undefined;
+      anyJournalOnDay: boolean;
+      derivedIdExists: boolean;
+      canCreateMore: boolean;
+    },
+  ) => HealthSyncBatchDecision;
+}): Promise<HealthSyncBatchResult> {
+  void requestPersistence();
+  const created: Array<{ day: string; id: string }> = [];
+  const updated: Array<{ id: string; trackers: Record<string, unknown>; updatedAt: string }> = [];
+  const tombstoned: Array<{ day: string; id: string }> = [];
+  let quotaStopped = false;
+
+  // Build or refresh the lightweight ID-only journal index OUTSIDE the `rw`
+  // transaction so typing saves are never blocked by a full-vault scan.
+  let preparedIndex: { writeCount: number; idsByDay: Map<string, string[]> } | null = null;
+  if (params.journalIndex && params.journalIndex.writeCount === notesWriteCount()) {
+    preparedIndex = {
+      writeCount: params.journalIndex.writeCount,
+      idsByDay: params.journalIndex.idsByDay,
+    };
+  } else {
+    const wcBefore = notesWriteCount();
+    const liveScan = await db.notes.where('deleted').equals(0).toArray();
+    if (!params.isStillActive()) return { created, updated, tombstoned, quotaStopped };
+    if (notesWriteCount() === wcBefore) {
+      const idsByDay = new Map<string, string[]>();
+      for (const n of liveScan) {
+        if (n.type !== 'journal') continue;
+        const d = params.journalDayOf(n);
+        if (!d) continue;
+        let bucket = idsByDay.get(d);
+        if (!bucket) { bucket = []; idsByDay.set(d, bucket); }
+        bucket.push(n.id);
+      }
+      preparedIndex = { writeCount: wcBefore, idsByDay };
+    }
+  }
+
+  let beforeTxWrites = notesWriteCount();
+  let mutated = false;
+  const ABORTED = Symbol('health-sync-aborted');
+
+  try {
+    await db.transaction('rw', db.notes, db.kv, async () => {
+      if (!params.isStillActive()) throw ABORTED;
+      beforeTxWrites = notesWriteCount();
+      const idList = Object.values(params.derivedIds);
+      const existingDerivedIds = await readDeletedHealthSyncIds();
+      const anyOnDay = new Set<string>();
+      const personalByDay = new Map<string, LocalNote[]>();
+      let liveCount = 0;
+
+      const indexLive = preparedIndex !== null && preparedIndex.writeCount === beforeTxWrites;
+      if (indexLive && preparedIndex) {
+        // Fast path: index-only live count + bulkGet of ONLY this chunk's journal
+        // rows and derived IDs (zero non-journal note bodies read inside `rw`).
+        liveCount = await db.notes.where('deleted').equals(0).count();
+        const fetchSet = new Set<string>(idList);
+        for (const day of params.days) {
+          const ids = preparedIndex.idsByDay.get(day);
+          if (ids) for (const id of ids) fetchSet.add(id);
+        }
+        const fetchIds = [...fetchSet];
+        const fetched = fetchIds.length > 0 ? await db.notes.bulkGet(fetchIds) : [];
+        const derivedSet = new Set(idList);
+        for (const r of fetched) {
+          if (!r) continue;
+          if (derivedSet.has(r.id)) existingDerivedIds.add(r.id);
+          if (r.deleted !== 0 || r.type !== 'journal') continue;
+          const d = params.journalDayOf(r);
+          if (!d) continue;
+          anyOnDay.add(d);
+          if (r.trashed === 0 && r.archived !== 1 && params.isPersonal(r)) {
+            let bucket = personalByDay.get(d);
+            if (!bucket) { bucket = []; personalByDay.set(d, bucket); }
+            bucket.push(r);
+          }
+        }
+      } else {
+        // Fallback when an external write landed between the read-only scan and
+        // the write lock: full atomic scan inside `rw`.
+        const allLive = await db.notes.where('deleted').equals(0).toArray();
+        const derivedRows = idList.length > 0 ? await db.notes.bulkGet(idList) : [];
+        for (const r of derivedRows) if (r) existingDerivedIds.add(r.id);
+        liveCount = allLive.length;
+        const rebuiltIdsByDay = new Map<string, string[]>();
+        for (const n of allLive) {
+          if (n.type !== 'journal') continue;
+          const d = params.journalDayOf(n);
+          if (!d) continue;
+          anyOnDay.add(d);
+          let idBucket = rebuiltIdsByDay.get(d);
+          if (!idBucket) { idBucket = []; rebuiltIdsByDay.set(d, idBucket); }
+          idBucket.push(n.id);
+          if (n.trashed === 0 && n.archived !== 1 && params.isPersonal(n)) {
+            let bucket = personalByDay.get(d);
+            if (!bucket) { bucket = []; personalByDay.set(d, bucket); }
+            bucket.push(n);
+          }
+        }
+        preparedIndex = { writeCount: beforeTxWrites, idsByDay: rebuiltIdsByDay };
+      }
+
+      const now = new Date().toISOString();
+      const ledger: LedgerSlot = {};
+      const tombstonedIds: string[] = [];
+
+      for (const day of params.days) {
+        if (!params.isStillActive()) throw ABORTED;
+        const candidates = personalByDay.get(day) ?? [];
+        const existing = candidates.length > 0 ? params.pickEntry(candidates, day) : undefined;
+        const derivedId = params.derivedIds[day];
+        const derivedIdExists = (derivedId ? existingDerivedIds.has(derivedId) : false) || existingDerivedIds.has(`day:${day}`);
+        const canCreateMore = liveCount < params.maxLiveNotes;
+
+        const decision = params.decide(day, {
+          existing,
+          anyJournalOnDay: anyOnDay.has(day),
+          derivedIdExists,
+          canCreateMore,
+        });
+
+        if (decision.kind === 'noop') continue;
+
+        if (decision.kind === 'create') {
+          if (liveCount >= params.maxLiveNotes) {
+            quotaStopped = true;
+            continue;
+          }
+          if (existingDerivedIds.has(decision.id) || existingDerivedIds.has(`day:${day}`)) continue;
+          const note: LocalNote = {
+            id: decision.id,
+            title: decision.title,
+            body: '',
+            tags: [],
+            createdAt: now,
+            updatedAt: now,
+            editedAt: decision.editedAt,
+            dirty: 1,
+            deleted: 0,
+            trashed: 0,
+            starred: 0,
+            locked: 0,
+            pinProtected: 0,
+            type: 'journal',
+            folderId: null,
+            trackers: decision.trackers,
+          };
+          await db.notes.add(note);
+          existingDerivedIds.add(note.id);
+          anyOnDay.add(day);
+          if (preparedIndex) {
+            let idBucket = preparedIndex.idsByDay.get(day);
+            if (!idBucket) { idBucket = []; preparedIndex.idsByDay.set(day, idBucket); }
+            idBucket.push(note.id);
+          }
+          liveCount += 1;
+          mutated = true;
+          created.push({ day, id: note.id });
+          continue;
+        }
+
+        if (decision.kind === 'update' && existing && existing.id === decision.id) {
+          let writtenStamp = existing.updatedAt;
+          const ok = await writePatch(
+            existing,
+            { trackers: decision.trackers },
+            undefined,
+            { edit: false, onWrite: (s) => { writtenStamp = s.updatedAt; } },
+            ledger,
+          );
+          if (ok) {
+            mutated = true;
+            updated.push({ id: existing.id, trackers: decision.trackers, updatedAt: writtenStamp });
+          }
+          continue;
+        }
+
+        if (decision.kind === 'tombstone' && existing && existing.id === decision.id) {
+          await db.notes.update(existing.id, {
+            deleted: 1,
+            trashed: 1,
+            dirty: 1,
+            trackers: decision.trackers,
+            updatedAt: nextStamp(existing.updatedAt),
+            editedAt: existing.editedAt ?? existing.updatedAt,
+          });
+          liveCount = Math.max(0, liveCount - 1);
+          mutated = true;
+          tombstonedIds.push(existing.id);
+          if (preparedIndex) {
+            const idBucket = preparedIndex.idsByDay.get(day);
+            if (idBucket) {
+              const next = idBucket.filter((id) => id !== existing.id);
+              if (next.length > 0) preparedIndex.idsByDay.set(day, next);
+              else preparedIndex.idsByDay.delete(day);
+            }
+          }
+          tombstoned.push({ day, id: existing.id });
+        }
+      }
+
+      if (tombstonedIds.length > 0) {
+        await rememberDeletedHealthSyncIds(tombstonedIds);
+      }
+    });
+  } catch (err) {
+    if (err === ABORTED) {
+      if (params.journalIndex) params.journalIndex.writeCount = -1;
+      return { created: [], updated: [], tombstoned: [], quotaStopped: false };
+    }
+    throw err;
+  }
+
+  if (params.journalIndex) {
+    const afterTxWrites = notesWriteCount();
+    const expectedWrites = mutated ? beforeTxWrites + 1 : beforeTxWrites;
+    if (preparedIndex && afterTxWrites === expectedWrites) {
+      params.journalIndex.writeCount = afterTxWrites;
+      params.journalIndex.idsByDay = preparedIndex.idsByDay;
+    } else {
+      params.journalIndex.writeCount = -1;
+    }
+  }
+
+  return { created, updated, tombstoned, quotaStopped };
 }
 
 /** Restore a split and remove its child in one transaction, only while both
@@ -372,9 +710,12 @@ async function writePatch(current: LocalNote, patch: NotePatch, updatedAt: strin
   const changesText =
     (patch.title !== undefined && patch.title !== current.title) ||
     (patch.body !== undefined && patch.body !== current.body) ||
-    // A login's custom fields and extra websites are content, not metadata.
-    (patch.trackers !== undefined && current.type === 'login' &&
-      JSON.stringify(patch.trackers?.login) !== JSON.stringify(current.trackers?.login));
+    // A vault item's custom fields (and extra websites) are content, not metadata.
+    (patch.trackers !== undefined && (
+      (current.type === 'login' && JSON.stringify(patch.trackers?.login) !== JSON.stringify(current.trackers?.login)) ||
+      (current.type === 'card' && JSON.stringify(patch.trackers?.card) !== JSON.stringify(current.trackers?.card)) ||
+      (current.type === 'ssh-key' && JSON.stringify(patch.trackers?.ssh) !== JSON.stringify(current.trackers?.ssh))
+    ));
   if (current.locked === 1 && changesText) return false;
   // A write that keeps a stamp it read earlier (a derived title, a title
   // repair from React state) never sends one older than the row's own: the
@@ -394,7 +735,7 @@ async function writePatch(current: LocalNote, patch: NotePatch, updatedAt: strin
     ((patch.title !== undefined && patch.title !== current.title) ||
       (patch.body !== undefined && patch.body !== current.body) ||
       (patch.tags !== undefined && JSON.stringify(patch.tags) !== JSON.stringify(current.tags)));
-  if (writing) ledger.write = { kind: 'edit', prevBody: current.body, nextBody: patch.body ?? current.body };
+  if (writing && opts?.counted !== false) ledger.write = { kind: 'edit', prevBody: current.body, nextBody: patch.body ?? current.body };
   return true;
 }
 
@@ -445,9 +786,13 @@ export async function restoreNote(id: string): Promise<void> {
  * wrote nothing.
  */
 export async function permanentlyDelete(id: string): Promise<{ id: string; body: string } | null> {
-  const deleted = await db.transaction('rw', db.notes, async () => {
+  const deleted = await db.transaction('rw', db.notes, db.kv, async () => {
     const current = await db.notes.get(id);
     if (!current || current.trashed !== 1 || current.deleted === 1) return null;
+    const tokens = healthDeleteTokensOf(current);
+    if (tokens.length > 0) {
+      await rememberDeletedHealthSyncIds(tokens);
+    }
     if ((isDemoMode() || isLocalTruthOnly()) && current.syncedNonce == null) {
       await db.notes.delete(id);
     } else {
@@ -468,20 +813,23 @@ export async function permanentlyDelete(id: string): Promise<{ id: string; body:
  *  not in the set. Returns the rows it tombstoned, the only ones the blob GC
  *  may take. */
 export async function emptyTrash(): Promise<Array<{ id: string; body: string }>> {
-  const emptied = await db.transaction('rw', db.notes, async () => {
+  const emptied = await db.transaction('rw', db.notes, db.kv, async () => {
     const trashed = await db.notes
       .where('trashed')
       .equals(1)
       .and((n) => n.deleted === 0)
       .toArray();
     const localTruth = isDemoMode() || isLocalTruthOnly();
+    const healthTokens: string[] = [];
     for (const n of trashed) {
+      healthTokens.push(...healthDeleteTokensOf(n));
       if (localTruth && n.syncedNonce == null) {
         await db.notes.delete(n.id);
       } else {
         await db.notes.update(n.id, { deleted: 1, updatedAt: nextStamp(n.updatedAt), dirty: 1 });
       }
     }
+    if (healthTokens.length > 0) await rememberDeletedHealthSyncIds(healthTokens);
     return trashed.map((n) => ({ id: n.id, body: n.body }));
   });
   // Same parsed-doc cache cleanup as permanentlyDelete (#150); outside the
@@ -664,12 +1012,14 @@ export async function bulkRestore(ids: string[]): Promise<number> {
  *  tombstoned, the only ones the blob GC may take. */
 export async function bulkPermanentlyDelete(ids: string[]): Promise<Array<{ id: string; body: string }>> {
   if (ids.length === 0) return [];
-  const deleted = await db.transaction('rw', db.notes, async () => {
+  const deleted = await db.transaction('rw', db.notes, db.kv, async () => {
     const out: Array<{ id: string; body: string }> = [];
+    const healthTokens: string[] = [];
     const localTruth = isDemoMode() || isLocalTruthOnly();
     for (const id of ids) {
       const note = await db.notes.get(id);
       if (!note || note.trashed !== 1 || note.deleted === 1) continue;
+      healthTokens.push(...healthDeleteTokensOf(note));
       if (localTruth && note.syncedNonce == null) {
         await db.notes.delete(id);
       } else {
@@ -677,6 +1027,7 @@ export async function bulkPermanentlyDelete(ids: string[]): Promise<Array<{ id: 
       }
       out.push({ id, body: note.body });
     }
+    if (healthTokens.length > 0) await rememberDeletedHealthSyncIds(healthTokens);
     return out;
   });
   await db.editorDocCache.bulkDelete(deleted.map((n) => n.id)).catch(() => { /* best-effort */ });
@@ -992,8 +1343,12 @@ const ACCOUNT_KV_KEYS = [
   'reencryptPassDone', // reencryptPass.ts
   'reencryptFilesDone', // reencryptPass.ts
   'atRestResealedEpoch', // localSweep.ts
+  HEALTH_SYNC_DELETED_IDS_KEY, // notesRepo.ts
   LOCAL_ONLY_OWNER_KEY, // localOnly.ts
   NEVER_SYNCED_OWNER_KEY, // localOnly.ts
+  BRIDGE_SETTINGS_KEY, // bridge/bridgeStore.ts
+  BRIDGE_LOG_KEY, // bridge/bridgeStore.ts
+  BRIDGE_REVS_KEY, // bridge/bridgeStore.ts
 ];
 
 /**
@@ -1012,7 +1367,7 @@ const ACCOUNT_KV_KEYS = [
  * processPendingUploads on the next sign-in re-encrypt cached blobs
  * under the new user's key (cross-account leak).
  */
-export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean }): Promise<void> {
+export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; chosen?: boolean }): Promise<void> {
   // From here the copy stops holding what the last pull brought, so a restore
   // of our own backup waits for the next one (pullState.ts).
   resetPulledClean();
@@ -1052,7 +1407,22 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean })
       ...(await unopenedRowIds()),
       ...stashedNoteIds(),
     ]);
-    await db.notes.bulkDelete(allNoteIds.filter((id) => !keepNotes.has(id)));
+    // Own storage step 3 (docs/contrib/own-storage.md section 8; Matt,
+    // 2026-11-28): a device whose last pass ran with the account's notes in
+    // its own storage keeps EVERY note through a forced sign-out. A clean
+    // row here may be the only readable copy of its version: the row our
+    // server holds only names an object, and the storage's copy may be gone
+    // or out of reach (a move back this device did not see). A forced
+    // sign-out has no session to write such a version back with first, as
+    // the chosen one does (signOutUpload.ts). The mark of that mode stays
+    // with the notes (below), so the first pass after the next sign-in of
+    // the same person finds the rows only this device can heal and writes
+    // them back (sync.ts, the straggler scan), or pushes them as it does
+    // any note; another person's sign-in still wipes all of it. The read is
+    // of db.kv, which needs no key, like the lists above.
+    // A sign-out the person chose (finished at the next start) already wrote such versions back: it keeps only unsent rows.
+    const keepAll = !opts?.chosen ? (await readLastNotesSyncMode().catch(() => null)) === 'storage' : false;
+    if (!keepAll) await db.notes.bulkDelete(allNoteIds.filter((id) => !keepNotes.has(id)));
     // Blobs that never reached the server (pendingUpload=1, or 2 when the
     // server refused them for good) are the same class of data: the cache
     // is their only copy. Keep the dedup record AND its cached bytes
@@ -1088,10 +1458,26 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean })
     // clears them like any other sign-out.
     await clearFaviconCache();
     await db.kv.bulkDelete(ACCOUNT_KV_KEYS);
+    // Step 3: versions that wait on the person's storage are rows our server
+    // holds, not unsynced notes, so a forced sign-out takes them too.
+    await clearWaiting();
+    await clearHistoryBlobRefs();
+    await clearVersionListState();
+    // Kept with the notes it marks (above): the next sign-in's pass reads it.
+    if (!keepAll) await clearLastNotesSyncMode();
+    await clearCleanupState();
+    // A restore's record goes with every wipe, this one too: its mark then vouches for nothing here (ownStorageRestoreState.ts).
+    await clearRestoreRecord();
     return;
   }
   await db.notes.clear();
   await db.kv.delete(UNOPENED_ROWS_KEY);
+  await clearWaiting();
+  await clearHistoryBlobRefs();
+  await clearVersionListState();
+  await clearLastNotesSyncMode();
+  await clearCleanupState();
+  await clearRestoreRecord();
   await db.imageCache.clear();
   await db.imageDedup.clear();
   await db.attachmentCache.clear();

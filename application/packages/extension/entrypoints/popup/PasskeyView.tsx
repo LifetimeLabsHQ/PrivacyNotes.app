@@ -15,6 +15,7 @@ import {
   assertSitePasskey,
   authenticationResponseJson,
   createSitePasskey,
+  isAppBoundLogin,
   registrationResponseJson,
   type LoginCopyEntry,
   type PrfValues,
@@ -316,7 +317,11 @@ export function PasskeyUseView({ req, logins, pulling = false, answer, other }: 
   const opts = req.options as WireGetOptions;
   const rows = useMemo(() => {
     const out: { passkey: SitePasskey; login: LoginCopyEntry }[] = [];
-    for (const login of logins) for (const passkey of candidates(login.passkeys ?? [], req.rpId, opts.allowCredentials)) out.push({ passkey, login });
+    for (const login of logins) {
+      // A passkey an Android app made is that app's alone (isAppBoundLogin).
+      if (isAppBoundLogin(login.urls)) continue;
+      for (const passkey of candidates(login.passkeys ?? [], req.rpId, opts.allowCredentials)) out.push({ passkey, login });
+    }
     return out;
   }, [logins, req.rpId, opts.allowCredentials]);
   const ready = useClickGuard(rows.length > 0);

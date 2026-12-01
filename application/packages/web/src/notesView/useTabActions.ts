@@ -12,18 +12,17 @@ export function useTabActions({
   view,
   setView,
   selectedId,
-  tabsShown,
   openTabs,
   selectBookmarkForEdit,
   discardIfEmpty,
   refresh,
   runSync,
   onCloseLast,
+  onClosedTabs,
 }: {
   view: View;
   setView: Dispatch<SetStateAction<View>>;
   selectedId: string | null;
-  tabsShown: boolean;
   openTabs: ReturnType<typeof useOpenTabs>;
   selectBookmarkForEdit: (id: string) => Promise<void>;
   discardIfEmpty: (id: string | null, evenWithTab?: boolean) => Promise<boolean>;
@@ -31,6 +30,8 @@ export function useTabActions({
   runSync: () => Promise<void>;
   /** Empties the editor pane: the open item lost the last tab. */
   onCloseLast: () => void;
+  /** Called with the unpinned tab ids closed by `closeTab`, `closeAllTabs` or `closeTabs`. */
+  onClosedTabs?: (closedIds: string[]) => void;
 }) {
   /** Show a tab's item. It goes through the bookmark path because a plain
    *  selection of a bookmark opens its address, and a tab shows the bookmark.
@@ -53,7 +54,7 @@ export function useTabActions({
    *  in a browser. The header arrows and the tab keys both step here. */
   function stepTab(direction: 1 | -1) {
     const tabs = openTabs.tabs;
-    if (!tabsShown || tabs.length === 0) return;
+    if (tabs.length === 0) return;
     const at = tabs.findIndex((n) => n.id === selectedId);
     const next = at < 0 ? tabs[direction === 1 ? 0 : tabs.length - 1] : tabs[(at + direction + tabs.length) % tabs.length];
     if (next) showTab(next.id);
@@ -89,7 +90,9 @@ export function useTabActions({
    *  draft follows, applied late. `dropIds` leaves out an item that is still
    *  on screen; that one goes when the person leaves it, as any draft does. */
   function closeTabs(dropIds: string[], ids: string[] = dropIds) {
+    const closed = ids.filter((x) => !openTabs.pinnedIds.has(x));
     openTabs.closeTabs(ids);
+    if (closed.length > 0) onClosedTabs?.(closed);
     const drafts = dropIds.filter((x) => !openTabs.pinnedIds.has(x));
     if (drafts.length === 0) return;
     void (async () => {

@@ -134,7 +134,8 @@
     "superFailed_other": "有 {{count}} 篇 Super 筆記無法讀取，已匯入為純文字，因此沒有任何內容遺失。",
     "sheetFailed_other": "有 {{count}} 個試算表無法讀取，已匯入為純文字，因此沒有任何內容遺失。",
     "authFailed_other": "有 {{count}} 篇驗證器筆記無法讀取，已匯入為純文字，因此沒有任何內容遺失。",
-    "missingFiles_other": "有 {{count}} 個上傳的檔案不在備份中，因為 Standard Notes 的備份從不包含檔案內容。每篇筆記都會標出檔案原本的位置。請從 Standard Notes 下載這些檔案，再重新加入。"
+    "missingFiles_other": "有 {{count}} 個上傳的檔案不在備份中，因為 Standard Notes 的備份從不包含檔案內容。每篇筆記都會標出檔案原本的位置。請從 Standard Notes 下載這些檔案，再重新加入。",
+    "emptyTags_other": "已略過 {{count}} 個沒有筆記的標籤。PrivacyNotes 的標籤只有在筆記套用時才會顯示。"
   },
   "anytype": {
     "notAnytype": "這不是 Anytype 匯出檔。請在 Anytype 中開啟空間設定，選擇 Export，選取 Any-Block 並使用 JSON 格式，再把 zip 拖放到這裡。",
@@ -584,5 +585,58 @@
     "missingAttachments_other": "項目參照的 {{count}} 張照片或附件不在備份中，已略過。請保持取消勾選「Do not backup attachments」重新建立備份，才能把它們一起帶過來。",
     "noAttachmentsInXml_other": "有 {{count}} 張照片或附件沒有帶過來：單獨的 DiaroBackup.xml 不含媒體。請拖入完整的 .zip 備份，才能把它們一起帶過來。",
     "skipped_other": "已略過 {{count}} 則沒有可讀取的日期的項目。"
+  },
+  "places": {
+    "readingGeo": "正在讀取地圖檔案...",
+    "doctypeRefused": "這個 XML 檔案包含 DOCTYPE 宣告，為安全起見已拒絕讀取。",
+    "notGpx": "這個檔案不是有效的 GPX 檔案。請選擇 .gpx 檔案，或包含 .gpx 檔案的 .zip。",
+    "noGpxInZip": "該 .zip 壓縮檔中找不到 .gpx 檔案。",
+    "notStrava": "找不到 Strava 活動或 GPX 軌跡。請選擇你的 Strava 封存檔 .zip（含 activities.csv 或 .gpx 檔案），或單一 .gpx 檔案。",
+    "notGoogleMaps": "找不到 Google Maps 地點。請選擇 Google Takeout 的 Saved Places.json 或 Saved 清單 .csv、Google My Maps 的 .kml/.kmz，或 Takeout .zip。",
+    "notOrganicMaps": "找不到 Organic Maps 書籤或軌跡。請將書籤清單匯出為 .kmz、.kml 或 .gpx 並拖到這裡。",
+    "notKmlGeoJson": "這個檔案不是有效的 KML、KMZ 或 GeoJSON 地圖檔案。",
+    "noGeoItems": "這個檔案中找不到含有座標的軌跡或地點。",
+    "importedTracks_other": "已匯入 {{count}} 條 GPS 軌跡，包含路線地圖與位置標記。",
+    "importedPlaces_other": "已匯入 {{count}} 個地點並標記在「地點」地圖上。",
+    "rebuiltFolders_other": "已將 {{count}} 個清單重建為資料夾（{{filed}}）。",
+    "skippedNoCoords_other": "已略過 {{count}} 個沒有座標的項目。",
+    "skippedInvalid_other": "已略過 {{count}} 個無法讀取的軌跡或地點。",
+    "stravaUnsupportedTracks_other": "有 {{count}} 筆活動使用二進位 .fit 或 .tcx 軌跡檔；已匯入標題、日期、統計資料與說明，不含路線地圖。",
+    "googleCsvNoCoords_other": "有 {{count}} 列 Google Maps CSV 的連結中沒有座標；已連同 Google Maps 連結匯入為筆記。"
+  },
+  "spreadsheets": {
+    "legacyXls": "不支援舊版 .xls 檔案。請在 Excel、Google Sheets 或 LibreOffice 中開啟該檔案，並另存為 .xlsx 或 .csv。",
+    "encrypted": "這份試算表受密碼保護，無法讀取。請先移除密碼，或匯出為未加密的 .xlsx、.ods 或 .csv。",
+    "unsupportedFile": "無法將該檔案讀取為試算表。請拖入 .xlsx、.ods、.csv、.tsv，或包含試算表的 .zip。",
+    "invalidXml": "這個試算表檔案似乎已損毀或無法讀取。",
+    "emptyFile": "在該檔案中找不到試算表資料。",
+    "importedSheets_other": "已將 {{count}} 個工作表匯入為表格。",
+    "keptFormulas_other": "已保留 {{count}} 個可運算的表格公式。",
+    "keptCellColors_other": "已將 {{count}} 個工作表的儲存格背景色對應到編輯器調色盤。",
+    "rebuiltFolders_other": "已從你的試算表重建 {{count}} 個資料夾（{{filed}}）。",
+    "formulaFallback_other": "有 {{count}} 個公式使用了編輯器不支援運算的試算表函式，已保留其已儲存的結果。",
+    "largeSheet_other": "有 {{count}} 個工作表超過 {{rows}} 列。非常大的表格在編輯器中可能會覺得較慢。",
+    "skippedEmptySheets_other": "已略過 {{count}} 個空白工作表。",
+    "skippedLegacyXls_other": "已略過 {{count}} 個舊版 .xls 檔案。請將它們另存為 .xlsx 或 .csv 後再匯入。",
+    "skippedEncrypted_other": "已略過 {{count}} 份受密碼保護的試算表。",
+    "sparseGapCollapsed_other": "已收合 {{count}} 個工作表中的大段空白間隔，讓它們更適合呈現為表格。"
+  },
+  "documents": {
+    "legacyDoc": "不支援舊版 .doc 檔案。請在 Word、Google Docs 或 LibreOffice 中開啟該檔案，並另存為 .docx 或 .odt。",
+    "encrypted": "這份文件受密碼保護，無法讀取。請先移除密碼，或匯出為未加密的 .docx 或 .odt。",
+    "unsupportedFile": "無法將該檔案讀取為文件。請拖入 .docx、.odt，或包含文件的 .zip。",
+    "invalidXml": "這個文件檔案似乎已損毀或無法讀取。",
+    "emptyFile": "在該檔案中找不到文件內容。",
+    "rebuiltFolders_other": "已從你的文件重建 {{count}} 個資料夾（{{filed}}）。",
+    "skippedLegacyDoc_other": "已略過 {{count}} 個舊版 .doc 檔案。請將它們另存為 .docx 或 .odt 後再匯入。",
+    "skippedEncrypted_other": "已略過 {{count}} 份受密碼保護的文件。"
+  },
+  "craft": {
+    "notCraft": "在這個檔案中找不到 Craft 文件。在 Craft 中開啟 All Docs，點一下 ... 選單並選擇 Export as Markdown（或 Export as TextBundle），然後把 .zip 拖到這裡。",
+    "folders_other": "已從你的 Craft 空間重建 {{count}} 個資料夾。",
+    "callouts_other": "已將 {{count}} 個 Craft 區塊裝飾轉換成標註。",
+    "toggles_other": "已將 {{count}} 個 Craft 摺疊區塊轉換成可摺疊的標註。",
+    "taskLists_other": "已匯入 {{count}} 個 Craft 任務清單。",
+    "deadLinks_other": "有 {{count}} 個內部連結指向這份匯出以外的 Craft 文件，已保留其標題作為筆記連結。"
   }
 }

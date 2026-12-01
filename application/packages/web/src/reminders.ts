@@ -40,6 +40,9 @@ export type ReminderItem = {
   /** A contact's birthday. Its days come from `birthdayIn`, not from the
    *  schedule, which carries only the alerts. */
   birthday?: { month: number; day: number };
+  /** A vault item expiration reminder: stays generic by default unless the
+   *  user opts out of privacy-respecting Vault reminders (GitHub #1009). */
+  vaultExpiry?: boolean;
 };
 
 /** One alert the device is to fire. `key` is stable: item, occurrence, offset. */
@@ -75,9 +78,11 @@ export function localMoment(day: string, time: string): Date {
 }
 
 /** When one alert of one occurrence fires. An all-day item counts days before
- *  at a time; a timed item minutes before its start. A minutes alert on an
- *  all-day item counts from 09:00. */
+ *  at a time; a timed item minutes before its start; a specific-date alert
+ *  fires on its own day and time. A minutes alert on an all-day item counts
+ *  from 09:00. */
 export function alertInstant(day: string, time: string | undefined, alert: Alert): number {
+  if ('on' in alert) return localMoment(alert.on, alert.at).getTime();
   if ('days' in alert) return localMoment(shiftDay(day, -alert.days), alert.at).getTime();
   return localMoment(day, time ?? '09:00').getTime() - alert.before * 60_000;
 }
@@ -102,6 +107,7 @@ function birthdayDays(b: { month: number; day: number }, from: string, to: strin
 }
 
 function alertKey(itemId: string, day: string, alert: Alert): string {
+  if ('on' in alert) return `${itemId}|${alert.on}|on@${alert.at}`;
   return `${itemId}|${day}|${'before' in alert ? `b${alert.before}` : `d${alert.days}@${alert.at}`}`;
 }
 
@@ -129,11 +135,24 @@ export function planAlerts(items: readonly ReminderItem[], now: number, snoozes:
   for (const item of items) {
     const s = item.schedule;
     if (!s.alerts?.length) continue;
-    const days = item.birthday ? birthdayDays(item.birthday, from, to) : occurrencesOf(s.day, s.repeat, from, to);
     let kept = 0;
+    const relativeAlerts = s.alerts.filter((a) => !('on' in a));
+    const fixedAlerts = s.alerts.filter((a): a is { on: string; at: string } => 'on' in a);
+    for (const alert of fixedAlerts) {
+      if (kept >= limit) break;
+      const key = alertKey(item.id, alert.on, alert);
+      const at = snoozes[key] ?? alertInstant(alert.on, s.time, alert);
+      if (at < now - GRACE_MS) continue;
+      keys.add(key);
+      const startsAt = localMoment(alert.on, alert.at).getTime();
+      out.push({ key, nid: notificationId(key), itemId: item.id, occurrence: s.day, at, startsAt });
+      kept++;
+    }
+    if (relativeAlerts.length === 0 || kept >= limit) continue;
+    const days = item.birthday ? birthdayDays(item.birthday, from, to) : occurrencesOf(s.day, s.repeat, from, to);
     for (const day of days) {
       const startsAt = localMoment(day, s.time ?? '00:00').getTime();
-      for (const alert of s.alerts) {
+      for (const alert of relativeAlerts) {
         const key = alertKey(item.id, day, alert);
         const at = snoozes[key] ?? alertInstant(day, s.time, alert);
         if (at < now - GRACE_MS) continue;
@@ -175,6 +194,21 @@ export function reminderText(
 ): { title: string; body: string } {
   if (!opts.titles || item.gated) return { title: opts.reminder, body: when };
   return { title: item.title || opts.untitled, body: [when, item.folder].filter(Boolean).join(' · ') };
+}
+
+/** What a vault expiration reminder shows. When `gated` (privacy-respecting
+ *  Vault reminders on, or item behind a per-item PIN) or global titles are
+ *  off, shows only the generic title and date so account names and API keys
+ *  never leak onto a lock screen. */
+export function vaultExpiryReminderText(
+  item: Pick<ReminderItem, 'title' | 'gated'>,
+  when: string,
+  opts: { titles: boolean; genericTitle: string; untitled: string },
+): { plain: boolean; title: string; body: string; locked: { title: string; body: string } } {
+  const generic = { title: opts.genericTitle, body: when };
+  if (!opts.titles || item.gated) return { plain: true, ...generic, locked: generic };
+  const titled = { title: item.title || opts.untitled, body: when };
+  return { plain: false, ...titled, locked: titled };
 }
 
 // ── Device state: snoozes and the unseen badge ─────────────────────────

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect och PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes läser bara de hälsovärden som du uttryckligen slår på (som steg, sömn, vilopuls, blodtryck, vikt, vatten, koffein eller träning) för att fylla dina dagliga dagboksmätvärden.\n\nDina hälsodata läses och krypteras på din enhet. PrivacyNotes skriver aldrig till Health Connect, säljer eller delar aldrig hälsodata och använder dem aldrig för annonsering.</string>
+    <string name="pn_hs_rationale_policy">Integritetspolicy</string>
+    <string name="pn_hs_rationale_close">Stäng</string>
+</resources>

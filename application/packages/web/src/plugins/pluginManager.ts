@@ -5,7 +5,7 @@ import { setPluginStopper, stopJobsForPlugin } from './jobs';
 import { fileNameOf, openPluginStore, type PluginStore } from './pluginStore';
 import { endPluginWorker } from './workerHost';
 import { pluginFlagOn, pluginState, setPluginFlag, setPluginState, type PluginId, type PluginKey } from './pluginState';
-import { PLUGINS, RUNTIME_FILES, TRANSLATE_MODEL, pluginEntry, translateFiles, type PluginFile } from './registry';
+import { PLUGINS, RUNTIME_FILES, TRANSLATE_MODELS, pluginEntry, translateFiles, type PluginFile } from './registry';
 
 /**
  * The heavy half of the plugin manager: the download into the plugin store
@@ -108,8 +108,7 @@ const needsRuntime = (key: PluginKey) => !key.startsWith('translate.') && plugin
 
 /** Every key that can hold files in `pn-plugins` (Smart connections has its own store). */
 function pluginKeys(): PluginKey[] {
-  const langs = new Set(Object.values(TRANSLATE_MODEL));
-  return [...PLUGINS.filter((p) => p.id !== 'smartConnections' && p.id !== 'translate').map((p) => p.id), ...[...langs].map((m) => `translate.${m}` as PluginKey)];
+  return [...PLUGINS.filter((p) => p.id !== 'smartConnections' && p.id !== 'translate').map((p) => p.id), ...TRANSLATE_MODELS.map((m) => `translate.${m}` as PluginKey)];
 }
 
 async function cachedNames(): Promise<Set<string>> {
@@ -187,19 +186,27 @@ export async function cancelPluginDownload(key: PluginKey): Promise<void> {
 }
 
 /**
- * Whether this device holds every file of a plugin: `on` or `kept` by its
- * flag, `needsPro` on a free account (D23), else `off`. Only a look at the
- * cache; the hashes are checked when a file loads.
+ * Whether this device holds every file of each plugin: `on` or `kept` by its
+ * flag, `needsPro` on a free account (D23), else `off`. Reads the cache list
+ * once for the batch; the hashes are checked when a file loads.
  */
-export async function checkKeptPlugin(key: PluginKey, isPro: boolean): Promise<void> {
+export async function checkKeptPlugins(keys: readonly PluginKey[], isPro: boolean): Promise<void> {
   // The demo shares Cache Storage with a signed-in tab: it never reads, offers or removes that copy.
   if (isDemoMode()) return;
-  if (downloads.has(key) || pluginState(key).status === 'loading') return;
-  const kept = hasAll(await cachedNames(), [...(needsRuntime(key) ? RUNTIME_FILES : []), ...filesOf(key)]);
-  const pro = key.startsWith('translate.') || pluginEntry(key as PluginId).pro;
-  if (!kept) setPluginState(key, { status: 'off' });
-  else if (!isPro && pro) setPluginState(key, { status: 'needsPro' });
-  else setPluginState(key, { status: pluginFlagOn(key) ? 'on' : 'kept' });
+  const active = keys.filter((key) => !downloads.has(key) && pluginState(key).status !== 'loading');
+  if (!active.length) return;
+  const names = await cachedNames();
+  for (const key of active) {
+    if (downloads.has(key) || pluginState(key).status === 'loading') continue;
+    const kept = hasAll(names, [...(needsRuntime(key) ? RUNTIME_FILES : []), ...filesOf(key)]);
+    const pro = key.startsWith('translate.') || pluginEntry(key as PluginId).pro;
+    const status = !kept ? 'off' : !isPro && pro ? 'needsPro' : pluginFlagOn(key) ? 'on' : 'kept';
+    if (pluginState(key).status !== status) setPluginState(key, { status });
+  }
+}
+
+export async function checkKeptPlugin(key: PluginKey, isPro: boolean): Promise<void> {
+  await checkKeptPlugins([key], isPro);
 }
 
 /** The switch: off keeps the files, so on again downloads nothing. Turning off stops the plugin's jobs. */

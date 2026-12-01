@@ -9,6 +9,7 @@
  */
 import { Suspense, lazy, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { MarkdownSourceEditor } from '../MarkdownSourceEditor';
 import { WordCount } from '../WordCount';
 import { Editor, type EditorHandle } from '../Editor';
@@ -26,6 +27,7 @@ import { EditorSlotPill } from '../EditorSlotPill';
 import { editorCommands } from '../editorCommands';
 import { keyText } from '../shortcutMatch';
 import { useSplitView } from '../useSplitView';
+import { useFooterDividerPref } from '../editorPrefs';
 import { LineNumbersToggle } from '../sourcePreviewButtons';
 import { adaptFile, isTextFile, tidyRichSave } from './adapter';
 import { openFailedText, stampsMatch, type FileStamp, type OpenedFileRef } from './fileAccess';
@@ -201,6 +203,7 @@ export function MarkdownFilePane({
     return () => ro.disconnect();
   }, []);
   // Split view and line numbers, the note editor's own (`useSplitView`).
+  const footerDivider = useFooterDividerPref();
   const [paneEl, setPaneEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => setPaneEl(scrollerRef.current), []);
   const { split, first: previewFirst, lineNumbers, sourceControls, formattedControls } = useSplitView({
@@ -683,7 +686,7 @@ export function MarkdownFilePane({
           whole point of this pillar.
           Spec: docs/internal/design/ui-patterns.md (editor header) */}
       {/* data-pn-dock-header: the docked Settings panel starts below it (#741). */}
-      <div data-pn-dock-header className="flex justify-center min-h-11 sm:min-h-14 py-1.5 sm:py-0 sm:h-14 border-b border-divider shrink-0">
+      <div {...MAC_DRAG_PROPS} data-pn-dock-header className="pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 sm:py-0 sm:h-14 border-b border-divider shrink-0">
         <div className="flex items-center gap-2 px-4 sm:px-6 pn-content-col" data-split={split ? '' : undefined}>
           {/* The way back, in the one slot every editor in this app puts it.
               Both variants are `NoteEditorPane`'s, class for class: below md the
@@ -868,7 +871,8 @@ export function MarkdownFilePane({
             the header's segmented control is the second affordance on the same
             `mode` state, for the reason given up there.
             Spec: docs/internal/specs/editor-mode-toggle.md */}
-        <div className="mt-auto pt-4 shrink-0 flex items-start justify-between gap-3">
+        <div className="mt-auto h-4 shrink-0" aria-hidden="true" />
+        <div className={`@container/status shrink-0 border-t ${footerDivider ? 'border-divider/60' : 'border-transparent'} pt-2 flex items-start justify-between gap-3`}>
           <WordCount body={liveBody} />
           <div className="shrink-0 flex items-start gap-3">
           <LineNumbersToggle />

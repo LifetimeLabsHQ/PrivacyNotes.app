@@ -194,7 +194,8 @@ export async function signAccountLoginsChallenge(privateKey: Uint8Array, challen
 
 /** 32 bytes as lower-case hex: a public key, an account id or a digest. */
 export const HEX32_KEY = /^[0-9a-f]{64}$/;
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** A uuid in lower case, the only spelling the app writes (the S3 module keeps no other name). */
+export const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
  * Sign `resolve:<signingPubkey>:<nonce>` for link-pubkey `resolve`, which

@@ -5,6 +5,8 @@
  * Spec: docs/internal/specs/plugins-tuning.md (sections 1.7, 2.4, 3.3)
  */
 
+import { linkDedupeKey, parseLinkBody } from '../linkBody';
+
 /** Two notes at or above this cosine are shown as a possible duplicate. Spec: docs/internal/specs/plugins-tuning.md (1.7) */
 export const DUPLICATE_LINE = 0.85;
 /** At most this many pairs, best first. Spec: docs/internal/specs/plugins-tuning.md (1.7) */
@@ -67,4 +69,55 @@ export function suggestFolder(neighbors: readonly Neighbor[], folderOf: (id: str
   let best: [string, { w: number; votes: number }] | null = null;
   for (const entry of weight) if (!best || entry[1].w > best[1].w) best = entry;
   return best && best[1].votes >= MIN_VOTES && best[1].w >= FOLDER_SHARE * filed ? best[0] : null;
+}
+
+export interface BookmarkDuplicateInput {
+  id: string;
+  type: string;
+  body: string;
+  trashed?: number;
+  deleted?: number;
+  pinProtected?: number;
+}
+
+export interface DuplicatePair {
+  a: string;
+  b: string;
+  kind: 'note' | 'bookmark';
+}
+
+/**
+ * Exact-URL duplicate bookmark pairs (GitHub #998): groups live, unlocked
+ * bookmarks by `linkDedupeKey`, excludes dismissed pairs, and caps at `cap`.
+ */
+export function findBookmarkDuplicates(
+  notes: readonly BookmarkDuplicateInput[],
+  isHidden: (a: string, b: string) => boolean,
+  cap = DUPLICATE_CAP,
+): DuplicatePair[] {
+  const byKey = new Map<string, string[]>();
+  for (const n of notes) {
+    if (n.type !== 'link' || n.trashed === 1 || n.deleted === 1 || n.pinProtected === 1) continue;
+    const url = parseLinkBody(n.body).url;
+    if (!url) continue;
+    const key = linkDedupeKey(url);
+    if (!key) continue;
+    const group = byKey.get(key);
+    if (group) group.push(n.id);
+    else byKey.set(key, [n.id]);
+  }
+  const pairs: DuplicatePair[] = [];
+  for (const ids of byKey.values()) {
+    if (ids.length < 2) continue;
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = ids[i]!;
+        const b = ids[j]!;
+        if (isHidden(a, b)) continue;
+        pairs.push({ a, b, kind: 'bookmark' });
+        if (pairs.length >= cap) return pairs;
+      }
+    }
+  }
+  return pairs;
 }

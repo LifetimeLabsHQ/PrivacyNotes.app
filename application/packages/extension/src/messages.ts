@@ -8,13 +8,18 @@
  */
 import type { CapturedPage } from './capture';
 import type { ClipMode } from './clipping';
-import type { LoginEditRequest, LoginRequest, NoteRequest, SaveRequest } from './save';
+import type { CardEditRequest, CardRequest, LoginEditRequest, LoginRequest, NoteRequest, SaveRequest, SshEditRequest, SshRequest, TabsRequest } from './save';
 import type { WireCredential } from './passkeyWire';
 
 export type BackgroundMessage =
   | { type: 'save'; request: SaveRequest }
+  | { type: 'saveTabs'; request: TabsRequest }
   | { type: 'saveLogin'; request: LoginRequest }
   | { type: 'saveLoginEdit'; request: LoginEditRequest }
+  | { type: 'saveCard'; request: CardRequest }
+  | { type: 'saveCardEdit'; request: CardEditRequest }
+  | { type: 'saveSsh'; request: SshRequest }
+  | { type: 'saveSshEdit'; request: SshEditRequest }
   /** A new site passkey: its row, and the credential the tab gets once the row is sent. */
   | { type: 'savePasskey'; id: string; request: LoginEditRequest; credential: WireCredential }
   | { type: 'saveNote'; request: NoteRequest }

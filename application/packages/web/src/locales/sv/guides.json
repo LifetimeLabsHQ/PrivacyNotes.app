@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Exportera ditt Craft-utrymme",
+      "metaTitle": "Så exporterar du dina Craft-anteckningar - PrivacyNotes",
+      "lead": "Exportera ditt Craft-utrymme som Markdown eller TextBundle, så bygger PrivacyNotes upp dina mappar, gör om Craft-länkar till anteckningslänkar, konverterar markeringar, hopfällbara block och informationsrutor och importerar dina bilder och filer.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Craft, trepunktsmenyn för All Docs öppen till höger, med Show Daily Notes, Import, Export as Markdown och Export as TextBundle.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Exportera hela ditt utrymme som Markdown",
+          "steps": [
+            "Öppna Craft på webben eller i skrivbordsappen och klicka på All Docs i vänster sidofält.",
+            "Klicka på trepunktsmenyn (...) uppe till höger i dokumentlistan.",
+            "Välj ”Export as Markdown”. Det är gratis i alla Craft-planer och packar dina mappar, anteckningar, bilder och bifogade filer i ett enda arkiv.",
+            "När Craft har byggt klart exporten klickar du på Download och sparar .zip-filen. Om Craft Web sparar filen utan filändelse (med namnet ”zip”) byter du namn på den så att den slutar på .zip.",
+            "Släpp in den .zip-filen i PrivacyNotes som den är, utan att packa upp den."
+          ],
+          "p": [
+            "Har du Craft Plus och redan har exporterat som TextBundle släpper du in den .zip- eller .textpack-filen på samma Craft-rad. Ett enskilt dokument från Share > Export > Markdown (.md) importeras också för sig, men bilderna förblir länkar till webben i exporter av enstaka filer."
+          ]
+        },
+        {
+          "h": "Välj Markdown eller TextBundle, inte PDF eller Word",
+          "p": [
+            "Exporterna PDF, Image och MS Word plattar ut dina dokument och tappar länkarna mellan sidorna. Välj ”Export as Markdown” från All Docs, så följer din mappstruktur, dina bilder, PDF-filer och andra bilagor med tillsammans i .assets-mappar."
+          ]
+        },
+        {
+          "h": "Vad som följer med",
+          "p": [
+            "Mapparna byggs upp nästlade precis som du ordnade dem, och dokument i Unsorted hamnar på översta nivån. Undersidor och kort läggs in av Craft under rubriker, så deras text stannar i den överordnade anteckningen.",
+            "Rubriker, fet stil, kursiv, genomstruken text, kod i löpande text, Craft-markeringar (::text::), kodblock med språk, matematik i text och som block, tabeller, nästlade listor, avdelare och checklistor kommer med. Toggles konverteras till hopfällbara informationsrutor, Block decorations konverteras till informationsrutor, [interna Craft-länkar blir anteckningslänkar](/sv/help/note-links), taggar med #-tecken i löpande text förblir taggar, och bilder, PDF-filer, ljud och andra bifogade filer importeras till din lagring.",
+            "Icke-tomma Daily Notes importeras som dagboksinlägg på sin kalenderdag, och en Task inbox eller Task logbook som inte är tom importeras som en uppgiftslista. Craft lämnar stjärnmarkeringar och dokument i Recently Deleted utanför sin export."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Exportera ditt Anytype-utrymme",

@@ -1,3 +1,4 @@
+import { useMenuInBar } from './useIsMobile';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BellSimple, Calendar, Columns, Download, Gear, Gift, Globe, GridNine, List, ListDashes, Repeat, Ruler } from './icons';
@@ -51,7 +52,7 @@ const NUMBER_PX = 28;
 
 // ── The legend: which types show, per device (calendarLegend.ts) ─────
 
-const LEGEND: readonly DayKind[] = ['event', 'note', 'task', 'journal', 'contact'];
+const LEGEND: readonly DayKind[] = ['event', 'note', 'task', 'journal', 'contact', 'vault'];
 
 // ── Drag helpers ──────────────────────────────────────────────────────
 
@@ -120,10 +121,10 @@ function Chip({ entry, day, mixed, onOpen, onMenu }: { entry: DayEntry; day: str
     <button
       type="button"
       style={row}
-      draggable={entry.kind !== 'contact' && !entry.feed}
+      draggable={entry.kind !== 'contact' && entry.kind !== 'vault' && !entry.feed && entry.taskLine === undefined}
       onDragStart={(e) => writeCalDrag(e, { id: entry.id, occurrence: entry.occurrence, grab: day })}
       onClick={() => onOpen(entry)}
-      onContextMenu={onMenu && !entry.feed ? (e) => onMenu(e, entry) : undefined}
+      onContextMenu={onMenu && !entry.feed && entry.taskLine === undefined ? (e) => onMenu(e, entry) : undefined}
       aria-label={[[when, title].filter(Boolean).join(' '), entry.feed].filter(Boolean).join(', ')}
       className="shrink-0 flex items-center gap-1 min-w-0 h-[17px] px-1 rounded text-meta leading-[15px] text-pn hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent text-start"
     >
@@ -177,8 +178,9 @@ function Bars({ days, index, hidden, onOpen, onMenu, top, weekCol, passThrough =
             >
               <button
                 type="button"
-                draggable={!b.entry.feed}
+                draggable={!b.entry.feed && b.entry.taskLine === undefined}
                 onDragStart={(e) => {
+                  if (b.entry.taskLine !== undefined) return;
                   // The day under the pointer is the one grabbed, so a bar
                   // picked up by its middle keeps its length where it lands.
                   const r = e.currentTarget.getBoundingClientRect();
@@ -188,7 +190,7 @@ function Bars({ days, index, hidden, onOpen, onMenu, top, weekCol, passThrough =
                   writeCalDrag(e, { id: b.entry.id, occurrence: b.entry.span?.start, grab: days[b.startCol + col]! });
                 }}
                 onClick={() => onOpen(b.entry)}
-                onContextMenu={onMenu && !b.entry.feed ? (e) => onMenu(e, b.entry) : undefined}
+                onContextMenu={onMenu && !b.entry.feed && b.entry.taskLine === undefined ? (e) => onMenu(e, b.entry) : undefined}
                 aria-label={[title, b.entry.feed].filter(Boolean).join(', ')}
                 className="flex-1 min-w-0 h-full flex items-center gap-1 px-1.5 text-meta font-semibold text-pn text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent rounded"
               >
@@ -197,7 +199,7 @@ function Bars({ days, index, hidden, onOpen, onMenu, top, weekCol, passThrough =
                 {b.entry.repeating && <RepeatGlyph entry={b.entry} />}
                 {b.entry.space === 'work' && <SPACE_ICONS.work size={10} aria-hidden="true" className="shrink-0 ms-auto text-pn-muted" />}
               </button>
-              {!b.contEnd && b.entry.kind !== 'contact' && !b.entry.feed && (
+              {!b.contEnd && b.entry.kind !== 'contact' && !b.entry.feed && b.entry.taskLine === undefined && (
                 <span
                   draggable
                   data-drag-handle
@@ -430,7 +432,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
   // 672px: narrower, they took the month title's room (#815, measured with
   // the view switch's labels); Settings is their way in.
   // Spec: docs/internal/issues/0548.md (Spec, the calendar's door), docs/internal/specs/calendar-pillar-spec.md (section 14)
-  const settingsLabel = `${t('contextMenu.settings')}: ${t('notes:settings.dateLabel')}`;
+  const settingsLabel = `${t('contextMenu.settings')}: ${t('notes:settings.calendarLabel')}`;
   // The day counter's tool comes first: it acts on the days on screen.
   const countTool = (
     <HoverLabel label={countLabel} position="below-end" className="hidden @min-[316px]/calhead:block">
@@ -480,9 +482,11 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
   // The agenda button names what it does on hover, and wears the pressed
   // look while the agenda is open, so a folded agenda is never a secret.
   const agendaLabel = agenda ? t(agenda.open ? 'calendar.hideAgenda' : 'calendar.showAgenda') : '';
-  const headerStart = onMenu || agenda ? (
+  // The bottom bar holds Menu under 1024 px (useMenuInBar).
+  const menuInBar = useMenuInBar();
+  const headerStart = (onMenu && !menuInBar) || agenda ? (
     <>
-      {onMenu && (
+      {onMenu && !menuInBar && (
         <button type="button" onClick={onMenu} aria-label={t('mobileHeader.openMenu')} className="shrink-0 rounded p-1.5 -ms-1 text-pn-muted hover:bg-pn/10 transition">
           <List size={20} />
         </button>
@@ -597,7 +601,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
           hidden={hidden}
           firstHour={firstHour}
           scrollRef={pillar.hourScroll}
-          renderAllDay={(day) => dayContent(day, shown.entriesOf(day).filter((e) => !e.time), bandLanes, 3, band.hidden.get(day) ?? 0)}
+          renderAllDay={(day) => dayContent(day, shown.entriesOf(day).filter((e) => !e.time || e.taskLine !== undefined), bandLanes, 3, band.hidden.get(day) ?? 0)}
           {...(trackers && trackers.shown.length > 0 ? {
             renderDayHead: (day: string) => {
               const marks = trackers.marks(day);

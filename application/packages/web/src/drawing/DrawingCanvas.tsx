@@ -34,8 +34,11 @@ import type {
   ExcalidrawImperativeAPI,
   ExcalidrawProps,
 } from '@excalidraw/excalidraw/types';
+import { installCanvasFilterFallback } from './canvasFilter';
 import type { DrawingScene, parseScene, serializeScene, withoutFrames } from './scene';
 import { nextStep, relabel, renumberSteps, stepCount, stepIds, STEPS_TOOL, stepSkeleton } from './steps';
+
+installCanvasFilterFallback();
 
 type SceneElements = Parameters<NonNullable<ExcalidrawProps['onChange']>>[0];
 
@@ -82,9 +85,8 @@ export type DrawingCanvasProps = {
    *  (DrawingToolbar.tsx), which stands in for Excalidraw's own. */
   onToolState?: (state: CanvasToolState) => void;
   /** Set to the canvas calls the app's toolbar makes without a key: open or
-   *  close Excalidraw's shape panel (its Style button, in Excalidraw's phone
-   *  layout, where the panel opens on demand), and clear the canvas after
-   *  the app's own confirm. */
+   *  close Excalidraw's shape panel (its Style button, in both phone and wide
+   *  layouts), and clear the canvas after the app's own confirm. */
   commandsRef?: React.RefObject<DrawingCommands | null>;
   /** Whether Escape belongs to the canvas, so a window around it stays. */
   onEscapeOwnedChange?: (owned: boolean) => void;
@@ -94,16 +96,49 @@ export type DrawingCanvasProps = {
 };
 
 /** What the canvas reports to the toolbar: the tool, whether it stays,
- *  the zoom, and for the Style button the layout, whether a style applies
- *  (a selection, or a tool that draws), and whether the panel is open. */
-type CanvasToolState = { tool: string; locked: boolean; zoom: number; phone: boolean; styled: boolean; styleOpen: boolean };
+ *  the zoom, whether Extra thin (0.5) is active, and for the Style button
+ *  the layout, whether a style applies (a selection, or a tool that draws),
+ *  and whether the panel is open. */
+type CanvasToolState = { tool: string; locked: boolean; zoom: number; phone: boolean; styled: boolean; styleOpen: boolean; extraThin: boolean };
 
-type DrawingCommands = { toggleStyle: () => void; clear: () => void; escape: () => void; closeMenu: () => void; steps: () => void; linkShapeHeight: () => number | null };
+type DrawingCommands = {
+  toggleStyle: () => void;
+  resetView: () => void;
+  setExtraThin: () => void;
+  clear: () => void;
+  escape: () => void;
+  closeMenu: () => void;
+  steps: () => void;
+  linkShapeHeight: () => number | null;
+};
+
+/** Half of Excalidraw's Thin (1) stroke width; see `drawing/extraThin.ts`. */
+const EXTRA_THIN_WIDTH = 0.5;
 
 /** The tools whose next shape takes the panel's style. Not the Steps tool:
  *  Excalidraw shows no panel for a custom tool; its markers take the style
  *  the panel last set, and change like any shape once selected. */
 const STYLED_TOOLS = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw', 'text']);
+
+/** Whether Excalidraw shows style controls for this state (a selection or a styled tool). */
+function isStyled(appState: AppState): boolean {
+  const active = appState.activeTool;
+  const name = (active.type === 'custom' ? active.customType : active.type) ?? '';
+  return Object.keys(appState.selectedElementIds).length > 0 || STYLED_TOOLS.has(name);
+}
+
+/** Whether the active stroke width (selection if any, else current tool default)
+ *  is Extra thin. Matches Excalidraw's `changeStrokeWidth` selection rule. */
+function isExtraThin(elements: SceneElements, appState: AppState): boolean {
+  const selected = appState.selectedElementIds;
+  let anySelected = false;
+  for (const el of elements) {
+    if (el.isDeleted || !selected[el.id] || !('strokeWidth' in el)) continue;
+    anySelected = true;
+    if (el.strokeWidth !== EXTRA_THIN_WIDTH) return false;
+  }
+  return anySelected ? true : appState.currentItemStrokeWidth === EXTRA_THIN_WIDTH;
+}
 
 export default function DrawingCanvas({
   body,
@@ -139,6 +174,10 @@ export default function DrawingCanvas({
   // Excalidraw's layout, as its last render saw it (`renderTopRightUI`).
   const phone = useRef(false);
   const openMenu = useRef<string | null>(null);
+  // Wide layout only: Excalidraw keeps `.selected-shape-actions` mounted
+  // while styled, so the toolbar's Style button toggles it; starts hidden so
+  // the canvas stays unobstructed until the person asks for styles (#1021).
+  const styleHidden = useRef(true);
   // The Steps tool turned Excalidraw's lock on, which was off: it goes off
   // again with the next tool (`commands.steps`).
   const stepsLocked = useRef(false);
@@ -147,6 +186,24 @@ export default function DrawingCanvas({
   // Every marker id the canvas has seen: a marker Undo brings back keeps
   // its place, a pasted one goes to the end (`renumberSteps`).
   const knownSteps = useRef(new Set<string>());
+
+  const emitToolState = useCallback((elements: SceneElements, appState: AppState): boolean => {
+    const active = appState.activeTool;
+    const name = (active.type === 'custom' ? active.customType : active.type) ?? '';
+    const styled = isStyled(appState);
+    const tool: CanvasToolState = {
+      tool: name, locked: active.locked && !stepsLocked.current, zoom: appState.zoom.value, phone: phone.current,
+      styled,
+      styleOpen: phone.current ? appState.openMenu === 'shape' : styled && !styleHidden.current,
+      extraThin: isExtraThin(elements, appState),
+    };
+    const toolKey = Object.values(tool).join('|');
+    if (toolKey !== toolState.current) {
+      toolState.current = toolKey;
+      props.current.onToolState?.(tool);
+    }
+    return styled;
+  }, []);
 
   const save = useCallback(() => {
     pending.current = null;
@@ -181,7 +238,39 @@ export default function DrawingCanvas({
   useEffect(() => {
     if (!commandsRef) return;
     const commands: DrawingCommands = {
-      toggleStyle: () => api.current?.updateScene({ appState: { openMenu: openMenu.current === 'shape' ? null : 'shape' } as never }),
+      toggleStyle: () => {
+        if (phone.current) {
+          api.current?.updateScene({ appState: { openMenu: openMenu.current === 'shape' ? null : 'shape', openPopup: null } as never });
+          return;
+        }
+        styleHidden.current = !styleHidden.current;
+        const now = api.current?.getAppState();
+        if (styleHidden.current && now?.openPopup) api.current?.updateScene({ appState: { openPopup: null } as never });
+        if (now) emitToolState(api.current?.getSceneElements() ?? [], now);
+      },
+      // Brings pan and zoom back to the starting viewport (#1022).
+      resetView: () => api.current?.updateScene({ appState: { scrollX: 0, scrollY: 0, zoom: { value: 1 } } as never }),
+      // Sets stroke width to 0.5 (half of Thin) for the active tool and any
+      // unlocked selected shapes (#1008).
+      setExtraThin: () => {
+        const now = api.current;
+        if (!now) return;
+        const appState = now.getAppState();
+        const selected = appState.selectedElementIds;
+        const all = now.getSceneElementsIncludingDeleted();
+        let changed = false;
+        const nextElements = all.map((el) => {
+          if (!selected[el.id] || el.isDeleted || el.locked || !('strokeWidth' in el) || el.strokeWidth === EXTRA_THIN_WIDTH) return el;
+          changed = true;
+          return newElementWith(el, { strokeWidth: EXTRA_THIN_WIDTH });
+        });
+        now.updateScene({
+          ...(changed ? { elements: nextElements } : {}),
+          appState: { currentItemStrokeWidth: EXTRA_THIN_WIDTH } as never,
+          captureUpdate: changed ? CaptureUpdateAction.IMMEDIATELY : CaptureUpdateAction.NEVER,
+        });
+        emitToolState(changed ? nextElements : all, { ...appState, currentItemStrokeWidth: EXTRA_THIN_WIDTH });
+      },
       // One step of the canvas's history: Undo brings the drawing back.
       clear: () => api.current?.updateScene({ elements: [], captureUpdate: CaptureUpdateAction.IMMEDIATELY }),
       // Excalidraw's hidden right-click menu, when the app's menu in its
@@ -226,15 +315,29 @@ export default function DrawingCanvas({
     return () => {
       if (commandsRef.current === commands) commandsRef.current = null;
     };
-  }, [commandsRef]);
+  }, [commandsRef, emitToolState]);
 
   // Only the pictures of this drawing are decrypted, once it is open.
   const onApi = useCallback((ready: ExcalidrawImperativeAPI) => {
     api.current = ready;
     dropMissingFonts();
+    // Dismiss the style panel on canvas pointer down: always for the phone
+    // bottom sheet (Excalidraw leaves openMenu="shape" open across canvas
+    // taps), and in the wide layout on touch/pen input or whenever drawing
+    // starts (not when clicking shapes in Select mode with a mouse).
     // A click with the Steps tool drops the next numbered circle, one undo
     // step each.
     ready.onPointerDown((tool, pointer, event) => {
+      if (phone.current && openMenu.current === 'shape') {
+        ready.updateScene({ appState: { openMenu: null, openPopup: null } as never });
+      } else if (!phone.current && !styleHidden.current && (event.pointerType === 'touch' || event.pointerType === 'pen' || tool.type !== 'selection')) {
+        const state = ready.getAppState();
+        if (isStyled(state)) {
+          styleHidden.current = true;
+          if (state.openPopup) ready.updateScene({ appState: { openPopup: null } as never });
+          emitToolState(ready.getSceneElements(), state);
+        }
+      }
       if (tool.type !== 'custom' || tool.customType !== STEPS_TOOL || event.button !== 0) return;
       const elements = ready.getSceneElementsIncludingDeleted();
       const marker = convertToExcalidrawElements([stepSkeleton(nextStep(elements), pointer.origin, ready.getAppState()) as never]);
@@ -246,7 +349,7 @@ export default function DrawingCanvas({
         api.current.addFiles([{ id, mimeType: file.mimeType, created: file.created, dataURL } as BinaryFileData]);
       });
     }
-  }, [loadPicture]);
+  }, [loadPicture, emitToolState]);
 
   /** Store a picture the canvas holds only as bytes, then save again. */
   const storeLoose = useCallback(async (id: string, file: BinaryFileData) => {
@@ -280,16 +383,11 @@ export default function DrawingCanvas({
       if (active.type === 'selection' && !active.locked) api.current?.setActiveTool({ type: 'custom', customType: STEPS_TOOL, locked: true });
       else api.current?.updateScene({ appState: { activeTool: { ...active, locked: false } } as never });
     }
-    const name = (active.type === 'custom' ? active.customType : active.type) ?? '';
-    const tool: CanvasToolState = {
-      tool: name, locked: active.locked && !stepsLocked.current, zoom: appState.zoom.value, phone: phone.current,
-      styled: Object.keys(appState.selectedElementIds).length > 0 || STYLED_TOOLS.has(name),
-      styleOpen: appState.openMenu === 'shape',
-    };
-    const toolKey = Object.values(tool).join('|');
-    if (toolKey !== toolState.current) {
-      toolState.current = toolKey;
-      props.current.onToolState?.(tool);
+    const styled = isStyled(appState);
+    if (!phone.current && !styled && !styleHidden.current) styleHidden.current = true;
+    emitToolState(elements, appState);
+    if (phone.current && !styled && appState.openMenu === 'shape') {
+      api.current?.updateScene({ appState: { openMenu: null, openPopup: null } as never });
     }
     dropMissingFonts();
     // A dropped `.excalidraw` file, library or picture with a scene in it
@@ -343,7 +441,7 @@ export default function DrawingCanvas({
     if (signature === lastSignature.current) return;
     lastSignature.current = signature;
     scheduleSave();
-  }, [readOnly, storeLoose, scheduleSave, codec]);
+  }, [readOnly, storeLoose, scheduleSave, codec, emitToolState]);
 
   // Every new picture: stored by our pipeline, then handed to the canvas
   // under its id, which tells Excalidraw it needs no resize of its own.

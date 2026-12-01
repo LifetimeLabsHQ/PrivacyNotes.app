@@ -1,10 +1,12 @@
-import { useId } from 'react';
+import { TOUCH_TARGET } from './touchTarget';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowCircleDown, ArrowsClockwise, Database, Laptop, PauseCircle, WifiHigh } from './icons';
+import { ArrowCircleDown, ArrowsClockwise, Clock, CloudSlash, Database, Key, Laptop, Lock, PauseCircle, WifiHigh } from './icons';
 import { useOnlineStatus } from './useOnlineStatus';
 import { usePendingUploads } from './usePendingUploads';
 import { useSyncing } from './syncingStore';
 import { HoverLabel } from './HoverLabel';
+import { keyText } from './shortcutMatch';
 import { isDemoMode } from './demo';
 import { useUnsyncedLocalVault } from './localOnly';
 import { useBelowVersionFloor } from './versionFloor';
@@ -12,6 +14,8 @@ import { useSyncPaused } from './syncPause';
 import { useFilesWifiOnly } from './wifiOnly';
 import { usePushFailures, usePushHalt } from './pushFailures';
 import { pullStanding, useSyncLog } from './syncLog';
+import { notesInStorageNow, onOwnStorageChoice, ownStorageStanding } from './ownStorageUse';
+import { readSyncFaults } from './syncFaults';
 
 /** Phosphor bold `ArrowsClockwise` path (256x256 viewBox), shared across the
  *  sync ring states so every footer status icon shares one round silhouette
@@ -139,6 +143,13 @@ interface SyncStatusProps {
    * reads as lost notes (beta issue 3), so nothing shows.
    */
   ready?: boolean;
+  /**
+   * The account whose files may be in its own storage, and the tab to open
+   * for it (docs/contrib/own-storage.md, fig 8): when the device cannot reach
+   * that storage, the status says why and a click opens Settings > Storage >
+   * Your own storage instead of ID & Sync. A developer build only.
+   */
+  ownStorage?: { account: string; onOpen: () => void };
 }
 
 /**
@@ -168,7 +179,7 @@ interface SyncStatusProps {
  * saves nothing. The counts live in ID & Sync, one click away.
  * Spec: docs/internal/design/ui-patterns.md section 205
  */
-export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tipHostClassName, ready = true }: SyncStatusProps) {
+export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tipHostClassName, ready = true, ownStorage }: SyncStatusProps) {
   const { t } = useTranslation('settings');
   const online = useOnlineStatus();
   const pendingUploads = usePendingUploads();
@@ -182,6 +193,13 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
   const failures = usePushFailures();
   const halt = usePushHalt();
   const standing = pullStanding(useSyncLog());
+  // Read as it renders: a choice that settles or changes renders the pill
+  // again at once, a refusal since shows by the next sync pass.
+  const [, setOwnSeen] = useState(0);
+  useEffect(() => (onOwnStorageChoice(() => setOwnSeen((n) => n + 1))), []);
+  const own = ownStorage ? ownStorageStanding(ownStorage.account, pendingUploads.count, readSyncFaults()) : null;
+  // Step 3: with the notes in the storage too, a storage that does not answer pauses all of sync.
+  const ownNotes = ownStorage ? notesInStorageNow(ownStorage.account) : false;
 
   if (!ready) return null;
 
@@ -272,6 +290,52 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
             tip: t('syncStatus.notSynced'),
             aria: standing === 'never' ? t('syncStatus.firstSyncPending') : t('syncStatus.pullFailed'),
           }
+      : own === 'no-reach'
+        ? {
+            // A storage of a kind this build has no backend for: nothing done here changes it (step 3, D4).
+            body: <CloudSlash size={size} className="text-warning" />,
+            tip: t('ownStorage:app.noReach'),
+            aria: t('ownStorage:app.noReachAria'),
+            own: true,
+          }
+      : own === 'enter-secret'
+        ? {
+            // Files of this account go to its own storage, and this device
+            // has not confirmed it or its secret: they wait here (fig 8).
+            body: <Lock size={size} className="text-warning" />,
+            tip: t('ownStorage:app.enterSecret'),
+            aria: t('ownStorage:app.enterSecretAria'),
+            own: true,
+          }
+      : own === 'secret-refused'
+        ? {
+            body: <Key size={size} className="text-danger" />,
+            tip: t('ownStorage:app.secretRefused'),
+            aria: t('ownStorage:app.secretRefusedAria'),
+            own: true,
+          }
+      : own === 'keys-refused'
+        ? {
+            body: <Key size={size} className="text-danger" />,
+            tip: t('ownStorage:app.keysRefused'),
+            aria: t('ownStorage:app.keysRefusedAria'),
+            own: true,
+          }
+      : own === 'clock'
+        ? {
+            // The storage refuses this device's signatures for its clock: files wait here until it is set.
+            body: <Clock size={size} className="text-warning" />,
+            tip: t('ownStorage:app.clock'),
+            aria: t('ownStorage:app.clockAria', { count: pendingUploads.count }),
+            own: true,
+          }
+      : own === 'unreachable'
+        ? {
+            body: <CloudSlash size={size} className="text-warning" />,
+            tip: t('ownStorage:app.unreachable'),
+            aria: ownNotes ? t('ownStorage:app.unreachableAriaAll') : t('ownStorage:app.unreachableAria', { count: pendingUploads.count }),
+            own: true,
+          }
       : pendingUploads.count > 0 && wifi.held
         ? {
             // "Files on wifi only" is holding the queue on cellular. Not an
@@ -297,21 +361,22 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
           }
         : {
             body: <ArrowsClockwise size={size} className="text-success" />,
-            tip: t('syncStatus.synced'),
+            tip: t('syncStatus.syncedTooltip'),
             aria: onOpen ? t('syncStatus.syncedVerifyAria') : t('syncStatus.synced'),
           };
 
-  // The tip is the state's short word; the full sentence stays in the
-  // aria-label and in ID & Sync, one click away (owner, 2026-11-21).
   const tip = state.tip;
+  const canForceSync = !unsyncedLocal && !paused && online && !belowFloor;
+  // An own storage state that shows opens its own tab, where it is fixed; any other state opens ID & Sync.
+  const open = 'own' in state && state.own && ownStorage ? ownStorage.onOpen : onOpen;
 
   return (
-    <HoverLabel label={tip} position={tipPosition} className={tipHostClassName}>
-      {onOpen ? (
+    <HoverLabel label={tip} keys={canForceSync ? keyText('syncNow') : undefined} position={tipPosition} className={tipHostClassName}>
+      {open ? (
         <button
           type="button"
-          onClick={onOpen}
-          className="inline-flex items-center justify-center rounded-md p-1 hover:bg-pn/5 transition"
+          onClick={open}
+          className={`inline-flex items-center justify-center rounded-md p-1 hover:bg-pn/5 transition ${TOUCH_TARGET}`}
           aria-live="polite"
           aria-label={state.aria}
         >

@@ -4,18 +4,19 @@ import { HelpChip } from './HelpChip';
 import { CONTACT_PHOTO_PX, EXAMPLE_PHOTO_BYTES, SPACE_SAVER_LEVELS, SPACE_SAVER_PRESETS } from './imageProcessing';
 import { intlLocale } from './languages';
 import { ROW_TITLE, ResetDefaultsButton, RowTitle, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_TRACK, settingsSegClass } from './settingsUI';
-import { ArrowsIn, Gauge, MapPinLine, UserCircle } from './icons';
+import { ArrowsIn, Gauge, MapPin, MapPinLine, UserCircle } from './icons';
 import { Switch } from './Switch';
 import { Badge, ProgressBar } from './ui';
 import type { ImageSwitch, SpaceSaverLevel } from './userSettings';
 import { defaultSettings } from './userSettingsShape';
 
-type Field = 'imageSpaceSaver' | 'imageStripMetadata' | 'imageContactCeiling';
+type Field = 'imageSpaceSaver' | 'imageStripMetadata' | 'imagePhotoLocation' | 'imageContactCeiling';
 
 type Props = {
   spaceSaver: ImageSwitch;
   spaceSaverLevel: SpaceSaverLevel;
   stripMetadata: ImageSwitch;
+  photoLocation: ImageSwitch;
   contactCeiling: ImageSwitch;
   storageLimitBytes: number;
   onChange: (field: Field, value: ImageSwitch) => void;
@@ -54,6 +55,7 @@ export function ImagesSheet({
   spaceSaver,
   spaceSaverLevel,
   stripMetadata,
+  photoLocation,
   contactCeiling,
   storageLimitBytes,
   onChange,
@@ -157,6 +159,17 @@ export function ImagesSheet({
           />
 
           <Switch
+            setting="images.photoLocation"
+            icon={<MapPin className="text-accent" />}
+            labelClassName={ROW_TITLE}
+            label={t('images.photoLocationTitle')}
+            description={t('images.photoLocationDesc')}
+            checked={photoLocation === 'on'}
+            onChange={(on) => onChange('imagePhotoLocation', on ? 'on' : 'off')}
+            className="gap-x-5 py-3"
+          />
+
+          <Switch
             setting="images.removeLocation"
             icon={<MapPinLine className="text-accent" />}
             labelClassName={ROW_TITLE}
@@ -173,6 +186,7 @@ export function ImagesSheet({
             const d = defaultSettings();
             onChange('imageSpaceSaver', d.imageSpaceSaver);
             onSpaceSaverLevelChange(d.imageSpaceSaverLevel);
+            onChange('imagePhotoLocation', d.imagePhotoLocation);
             onChange('imageStripMetadata', d.imageStripMetadata);
             onChange('imageContactCeiling', d.imageContactCeiling);
           }}

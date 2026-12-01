@@ -44,13 +44,44 @@ import { FONT_FAMILIES } from './editorColors';
 import { credentialKey, isDemoMode } from './demo';
 import { isValidCustomIconDataUrl } from './customIcons';
 import { readStringList } from './localStore';
+import { FREE_SEASONAL_THEME_IDS, resetSeasonalEffect, seasonalEffectForChoice } from './seasonalThemes';
 import type { Space, SpaceView } from './spaces';
+
+// ------------------------------------------------------------------
+// Space scope (device-local per-space mode and palette overrides, #948)
+// ------------------------------------------------------------------
+
+const THEME_SPACE_KEY = 'privacynotes.theme.space';
+const THEME_SPACES: readonly SpaceView[] = ['all', 'personal', 'work'];
+const OVERRIDE_SPACES: readonly Space[] = ['personal', 'work'];
+
+function readStoredThemeSpace(): SpaceView {
+  try {
+    const v = localStorage.getItem(THEME_SPACE_KEY);
+    return v === 'personal' || v === 'work' ? v : 'all';
+  } catch {
+    return 'all';
+  }
+}
+
+/** The active space driving the painted theme, and an optional Settings preview
+ *  space while browsing space theme cards (#948). */
+let activeThemeSpace: SpaceView = readStoredThemeSpace();
+let previewedThemeSpace: SpaceView | null = null;
+
+function effectiveThemeSpace(): SpaceView {
+  return previewedThemeSpace ?? activeThemeSpace;
+}
 
 // ------------------------------------------------------------------
 // Light / dark axis
 // ------------------------------------------------------------------
 
 const STORAGE_KEY = 'privacynotes.theme';
+
+function themeModeKey(space: SpaceView): string {
+  return space === 'all' ? STORAGE_KEY : `${STORAGE_KEY}.${space}`;
+}
 
 /** The appearance actually painted on <html>. */
 export type Theme = 'light' | 'dark';
@@ -71,17 +102,39 @@ export function getSystemTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
-/** Read the stored mode. Anything unrecognised (including nothing at
- *  all, i.e. a fresh install) means follow the system. */
-function getStoredThemeMode(): ThemeMode {
+/** Read an explicit mode override stored for Personal or Work, or null if it follows All. */
+function getSpaceModeOverride(space: Space): ThemeMode | null {
+  const stored = localStorage.getItem(themeModeKey(space));
+  if (stored === 'light' || stored === 'dark' || stored === 'auto') return stored;
+  return null;
+}
+
+/** Whether Personal or Work stores its own mode override on this device. */
+export function hasSpaceModeOverride(space: SpaceView): boolean {
+  return space !== 'all' && getSpaceModeOverride(space) !== null;
+}
+
+/** Read the stored mode for a space (defaulting to the currently painted space).
+ *  Personal and Work fall back to All when unset; anything unrecognised
+ *  (including a fresh install) means follow the system. */
+function getStoredThemeMode(space: SpaceView = effectiveThemeSpace()): ThemeMode {
+  if (space !== 'all') {
+    const override = getSpaceModeOverride(space);
+    if (override !== null) return override;
+  }
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored === 'light' || stored === 'dark' || stored === 'auto') return stored;
   return 'auto';
 }
 
+/** Effective mode ('auto' | 'light' | 'dark') for one space, for Settings > Design space cards. */
+export function spaceThemeMode(space: SpaceView): ThemeMode {
+  return getStoredThemeMode(space);
+}
+
 /** The stored mode resolved to something paintable. */
-function getStoredTheme(): Theme {
-  const mode = getStoredThemeMode();
+function getStoredTheme(space: SpaceView = effectiveThemeSpace()): Theme {
+  const mode = getStoredThemeMode(space);
   return mode === 'auto' ? getSystemTheme() : mode;
 }
 
@@ -148,13 +201,14 @@ declare global {
  * physically touching the app's own chrome shows a seam that a browser
  * address bar never does.
  *
- * The Windows app paints its title bar from the same value, below. Inert
- * on every other platform (no bridge, no call).
+ * The Windows app paints its title bar from the same value, below, and
+ * every desktop app takes light or dark from it for the own storage prompt
+ * (own-storage.md, PR 4, rule 12). Inert on the web (no bridge, no call).
  */
 function paintNativeBars(): void {
   const bars = window.__pnBars;
-  const windows = __PN_BUILD_PLATFORM__ === 'windows';
-  if (!bars && !windows) return;
+  const desktop = ['windows', 'linux', 'darwin'].includes(__PN_BUILD_PLATFORM__);
+  if (!bars && !desktop) return;
   const root = document.documentElement;
   const surface = cssChannels(root, '--pn-surface-0');
   if (!surface) return;
@@ -239,11 +293,12 @@ export function peekThemeMode(next: Theme | null): void {
   emitThemeChange();
 }
 
-/** Persist a mode and paint what it resolves to. */
-function applyThemeMode(mode: ThemeMode): Theme {
+/** Persist a mode for a space (defaulting to the active write space) and paint
+ *  whatever the effective space now resolves to. */
+function applyThemeMode(mode: ThemeMode, space: SpaceView = targetWriteSpace()): Theme {
   peekTheme = null;
-  localStorage.setItem(STORAGE_KEY, mode);
-  const resolved = mode === 'auto' ? getSystemTheme() : mode;
+  localStorage.setItem(themeModeKey(space), mode);
+  const resolved = getStoredTheme();
   paintTheme(resolved);
   return resolved;
 }
@@ -280,6 +335,7 @@ function watchSystemTheme(): void {
 
 /** One-shot bootstrap: call from main.tsx before React renders. */
 export function initTheme(): Theme {
+  activeThemeSpace = readStoredThemeSpace();
   const theme = getStoredTheme();
   paintTheme(theme);
   watchSystemTheme();
@@ -288,8 +344,46 @@ export function initTheme(): Theme {
   activeCustomFonts = getStoredCustomFonts();
   applyNoteFont(getStoredNoteFont());
   applyContentWidth(getStoredContentWidth());
+  activeIconWeight = getStoredIconWeight();
   paintCodeWrap();
   return theme;
+}
+
+// ------------------------------------------------------------------
+// Icon weight axis
+// ------------------------------------------------------------------
+
+const ICON_WEIGHT_KEY = 'privacynotes.iconWeight';
+
+/**
+ * Phosphor stroke weight for UI icons across the app. Device-local like Mode
+ * and App size: a small phone screen and a desktop monitor often want
+ * different weights, and the choice belongs to the screen rather than the
+ * account. Active/toggled states keep their own explicit `fill` weight.
+ */
+export const ICON_WEIGHTS = ['thin', 'light', 'regular', 'bold'] as const;
+export type IconWeight = (typeof ICON_WEIGHTS)[number];
+
+function isIconWeight(v: unknown): v is IconWeight {
+  return typeof v === 'string' && (ICON_WEIGHTS as readonly string[]).includes(v);
+}
+
+function getStoredIconWeight(): IconWeight {
+  try {
+    const stored = localStorage.getItem(ICON_WEIGHT_KEY);
+    return isIconWeight(stored) ? stored : 'regular';
+  } catch {
+    return 'regular';
+  }
+}
+
+let activeIconWeight: IconWeight = getStoredIconWeight();
+
+function applyIconWeight(weight: IconWeight): void {
+  activeIconWeight = weight;
+  try {
+    localStorage.setItem(ICON_WEIGHT_KEY, weight);
+  } catch { /* ignore */ }
 }
 
 // ------------------------------------------------------------------
@@ -955,9 +1049,6 @@ function applyInvisibles(on: boolean): void {
  * written.
  */
 const LEGACY_COLOR_THEME_KEY = 'privacynotes.colorTheme';
-const THEME_SPACE_KEY = 'privacynotes.theme.space';
-const THEME_SPACES: readonly SpaceView[] = ['all', 'personal', 'work'];
-const OVERRIDE_SPACES: readonly Space[] = ['personal', 'work'];
 
 function colorThemeKey(space: SpaceView, mode: Theme): string {
   return space === 'all'
@@ -969,15 +1060,6 @@ function customThemeKey(space: SpaceView, mode: Theme): string {
   return space === 'all'
     ? `privacynotes.customTheme.${mode}`
     : `privacynotes.customTheme.${space}.${mode}`;
-}
-
-function readStoredThemeSpace(): SpaceView {
-  try {
-    const v = localStorage.getItem(THEME_SPACE_KEY);
-    return v === 'personal' || v === 'work' ? v : 'all';
-  } catch {
-    return 'all';
-  }
 }
 
 /**
@@ -1090,7 +1172,9 @@ export function customIdOf(choice: string): string | null {
 }
 /** Whether a free account may keep this choice. */
 export function isFreeTheme(choice: ThemeChoice): boolean {
-  return FREE_THEMES.has(choice as ColorTheme);
+  if (FREE_THEMES.has(choice as ColorTheme)) return true;
+  const id = customIdOf(choice);
+  return id !== null && FREE_SEASONAL_THEME_IDS.has(id);
 }
 
 // The tokens a custom theme sets; TOKEN_KEYS in themeCode.ts, and
@@ -1154,15 +1238,6 @@ const storedSnapshots: Record<SpaceView, Record<Theme, CustomSnapshot | null>> =
 /** A theme shown without being saved: the builder and a pasted code. */
 const previewSnapshots: Record<Theme, CustomSnapshot | null> = { light: null, dark: null };
 
-/** The active space driving the painted theme, and an optional Settings preview
- *  space while browsing space theme cards (#948). */
-let activeThemeSpace: SpaceView = readStoredThemeSpace();
-let previewedThemeSpace: SpaceView | null = null;
-
-function effectiveThemeSpace(): SpaceView {
-  return previewedThemeSpace ?? activeThemeSpace;
-}
-
 /** Read an explicit override stored for Personal or Work, or null if it follows All. */
 function getSpaceOverride(space: Space, mode: Theme): ThemeChoice | null {
   const stored = localStorage.getItem(colorThemeKey(space, mode));
@@ -1175,10 +1250,14 @@ function getSpaceOverride(space: Space, mode: Theme): ThemeChoice | null {
   return null;
 }
 
-/** Whether Personal or Work has its own theme override on this device. */
+/** Whether Personal or Work has its own mode or theme override on this device. */
 export function hasSpaceThemeOverride(space: SpaceView): boolean {
   if (space === 'all') return false;
-  return getSpaceOverride(space, 'light') !== null || getSpaceOverride(space, 'dark') !== null;
+  return (
+    getSpaceModeOverride(space) !== null ||
+    getSpaceOverride(space, 'light') !== null ||
+    getSpaceOverride(space, 'dark') !== null
+  );
 }
 
 /** Read one slot for a space (defaulting to the currently painted space).
@@ -1268,7 +1347,7 @@ function syncActiveSlots(): void {
   paintColorThemes();
 }
 
-/** Keep the painted theme aligned with the open space (or 'all' when Spaces is off). */
+/** Keep the painted mode and theme aligned with the open space (or 'all' when Spaces is off). */
 export function setThemeSpace(space: SpaceView): void {
   const changed = activeThemeSpace !== space;
   activeThemeSpace = space;
@@ -1279,14 +1358,20 @@ export function setThemeSpace(space: SpaceView): void {
     } catch { /* storage unavailable */ }
   }
   if (!changed) return;
-  if (previewedThemeSpace === null) syncActiveSlots();
+  if (previewedThemeSpace === null) {
+    peekTheme = null;
+    paintTheme(getStoredTheme());
+    syncActiveSlots();
+  }
   emitThemeChange();
 }
 
-/** Temporarily paint another space's theme while editing its card in Settings > Design. */
+/** Temporarily paint another space's mode and theme while editing its card in Settings > Design. */
 export function previewThemeSpace(space: SpaceView | null): void {
   if (previewedThemeSpace === space) return;
   previewedThemeSpace = space;
+  peekTheme = null;
+  paintTheme(getStoredTheme());
   syncActiveSlots();
   emitThemeChange();
 }
@@ -1389,6 +1474,7 @@ function applyCustomTheme(snap: CustomSnapshot, space: SpaceView = targetWriteSp
 
 /** Clear Personal or Work's overrides so it follows All again. */
 function clearSpaceThemeKeys(space: Space): void {
+  localStorage.removeItem(themeModeKey(space));
   for (const mode of ['light', 'dark'] as const) {
     storedSnapshots[space][mode] = null;
     localStorage.removeItem(colorThemeKey(space, mode));
@@ -1398,6 +1484,8 @@ function clearSpaceThemeKeys(space: Space): void {
 
 export function clearSpaceTheme(space: Space): void {
   clearSpaceThemeKeys(space);
+  peekTheme = null;
+  paintTheme(getStoredTheme());
   syncActiveSlots();
   emitThemeChange();
 }
@@ -1556,11 +1644,13 @@ export function resetAppearance(): void {
 
 /** The device axes that Settings > Design shows. */
 function applyThemeDefaults(): void {
-  applyThemeMode('auto');
-  applyThemeIconsEnabled(true);
   for (const space of OVERRIDE_SPACES) clearSpaceThemeKeys(space);
+  applyThemeMode('auto', 'all');
+  applyThemeIconsEnabled(true);
+  applyIconWeight('regular');
   applyColorTheme('light', 'default', 'all');
   applyColorTheme('dark', 'default', 'all');
+  resetSeasonalEffect();
 }
 
 /** The Themes tab's "Reset to defaults". */
@@ -1591,6 +1681,143 @@ export function resetStyleAxes(): void {
     applyNoteFont('sans');
     applyContentWidth('default');
     applyInvisibles(false);
+  } catch { /* ignore */ }
+  emitThemeChange();
+}
+
+export interface SpaceThemeSnapshot {
+  mode?: ThemeMode;
+  light?: ThemeChoice;
+  dark?: ThemeChoice;
+}
+
+export interface ThemeSettingsSnapshot {
+  themeMode: ThemeMode;
+  colorThemeLight: ThemeChoice;
+  colorThemeDark: ThemeChoice;
+  spaceThemes?: Partial<Record<Space, SpaceThemeSnapshot>>;
+  iconWeight: IconWeight;
+  themeIconsEnabled: boolean;
+  textSize: TextSize;
+  noteFont: NoteFont;
+  customFonts: CustomFonts;
+  contentWidth: ContentWidth;
+  spellcheck: boolean;
+  copyFormat: CopyFormat;
+  pasteFormat: PasteFormat;
+  linkModifier: boolean;
+  openReadOnly: boolean;
+  favicons: boolean;
+  invisibles: boolean;
+}
+
+const CUSTOM_CHOICE_RE = /^custom:[a-z0-9]{1,24}$/;
+function validThemeChoice(mode: Theme, v: unknown, allowPro: boolean): ThemeChoice | null {
+  if (typeof v !== 'string') return null;
+  if (CUSTOM_CHOICE_RE.test(v)) {
+    const choice = v as ThemeChoice;
+    return allowPro || isFreeTheme(choice) ? choice : null;
+  }
+  const list: readonly string[] = mode === 'light' ? LIGHT_THEMES : DARK_THEMES;
+  if (!list.includes(v)) return null;
+  const choice = v as ColorTheme;
+  return allowPro || isFreeTheme(choice) ? choice : null;
+}
+
+/** Capture every device-local appearance and editor axis owned by this module. */
+export function snapshotThemeSettings(): ThemeSettingsSnapshot {
+  const spaceThemes: Partial<Record<Space, SpaceThemeSnapshot>> = {};
+  for (const space of OVERRIDE_SPACES) {
+    const mode = getSpaceModeOverride(space);
+    const light = getSpaceOverride(space, 'light');
+    const dark = getSpaceOverride(space, 'dark');
+    if (mode !== null || light !== null || dark !== null) {
+      spaceThemes[space] = {
+        ...(mode !== null ? { mode } : {}),
+        ...(light !== null ? { light } : {}),
+        ...(dark !== null ? { dark } : {}),
+      };
+    }
+  }
+  return {
+    themeMode: getStoredThemeMode('all'),
+    colorThemeLight: getStoredColorTheme('light', 'all'),
+    colorThemeDark: getStoredColorTheme('dark', 'all'),
+    ...(Object.keys(spaceThemes).length > 0 ? { spaceThemes } : {}),
+    iconWeight: activeIconWeight,
+    themeIconsEnabled: activeThemeIconsEnabled,
+    textSize: activeTextSize,
+    noteFont: activeNoteFont,
+    customFonts: { ...activeCustomFonts },
+    contentWidth: activeContentWidth,
+    spellcheck: activeSpellcheck,
+    copyFormat: activeCopyFormat,
+    pasteFormat: activePasteFormat,
+    linkModifier: activeLinkModifier,
+    openReadOnly: activeOpenReadOnly,
+    favicons: activeFavicons,
+    invisibles: activeInvisibles,
+  };
+}
+
+/** Validate and overwrite device-local appearance and editor axes from a
+ *  settings backup snapshot. Pro themes are skipped unless `allowProThemes`. */
+export function applyThemeSettingsSnapshot(raw: unknown, allowProThemes: boolean): void {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+  const o = raw as Record<string, unknown>;
+  try {
+    if (o.themeMode === 'auto' || o.themeMode === 'light' || o.themeMode === 'dark') {
+      applyThemeMode(o.themeMode, 'all');
+    }
+    const light = validThemeChoice('light', o.colorThemeLight, allowProThemes);
+    if (light) applyColorTheme('light', light, 'all');
+    else if (typeof o.colorThemeLight === 'string' && !allowProThemes) applyColorTheme('light', 'default', 'all');
+    const dark = validThemeChoice('dark', o.colorThemeDark, allowProThemes);
+    if (dark) applyColorTheme('dark', dark, 'all');
+    else if (typeof o.colorThemeDark === 'string' && !allowProThemes) applyColorTheme('dark', 'default', 'all');
+    const st = o.spaceThemes && typeof o.spaceThemes === 'object' && !Array.isArray(o.spaceThemes)
+      ? (o.spaceThemes as Record<string, unknown>)
+      : {};
+    for (const space of OVERRIDE_SPACES) {
+      clearSpaceThemeKeys(space);
+      const entry = st[space];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const e = entry as Record<string, unknown>;
+      if (e.mode === 'auto' || e.mode === 'light' || e.mode === 'dark') applyThemeMode(e.mode, space);
+      const sl = validThemeChoice('light', e.light, allowProThemes);
+      if (sl) applyColorTheme('light', sl, space);
+      const sd = validThemeChoice('dark', e.dark, allowProThemes);
+      if (sd) applyColorTheme('dark', sd, space);
+    }
+    if (typeof o.iconWeight === 'string' && (ICON_WEIGHTS as readonly string[]).includes(o.iconWeight)) {
+      applyIconWeight(o.iconWeight as IconWeight);
+    }
+    if (typeof o.themeIconsEnabled === 'boolean') applyThemeIconsEnabled(o.themeIconsEnabled);
+    if (typeof o.textSize === 'string' && (TEXT_SIZES as readonly string[]).includes(o.textSize)) {
+      applyTextSize(o.textSize as TextSize);
+    }
+    if (o.customFonts && typeof o.customFonts === 'object' && !Array.isArray(o.customFonts)) {
+      const cf = o.customFonts as Record<string, unknown>;
+      for (const font of NOTE_FONTS) {
+        applyCustomFont(font, typeof cf[font] === 'string' ? cf[font] : '');
+      }
+    }
+    if (typeof o.noteFont === 'string' && (NOTE_FONTS as readonly string[]).includes(o.noteFont)) {
+      applyNoteFont(o.noteFont as NoteFont);
+    }
+    if (typeof o.contentWidth === 'string' && (CONTENT_WIDTHS as readonly string[]).includes(o.contentWidth)) {
+      applyContentWidth(o.contentWidth as ContentWidth);
+    }
+    if (typeof o.spellcheck === 'boolean') applySpellcheck(o.spellcheck);
+    if (o.copyFormat === 'markdown' || o.copyFormat === 'plain') applyCopyFormat(o.copyFormat);
+    if (o.pasteFormat === 'formatted' || o.pasteFormat === 'plain') applyPasteFormat(o.pasteFormat);
+    if (typeof o.linkModifier === 'boolean') applyLinkModifier(o.linkModifier);
+    if (typeof o.openReadOnly === 'boolean') applyOpenReadOnly(o.openReadOnly);
+    if (typeof o.favicons === 'boolean') applyFavicons(o.favicons);
+    if (typeof o.invisibles === 'boolean') applyInvisibles(o.invisibles);
+    peekTheme = null;
+    paintTheme(getStoredTheme());
+    syncActiveSlots();
   } catch { /* ignore */ }
   emitThemeChange();
 }
@@ -1651,6 +1878,7 @@ function applyThemeIconsEnabled(on: boolean): void {
   } catch { /* ignore */ }
 }
 function getThemeIconsEnabledSnapshot(): boolean { return activeThemeIconsEnabled; }
+function getIconWeightSnapshot(): IconWeight { return activeIconWeight; }
 /** The mode currently painted on <html> (falls back to stored mode before first paint). */
 function getPaintedMode(): Theme {
   if (hasPaintedTheme && typeof document !== 'undefined' && document.documentElement) {
@@ -1693,14 +1921,34 @@ export function useFavicons(): boolean {
   return useSyncExternalStore(subscribeTheme, getFaviconsSnapshot);
 }
 
+/** Device-local Phosphor stroke weight for UI icons. */
+export function useIconWeight(): IconWeight {
+  return useSyncExternalStore(subscribeTheme, getIconWeightSnapshot);
+}
+
 /** Custom sidebar app icon uploaded for the currently active custom theme, or null. */
 export function useThemeLogoIcon(): string | null {
   return useSyncExternalStore(subscribeTheme, getActiveLogoIconSnapshot);
 }
 
+export type ActiveSeasonalEffectKey = 'snow:light' | 'snow:dark' | 'fireworks:dark';
+
+function getActiveSeasonalEffectSnapshot(): ActiveSeasonalEffectKey | null {
+  const mode = getPaintedMode();
+  const effect = seasonalEffectForChoice(activeColorThemes[mode]);
+  if (!effect) return null;
+  if (effect === 'snow') return mode === 'dark' ? 'snow:dark' : 'snow:light';
+  return 'fireworks:dark';
+}
+
 /** Compact identity of the active custom theme for bespoke sidebar logo lookup, or null. */
 export function useActiveCustomThemeIdentity(): string | null {
   return useSyncExternalStore(subscribeTheme, getActiveThemeIdentitySnapshot);
+}
+
+/** Active seasonal ambient effect keyed by mode (`snow:light`, `snow:dark`, `fireworks:dark`), or null. */
+export function useActiveSeasonalEffect(): ActiveSeasonalEffectKey | null {
+  return useSyncExternalStore(subscribeTheme, getActiveSeasonalEffectSnapshot);
 }
 
 function setColorTheme(mode: Theme, next: ThemeChoice, space?: SpaceView): void {
@@ -1717,9 +1965,10 @@ function setColorTheme(mode: Theme, next: ThemeChoice, space?: SpaceView): void 
  * Spec: docs/contrib/color-themes.md (section 1, a click on a theme)
  */
 function pickTheme(mode: Theme, pick: ThemeChoice | CustomSnapshot, space?: SpaceView): void {
-  if (typeof pick === 'string') applyColorTheme(mode, pick, space);
-  else applyCustomTheme(pick, space);
-  if (getStoredTheme() !== mode) applyThemeMode(mode);
+  const target = space ?? targetWriteSpace();
+  if (typeof pick === 'string') applyColorTheme(mode, pick, target);
+  else applyCustomTheme(pick, target);
+  if (getStoredTheme(target) !== mode) applyThemeMode(mode, target);
   else if (peekTheme) {
     peekTheme = null;
     paintTheme(mode);
@@ -1733,7 +1982,8 @@ function setInvisibles(next: boolean): void {
 }
 
 function toggle(): void {
-  applyThemeMode(getStoredTheme() === 'dark' ? 'light' : 'dark');
+  const target = targetWriteSpace();
+  applyThemeMode(getStoredTheme(target) === 'dark' ? 'light' : 'dark', target);
   emitThemeChange();
 }
 
@@ -1768,6 +2018,7 @@ export function useTheme() {
   const invisibles = useSyncExternalStore(subscribeTheme, getInvisiblesSnapshot);
   const favicons = useSyncExternalStore(subscribeTheme, getFaviconsSnapshot);
   const themeIconsEnabled = useSyncExternalStore(subscribeTheme, getThemeIconsEnabledSnapshot);
+  const iconWeight = useSyncExternalStore(subscribeTheme, getIconWeightSnapshot);
   const copyFormat = useSyncExternalStore(subscribeTheme, getCopyFormatSnapshot);
   const pasteFormat = useSyncExternalStore(subscribeTheme, getPasteFormatSnapshot);
   const linkModifier = useSyncExternalStore(subscribeTheme, getLinkModifierSnapshot);
@@ -1781,8 +2032,8 @@ export function useTheme() {
     emitThemeChange();
   }, []);
 
-  const setThemeMode = useCallback((next: ThemeMode) => {
-    applyThemeMode(next);
+  const setThemeMode = useCallback((next: ThemeMode, space?: SpaceView) => {
+    applyThemeMode(next, space);
     emitThemeChange();
   }, []);
 
@@ -1826,6 +2077,11 @@ export function useTheme() {
     emitThemeChange();
   }, []);
 
+  const setIconWeight = useCallback((next: IconWeight) => {
+    applyIconWeight(next);
+    emitThemeChange();
+  }, []);
+
   const setCopyFormat = useCallback((next: CopyFormat) => {
     applyCopyFormat(next);
     emitThemeChange();
@@ -1862,5 +2118,5 @@ export function useTheme() {
     emitThemeChange();
   }, []);
 
-  return { theme, themeMode, toggle, setTheme, setThemeMode, colorTheme, lightTheme, darkTheme, themeSpace, revision, setColorTheme, setCustomTheme, pickTheme, previewColor, textSize, setTextSize, contentWidth, setContentWidth, cycleContentWidth, spellcheck, setSpellcheck, invisibles, setInvisibles, favicons, setFavicons, themeIconsEnabled, setThemeIconsEnabled, copyFormat, setCopyFormat, pasteFormat, setPasteFormat, linkModifier, setLinkModifier, openReadOnly, setOpenReadOnly, noteFont, setNoteFont, customFonts, setCustomFont };
+  return { theme, themeMode, toggle, setTheme, setThemeMode, colorTheme, lightTheme, darkTheme, themeSpace, revision, setColorTheme, setCustomTheme, pickTheme, previewColor, textSize, setTextSize, contentWidth, setContentWidth, cycleContentWidth, spellcheck, setSpellcheck, invisibles, setInvisibles, favicons, setFavicons, themeIconsEnabled, setThemeIconsEnabled, iconWeight, setIconWeight, copyFormat, setCopyFormat, pasteFormat, setPasteFormat, linkModifier, setLinkModifier, openReadOnly, setOpenReadOnly, noteFont, setNoteFont, customFonts, setCustomFont };
 }

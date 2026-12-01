@@ -113,6 +113,15 @@ export const COMMAND_KEYS = {
   calendarWeek: [{ key: 'w' }],
   calendarMonth: [{ key: 'm' }],
   calendarNew: [{ key: 'n' }],
+  // Vault item view keys, while viewing a read-only Login, Card, or SSH key
+  // with no field focused (#1056, #1057).
+  vaultCopyUser: [{ key: 'u' }],
+  vaultCopySecret: [{ key: 'p' }],
+  vaultCopyCode: [{ key: 'c' }],
+  vaultCopyUrl: [{ key: 'l' }],
+  vaultOpenUrl: [{ key: 'o' }],
+  vaultLargeView: [{ key: 'v' }],
+  vaultEdit: [{ key: 'e' }],
   moveToTrash: [
     { mod: true, key: 'Backspace' },
     { mod: true, key: 'Delete', alias: true },
@@ -176,6 +185,8 @@ export const COMMAND_KEYS = {
 
   // ── View ──
   openSettings: [{ mod: true, key: ',' }],
+  // Force a sync pass; suppresses the browser's Save Page dialog (#995).
+  syncNow: [{ mod: true, key: 's' }],
   // "\" needs AltGr on many keyboards (German, French), and AltGr is Ctrl+Alt,
   // so those keyboards cannot press Ctrl+\. D is the letter they can.
   toggleSidebar: [

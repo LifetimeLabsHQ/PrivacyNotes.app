@@ -299,6 +299,9 @@
     "collapse": "Recolher secção",
     "expand": "Expandir secção"
   },
+  "completedTasks": {
+    "title": "Concluídas"
+  },
   "math": {
     "sourceLabel": "Código LaTeX"
   },
@@ -380,6 +383,8 @@
     "columnCount_other": "{{count}} colunas",
     "cardCount_other": "{{count}} cartões",
     "addColumn": "Adicionar coluna",
+    "syncDone": "Mover os marcados para Concluído",
+    "doneColumn": "Coluna Concluído",
     "removeBoard": "Remover quadro",
     "moveTo": "Mover para",
     "cardCount_one": "{{count}} cartão",

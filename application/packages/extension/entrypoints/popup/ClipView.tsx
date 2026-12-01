@@ -13,10 +13,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
-import type { BookmarkCopyEntry } from '@notes/shared/extension';
-import { BookmarkSimple, FileText, Image, NotePencil, Scissors, TextAlignLeft } from '@web/icons';
+import type { BookmarkCopyEntry, InboxNewFolder } from '@notes/shared/extension';
+import { BookmarkSimple, Browsers, CaretRight, FileText, Image, NotePencil, Scissors, TextAlignLeft } from '@web/icons';
 import { Button } from '@web/ui/Button';
-import { Callout, EmptyState, StatusLine } from '@web/ui/feedback';
+import { Badge, Callout, EmptyState, StatusLine } from '@web/ui/feedback';
 import { Switch } from '@web/Switch';
 import { SETTINGS_HELP, SETTINGS_TRACK, settingsSegClass } from '@web/settingsUI';
 import { HoverLabel } from '@web/HoverLabel';
@@ -63,18 +63,22 @@ function countsOf(built: Built | undefined): Counts | null {
   return clip ? { words: countWords(clip.markdown), pictures: clip.images.length } : null;
 }
 
-export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, organize }: {
+export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, saveTabsKeys, organize, openTabCount = 0, onOpenSaveTabs }: {
   connection: Connection;
   bookmark: BookmarkCopyEntry | null;
   bookmarkKeys?: string;
   noteKeys?: string;
+  saveTabsKeys?: string;
   organize?: OrganizeContext;
+  openTabCount?: number;
+  onOpenSaveTabs?: () => void;
 }) {
   const { t } = useTranslation('extension');
   const [phase, setPhase] = useState<Phase>({ at: 'reading' });
   const [pictures, setPictures] = useState(true);
   const [mode, setMode] = useState<ClipMode>('note');
   const [folderId, setFolderId] = useState<string | null>(null);
+  const [newFolder, setNewFolder] = useState<InboxNewFolder | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState('');
   // Very little main text: Save as note becomes Save anyway, and a callout says why.
@@ -90,7 +94,10 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, organiz
   // Restore the session-remembered folder while unlocked + Pro; clear once hydrated and locked/non-Pro.
   useEffect(() => {
     if (!canUseFolder) {
-      if (hydrated) setFolderId(null);
+      if (hydrated) {
+        setFolderId(null);
+        setNewFolder(null);
+      }
       return;
     }
     let cancelled = false;
@@ -155,14 +162,16 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, organiz
 
   const chosenTags = () => mergeTags(tags, tagDraft);
   const chosenFolder = () =>
-    canUseFolder && folderId && organize?.folders.some((f) => f.id === folderId)
+    canUseFolder && !newFolder && folderId && organize?.folders.some((f) => f.id === folderId)
       ? folderId
       : undefined;
+  const chosenNewFolder = () => (canUseFolder && newFolder ? newFolder : undefined);
 
   const saveBookmark = (p: CapturedPage, tooLong = false) => {
     const nextTags = chosenTags();
     const folder = chosenFolder();
-    return send('bookmark', { mode: 'bookmark', url: p.url, title: p.title, ...(nextTags.length ? { tags: nextTags } : {}), ...(folder ? { folder } : {}) }, tooLong);
+    const pendingNew = chosenNewFolder();
+    return send('bookmark', { mode: 'bookmark', url: p.url, title: p.title, ...(nextTags.length ? { tags: nextTags } : {}), ...(folder ? { folder } : {}), ...(pendingNew ? { newFolder: pendingNew } : {}) }, tooLong);
   };
 
   const note = (p: CapturedPage, anyway: boolean) => {
@@ -171,14 +180,35 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, organiz
     if (b.kind === 'tooLong') return void saveBookmark(p, true);
     const nextTags = chosenTags();
     const folder = chosenFolder();
-    void send('note', { mode, url: p.url, title: p.title || b.clip.title, clip: b.clip, pictures, ...(nextTags.length ? { tags: nextTags } : {}), ...(folder ? { folder } : {}) });
+    const pendingNew = chosenNewFolder();
+    void send('note', { mode, url: p.url, title: p.title || b.clip.title, clip: b.clip, pictures, ...(nextTags.length ? { tags: nextTags } : {}), ...(folder ? { folder } : {}), ...(pendingNew ? { newFolder: pendingNew } : {}) });
   };
 
   if (!connection.clips) return <p className={SETTINGS_HELP}>{t('clip.off')}</p>;
 
   if (phase.at === 'reading') return <StatusLine busy>{t('clip.reading')}</StatusLine>;
-  // All the tab has: the page itself is closed to extensions.
-  if (phase.at === 'cannot') return <EmptyState icon={<Scissors weight="duotone" />} title={t('clip.cannotClip')}>{t('clip.cannotClipBody')}</EmptyState>;
+  // All the tab has: the page itself is closed to extensions (still allow Save open tabs).
+  if (phase.at === 'cannot') {
+    return (
+      <div className="space-y-3">
+        <EmptyState icon={<Scissors weight="duotone" />} title={t('clip.cannotClip')}>{t('clip.cannotClipBody')}</EmptyState>
+        {onOpenSaveTabs && (
+          <HoverLabel label={t('menu.saveOpenTabs')} keys={saveTabsKeys} position="below" disabled={!saveTabsKeys}>
+            <button
+              type="button"
+              onClick={onOpenSaveTabs}
+              className="flex w-full items-center gap-2 rounded-lg border border-divider bg-surface-2 px-3 py-2 text-start text-small font-medium text-pn shadow-xs hover:border-accent/50 transition-colors"
+            >
+              <Browsers aria-hidden="true" className="shrink-0 text-accent" />
+              <span className="flex-1 truncate">{t('menu.saveOpenTabs')}</span>
+              {openTabCount > 0 && <Badge tone="info">{openTabCount}</Badge>}
+              <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />
+            </button>
+          </HoverLabel>
+        )}
+      </div>
+    );
+  }
 
   const { savedAt } = phase;
   const p = phase.page;
@@ -240,22 +270,32 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, organiz
             className="w-full"
           />
         </HoverLabel>
-        {bookmark ? (
-          <SaveButton state="done" icon={<BookmarkSimple aria-hidden="true" />} label={t('notes:newMenu.bookmark')} busyLabel={t('common:state.saving')} doneLabel={t('vault.bookmarked')} onClick={() => undefined} />
-        ) : (
-          <HoverLabel label={t('menu.savePageBookmark')} keys={bookmarkKeys} position="below">
-            <SaveButton
-              state={stateOf('bookmark')}
-              icon={<BookmarkSimple aria-hidden="true" />}
-              label={t('notes:newMenu.bookmark')}
-              busyLabel={t('common:state.saving')}
-              doneLabel={t('vault.bookmarked')}
-              onClick={() => void saveBookmark(p)}
-              className="w-full bg-surface-2 shadow-xs"
-            />
-          </HoverLabel>
-        )}
+        <HoverLabel label={t('menu.savePageBookmark')} keys={bookmarkKeys} position="below">
+          <SaveButton
+            state={stateOf('bookmark')}
+            icon={<BookmarkSimple aria-hidden="true" />}
+            label={bookmark ? t('saveTabs.bookmarkAgain') : t('notes:newMenu.bookmark')}
+            busyLabel={t('common:state.saving')}
+            doneLabel={t('vault.bookmarked')}
+            onClick={() => void saveBookmark(p)}
+            className="w-full bg-surface-2 shadow-xs"
+          />
+        </HoverLabel>
       </div>
+      {onOpenSaveTabs && !saved && (
+        <HoverLabel label={t('menu.saveOpenTabs')} keys={saveTabsKeys} position="below" disabled={!saveTabsKeys}>
+          <button
+            type="button"
+            onClick={onOpenSaveTabs}
+            className="flex w-full items-center gap-2 rounded-lg border border-divider bg-surface-2 px-3 py-2 text-start text-small font-medium text-pn shadow-xs hover:border-accent/50 transition-colors"
+          >
+            <Browsers aria-hidden="true" className="shrink-0 text-accent" />
+            <span className="flex-1 truncate">{t('menu.saveOpenTabs')}</span>
+            {openTabCount > 0 && <Badge tone="info">{openTabCount}</Badge>}
+            <CaretRight aria-hidden="true" className="shrink-0 text-pn-muted" />
+          </button>
+        </HoverLabel>
+      )}
       {bookmark?.note && (
         <Button icon={<NotePencil aria-hidden="true" />} onClick={() => void browser.tabs.create({ url: shortcutUrl(bookmark.note!) })} className="w-full bg-surface-2 shadow-xs">
           {t('editor:noteLink.open')}
@@ -281,6 +321,8 @@ export function ClipView({ connection, bookmark, bookmarkKeys, noteKeys, organiz
               {...organize}
               folderId={folderId}
               onFolderChange={pickFolder}
+              newFolder={newFolder}
+              onNewFolderChange={setNewFolder}
               tags={tags}
               onTagsChange={setTags}
               tagDraft={tagDraft}

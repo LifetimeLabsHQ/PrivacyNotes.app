@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -22,6 +23,7 @@ import {
   type SupabaseClient,
 } from '@notes/shared';
 import { registerLocalDataKey, clearLocalDataKey } from './localKey';
+import { stopBridge } from './bridge/bridgeNative';
 import {
   bindSessionEpoch,
   BindRefusedError,
@@ -132,6 +134,7 @@ import {
   endLiveSignIn,
   hasLiveSignIn,
   isLivePhrase,
+  isWipeSignOutActive,
   signInStamp,
   signedOutSince,
   watchSignOutsElsewhere,
@@ -178,6 +181,16 @@ import { useOAuthFlows } from './authOAuth';
 import { isRefusedPhrase } from './refusedPhrases';
 import { accountOAuthFetch, supabaseAuthStorageKey } from './accountOAuth';
 import { setSyncPaused } from './syncPause';
+import {
+  flushVersionListHere,
+  keepRestoredIdentity,
+  queueReplacedSettingsObject,
+  restoredIdentityHere,
+  restoredSignInEnds,
+  restoredVaultOf,
+  versionListPendingHere,
+  type RestoredVault,
+} from './authOwnStorage';
 import {
   clearLocalOnlyFlagsSync,
   clearNeverSynced,
@@ -571,7 +584,10 @@ type AuthContextValue = {
    */
   createLocalVault: (
     phrase: string,
-  ) => Promise<{ ok: true } | { ok: false; error: string }>;
+    /** A developer build only: a restore from the person's own storage filled this device (own-storage.md, S6). */
+    opts?: { restored?: RestoredVault },
+    /** `enter`, for a restored vault: everything is kept for the next start, and the app opens when this is called. */
+  ) => Promise<{ ok: true; enter?: () => void } | { ok: false; error: string }>;
   /**
    * Register an existing local-only vault on our backend when the user turns
    * sync on or upgrades to Pro. When `enableSync` is false (Pro upgrade with
@@ -618,6 +634,8 @@ type AuthContextValue = {
   cancelLocalOnlyGraduation: () => void;
   /** Force a fresh local sign-out + wipe. Public so sync can trigger it on soft-revoke. */
   forceSignOut: (reason?: string) => Promise<void>;
+  /** Synchronously drop in-memory auth state, timers, MFA prompt, and AI index during a duress wipe. */
+  clearAuthMemoryForDuress: () => void;
   /** Re-check pro_pubkeys and update isPro in-place. Called after Paddle
    *  checkout, and by the background recheck (boot + focus/visibility)
    *  while the account reads free.
@@ -1021,6 +1039,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       owner: sessionClaim === signingPubkey ? signingPubkey : ownerHint,
       freshVault,
     });
+    // A local vault restored from the person's own storage for an account that
+    // changed its phrase (authOwnStorage.ts): only our server can say that this
+    // phrase signs for it. With no such answer the phrase would read as its
+    // own account here, and the sign-in would take the restored notes for
+    // another account's and wipe them. It ends instead, before anything is
+    // minted or wiped, and the local vault stays as it is. When our server
+    // clearly knows no account for the phrase, the sign-in says that the
+    // account is gone and the restored notes stay; nothing is created.
+    if (identity.source === 'own') {
+      const ends = await restoredSignInEnds(supabase, seed, signingPubkey, signingPrivateKey);
+      if (ends) throw new Error(i18n.t(ends === 'gone' ? 'auth:signIn.accountGone' : 'auth:signIn.failedUnexpectedly'));
+    }
     const pubkey = identity.accountId;
     authenticatingRef.current = { stamp: since, pubkey };
     // The local-data key is registered before anything here reads or writes
@@ -1098,10 +1128,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
      * drops this tab to the signed-out screen and unmounts it.
      */
     const wipePriorLocalData = async () => {
+      // Stop the desktop local bridge listener first so no request can land
+      // against the outgoing account while local state is cleared (5.2).
+      void stopBridge();
       // The prior account's reminders on a phone, while the map that names
       // them exists: clearAccountScopedUiState below removes it.
       await cancelPhoneReminders();
       if (!(await clearPhoneShareInbox())) throw new Error('share_inbox_not_cleared');
+      await import('./phoneFillCopy').then((m) => m.clearPhoneAutofill({ mode: 'all' })).catch(() => {});
       await clearLocalDatabase();
       clearLocalSettings();
       clearCachedAccountFlags();
@@ -1137,9 +1171,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Spec: docs/internal/plans/auto-backup.md (section 9, Whose backups)
       // The Markdown folder too: the restore runs for whoever is signed in,
       // and would lead the arriving account to the prior one's files
-      // (beta.privacynotes.app #214 item 2).
+      // (beta.privacynotes.app #214 item 2). The prior account's own storage
+      // and its secret go the same way (own-storage.md, PR 4, rule 10).
+      const forgetAsked = performance.now();
       await Promise.all([
         import('./autoBackup/runner').then((m) => m.forgetAutoBackup()).catch(() => {}),
+        import('./ownStorageNative').then((m) => m.forgetStorage(forgetAsked)).catch(() => {}),
         import('./markdownFolder/folderMemory').then((m) => m.forgetFolder()).catch(() => {}),
       ]);
       // Switches the arriving account never chose: the place on new notes,
@@ -2057,7 +2094,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // A fresh server answer, never the cached flags: a refunded account
         // loses the Pro theme it had picked.
         if (!isPro) dropProThemes();
-        earlySup = isPro ? await checkEarlySupporter(supabase) : false;
+        earlySup = isPro ? await checkEarlySupporter(supabase, pubkey) : false;
       }
     }
 
@@ -2182,7 +2219,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Offline, as this whole path is: this device's record of a phrase
       // change, else the phrase's own key. The owner checks below compare
       // the account id. Spec: docs/internal/plans/phrase-change.md (4.6)
-      const identity = (await readIdentityBinding(seed, signingPubkey)) ?? ownIdentity(signingPubkey);
+      // A local vault a restore built (authOwnStorage.ts) is the account's whose
+      // folder was opened, which this device knows from the restore alone.
+      const identity = (await readIdentityBinding(seed, signingPubkey))
+        ?? (await restoredIdentityHere(seed, signingPubkey))
+        ?? ownIdentity(signingPubkey);
       const pubkey = identity.accountId;
       // A changed account opens only with the key ring this device keeps,
       // installed with its key in one step (keyRingStore.ts); without one the
@@ -2480,7 +2521,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        const earlySup2 = retry.isPro ? await checkEarlySupporter(supabase) : false;
+        const earlySup2 = retry.isPro ? await checkEarlySupporter(supabase, target.pubkey) : false;
         if (!stillAtLimit() || !isLivePhrase(target.phrase)) {
           return { ok: false, error: 'No pending device-limit state.' };
         }
@@ -2945,7 +2986,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function createLocalVault(
     phrase: string,
-  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    /** `restored`: a restore from the person's own storage filled this device for that account (own-storage.md, S6). */
+    opts?: { restored?: RestoredVault },
+  ): Promise<{ ok: true; enter?: () => void } | { ok: false; error: string }> {
     if (isDemoMode()) {
       return { ok: false, error: 'Sign-in is disabled in the demo.' };
     }
@@ -2979,7 +3022,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const encryptionKey = deriveEncryptionKey(seed);
       const fpPepper = deriveFpPepper(seed);
       const signingPubkey = bytesToHex(publicKey);
-      const pubkey = signingPubkey;
+      // A restored vault is the account's whose folder the restore opened: its
+      // account id, which a phrase change keeps and the phrase in hand need
+      // not derive. Null in a release build (authOwnStorage.ts).
+      const restored = restoredVaultOf(opts);
+      const pubkey = restored ? restored.accountId : signingPubkey;
       const localKey = deriveLocalDataKey(seed);
       authenticatingRef.current = { stamp: since, pubkey };
       registerLocalDataKey(localKey);
@@ -3003,6 +3050,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearSupabaseAuthKeys();
         await cancelPhoneReminders();
         if (!(await clearPhoneShareInbox())) throw new Error('share_inbox_not_cleared');
+        await import('./phoneFillCopy').then((m) => m.clearPhoneAutofill({ mode: 'all' })).catch(() => {});
         await clearLocalDatabase();
         clearLocalSettings();
         clearCachedAccountFlags();
@@ -3015,8 +3063,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearAccountScopedUiState();
         clearMassDeleteState();
         resetAppearance();
+        const forgetAsked = performance.now();
         await Promise.all([
           import('./autoBackup/runner').then((m) => m.forgetAutoBackup()).catch(() => {}),
+          import('./ownStorageNative').then((m) => m.forgetStorage(forgetAsked)).catch(() => {}),
           import('./markdownFolder/folderMemory').then((m) => m.forgetFolder()).catch(() => {}),
         ]);
         clearPriorAccountChoices();
@@ -3050,6 +3100,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setFavicons(false);
       trustAwareStorage.removeItem(OAUTH_FLAG_KEY);
 
+      // Before the phrase is kept: the next start opens this vault with the
+      // phrase alone, and after a phrase change only this record says whose it is.
+      if (restored) await keepRestoredIdentity(seed, signingPubkey, pubkey);
+
       if (appLockArmed()) {
         logAuthEvent('auth:phrase-persist-skipped-applock');
       } else {
@@ -3065,28 +3119,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
 
       try {
-        await seedOnboardingNotes(pubkey, since);
+        // A vault a restore filled holds the person's own notes: it gets no welcome note, now or later.
+        if (!restored) await seedOnboardingNotes(pubkey, since);
         saveLocalSettings({ ...loadLocalSettings(), welcomeNoteSeeded: true }, since);
       } catch (err) {
         console.warn('[auth] local-only seed failed:', err);
       }
 
-      setRevalidationExpired(false);
-      setAuth({
-        status: 'authenticated',
-        method: 'phrase',
-        phrase: trimmed,
-        pubkey,
-        signingPubkey,
-        encryptionKey,
-        signingPrivateKey,
-        fpPepper,
-        deviceId: getDeviceId(pubkey),
-        isPro: false,
-        isEarlySupporter: false,
-        isCustodial: false,
-        localOnly: true,
-      });
+      const deviceId = getDeviceId(pubkey);
+      const enter = () => {
+        setRevalidationExpired(false);
+        setAuth({
+          status: 'authenticated',
+          method: 'phrase',
+          phrase: trimmed,
+          pubkey,
+          signingPubkey,
+          encryptionKey,
+          signingPrivateKey,
+          fpPepper,
+          deviceId,
+          isPro: false,
+          isEarlySupporter: false,
+          isCustodial: false,
+          localOnly: true,
+        });
+      };
+      // A restored vault is kept for the next start from here on; the app
+      // itself opens when the restore's end screen, with its counts, is left.
+      if (restored) return { ok: true, enter };
+      enter();
       return { ok: true };
     } catch (err) {
       return { ok: false, error: (err as Error).message || i18n.t('auth:signIn.failedUnexpectedly') };
@@ -3265,7 +3327,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRevalidationExpired(false);
     endLiveSignIn();
     replacedStampRef.current = signInStamp();
-    if (next.pubkey !== null) markReplacedAccount(next.pubkey);
+    if (next.pubkey !== null) {
+      markReplacedAccount(next.pubkey);
+      void import('./phoneFillCopy')
+        .then((m) => m.suspendPhoneAutofillForPhraseChange(next.pubkey!))
+        .catch(() => {});
+    }
     setAuth(next);
   }
 
@@ -3384,11 +3451,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelRemintRetry();
       dismissMfaPrompt();
       setRevalidationExpired(false);
+      releaseChangeHold();
       sessionRef.current = null;
+      const wipeActive = isWipeSignOutActive();
+      if (wipeActive) {
+        const cur = authStateRef.current;
+        if (cur.status === 'authenticated' || cur.status === 'device_limit_reached') {
+          try { cur.encryptionKey.fill(0); } catch { /* best effort */ }
+          try { cur.signingPrivateKey.fill(0); } catch { /* best effort */ }
+          try { cur.fpPepper.fill(0); } catch { /* best effort */ }
+        } else if (cur.status === 'phrase_replaced') {
+          try { cur.encryptionKey?.fill(0); } catch { /* best effort */ }
+        }
+      }
+      clearLocalDataKey();
+      dropMeaningIndex();
       // The other tab removed the shared copies. On a device the person did
       // not trust, each tab keeps its own phrase, session and PIN wrap in
       // its own memory (tabSecrets), which only this tab can reach, and an
-      // older version kept them in sessionStorage.
+      // older version kept them in sessionStorage. On a destructive wipe,
+      // sweep all privacynotes.* tab state (openTabs, pinUnlockedAt, etc.) too.
       for (const store of [tabSecrets, sessionStorage]) {
         try {
           store.removeItem(PHRASE_STORAGE_KEY);
@@ -3396,7 +3478,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           store.removeItem('privacynotes.lastSync');
           for (let i = store.length - 1; i >= 0; i--) {
             const key = store.key(i);
-            if (key?.startsWith('sb-')) store.removeItem(key);
+            if (!key) continue;
+            if (key.startsWith('sb-') || (wipeActive && key.startsWith('privacynotes.'))) {
+              store.removeItem(key);
+            }
           }
         } catch {
           /* storage unavailable: there is nothing to remove */
@@ -3639,6 +3724,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changeStageRef.current = 'sign_in';
       return { ok: false, reason: 'sign_in', error: result.error };
     }
+    await queueReplacedSettingsObject(supabase, prepared.accountId, prepared.settingsObject?.observedNonce);
     removePendingPhraseChange();
     releaseChangeHold();
     logAuthEvent('auth:phrase-changed', { epoch });
@@ -3812,6 +3898,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut(opts?: { keepUnsyncedNotes?: boolean }) {
+    // Stop the desktop local bridge listener as the very first step:
+    // NotesView stays mounted briefly while a sign-out flushes (5.2).
+    void stopBridge();
     const curAuth = authStateRef?.current ?? auth;
     if (curAuth.status === 'device_limit_reached' && curAuth.localOnly) {
       cancelLocalOnlyGraduation();
@@ -3939,7 +4028,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // ends before the last step below leaves it, and the next start finishes
     // the job (signOutFinish.ts, beta.privacynotes.app #211). A sign-in that
     // goes live meanwhile removes it, which the checks below read.
-    const signOutMark = beginSignOutMark('signout');
+    const signOutMark = beginSignOutMark('signout', { chosen: !opts?.keepUnsyncedNotes });
     markPhoneShareInboxPending();
     // The credentials go now, not after the flush, which can run for ten
     // seconds: a tab that loads in that span must find no phrase to boot
@@ -3981,6 +4070,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const localOnlySession =
       (curAuth.status === 'authenticated' && curAuth.localOnly) || isLocalOnly() || isUnsyncedLocalVault();
     let flushSettled = true;
+    let keepFillOutbox = Boolean(opts?.keepUnsyncedNotes);
+    if (!keepFillOutbox && curAuth.status !== 'authenticated') {
+      keepFillOutbox = true;
+    }
     if (!localOnlySession && (auth.status === 'authenticated' || auth.status === 'device_limit_reached')) {
       // Time-boxed so a cold or slow server can't stall the sign-out UI
       // forever. 2s keeps a clean sign-out snappy; with unsynced rows at
@@ -3998,12 +4091,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // A failed edit leaves the entries as they were; the wipe still runs.
         });
       }
+      // Voluntary sign-out: adopt any sealed phone autofill outbox items
+      // (new passkeys / logins saved while offline) BEFORE counting & flushing
+      // dirty notes to the server so nothing saved in VaultInbox/ is lost.
+      if (!opts?.keepUnsyncedNotes && curAuth.status === 'authenticated') {
+        try {
+          const outboxMod = await import('./useFillOutbox');
+          const drained = await outboxMod.drainPhoneFillOutbox({
+            account: curAuth.pubkey,
+            phrase: curAuth.phrase,
+            isCurrent: () => ownsLocalData(tabPubkey) && holdsSignOutMark(signOutMark),
+          });
+          if (drained.kept > 0) keepFillOutbox = true;
+        } catch {
+          keepFillOutbox = true;
+        }
+      }
       // A failed count is not an empty one: flush as if rows were waiting,
       // and never let a database hiccup stop the sign-out halfway.
       const dirtyCount = await countUnsyncedNotes().catch(() => 1);
       // A settings change waits for the next pass, up to 30 seconds, and the
       // wipe below removes the cache that holds it.
       const settingsDirty = hasUnpushedSettings();
+      // Step 3: a list of current versions this device has not published (a developer build only).
+      const versionListPending = await versionListPendingHere();
       flushSettled = false;
       const work = (async () => {
         try {
@@ -4018,6 +4129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           }
           if (settingsDirty) await syncUserSettings(supabase, auth.pubkey, auth.encryptionKey, undefined, flushStamp);
+          if (versionListPending) await flushVersionListHere(supabase, auth, () => ownsLocalData(tabPubkey));
         } catch {
           // Dead session or offline - nothing more this side can do;
           // the wipe below decides what survives.
@@ -4044,7 +4156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         flushSettled = true;
       })();
-      await Promise.race([work, timeout(dirtyCount > 0 || settingsDirty ? 10000 : 2000)]);
+      await Promise.race([work, timeout(dirtyCount > 0 || settingsDirty || versionListPending ? 10000 : 2000)]);
     }
 
     // The flush can take ten seconds, and the storage this tab owned at the
@@ -4125,6 +4237,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // disk for no reason. See accountPanelCache.ts.
       clearPanelCache();
       clearAccountScopedUiState();
+      // The own storage of the account that leaves, and its secret, on every
+      // sign-out, a forced one too (own-storage.md, PR 4, rule 10).
+      { const asked = performance.now(); void import('./ownStorageNative').then((m) => m.forgetStorage(asked)).catch(() => {}); }
       // The mass delete guard's hold names notes a forced sign-out keeps
       // (clearLocalDatabase below), so it stays with them; any other
       // sign-out wipes the notes and the hold together.
@@ -4152,6 +4267,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logAuthEvent('auth:signout-wipe-failed', { name: (err as Error | null)?.name });
       });
       await clearPhoneShareInbox();
+      if (!localOnlySession && !flushSettled) {
+        keepFillOutbox = true;
+      }
+      await import('./phoneFillCopy')
+        .then((m) => m.clearPhoneAutofill({ mode: keepFillOutbox ? 'keep-outbox' : 'all' }))
+        .catch(() => {});
       // The Smart connections index is memory of this tab, one vector per
       // note of the account that leaves; the next account's notes view
       // builds its own (beta.privacynotes.app #214 item 4).
@@ -4273,6 +4394,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retryRegistrationFromLimit,
   });
 
+  const clearAuthMemoryForDuress = useCallback(() => {
+    userAuthGen.current++;
+    sessionRef.current = null;
+    forgetResolveAnswers();
+    cancelRemintRetry();
+    dismissMfaPrompt();
+    setRevalidationExpired(false);
+    releaseChangeHold();
+    dropMeaningIndex();
+    setAuth({ status: 'onboarding' });
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -4289,6 +4422,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resolveDeviceLimit,
         cancelLocalOnlyGraduation,
         forceSignOut,
+        clearAuthMemoryForDuress,
         refreshProStatus,
         completeCustodyChoice,
         retryOAuthHydration,

@@ -117,6 +117,7 @@ internal class NotificationScheduleSerializer @JvmOverloads constructor(t: Class
         sdf.timeZone = TimeZone.getTimeZone("UTC")
         jgen.writeStringField("date", sdf.format(value.date))
         jgen.writeBooleanField("repeating", value.repeating)
+        jgen.writeBooleanField("allowWhileIdle", value.allowWhileIdle)
 
         jgen.writeEndObject()
       }
@@ -124,6 +125,7 @@ internal class NotificationScheduleSerializer @JvmOverloads constructor(t: Class
         jgen.writeObjectFieldStart("interval")
 
         jgen.writeObjectField("interval", value.interval)
+        jgen.writeBooleanField("allowWhileIdle", value.allowWhileIdle)
 
         jgen.writeEndObject()
       }
@@ -132,6 +134,7 @@ internal class NotificationScheduleSerializer @JvmOverloads constructor(t: Class
 
         jgen.writeObjectField("interval", value.interval)
         jgen.writeNumberField("count", value.count)
+        jgen.writeBooleanField("allowWhileIdle", value.allowWhileIdle)
 
         jgen.writeEndObject()
       }

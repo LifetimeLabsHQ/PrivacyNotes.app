@@ -6,6 +6,10 @@ body:
   - type: markdown
     attributes:
       value: |
+        **GitHub Issues is for bugs and feature requests.** Have a how-to question instead? Ask on
+        [r/PrivacyNotes](https://www.reddit.com/r/PrivacyNotes/) or check the
+        [Help center](https://privacynotes.app/help) first.
+
         Quick heads up before you paste a screenshot: this is a notes app, so a screenshot
         usually has your notes in it. Crop or blur them. Never post your recovery phrase.
 

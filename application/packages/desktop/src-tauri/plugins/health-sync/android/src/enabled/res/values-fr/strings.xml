@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect et PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes lit uniquement les mesures de santé que tu actives explicitement (comme les pas, le sommeil, la fréquence cardiaque au repos, la tension artérielle, le poids, l\'eau, la caféine ou l\'exercice) pour remplir tes suivis de journal quotidiens.\n\nTes données de santé sont lues et chiffrées sur ton appareil. PrivacyNotes n\'écrit jamais dans Health Connect, ne vend ni ne partage jamais tes données de santé, et ne les utilise jamais pour la publicité.</string>
+    <string name="pn_hs_rationale_policy">Politique de confidentialité</string>
+    <string name="pn_hs_rationale_close">Fermer</string>
+</resources>

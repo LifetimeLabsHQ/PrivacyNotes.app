@@ -158,24 +158,27 @@ function ConnectionRow({ note, title, why, suggested, actions, onOpen }: { note:
   const { Icon, color } = typeGlyph(note.type);
   const WhyIcon = why ? WHY_ICON[why.kind] : null;
   const iconClass = `shrink-0 ${icon ? '' : actions ? 'text-success' : color}`;
+  const actionCount = actions ? (actions.link ? 3 : 1) : 0;
   const button = (
     <button
       type="button"
       onClick={onOpen}
-      style={row}
-      className={`${SLOT_PANEL_ROW} px-2 text-pn-soft${actions ? ' min-w-0' : ''}`}
+      style={actions ? undefined : row}
+      className={actions
+        ? 'flex w-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-start text-body text-pn-soft outline-none focus-visible:bg-pn/10'
+        : `${SLOT_PANEL_ROW} px-2 text-pn-soft`}
     >
       {paths
         ? <PathGlyph paths={paths} size={16} className={iconClass} style={icon} />
         : <Icon aria-hidden="true" className={iconClass} style={icon} />}
       {why ? (
-        <span className="flex min-w-0 flex-1 flex-col">
-          <OverflowTip text={title} className="flex min-w-0">
+        <span className="pn-conn-row-text flex min-w-0 flex-1 flex-col">
+          <OverflowTip text={title} portal={!!actions} className="flex min-w-0">
             <span className="truncate" dir="auto">{title}</span>
           </OverflowTip>
           <span className="flex min-w-0 items-center gap-1 text-small text-pn-muted">
             {WhyIcon && <WhyIcon aria-hidden="true" className="shrink-0" />}
-            <OverflowTip text={why.sentence} className="flex min-w-0">
+            <OverflowTip text={why.sentence} portal={!!actions} className="flex min-w-0">
               <span className="truncate" dir="auto">{why.text}</span>
             </OverflowTip>
             <span className="sr-only">{why.sentence}</span>
@@ -190,13 +193,18 @@ function ConnectionRow({ note, title, why, suggested, actions, onOpen }: { note:
     </button>
   );
   return (
-    <li className={actions ? 'group/row flex items-center gap-0.5' : undefined}>
+    <li
+      style={actions ? row : undefined}
+      data-conn-actions={actions ? String(actionCount) : undefined}
+      className={actions ? 'pn-conn-row relative flex items-center gap-0.5 rounded-md [@media(hover:hover)]:hover:bg-pn/5 [@media(hover:hover)]:focus-within:bg-pn/5' : undefined}
+    >
       {why ? button : <OverflowTip text={title} className="block">{button}</OverflowTip>}
       {actions && (
-        // On a device with a mouse the two tools show on hover or focus and
-        // take no room otherwise, so a title is cut only while they show. A
-        // touch screen has no hover, so there they always show.
-        <span className="flex shrink-0 items-center [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover/row:flex [@media(hover:hover)]:group-focus-within/row:flex">
+        // On a pointer device the tools overlay the trailing edge on hover or
+        // keyboard focus (CSS in index.css) while the row text fades cleanly
+        // ahead of them, so the panel never resizes on hover. Touch screens
+        // have no hover, so they keep the tools inline and always visible.
+        <span className="pn-conn-row-actions flex shrink-0 items-center">
           {actions.link && (
             <>
               <IconButton
@@ -345,6 +353,7 @@ export function ConnectionsPanel({
       title={t('connections.title')}
       closeLabel={t('connections.hide')}
       closeKeys={keyText('connections')}
+      widthClass="w-80 max-w-full"
       onClose={onClose}
     >
       {showLocalGraph && (

@@ -1,15 +1,59 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { bugReportUrl } from './bugReportUrl';
 import { LinksModal, type ModalLink } from './LinksModal';
-import { Bug, Chat, GithubLogo } from './icons';
+import { ArrowUpRight, Bug, Chat, GithubLogo, MagnifyingGlass } from './icons';
 import { FOLLOW_LINKS, GITHUB_NEW_ISSUE } from './followLinks';
+import { siteHref } from './siteLinks';
 
 type Props = { onClose: () => void };
 
 const FOLLOW_ICON = { size: 18, weight: 'fill', className: 'shrink-0' } as const;
+const CHECK_PILL =
+  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-small font-medium transition';
 
 export function FeedbackModal({ onClose }: Props) {
   const { t } = useTranslation('landing');
+
+  const checkFirst = (
+    <div className="mb-3.5 rounded-lg border border-divider bg-track px-3.5 py-3">
+      <div className="flex items-center gap-2 text-body font-semibold text-pn">
+        <MagnifyingGlass className="shrink-0 text-accent" aria-hidden="true" />
+        <span>{t('feedback.checkFirstTitle')}</span>
+      </div>
+      <p className="mt-1 mb-2.5 text-small leading-relaxed text-pn-soft">
+        {t('feedback.checkFirstBody')}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <a
+          href={siteHref('/help#ask')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${CHECK_PILL} bg-accent-fill text-white hover:opacity-90`}
+        >
+          <span>{t('feedback.helpAndAi')}</span>
+          <ArrowUpRight className="shrink-0" aria-hidden="true" />
+        </a>
+        <a
+          href={siteHref('/changelog')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${CHECK_PILL} border border-divider bg-surface-2 text-accent hover:border-accent`}
+        >
+          <span>{t('header.changelog')}</span>
+          <ArrowUpRight className="shrink-0" aria-hidden="true" />
+        </a>
+        <a
+          href={siteHref('/roadmap')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${CHECK_PILL} border border-divider bg-surface-2 text-accent hover:border-accent`}
+        >
+          <span>{t('header.roadmap')}</span>
+          <ArrowUpRight className="shrink-0" aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+  );
 
   const links: ModalLink[] = [
     {
@@ -37,6 +81,7 @@ export function FeedbackModal({ onClose }: Props) {
     <LinksModal
       title={t('feedback.title')}
       titleIcon={<Chat weight="fill" className="shrink-0 text-accent" aria-hidden="true" />}
+      before={checkFirst}
       intro={t('feedback.intro')}
       links={links}
       outro={

@@ -1,9 +1,9 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { HoverLabel } from '../HoverLabel';
+import { HoverLabel, ProTip } from '../HoverLabel';
 import { X } from '../icons';
 import { ACTIONS, type ActionName } from './actions';
-import { IconUpgrade } from '../proMark';
+import { IconUpgrade, ProGlyph } from '../proMark';
 import { SETTINGS_BTN, SETTINGS_BTN_DANGER, SETTINGS_BTN_PRIMARY, SETTINGS_BTN_UPGRADE } from '../settingsUI';
 
 type Variant = 'secondary' | 'primary' | 'danger' | 'successSoft' | 'upgrade';
@@ -53,8 +53,9 @@ export function Button({
   const look = variant ?? spec?.variant ?? 'secondary';
   const Glyph = spec?.icon;
   const after = action === 'next' || iconEnd;
-  return (
-    <button type={type} {...rest} className={`${buttonLook(look)}${className ? ` ${className}` : ''}`}>
+  const fullWidth = /\bw-full\b/.test(className);
+  const btn = (
+    <button type={type} {...rest} className={`${buttonLook(look)}${pro ? ' flex-1' : ''}${className ? ` ${className}` : ''}`}>
       {/* Next points the way it goes: its arrow follows the label ("Connect ->"),
           and so does the glyph of any button that moves a flow on (iconEnd). */}
       {!after && (Glyph ? <Glyph aria-hidden="true" className="shrink-0" /> : icon)}
@@ -63,17 +64,23 @@ export function Button({
       {pro && <IconUpgrade size={12} />}
     </button>
   );
+  return pro ? (
+    <ProTip pro position="above" className={fullWidth ? 'flex w-full' : 'inline-flex'}>
+      {btn}
+    </ProTip>
+  ) : btn;
 }
 
 /**
  * @catalog IconButton
- * use: a tool on a row or a bar (edit, delete, more, close), where words do not fit. The label is required: it names the button for screen readers and shows as the tooltip; `keys` adds the keyboard shortcut to the tooltip, as the app's toolbar shows it; `active` highlights a toggled-on state and sets `aria-pressed`.
+ * use: a tool on a row or a bar (edit, delete, more, close), where words do not fit. The label is required: it names the button for screen readers and shows as the tooltip; `keys` adds the keyboard shortcut to the tooltip, as the app's toolbar shows it; `pro` adds the corner rocket and gold "· Pro" tooltip; `active` highlights a toggled-on state and sets `aria-pressed`.
  * never: a primary action (Save, Add, Remove); a <button> with only an icon and no label.
  */
 export function IconButton({
   label,
   tone = 'quiet',
   active = false,
+  pro = false,
   position = 'above',
   keys,
   className = '',
@@ -88,6 +95,8 @@ export function IconButton({
   tone?: 'quiet' | 'danger' | 'accent';
   /** Highlighted on-state for a toggle tool on a bar. */
   active?: boolean;
+  /** Pro-gated for this user: corner rocket on the glyph and gold "· Pro" on the tooltip. */
+  pro?: boolean;
   position?: 'above' | 'below' | 'above-end' | 'below-end' | 'above-start' | 'below-start' | 'start' | 'end';
   children: ReactNode;
 }) {
@@ -101,7 +110,7 @@ export function IconButton({
         ? 'text-accent hover:text-accent hover:bg-pn/10'
         : 'text-pn-muted hover:text-pn hover:bg-pn/10';
   return (
-    <HoverLabel label={label} position={position} keys={keys}>
+    <HoverLabel label={label} pro={pro} position={position} keys={keys}>
       <button
         type={type}
         aria-label={label}
@@ -109,7 +118,7 @@ export function IconButton({
         {...rest}
         className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition disabled:opacity-40 ${toneClass}${className ? ` ${className}` : ''}`}
       >
-        {children}
+        <ProGlyph pro={pro}>{children}</ProGlyph>
       </button>
     </HoverLabel>
   );

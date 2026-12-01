@@ -18,6 +18,9 @@ export const NUMBER_GAP_FOLDS = 30;
 
 const FENCE = /^\s*(?:`{3,}|~{3,})/;
 const IMAGE = /!\[[^\]]*\]\([^)]*\)/g;
+const KANBAN_CALLOUT = /^\s*(?:>\s*)*\[!kanban(?:\|[^\]]*)?\][+-]?(?:\s|$)/i;
+const COLUMNS_CALLOUT = /^\s*(?:>\s*)*\[!columns(?:\|[^\]]*)?\][+-]?(?:\s|$)/i;
+const HORIZONTAL_BLOCK = '.pn-callout-kanban, .pn-columns';
 
 /** The width the numbers of a note with `lines` lines take, plus `gap`
  *  before the text. A monospace digit is about 0.62 of the font size; the
@@ -65,22 +68,85 @@ export function blockStartFor(numbered: readonly number[], lines: readonly strin
   return best;
 }
 
+/** Lines matching a block-opening marker (outside fenced code blocks). */
+function markerLines(lines: readonly string[], pattern: RegExp): number[] {
+  const out: number[] = [];
+  let code = false;
+  lines.forEach((line, i) => {
+    if (FENCE.test(line)) {
+      code = !code;
+      return;
+    }
+    if (!code && pattern.test(line)) out.push(i);
+  });
+  return out;
+}
+
+/** Outermost horizontal multi-column container (Kanban board or Columns block)
+ *  enclosing `el`, or null for ordinary vertically stacked blocks. */
+function outerHorizontalBlock(el: Element): HTMLElement | null {
+  let cur: Element | null = el.closest(HORIZONTAL_BLOCK);
+  let outer: HTMLElement | null = null;
+  while (cur) {
+    outer = cur as HTMLElement;
+    cur = cur.parentElement?.closest(HORIZONTAL_BLOCK) ?? null;
+  }
+  return outer;
+}
+
 export type NumberedBlock = { line: number; el: HTMLElement };
 
 /** The blocks of a formatted body with the line each starts on, in the
  *  body's order. Pictures count only when the body draws as many as the
- *  text names, so a picture never takes another one's number. */
+ *  text names, so a picture never takes another one's number. Side-by-side
+ *  containers (Kanban boards and multi-column blocks) receive a single line
+ *  number at their opening line so parallel columns never pile overlapping
+ *  numbers into the one vertical gutter. */
 export function numberBlocks(text: string, body: HTMLElement): NumberedBlock[] {
   const lines = text.split('\n');
   const blocks = previewBlocks(body);
   const at = linesOfBlocks(lines, blocks.map((b) => b.text));
   const out: NumberedBlock[] = [];
+  const horizontalFallback = new Map<HTMLElement, number>();
   blocks.forEach((b, j) => {
     const line = at[j];
-    if (line !== null && line !== undefined) out.push({ line, el: b.el });
+    if (line === null || line === undefined) return;
+    const horiz = outerHorizontalBlock(b.el);
+    if (horiz) {
+      const prev = horizontalFallback.get(horiz);
+      if (prev === undefined || line < prev) horizontalFallback.set(horiz, line);
+      return;
+    }
+    out.push({ line, el: b.el });
   });
+
   const pictures = body.querySelectorAll<HTMLElement>('.pn-image-node');
   const pictureLines = imageLines(lines);
-  if (pictures.length === pictureLines.length) pictures.forEach((el, k) => out.push({ line: pictureLines[k]!, el }));
+  if (pictures.length === pictureLines.length) {
+    pictures.forEach((el, k) => {
+      const horiz = outerHorizontalBlock(el);
+      if (horiz) {
+        const line = pictureLines[k]!;
+        const prev = horizontalFallback.get(horiz);
+        if (prev === undefined || line < prev) horizontalFallback.set(horiz, line);
+        return;
+      }
+      out.push({ line: pictureLines[k]!, el });
+    });
+  }
+
+  const addHorizontal = (selector: string, pattern: RegExp) => {
+    const containers = Array.from(body.querySelectorAll<HTMLElement>(selector))
+      .filter((el) => outerHorizontalBlock(el) === el);
+    if (containers.length === 0) return;
+    const matched = markerLines(lines, pattern);
+    containers.forEach((el, k) => {
+      const line = matched.length === containers.length ? matched[k] : horizontalFallback.get(el);
+      if (line !== undefined) out.push({ line, el });
+    });
+  };
+  addHorizontal('.pn-callout-kanban', KANBAN_CALLOUT);
+  addHorizontal('.pn-columns', COLUMNS_CALLOUT);
+
   return out.sort((a, b) => a.line - b.line);
 }

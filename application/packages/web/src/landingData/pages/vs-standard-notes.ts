@@ -103,7 +103,7 @@ export default {
     us: [
       { dt: 'Identity', dd: 'A recovery phrase. Optional Google, Apple, or GitHub sign-in, and you choose who holds the key.' },
       { dt: 'Free tier', dd: 'The whole app, smaller. Every pillar including markdown, 2 devices, files to 5 MB.' },
-      { dt: 'Paying', dd: '{price} once: unlimited devices, note history, PIN-protect, 500 MB of encrypted files.' },
+      { dt: 'Paying', dd: '{price} once: unlimited devices, note history, PIN-protect, 1 GB of encrypted files.' },
       { dt: 'Keys', dd: 'Derived from your phrase on your device. XChaCha20-Poly1305 per note.' },
     ],
     them: [

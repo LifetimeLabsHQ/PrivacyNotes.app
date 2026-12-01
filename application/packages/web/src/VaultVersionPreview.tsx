@@ -11,10 +11,17 @@ import { useCopyToClipboard } from './clipboard';
  *  over to another version. */
 export function VaultVersionPreview({ version, type }: { version: NoteVersion; type: NoteType }) {
   const { t } = useTranslation('billing');
+  const trackers = version.login
+    ? { login: version.login }
+    : version.card
+      ? { card: version.card }
+      : version.ssh
+        ? { ssh: version.ssh }
+        : undefined;
   const content = vaultContent({
     type,
     body: version.body,
-    trackers: version.login ? { login: version.login } : undefined,
+    trackers,
   });
   const rows: VaultField[] = content ? [...content.fields] : [];
   if (content?.notes) rows.push({ label: content.notesLabel, value: content.notes, secret: true });
@@ -53,6 +60,7 @@ function VaultVersionRow({ row, id }: { row: VaultField; id: string }) {
             id={id}
             copied={copied}
             onCopy={copy}
+            secret={row.secret}
             label={copied === id ? t('vaultItem.copied') : t('vaultItem.copyField', { label: row.label })}
           />
         </>

@@ -3,8 +3,9 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { AuthProvider } from './auth';
 import { LoadingScreen } from './LoadingScreen';
-import { initTheme } from './theme';
+import { initTheme, useIconWeight } from './theme';
 import { initAppZoom } from './appZoom';
+import { initMacTitlebar } from './macTitlebar';
 import { initSystemTextSize } from './systemTextSize';
 import { clearFreshDemoCredentials, isDemoMode } from './demo';
 import { cryptoCheckoutReleased } from './cryptoRelease';
@@ -42,6 +43,7 @@ initTheme();
 // every other platform ignores. After initTheme() because it is the same
 // kind of device-local appearance choice, and it does not paint.
 initAppZoom();
+initMacTitlebar();
 initSystemTextSize();
 // Windows omits country flag glyphs from Segoe UI Emoji; load the bundled
 // flag-only WOFF2 fallback on Windows only so every other OS pays zero bytes.
@@ -357,10 +359,15 @@ class BootErrorBoundary extends React.Component<
 }
 // ── end of the failed-render screen ───────────────────────────────
 
+function ThemedIconDefaults({ children }: { children: React.ReactNode }) {
+  const weight = useIconWeight();
+  return <IconDefaults weight={weight}>{children}</IconDefaults>;
+}
+
 const tree = (
   <React.StrictMode>
     <BootErrorBoundary>
-      <IconDefaults>
+      <ThemedIconDefaults>
         {isUiCatalog ? (
           <Suspense fallback={null}>
             <UiCatalog />
@@ -390,7 +397,7 @@ const tree = (
             <App />
           </AuthProvider>
         )}
-      </IconDefaults>
+      </ThemedIconDefaults>
     </BootErrorBoundary>
   </React.StrictMode>
 );

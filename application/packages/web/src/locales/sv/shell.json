@@ -59,9 +59,14 @@
     "copied": "Kopierat!",
     "copyField": "Kopiera {{label}}",
     "reveal": "Visa",
+    "largeType": "Visa med stor text",
+    "largeTypeLower": "Gemen",
+    "largeTypeUpper": "Versal",
+    "largeTypeDigit": "Siffra",
+    "largeTypeSymbol": "Symbol",
     "fieldUrl": "URL",
     "fieldUser": "Användare",
-    "fieldPass": "Lösen",
+    "dropFilesHint": "Klicka för att välja eller släpp filer här",
     "fieldName": "Namn",
     "fieldNumber": "Nummer",
     "fieldExpires": "Giltigt till",
@@ -79,7 +84,17 @@
     "expiryNeedsBoth": "Ange både månad och år, eller lämna båda tomma.",
     "customField": "Eget fält",
     "fieldNeedsName": "Ge varje eget fält ett namn.",
-    "saveFailed": "Det gick inte att spara. Dina ändringar finns kvar."
+    "saveFailed": "Det gick inte att spara. Dina ändringar finns kvar.",
+    "expired": "Utgången",
+    "expiresToday": "Går ut i dag",
+    "expiresIn_other": "Går ut om {{count}} dagar",
+    "expiredHint": "Det här objektet har gått ut.",
+    "expiryOptional": "Valfritt utgångsdatum",
+    "expiryReminder": "Påminnelse om utgångsdatum",
+    "expiryReminderDefault": "Standard ({{alert}})",
+    "expiryReminderNone": "Ingen påminnelse",
+    "clearExpiry": "Rensa utgångsdatum",
+    "expiresIn_one": "Går ut om {{count}} dag"
   },
   "fileTypes": {
     "audio": "Ljud",
@@ -159,6 +174,9 @@
     "bookmarks": "Bokmärken",
     "contacts": "Kontakter",
     "calendar": "Kalender"
+  },
+  "helpMenu": {
+    "learn": "Lär dig"
   },
   "browseToggle": {
     "label": "Bläddra efter",
@@ -241,8 +259,7 @@
     "endsAt": "Slutar kl.",
     "noEnd": "Inget",
     "removeFromCalendar": "Ta bort från kalendern",
-    "makeEvent": "Gör om till <b>Händelse</b> för att upprepa den",
-    "repeatRemoved": "Upprepningen tas bort"
+    "repeatRemoved": "Om du gör om till Dagbok tas upprepningen bort"
   },
   "selectionToolbar": {
     "exitSelection": "Avsluta markering",
@@ -294,7 +311,7 @@
     "groupsByLetter": "Grupperade efter begynnelsebokstav",
     "groupsNoneForSize": "Inte tillgängligt vid sortering efter storlek",
     "compactRows": "Kompakta rader",
-    "compactRowsHint": "Ingen ikon, mindre mellanrum",
+    "compactRowsHint": "Ingen ikon, kort datum, mindre mellanrum",
     "moodCalendar": "Visa humör i kalendern"
   },
   "backfillPopover": {
@@ -481,7 +498,7 @@
     "quickAddPlaceholder": "Klistra in eller skriv en länk…",
     "urlLabel": "Bokmärke (URL)",
     "urlInvalid": "Ange en webbadress, som example.com eller https://example.com/page.",
-    "urlDuplicate": "Ett annat bokmärke har redan den här URL:en, så ändringen sparades inte.",
+    "urlDuplicate": "Ett annat bokmärke har redan den här URL:en.",
     "copiedUrl": "Länk kopierad",
     "emptyNone": "Inga bokmärken än.",
     "emptyTitle": "Spara sidorna som är värda att behålla",
@@ -620,7 +637,13 @@
   "tabStrip": {
     "label": "Öppna flikar",
     "close": "Stäng {{title}}",
-    "moreTabs": "Fler flikar"
+    "moreTabs": "Fler flikar",
+    "buttonLabel_other": "{{count}} öppna flikar",
+    "newTab": "Ny flik",
+    "findNote": "Hitta anteckning",
+    "openInTabPrompt": "Öppna en anteckning i en ny flik...",
+    "empty": "Inga öppna flikar",
+    "buttonLabel_one": "{{count}} öppen flik"
   },
   "shareInbox": {
     "saved": "Sparat i PrivacyNotes",
@@ -657,6 +680,7 @@
   "spaces": {
     "label": "Utrymme",
     "all": "Alla",
+    "allSpaces": "Alla utrymmen",
     "personal": "Privat",
     "work": "Arbete",
     "moveToWork": "Flytta till <b>Arbete</b>",
@@ -682,6 +706,7 @@
     "moveToNextWeek": "Flytta till nästa vecka",
     "deleteEvent": "Radera händelse",
     "openContact": "Öppna kontakt",
+    "openVaultItem": "Öppna valvobjekt",
     "newOnDay": "Ny händelse den här dagen",
     "showDay": "Visa den här dagen",
     "countFrom": "Räkna dagar härifrån",
@@ -720,9 +745,11 @@
       "note": "Anteckningar",
       "task": "Uppgiftslistor",
       "journal": "Dagboksinlägg",
-      "contact": "Födelsedagar och datum"
+      "contact": "Födelsedagar och datum",
+      "vault": "Utgångsdatum i Valvet"
     },
     "birthdays": "Födelsedagar",
+    "vaultExpiry": "{{name}} går ut",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} fyller {{count}}",
     "birthdayAge_other": "{{name}} fyller {{count}}",
@@ -761,11 +788,16 @@
     "allOccurrences": "Alla förekomster",
     "label": "Upprepa",
     "never": "Upprepas inte",
+    "dailySingle": "Varje dag",
     "daily_other": "Var {{count}}:e dag",
     "weekdays": "Varje vardag (måndag till fredag)",
+    "weeklySingle": "Varje vecka på {{days}}",
     "weekly_other": "Var {{count}}:e vecka på {{days}}",
+    "monthlyDaySingle": "Varje månad dag {{day}}",
     "monthlyDay_other": "Var {{count}}:e månad dag {{day}}",
+    "monthlyNthSingle": "Varje månad den {{nth}} {{weekday}}",
     "monthlyNth_other": "Var {{count}}:e månad den {{nth}} {{weekday}}",
+    "yearlySingle": "Varje år den {{date}}",
     "yearly_other": "Vart {{count}}:e år den {{date}}",
     "withUntil": "{{rule}}, till och med {{date}}",
     "withCount_other": "{{rule}}, {{count}} gånger",
@@ -799,11 +831,11 @@
     "apply": "Tillämpa",
     "times_one": "{{count}} gång",
     "withCount_one": "{{rule}}, {{count}} gång",
-    "yearly_one": "Varje år den {{date}}",
-    "monthlyNth_one": "Varje månad den {{nth}} {{weekday}}",
-    "monthlyDay_one": "Varje månad dag {{day}}",
-    "weekly_one": "Varje vecka på {{days}}",
-    "daily_one": "Varje dag"
+    "yearly_one": "Vart {{count}}:e år den {{date}}",
+    "monthlyNth_one": "Var {{count}}:e månad den {{nth}} {{weekday}}",
+    "monthlyDay_one": "Var {{count}}:e månad dag {{day}}",
+    "weekly_one": "Var {{count}}:e vecka på {{days}}",
+    "daily_one": "Var {{count}}:e dag"
   },
   "alerts": {
     "label": "Avisering",
@@ -817,6 +849,7 @@
     "onDayAt": "Samma dag kl. {{time}}",
     "daysBeforeAt_other": "{{count}} dagar före kl. {{time}}",
     "custom": "Anpassad",
+    "specificDate": "Specifikt datum",
     "max": "Upp till fem aviseringar.",
     "units": {
       "minutes": "minuter",
@@ -828,6 +861,8 @@
     "remove": "Ta bort {{alert}}",
     "reminder": "Påminnelse",
     "medication": "Medicinpåminnelse",
+    "vaultExpiry": "Valvobjekt går snart ut",
+    "expiresOn": "Går ut {{date}}",
     "snooze": "Snooza 10 min",
     "offOnPhone": "Påminnelser är avstängda på den här telefonen",
     "turnOn": "Slå på",
@@ -838,23 +873,47 @@
     "minutesBefore_one": "{{count}} minut före"
   },
   "taskReminder": {
-    "set": "Ställ in påminnelse",
-    "edit": "Redigera påminnelse",
+    "set": "Ange datum",
+    "edit": "Ändra datum",
     "laterToday": "Senare i dag",
-    "pickDateTime": "Välj datum och tid",
+    "startDate": "Startdatum",
+    "dueDate": "Förfallodatum",
+    "onDueDate": "På förfallodatumet",
+    "pickDateTime": "Välj ett datum",
     "dateTime": "Datum och tid",
-    "remove": "Ta bort påminnelse",
+    "remove": "Ta bort datum",
+    "filterLabel": "Filtrera efter datum",
+    "filterUpcoming": "Kommande",
+    "noTasksToday": "Inga uppgifter att göra i dag",
+    "noTasksUpcoming": "Inga kommande uppgifter",
     "onSchedule": "Enligt schema",
     "afterCompletion": "Efter slutförande",
     "afterDone": "{{count}} {{unit}} efter slutförande",
     "afterDoneHint": "Räknas från den dag du bockar av den här uppgiften.",
     "weekdaysShort": "Vardagar",
+    "everyWeek": "Varje vecka",
     "everyWeeks_other": "Var {{count}}:e vecka",
+    "everyMonth": "Varje månad",
     "everyMonths_other": "Var {{count}}:e månad",
+    "everyYear": "Varje år",
     "everyYears_other": "Vart {{count}}:e år",
-    "everyYears_one": "Varje år",
-    "everyMonths_one": "Varje månad",
-    "everyWeeks_one": "Varje vecka"
+    "everyYears_one": "Vart {{count}}:e år",
+    "everyMonths_one": "Var {{count}}:e månad",
+    "everyWeeks_one": "Var {{count}}:e vecka"
+  },
+  "taskPriority": {
+    "set": "Ange prioritet",
+    "edit": "Ändra prioritet",
+    "clear": "Rensa prioritet",
+    "filterLabel": "Filtrera efter prioritet",
+    "level": {
+      "1": "Hög",
+      "2": "Medel",
+      "3": "Låg"
+    }
+  },
+  "taskDone": {
+    "label": "Klar {{when}}"
   },
   "quickAdd": {
     "group": "Skapa",
@@ -901,6 +960,13 @@
       "writeNote": "Skriv en anteckning"
     },
     "keepAsText": "Behåll som text",
+    "plainHint": "Inga symboler behövs: {{words}}",
+    "plainHintApply": "Klicka för att använda vanliga ord",
+    "appsHint": {
+      "label": "Kommer du från en annan app?",
+      "detail": "Förstår även Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian och todo.txt",
+      "sample": "Träffa Anna på kaffe #vänner @13:00 t60m p1"
+    },
     "placeholder": "Titel, dag, tid, upprepning...",
     "example": "Prova: {{example}}",
     "examples": {
@@ -939,6 +1005,11 @@
         "examples": "1 tim före · påminn 10 min",
         "insert": "1 tim före"
       },
+      "priority": {
+        "label": "Prioritet",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Mapp och tagg",
         "examples": "/Resor · #skolan",
@@ -956,7 +1027,7 @@
       },
       "append": {
         "label": "Lägg till i en lista eller anteckning du har",
-        "examples": "mjölk, ägg >> Inköp · ring banken >> Ärenden",
+        "examples": "mjölk, ägg >> Inköp · ring tandläkaren i morgon 09:00 p1 >> Ärenden",
         "insert": "mjölk, ägg >>"
       }
     },
@@ -1110,6 +1181,32 @@
     "turnOffTitle": "Stäng av CLI:t?",
     "turnOffHint": "Alla anslutna datorer kopplas från. Mappen Agent finns kvar som en vanlig mapp, med sina anteckningar.",
     "demoSignUp": "Skapa ett konto för att ansluta privacynotes",
+    "localTitle": "Läs och hantera anteckningar på den här datorn",
+    "localSub": "Låt privacynotes och AI-appar arbeta med dina anteckningar medan PrivacyNotes är öppet och upplåst.",
+    "localStatusError": "Kunde inte starta",
+    "localErrorTitle": "Kunde inte starta lokal åtkomst på den här datorn",
+    "localStoppedHint": "Lokal åtkomst stoppades efter upprepade timeouts. Stäng av och slå på den igen för att starta om.",
+    "localSeeHeading": "Vad agenter kan se",
+    "localAgentLocked": "Alltid inkluderad",
+    "localUnfiled": "Anteckningar utanför mappar",
+    "localAddFolder": "Lägg till en mapp...",
+    "localRemoveFolder": "Ta bort {{name}} från lokal åtkomst",
+    "localSeeHelp": "Valvobjekt, anteckningar bakom en PIN och skyddade avsnitt delas aldrig. En delad mapp visas med namnen på mapparna ovanför den.",
+    "localDoHeading": "Vad agenter kan göra",
+    "localActRead": "Läsa",
+    "localActReadHelp": "Lista, söka och läsa anteckningar i mapparna ovan. Alltid på medan lokal åtkomst är på.",
+    "localActAdd": "Lägga till anteckningar",
+    "localActOrganize": "Flytta och tagga",
+    "localActEdit": "Redigera anteckningar",
+    "localActEditHelp": "En agent kan inte redigera anteckningen du har öppen. Texten från före en agents ändringar sparas i Historik för anteckningen.",
+    "localActTrash": "Flytta till papperskorgen",
+    "localActTrashHelp": "Papperskorgen töms automatiskt efter den tid som är inställd för papperskorgen.",
+    "localNoticeAi": "En AI-app som läser en anteckning kan skicka texten till företaget som driver den.",
+    "localNoticeUser": "Medan detta är på kan alla program som körs under ditt konto på den här datorn använda det.",
+    "localNoticeTray": "I systemfältet förblir PrivacyNotes upplåst, så detta fortsätter vara tillgängligt tills du låser eller avslutar appen.",
+    "localTrayHint": "Fungerar medan PrivacyNotes är öppet och upplåst. Slå på Fortsätt köra i systemfältet för att hålla det tillgängligt efter att du stänger fönstret.",
+    "localOpenSystem": "Öppna Systeminställningar",
+    "localActivityEmpty": "Ingen lokal aktivitet ännu.",
     "statusConnected_one": "{{count}} dator ansluten"
   },
   "extensionConnect": {

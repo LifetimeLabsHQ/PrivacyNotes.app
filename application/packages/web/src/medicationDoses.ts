@@ -1,4 +1,4 @@
-import { occurrencesOf, shiftDay, weekdayOf, type Repeat } from './schedule';
+import { dayNumber, isTime, occurrencesOf, shiftDay, weekdayOf, type Repeat } from './schedule';
 import { hhmm, toLocalIso } from './localDate';
 import {
   activeMedications,
@@ -65,6 +65,7 @@ export function currentSchedule(med: MedicationTemplate, id = 'current', editedA
     ...(med.asNeeded ? { asNeeded: true } : {}),
     ...(med.maxPerDay ? { maxPerDay: med.maxPerDay } : {}),
     ...(med.repeat ? { repeat: med.repeat } : {}),
+    ...(med.afterTaken ? { afterTaken: true } : {}),
     doses: dosesOf(med),
     ...(med.endsOn ? { endsOn: med.endsOn } : {}),
   };
@@ -106,6 +107,7 @@ export function withRevision(med: MedicationTemplate, rev: MedicationScheduleEnt
   delete next.asNeeded;
   delete next.maxPerDay;
   delete next.repeat;
+  delete next.afterTaken;
   delete next.doses;
   delete next.endsOn;
   const isDefault = rev.doses.length === 1 && rev.doses[0]!.id === MAIN_DOSE && !rev.doses[0]!.time && rev.doses[0]!.amount === 1;
@@ -114,6 +116,7 @@ export function withRevision(med: MedicationTemplate, rev: MedicationScheduleEnt
     ...(rev.asNeeded ? { asNeeded: true } : {}),
     ...(rev.maxPerDay ? { maxPerDay: rev.maxPerDay } : {}),
     ...(rev.repeat ? { repeat: rev.repeat } : {}),
+    ...(rev.afterTaken ? { afterTaken: true } : {}),
     ...(isDefault ? {} : { doses: rev.doses }),
     ...(rev.endsOn ? { endsOn: rev.endsOn } : {}),
   };
@@ -160,13 +163,87 @@ export function firstRepeatDay(start: string, repeat: Repeat | undefined): strin
   return day;
 }
 
+export type MedicationHistoryDay = { date: string; logs: readonly MedicationLogEntry[] | undefined };
+
+/** Project tracker history entries onto `{ date, logs }` for supply and after-taken math. */
+export function historyDaysOf(
+  history: readonly { journalDate?: unknown; medications?: readonly MedicationLogEntry[] }[],
+): MedicationHistoryDay[] {
+  return history.map((d) => ({ date: typeof d.journalDate === 'string' ? d.journalDate : '', logs: d.medications }));
+}
+
+/** Whether a schedule counts its interval from the day the previous dose was taken. */
+export function isAfterTaken(s: Pick<MedicationScheduleEntry, 'asNeeded' | 'repeat' | 'afterTaken'>): boolean {
+  return !s.asNeeded && !!s.afterTaken && s.repeat?.every === 'day' && s.repeat.interval > 1;
+}
+
+export type AfterTakenState = {
+  interval: number;
+  lastTaken: string | null;
+  /** The day this cycle is due (based on the previous taken day, or `startedAt` if never taken). */
+  dueDay: string;
+  /** Positive when `entryDay > dueDay` and not yet completed on `entryDay`. */
+  overdueDays: number;
+  /** Days until the next dose (`interval` once completed on `entryDay`, or `dueDay - entryDay` while waiting). */
+  daysUntil: number;
+  /** Next cycle's due day (`shiftDay(entryDay, interval)` once completed on `entryDay`, else `dueDay`), or null if past `endsOn`. */
+  nextDay: string | null;
+  /** True when every scheduled dose of this cycle is marked taken on `entryDay`. */
+  takenOnDay: boolean;
+  /** True when the medication belongs in the active due checklist on `entryDay`. */
+  dueNow: boolean;
+};
+
+/** Compute the after-last-dose state for `med` on `entryDay` from journal log history.
+ *  Pure and derived from logs (never a stored counter on the template) so multi-device sync never collides. */
+export function afterTakenStateOn(
+  med: MedicationTemplate,
+  entryDay: string,
+  history: readonly MedicationHistoryDay[],
+  entryLogs?: readonly MedicationLogEntry[],
+  today?: string,
+): AfterTakenState | null {
+  if (!isLiveOn(med, entryDay)) return null;
+  const s = scheduleOn(med, entryDay);
+  if (!isAfterTaken(s) || (s.endsOn && entryDay > s.endsOn)) return null;
+  const interval = s.repeat!.interval;
+  const doses = sortDoses(s.doses.length ? s.doses : ONE_DOSE);
+
+  // Latest day strictly before `entryDay` (and on or after `startedAt`) with a taken dose.
+  let lastTaken: string | null = null;
+  for (const h of history) {
+    if (!h.date || h.date < med.startedAt || h.date >= entryDay) continue;
+    if (lastTaken && h.date <= lastTaken) continue;
+    if (logsOf(h.logs, med.id).some((l) => l.status === 'taken')) lastTaken = h.date;
+  }
+
+  const dueDay = lastTaken ? shiftDay(lastTaken, interval) : med.startedAt;
+  const dayLogs = entryLogs !== undefined ? entryLogs : history.find((h) => h.date === entryDay)?.logs;
+  const ownToday = logsOf(dayLogs, med.id);
+  const takenIds = new Set(ownToday.filter((l) => l.status === 'taken').map((l) => logDoseId(l.medicationId)));
+  const takenOnDay = doses.every((d) => takenIds.has(d.id));
+  const hasAnyLogOnDay = ownToday.length > 0;
+
+  const effectiveToday = today ?? entryDay;
+  const carryOverdue = entryDay === effectiveToday && entryDay > dueDay;
+  const overdueDays = !takenOnDay && entryDay > dueDay ? dayNumber(entryDay) - dayNumber(dueDay) : 0;
+  const rawNext = takenOnDay ? shiftDay(entryDay, interval) : dueDay;
+  const endBound = s.endsOn ?? med.endsOn;
+  const nextDay = endBound && rawNext > endBound ? null : rawNext;
+  const daysUntil = nextDay === null ? 0 : takenOnDay ? interval : Math.max(0, dayNumber(dueDay) - dayNumber(entryDay));
+  const dueNow = entryDay === dueDay || carryOverdue || hasAnyLogOnDay;
+
+  return { interval, lastTaken, dueDay, overdueDays, daysUntil, nextDay, takenOnDay, dueNow };
+}
+
 /** The scheduled doses a day asks about, in time order, as the schedule of
- *  that day held them. None for an as-needed medication, outside its life,
- *  or on a day its repeat skips. */
+ *  that day held them. None for an as-needed medication, an after-last-dose
+ *  medication (resolved via `afterTakenStateOn`), outside its life, or on a
+ *  day its repeat skips. */
 export function dosesOn(med: MedicationTemplate, day: string): MedicationDose[] {
   if (!isLiveOn(med, day)) return [];
   const s = scheduleOn(med, day);
-  if (s.asNeeded || (s.endsOn && day > s.endsOn) || !repeatsOn(med.startedAt, s.repeat, day)) return [];
+  if (s.asNeeded || isAfterTaken(s) || (s.endsOn && day > s.endsOn) || !repeatsOn(med.startedAt, s.repeat, day)) return [];
   return sortDoses(s.doses.length ? s.doses : ONE_DOSE);
 }
 
@@ -189,9 +266,19 @@ export function logsOf(logs: readonly MedicationLogEntry[] | undefined, medId: s
 }
 
 /** The doses of a day that are owed by now: on today, a dose with no log is
- *  not owed yet before its time (or, with no time, before the day ends). */
+ *  not owed yet before its time (or, with no time, before the day ends).
+ *  For after-last-dose schedules, any day with a log counts its scheduled doses
+ *  so shifted cycles are scored when taken or skipped without marking waiting
+ *  or late days as false misses. */
 function owedDoses(med: MedicationTemplate, logs: readonly MedicationLogEntry[] | undefined, day: string, now: Date): { doses: MedicationDose[]; byDose: Map<string, MedicationLogEntry> } {
   const byDose = new Map(logsOf(logs, med.id).map((l) => [logDoseId(l.medicationId), l]));
+  if (isLiveOn(med, day)) {
+    const s = scheduleOn(med, day);
+    if (isAfterTaken(s) && !(s.endsOn && day > s.endsOn)) {
+      const doses = byDose.size > 0 ? sortDoses(s.doses.length ? s.doses : ONE_DOSE) : [];
+      return { doses, byDose };
+    }
+  }
   let doses = dosesOn(med, day);
   if (day === toLocalIso(now)) {
     const clock = hhmm(now);
@@ -308,6 +395,7 @@ export type ScheduledDoseItem = {
   total: number;
   logId: string;
   group: TimeGroup;
+  afterTaken?: AfterTakenState;
 };
 
 /** Flatten scheduled medication rows into chronological time-of-day groups.
@@ -315,7 +403,7 @@ export type ScheduledDoseItem = {
  *  untimed doses keep their template order under 'anytime'. As-needed rows
  *  are excluded so callers render them in their own section. */
 export function groupScheduledDoses(
-  rows: ReadonlyArray<{ med: MedicationTemplate; doses: MedicationDose[]; asNeeded: boolean }>,
+  rows: ReadonlyArray<{ med: MedicationTemplate; doses: MedicationDose[]; asNeeded: boolean; afterTaken?: AfterTakenState }>,
 ): Array<{ group: TimeGroup; items: ScheduledDoseItem[] }> {
   const flat: Array<ScheduledDoseItem & { order: number }> = [];
   let order = 0;
@@ -329,6 +417,7 @@ export function groupScheduledDoses(
         total: r.doses.length,
         logId: doseLogId(r.med.id, dose.id),
         group: timeGroupOf(dose.time),
+        ...(r.afterTaken ? { afterTaken: r.afterTaken } : {}),
         order: order++,
       });
     });
@@ -378,15 +467,32 @@ export function splitScheduledGroups<T extends { items: readonly unknown[] }>(
   return [groups.slice(0, bestSplit), groups.slice(bestSplit)];
 }
 
-type MedicationRow = { med: MedicationTemplate; doses: MedicationDose[]; asNeeded: boolean };
+type MedicationRow = { med: MedicationTemplate; doses: MedicationDose[]; asNeeded: boolean; afterTaken?: AfterTakenState };
 
 /** The medications of a day: a live one the day asks about, an as-needed
- *  one, and any one the day already holds a log for, so a log never hides.
+ *  one, an after-last-dose one that is due/overdue/logged on `entryDay`, and
+ *  any one the day already holds a log for, so a log never hides.
  *  The pill, the medication card, and Home's header list these. */
-export function medicationRowsOn(templates: MedicationTemplate[], value: MedicationLogEntry[] | undefined, entryDay: string): MedicationRow[] {
+export function medicationRowsOn(
+  templates: MedicationTemplate[],
+  value: MedicationLogEntry[] | undefined,
+  entryDay: string,
+  history: readonly MedicationHistoryDay[] = [],
+  today?: string,
+): MedicationRow[] {
   return activeMedications(templates).flatMap((med): MedicationRow[] => {
     const logs = logsOf(value, med.id);
     if (isLiveOn(med, entryDay) && asNeededOn(med, entryDay)) return [{ med, doses: [] as MedicationDose[], asNeeded: true }];
+    if (isLiveOn(med, entryDay)) {
+      const s = scheduleOn(med, entryDay);
+      if (isAfterTaken(s) && !(s.endsOn && entryDay > s.endsOn)) {
+        const state = afterTakenStateOn(med, entryDay, history, value, today);
+        if (state?.dueNow) {
+          return [{ med, doses: sortDoses(s.doses.length ? s.doses : ONE_DOSE), asNeeded: false, afterTaken: state }];
+        }
+        return [];
+      }
+    }
     const doses = dosesOn(med, entryDay);
     if (doses.length > 0) return [{ med, doses, asNeeded: false }];
     if (logs.length === 0) return [];
@@ -397,6 +503,34 @@ export function medicationRowsOn(templates: MedicationTemplate[], value: Medicat
     if (known.every(Boolean)) return [{ med, doses: sortDoses(known as MedicationDose[]), asNeeded: false }];
     return [{ med, doses: [] as MedicationDose[], asNeeded: true }];
   });
+}
+
+export type UpcomingAfterTakenItem = {
+  med: MedicationTemplate;
+  doses: MedicationDose[];
+  state: AfterTakenState;
+};
+
+/** Active after-last-dose medications currently waiting between doses on `entryDay`,
+ *  ordered soonest due first. Shown as a quiet countdown strip in the Medication card
+ *  and Meds pill so the user can see how many days remain and optionally take early. */
+export function upcomingAfterTaken(
+  templates: MedicationTemplate[],
+  entryDay: string,
+  history: readonly MedicationHistoryDay[],
+  value?: readonly MedicationLogEntry[],
+  today?: string,
+): UpcomingAfterTakenItem[] {
+  const out: Array<UpcomingAfterTakenItem & { order: number }> = [];
+  let order = 0;
+  for (const med of activeMedications(templates)) {
+    const state = afterTakenStateOn(med, entryDay, history, value, today);
+    if (!state || state.dueNow || state.daysUntil <= 0 || !state.nextDay) continue;
+    const s = scheduleOn(med, entryDay);
+    out.push({ med, doses: sortDoses(s.doses.length ? s.doses : ONE_DOSE), state, order: order++ });
+  }
+  out.sort((a, b) => a.state.daysUntil - b.state.daysUntil || a.order - b.order);
+  return out.map(({ order: _o, ...item }) => item);
 }
 
 /** Taken doses out of the scheduled ones. As-needed doses are not owed, so
@@ -411,4 +545,36 @@ export function takenOfRows(rows: readonly MedicationRow[], value: MedicationLog
     taken += r.doses.filter((d) => done.has(d.id)).length;
   }
   return { expected, taken };
+}
+
+/** Shift an `HH:MM` clock time by `deltaMinutes`, staying on the same day.
+ *  Returns null if the input is not a valid time or the shift would cross
+ *  midnight into another day. */
+export function shiftClockTime(time: string, deltaMinutes: number): string | null {
+  if (!isTime(time)) return null;
+  const [h, m] = time.split(':').map(Number);
+  const total = h! * 60 + m! + deltaMinutes;
+  if (total < 0 || total >= 24 * 60) return null;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** Update or clear the `at` (`HH:MM`) time on one taken medication log entry,
+ *  bumping `ts` so multi-device merge (`unionById`) keeps the edited time. */
+export function setDoseTakenAt(
+  logs: readonly MedicationLogEntry[] | undefined,
+  logId: string,
+  at: string | null,
+  now: Date = new Date(),
+): MedicationLogEntry[] {
+  const current = logs ?? [];
+  const idx = current.findIndex((e) => e.medicationId === logId && e.status === 'taken');
+  if (idx < 0) return [...current];
+  if (at !== null && !isTime(at)) return [...current];
+  const existing = current[idx]!;
+  const nextAt = at ?? undefined;
+  if (existing.at === nextAt) return [...current];
+  const next = [...current];
+  const { at: _prev, ...rest } = existing;
+  next[idx] = { ...rest, ...(nextAt ? { at: nextAt } : {}), ts: now.toISOString() };
+  return next;
 }

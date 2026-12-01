@@ -38,14 +38,22 @@
 
 #[cfg(target_os = "android")]
 pub use android::{authenticate, available, device_create, device_open, key_create, key_delete, key_open};
+/// The own storage device key (src/own_storage/store.rs).
+#[cfg(target_os = "android")]
+pub use android::{own_storage_create, own_storage_open};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use apple::{authenticate, available};
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-pub use apple_key::{device_create, device_open, key_create, key_delete, key_open};
+pub use apple_key::{device_create, device_open, key_create, key_delete, key_open, own_storage_create, own_storage_open};
 #[cfg(target_os = "windows")]
 pub use windows_hello::{
     authenticate, available, device_create, device_open, key_create, key_delete, key_open, tpm_missing,
 };
+/// The own storage device key (src/own_storage/store.rs).
+#[cfg(target_os = "windows")]
+pub use windows_hello::{create_for as device_create_for, open_for as device_open_for, OWN_STORAGE as OWN_STORAGE_KEY};
+#[cfg(all(test, target_os = "windows"))]
+pub use windows_hello::DEVICE_WRAP as DEVICE_WRAP_KEY;
 
 // The device key: a key the OS keeps out of the app's own storage, opened
 // with no prompt, that wraps the stored phrase while the app lock is off.
@@ -307,6 +315,13 @@ mod apple_key {
     /// The device key's handle prefix (`device_create`), so neither kind of
     /// handle opens through the other kind's call.
     const DEVICE_HANDLE_PREFIX: &str = "sd1.";
+    /// The own storage device key's handle prefix (`own_storage_create`). Its
+    /// ECIES-GCM plaintext carries `OWN_STORAGE_PAYLOAD_TAG` in front of the
+    /// 32-byte secret, so a handle relabelled between `so1.` and `sd1.` fails
+    /// the authenticated tag and length check in `decrypt_with_sealed_key`.
+    /// Spec: docs/contrib/own-storage.md (PR 4, rule 14)
+    const OWN_STORAGE_HANDLE_PREFIX: &str = "so1.";
+    const OWN_STORAGE_PAYLOAD_TAG: &[u8] = b"pn-own-storage-v1:";
 
     // LAError codes (LAError.h).
     const LA_AUTHENTICATION_FAILED: isize = -1;
@@ -476,6 +491,7 @@ mod apple_key {
             unsafe { kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly },
             ACCESS_FLAGS,
             HANDLE_PREFIX,
+            &[],
         )?;
         let handle = with_set(handle, &set);
         // The read-back: the prompt the person answers, and the proof that the
@@ -489,12 +505,14 @@ mod apple_key {
     }
 
     /// A fresh enclave key and a random secret sealed to its public half, as
-    /// a handle under `prefix`. No prompt: only the private half carries the
-    /// rule in `flags`.
+    /// a handle under `prefix`. `payload_tag` binds the ciphertext to one
+    /// purpose so handles cannot be relabelled across callers. No prompt: only
+    /// the private half carries the rule in `flags`.
     fn seal_new_secret(
         protection: CFTypeRef,
         flags: usize,
         prefix: &str,
+        payload_tag: &[u8],
     ) -> Result<(String, [u8; SECRET_BYTES]), KeyFailure> {
         let access = Owned::new(unsafe {
             SecAccessControlCreateWithFlags(std::ptr::null(), protection, flags, std::ptr::null_mut())
@@ -531,7 +549,10 @@ mod apple_key {
 
         let secret = random_secret().ok_or(KeyFailure::Unsupported)?;
         let public = Owned::new(unsafe { SecKeyCopyPublicKey(key.0) }).ok_or(KeyFailure::Unsupported)?;
-        let plaintext = data(&secret);
+        let mut payload = Vec::with_capacity(payload_tag.len() + SECRET_BYTES);
+        payload.extend_from_slice(payload_tag);
+        payload.extend_from_slice(&secret);
+        let plaintext = data(&payload);
         let mut err: CFErrorRef = std::ptr::null_mut();
         let ciphertext = Owned::new(unsafe {
             SecKeyCreateEncryptedData(
@@ -574,6 +595,7 @@ mod apple_key {
             unsafe { kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly },
             PRIVATE_KEY_USAGE,
             DEVICE_HANDLE_PREFIX,
+            &[],
         )?;
         // The read-back: a key that cannot open what it sealed is no key.
         match device_open_secret(&handle) {
@@ -584,12 +606,42 @@ mod apple_key {
 
     /// Every failure is `Failed`: the device path has no prompt to cancel and
     /// no door to lose. A biometric key relabelled `sd1.` meets the context
-    /// that may not interact and opens nothing.
+    /// that may not interact and opens nothing; an own-storage key relabelled
+    /// `sd1.` decrypts to a tagged payload longer than `SECRET_BYTES` and fails.
     fn device_open_secret(handle: &str) -> Result<Vec<u8>, KeyFailure> {
         let (sealed, ciphertext) = parse_handle_with(handle, DEVICE_HANDLE_PREFIX).ok_or(KeyFailure::Failed)?;
         let context = new_context().ok_or(KeyFailure::Failed)?;
         let _: () = unsafe { msg_send![&*context, setInteractionNotAllowed: Bool::YES] };
-        decrypt_with_sealed_key(&sealed, &ciphertext, Some(&*context)).map_err(|_| KeyFailure::Failed)
+        decrypt_with_sealed_key(&sealed, &ciphertext, Some(&*context), &[]).map_err(|_| KeyFailure::Failed)
+    }
+
+    /// Own storage's device key (src/own_storage/store.rs): an enclave key
+    /// bound to its own purpose via `OWN_STORAGE_HANDLE_PREFIX` and the
+    /// authenticated `OWN_STORAGE_PAYLOAD_TAG`, so `device_key_open` never
+    /// opens it even if the handle prefix is rewritten.
+    pub fn own_storage_create() -> Result<(String, String), KeyFailure> {
+        let (handle, secret) = seal_new_secret(
+            unsafe { kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly },
+            PRIVATE_KEY_USAGE,
+            OWN_STORAGE_HANDLE_PREFIX,
+            OWN_STORAGE_PAYLOAD_TAG,
+        )?;
+        match own_storage_open_secret(&handle) {
+            Ok(opened) if opened == secret => Ok((handle, to_hex(&secret))),
+            _ => Err(KeyFailure::Unsupported),
+        }
+    }
+
+    pub fn own_storage_open(handle: &str) -> Result<String, KeyFailure> {
+        own_storage_open_secret(handle).map(|secret| to_hex(&secret))
+    }
+
+    fn own_storage_open_secret(handle: &str) -> Result<Vec<u8>, KeyFailure> {
+        let (sealed, ciphertext) = parse_handle_with(handle, OWN_STORAGE_HANDLE_PREFIX).ok_or(KeyFailure::Failed)?;
+        let context = new_context().ok_or(KeyFailure::Failed)?;
+        let _: () = unsafe { msg_send![&*context, setInteractionNotAllowed: Bool::YES] };
+        decrypt_with_sealed_key(&sealed, &ciphertext, Some(&*context), OWN_STORAGE_PAYLOAD_TAG)
+            .map_err(|_| KeyFailure::Failed)
     }
 
     pub fn key_open(
@@ -651,16 +703,19 @@ mod apple_key {
             // PIN and phrase are the fallback, and the rule refuses a password.
             let _: () = msg_send![&*context, setLocalizedFallbackTitle: &*NSString::from_str("")];
         }
-        decrypt_with_sealed_key(&sealed, &ciphertext, Some(&*context)).map_err(|failure| after_set_check(failure, check))
+        decrypt_with_sealed_key(&sealed, &ciphertext, Some(&*context), &[])
+            .map_err(|failure| after_set_check(failure, check))
     }
 
     /// Rebuild an enclave key from its sealed copy and decrypt `ciphertext`
     /// with it. `context` carries the biometric prompt for a bound key; the
-    /// device key has no rule and takes none.
+    /// device key has no rule and takes none. `expected_tag` must precede the
+    /// 32-byte secret inside the authenticated ECIES-GCM plaintext.
     fn decrypt_with_sealed_key(
         sealed: &[u8],
         ciphertext: &[u8],
         context: Option<&AnyObject>,
+        expected_tag: &[u8],
     ) -> Result<Vec<u8>, KeyFailure> {
         let attrs = key_attributes();
         let private = dictionary();
@@ -697,11 +752,10 @@ mod apple_key {
         });
         match plaintext {
             Some(plaintext) => {
-                let secret = bytes_of(plaintext.obj());
-                if secret.len() == SECRET_BYTES {
-                    Ok(secret)
-                } else {
-                    Err(KeyFailure::Failed)
+                let plain = bytes_of(plaintext.obj());
+                match plain.strip_prefix(expected_tag) {
+                    Some(secret) if secret.len() == SECRET_BYTES => Ok(secret.to_vec()),
+                    _ => Err(KeyFailure::Failed),
                 }
             }
             None => Err(classify(take_error(err))),
@@ -733,7 +787,7 @@ mod apple_key {
         #[ignore = "needs a Secure Enclave; CI's macOS runners are VMs without one"]
         fn a_sealed_secret_round_trips_through_its_handle() {
             let bound = || unsafe {
-                seal_new_secret(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, ACCESS_FLAGS, HANDLE_PREFIX)
+                seal_new_secret(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, ACCESS_FLAGS, HANDLE_PREFIX, &[])
             };
             let (handle, secret) = bound().expect("this Mac has a Secure Enclave");
             let (sealed, ciphertext, _) = parse_handle(&with_set(handle.clone(), &[])).expect("the handle parses");
@@ -765,19 +819,49 @@ mod apple_key {
         #[ignore = "needs a Secure Enclave; CI's macOS runners are VMs without one"]
         fn a_relabelled_biometric_key_opens_nothing_and_never_prompts() {
             let (handle, _) = unsafe {
-                seal_new_secret(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, ACCESS_FLAGS, HANDLE_PREFIX)
+                seal_new_secret(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, ACCESS_FLAGS, HANDLE_PREFIX, &[])
             }
             .expect("this Mac has a Secure Enclave");
             let relabelled = handle.replacen(HANDLE_PREFIX, DEVICE_HANDLE_PREFIX, 1);
             // A prompt here would hang the test; the context forbids one.
             assert_eq!(device_open_secret(&relabelled), Err(KeyFailure::Failed));
+            let as_own = handle.replacen(HANDLE_PREFIX, OWN_STORAGE_HANDLE_PREFIX, 1);
+            assert_eq!(own_storage_open_secret(&as_own), Err(KeyFailure::Failed));
+        }
+
+        #[test]
+        #[ignore = "needs a Secure Enclave; CI's macOS runners are VMs without one"]
+        fn own_storage_key_round_trips_and_never_crosses_with_device_key() {
+            let (handle, secret) = own_storage_create().expect("this Mac has a Secure Enclave");
+            assert!(handle.starts_with(OWN_STORAGE_HANDLE_PREFIX));
+            assert!(!handle.contains(&secret), "the secret is not in the handle");
+            assert_eq!(own_storage_open(&handle), Ok(secret.clone()));
+            // Relabelling an own-storage handle as a device wrap handle fails closed
+            // because its authenticated ECIES plaintext is tagged (50 bytes != 32).
+            let as_device = handle.replacen(OWN_STORAGE_HANDLE_PREFIX, DEVICE_HANDLE_PREFIX, 1);
+            assert_eq!(device_open_secret(&as_device), Err(KeyFailure::Failed));
+            // Symmetrically, a device wrap handle relabelled as own-storage fails the tag check.
+            let (dev_handle, _) = create_device_key().expect("this Mac has a Secure Enclave");
+            let dev_as_own = dev_handle.replacen(DEVICE_HANDLE_PREFIX, OWN_STORAGE_HANDLE_PREFIX, 1);
+            assert_eq!(own_storage_open_secret(&dev_as_own), Err(KeyFailure::Failed));
+            // A flipped byte of the ciphertext opens nothing.
+            let mut flipped = handle.into_bytes();
+            let last = flipped.len() - 1;
+            flipped[last] = if flipped[last] == b'0' { b'1' } else { b'0' };
+            assert_eq!(own_storage_open(&String::from_utf8(flipped).unwrap()), Err(KeyFailure::Failed));
         }
 
         #[test]
         fn the_two_kinds_of_handle_never_cross() {
             assert!(parse_handle("sd1.00.00").is_none());
+            assert!(parse_handle("so1.00.00").is_none());
             assert!(parse_handle_with("se1.00.00", DEVICE_HANDLE_PREFIX).is_none());
+            assert!(parse_handle_with("so1.00.00", DEVICE_HANDLE_PREFIX).is_none());
+            assert!(parse_handle_with("sd1.00.00", OWN_STORAGE_HANDLE_PREFIX).is_none());
             assert_eq!(device_open_secret("se1.00.00"), Err(KeyFailure::Failed));
+            assert_eq!(device_open_secret("so1.00.00"), Err(KeyFailure::Failed));
+            assert_eq!(own_storage_open_secret("sd1.00.00"), Err(KeyFailure::Failed));
+            assert_eq!(own_storage_open_secret("se1.00.00"), Err(KeyFailure::Failed));
         }
 
         #[test]
@@ -1167,16 +1251,41 @@ mod windows_hello {
         NCRYPT_KEY_HANDLE, NCRYPT_LENGTH_PROPERTY, NCRYPT_PAD_OAEP_FLAG, NCRYPT_PROV_HANDLE, NCRYPT_SILENT_FLAG,
     };
 
-    const TPM_HANDLE_PREFIX: &str = "tp1.";
-    /// One key per Windows account (NCrypt keys are per user without
-    /// NCRYPT_MACHINE_KEY_FLAG); every handle seals its own secret with it.
-    const TPM_KEY_NAME: PCWSTR = w!("PrivacyNotes-device-1");
     const TPM_KEY_BITS: u32 = 2048;
-    const DEVICE_HANDLE_PREFIX: &str = "dp1.";
     const DEVICE_SECRET_BYTES: usize = 32;
-    /// DPAPI's optional entropy: another program that unseals the blob must
-    /// also pass it.
-    const DEVICE_ENTROPY: &[u8] = b"privacynotes-device-wrap-v1";
+
+    /// What a device key is for. Each purpose has its own TPM key, its own
+    /// DPAPI entropy and its own handle prefixes, so a handle of one purpose
+    /// never opens through another: `device_open`, which `device_key_open`
+    /// calls, reads only the device wrap's prefixes, and the own storage key
+    /// is never one its TPM key or entropy opens.
+    pub struct Purpose {
+        /// One key per Windows account (NCrypt keys are per user without
+        /// NCRYPT_MACHINE_KEY_FLAG); every handle seals its own secret with it.
+        tpm_key_name: PCWSTR,
+        tpm_prefix: &'static str,
+        dpapi_prefix: &'static str,
+        /// DPAPI's optional entropy: another program that unseals the blob
+        /// must also pass it.
+        entropy: &'static [u8],
+    }
+
+    /// The key that wraps the stored phrase while the app lock is off.
+    pub const DEVICE_WRAP: Purpose = Purpose {
+        tpm_key_name: w!("PrivacyNotes-device-1"),
+        tpm_prefix: "tp1.",
+        dpapi_prefix: "dp1.",
+        entropy: b"privacynotes-device-wrap-v1",
+    };
+
+    /// The key that seals a person's own storage secret on this device; only
+    /// the native side opens it (own-storage.md, PR 4, rule 14).
+    pub const OWN_STORAGE: Purpose = Purpose {
+        tpm_key_name: w!("PrivacyNotes-own-storage-1"),
+        tpm_prefix: "to1.",
+        dpapi_prefix: "do1.",
+        entropy: b"privacynotes-own-storage-secret-v1",
+    };
 
     fn blob(bytes: &[u8]) -> CRYPT_INTEGER_BLOB {
         CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_ptr() as *mut u8 }
@@ -1194,9 +1303,9 @@ mod windows_hello {
         bytes
     }
 
-    fn unprotect(sealed: &[u8]) -> Option<Vec<u8>> {
+    fn unprotect(purpose: &Purpose, sealed: &[u8]) -> Option<Vec<u8>> {
         let input = blob(sealed);
-        let entropy = blob(DEVICE_ENTROPY);
+        let entropy = blob(purpose.entropy);
         let mut out = CRYPT_INTEGER_BLOB::default();
         unsafe {
             CryptUnprotectData(&input, None, Some(&entropy), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
@@ -1206,19 +1315,29 @@ mod windows_hello {
     }
 
     pub fn device_create(_app: &tauri::AppHandle) -> Result<(String, String), KeyFailure> {
-        tpm_create().or_else(|_| dpapi_create())
+        create_for(&DEVICE_WRAP)
     }
 
     pub fn device_open(_app: &tauri::AppHandle, handle: String) -> Result<String, KeyFailure> {
-        let secret = if let Some(sealed) = handle.strip_prefix(TPM_HANDLE_PREFIX) {
-            tpm_open(&from_hex(sealed).filter(|s| !s.is_empty()).ok_or(KeyFailure::Failed)?)?
+        open_for(&DEVICE_WRAP, &handle)
+    }
+
+    /// A fresh secret and its handle for `purpose`: the TPM first, DPAPI without one.
+    pub fn create_for(purpose: &Purpose) -> Result<(String, String), KeyFailure> {
+        tpm_create(purpose).or_else(|_| dpapi_create(purpose))
+    }
+
+    /// The secret of a handle of `purpose`; a handle of another purpose is `failed`.
+    pub fn open_for(purpose: &Purpose, handle: &str) -> Result<String, KeyFailure> {
+        let secret = if let Some(sealed) = handle.strip_prefix(purpose.tpm_prefix) {
+            tpm_open(purpose, &from_hex(sealed).filter(|s| !s.is_empty()).ok_or(KeyFailure::Failed)?)?
         } else {
             let sealed = handle
-                .strip_prefix(DEVICE_HANDLE_PREFIX)
+                .strip_prefix(purpose.dpapi_prefix)
                 .and_then(from_hex)
                 .filter(|s| !s.is_empty())
                 .ok_or(KeyFailure::Failed)?;
-            unprotect(&sealed).ok_or(KeyFailure::Failed)?
+            unprotect(purpose, &sealed).ok_or(KeyFailure::Failed)?
         };
         if secret.len() != DEVICE_SECRET_BYTES {
             return Err(KeyFailure::Failed);
@@ -1261,16 +1380,16 @@ mod windows_hello {
 
     /// The account's TPM key, made on first use. `made` says whether this
     /// call made it, so a key that fails its first read-back can go.
-    fn tpm_key(provider: &NCrypt) -> Result<(NCrypt, bool), KeyFailure> {
+    fn tpm_key(purpose: &Purpose, provider: &NCrypt) -> Result<(NCrypt, bool), KeyFailure> {
         let prov = NCRYPT_PROV_HANDLE(provider.0);
         let mut key = NCRYPT_KEY_HANDLE::default();
-        match unsafe { NCryptOpenKey(prov, &mut key, TPM_KEY_NAME, CERT_KEY_SPEC(0), NCRYPT_SILENT_FLAG) } {
+        match unsafe { NCryptOpenKey(prov, &mut key, purpose.tpm_key_name, CERT_KEY_SPEC(0), NCRYPT_SILENT_FLAG) } {
             Ok(()) => return Ok((NCrypt(key.0), false)),
             Err(e) if e.code() == NTE_BAD_KEYSET => {}
             Err(_) => return Err(KeyFailure::Unsupported),
         }
         unsafe {
-            NCryptCreatePersistedKey(prov, &mut key, BCRYPT_RSA_ALGORITHM, TPM_KEY_NAME, CERT_KEY_SPEC(0), NCRYPT_FLAGS(0))
+            NCryptCreatePersistedKey(prov, &mut key, BCRYPT_RSA_ALGORITHM, purpose.tpm_key_name, CERT_KEY_SPEC(0), NCRYPT_FLAGS(0))
         }
         .map_err(|_| KeyFailure::Unsupported)?;
         let key = NCrypt(key.0);
@@ -1308,9 +1427,9 @@ mod windows_hello {
         Some(out)
     }
 
-    fn tpm_create() -> Result<(String, String), KeyFailure> {
+    fn tpm_create(purpose: &Purpose) -> Result<(String, String), KeyFailure> {
         let provider = platform_provider().ok_or(KeyFailure::Unsupported)?;
-        let (key, made) = tpm_key(&provider)?;
+        let (key, made) = tpm_key(purpose, &provider)?;
         let secret = random(DEVICE_SECRET_BYTES as u32)?;
         let sealed = rsa(&key, &secret, false);
         // The read-back: a key that cannot open what it sealed is no key. A
@@ -1319,7 +1438,7 @@ mod windows_hello {
         let opened = sealed.as_deref().and_then(|s| rsa(&key, s, true));
         match (sealed, opened) {
             (Some(sealed), Some(opened)) if opened == secret => {
-                Ok((format!("{TPM_HANDLE_PREFIX}{}", to_hex(&sealed)), to_hex(&secret)))
+                Ok((format!("{}{}", purpose.tpm_prefix, to_hex(&sealed)), to_hex(&secret)))
             }
             _ => {
                 if made {
@@ -1332,19 +1451,19 @@ mod windows_hello {
         }
     }
 
-    fn tpm_open(sealed: &[u8]) -> Result<Vec<u8>, KeyFailure> {
+    fn tpm_open(purpose: &Purpose, sealed: &[u8]) -> Result<Vec<u8>, KeyFailure> {
         let provider = platform_provider().ok_or(KeyFailure::Failed)?;
         let mut key = NCRYPT_KEY_HANDLE::default();
-        unsafe { NCryptOpenKey(NCRYPT_PROV_HANDLE(provider.0), &mut key, TPM_KEY_NAME, CERT_KEY_SPEC(0), NCRYPT_SILENT_FLAG) }
+        unsafe { NCryptOpenKey(NCRYPT_PROV_HANDLE(provider.0), &mut key, purpose.tpm_key_name, CERT_KEY_SPEC(0), NCRYPT_SILENT_FLAG) }
             .map_err(|_| KeyFailure::Failed)?;
         let key = NCrypt(key.0);
         rsa(&key, sealed, true).ok_or(KeyFailure::Failed)
     }
 
-    fn dpapi_create() -> Result<(String, String), KeyFailure> {
+    fn dpapi_create(purpose: &Purpose) -> Result<(String, String), KeyFailure> {
         let secret = random(DEVICE_SECRET_BYTES as u32)?;
         let input = blob(&secret);
-        let entropy = blob(DEVICE_ENTROPY);
+        let entropy = blob(purpose.entropy);
         let mut out = CRYPT_INTEGER_BLOB::default();
         unsafe {
             CryptProtectData(&input, PCWSTR::null(), Some(&entropy), None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out)
@@ -1352,10 +1471,10 @@ mod windows_hello {
         .map_err(|_| KeyFailure::Unsupported)?;
         let sealed = take_blob(out);
         // The read-back: a seal that does not open is no key.
-        if unprotect(&sealed).as_deref() != Some(&secret[..]) {
+        if unprotect(purpose, &sealed).as_deref() != Some(&secret[..]) {
             return Err(KeyFailure::Unsupported);
         }
-        Ok((format!("{DEVICE_HANDLE_PREFIX}{}", to_hex(&sealed)), to_hex(&secret)))
+        Ok((format!("{}{}", purpose.dpapi_prefix, to_hex(&sealed)), to_hex(&secret)))
     }
 
     /// WinRT activation needs an initialized apartment, and this runs on a pooled
@@ -1365,6 +1484,35 @@ mod windows_hello {
     fn init_apartment() {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        }
+    }
+
+    /// The own storage key on both paths, the TPM and DPAPI, each refused by the
+    /// device wrap even when its handle is relabelled with the device wrap's
+    /// prefix: another TPM key, another entropy.
+    #[cfg(test)]
+    mod own_storage_key {
+        use super::*;
+
+        #[test]
+        #[ignore = "creates keys in this Windows account's TPM and DPAPI stores"]
+        fn a_key_of_its_own_on_both_paths() {
+            for (made, prefix, wrap_prefix) in [(tpm_create(&OWN_STORAGE), "to1.", "tp1."), (dpapi_create(&OWN_STORAGE), "do1.", "dp1.")] {
+                let (handle, secret) = match made {
+                    Ok(made) => made,
+                    // A PC with no usable TPM has only DPAPI.
+                    Err(e) if prefix == "to1." && tpm_missing() => {
+                        eprintln!("no TPM on this PC ({e:?}): DPAPI only");
+                        continue;
+                    }
+                    Err(e) => panic!("{prefix} key: {e:?}"),
+                };
+                assert!(handle.starts_with(prefix), "{handle}");
+                assert_eq!(open_for(&OWN_STORAGE, &handle), Ok(secret.clone()));
+                assert_eq!(open_for(&DEVICE_WRAP, &handle), Err(KeyFailure::Failed), "the device wrap's prefixes only");
+                let relabelled = handle.replacen(prefix, wrap_prefix, 1);
+                assert_ne!(open_for(&DEVICE_WRAP, &relabelled), Ok(secret), "relabelled, it still does not open");
+            }
         }
     }
 }
@@ -1468,5 +1616,15 @@ mod android {
 
     pub fn device_open(app: &tauri::AppHandle, handle: String) -> Result<String, super::KeyFailure> {
         app.biometric_key().device_open(&handle).map_err(failure)
+    }
+
+    /// The own storage key: a Keystore key of its own (`pn-own-storage-1`,
+    /// `ko1.`), whose handles the device wrap never opens (src/own_storage/store.rs).
+    pub fn own_storage_create(app: &tauri::AppHandle) -> Result<(String, String), super::KeyFailure> {
+        app.biometric_key().device_create_for("own-storage").map(|c| (c.handle, c.secret)).map_err(failure)
+    }
+
+    pub fn own_storage_open(app: &tauri::AppHandle, handle: &str) -> Result<String, super::KeyFailure> {
+        app.biometric_key().device_open_for("own-storage", handle).map_err(failure)
     }
 }

@@ -15,6 +15,7 @@ import { ListSearchInput } from '../ListSearchInput';
 import NoteRow from '../NoteRow';
 import { ItemList, useItemList } from '../itemList';
 import { textMatcher } from '../textMatch';
+import { compareTagNames } from '../tagOrder';
 import { editedAtOf } from '../notesViewUtils';
 import { MARKDOWN_NOTE_TYPES } from '../noteTypes';
 import { trackerName } from '../stats/wellnessModel';
@@ -433,7 +434,7 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
     if (kind === 'tag') {
       const counts = new Map<string, number>();
       for (const n of env.pool) for (const tag of n.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-      return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, count]) => ({ value: tag, label: `#${tag}`, count }));
+      return [...counts].sort((a, b) => b[1] - a[1] || compareTagNames(a[0], b[0])).map(([tag, count]) => ({ value: tag, label: `#${tag}`, count }));
     }
     if (kind === 'folder') return [...env.folders].sort((a, b) => a.name.localeCompare(b.name)).map((f) => ({ value: f.id, label: f.name }));
     if (kind === 'tracker') return trackers.map((d) => ({ value: d.id, label: trackerName(d, tStats), tracker: d }));

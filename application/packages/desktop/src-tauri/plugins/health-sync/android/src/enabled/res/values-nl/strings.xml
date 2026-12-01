@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect &amp; PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes leest alleen de gezondheidsmetingen die jij uitdrukkelijk aanzet (zoals stappen, slaap, hartslag in rust, bloeddruk, gewicht, water, cafeïne of beweging) om je dagelijkse dagboektrackers aan te vullen.\n\nJe gezondheidsgegevens worden op je apparaat uitgelezen en versleuteld. PrivacyNotes schrijft nooit naar Health Connect, verkoopt of deelt nooit gezondheidsgegevens en gebruikt ze nooit voor advertenties.</string>
+    <string name="pn_hs_rationale_policy">Privacybeleid</string>
+    <string name="pn_hs_rationale_close">Sluiten</string>
+</resources>

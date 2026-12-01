@@ -59,9 +59,14 @@
     "copied": "Скопійовано!",
     "copyField": "Копіювати: {{label}}",
     "reveal": "Показати",
+    "largeType": "Показати великим шрифтом",
+    "largeTypeLower": "Мала літера",
+    "largeTypeUpper": "Велика літера",
+    "largeTypeDigit": "Цифра",
+    "largeTypeSymbol": "Символ",
     "fieldUrl": "URL",
     "fieldUser": "Користувач",
-    "fieldPass": "Пароль",
+    "dropFilesHint": "Натисніть, щоб вибрати, або перетягніть файли сюди",
     "fieldName": "Ім’я",
     "fieldNumber": "Номер",
     "fieldExpires": "Діє до",
@@ -79,7 +84,18 @@
     "expiryNeedsBoth": "Для терміну дії потрібні і місяць, і рік, або залиште обидва поля порожніми.",
     "customField": "Власне поле",
     "fieldNeedsName": "Дайте назву кожному власному полю.",
-    "saveFailed": "Не вдалося зберегти. Ваші зміни на місці."
+    "saveFailed": "Не вдалося зберегти. Ваші зміни на місці.",
+    "expired": "Термін дії минув",
+    "expiresToday": "Термін дії минає сьогодні",
+    "expiresIn_many": "Термін дії минає через {{count}} днів",
+    "expiresIn_one": "Термін дії минає через {{count}} день",
+    "expiredHint": "Термін дії цього елемента минув.",
+    "expiryOptional": "Необов’язкова дата закінчення терміну дії",
+    "expiryReminder": "Нагадування про закінчення терміну дії",
+    "expiryReminderDefault": "За замовчуванням ({{alert}})",
+    "expiryReminderNone": "Без нагадування",
+    "clearExpiry": "Очистити дату закінчення терміну дії",
+    "expiresIn_few": "Термін дії минає через {{count}} дні"
   },
   "fileTypes": {
     "audio": "Аудіо",
@@ -161,6 +177,9 @@
     "bookmarks": "Закладки",
     "contacts": "Контакти",
     "calendar": "Календар"
+  },
+  "helpMenu": {
+    "learn": "Навчання"
   },
   "browseToggle": {
     "label": "Переглядати за",
@@ -246,8 +265,7 @@
     "endsAt": "Кінець о",
     "noEnd": "Немає",
     "removeFromCalendar": "Прибрати з календаря",
-    "makeEvent": "Перетворіть на <b>Подію</b>, щоб повторювати",
-    "repeatRemoved": "Повтор буде прибрано"
+    "repeatRemoved": "Перетворення на «Щоденник» прибирає повтор"
   },
   "selectionToolbar": {
     "exitSelection": "Вийти з виділення",
@@ -299,7 +317,7 @@
     "groupsByLetter": "Згруповано за першою літерою",
     "groupsNoneForSize": "Недоступно під час сортування за розміром",
     "compactRows": "Компактні рядки",
-    "compactRowsHint": "Без значка, менші відступи",
+    "compactRowsHint": "Без значка, коротка дата, менші відступи",
     "moodCalendar": "Показувати настрій у календарі"
   },
   "backfillPopover": {
@@ -495,7 +513,7 @@
     "quickAddPlaceholder": "Вставте або введіть посилання…",
     "urlLabel": "Закладка (URL)",
     "urlInvalid": "Введіть вебадресу, наприклад example.com або https://example.com/page.",
-    "urlDuplicate": "Ця URL-адреса вже є в іншій закладці, тому зміну не збережено.",
+    "urlDuplicate": "Інша закладка вже має цю URL-адресу.",
     "copiedUrl": "Посилання скопійовано",
     "emptyNone": "Закладок ще немає.",
     "emptyTitle": "Зберігайте сайти, які варто зберегти",
@@ -640,7 +658,14 @@
   "tabStrip": {
     "label": "Відкриті вкладки",
     "close": "Закрити {{title}}",
-    "moreTabs": "Більше вкладок"
+    "moreTabs": "Більше вкладок",
+    "buttonLabel_many": "{{count}} відкритих вкладок",
+    "buttonLabel_one": "{{count}} відкрита вкладка",
+    "newTab": "Нова вкладка",
+    "findNote": "Знайти нотатку",
+    "openInTabPrompt": "Відкрийте нотатку в новій вкладці...",
+    "empty": "Немає відкритих вкладок",
+    "buttonLabel_few": "{{count}} відкриті вкладки"
   },
   "shareInbox": {
     "saved": "Збережено в PrivacyNotes",
@@ -677,6 +702,7 @@
   "spaces": {
     "label": "Простір",
     "all": "Усе",
+    "allSpaces": "Усі простори",
     "personal": "Особисте",
     "work": "Робота",
     "moveToWork": "Перемістити до простору «<b>Робота</b>»",
@@ -702,6 +728,7 @@
     "moveToNextWeek": "Перенести на наступний тиждень",
     "deleteEvent": "Видалити подію",
     "openContact": "Відкрити контакт",
+    "openVaultItem": "Відкрити елемент сейфа",
     "newOnDay": "Нова подія в цей день",
     "showDay": "Показати цей день",
     "countFrom": "Порахувати дні звідси",
@@ -744,9 +771,11 @@
       "note": "Нотатки",
       "task": "Списки завдань",
       "journal": "Записи щоденника",
-      "contact": "Дні народження й дати"
+      "contact": "Дні народження й дати",
+      "vault": "Терміни дії в сейфі"
     },
     "birthdays": "Дні народження",
+    "vaultExpiry": "{{name}}: минає термін дії",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}}: виповнюється {{count}} рік",
     "birthdayAge_few": "{{name}}: виповнюється {{count}} роки",
@@ -788,11 +817,16 @@
     "allOccurrences": "Усі повторення",
     "label": "Повтор",
     "never": "Не повторюється",
+    "dailySingle": "Щодня",
     "daily_one": "Кожен {{count}} день",
     "weekdays": "Щобудня (з понеділка по п’ятницю)",
+    "weeklySingle": "Щотижня: {{days}}",
     "weekly_one": "Кожен {{count}} тиждень: {{days}}",
+    "monthlyDaySingle": "Щомісяця, {{day}}-го числа",
     "monthlyDay_one": "Кожен {{count}} місяць, {{day}}-го числа",
+    "monthlyNthSingle": "Щомісяця: {{weekday}} {{nth}} тижня",
     "monthlyNth_one": "Кожен {{count}} місяць: {{weekday}} {{nth}} тижня",
+    "yearlySingle": "Щороку, {{date}}",
     "yearly_one": "Кожен {{count}} рік, {{date}}",
     "withUntil": "{{rule}}, до {{date}}",
     "withCount_one": "{{rule}}, {{count}} раз",
@@ -855,6 +889,7 @@
     "onDayAt": "У цей день о {{time}}",
     "daysBeforeAt_one": "За {{count}} день о {{time}}",
     "custom": "Власне",
+    "specificDate": "Конкретна дата",
     "max": "Не більше п’яти сповіщень.",
     "units": {
       "minutes": "хвилин",
@@ -866,6 +901,8 @@
     "remove": "Прибрати {{alert}}",
     "reminder": "Нагадування",
     "medication": "Нагадування про ліки",
+    "vaultExpiry": "Незабаром минає термін дії елемента сейфа",
+    "expiresOn": "Діє до {{date}}",
     "snooze": "Відкласти на 10 хв",
     "offOnPhone": "Нагадування вимкнено на цьому телефоні",
     "turnOn": "Увімкнути",
@@ -881,26 +918,50 @@
     "minutesBefore_many": "За {{count}} хвилин"
   },
   "taskReminder": {
-    "set": "Установити нагадування",
-    "edit": "Редагувати нагадування",
+    "set": "Установити дату",
+    "edit": "Змінити дату",
     "laterToday": "Пізніше сьогодні",
-    "pickDateTime": "Вибрати дату й час",
+    "startDate": "Дата початку",
+    "dueDate": "Термін",
+    "onDueDate": "У день терміну",
+    "pickDateTime": "Вибрати дату",
     "dateTime": "Дата й час",
-    "remove": "Прибрати нагадування",
+    "remove": "Прибрати дату",
+    "filterLabel": "Фільтрувати за датою",
+    "filterUpcoming": "Найближчі",
+    "noTasksToday": "На сьогодні немає завдань",
+    "noTasksUpcoming": "Немає найближчих завдань",
     "onSchedule": "За розкладом",
     "afterCompletion": "Після виконання",
     "afterDone": "Через {{count}} {{unit}} після виконання",
     "afterDoneHint": "Відлічується від дня, коли ви позначите це завдання виконаним.",
     "weekdaysShort": "Будні",
+    "everyWeek": "Щотижня",
     "everyWeeks_many": "Кожні {{count}} тижнів",
     "everyWeeks_one": "Кожен {{count}} тиждень",
+    "everyMonth": "Щомісяця",
     "everyMonths_many": "Кожні {{count}} місяців",
     "everyMonths_one": "Кожен {{count}} місяць",
+    "everyYear": "Щороку",
     "everyYears_many": "Кожні {{count}} років",
     "everyYears_one": "Кожен {{count}} рік",
     "everyYears_few": "Кожні {{count}} роки",
     "everyMonths_few": "Кожні {{count}} місяці",
     "everyWeeks_few": "Кожні {{count}} тижні"
+  },
+  "taskPriority": {
+    "set": "Установити пріоритет",
+    "edit": "Змінити пріоритет",
+    "clear": "Прибрати пріоритет",
+    "filterLabel": "Фільтрувати за пріоритетом",
+    "level": {
+      "1": "Високий",
+      "2": "Середній",
+      "3": "Низький"
+    }
+  },
+  "taskDone": {
+    "label": "Виконано {{when}}"
   },
   "quickAdd": {
     "group": "Створити",
@@ -949,6 +1010,13 @@
       "writeNote": "Написати нотатку"
     },
     "keepAsText": "Залишити як текст",
+    "plainHint": "Символи не потрібні: {{words}}",
+    "plainHintApply": "Натисніть, щоб використати звичайні слова",
+    "appsHint": {
+      "label": "Переходите з іншого застосунку?",
+      "detail": "Також розуміє Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian і todo.txt",
+      "sample": "Кава з Анною #друзі @13:00 t60m p1"
+    },
     "placeholder": "Назва, день, час, повтор...",
     "example": "Спробуйте: {{example}}",
     "examples": {
@@ -987,6 +1055,11 @@
         "examples": "за 1 год · нагадати 10 хв",
         "insert": "за 1 год"
       },
+      "priority": {
+        "label": "Пріоритет",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Папка й тег",
         "examples": "/Подорожі · #школа",
@@ -1004,7 +1077,7 @@
       },
       "append": {
         "label": "Додати до наявного списку чи нотатки",
-        "examples": "молоко, яйця >> Продукти · подзвонити в банк >> Справи",
+        "examples": "молоко, яйця >> Продукти · подзвонити стоматологу завтра 9:00 p1 >> Справи",
         "insert": "молоко, яйця >>"
       }
     },
@@ -1163,6 +1236,32 @@
     "turnOffTitle": "Вимкнути CLI?",
     "turnOffHint": "Усі підключені комп’ютери буде відключено. Папка «Agent» залишиться звичайною папкою з її нотатками.",
     "demoSignUp": "Зареєструйтеся, щоб підключити privacynotes",
+    "localTitle": "Читання й керування нотатками на цьому комп’ютері",
+    "localSub": "Дозвольте privacynotes і ШІ-застосункам працювати з вашими нотатками, поки PrivacyNotes відкритий і розблокований.",
+    "localStatusError": "Не вдалося запустити",
+    "localErrorTitle": "Не вдалося запустити локальний доступ на цьому комп’ютері",
+    "localStoppedHint": "Локальний доступ зупинено після повторних тайм-аутів. Вимкніть і знову ввімкніть його, щоб перезапустити.",
+    "localSeeHeading": "Що можуть бачити агенти",
+    "localAgentLocked": "Завжди включено",
+    "localUnfiled": "Нотатки поза папками",
+    "localAddFolder": "Додати папку...",
+    "localRemoveFolder": "Прибрати «{{name}}» із локального доступу",
+    "localSeeHelp": "Елементи сейфа, нотатки за PIN-кодом і захищені розділи ніколи не передаються. Спільна папка показується разом із назвами папок над нею.",
+    "localDoHeading": "Що можуть робити агенти",
+    "localActRead": "Читати",
+    "localActReadHelp": "Переглядати список, шукати й читати нотатки в папках вище. Завжди ввімкнено, поки діє локальний доступ.",
+    "localActAdd": "Додавати нотатки",
+    "localActOrganize": "Переміщувати й додавати теги",
+    "localActEdit": "Редагувати нотатки",
+    "localActEditHelp": "Агент не може редагувати нотатку, яку у вас відкрито. Текст до змін агента зберігається в «Історії» нотатки.",
+    "localActTrash": "Переміщувати в кошик",
+    "localActTrashHelp": "Кошик очищається автоматично через час, указаний у ваших налаштуваннях кошика.",
+    "localNoticeAi": "ШІ-застосунок, який читає нотатку, може надіслати її текст компанії, яка його обслуговує.",
+    "localNoticeUser": "Поки це ввімкнено, будь-яка програма, запущена під вашим обліковим записом на цьому комп’ютері, може цим користуватися.",
+    "localNoticeTray": "У треї PrivacyNotes залишається розблокованим, тому доступ зберігається, доки ви не заблокуєте або не вийдете з PrivacyNotes.",
+    "localTrayHint": "Працює, поки PrivacyNotes відкритий і розблокований. Увімкніть «Продовжувати роботу в системному треї», щоб доступ зберігався після закриття вікна.",
+    "localOpenSystem": "Відкрити налаштування «Система»",
+    "localActivityEmpty": "Локальної активності ще немає.",
     "statusConnected_few": "Підключено {{count}} комп’ютери",
     "statusConnected_many": "Підключено {{count}} комп’ютерів"
   },

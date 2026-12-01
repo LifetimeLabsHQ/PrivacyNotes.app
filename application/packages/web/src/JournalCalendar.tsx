@@ -1,3 +1,4 @@
+import { TOUCH_TARGET } from './touchTarget';
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -312,7 +313,7 @@ export function DayChooser({ day, entries, onOpen, onFold, bare = false, inline 
     <div role="group" aria-label={t('backfillPopover.chooseEntry', { date: formatInstant(dayAtNoon(day), 'date') })} className={`${bare ? '' : 'mt-2 pt-2 border-t border-divider'} flex flex-col gap-0.5 max-h-60 overflow-y-auto overscroll-contain`}>
       {found.map((entry, i) => (
         <CalendarItemRow
-          key={`${entry.id}|${entry.occurrence ?? ''}`}
+          key={`${entry.id}|${entry.occurrence ?? ''}${entry.taskLine !== undefined ? `|t${entry.taskLine}` : ''}`}
           entry={entry}
           day={day}
           mixed={mixed}
@@ -327,7 +328,7 @@ export function DayChooser({ day, entries, onOpen, onFold, bare = false, inline 
 
 const SIZE_KEY = 'privacynotes.journalCalendar';
 /** A device-local switch, on by default: its key holds '0' while it is off. */
-function deviceSwitch(key: string): [() => boolean, (on: boolean) => void] {
+function deviceSwitch(key: string): [() => boolean, (on: boolean) => void, () => boolean] {
   const listeners = new Set<() => void>();
   const read = (): boolean => {
     try {
@@ -349,12 +350,12 @@ function deviceSwitch(key: string): [() => boolean, (on: boolean) => void] {
     }
     listeners.forEach((l) => l());
   };
-  return [() => useSyncExternalStore(subscribe, read), set];
+  return [() => useSyncExternalStore(subscribe, read), set, read];
 }
 
 /** Whether the calendar heads the Journals, Notes, Tasks and All lists. On by
  *  default, device-local, switched in the list options (Show calendar). */
-export const [useJournalCalendarShown, setJournalCalendarShown] = deviceSwitch('privacynotes.journalCalendarShown');
+export const [useJournalCalendarShown, setJournalCalendarShown, getJournalCalendarShown] = deviceSwitch('privacynotes.journalCalendarShown');
 
 /** Whether the Journals calendar shows moods instead of dots. Off by default,
  *  device-local like the calendar switch above it; nothing turns it on by
@@ -382,10 +383,11 @@ const moodLook = (() => {
     }
     listeners.forEach((l) => l());
   };
-  return { use: () => useSyncExternalStore(subscribe, read), set };
+  return { use: () => useSyncExternalStore(subscribe, read), set, read };
 })();
 export const useJournalCalendarMood = moodLook.use;
 export const setJournalCalendarMood = moodLook.set;
+export const getJournalCalendarMood = moodLook.read;
 
 /** Week or month, as this device last chose. Every screen starts on the
  *  week, so the list keeps its room. Device-local, like the screen it is about. */
@@ -546,7 +548,7 @@ export function JournalCalendarCard({ grid, home = false, onExpand, drop, weekNu
         marked={marks ?? handlers.entries}
         selected={choosing ?? undefined}
         onPick={pick}
-        wide={!grid || home}
+        wide
         fill={home && shown === 6 && !choosing}
         weeks={shown}
         onToggleWeeks={toggle}
@@ -610,8 +612,8 @@ export function JournalCalendarPopover({ entries, onOpen, onPick, onToday, creat
       style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, visibility: pos ? 'visible' : 'hidden' }}
       className="fixed z-50 max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-md border border-divider bg-surface-2 shadow-lg p-2"
     >
-      <div className="w-[240px] max-w-full">
-        <MonthGrid marked={entries} selected={choosing ?? undefined} onPick={pick} onToday={todayRow ? () => { onToday(); onClose(); } : undefined} />
+      <div className="w-[264px] max-w-full">
+        <MonthGrid wide marked={entries} selected={choosing ?? undefined} onPick={pick} onToday={todayRow ? () => { onToday(); onClose(); } : undefined} />
         {choosing && (
           <DayPanel day={choosing} handlers={handlers} onDone={onClose} onFold={() => setChoosing(null)} />
         )}
@@ -640,7 +642,7 @@ export function JournalCalendarButton(handlers: DayHandlers) {
           aria-label={t('footer.journalCalendar')}
           aria-haspopup="dialog"
           aria-expanded={open}
-          className={`inline-flex items-center rounded-md p-1 transition ${open ? 'text-accent' : 'text-pn-muted hover:text-accent'}`}
+          className={`inline-flex items-center justify-center rounded-md p-1 transition ${TOUCH_TARGET} ${open ? 'text-accent' : 'text-pn-muted hover:text-accent'}`}
         >
           <Calendar />
         </button>

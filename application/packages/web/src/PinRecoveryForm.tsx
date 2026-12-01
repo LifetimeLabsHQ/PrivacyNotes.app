@@ -64,6 +64,28 @@ export function PinRecoveryForm({
       setError(t('pinTab.changeNotSaved'));
       return;
     }
+    void Promise.all([
+      import('./phoneFillCopy'),
+      import('./useFillOutbox'),
+    ])
+      .then(async ([fill, outbox]) => {
+        const st = await fill.getPhoneFillStatus();
+        const account = st?.account;
+        await fill.clearPhoneAutofill({
+          mode: account ? 'all' : 'keep-outbox',
+          ...(account
+            ? {
+                drainFirst: async () =>
+                  outbox.drainPhoneFillOutbox({
+                    account,
+                    phrase,
+                    isCurrent: () => true,
+                  }),
+              }
+            : {}),
+        });
+      })
+      .catch(() => {});
     onCleared();
   }
 

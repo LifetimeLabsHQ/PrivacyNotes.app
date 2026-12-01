@@ -69,6 +69,8 @@ export function buildSupportReport(input: {
   mode?: 'local-only' | 'never-synced';
   /** Server vs local byte totals and pending blob GC count (safe to publish). */
   storage?: SupportStorageSummary;
+  /** The account's files are in its own storage (docs/contrib/own-storage.md, fig 12): the kind, never the address. */
+  ownStorage?: boolean;
   unsynced: number;
   pendingUploads: number;
   lastOkAt: number | null;
@@ -94,6 +96,7 @@ export function buildSupportReport(input: {
     `Account: ${account}`,
     `Device: ${input.device}`,
     `Version: ${input.version}`,
+    ...(input.ownStorage ? ['Files: own storage'] : []),
     ...(input.mode ? [`Mode: ${input.mode}`] : []),
     ...(storageLine ? [storageLine] : []),
     `Unsynced notes: ${input.unsynced}`,

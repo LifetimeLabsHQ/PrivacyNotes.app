@@ -29,6 +29,11 @@ import { activeLocale } from './i18n';
 import { helpPath } from './localeRoutes';
 import { siteHref } from './siteLinks';
 import { useCliInstall } from './cliInstall';
+import { localAccessShown } from './cliRelease';
+import { readBridgeSettings } from './bridge/bridgeStore';
+import type { BridgeRuntimeStatus } from './bridge/bridgeHost';
+import type { LocalNote } from './db';
+import { LocalAccessCard } from './LocalAccessCard';
 import type { UserSettings } from './userSettingsShape';
 
 const ERROR_KEY: Record<string, string> = {
@@ -50,9 +55,22 @@ export interface CommandLinePaneProps {
   /** A root folder in the open space; an existing one of that name is reused. */
   createFolder: (name: string) => { id: string; created: boolean } | null;
   isPro: boolean | null | undefined;
+  /** Signed-in account pubkey (used for per-computer local access storage). */
+  account?: string;
+  /** Live notes list for resolving titles in the local access activity log. */
+  notes?: readonly LocalNote[];
+  /** Live desktop bridge status + listener sync hook from NotesView. */
+  bridgeState?: {
+    status: BridgeRuntimeStatus;
+    error: string | null;
+    activityTick: number;
+    syncListener: (opts?: { manual?: boolean }) => Promise<void>;
+  };
   onUpgrade: () => void;
   /** Opens Settings > ID & Sync from the local-only notice. */
   onOpenSync?: () => void;
+  /** Opens Settings > System from the local access tray hint. */
+  onOpenSystem?: () => void;
 }
 
 /** The examples from the homepage, one list (cliExamples.ts) in the app's
@@ -78,7 +96,19 @@ function CliExampleCards() {
 
 import { Step } from './ui/Step';
 
-export function CommandLinePane({ extensionKeys, settings, mutateSettings, createFolder, isPro, onUpgrade, onOpenSync }: CommandLinePaneProps) {
+export function CommandLinePane({
+  extensionKeys,
+  settings,
+  mutateSettings,
+  createFolder,
+  isPro,
+  account,
+  notes = [],
+  bridgeState,
+  onUpgrade,
+  onOpenSync,
+  onOpenSystem,
+}: CommandLinePaneProps) {
   const { t } = useTranslation('shell');
   const { auth, supabase } = useAuth();
   const unsyncedLocal = useUnsyncedLocalVault();
@@ -110,13 +140,26 @@ export function CommandLinePane({ extensionKeys, settings, mutateSettings, creat
   const [error, setError] = useState<string | null>(null);
   const [askOff, setAskOff] = useState(false);
 
-  const turnOn = () => {
-    const made = createFolder(t('cli.folderName'));
-    if (!made) return;
+  const turnOn = async () => {
+    // Reuse local access's `home` folder when it names an existing folder so
+    // both cards always share one Agent folder (spec 5.1).
+    let folderId: string | null = null;
+    const owner = account ?? (auth.status === 'authenticated' ? auth.pubkey : '');
+    if (owner && !isDemoMode()) {
+      const local = await readBridgeSettings(owner).catch(() => null);
+      if (local?.home && settings.folders.some((f) => f.id === local.home)) {
+        folderId = local.home;
+      }
+    }
+    if (!folderId) {
+      const made = createFolder(t('cli.folderName'));
+      if (!made) return;
+      folderId = made.id;
+    }
     mutateSettings((prev) => ({
       ...prev,
-      agentFolder: made.id,
-      itemStyles: setItemLook(prev.itemStyles, folderLookKey(made.id), { icon: 'robot' }),
+      agentFolder: folderId,
+      itemStyles: setItemLook(prev.itemStyles, folderLookKey(folderId), { icon: 'robot' }),
     }));
   };
 
@@ -193,6 +236,9 @@ export function CommandLinePane({ extensionKeys, settings, mutateSettings, creat
     />
   );
 
+  const localAccount = account ?? (auth.status === 'authenticated' ? auth.pubkey : '');
+  const showLocalCard = localAccessShown() && !isDemoMode() && Boolean(localAccount);
+
   return (
     <div className="@container flex-1 min-h-0 overflow-y-auto p-6 space-y-6 text-pn">
       {!access || !folder ? (
@@ -206,7 +252,7 @@ export function CommandLinePane({ extensionKeys, settings, mutateSettings, creat
                 // A free account gets the Pro door every other Pro button uses:
                 // secondary, so the rocket keeps its Pro color (a filled button
                 // turns it white).
-                <Button variant={isPro ? 'primary' : 'secondary'} pro={!isPro} icon={<Power aria-hidden="true" />} onClick={gate(turnOn)}>
+                <Button variant={isPro ? 'primary' : 'secondary'} pro={!isPro} icon={<Power aria-hidden="true" />} onClick={gate(() => void turnOn())}>
                   {t('alerts.turnOn')}
                 </Button>
               ) : (
@@ -220,6 +266,20 @@ export function CommandLinePane({ extensionKeys, settings, mutateSettings, creat
                 {t('cli.howItWorks')}
               </a>
             </div>
+          )}
+          {showLocalCard && (
+            <LocalAccessCard
+              account={localAccount}
+              settings={settings}
+              mutateSettings={mutateSettings}
+              createFolder={createFolder}
+              isPro={isPro}
+              onUpgrade={onUpgrade}
+              notes={notes}
+              bridgeState={bridgeState}
+              cli={cli}
+              onOpenSystem={onOpenSystem}
+            />
           )}
           <div className="space-y-2 pt-2">
             <SectionEyebrow icon={Sparkle}>{t('landing:cli.useHeading')}</SectionEyebrow>
@@ -343,6 +403,21 @@ export function CommandLinePane({ extensionKeys, settings, mutateSettings, creat
               ))}
             </div>
           </section>
+
+          {showLocalCard && (
+            <LocalAccessCard
+              account={localAccount}
+              settings={settings}
+              mutateSettings={mutateSettings}
+              createFolder={createFolder}
+              isPro={isPro}
+              onUpgrade={onUpgrade}
+              notes={notes}
+              bridgeState={bridgeState}
+              cli={cli}
+              onOpenSystem={onOpenSystem}
+            />
+          )}
 
           <section className="space-y-2">
             <SectionEyebrow icon={Sparkle}>{t('landing:cli.useHeading')}</SectionEyebrow>

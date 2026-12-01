@@ -83,7 +83,7 @@
       "file2": "playa.heic",
       "file3": "nota-de-voz.m4a",
       "file4": "contrato-alquiler.pdf",
-      "storage": "46 MB de 500 MB"
+      "storage": "46 MB de 1 GB"
     },
     "calendar": {
       "ev4": "Cumpleaños de Ana",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI, para agentes de IA",
     "heading": "Tus agentes de IA escriben. Tus notas lo guardan.",
-    "intro": "Pide a tu agente de IA que guarde el plan que acaba de escribir. Deja que un script entregue el informe de esta noche. Di \"guarda esto\" en un chat de IA. La línea de comandos de PrivacyNotes, privacynotes, pone cada cosa en tu carpeta Agent, en todos tus dispositivos, cifrada en tu ordenador.",
+    "intro": "Pide a tu agente de IA que guarde un plan, deja que un script entregue el informe de esta noche o di \"guarda esto\" en un chat de IA. De serie, privacynotes solo añade notas a tu carpeta Agent, cifradas en tu ordenador. Activa el acceso local opcional en tu app de escritorio para también buscar, leer, organizar, editar y mover a la papelera notas de las carpetas que elijas.",
     "tabsLabel": "Tres formas de usar privacynotes",
     "tabScript": "Un script",
     "tabAgent": "Un agente de programación con IA",
@@ -153,7 +153,8 @@
     "earlier": "antes",
     "sampleNote1": "Reunión diaria del lunes",
     "sampleNote2": "Lista de lecturas",
-    "factFolder": "Una carpeta",
+    "factScope": "Solo añadir o acceso local limitado",
+    "factFolder": "Control de carpetas y acciones",
     "factJson": "JSON para scripts",
     "useHeading": "Lo que la gente guarda con privacynotes",
     "usePlanTitle": "Planes de tu agente de programación",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "Alfred para tus notas.",
     "tileLead": "Lo pides y ya está hecho.",
-    "tileBlurb": "Pulsa {{key}} y escribe. Unas pocas letras te llevan a cualquier sitio, + crea lo que sea con tus propias palabras y > ejecuta un comando. Tus manos nunca sueltan el teclado.",
+    "tileBlurb": "Pulsa {{key}} y escribe. Ve a cualquier sitio, ejecuta comandos o añade tareas y eventos con tus propias palabras, sin ninguna sintaxis que aprender. ¿Ya usas Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian o todo.txt? Ninja también entiende esos atajos.",
     "chipDates": "Fechas con tus palabras",
+    "chipSyntax": "Sintaxis popular de añadido rápido",
     "chipAppend": ">> a cualquier lista",
     "chipTab": "Tab para el menú",
     "chipTags": "Etiquetas y carpetas",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "Las cuentas",
     "headingLive": "Tus apps cuestan <cost>{{amount}}</cost> al año.<br />La nuestra empieza <free>gratis</free>. Pro cuesta <free>{{pro}}, un solo pago</free>.",
+    "headingLiveEarly": "Tus apps cuestan <cost>{{amount}}</cost> al año.<br />La nuestra empieza <free>gratis</free>. Pro cuesta <was>{{full}}</was> <free>{{pro}}, un solo pago</free>.",
     "pick": "Toca lo que pagas hoy",
     "group": {
       "mood": "Ánimo y bienestar",
@@ -441,7 +444,7 @@
     "usKicker": "Todo en una sola app, cifrado en tu dispositivo.",
     "usFreeBig": "gratis para siempre",
     "usProOnce": "un solo pago, tuyo de por vida",
-    "usProLine": "Todos tus dispositivos, 50 versiones de cada nota, notas bloqueadas con PIN, análisis de bienestar y 10 veces más almacenamiento. Más espacio desde ${{price}} al año, lo único que cobramos cada año."
+    "usProLine": "Todos tus dispositivos, 50 versiones de cada nota, notas bloqueadas con PIN, análisis de bienestar y 1 GB de almacenamiento (20 veces el plan gratuito). Más espacio desde ${{price}} al año, lo único que cobramos cada año."
   },
   "extras": {
     "kicker": "Y además",
@@ -553,7 +556,7 @@
   },
   "trust": {
     "openSourceHeading": "Open source",
-    "openSourceLink": "Lee el código en GitHub.com",
+    "openSourceLink": "Lee el código en GitHub",
     "openSourceBody": "La app y el cifrado que lleva dentro están publicados, así que cualquiera puede comprobar cómo se cifran tus notas.",
     "dataStorageHeading": "Almacenamiento de datos",
     "dataStorageBody": "Notas, diarios y todo lo demás, cifrados y almacenados en Zúrich, <flag/> Suiza. Las imágenes y los archivos nuevos de la app actual se almacenan en la UE.",
@@ -563,11 +566,14 @@
   },
   "feedback": {
     "title": "Enviar comentarios",
-    "intro": "Los errores y las sugerencias de funciones van a GitHub, así podemos hacer seguimiento de cada uno.",
+    "checkFirstTitle": "¿Buscas una función o una respuesta? Mira primero",
+    "checkFirstBody": "Muchas peticiones ya están hechas o planeadas. Busca en el Centro de ayuda, o pregunta a tu agente de IA con el prompt que encontrarás en el Centro de ayuda.",
+    "helpAndAi": "Centro de ayuda y prompt para IA",
+    "intro": "¿Aún te falta algo o encontraste un error? Los errores y las sugerencias de funciones van a GitHub. Las preguntas, a Reddit.",
     "labelReportBug": "Reportar un error",
     "descReportBug": "Con tu versión ya rellenada",
-    "descGithub": "Ideas, preguntas, traducciones",
-    "followHeading": "Síguenos",
+    "descGithub": "Sugerencias de funciones, traducciones",
+    "followHeading": "Pregunta en Reddit y síguenos",
     "outro": "¿Encontraste un fallo de seguridad? Usa el <contact>contacto de seguridad privado en GitHub</contact>, no una incidencia pública."
   },
   "rate": {

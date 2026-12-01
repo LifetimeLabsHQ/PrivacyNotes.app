@@ -68,7 +68,7 @@ function headerOf(meta: AttachmentMeta, uuid: string): AttachmentMeta & { id?: s
 }
 
 /** Unpack a decrypted blob into metadata + file data. */
-function unpackAttachment(combined: Uint8Array): DecryptedAttachment {
+export function unpackAttachment(combined: Uint8Array): DecryptedAttachment {
   if (combined.length < 5) {
     throw new Error('Attachment blob too short');
   }
@@ -234,7 +234,8 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
           }
           this.onBackgroundError?.(filename, msg);
           console.error('[attachmentStore] permanent upload failure, kept local cache:', uuid, msg);
-          throw new Error(msg);
+          // Marked, so the upload row can tell a refusal for good from one tried again (own storage, PR 2b).
+          throw Object.assign(new Error(msg), { refusedForGood: true });
         }
         if (error.kind === 'quota' || isBlobQuotaError(msg)) {
           // Retryable - pendingUpload stays 1, but still toast the user now.
@@ -249,9 +250,7 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
       }
 
       if (this.ownershipLost()) return;
-      const { error: rpcErr, status: rpcStatus } = await this.supabase.rpc('adjust_blob_bytes', {
-        delta: encrypted.length,
-      });
+      const { error: rpcErr, status: rpcStatus } = await this.adjustBlobBytes(encrypted.length);
       if (rpcErr) {
         const msg = rpcErr.message || '';
         recordSyncFault({ step: 'file-up', status: rpcStatus, code: rpcErr.code || undefined, ref: uuid });
@@ -278,7 +277,8 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
           await markIfPending(db.attachmentDedup, uuid, { pendingUpload: UPLOAD_REFUSED });
           this.onBackgroundError?.(filename, msg);
           console.error('[attachmentStore] permanent upload failure, kept local cache:', uuid, msg);
-          throw new Error(msg);
+          // Marked, so the upload row can tell a refusal for good from one tried again (own storage, PR 2b).
+          throw Object.assign(new Error(msg), { refusedForGood: true });
         }
         // Transient failure: same contract as imageStore - the object is in
         // Storage but uncounted, so keep pendingUpload=1 for the retry sweep
@@ -408,8 +408,7 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
     // files itself and ignores a negative report: the blob counts until the
     // sweep removes it from Storage. An older server decrements here.
     if (!this.ownershipLost() && totalSize > 0) {
-      this.supabase
-        .rpc('adjust_blob_bytes', { delta: -totalSize })
+      this.adjustBlobBytes(-totalSize)
         .then(({ error: rpcErr }) => {
           if (rpcErr) console.warn('[attachmentStore] adjust_blob_bytes failed:', rpcErr.message);
         });

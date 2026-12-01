@@ -14,6 +14,9 @@
 @source '../../../web/src/ListSearchInput.tsx';
 @source '../../../web/src/proMark.tsx';
 @source '../../../web/src/Brand.tsx';
+@source '../../../web/src/CustomFieldEditor.tsx';
+@source '../../../web/src/VaultExpiryBadge.tsx';
+@source '../../../web/src/VaultExpiryDateField.tsx';
 @source '../../src';
 @source '.';
 /* Build output is never a source, whether or not an ignore file says so (the

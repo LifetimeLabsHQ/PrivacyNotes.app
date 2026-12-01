@@ -32,6 +32,7 @@ import { ACTIONS } from '../ui/actions';
 import { bulkActionGuards, canTranslate, noteActionGuards } from '../noteActionGuards';
 import { isMac } from '../devices';
 import { detectDeviceOs } from '../deviceFingerprint';
+import { isTouchOnly } from '../touchOnly';
 import type { ImageStore } from '../imageStore';
 import type { View } from '../views';
 
@@ -61,7 +62,7 @@ export type ContextMenuDeps = {
   onResetPaneWidths: () => void;
 
   // Creation + app shell
-  handleNew: (vaultType?: 'login' | 'card' | 'ssh-key', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban') => Promise<void> | void;
+  handleNew: (vaultType?: 'login' | 'card' | 'ssh-key', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban') => Promise<unknown> | void;
   /** Switch to Files and open the OS file picker (upload flow). */
   onNewFile: () => void;
   /** Bookmarks create through the pillar's quick-add bar, not handleNew -
@@ -357,7 +358,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     destructive?: boolean;
     success?: boolean;
     /** A gesture or key that does the same, shown on the right of the row. */
-    shortcut?: () => string;
+    shortcut?: () => string | undefined;
     /** Rows that belong to certain items only, such as the bookmark verbs. */
     when?: (s: Scope) => boolean;
     /** The selection bar draws this row as a button of its own, so the
@@ -482,9 +483,12 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
         // The click that does the same from a row, which no other place names.
         // Linux window managers and ChromeOS take Alt-click before the page
         // sees it, so there the hint names the middle click, which works.
-        shortcut: () => (['Linux', 'ChromeOS'].includes(detectDeviceOs())
-          ? i18n.t('shell:contextMenu.openInTabHintMiddle')
-          : i18n.t('shell:contextMenu.openInTabHint', { key: isMac() ? '⌥' : 'Alt' })),
+        // Touch-only devices have neither mouse modifier, so omit the hint there.
+        shortcut: () => (isTouchOnly()
+          ? undefined
+          : ['Linux', 'ChromeOS'].includes(detectDeviceOs())
+            ? i18n.t('shell:contextMenu.openInTabHintMiddle')
+            : i18n.t('shell:contextMenu.openInTabHint', { key: isMac() ? '⌥' : 'Alt' })),
         when: () => deps.onOpenInTab !== undefined,
         one: (n) => deps.onOpenInTab?.([n.id]),
         many: (ids) => deps.onOpenInTab?.(ids),

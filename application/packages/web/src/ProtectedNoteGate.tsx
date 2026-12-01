@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Fingerprint, Lock, LockKeyOpen, ShieldSlash, Trash } from './icons';
 import { PinInput, type PinInputHandle } from './PinInput';
 import { SecretInput } from './PasscodeInput';
-import { hashPin, hasPin, pinCredentialStamp, pinIsPasscode, verifyPin, recordPinFailure, clearPinFailures, getPinLockoutState, stagePinHash } from './pin';
+import { hashPin, hasDuressPin, hasPin, pinCredentialStamp, pinIsPasscode, verifyPin, verifyWithDuress, recordPinFailure, clearPinFailures, getPinLockoutState, stagePinHash } from './pin';
 import { secretReady, type SecretKind } from './secretKind';
 import { hasBiometricCredential, unlockWithBiometricDetailed } from './biometric';
 import { ForgotPinLink, PinRecoveryForm } from './PinRecoveryForm';
 import { signInStamp, signedOutSince } from './liveSignIn';
 import { saveCredential, type UserSettings } from './userSettings';
+import { executeDuressWipe } from './duressWipe';
 import { Button, Callout, Divider, GateCard, Modal, ModalFooter, SectionEyebrow } from './ui';
 
 /**
@@ -60,6 +61,8 @@ type GateProps = {
   /** `base` is the copy this surface was rendered with; the parent applies
    *  only the credential keys that differ between it and `next`. */
   onSettingsChange: (next: UserSettings, base: UserSettings) => void;
+  /** Override for tests; production falls back to `executeDuressWipe()`. */
+  onDuress?: () => Promise<boolean | void>;
 };
 
 const SectionWordsContext = createContext(false);
@@ -84,6 +87,7 @@ function GateBody({
   onExitRemove,
   userSettings,
   onSettingsChange,
+  onDuress,
 }: GateProps) {
   const { t } = useTranslation('security');
   const pinIsSet = hasPin();
@@ -91,8 +95,10 @@ function GateBody({
   const bioEnrolled = hasBiometricCredential();
   const [recovering, setRecovering] = useState(false);
   // Which of the two screens is showing. The PIN screen never sets this
-  // back, because its biometric button prompts where it stands.
-  const [usePin, setUsePin] = useState(false);
+  // back, because its biometric button prompts where it stands. When a duress
+  // secret is configured on this device, start on the secret field so a coerced
+  // user does not have to tap past biometrics first.
+  const [usePin, setUsePin] = useState(() => pinIsSet && hasDuressPin());
   // Why the gate is open. It belongs to the gate rather than to a button on
   // one screen, so a refused fingerprint leaves the user where they meant to
   // be instead of dropping them back into plain unlocking.
@@ -163,6 +169,7 @@ function GateBody({
       onCancel={onCancel}
       showBiometric={bioEnrolled}
       onForgotPin={() => setRecovering(true)}
+      onDuress={onDuress}
     />
   ) : (
     <BootstrapMode onUnlock={done} onCancel={onCancel} userSettings={userSettings} onSettingsChange={onSettingsChange} />
@@ -344,6 +351,7 @@ function VerifyMode({
   onCancel,
   showBiometric = false,
   onForgotPin,
+  onDuress,
 }: {
   kind: SecretKind;
   /** What a correct PIN performs: unlock the note, or take the lock off. */
@@ -359,6 +367,7 @@ function VerifyMode({
   /** Opens the phrase route. Absent while removing protection, where the
    *  user is not locked out of anything. */
   onForgotPin?: () => void;
+  onDuress?: () => Promise<boolean | void>;
 }) {
   const { t } = useTranslation('security');
   const section = useContext(SectionWordsContext);
@@ -367,6 +376,11 @@ function VerifyMode({
   const [busy, setBusy] = useState(false);
   const [lockout, setLockout] = useState(() => getPinLockoutState());
   const inputRef = useRef<PinInputHandle>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
   const bio = useBiometricUnlock(setErr);
 
   // Switching between unlock and remove keeps the same input mounted, so its
@@ -400,28 +414,40 @@ function VerifyMode({
     setBusy(true);
     setErr(null);
     const stamp = pinCredentialStamp();
-    const { valid: ok } = await verifyPin(candidate);
-    // The secret changed on another device during the check: the answer is
-    // about a secret the account no longer holds, so it opens nothing.
-    if (pinCredentialStamp() !== stamp) {
-      setValue('');
-      setBusy(false);
-      inputRef.current?.clear();
-      return;
-    }
-    if (ok) {
-      clearPinFailures();
-      done();
+    const checked = await verifyWithDuress(candidate, () => verifyPin(candidate));
+    if (checked.duress) {
+      const wiped = onDuress ? (await onDuress()) !== false : await executeDuressWipe();
+      if (wiped) {
+        clearPinFailures();
+        return;
+      }
     } else {
-      const state = recordPinFailure();
-      setLockout(state);
-      setErr(state.locked
-        ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
-        : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
-      setValue('');
-      setBusy(false);
-      inputRef.current?.clear();
+      // The secret changed on another device during the check: the answer is
+      // about a secret the account no longer holds, so it opens nothing.
+      if (pinCredentialStamp() !== stamp) {
+        if (alive.current) {
+          setValue('');
+          setBusy(false);
+          inputRef.current?.clear();
+        }
+        return;
+      }
+      if (checked.main.valid) {
+        if (!alive.current) return;
+        clearPinFailures();
+        done();
+        return;
+      }
     }
+    const state = recordPinFailure();
+    if (!alive.current) return;
+    setLockout(state);
+    setErr(state.locked
+      ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
+      : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
+    setValue('');
+    setBusy(false);
+    inputRef.current?.clear();
   }
 
   const disabled = busy || lockout.locked;
@@ -451,6 +477,7 @@ function VerifyMode({
         }}
         onComplete={(v) => void submit(v)}
         autoFocus
+        fill
         disabled={disabled}
       />
       {err && (
@@ -592,12 +619,14 @@ function BootstrapMode({
         </SectionEyebrow>
         <PinInput
           value={pin}
+          ariaLabel={t('security:pinTab.newPin')}
           onChange={(v) => {
             setNewPin(v);
             setErr(null);
           }}
           onComplete={() => confirmRef.current?.focus()}
           autoFocus
+          fill
           disabled={busy}
         />
       </div>
@@ -608,11 +637,13 @@ function BootstrapMode({
         <PinInput
           ref={confirmRef}
           value={confirm}
+          ariaLabel={t('security:pinTab.confirmPin')}
           onChange={(v) => {
             setConfirm(v);
             setErr(null);
           }}
           onComplete={(v) => void submit(pin, v)}
+          fill
           disabled={busy}
         />
       </div>
@@ -687,7 +718,7 @@ export function PinGateModal({
   const pinIsSet = hasPin();
   const kind: SecretKind = pinIsPasscode() ? 'passcode' : 'pin';
   const bioEnrolled = hasBiometricCredential();
-  const [usePin, setUsePin] = useState(false);
+  const [usePin, setUsePin] = useState(() => pinIsSet && hasDuressPin());
 
   const modalTitle = bioEnrolled && !usePin
     ? purpose === 'export'
@@ -753,6 +784,11 @@ function ModalVerifyMode({
   const [busy, setBusy] = useState(false);
   const [lockout, setLockout] = useState(() => getPinLockoutState());
   const inputRef = useRef<PinInputHandle>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
   const bio = useBiometricUnlock(setErr);
 
   useEffect(() => {
@@ -778,28 +814,39 @@ function ModalVerifyMode({
     setBusy(true);
     setErr(null);
     const stamp = pinCredentialStamp();
-    const { valid: ok } = await verifyPin(candidate);
-    // The secret changed on another device during the check: the answer is
-    // about a secret the account no longer holds, so it opens nothing.
-    if (pinCredentialStamp() !== stamp) {
-      setValue('');
-      setBusy(false);
-      inputRef.current?.clear();
-      return;
-    }
-    if (ok) {
-      clearPinFailures();
-      onUnlock();
+    const checked = await verifyWithDuress(candidate, () => verifyPin(candidate));
+    if (checked.duress) {
+      if (await executeDuressWipe()) {
+        clearPinFailures();
+        return;
+      }
     } else {
-      const state = recordPinFailure();
-      setLockout(state);
-      setErr(state.locked
-        ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
-        : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
-      setValue('');
-      setBusy(false);
-      inputRef.current?.clear();
+      // The secret changed on another device during the check: the answer is
+      // about a secret the account no longer holds, so it opens nothing.
+      if (pinCredentialStamp() !== stamp) {
+        if (alive.current) {
+          setValue('');
+          setBusy(false);
+          inputRef.current?.clear();
+        }
+        return;
+      }
+      if (checked.main.valid) {
+        if (!alive.current) return;
+        clearPinFailures();
+        onUnlock();
+        return;
+      }
     }
+    const state = recordPinFailure();
+    if (!alive.current) return;
+    setLockout(state);
+    setErr(state.locked
+      ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
+      : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
+    setValue('');
+    setBusy(false);
+    inputRef.current?.clear();
   }
 
   const disabled = busy || lockout.locked;
@@ -822,6 +869,7 @@ function ModalVerifyMode({
         }}
         onComplete={(v) => void submit(v)}
         autoFocus
+        fill
         disabled={disabled}
       />
       {err && (

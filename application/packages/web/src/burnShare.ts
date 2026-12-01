@@ -24,7 +24,8 @@ import { detectPlatform, readFnErrorBody, type FnError } from './devices';
 import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault, LocalOnlyNetworkBlockedError } from './localOnly';
 import { APEX_ORIGIN } from './hosts';
-import { readLineSpacing } from './theme';
+import type { LookColor } from './itemStyles';
+import { NOTE_FONTS, readCheckedTaskStyle, readLineSpacing, readNestedNumbers, type NoteFont } from './theme';
 
 // Lightweight anon client - burn shares don't require auth.
 // persistSession: false avoids creating a duplicate GoTrueClient
@@ -62,6 +63,7 @@ export async function createBurnLink(
   fields: VaultField[] | undefined,
   readSeconds: number,
   lifetimeHours: number,
+  color?: LookColor | null,
 ): Promise<BurnResult> {
   // Demo mode makes zero server calls. A burn link is a real row in
   // burn_notes, so the sandbox has to decline rather than write one.
@@ -87,12 +89,26 @@ export async function createBurnLink(
     };
   }
 
-  // The sender's line spacing and reading time travel along, so the viewer
-  // lays the note out the way the sender saw it and clears it when asked.
+  // The sender's line spacing, typography, note background color, and reading
+  // time travel along so the viewer renders the note as the sender saw it.
   const spacing = readLineSpacing();
-  const content = fields?.length
-    ? { title, body, fields, spacing, readSeconds }
-    : { title, body, spacing, readSeconds };
+  const rawFont = typeof document !== 'undefined' ? document.documentElement.dataset.noteFont : undefined;
+  const font: NoteFont | undefined = rawFont && rawFont !== 'sans' && (NOTE_FONTS as readonly string[]).includes(rawFont)
+    ? (rawFont as NoteFont)
+    : undefined;
+  const nestedNumbers = readNestedNumbers();
+  const checkedTaskStyle = readCheckedTaskStyle();
+  const content = {
+    title,
+    body,
+    ...(fields?.length ? { fields } : {}),
+    spacing,
+    readSeconds,
+    ...(color ? { color } : {}),
+    ...(font ? { font } : {}),
+    ...(nestedNumbers !== 'flat' ? { nestedNumbers } : {}),
+    ...(checkedTaskStyle !== 'fade-strike' ? { checkedTaskStyle } : {}),
+  };
   const payloadBytes = new TextEncoder().encode(JSON.stringify(content));
 
   if (payloadBytes.length > MAX_PAYLOAD_BYTES) {

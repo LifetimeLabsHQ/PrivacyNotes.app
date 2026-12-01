@@ -124,7 +124,7 @@ export function BookmarkItem({
     setDuplicate(false);
   }, [savedUrl]);
 
-  function commit(value: string) {
+  function commit(value: string, force = false) {
     const normalized = normalizeUrl(value);
     if (!normalized) {
       setInvalid(value.trim().length > 0);
@@ -132,12 +132,9 @@ export function BookmarkItem({
     }
     setInvalid(false);
     if (normalized === parseLinkBody(latestBody.current).url) return;
-    // The quick-add bar's guard, on the edit path: without it the same trap
-    // (two rows, one URL - trash "the copy" and lose the tagged original)
-    // was one rename away. The edit is refused, not merged: the two rows may
-    // carry different names, tags and folders, and picking a winner for the
-    // user is a data decision the field cannot make.
-    if (duplicateBookmarkId(bookmarkKeys, normalized, note.id)) {
+    // Soft duplicate warning (#998): warn when another bookmark has the same URL,
+    // but let the user confirm with "Save anyway" or a second Enter.
+    if (!force && !duplicate && duplicateBookmarkId(bookmarkKeys, normalized, note.id)) {
       setDuplicate(true);
       return;
     }
@@ -252,7 +249,17 @@ export function BookmarkItem({
       {/* Amber, not red: the quick-add bar's colour for the same refusal, so
           "already saved" reads as the same event on both sides of a click. */}
       {duplicate && (
-        <div className="mt-1.5 text-small font-medium text-warning">{t('bookmarks.urlDuplicate')}</div>
+        <div className="mt-1.5 flex items-center gap-2 text-small font-medium text-warning">
+          <span>{t('bookmarks.urlDuplicate')}</span>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => commit(draft, true)}
+            className="shrink-0 underline underline-offset-2 hover:text-pn transition-colors"
+          >
+            {t('clipper.saveAnyway')}
+          </button>
+        </div>
       )}
 
       {/* Where the icon beside the field comes from, folded away until asked

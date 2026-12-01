@@ -1,17 +1,19 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowCircleDown, ArrowCircleUp, ArrowsOutSimple, ChartBar, Gear, Graph, LockKey, MapTrifold, Sun } from '../icons';
+import { ArrowCircleDown, ArrowCircleUp, ArrowsOutSimple, ChartBar, Gear, Graph, List, LockKey, MapTrifold, Sun } from '../icons';
+import { KATANA_LINE, NinjaIcon } from '../NinjaIcon';
+import { TOUCH_ROW, TOUCH_TARGET } from '../touchTarget';
 import { JournalCalendarButton, type JournalCalendarHandlers } from '../JournalCalendar';
 import type { LocalNote } from '../db';
 import { detectPlatform } from '../devices';
 import { HoverLabel } from '../HoverLabel';
 import { SyncStatus } from '../SyncStatus';
 import { QuotaRingButton } from '../QuotaRing';
-import { IconUpgrade, Kbd } from '../ui';
-import { hotkeyKeys, hotkeyLabel, isMacPlatform } from '../notesViewUtils';
-import { DESKTOP_APP, keyText } from '../shortcutMatch';
+import { IconButton } from '../ui';
+import { keyText } from '../shortcutMatch';
 import { intlLocale } from '../languages';
-import { useIsTouchDevice } from '../useIsMobile';
+import { HelpMenuButton, type HelpMenuActions } from '../HelpMenu';
+import { SIDEBAR_ICON_PX } from '../sidebarUI';
 
 // Desktop wrapper only (not web, not iOS/Android): the mini footer's lifted
 // bottom padding exists for phone home-indicator/gesture areas, which the
@@ -62,15 +64,19 @@ export type FooterCalendar = JournalCalendarHandlers;
 /** What the storage ring needs; absent until the quota has loaded (or in demo). */
 export type FooterStorage = { usedBytes: number; maxBytes: number; onOpen: () => void };
 
+/** The account whose files may be in its own storage, and its tab (SyncStatus; a developer build only). */
+export type FooterOwnStorage = { account: string; onOpen: () => void };
+
 /**
  * The status pair of every footer: the storage ring (#791) and the sync
  * icon, icons only, each with its tip and its own place to open.
  * Spec: docs/internal/design/ui-patterns.md section 205
  */
-function FooterStatus({ ready, onOpenSync, storage, size = 20, tipPosition, tipHostClassName }: {
+function FooterStatus({ ready, onOpenSync, storage, ownStorage, size = 20, tipPosition, tipHostClassName }: {
   ready: boolean;
   onOpenSync: () => void;
   storage?: FooterStorage;
+  ownStorage?: FooterOwnStorage;
   size?: number;
   tipPosition?: 'above-start' | 'above';
   tipHostClassName?: string;
@@ -78,8 +84,174 @@ function FooterStatus({ ready, onOpenSync, storage, size = 20, tipPosition, tipH
   return (
     <span className="inline-flex items-center gap-1">
       {storage && <QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={size} tipPosition={tipPosition} tipHostClassName={tipHostClassName} />}
-      <SyncStatus ready={ready} onOpen={onOpenSync} size={size} tipPosition={tipPosition} tipHostClassName={tipHostClassName} />
+      <SyncStatus ready={ready} onOpen={onOpenSync} ownStorage={ownStorage} size={size} tipPosition={tipPosition} tipHostClassName={tipHostClassName} />
     </span>
+  );
+}
+
+/**
+ * The four utility icons that stay together whenever the expanded sidebar's
+ * footer row is not on screen: storage, sync, Lock app, and Help, in the same
+ * order as SidebarFooterRow.
+ */
+function FooterUtilityGroup({
+  ready,
+  onOpenSync,
+  storage,
+  ownStorage,
+  lockReady,
+  onLock,
+  help,
+}: {
+  ready: boolean;
+  onOpenSync: () => void;
+  storage?: FooterStorage;
+  ownStorage?: FooterOwnStorage;
+  lockReady: boolean;
+  onLock: () => void;
+  help: HelpMenuActions;
+}) {
+  const { t } = useTranslation('notes');
+  return (
+    <span className="inline-flex items-center gap-1">
+      <FooterStatus ready={ready} onOpenSync={onOpenSync} storage={storage} ownStorage={ownStorage} tipPosition="above" />
+      <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} position="above" onClick={onLock} className={TOUCH_TARGET}>
+        <LockKey size={20} />
+      </IconButton>
+      <HelpMenuButton {...help} align="start" tipPosition="above" className={TOUCH_TARGET} />
+    </span>
+  );
+}
+
+/**
+ * The sidebar's one footer row: Settings, the storage ring, the sync icon,
+ * Lock app and Help, icons only. A word beside an icon is the first thing a
+ * long language breaks, so each name lives in its tip. The desktop footer
+ * draws the row in its sidebar zone; the phone drawer draws it at its foot,
+ * with 44px targets (`touch`).
+ * Spec: docs/internal/design/ui-patterns.md sections 46 and 205
+ */
+export function SidebarFooterRow({ onOpenSettings, onOpenDesign, ready, onOpenSync, storage, ownStorage, lockReady, onLock, help, touch = false, tabIndex }: {
+  onOpenSettings: () => void;
+  /** The drawer's copy also holds Design: under 1024 px the bottom bar starts
+   *  with Menu and Ninja, so Design is one tap from the menu instead. */
+  onOpenDesign?: () => void;
+  /** The first read of this device's vault has finished (see SyncStatus's ready). */
+  ready: boolean;
+  onOpenSync: () => void;
+  storage?: FooterStorage;
+  ownStorage?: FooterOwnStorage;
+  /** The device has a PIN, a passcode or biometric unlock, so Lock app locks at once. */
+  lockReady: boolean;
+  onLock: () => void;
+  help: HelpMenuActions;
+  /** The drawer's copy: the larger glyphs of the phone bar. */
+  touch?: boolean;
+  tabIndex?: number;
+}) {
+  const { t } = useTranslation('notes');
+  const size = touch ? 22 : 20;
+  if (touch) {
+    // In the drawer, Settings sits above the icon row as a full labeled entry
+    // so it is easy to reach with a thumb instead of buried in the bottom corner.
+    return (
+      <div className="flex flex-1 min-w-0 flex-col">
+        <div className="border-b border-divider px-3 py-1">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            tabIndex={tabIndex}
+            className={`w-full text-start px-2 py-2 lg:py-1.5 rounded text-row font-medium transition flex items-center gap-2 text-pn hover:bg-pn/5 active:bg-pn/10 ${TOUCH_ROW}`}
+          >
+            <span className="text-pn-muted inline-flex">
+              <Gear size={SIDEBAR_ICON_PX} aria-hidden="true" />
+            </span>
+            {t('footer.settings')}
+          </button>
+        </div>
+        <div className="flex items-center justify-between px-2 py-0.5">
+          {onOpenDesign && (
+            <IconButton label={t('notes:settings.appearanceLabel')} onClick={onOpenDesign} className={TOUCH_TARGET} tabIndex={tabIndex}>
+              <Sun size={size} />
+            </IconButton>
+          )}
+          {storage && <span className="flex [@media(hover:none)]:@max-[230px]/pn-sidebar:hidden"><QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={size} tipHostClassName="flex" /></span>}
+          <SyncStatus ready={ready} onOpen={onOpenSync} ownStorage={ownStorage} size={size} tipPosition="above" tipHostClassName="flex" />
+          <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
+            <LockKey size={size} />
+          </IconButton>
+          <HelpMenuButton {...help} iconSize={size} className={TOUCH_TARGET} tabIndex={tabIndex} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-1 min-w-0 items-center justify-between">
+      <IconButton label={t('footer.settings')} keys={keyText('openSettings')} position="above-start" onClick={onOpenSettings} className={TOUCH_TARGET} tabIndex={tabIndex}>
+        <Gear size={size} />
+      </IconButton>
+      {onOpenDesign && (
+        <IconButton label={t('notes:settings.appearanceLabel')} onClick={onOpenDesign} className={TOUCH_TARGET} tabIndex={tabIndex}>
+          <Sun size={size} />
+        </IconButton>
+      )}
+      {/* On a touch screen the ring is the one icon a sidebar dragged under
+          230 px gives up: five finger-size targets need 220 px. Under a
+          mouse the icons are 32 px and all of them fit. */}
+      {storage && <span className="flex [@media(hover:none)]:@max-[230px]/pn-sidebar:hidden"><QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={size} tipHostClassName="flex" /></span>}
+      <SyncStatus ready={ready} onOpen={onOpenSync} ownStorage={ownStorage} size={size} tipPosition="above" tipHostClassName="flex" />
+      <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
+        <LockKey size={size} />
+      </IconButton>
+      <HelpMenuButton {...help} iconSize={size} className={TOUCH_TARGET} tabIndex={tabIndex} />
+    </div>
+  );
+}
+
+/** A labeled tool of the desktop footer: borderless, a rounded hover wash,
+ *  finger-size on a touch screen. */
+const FOOT_BTN = `rounded-md inline-flex items-center justify-center gap-1.5 px-2 py-1 font-medium transition ${TOUCH_TARGET}`;
+
+/**
+ * The two buttons every bottom bar starts with wherever the sidebar is a
+ * drawer (under 1024 px): Menu, which opens it, and Ninja. The thumb rests
+ * here, and these are the two it reaches for; in the list header they sat
+ * at the far end of the screen. The same pair in the phone bar, the short
+ * bar and the desktop footer, so turning a phone never moves them.
+ * Spec: docs/internal/design/ui-patterns.md section 137
+ */
+function BarStart({ onOpenDrawer, onJump, footer = false }: {
+  onOpenDrawer: () => void;
+  onJump: () => void;
+  /** In the desktop footer (768 to 1023 px): its own 32px buttons, which a
+   *  touch screen grows to 44; the phone bars draw 44px squares always. */
+  footer?: boolean;
+}) {
+  const { t } = useTranslation('shell');
+  const menu = t('mobileHeader.openMenu');
+  const jump = t('common:quickSwitcher.jumpTo');
+  const jumpKeys = `${keyText('quickSwitcher')} · ${KATANA_LINE}`;
+  if (footer) {
+    return (
+      <>
+        <IconButton label={menu} position="above-start" onClick={onOpenDrawer} className={TOUCH_TARGET}>
+          <List size={20} />
+        </IconButton>
+        <IconButton label={jump} keys={jumpKeys} onClick={onJump} className={TOUCH_TARGET}>
+          <NinjaIcon size={24} />
+        </IconButton>
+      </>
+    );
+  }
+  return (
+    <>
+      <BarButton label={menu} position="above" onClick={onOpenDrawer}>
+        <List size={22} />
+      </BarButton>
+      <BarButton label={jump} keys={jumpKeys} position="above" onClick={onJump}>
+        <NinjaIcon size={28} />
+      </BarButton>
+    </>
   );
 }
 
@@ -94,6 +266,7 @@ export function FullFooter({
   gridMode,
   selected,
   openSyncVerify,
+  ownStorage,
   localReadDone,
   storage,
   footerStats,
@@ -101,11 +274,14 @@ export function FullFooter({
   auth,
   setShowSettings,
   setShowStats,
-  openHotkeys,
   setShowAppearance,
   setShowUpgrade,
   lockReady,
   handleLockClick,
+  help,
+  sidebarFooter,
+  onOpenDrawer,
+  onJump,
 }: {
   zenMode: boolean;
   setZenMode: Dispatch<SetStateAction<boolean>>;
@@ -121,52 +297,51 @@ export function FullFooter({
   /** The first read of this device's vault has finished (see SyncStatus's ready). */
   localReadDone: boolean;
   storage?: FooterStorage;
+  ownStorage?: FooterOwnStorage;
   footerStats: FooterStats;
   calendar: FooterCalendar;
   auth: { isPro: boolean };
   setShowSettings: Dispatch<SetStateAction<boolean>>;
   setShowStats: Dispatch<SetStateAction<boolean>>;
-  openHotkeys: () => void;
   setShowAppearance: Dispatch<SetStateAction<boolean>>;
   setShowUpgrade: (next: { trigger: 'zen' }) => void;
   /** The device has a PIN, a passcode or biometric unlock, so Lock app
    *  locks at once. */
   lockReady: boolean;
   handleLockClick: () => void;
+  /** Help menu actions, drawn beside Storage, Sync and Lock whenever the
+   *  expanded sidebar's footer row is not on screen. */
+  help: HelpMenuActions;
+  /** The sidebar's footer row (SidebarFooterRow), drawn under the open
+   *  sidebar. It holds Settings, storage, sync, Lock app and Help there, so
+   *  this bar draws none of them a second time. */
+  sidebarFooter: ReactNode;
+  /** Opens the drawer, between 768 and 1023 px where the sidebar is one. */
+  onOpenDrawer: () => void;
+  /** Opens the quick switcher. */
+  onJump: () => void;
 }) {
   const { t } = useTranslation('notes');
-  // A tablet is wide enough for this footer but has no keyboard to press
-  // the new-note keys on, so it shows the word alone (GitHub #743).
-  const touch = useIsTouchDevice();
   return (
       // data-pn-dock-footer: the docked Settings panel ends above it (#741).
       // Desktop footer actions keep text-compact labels with --ic-row (18px)
       // icons so the 20px left anchors (Gear, Storage, Sync) stay subtly
       // larger without a harsh size jump across the bar.
       <footer data-pn-dock-footer className="hidden [@media(min-width:768px)_and_(min-height:501px)]:flex shrink-0 select-none items-center border-t border-divider text-compact [--icon-size:var(--ic-row)] text-pn-muted">
-        {/* Settings + Sync zone - matches sidebar width. It is a sidebar
-            size container too (pn-sidebar in index.css), so a sidebar
-            narrower than 230px drops the Settings word for a tip, the way
-            the sidebar's own footer actions do, and the sync label keeps
-            its room. The padding sits on the inner row: a container
-            measures its content box, and padding on it would hide the
-            word at 240px too. */}
+        {/* The sidebar's zone, as wide as the sidebar above it. Open, it holds
+            the sidebar's footer row; over the collapsed rail there is room
+            for the Settings gear alone, and Storage, Sync, Lock and Help sit
+            together right beside the divider below. */}
         {!zenMode && (
-          <div className={`pn-sidebar shrink-0 self-stretch hidden lg:flex ${sidebarCollapsed ? 'w-[52px]' : `w-[var(--pn-sidebar-render)] ${gridMode && selected ? 'min-[1400px]:w-[var(--pn-sidebar-render-dock)]' : ''}`}`}>
-            {/* px-4 (16px) plus the p-1 (4px) button padding puts the Gear and
-                Sync glyphs 20px from the sidebar edges - dead-aligned with the
-                sidebar rows and the Help/Rate footer row directly above. */}
-            <div className={`flex flex-1 min-w-0 items-center gap-2 py-1 ${sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-4'}`}>
-              <HoverLabel label={t('footer.settings')} keys={keyText('openSettings')} position="above-start" className="flex">
-                <button
-                  onClick={() => setShowSettings(true)}
-                  aria-label={t('footer.settings')}
-                  className="inline-flex items-center justify-center rounded-md p-1 text-accent hover:bg-pn/5 transition"
-                >
+          <div className={`pn-sidebar shrink-0 self-stretch hidden lg:flex ${sidebarCollapsed ? 'w-[var(--pn-rail-w,52px)]' : `w-[var(--pn-sidebar-render)] ${gridMode && selected ? 'min-[1400px]:w-[var(--pn-sidebar-render-dock)]' : ''}`}`}>
+            {/* px-3 plus the 32px buttons puts the first and last glyph 18px
+                from the sidebar edges, over the sidebar rows' own icons. */}
+            <div className={`flex flex-1 min-w-0 items-center py-0.5 ${sidebarCollapsed ? 'justify-center px-0' : 'px-3 [@media(hover:none)]:px-1'}`}>
+              {sidebarCollapsed ? (
+                <IconButton label={t('footer.settings')} keys={keyText('openSettings')} position="above-start" onClick={() => setShowSettings(true)} className={TOUCH_TARGET}>
                   <Gear size={20} />
-                </button>
-              </HoverLabel>
-              {!sidebarCollapsed && <FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} storage={storage} />}
+                </IconButton>
+              ) : sidebarFooter}
             </div>
           </div>
         )}
@@ -175,50 +350,41 @@ export function FullFooter({
             as the sidebar collapse-handle's border-s above it. */}
         <div className={`flex-1 self-stretch flex items-center justify-between gap-4 px-5 py-1 ${!zenMode ? 'lg:border-s border-divider' : ''}`}>
           <div className="flex items-center gap-4 min-w-0">
-            {/* md band: no sidebar, so Settings + Sync live inline here.
-                At lg+ the sidebar-width zone above takes over. */}
-            {!zenMode && (
-              <span className="flex lg:hidden items-center gap-4">
-                <HoverLabel label={t('footer.settings')} keys={keyText('openSettings')} position="above-start" className="flex">
-                  <button
-                    onClick={() => setShowSettings(true)}
-                    aria-label={t('footer.settings')}
-                    className="inline-flex items-center justify-center rounded-md p-1 text-accent hover:bg-pn/5 transition"
-                  >
-                    <Gear size={20} />
-                  </button>
-                </HoverLabel>
-                <FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} storage={storage} />
+            {/* md band: the sidebar is a drawer here, so the bar starts with
+                Menu and Ninja, as the phone bar does; Settings sits in the
+                drawer's footer row. At lg+ the sidebar-width zone above
+                takes over. */}
+            {/* Zen with no item open still shows the list, whose header
+                gave Menu and Ninja to this bar: they stay, and only zen's
+                own utility cluster below replaces this one. */}
+            {(!zenMode || !selected) && (
+              <span className="-my-1 flex lg:hidden items-center gap-1">
+                <BarStart onOpenDrawer={onOpenDrawer} onJump={onJump} footer />
+                {!zenMode && (
+                  <FooterUtilityGroup
+                    ready={localReadDone}
+                    onOpenSync={openSyncVerify}
+                    storage={storage}
+                    ownStorage={ownStorage}
+                    lockReady={lockReady}
+                    onLock={handleLockClick}
+                    help={help}
+                  />
+                )}
               </span>
             )}
             {(zenMode || sidebarCollapsed) && (
-              <span className={zenMode ? 'flex' : 'hidden lg:flex'}><FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} storage={storage} /></span>
-            )}
-            {/* The shortcut list: "New" and its keys. A touch screen has no
-                keys, so the button is not there (GitHub #743, #777). */}
-            {!touch && (
-            <HoverLabel label={t('footer.viewShortcuts')} keys={keyText('help')} position="above">
-              <button
-                onClick={openHotkeys}
-                aria-label={t('footer.viewShortcuts')}
-                className="inline-flex items-center gap-2 whitespace-nowrap text-body font-medium text-pn hover:text-accent transition cursor-pointer"
-              >
-              <span>{t('footer.newNote')}</span>
-              <span dir="ltr" className="hidden xl:inline-flex items-center gap-1"> {/* rtl-ok: modifier-key sequence never reorders */}
-                {hotkeyKeys.map((k) => (
-                  <Kbd key={k}>{k}</Kbd>
-                ))}
+              <span className={zenMode ? '-my-1 flex' : '-my-1 hidden lg:flex'}>
+                <FooterUtilityGroup
+                  ready={localReadDone}
+                  onOpenSync={openSyncVerify}
+                  storage={storage}
+                  ownStorage={ownStorage}
+                  lockReady={lockReady}
+                  onLock={handleLockClick}
+                  help={help}
+                />
               </span>
-              <span dir="ltr" className="xl:hidden inline-flex"> {/* rtl-ok: modifier-key sequence never reorders */}
-                <Kbd>{hotkeyLabel}</Kbd>
-              </span>
-              <span className="text-compact font-normal text-pn-muted hidden min-[1400px]:inline">
-                ({DESKTOP_APP
-                  ? t(isMacPlatform ? 'footer.newNoteHintMacDesktop' : 'footer.newNoteHintOtherDesktop')
-                  : t(isMacPlatform ? 'footer.newNoteHintMac' : 'footer.newNoteHintOther')})
-              </span>
-              </button>
-            </HoverLabel>
             )}
           </div>
           {/* The free space between the two groups, not the window width,
@@ -231,7 +397,7 @@ export function FullFooter({
             <button
               onClick={() => setShowStats(true)}
               aria-label={t('footer.openStats')}
-              className="inline-flex items-center gap-2 text-pn-muted hover:text-accent transition whitespace-nowrap"
+              className={`inline-flex items-center gap-2 text-pn-muted hover:text-accent transition whitespace-nowrap ${TOUCH_ROW}`}
             >
               <ChartBar />
               <StatsReadout stats={footerStats} labels="wide" />
@@ -254,9 +420,9 @@ export function FullFooter({
                   type="button"
                   onClick={onOpenGraph}
                   aria-label={t('footer.graphHover')}
-                  className="rounded-md inline-flex items-center gap-1.5 px-2 py-1 font-medium text-pn hover:bg-pn/5 transition"
+                  className={`${FOOT_BTN} text-pn hover:bg-pn/5`}
                 >
-                  <Graph className="text-accent" />
+                  <Graph className="text-pn-muted" />
                   <span className="hidden xl:inline">{t('footer.graph')}</span>
                 </button>
               </HoverLabel>
@@ -267,14 +433,14 @@ export function FullFooter({
                   type="button"
                   onClick={onOpenPlaces}
                   aria-label={t('common:ninja.features.placesMap.label')}
-                  className="rounded-md inline-flex items-center gap-1.5 px-2 py-1 font-medium text-pn hover:bg-pn/5 transition"
+                  className={`${FOOT_BTN} text-pn hover:bg-pn/5`}
                 >
-                  <MapTrifold className="text-accent" />
+                  <MapTrifold className="text-pn-muted" />
                   <span className="hidden xl:inline">{t('graph.lensPlaces')}</span>
                 </button>
               </HoverLabel>
             )}
-            <HoverLabel label={zenMode ? t('zen.exitHover') : zenUnlocked ? t('zen.enterHover') : t('zen.proHover')} keys={zenMode || zenUnlocked ? keyText('zen') : ''} position="above-end">
+            <HoverLabel label={zenMode ? t('zen.exitHover') : t('zen.enterHover')} keys={zenMode || zenUnlocked ? keyText('zen') : ''} pro={!auth.isPro && !zenMode} position="above-end">
               <button
                 onClick={() => {
                   if (!zenUnlocked) { setShowUpgrade({ trigger: 'zen' }); return; }
@@ -282,15 +448,14 @@ export function FullFooter({
                 }}
                 aria-label={zenMode ? t('zen.exitHover') : t('zen.enterAriaShortcut', { keys: keyText('zen') })}
                 aria-pressed={zenMode}
-                className={`rounded-md inline-flex items-center gap-1.5 px-2 py-1 font-medium transition ${
+                className={`${FOOT_BTN} ${
                   zenMode
                     ? 'text-accent-strong bg-accent/10 hover:bg-accent/20'
                     : 'text-pn hover:bg-pn/5'
                 }`}
               >
-                <ArrowsOutSimple className={zenMode ? '' : 'text-accent'} />
+                <ArrowsOutSimple className={zenMode ? '' : 'text-pn-muted'} />
                 <span className="hidden xl:inline">{t('footer.zen')}</span>
-                {!auth.isPro && <IconUpgrade size={10} />}
               </button>
             </HoverLabel>
             {/* Opens the Appearance sheet, nothing else. It used to flip
@@ -303,24 +468,10 @@ export function FullFooter({
                 onClick={() => setShowAppearance((open) => !open)}
                 data-appearance-trigger
                 aria-label={t('notes:settings.appearanceLabel')}
-                className="rounded-md inline-flex items-center gap-1.5 px-2 py-1 font-medium text-pn hover:bg-pn/5 transition"
+                className={`${FOOT_BTN} text-pn hover:bg-pn/5`}
               >
-                <Sun className="text-accent" />
+                <Sun className="text-pn-muted" />
                 <span className="hidden xl:inline">{t('notes:settings.appearanceLabel')}</span>
-              </button>
-            </HoverLabel>
-            {/* Locks at once instead of after the re-lock window (GitHub
-                #594). Until the lock is set up it opens Security, and its
-                tip says what to set up there at every width. It took the
-                place of Sign out, which lives at the foot of Settings. */}
-            <HoverLabel hiddenAtXl={lockReady} label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} position="above-end">
-              <button
-                onClick={handleLockClick}
-                aria-label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')}
-                className="rounded-md inline-flex items-center gap-1.5 px-2 py-1 font-medium text-pn hover:bg-pn/5 transition"
-              >
-                <LockKey className="text-accent" />
-                <span className="hidden xl:inline">{t('footer.lockApp')}</span>
               </button>
             </HoverLabel>
           </div>
@@ -329,34 +480,55 @@ export function FullFooter({
   );
 }
 
+/** Phone tab switcher button state in MiniFooter (below md). */
+export type FooterMobileTabs = {
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+};
+
 /** One square touch target in the phone bar: 44px, the smallest either phone
  *  platform recommends, with a tip on devices that hover. */
 function BarButton({
   label,
   keys,
+  pro = false,
   position,
   onClick,
   pressed,
+  expanded,
+  hasPopup,
+  active = false,
   appearanceTrigger,
   children,
 }: {
   label: string;
   keys?: string;
+  pro?: boolean;
   position: 'above' | 'above-end';
   onClick: () => void;
   pressed?: boolean;
+  expanded?: boolean;
+  hasPopup?: 'dialog';
+  active?: boolean;
   appearanceTrigger?: boolean;
   children: ReactNode;
 }) {
   return (
-    <HoverLabel label={label} keys={keys} position={position}>
+    <HoverLabel label={label} keys={keys} pro={pro} position={position}>
       <button
         type="button"
         onClick={onClick}
         aria-label={label}
         aria-pressed={pressed}
+        aria-expanded={expanded}
+        aria-haspopup={hasPopup}
         data-appearance-trigger={appearanceTrigger || undefined}
-        className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-accent hover:bg-pn/5 active:bg-pn/10 transition"
+        className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition ${
+          active
+            ? 'text-accent bg-accent/10 hover:bg-accent/15'
+            : 'text-pn-muted hover:text-pn hover:bg-pn/5 active:bg-pn/10'
+        }`}
       >
         {children}
       </button>
@@ -368,8 +540,11 @@ export function MiniFooter({
   setZenMode,
   zenUnlocked,
   onOpenGraph,
+  onOpenDrawer,
+  onJump,
   selected,
   openSyncVerify,
+  ownStorage,
   localReadDone,
   storage,
   footerStats,
@@ -377,21 +552,28 @@ export function MiniFooter({
   auth,
   newSlotRef,
   noteJump,
+  mobileTabs,
   setShowSettings,
   setShowStats,
   setShowAppearance,
   setShowUpgrade,
   lockReady,
   handleLockClick,
+  help,
 }: {
   setZenMode: Dispatch<SetStateAction<boolean>>;
   zenUnlocked: boolean;
   onOpenGraph: () => void;
+  /** Opens the drawer, wherever the sidebar is one (under 1024 px). */
+  onOpenDrawer: () => void;
+  /** Opens the quick switcher. */
+  onJump: () => void;
   selected: LocalNote | null;
   openSyncVerify: () => void;
   /** The first read of this device's vault has finished (see SyncStatus's ready). */
   localReadDone: boolean;
   storage?: FooterStorage;
+  ownStorage?: FooterOwnStorage;
   footerStats: FooterStats;
   calendar: FooterCalendar;
   auth: { isPro: boolean };
@@ -400,54 +582,110 @@ export function MiniFooter({
   /** The one jump a long open note offers: to its end while it is read, to
    *  its top once the reader is near the end. Absent for a short note. */
   noteJump?: NoteJump;
+  /** Phone tab switcher counter (< md). Shown whenever at least one tab exists. */
+  mobileTabs?: FooterMobileTabs;
   setShowSettings: Dispatch<SetStateAction<boolean>>;
   setShowStats: Dispatch<SetStateAction<boolean>>;
   setShowAppearance: Dispatch<SetStateAction<boolean>>;
   setShowUpgrade: (next: { trigger: 'zen' }) => void;
   lockReady: boolean;
   handleLockClick: () => void;
+  help: HelpMenuActions;
 }) {
   const { t } = useTranslation('notes');
-  const settingsLabel = t('footer.settings');
+  const showMobileTabs = !!mobileTabs && mobileTabs.count > 0;
+  const mobileTabText = mobileTabs && mobileTabs.count > 99 ? '99+' : String(mobileTabs?.count ?? 0);
+  const compactBar = 'max-[419px]:gap-1 max-[419px]:px-1';
+  const compactGroup = 'max-[419px]:gap-0.5';
+  const tightLongNote = showMobileTabs && !!selected && !!noteJump;
   return (
-      <footer className={`[@media(min-width:768px)_and_(min-height:501px)]:hidden shrink-0 select-none flex items-center justify-between gap-2 px-2 py-0.5 ${IS_DESKTOP_APP ? 'pb-0.5' : 'pb-[max(0.125rem,var(--pn-safe-bottom))]'} md:pb-0.5 border-t border-divider text-compact text-pn-muted [@media(max-height:320px)]:hidden`}>
-        {/* Settings, Design and Lock app hold the start of the bar on every screen, so
-            they never move under the thumb. The end holds the one action of
+      <footer className={`[@media(min-width:768px)_and_(min-height:501px)]:hidden shrink-0 select-none flex items-center justify-between gap-2 px-2 py-0.5 ${compactBar} ${IS_DESKTOP_APP ? 'pb-0.5' : 'pb-[max(0.125rem,var(--pn-safe-bottom))]'} md:pb-0.5 border-t border-divider text-compact text-pn-muted [@media(max-height:320px)]:hidden`}>
+        {/* The start of the bar is the same on every screen, so it never
+            moves under the thumb: Menu and Ninja wherever the sidebar is a
+            drawer (under 1024 px), the two things a thumb reaches for most.
+            Settings, Design and storage sit in the drawer's footer row, one
+            tap further, since each is a once-a-week job. A short window
+            from 1024 px has no drawer, and the sidebar beside it may be the
+            rail, so its bar starts with Settings and Design. The end holds the one action of
             the screen on show: New on a list, Zen in an open item, where New
             would act on a list nobody can see. The two end boxes are equal
-            flex boxes, so the sync status sits on the true centre of the bar
-            whatever they hold (GitHub #205). At md+ (a short window) the
-            stats readout joins the row and justify-between spreads it. */}
-        <div className="flex flex-1 md:flex-none items-center gap-1">
-          <BarButton label={settingsLabel} keys={keyText('openSettings')} position="above" onClick={() => setShowSettings(true)}>
-            <Gear size={22} />
-          </BarButton>
-          {/* Opens the sheet rather than flipping light and dark: a straight
-              flip silently cancels Auto. */}
-          <BarButton label={t('notes:settings.appearanceLabel')} position="above" onClick={() => setShowAppearance((open) => !open)} appearanceTrigger>
-            <Sun size={22} />
-          </BarButton>
-          {/* Lock app (GitHub #594). Below 360px a long open note shows two
-              end buttons too, and the row runs 16px past the screen, so the
-              lock leaves the bar there. */}
+            flex boxes, so the middle group sits on the true centre of the
+            bar whatever they hold (GitHub #205). At md+ (a short window) the
+            stats readout joins the row and justify-between spreads it.
+            Spec: docs/internal/design/ui-patterns.md section 137 */}
+        <div className={`flex flex-1 md:flex-none items-center gap-1 ${compactGroup}`}>
+          <span className="contents lg:hidden">
+            <BarStart onOpenDrawer={onOpenDrawer} onJump={onJump} />
+          </span>
+          {/* From 1024 px there is no drawer, and the sidebar beside this bar
+              may be the rail, which holds neither: Settings and Design stay
+              here. Design opens the sheet rather than flipping light and
+              dark: a straight flip silently cancels Auto. */}
+          <span className="hidden lg:contents">
+            <BarButton label={t('footer.settings')} keys={keyText('openSettings')} position="above" onClick={() => setShowSettings(true)}>
+              <Gear size={22} />
+            </BarButton>
+            <BarButton label={t('notes:settings.appearanceLabel')} position="above" onClick={() => setShowAppearance((open) => !open)} appearanceTrigger>
+              <Sun size={22} />
+            </BarButton>
+          </span>
+        </div>
+        <span className={`shrink-0 inline-flex items-center gap-1 ${compactGroup}`}>
+          {/* Settings and Lock stay one tap away on phones (from lg up
+              Settings already sits at the start of the bar). With compact gaps
+              below 420px all 8 44px controls fit down to 380px (every
+              390/393px iPhone keeps Settings, Lock and Graph). On a long open
+              note with jump+tabs (9 controls) below 420px, or below 380px with
+              tabs open, Graph yields first so Settings and Lock stay put;
+              below 360px Lock steps into the drawer too so 320px never
+              overflows. */}
+          <span className="contents lg:hidden">
+            <BarButton label={t('footer.settings')} keys={keyText('openSettings')} position="above" onClick={() => setShowSettings(true)}>
+              <Gear size={22} />
+            </BarButton>
+          </span>
           <span className="contents max-[359px]:hidden">
             <BarButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} position="above" onClick={handleLockClick}>
               <LockKey size={22} />
             </BarButton>
           </span>
-        </div>
-        <span className="shrink-0 inline-flex items-center gap-1">
-          <FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} storage={storage} size={22} tipPosition="above" tipHostClassName="flex h-11 items-center" />
-          <HoverLabel label={t('footer.graphHover')} keys={keyText('graph')} position="above" className="flex h-11 items-center">
-            <button
-              type="button"
-              onClick={onOpenGraph}
-              aria-label={t('footer.graphHover')}
-              className="inline-flex items-center justify-center rounded-md p-1 text-accent hover:bg-pn/5 active:bg-pn/10 transition"
-            >
+          {/* The storage ring only from 1024 px, for the same reason; under
+              it the ring is in the drawer's footer row. */}
+          {storage && (
+            <span className="hidden lg:contents">
+              <QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={22} tipHostClassName="flex h-11 items-center" />
+            </span>
+          )}
+          <FooterStatus ready={localReadDone} onOpenSync={openSyncVerify} ownStorage={ownStorage} size={22} tipPosition="above" tipHostClassName="flex h-11 items-center" />
+          <span className="hidden lg:contents">
+            <HelpMenuButton {...help} align="start" tipPosition="above" iconSize={22} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg" />
+          </span>
+          <span className={`contents ${tightLongNote ? 'max-[419px]:hidden' : showMobileTabs ? 'max-[379px]:hidden' : ''}`}>
+            <BarButton label={t('footer.graphHover')} keys={keyText('graph')} position="above" onClick={onOpenGraph}>
               <Graph size={22} />
-            </button>
-          </HoverLabel>
+            </BarButton>
+          </span>
+          {/* Phone tab switcher counter (< md only; md+ draws TabStrip).
+              Spec: docs/internal/specs/note-tabs.md (section 9) */}
+          {showMobileTabs && (
+            <span className="contents md:hidden">
+              <BarButton
+                label={t('shell:tabStrip.buttonLabel', { count: mobileTabs.count })}
+                position="above"
+                active={mobileTabs.open}
+                expanded={mobileTabs.open}
+                hasPopup="dialog"
+                onClick={mobileTabs.onToggle}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-[5px] border-[1.75px] border-current px-0.5 text-meta font-semibold tabular-nums leading-none"
+                >
+                  {mobileTabText}
+                </span>
+              </BarButton>
+            </span>
+          )}
         </span>
         {/* Stats readout - md+ only. Below md the phone row is too tight;
             at md-lg the same three phone controls span a tablet-width row,
@@ -466,7 +704,7 @@ export function MiniFooter({
         {/* No min-w-0 on either side box: when the row runs short, a box keeps
             its buttons and the sync status gives up exact centre instead of
             sliding under them. */}
-        <div className="flex flex-1 md:flex-none md:shrink-0 items-center justify-end gap-1">
+        <div className={`flex flex-1 md:flex-none md:shrink-0 items-center justify-end gap-1 ${compactGroup}`}>
           {selected && noteJump && (
             noteJump.toTop ? (
               <BarButton label={t('footer.goToTop')} position="above" onClick={() => noteJump.go('top')}>
@@ -482,6 +720,7 @@ export function MiniFooter({
             <BarButton
               label={t('zen.enterHover')}
               keys={zenUnlocked ? keyText('zen') : ''}
+              pro={!auth.isPro}
               position="above-end"
               onClick={() => {
                 if (!zenUnlocked) { setShowUpgrade({ trigger: 'zen' }); return; }
@@ -489,13 +728,6 @@ export function MiniFooter({
               }}
             >
               <ArrowsOutSimple size={22} />
-              {/* The corner the arrow leaves empty. The glyph does not mirror,
-                  so neither does the corner. */}
-              {!auth.isPro && (
-                <span className="absolute bottom-1.5 right-1.5 inline-flex"> {/* rtl-ok: follows the unmirrored glyph */}
-                  <IconUpgrade size={10} />
-                </span>
-              )}
             </BarButton>
           ) : (
             <div ref={newSlotRef} className="flex md:hidden me-1" />

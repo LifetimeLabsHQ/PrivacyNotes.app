@@ -1,8 +1,9 @@
 import { withMfaAwareTimeout } from './mfaStep';
+import { IS_MAC_TITLEBAR, MAC_DRAG_PROPS } from './macTitlebar';
 import { lazy, Suspense, useState, useEffect, useRef, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { generatePhrase, isValidPhrase } from '@notes/shared';
-import { CaretDown, Check, Copy, Eye, EyeSlash, FileText, Fingerprint, Key, KeyReturn, Lock, Password, QrCode, Scales, Scan, Upload } from './icons';
+import { ArrowCounterClockwise, CaretDown, Check, Copy, Download, Eye, EyeSlash, FileText, Fingerprint, Key, KeyReturn, Lock, Password, QrCode, Scales, Scan, Upload } from './icons';
 import { QRCodeCanvas } from 'qrcode.react';
 import { buildPhraseFile, PHRASE_FILE_NAME } from './phraseFile';
 import { buildSignInCode, extractPhraseFromScan } from './qrSignIn';
@@ -29,6 +30,7 @@ import { keyboardViewportHeightClass, useKeyboardOpen } from './useKeyboardOpen'
 import { useSecretOnScreen } from './privacyScreen';
 import { isAppHost, isBetaHost } from './hosts';
 import { applyStoredTheme } from './theme';
+import { ensureOwnStorageLoaded } from './i18n';
 import { ConfirmModal } from './ConfirmModal';
 import { switchWouldWipe } from './authStorage';
 import { LoadingScreen } from './LoadingScreen';
@@ -39,10 +41,12 @@ import { PrivacyLadder } from './PrivacyLadder';
 import { PHRASE_CHANGE_PREVIEW } from './phraseLaunch';
 import { isSyncPaused, setSyncPaused } from './syncPause';
 import { isUnsyncedLocalVault } from './localOnly';
+import { marketingHomeHref } from './siteLinks';
 import { Badge, Button, Callout, Checkbox, IconButton, IconTile, StatusLine, TextField } from './ui';
 import { PHRASE_INPUT_IDLE_CLEAR_SECONDS, PhraseInput } from './PhraseInput';
 import { isImeComposing } from './imeComposing';
 import { AppleIcon, GithubIcon, GoogleIcon, PROVIDER_CONTINUE_KEY, PROVIDER_ORDER } from './providerIcons';
+import { useOwnStorageOpen } from './ownStorageRelease';
 
 /** Native (Tauri) build - desktop or mobile wrapper, not the web app.
  *  Checked dynamically so tests and embedded shells see the live runtime. */
@@ -50,7 +54,10 @@ function isInstalledApp(): boolean {
   return detectPlatform() !== 'web';
 }
 
-type Mode = 'choose' | 'create' | 'import' | 'signin';
+type Mode = 'choose' | 'create' | 'import' | 'signin' | 'restore';
+
+// Restore from my storage (docs/contrib/own-storage.md, S6): lazy-loaded only when the server launch switch opens.
+const RestoreFromStorage = lazy(() => import('./RestoreFromStorage').then((m) => ({ default: m.RestoreFromStorage })));
 
 
 /**
@@ -80,14 +87,15 @@ function OAuthSetupScreen({
   return (
     <div
       ref={scrollRef}
-      className={`pn-washi ${heightClass} overflow-y-auto overflow-x-hidden bg-[var(--wl-bg)] text-[var(--wl-ink)] flex flex-col pl-[calc(var(--pn-safe-left,0px)+1.25rem)] pr-[calc(var(--pn-safe-right,0px)+1.25rem)] pt-[calc(var(--pn-safe-top)+2.5rem)] pb-[calc(var(--pn-safe-bottom)+2.5rem)]`} /* rtl-ok: physical hardware safe-area insets */
+      className={`pn-washi ${heightClass} overflow-y-auto overflow-x-hidden bg-[var(--wl-bg)] text-[var(--wl-ink)] flex flex-col pl-[calc(var(--pn-safe-left,0px)+1.25rem)] pr-[calc(var(--pn-safe-right,0px)+1.25rem)] pt-[calc(var(--pn-safe-top)+1rem)] sm:pt-[calc(var(--pn-safe-top)+2.5rem)] pb-[calc(var(--pn-safe-bottom)+1.5rem)] sm:pb-[calc(var(--pn-safe-bottom)+2.5rem)]`} /* rtl-ok: physical hardware safe-area insets */
     >
       {/* The washi variables live in FX_CSS; this screen renders without
           the LandingPage shell, so it brings the style tag itself. */}
       <style>{FX_CSS}</style>
+      {IS_MAC_TITLEBAR && <div {...MAC_DRAG_PROPS} className="fixed top-0 inset-x-0 h-14 z-10" />}
       <div className="my-auto mx-auto shrink-0 w-full max-w-md flex flex-col items-center">
         {/* Logo */}
-        <div className="flex items-center gap-3 mb-8">
+        <div className="flex items-center gap-3 mb-5 sm:mb-8">
           <LogoIcon size={56} className="text-accent w-14 h-14" />
           <span className="text-display-3 tracking-tight">
             <Brand />
@@ -95,7 +103,7 @@ function OAuthSetupScreen({
         </div>
         {/* Step card */}
         <div className="w-full">
-          <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-card)] shadow-sm p-5 sm:p-6">
+          <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-card)] shadow-sm p-4 sm:p-6">
             {children}
           </div>
         </div>
@@ -162,6 +170,7 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
 
   // Track which mode spawned the sign-in step so Back returns there.
   const [preSignInMode, setPreSignInMode] = useState<'create' | 'import'>('import');
+  const ownOpen = useOwnStorageOpen();
 
   // Installed apps creating a phrase vault with Sync off start completely
   // offline and must not pre-warm backend edge functions.
@@ -179,9 +188,11 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
   // code-split still pays off where it matters and they send nothing to the
   // sync backend. Repeat calls hit the module cache and the warm-up's guard.
   useEffect(() => {
+    // A restore from the person's own storage asks our servers nothing (S6), so it warms nothing either.
+    const restoring = mode === 'restore';
     if (inOAuthFlow || mode !== 'choose') {
       void import('./NotesView');
-      if (!isLocalOnlyCreate) warmAuthEdgeFunctions();
+      if (!isLocalOnlyCreate && !restoring) warmAuthEdgeFunctions();
     }
   }, [inOAuthFlow, mode, isLocalOnlyCreate]);
   useEffect(() => {
@@ -297,6 +308,10 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
           trustDevice={trustDevice}
           onTrustDeviceChange={setTrustDevice}
         />
+      ) : ownOpen && mode === 'restore' ? (
+        <Suspense fallback={<LoadingScreen inline />}>
+          <RestoreFromStorage onBack={() => setMode('choose')} />
+        </Suspense>
       ) : pendingPhrase ? (
         <SignInStep phrase={pendingPhrase} trustDevice={trustDevice} freshVault={preSignInMode === 'create'} syncOn={preSignInMode === 'create' ? syncOn : undefined} onBack={handleSignInBack} />
       ) : null}
@@ -418,6 +433,25 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
     };
   }, [resumable]);
 
+  // Restore from my storage (S6), a developer build only: offered on a device that holds no account's data, and
+  // where this app cannot ask for a storage's secret, a line that names the apps that can. OWN_STORAGE_ON keeps it
+  // hidden, as it does the setting, in a release that carries the code before the setting opens.
+  const ownOpen = useOwnStorageOpen();
+  const [restoreEntry, setRestoreEntry] = useState<'offer' | 'apps' | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (ownOpen) {
+      void import('./RestoreFromStorage')
+        .then(async (restore) => {
+          await ensureOwnStorageLoaded();
+          const entry = await restore.restoreEntryHere();
+          if (!cancelled) setRestoreEntry(entry);
+        })
+        .catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [ownOpen]);
+
   // Reset "Redirecting..." state when the user navigates back via browser
   // Back button. The OAuth redirect navigates away entirely; if the user
   // hits Back, the browser restores this page from bfcache (pageshow with
@@ -498,6 +532,27 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
   }
 
   // ---------- Default: normal login options ----------
+  const installed = isInstalledApp();
+
+  // Deliberately quieter than the buttons around it: it is not a way to sign
+  // in, and at equal weight it read as one.
+  const compareToggle = (
+    <button
+      type="button"
+      onClick={() => setLadderOpen((v) => !v)}
+      aria-expanded={ladderOpen}
+      aria-controls="pn-signin-ladder"
+      className="w-full rounded-lg border border-[var(--wl-line)] hover:bg-[var(--wl-tint)] px-4 py-3 text-[var(--wl-sub)] flex items-center justify-center gap-2 transition"
+    >
+      <Scales aria-hidden="true" />
+      {t('chooseMode.compareOptions')}
+      <CaretDown
+        aria-hidden="true"
+        className={`transition-transform ${ladderOpen ? 'rotate-180' : ''}`}
+      />
+    </button>
+  );
+
   return (
     <div className="space-y-6">
       <h3 className="text-display-3 sm:text-display-4 font-black tracking-tight text-[var(--wl-ink)]">
@@ -580,7 +635,8 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
         <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-bg)] shadow-sm p-5 flex flex-col gap-3">
           <div className="flex-1 flex flex-col items-center text-center">
             <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
-              <Badge tone="success">{t('chooseMode.oneClickLogin')}</Badge>
+              <Badge tone="info">{t('chooseMode.oneClickLogin')}</Badge>
+              <Badge tone="info">{t('chooseMode.syncsAcrossDevices')}</Badge>
             </div>
             <div className="text-body font-semibold text-[var(--wl-ink)]">
               {t('chooseMode.easyTitle')}
@@ -611,18 +667,28 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
           )}
         </div>
 
-        {/* Anonymous & Uncompromising - phrase auth */}
+        {/* Local-only (apps) / Anonymous phrase (web) */}
         <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-bg)] shadow-sm p-5 flex flex-col gap-3">
           <div className="flex-1 flex flex-col items-center text-center">
             <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
-              <Badge tone="success">{t('chooseMode.worksOffline')}</Badge>
-              <Badge tone="success">{t('ladder.zeroKnowledge')}</Badge>
+              {installed ? (
+                <>
+                  <Badge tone="success">{t('chooseMode.noAccount')}</Badge>
+                  <Badge tone="success">{t('chooseMode.worksOffline')}</Badge>
+                  <Badge tone="success">{t('ladder.zeroKnowledge')}</Badge>
+                </>
+              ) : (
+                <>
+                  <Badge tone="success">{t('ladder.zeroKnowledge')}</Badge>
+                  <Badge tone="success">{t('chooseMode.syncOptional')}</Badge>
+                </>
+              )}
             </div>
             <div className="text-body font-semibold text-[var(--wl-ink)]">
-              {t('chooseMode.anonymousTitle')}
+              {t(installed ? 'chooseMode.localVaultTitle' : 'chooseMode.anonymousTitle')}
             </div>
             <div className="text-small text-[var(--wl-sub)] mt-0.5 text-balance">
-              {t('chooseMode.anonymousSubtitle')}
+              {t(installed ? 'chooseMode.localVaultSubtitle' : 'chooseMode.anonymousSubtitle')}
             </div>
           </div>
           <div className="space-y-2">
@@ -632,7 +698,7 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
               onClick={() => onPick('create')}
               className="w-full py-3"
             >
-              {t('chooseMode.generatePhrase')}
+              {t(installed ? 'chooseMode.createLocalVault' : 'chooseMode.generatePhrase')}
             </Button>
             <Button
               variant="secondary"
@@ -643,28 +709,47 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
               {t('chooseMode.signInExisting')}
             </Button>
             {/* Third row on this side, so the two cards stay the same height
-                once GitHub makes three buttons of the other one. Deliberately
-                quieter than its neighbours - it is not a way to sign in, and
-                at equal weight it read as one. */}
-            <button
-              type="button"
-              onClick={() => setLadderOpen((v) => !v)}
-              aria-expanded={ladderOpen}
-              aria-controls="pn-signin-ladder"
-              className="w-full rounded-lg border border-[var(--wl-line)] hover:bg-[var(--wl-tint)] px-4 py-3 text-[var(--wl-sub)] flex items-center justify-center gap-2 transition"
-            >
-              <Scales aria-hidden="true" />
-              {t('chooseMode.compareOptions')}
-              <CaretDown
-                aria-hidden="true"
-                className={`transition-transform ${ladderOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
+                once GitHub makes three buttons of the other one. An installed
+                app has the comparison here. The web has the way to the apps,
+                where a vault needs no account and no server, and the
+                comparison sits under both cards. The question sits above its
+                button, never beside it: a translation runs longer than the
+                English and has no room in half a card. */}
+            {installed ? compareToggle : (
+              <div className="space-y-1.5">
+                <p className="text-small text-[var(--wl-sub)] text-center text-balance">
+                  {t('chooseMode.webLocalTitle')}
+                </p>
+                {/* The homepage's spinning-border hover (pn-fx-conic-tile in
+                    FX_CSS, the download tiles' effect). Its border is 2px, so
+                    the padding gives back 1px to keep the neighbours' height. */}
+                <a
+                  href={`${marketingHomeHref()}#downloads`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pn-fx-conic-tile w-full rounded-lg px-[15px] py-[11px] text-body font-medium text-[var(--wl-ink)] flex items-center justify-center gap-1.5"
+                >
+                  <Download aria-hidden="true" className="shrink-0" />
+                  {t('chooseMode.downloadApps')}
+                </a>
+              </div>
+            )}
           </div>
         </div>
+
+        {!installed && <div className="sm:col-span-2">{compareToggle}</div>}
       </div>
 
       {ladderOpen && <PrivacyLadder id="pn-signin-ladder" tone="washi" />}
+
+      {(restoreEntry === 'offer') && (
+        <Button variant="secondary" icon={<ArrowCounterClockwise aria-hidden="true" />} onClick={() => onPick('restore')} className="w-full py-3">
+          {t('ownStorage:restore.entry')}
+        </Button>
+      )}
+      {(restoreEntry === 'apps') && (
+        <p className="text-small text-[var(--wl-sub)] text-center">{t('ownStorage:restore.apps')}</p>
+      )}
 
       {/* Trust signals */}
       <div className="pt-4 border-t border-[var(--wl-line)] flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-6 gap-y-1.5 text-meta text-[var(--wl-sub)]">
@@ -1102,7 +1187,7 @@ function CreatePhrase({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       <Callout tone="warning">
         <Trans i18nKey="auth:createPhrase.warning" components={{ strong: <strong /> }} />
       </Callout>
@@ -1227,6 +1312,7 @@ function ImportPhrase({
   const { supabase } = useAuth();
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [scanning, setScanning] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1457,6 +1543,7 @@ function ImportPhrase({
   function handleScanned(phrase: string) {
     setInput(phrase);
     setError(null);
+    setQrError(null);
     setShowScanner(false);
   }
 
@@ -1467,18 +1554,19 @@ function ImportPhrase({
   async function handleUploadFile(file: File) {
     setScanning(true);
     setError(null);
+    setQrError(null);
     try {
       const mod = await import('qr-scanner');
       const QrScanner: any = (mod as any).default ?? mod;
       const decoded: string = await QrScanner.scanImage(file);
       const phrase = extractPhraseFromScan(decoded);
       if (!phrase) {
-        setError(t('qrScanner.imageNotSignInCode'));
+        setQrError(t('qrScanner.imageNotSignInCode'));
         return;
       }
       setInput(phrase);
     } catch {
-      setError(t('qrScanner.imageUnreadable'));
+      setQrError(t('qrScanner.imageUnreadable'));
     } finally {
       setScanning(false);
       // Reset so picking the same file again still fires onChange.
@@ -1487,7 +1575,7 @@ function ImportPhrase({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       <div className="flex items-start gap-3">
         <span className="mt-0.5 shrink-0">
           <IconTile tone="info" size="sm">
@@ -1513,6 +1601,23 @@ function ImportPhrase({
         placeholder={t('importPhrase.placeholder')}
         autoFocus
       />
+      {error && <p role="alert" className="text-body text-danger">{error}</p>}
+      <TrustDeviceCheckbox
+        trustDevice={trustDevice}
+        onTrustDeviceChange={onTrustDeviceChange}
+      />
+      <div className="flex gap-2 pt-1">
+        <Button action="back" onClick={onBack} />
+        <Button
+          action="next"
+          variant="primary"
+          onClick={handleSubmit}
+          disabled={!input.trim()}
+          className="flex-1"
+        >
+          {t('continue')}
+        </Button>
+      </div>
       <div className="flex items-center gap-3 pt-1">
         <span className="h-px flex-1 bg-[var(--wl-line)]" />
         <span className="text-small text-[var(--wl-muted)]">{t('importPhrase.orOtherWays')}</span>
@@ -1529,7 +1634,7 @@ function ImportPhrase({
           >
             {passkeyBusy ? t('passkeySignIn.working') : t('passkeySignIn.button')}
           </Button>
-          {passkeyError && <p className="text-body text-danger">{passkeyError}</p>}
+          {passkeyError && <p role="alert" className="text-body text-danger">{passkeyError}</p>}
         </div>
       )}
       <div className="grid gap-2 grid-cols-1 sm:grid-cols-2">
@@ -1549,6 +1654,7 @@ function ImportPhrase({
           {t('importPhrase.scanQr')}
         </Button>
       </div>
+      {qrError && <p role="alert" className="text-body text-danger">{qrError}</p>}
       <input
         ref={fileInputRef}
         type="file"
@@ -1559,23 +1665,6 @@ function ImportPhrase({
           if (file) void handleUploadFile(file);
         }}
       />
-      {error && <p className="text-body text-danger">{error}</p>}
-      <TrustDeviceCheckbox
-        trustDevice={trustDevice}
-        onTrustDeviceChange={onTrustDeviceChange}
-      />
-      <div className="flex gap-2 pt-1">
-        <Button action="back" onClick={onBack} />
-        <Button
-          action="next"
-          variant="primary"
-          onClick={handleSubmit}
-          disabled={!input.trim()}
-          className="flex-1"
-        >
-          {t('continue')}
-        </Button>
-      </div>
 
       {showScanner && (
         <QrScannerModal
@@ -1868,7 +1957,7 @@ function SignInStep({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       <div className="flex justify-center py-4">
         <StatusLine busy>{t('signIn.signingIn')}</StatusLine>
       </div>

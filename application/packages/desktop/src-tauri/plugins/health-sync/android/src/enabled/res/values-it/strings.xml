@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Connessione Salute e PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes legge solo le metriche sulla salute che attivi esplicitamente (come passi, sonno, frequenza cardiaca a riposo, pressione sanguigna, peso, acqua, caffeina o esercizio fisico) per compilare i tracker del tuo diario quotidiano.\n\nI tuoi dati sulla salute vengono letti e cifrati sul tuo dispositivo. PrivacyNotes non scrive mai su Connessione Salute, non vende né condivide mai i dati sulla salute e non li usa mai per la pubblicità.</string>
+    <string name="pn_hs_rationale_policy">Informativa sulla privacy</string>
+    <string name="pn_hs_rationale_close">Chiudi</string>
+</resources>

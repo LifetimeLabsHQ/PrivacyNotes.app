@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 // Spec: docs/internal/design/ui-patterns.md (section 18 - instant CSS hover labels)
 
@@ -65,7 +66,7 @@ const TIP_PILL_LOOK = `pn-tip pointer-events-none select-none ${TIP_SKIN} z-50 [
  * outside React, the code block's wrap toggle (a node view is plain DOM).
  */
 export const TIP_PILL =
-  `${TIP_PILL_LOOK} absolute opacity-0 [@media(hover:hover)]:group-hover/tip:opacity-100 transition-opacity duration-75`;
+  `${TIP_PILL_LOOK} absolute opacity-0 [@media(hover:hover)]:group-hover/tip:opacity-100`;
 
 type Box = { left: number; top: number; right: number; bottom: number };
 
@@ -254,6 +255,7 @@ export function HoverLabel({
   disabled = false,
   hiddenAtXl = false,
   hiddenAtSm = false,
+  tipClassName,
   inline = false,
   className,
   children,
@@ -264,9 +266,10 @@ export function HoverLabel({
    *  so a key this app or OS lacks needs no branch at the call site. */
   keys?: string;
   count?: number;
-  /** Adds a gold "· Pro" after the label, for a control that opens the
-   *  upgrade window. */
-  pro?: boolean;
+  /** Adds a gold "· Pro" after the label (`true`), or renders the whole label
+   *  in gold (`'only'`, for a standalone "Pro feature" pill on a control that
+   *  already shows its own visible text). */
+  pro?: boolean | 'only';
   position?: Position;
   /** Wrap long labels (max ~280px) instead of forcing a single nowrap line. */
   multiline?: boolean;
@@ -287,6 +290,8 @@ export function HoverLabel({
    * is on the button and the tip only repeats it.
    */
   hiddenAtSm?: boolean;
+  /** Extra classes on the tooltip pill itself (e.g. container-query hiding). */
+  tipClassName?: string;
   /** Render span wrappers so the label can sit inside inline text flow
       (e.g. the note-link node view) without forcing a line break. The tip
       itself is position:absolute, which blockifies it regardless of tag. */
@@ -295,25 +300,61 @@ export function HoverLabel({
   children: ReactNode;
 }) {
   const Wrapper = inline ? 'span' : 'div';
+  const proOnly = pro === 'only';
   return (
     <Wrapper
       data-pn-touch-tip={disabled ? undefined : label}
-      data-pn-touch-tip-pro={!disabled && pro ? '1' : undefined}
+      data-pn-touch-tip-pro={!disabled && pro ? (proOnly ? 'only' : '1') : undefined}
       className={`pn-tip-host relative group/tip${inline ? ' inline' : ''}${className ? ` ${className}` : ''}`}
     >
       {children}
       {!disabled && <Wrapper
         ref={observeTip}
-        className={`${TIP_PILL}${hiddenAtXl ? ' xl:hidden' : ''}${hiddenAtSm ? ' sm:hidden' : ''} ${positionClasses[position]} ${multiline ? 'block w-[260px] whitespace-normal text-center' : 'flex items-center gap-2 whitespace-nowrap'}`}
+        className={`${TIP_PILL}${hiddenAtXl ? ' xl:hidden' : ''}${hiddenAtSm ? ' sm:hidden' : ''}${tipClassName ? ` ${tipClassName}` : ''} ${positionClasses[position]} ${multiline ? 'block w-[260px] whitespace-normal text-center' : 'flex items-center gap-2 whitespace-nowrap'}`}
       >
-        <span>{label}</span>
-        {/* rtl-ok: a key sequence never reorders */}
-        {keys && <span dir="ltr" /* theme-ok: on the dark tooltip pill */ className={`text-neutral-400${multiline ? ' ms-2' : ''}`}>{keys}</span>}
-        {count != null && <span /* theme-ok: on the dark tooltip pill */ className="text-neutral-400 tabular-nums">{count}</span>}
-        {/* Gold in every theme: the pill is dark in every theme, and the
-            theme's own Pro colour is bronze on a light one. */}
-        {pro && <span /* theme-ok: on the dark tooltip pill */ className="-ms-1 font-semibold text-amber-300">· Pro</span>}
+        {proOnly ? (
+          /* Gold in every theme: the pill is dark in every theme, and the
+             theme's own Pro colour is bronze on a light one. */
+          <span /* theme-ok: on the dark tooltip pill */ className="font-semibold text-amber-300">{label}</span>
+        ) : (
+          <>
+            <span>{label}</span>
+            {/* rtl-ok: a key sequence never reorders */}
+            {keys && <span dir="ltr" /* theme-ok: on the dark tooltip pill */ className={`text-neutral-400${multiline ? ' ms-2' : ''}`}>{keys}</span>}
+            {count != null && <span /* theme-ok: on the dark tooltip pill */ className="text-neutral-400 tabular-nums">{count}</span>}
+            {/* Gold in every theme: the pill is dark in every theme, and the
+                theme's own Pro colour is bronze on a light one. */}
+            {pro && <span /* theme-ok: on the dark tooltip pill */ className="-ms-1 font-semibold text-amber-300">· Pro</span>}
+          </>
+        )}
       </Wrapper>}
     </Wrapper>
+  );
+}
+
+/**
+ * A gold "Pro feature" hover pill for a control that already shows its own
+ * visible text beside a Pro rocket (buttons, tabs, chips). Renders `children`
+ * untouched when `pro` is false so Pro accounts keep zero extra wrappers.
+ */
+export function ProTip({
+  pro,
+  position = 'above',
+  className,
+  inline = false,
+  children,
+}: {
+  pro: boolean;
+  position?: Position;
+  className?: string;
+  inline?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation('common');
+  if (!pro) return <>{children}</>;
+  return (
+    <HoverLabel label={t('pro.feature')} pro="only" position={position} className={className} inline={inline}>
+      {children}
+    </HoverLabel>
   );
 }

@@ -92,6 +92,8 @@ function copyAsVersion(c: ReplacedCopy, type: NoteType): NoteVersion {
     body: c.body,
     tags: c.tags,
     ...(type === 'login' ? { login: c.trackers?.login ?? null } : {}),
+    ...(type === 'card' ? { card: c.trackers?.card ?? null } : {}),
+    ...(type === 'ssh-key' ? { ssh: c.trackers?.ssh ?? null } : {}),
     ...(type === 'journal' && c.trackers ? { trackers: trackerContent(c.trackers) } : {}),
     bodyBytes: computeSnapshotTotalSize(c.title, c.body, c.tags),
   };

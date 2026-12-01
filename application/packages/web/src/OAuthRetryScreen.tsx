@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { IS_MAC_TITLEBAR, MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from './auth';
 import { LogoIcon } from './LogoIcon';
@@ -42,6 +43,7 @@ export function OAuthRetryScreen({ trust }: { trust: boolean }) {
     <div
       className="h-dvh overflow-y-auto overflow-x-hidden flex flex-col pt-[calc(var(--pn-safe-top)+1rem)] pb-[calc(var(--pn-safe-bottom)+1rem)] pl-[calc(var(--pn-safe-left,0px)+1rem)] pr-[calc(var(--pn-safe-right,0px)+1rem)]" /* rtl-ok: physical hardware safe-area insets */
     >
+      {IS_MAC_TITLEBAR && <div {...MAC_DRAG_PROPS} className="fixed top-0 inset-x-0 h-14 z-10" />}
       <div className="m-auto shrink-0 bg-surface-2 border border-divider text-pn rounded-lg max-w-md w-full p-6 space-y-5 text-center">
         <div className="flex justify-center">
           <LogoIcon size={40} />

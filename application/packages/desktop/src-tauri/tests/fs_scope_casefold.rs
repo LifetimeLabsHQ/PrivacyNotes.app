@@ -296,8 +296,10 @@ fn only_what_the_user_picked_is_reachable() {
     all_are(&notes.join("sub/b.md"), Decision::Allowed);
     // The staged save beside a file (fileAccess.ts stagingPath).
     all_are(&notes.join("a.md.pn-tmp"), Decision::Allowed);
-    // A dot path inside the folder stays out (requireLiteralLeadingDot).
+    // A dot path inside the folder stays out (requireLiteralLeadingDot);
+    // trashing into `.trash/` goes through `trash_markdown_file` instead.
     all_are(&notes.join(".obsidian/app.json"), Decision::NotAllowed);
+    all_are(&notes.join(".trash/a.md"), Decision::NotAllowed);
     // Beside the folder stays out.
     all_are(&s.home.join("Documents/other.md"), Decision::NotAllowed);
     all_are(&s.home.join("Library/LaunchAgent\u{17f}").join(NEW_FILE), Decision::NotAllowed);

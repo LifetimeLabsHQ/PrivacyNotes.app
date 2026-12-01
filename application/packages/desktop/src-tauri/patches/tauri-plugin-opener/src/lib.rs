@@ -35,7 +35,7 @@ mod windows_shell_path;
 pub use error::Error;
 type Result<T> = std::result::Result<T, Error>;
 
-pub use open::{clean_host_env, open_path, open_url};
+pub use open::{LinuxActivationToken, apply_activation_env, clean_host_env, open_path, open_url};
 pub use reveal_item_in_dir::{reveal_item_in_dir, reveal_items_in_dir};
 
 /// Access to the opener APIs, managed by the plugin as app state.
@@ -75,6 +75,23 @@ impl<R: Runtime> Opener<R> {
         crate::open::open(
             url.into(),
             with.map(Into::into).filter(|with| with != "inAppBrowser"),
+        )
+    }
+
+    /// Linux: open a URL while forwarding a fresh Wayland activation token
+    /// (`XDG_ACTIVATION_TOKEN`) and/or X11 startup ID (`DESKTOP_STARTUP_ID`)
+    /// so the browser raises in front of the app (#1027).
+    #[cfg(target_os = "linux")]
+    pub fn open_url_with_activation(
+        &self,
+        url: impl Into<String>,
+        with: Option<impl Into<String>>,
+        activation: Option<&LinuxActivationToken>,
+    ) -> Result<()> {
+        crate::open::open_linux(
+            url.into(),
+            with.map(Into::into).filter(|with| with != "inAppBrowser"),
+            activation,
         )
     }
 

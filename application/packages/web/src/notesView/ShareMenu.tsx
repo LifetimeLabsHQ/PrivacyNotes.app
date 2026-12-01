@@ -1,3 +1,4 @@
+import { TOUCH_TARGET } from '../touchTarget';
 import { useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
@@ -71,7 +72,7 @@ export function ShareMenu({
             onClick={onToggle}
             aria-label={t('share.ariaLabel')}
             aria-expanded={open}
-            className={`shrink-0 flex items-center justify-center w-8 h-8 rounded-md transition ${
+            className={`shrink-0 flex items-center justify-center w-8 h-8 rounded-md transition ${TOUCH_TARGET} ${
               open
                 ? 'text-accent-strong bg-accent/15'
                 : 'text-pn-soft active:scale-95 [@media(hover:hover)]:hover:text-accent [@media(hover:hover)]:hover:bg-pn/10'

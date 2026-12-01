@@ -23,8 +23,14 @@
     "guideAria": "{{app}} 匯入指南",
     "guideLabel": "指南",
     "searchPlaceholder": "尋找你的應用程式",
+    "groupPlaces": "地點與軌跡",
     "groupCalendar": "日曆與聯絡人",
-    "noMatch": "沒有符合的應用程式。大多數筆記應用程式都能匯出 Markdown 檔案，而 Markdown 檔案可以在這裡匯入。"
+    "noMatch": "沒有符合的應用程式。大多數筆記應用程式都能匯出 Markdown 檔案，而 Markdown 檔案可以在這裡匯入。",
+    "healthGroup": "健康與健身",
+    "healthDetail": "裝置端同步",
+    "healthDescIos": "直接在這支手機上從 Apple 健康匯入過去的步數、睡眠、靜息心率、血壓、體重、飲水量、咖啡因與體能訓練紀錄。",
+    "healthDescAndroid": "直接在這支手機上從 Health Connect 匯入過去的步數、睡眠、靜息心率、血壓、體重、飲水量、咖啡因與體能訓練紀錄。",
+    "healthOpenAction": "設定健康資料匯入"
   },
   "folderImport": {
     "tagLabel": "同時依資料夾加上標籤",
@@ -113,6 +119,7 @@
     "joplin": "從 File > Export all >「JEX - Joplin Export File」匯出的 .jex 檔。筆記本會變成資料夾，標籤、待辦事項、筆記連結與附件也會一起帶過來。",
     "anytype": "從 space settings > Export 匯出的 Any-Block v1 JSON .zip，並包含檔案與已封存的物件。Collections 會變成資料夾，標籤、任務、標註、摺疊區塊、表格、筆記連結與檔案都會一起帶過來。",
     "capacities": "Capacities 匯出的 .zip：Settings > Full Export > Manual Full Export，並包含媒體。物件類型會變成資料夾，標籤、屬性、日期、物件之間的連結、表格、圖片與檔案都會一起帶過來。",
+    "craft": "在 Craft 中開啟 All Docs，點一下 ... 選單並選擇 Export as Markdown（所有方案皆免費）或 Export as TextBundle（Plus），然後把 .zip 拖到這裡。會重建資料夾，將螢光標記、摺疊區塊、標註、數學公式與內部連結轉換成筆記連結，並把圖片、檔案、每日筆記與任務清單一起帶過來。",
     "siyuan": "從 SiYuan 選單 > Data migration > Data.zip > Export 匯出的 Data.zip，或以 SiYuan .sy.zip 匯出的筆記本。筆記本與巢狀文件會變成資料夾，標籤、區塊參照、標註、數學公式、表格與資源檔都會一起帶過來。",
     "onenote": "從 Windows 版 OneNote 匯出的 .onepkg：File > Export > Notebook > OneNote Package。節檔案（.one）或壓成 zip 的筆記本資料夾也可以。節與節群組會變成資料夾，子頁面、待辦事項、筆記標籤、表格、頁面連結、圖片與附加的檔案都會一起帶過來。",
     "upnote": "在 UpNote 中：Settings > Backup >「Backup now」，然後把備份資料夾裡的所有內容壓成 zip。保留筆記本、標籤、釘選、筆記連結、格式與附件。手機應用程式的逐篇匯出也可以：請選「Export to HTML」。",
@@ -121,21 +128,60 @@
     "browserBookmarks": "瀏覽器「Export bookmarks」產生的書籤檔（.html），或 Safari 寫出的 .zip。Chrome、Firefox、Safari、Edge、Opera、Brave 和 Vivaldi 裝的都是同一種檔案，資料夾和日期都會一起帶過來。",
     "vcard": "通訊錄匯出的 .vcf 檔：iPhone 和 Mac 透過 iCloud 或聯絡人，Android，Google 聯絡人。每張名片都會匯入，照片也一起，同一個檔案匯入第二次會略過你已經有的人。",
     "bitwarden": "Bitwarden 未加密的密碼庫匯出檔（Tools > Export vault > .json，或 .zip (with attachments)）。登入資訊、卡片、SSH 金鑰、安全筆記、TOTP 驗證碼、密碼金鑰與附件都會一起帶進來。",
-    "browserPasswords": "來自 Chrome、Edge、Brave、Opera、Vivaldi、Firefox 或 Safari 的密碼檔（.csv），或 Safari 寫出的 .zip。每一列都會變成一組登入資料。用完請把檔案刪除 - 裡面是你的明文密碼。"
+    "browserPasswords": "來自 Chrome、Edge、Brave、Opera、Vivaldi、Firefox 或 Safari 的密碼檔（.csv），或 Safari 寫出的 .zip。每一列都會變成一組登入資料。用完請把檔案刪除 - 裡面是你的明文密碼。",
+    "gpx": "從 Garmin、Komoot、AllTrails、OsmAnd 或 Apple Watch 應用程式匯入健行、跑步、騎乘或航點檔案（.gpx，或多個壓縮成 .zip）。每條軌跡都會變成一則筆記，附上互動式路線地圖、距離、海拔高度與日期。",
+    "strava": "在 Strava 的 Settings > My Account > Download or Delete Your Account 申請你的封存檔，把 .zip 拖到這裡，或直接拖入單一 .gpx 活動檔。會保留標題、日期、運動標籤、說明與 GPX 路線。",
+    "googleMaps": "從 Google Takeout 匯入已儲存的地點（Saved Places.json、Saved/*.csv 或 Takeout .zip），或匯入 Google My Maps 的 .kml/.kmz 檔案。每個已儲存的清單都會變成一個資料夾，裡面的筆記會標記在你的「地點」地圖上。",
+    "organicMaps": "從 Organic Maps 將書籤清單或軌跡匯出為 .kmz、.kml 或 .gpx 並拖到這裡。會保留你的清單資料夾、標記筆記與路線，顯示在「地點」地圖上。",
+    "kmlGeoJson": "從 Google Earth、uMap、QGIS 或行程規劃工具匯入通用地圖檔案（.kml、.kmz、.geojson 或 .zip）。會把地點標記與路線都匯入筆記與你的「地點」地圖。",
+    "spreadsheets": "從 Excel、Google Sheets、LibreOffice、OpenOffice 或 Apple Numbers 匯入 .xlsx、.ods、.csv 或 .tsv 檔案（或包含這些檔案的 .zip）。每個工作表都會變成一則含表格的筆記，支援的公式會保持可運算，其餘則保留已儲存的結果。",
+    "documents": "從 Word、Google Docs、LibreOffice、OpenOffice 或 Apple Pages 匯入 .docx 或 .odt 檔案（或包含這些檔案的 .zip，包括 Google Drive Takeout）。會保留標題、格式、清單、連結、表格與圖片。"
   },
   "sourceLabel": {
     "privacynotes": "PrivacyNotes 完整備份",
     "browserBookmarks": "瀏覽器書籤",
     "browserPasswords": "瀏覽器密碼",
     "vcard": "聯絡人 (vCard)",
-    "markdownFolder": "Markdown 檔案"
+    "markdownFolder": "Markdown 檔案",
+    "gpx": "GPX 軌跡",
+    "kmlGeoJson": "KML 與 GeoJSON",
+    "spreadsheets": "試算表",
+    "documents": "文件檔案"
   },
   "restorePick": {
     "intro": "還原你先前匯出的 PrivacyNotes 備份。",
     "fullBackupTitle": "完整備份（.zip）",
     "fullBackupDesc": "還原筆記、日誌、保險庫項目、任務、圖片、音訊與檔案。已有的筆記會保留，只有當備份中有較新版本時才會更新。",
     "encryptedBackupTitle": "加密備份（.pnbackup、.pnbackupz）",
-    "encryptedBackupDesc": "以你的助憶詞金鑰還原加密備份。.pnbackupz 會還原全部內容，包含檔案；.pnbackup 只含文字內容與中繼資料。來自其他裝置或帳號的備份，會要求輸入該備份的復原助憶詞。"
+    "encryptedBackupDesc": "以你的助憶詞金鑰還原加密備份。.pnbackupz 會還原全部內容，包含檔案；.pnbackup 只含文字內容與中繼資料。來自其他裝置或帳號的備份，會要求輸入該備份的復原助憶詞。",
+    "settingsBackupTitle": "僅設定（.json）",
+    "settingsBackupDesc": "還原已儲存的設定快照。會取代你目前的外觀、編輯器、版面配置、側邊欄、工具列、首頁版面配置與自訂佈景主題，不會動到筆記、資料夾或鎖定。"
+  },
+  "settingsBackup": {
+    "label": "設定備份",
+    "previewTitle": "還原前先檢查",
+    "exportedAt": "儲存於 {{when}}",
+    "includes": "包含的設定",
+    "overwriteWarning": "還原會取代這台裝置上目前的自訂設定，並將帳號偏好設定同步到你的其他裝置。你的筆記、資料夾、PIN 碼、應用程式鎖定與私人日曆連結都不會變更。",
+    "restoreButton": "還原設定",
+    "restoring": "正在還原設定…",
+    "restoredToast": "設定已還原。",
+    "exportedToast": "設定備份已儲存。",
+    "invalidJson": "這個檔案不是有效的 JSON。請選擇從 PrivacyNotes 匯出的設定備份。",
+    "wrongFormat": "這個檔案不是 PrivacyNotes 的設定備份。請使用「完整備份」或「加密備份」來還原筆記。",
+    "newerVersion": "這份設定備份是由較新版本的 PrivacyNotes 儲存的。請更新應用程式後再試一次。",
+    "emptyFile": "這份設定備份沒有任何可還原的設定。",
+    "tooLarge": "這個檔案太大，不可能是設定備份。",
+    "groups": {
+      "design": "外觀、佈景主題與圖示",
+      "editor": "編輯器與書寫偏好設定",
+      "layout": "版面配置、側邊欄與清單",
+      "toolbar": "工具列",
+      "home": "首頁版面配置",
+      "dates": "日期、時間與日曆偏好設定",
+      "trackers": "追蹤項目與打卡偏好設定",
+      "language": "語言與快速鍵"
+    }
   },
   "restoreForeign": {
     "title": "以其他復原助憶詞解鎖",
@@ -217,6 +263,9 @@
     "intro": "資料是你的。隨時匯出，完全免費。",
     "manualIntro": "立即建立一份完整的複本。把它存放在安全的地方。",
     "fullBackupHeading": "完整備份",
+    "settingsOnlyHeading": "僅設定",
+    "settingsBackupTitle": "設定備份（.json）",
+    "settingsBackupDesc": "你的外觀、編輯器、版面配置、側邊欄、工具列、首頁版面配置與自訂佈景主題，不含筆記、檔案、PIN 碼或私人日曆連結。純 JSON 格式，可在不同裝置間使用。",
     "portableHeading": "可攜匯出",
     "vaultOnlyHeading": "僅保險庫",
     "zipBackupTitle": "全部內容，未加密（.zip）",
@@ -233,6 +282,8 @@
     "textBackupDesc": "所有文字內容與中繼資料，純 JSON 格式。不含圖片或檔案。請存放在你信任的地方：這份備份未加密。",
     "vaultExportTitle": "保險庫匯出（.json）",
     "vaultExportDesc": "登入資訊、卡片與 SSH 金鑰，Bitwarden 相容格式，多數密碼管理器都能匯入。內容為明文，請小心保管。",
+    "placesExportTitle": "地點與軌跡（.geojson）",
+    "placesExportDesc": "將每個標記地點的筆記與 GPS 路線匯出為標準 GeoJSON 格式，可直接用於 QGIS、uMap 或任何地圖檢視器。受 PIN 碼保護的項目與垃圾桶內容不會包含在內。",
     "bookmarksOnlyHeading": "僅書籤",
     "bookmarksExportTitle": "書籤檔案 (.html)",
     "bookmarksExportDesc": "每個瀏覽器都讀得懂的標準書籤檔案，可以連同資料夾一起匯入 Chrome、Firefox、Safari 或 Edge。",

@@ -11,7 +11,7 @@
  * answers `allowed`, which the allowlist decides.
  * Spec: docs/internal/plans/phrase-change.md (section 13, steps 7 and 8)
  */
-const PHRASE_CHANGE_LAUNCHED = false;
+const PHRASE_CHANGE_LAUNCHED = true;
 
 /** Whether the parts with no server gate show: after launch, or in a dev build. */
 export const PHRASE_CHANGE_PREVIEW: boolean = PHRASE_CHANGE_LAUNCHED || import.meta.env.DEV;

@@ -1,9 +1,10 @@
 import type { TFunction } from 'i18next';
-import { formatDay, relativeDayName, weekdayDate, weekdayLabel } from './intlFormat';
+import { formatDay, formatInstant, relativeDayName, toLocalIso, weekdayDate, weekdayLabel } from './intlFormat';
 import { timeLabel } from './JournalCalendar';
 import { localMoment } from './reminders';
 import { shiftDay } from './schedule';
-import { listOf } from './scheduleText';
+import { listOf, repeatIntervalText } from './scheduleText';
+import type { TaskDone } from './taskDoneSyntax';
 import type { TaskReminder, TaskRepeat } from './taskReminderSyntax';
 
 /**
@@ -25,9 +26,40 @@ export function taskReminderDayLabel(day: string, todayIso: string): string {
   return formatDay(day, 'date');
 }
 
-/** Compact date & time label for a reminder pill, e.g. "Tomorrow, 9:00 AM". */
+/** Compact day label for ranges and split alert chips: Today/Tomorrow/Yesterday or "Dec 5". */
+function compactTaskDayLabel(day: string, todayIso: string): string {
+  if (day === todayIso) return capitalize(relativeDayName(0));
+  if (day === shiftDay(todayIso, 1)) return capitalize(relativeDayName(1));
+  if (day === shiftDay(todayIso, -1)) return capitalize(relativeDayName(-1));
+  return formatDay(day, 'tile');
+}
+
+/** Date or start-to-due range label for a task, e.g. "Tomorrow" or "Dec 1 - Dec 5". */
+export function formatTaskDateRangeLabel(r: TaskReminder, todayIso: string): string {
+  if (r.start && r.start < r.day) {
+    return `${compactTaskDayLabel(r.start, todayIso)} - ${compactTaskDayLabel(r.day, todayIso)}`;
+  }
+  return taskReminderDayLabel(r.day, todayIso);
+}
+
+/** Alert portion for a task chip when rendered separately, e.g. "9:00 AM" or "Dec 4, 9:00 AM". */
+export function formatTaskAlertLabel(r: TaskReminder, todayIso: string): string {
+  if (!r.time) return '';
+  if (r.alertDay && r.alertDay !== r.day) {
+    return `${compactTaskDayLabel(r.alertDay, todayIso)}, ${timeLabel(r.alertDay, r.time)}`;
+  }
+  return timeLabel(r.day, r.time);
+}
+
+/** Compact date (and optional alert time) label for a task pill, e.g. "Tomorrow",
+ *  "Tomorrow, 9:00 AM", "Mon, Dec 1 - Fri, Dec 5", or "Mon, Dec 1 - Fri, Dec 5 · Thu, Dec 4, 9:00 AM". */
 export function formatTaskReminderLabel(r: TaskReminder, todayIso: string): string {
-  return `${taskReminderDayLabel(r.day, todayIso)}, ${timeLabel(r.day, r.time)}`;
+  const datePart = formatTaskDateRangeLabel(r, todayIso);
+  if (!r.time) return datePart;
+  if (!r.start && (!r.alertDay || r.alertDay === r.day)) {
+    return `${datePart}, ${timeLabel(r.day, r.time)}`;
+  }
+  return `${datePart} · ${formatTaskAlertLabel(r, todayIso)}`;
 }
 
 const WORKWEEK_KEY = '1,2,3,4,5';
@@ -46,19 +78,39 @@ export function formatTaskRepeatLabel(repeat: TaskRepeat, t: TFunction): string 
     return t('shell:taskReminder.afterDone', { count: repeat.interval, unit });
   }
   const n = repeat.interval;
-  if (repeat.every === 'day') return t('shell:repeat.daily', { count: n });
-  if (repeat.every === 'month') return t('shell:taskReminder.everyMonths', { count: n });
-  if (repeat.every === 'year') return t('shell:taskReminder.everyYears', { count: n });
+  if (repeat.every === 'day') return repeatIntervalText(t, 'shell:repeat.dailySingle', 'shell:repeat.daily', { count: n });
+  if (repeat.every === 'month') return repeatIntervalText(t, 'shell:taskReminder.everyMonth', 'shell:taskReminder.everyMonths', { count: n });
+  if (repeat.every === 'year') return repeatIntervalText(t, 'shell:taskReminder.everyYear', 'shell:taskReminder.everyYears', { count: n });
   const days = repeat.weekdays?.length ? [...new Set(repeat.weekdays)].sort((a, b) => a - b) : [];
   if (n === 1 && days.join(',') === WORKWEEK_KEY) return t('shell:taskReminder.weekdaysShort');
   if (days.length > 0) {
     const names = listOf(days.map((w) => weekdayLabel(weekdayDate(w), 'short')));
-    return t('shell:repeat.weekly', { count: n, days: names });
+    return repeatIntervalText(t, 'shell:repeat.weeklySingle', 'shell:repeat.weekly', { count: n, days: names });
   }
-  return t('shell:taskReminder.everyWeeks', { count: n });
+  return repeatIntervalText(t, 'shell:taskReminder.everyWeek', 'shell:taskReminder.everyWeeks', { count: n });
 }
 
-/** True when a reminder's floating local time is already in the past. */
+/**
+ * When a checked task was done, short for its chip: "today", "yesterday", or
+ * the day ("Nov 25", with the year when it is not this one). Goes into
+ * `taskDone.label` ("Done {{when}}").
+ */
+export function taskDoneDayLabel(d: TaskDone, todayIso: string): string {
+  if (d.day === todayIso) return relativeDayName(0);
+  if (d.day === shiftDay(todayIso, -1)) return relativeDayName(-1);
+  return formatDay(d.day, 'tile');
+}
+
+/** When a checked task was done, in full for its hover label and screen readers. */
+export function taskDoneFullLabel(d: TaskDone): string {
+  if (!d.time) return formatDay(d.day, 'date');
+  const at = new Date(Number(d.day.slice(0, 4)), Number(d.day.slice(5, 7)) - 1, Number(d.day.slice(8, 10)));
+  at.setHours(Number(d.time.slice(0, 2)), Number(d.time.slice(3, 5)), 0, 0);
+  return formatInstant(at, 'dateTime');
+}
+
+/** True when a task's due date (strictly past day) or same-day alert timestamp is in the past. */
 export function isTaskReminderOverdue(r: TaskReminder, nowMs = Date.now()): boolean {
+  if (!r.time || (r.alertDay && r.alertDay !== r.day)) return r.day < toLocalIso(new Date(nowMs));
   return localMoment(r.day, r.time).getTime() < nowMs;
 }

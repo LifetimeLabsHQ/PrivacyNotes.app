@@ -17,7 +17,7 @@
     "copyLink": "Copia l'enllaç a aquesta resposta",
     "openAnswer": "Obre aquesta resposta",
     "copied": "Enllaç copiat",
-    "feedbackPrompt": "No has trobat resposta a la teva pregunta? Escriu-nos:",
+    "feedbackPrompt": "Encara tens alguna pregunta? Pregunta-ho a Reddit. Has trobat un bug o et falta alguna funció? Obre una incidència a GitHub.",
     "sourcesTitle": "Llegeix el codi",
     "sourcesNote": "El nostre codi i la nostra documentació són a GitHub, en anglès.",
     "docsRail": "Documentació",
@@ -25,9 +25,12 @@
     "askMini": "Pregunta-ho millor al teu agent d'IA",
     "askBody": "Tens una resposta en segons en lloc d'esperar la nostra. El teu assistent llegeix les {{total}} respostes i totes les guies d'importació de cop, així que les pot combinar, aprofundir en la teva pregunta i explicar-te-la amb les teves paraules. Nosaltres no en veiem res, perquè no tenim cap xatbot.",
     "askStep1": "Copia el prompt.",
-    "askStep2": "Enganxa'l a ChatGPT, Claude, Gemini o qualsevol altre assistent d'IA.",
+    "askStep2": "Enganxa'l a Lumo, Mistral Vibe, Duck.ai, ChatGPT, Claude, Gemini o qualsevol altre assistent d'IA.",
     "askStep3": "Fes la teva pregunta, en la teva llengua.",
     "askStep4": "Deixa aquest xat obert. La propera vegada pregunta directament.",
+    "askOpenIn": "Obre'l directament a:",
+    "askCopyOpenTitle": "Copia el prompt i obre {{app}}: enganxa'l allà",
+    "askCopyOpenCopied": "Copiat, enganxa'l a {{app}}",
     "askCopy": "Copia el prompt d'IA",
     "askCopyShort": "Copia",
     "askCopied": "Copiat",
@@ -62,6 +65,7 @@
     "accountRecovery": "Compte i recuperació",
     "syncDevices": "Sincronització i dispositius",
     "storageFiles": "Emmagatzematge i fitxers",
+    "selfHosting": "Autoallotjament",
     "yourData": "Les teves dades",
     "backupRestore": "Còpia de seguretat i restauració",
     "pricingPro": "Preus i Pro",
@@ -139,9 +143,9 @@
     "phrase-vs-password": {
       "q": "Per què una frase de recuperació en lloc d'un nom d'usuari i una contrasenya?",
       "a": [
-        "D'entrada pot semblar al revés del que toca, però una única frase de recuperació és la construcció més sòlida. Amb nom d'usuari i contrasenya, el nom d'usuari no és cap secret (surt a totes les filtracions), de manera que tota la seguretat recau en la contrasenya, i les contrasenyes triades per persones ronden de mitjana els 30 o 40 bits d'entropia. [La teva frase de recuperació són 128 bits garantits, o més](/ca/help/twelve-word-phrase), generats pel teu dispositiu, mai triats per una persona i mai reutilitzats d'un altre lloc web.",
-        "A més, nosaltres no tenim cap contrasenya que puguem perdre. Un inici de sessió amb contrasenya vol dir que el servidor guarda com a mínim un resum (hash) de la contrasenya, que es pot filtrar, trencar o robar amb phishing. [Amb l'autocustòdia](/ca/help/threat-model-levels), la teva frase no surt mai del teu dispositiu, tret que afegeixis [una clau d'accés per iniciar la sessió](/ca/help/passkey-sign-in): llavors el servidor en guarda una còpia que només aquesta clau d'accés obre (amb una contrasenya de la clau d'accés que defineixes al teu dispositiu quan l'app de claus d'accés en necessita una: ni el secret de la clau d'accés ni aquesta contrasenya arriben al nostre servidor). La frase en deriva les claus de xifratge localment, i el servidor només veu dades xifrades. Només guarda un hash d'una credencial d'inici de sessió que el teu dispositiu deriva de la frase, que no es pot tornar a convertir en la frase i no obre cap nota, i no hi ha cap procés de restabliment de contrasenya que un atacant pugui explotar.",
-        "Si escriure la frase et sembla feixuc: pots desar-la al teu gestor de contrasenyes amb un sol toc (Configuració > Seguretat > Frase), i iniciar la sessió és com qualsevol altre inici de sessió. Prefereixes un procés familiar? [També pots iniciar la sessió amb Google, Apple o GitHub](/ca/help/signup-options): sota el capó igualment tens una frase, i tries tu si es queda al teu dispositiu o si te la guardem nosaltres."
+        "D'entrada pot semblar al revés del que toca, però una única frase de recuperació és la construcció més sòlida. Amb nom d'usuari i contrasenya, el nom d'usuari no és cap secret (surt a totes les filtracions), de manera que tota la seguretat recau en la contrasenya, i les contrasenyes triades per persones ronden de mitjana els 30 o 40 bits d'entropia. [La teva frase de recuperació són 128 bits garantits, o 256 amb 24 paraules](/ca/help/twelve-word-phrase), generats pel teu dispositiu, mai triats per una persona i mai reutilitzats d'un altre lloc web.",
+        "A més, nosaltres no tenim cap contrasenya que puguem perdre. Un inici de sessió amb contrasenya vol dir que el servidor guarda com a mínim un resum (hash) de la contrasenya, que es pot filtrar, trencar o robar amb phishing. [Amb l'autocustòdia](/ca/help/threat-model-levels), la teva frase no surt mai del teu dispositiu, tret que afegeixis [una clau d'accés per iniciar la sessió](/ca/help/passkey-sign-in): llavors el servidor en guarda una còpia que només aquesta clau d'accés obre (amb una contrasenya de la clau d'accés que defineixes al teu dispositiu quan l'app de claus d'accés en necessita una - ni el secret de la clau d'accés ni aquesta contrasenya arriben al nostre servidor). La frase en deriva les claus de xifratge localment, i el servidor només veu dades xifrades. Només guarda un hash d'una credencial d'inici de sessió que el teu dispositiu deriva de la frase, que no es pot tornar a convertir en la frase i no obre cap nota, i no hi ha cap procés de restabliment de contrasenya que un atacant pugui explotar.",
+        "Si escriure la frase et sembla feixuc: pots desar-la en un gestor de contrasenyes a part amb un sol toc (Configuració > Seguretat > Frase), i iniciar la sessió és com qualsevol altre inici de sessió. Prefereixes un procés familiar? [També pots iniciar la sessió amb Google, Apple o GitHub](/ca/help/signup-options): sota el capó igualment tens una frase, i tries tu si es queda al teu dispositiu o si te la guardem nosaltres."
       ]
     },
     "threat-model-levels": {
@@ -165,10 +169,9 @@
     "twelve-word-phrase": {
       "q": "És prou segura una frase de recuperació de 12 paraules? Per què no 24, com als moneders de Bitcoin?",
       "a": [
-        "Sí, 12 paraules són suficients. [Una frase BIP-39 de 12 paraules](/ca/help/bip39-wordlist) codifica 128 bits d'entropia. Trencar 128 bits per força bruta no és un problema de «cal un ordinador més gros», sinó un problema de «cal més energia de la que produeix la humanitat». No hi ha cap atac realista que trenqui 128 bits però fracassi amb 256.",
-        "De fet, la comparació amb Bitcoin mostra per què 24 paraules són sobretot màrqueting: les claus de Bitcoin viuen a la corba secp256k1, que per si mateixa només aporta uns 128 bits de seguretat. Una frase de 24 paraules aboca 256 bits d'entropia en un pany que continua costant només uns 128 bits de feina d'obrir. També és per això que molts dels moneders principals encara fan servir 12 paraules per defecte.",
-        "PrivacyNotes apunta al mateix nivell de seguretat de 128 bits a tota la cadena: la teva frase passa per una funció de derivació de claus, i el xifratge que protegeix (XChaCha20-Poly1305) té la clau ajustada al mateix nivell. Afegir 24 paraules doblaria el que has d'apuntar i teclejar sense afegir cap seguretat pràctica, així que ens quedem amb 12.",
-        "El que compta és on guardes la frase, no de quantes paraules és. Desa-la en un gestor de contrasenyes, no la teclegis enlloc més, i 12 paraules ens sobreviuran a tots."
+        "Sí, 12 paraules són suficients, i en tens 24 si vols un marge extra. [Una frase BIP-39 de 12 paraules](/ca/help/bip39-wordlist) codifica 128 bits d'entropia. Trencar 128 bits per força bruta no és un problema de «cal un ordinador més gros», sinó un problema de «cal més energia de la que produeix la humanitat». No hi ha cap atac realista que trenqui 128 bits però fracassi amb 256.",
+        "Una frase de 24 paraules codifica 256 bits. Dobla el que has d'apuntar i escriure, així que va millor per a una frase que guardes en un gestor de contrasenyes a part que no pas en paper. Tria-la quan creïs el compte amb «Fes servir 24 paraules», o canvia-hi més endavant a Configuració > Seguretat > Frase: tots els altres dispositius et demanaran la frase nova una vegada.",
+        "El que importa més és on guardes la frase, no quantes paraules té. Desa-la en paper o en un gestor de contrasenyes a part (no dins de la Caixa forta de PrivacyNotes), no l'escriguis enlloc més, i qualsevol de les dues longituds ens sobreviurà a tots."
       ]
     },
     "guess-phrase": {
@@ -183,14 +186,14 @@
       "q": "Algú altre pot tenir la mateixa frase de recuperació que jo?",
       "a": [
         "No, a la pràctica no. El teu dispositiu tria la frase a l'atzar entre un nombre enorme de frases possibles. Encara que totes les persones de la Terra es fessin un compte, que dues frases coincidissin seria menys probable que guanyar dues vegades seguides el primer premi d'una loteria d'1 entre 300 milions. Els mateixos números expliquen per què [ningú no pot endevinar la teva frase](/ca/help/guess-phrase).",
-        "El teu ID del compte surt de la frase. Per tant, [si suprimeixes un compte](/ca/help/delete-account) i tornes a iniciar la sessió amb la mateixa frase, obtens una caixa forta nova i buida amb el mateix ID del compte. No torna res de la caixa forta suprimida. [Quan passis a una frase nova](/ca/help/phrase-compromised), treu l'antiga del gestor de contrasenyes, perquè no iniciïs mai la sessió al compte antic per error."
+        "El teu ID del compte surt de la frase. Per tant, [si suprimeixes un compte](/ca/help/delete-account) i tornes a iniciar la sessió amb la mateixa frase, obtens una caixa forta nova i buida amb el mateix ID del compte. No torna res de la caixa forta suprimida. [Quan passis a una frase nova](/ca/help/phrase-compromised), treu l'antiga del teu gestor de contrasenyes a part, perquè no iniciïs mai la sessió al compte antic per error."
       ]
     },
     "enable-2fa": {
       "q": "Com activo l'autenticació de dos factors (2FA)?",
       "a": [
         "Activa l'inici de sessió en dos passos opcional a Configuració > Seguretat > 2FA. Escaneja el codi QR amb una app d'autenticació o introdueix la clau de configuració manualment. Desa la clau de còpia de seguretat de 2FA fora de PrivacyNotes, confirma la còpia desada i introdueix un codi actual per acabar.",
-        "Després de configurar-ho, una sessió nova del servidor necessita la frase o [un proveïdor connectat](/ca/help/connected-logins) i, a continuació, un codi de l'autenticador. Activar el 2FA desconnecta l'extensió del navegador i la línia d'ordres, així que torna a connectar l'extensió a Configuració > Extensió, i la línia d'ordres a Configuració > CLI. Els usuaris amb autocustòdia continuen necessitant la frase per desxifrar les notes. Gestiona els comptes de proveïdors a Configuració > Compte > Comptes; connectar-ne un [no canvia la custòdia de la clau](/ca/help/threat-model-levels).",
+        "Després de configurar-ho, una sessió nova del servidor necessita la frase o [un proveïdor connectat](/ca/help/connected-logins) i, a continuació, un codi de l'autenticador. Activar el 2FA desconnecta l'extensió del navegador i la línia d'ordres, així que torna a connectar l'extensió a Configuració > Baixades > Extensió del navegador, i la línia d'ordres a Configuració > CLI. Els usuaris amb autocustòdia continuen necessitant la frase per desxifrar les notes. Gestiona els comptes de proveïdors a Configuració > Compte > Comptes; connectar-ne un [no canvia la custòdia de la clau](/ca/help/threat-model-levels).",
         "[Si perds l'autenticador](/ca/help/lost-2fa), afegeix la clau de còpia de seguretat de 2FA desada a una altra app d'autenticació. Si perds tots dos, no podem restaurar l'accés al servidor. Les notes que ja estan desbloquejades en un dispositiu es poden continuar llegint i exportant. L'inici de sessió en dos passos no afegeix xifratge ni protegeix un dispositiu que ja està desbloquejat."
       ]
     },
@@ -220,7 +223,7 @@
       "q": "PrivacyNotes fa servir IA amb les meves notes?",
       "a": [
         "Cap IA llegeix les teves notes si no l'actives, i res del que escrius no va mai a cap servei d'IA. No hi ha cap xatbot, cap IA als nostres servidors ni cap entrenament amb el teu contingut. Ninja i la cerca són codi senzill al teu dispositiu. [Les teves notes estan sempre xifrades, al teu dispositiu i de camí al servidor](/ca/help/what-can-you-see), i una IA al núvol les trauria d'aquest xifratge, així que cap nota no va mai a cap.",
-        "Les excepcions són connectors opcionals a Configuració > Connectors, i només s'executen al teu dispositiu. Connexions intel·ligents troba notes amb el mateix significat. Text de les imatges llegeix el text d'una imatge, un escaneig o un PDF. Traducció de notes tradueix una nota. De veu a text converteix un enregistrament en text. Cadascun l'actives tu mateix. Es baixa una sola vegada, o fa servir el motor integrat al teu dispositiu, i després funciona sense connexió; Elimina el treu del dispositiu. Un connector no canvia mai una nota pel seu compte: primer en veus el resultat i tu tries si l'afegeixes. Res del que dedueix d'una nota es desa ni s'envia."
+        "Les excepcions són connectors opcionals a Configuració > Baixades > Connectors, i només s'executen al teu dispositiu. Connexions intel·ligents troba notes amb el mateix significat. Text de les imatges llegeix el text d'una imatge, un escaneig o un PDF. Traducció de notes tradueix una nota. De veu a text converteix un enregistrament en text. Cadascun l'actives tu mateix. Es baixa una sola vegada, o fa servir el motor integrat al teu dispositiu, i després funciona sense connexió; Elimina el treu del dispositiu. Un connector no canvia mai una nota pel seu compte: primer en veus el resultat i tu tries si l'afegeixes. Res del que dedueix d'una nota es desa ni s'envia."
       ]
     },
     "vibe-coded": {
@@ -259,9 +262,9 @@
     "lost-phrase": {
       "q": "He perdut la frase de recuperació. Em podeu recuperar el compte?",
       "a": [
-        "Si encara tens la sessió iniciada en algun dispositiu: sí, la pots recuperar tu mateix. Obre Configuració > Seguretat > Frase i desa-la ara mateix al teu gestor de contrasenyes.",
+        "Si encara tens la sessió iniciada en algun dispositiu: sí, la pots recuperar tu mateix. Obre Configuració > Seguretat > Frase i desa-la ara mateix en paper o en un gestor de contrasenyes a part.",
         "Si no tens cap dispositiu amb la sessió iniciada ni la frase, [depèn de qui tingui la clau](/ca/help/threat-model-levels). Si en registrar-te amb Google, Apple o GitHub ens vas deixar guardar-la, inicia la sessió amb aquell compte i tornes a ser a dins. Amb l'autocustòdia, només pot fer-ho [una clau d'accés per iniciar la sessió](/ca/help/passkey-sign-in) que hagis afegit (i la seva contrasenya de la clau d'accés, si n'has definit una): si no, la teva frase no arriba mai als nostres servidors, així que no hi ha res a restablir ni cap tiquet de suport que hi pugui fer res. Qualsevol servei que et pugui restaurar les dades xifrades després d'una pèrdua total és que et guarda les claus.",
-        "La solució costa deu segons: desa la frase en un gestor de contrasenyes el mateix dia que creïs el compte. Si ja s'ha perdut i pagues emmagatzematge addicional, Paddle et factura directament i el pot cancel·lar sense la teva frase: mira [canviar o cancel·lar l'emmagatzematge addicional](/ca/help/manage-storage-addon)."
+        "La solució costa deu segons: desa la frase en paper o en un gestor de contrasenyes a part (fora de la Caixa forta de PrivacyNotes) el mateix dia que creïs el compte. Si ja s'ha perdut i pagues emmagatzematge addicional, Paddle et factura directament i el pot cancel·lar sense la teva frase: mira [canviar o cancel·lar l'emmagatzematge addicional](/ca/help/manage-storage-addon)."
       ]
     },
     "lost-2fa": {
@@ -275,7 +278,7 @@
     "oauth-recovery": {
       "q": "Inicio la sessió amb Google, Apple o GitHub. I si perdo l'accés a aquell compte?",
       "a": [
-        "Sota el capó també tens una frase de recuperació, i [la frase per si sola et permet iniciar la sessió en qualsevol dispositiu](/ca/help/add-second-device) - sense Google, Apple ni GitHub. Obre Configuració > Seguretat > Frase i desa-la al teu gestor de contrasenyes.",
+        "Sota el capó també tens una frase de recuperació, i [la frase per si sola et permet iniciar la sessió en qualsevol dispositiu](/ca/help/add-second-device) - sense Google, Apple ni GitHub. Obre Configuració > Seguretat > Frase i desa-la en paper o en un gestor de contrasenyes a part.",
         "Fes-ho un cop i perdre el compte de Google, Apple o GitHub no et costarà res: senzillament, inicia la sessió amb la frase."
       ]
     },
@@ -360,7 +363,7 @@
       "q": "Quins fitxers puc adjuntar, i com de grossos poden ser?",
       "a": [
         "[Qualsevol tipus de fitxer: imatges](/ca/help/image-quality), PDF, àudio, arxius comprimits, el que hi deixis anar. Cada fitxer està sempre xifrat, al teu dispositiu i de camí al servidor, exactament igual que el text de les notes, i la vista Fitxers aplega tots els adjunts en un sol lloc.",
-        "El límit per fitxer és de 5 MB al pla gratuït i de 50 MB amb Pro. Els fitxers compten dins de l'emmagatzematge total de sincronització (50 MB al pla gratuït, 500 MB amb Pro, [ampliable fins a 5,5 GB amb emmagatzematge addicional](/ca/help/storage-addons)), i [la barra d'emmagatzematge](/ca/help/storage-usage) de Configuració > Emmagatzematge et mostra sempre on ets."
+        "El límit per fitxer és de 5 MB al pla gratuït i de 50 MB amb Pro. Els fitxers compten dins de l'emmagatzematge total de sincronització (50 MB al pla gratuït, 1 GB amb Pro, [ampliable fins a 101 GB amb emmagatzematge addicional](/ca/help/storage-addons)), i [la barra d'emmagatzematge](/ca/help/storage-usage) de Configuració > Emmagatzematge et mostra sempre on ets."
       ]
     },
     "vault": {
@@ -397,14 +400,14 @@
       "q": "Què és gratuït i què és Pro?",
       "a": [
         "El pla gratuït és el producte complet, no pas un tastet: notes, tasques, diari i caixa forta, tot xifrat al teu dispositiu, ús fora de línia, importació i exportació - [en fins a 2 dispositius](/ca/help/device-limit) amb 50 MB d'emmagatzematge de sincronització.",
-        "[Pro és una compra única](/ca/help/one-time-pricing) que hi afegeix dispositius il·limitats, [500 MB d'emmagatzematge de sincronització (ampliable)](/ca/help/storage-addons), [historial de versions de les notes](/ca/help/note-history), [fitxers adjunts més grossos](/ca/help/attachment-limits), [bloqueig de notes i protecció amb PIN](/ca/help/locked-vs-protected), [seguiment avançat del benestar](/ca/help/statistics), [mode zen](/ca/help/zen-mode) i [tots els temes de color](/ca/help/appearance)."
+        "[Pro és una compra única](/ca/help/one-time-pricing) que hi afegeix dispositius il·limitats, [1 GB d'emmagatzematge de sincronització (ampliable)](/ca/help/storage-addons), [historial de versions de les notes](/ca/help/note-history), [fitxers adjunts més grossos](/ca/help/attachment-limits), [bloqueig de notes i protecció amb PIN](/ca/help/locked-vs-protected), [seguiment avançat del benestar](/ca/help/statistics), [mode zen](/ca/help/zen-mode) i [tots els temes de color](/ca/help/appearance)."
       ]
     },
     "one-time-pricing": {
       "q": "Com pot un pagament únic finançar un servei de sincronització per sempre?",
       "a": [
         "Perquè el servei és deliberadament barat de mantenir. L'aplicació és local primer i les notes són petits blobs xifrats, així que el servidor no fa gaire més que desar-los i passar-los entre els teus dispositius. Cap analítica del que escrius, cap píxel ni rastrejador de tercers, cap IA als nostres servidors, cap departament de suport.",
-        "L'únic cost que sí que creix amb el temps és l'emmagatzematge, i per això té el preu que té: l'emmagatzematge addicional, més enllà dels 500 MB inclosos, és [un petit complement anual](/ca/help/storage-addons). Els costos únics es paguen un cop; els costos recurrents es repeteixen. El model només s'ha de sostenir a si mateix, i ho fa."
+        "L'únic cost que sí que creix amb el temps és l'emmagatzematge, i per això té el preu que té: l'emmagatzematge addicional, més enllà de l'1 GB inclòs, és [un petit complement anual](/ca/help/storage-addons). Els costos únics es paguen un cop; els costos recurrents es repeteixen. El model només s'ha de sostenir a si mateix, i ho fa."
       ]
     },
     "discounts": {
@@ -424,7 +427,7 @@
     "storage-addons": {
       "q": "Com funciona l'emmagatzematge addicional?",
       "a": [
-        "Pro inclou 500 MB d'emmagatzematge de sincronització xifrat. Si en necessites més, els paquets addicionals s'hi apilen al damunt: 1 GB per 4,80 $ l'any, 2 GB per 8,40 $, o 5 GB per 18 $, fins a un total de 5,5 GB. L'emmagatzematge addicional és l'única compra recurrent del producte, perquè l'emmagatzematge és l'únic que ens costa diners cada mes que el fas servir.",
+        "Pro inclou 1 GB d'emmagatzematge de sincronització xifrat. Si en necessites més, els paquets addicionals s'hi apilen al damunt: 10 GB per 18 $ l'any, 50 GB per 48 $, o 100 GB per 84 $, fins a un total de 101 GB. L'emmagatzematge addicional és l'única compra recurrent del producte, perquè l'emmagatzematge és l'únic que ens costa diners cada mes que el fas servir.",
         "Tot es gestiona des de Configuració > Emmagatzematge: canvia a un paquet més gran (només pagues la diferència prorratejada) o [cancel·la quan vulguis](/ca/help/manage-storage-addon) i conserva l'espai fins que acabi el període que has pagat. Pro, en tot cas, és teu per sempre."
       ]
     },
@@ -496,7 +499,7 @@
     "languages": {
       "q": "Quins idiomes parla l'aplicació?",
       "a": [
-        "Anglès, alemany, francès, italià, espanyol, neerlandès, polonès, txec, eslovac, català, turc, suec, ucraïnès, rus, japonès, coreà, xinès tradicional, tailandès, àrab i portuguès, en les variants europea i brasilera. L'aplicació segueix per defecte l'idioma del sistema, o pots fixar-ne un explícitament a Configuració > Llengua a cada dispositiu.",
+        "Anglès, alemany, francès, italià, espanyol, neerlandès, polonès, txec, eslovac, català, turc, suec, ucraïnès, rus, japonès, coreà, xinès simplificat, xinès tradicional, tailandès, àrab i portuguès, en les variants europea i brasilera. L'aplicació segueix per defecte l'idioma del sistema, o pots fixar-ne un explícitament a Configuració > Llengua a cada dispositiu.",
         "[Les traduccions són gratuïtes per a tothom](/ca/help/translation-quality), no pas un avantatge de Pro. Hi ha més idiomes previstos; si el teu hi falta, digue'ns-ho a [GitHub](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues) o a [Reddit](https://www.reddit.com/r/PrivacyNotes/)."
       ]
     },
@@ -525,7 +528,8 @@
       "q": "Com funcionen les tasques?",
       "a": [
         "Qualsevol línia que escriguis com a - [ ] en qualsevol nota es converteix en una tasca, i la vista Tasques de la barra lateral les aplega totes en un sol lloc. Si hi marques una tasca com a feta, s'actualitza la nota on és, i si l'obres, saltes a aquella nota. No hi ha cap base de dades de tasques a part per mantenir: les tasques són simplement línies de les teves notes, xifrades com tota la resta.",
-        "La casella d'afegit ràpid de la part superior de Tasques afegeix el que escrius a una nota anomenada Quick Tasks (que es crea per tu el primer cop que la fas servir), així que apuntar una tasca solta costa una sola tecla, no pas una decisió d'arxivament. La mateixa vista ofereix tres disposicions (Híbrida, Agregada, Llista), un interruptor per a les tasques completades i cerca de tasques, i el botó + de la vista Tot pot començar directament una nota de tasques. Des de qualsevol lloc, escriu `llet, ous >> quev` a Ninja per [afegir tasques a una llista sense obrir-la](/ca/help/ninja-add-to-list)."
+        "Cada casella pot portar una prioritat (`P1` Alta, `P2` Mitjana, `P3` Baixa) i un [recordatori o repetició](/ca/help/reminders). Passa el punter per sobre de qualsevol casella per fer clic a la icona de la bandera o la campana, fes servir `/priority` o `/remind`, o escriu `p1 `, `!high ` o `!1 ` directament a la línia de la casella. Les llistes de tasques senceres també poden tenir prioritat, des del seu menú «...» o des de [Ninja](/ca/help/ninja-quick-add), i Tasques et permet filtrar per prioritat quan hi ha tasques amb prioritat.",
+        "La casella d'afegit ràpid de la part superior de Tasques (i del giny de Tasques de l'Inici) afegeix elements a una nota anomenada Quick Tasks (que es crea per tu el primer cop que la fas servir) i entén tant paraules normals com [dreceres d'afegit ràpid habituals](/ca/help/ninja-short-syntax), convertint automàticament dates, hores, repeticions i prioritats en xips en línia de recordatori i de prioritat. La mateixa vista ofereix disposicions de llista i de graella, un interruptor per a les tasques completades i cerca de tasques, i el botó + de la vista Tot pot començar directament una nota de tasques. Des de qualsevol lloc, escriu `llet, ous >> quev` a Ninja per [afegir tasques a una llista sense obrir-la](/ca/help/ninja-add-to-list)."
       ]
     },
     "journal": {
@@ -552,16 +556,17 @@
       ]
     },
     "command-line": {
-      "q": "Puc afegir notes des de la línia d'ordres (CLI) o des d'un agent d'IA?",
+      "q": "Puc fer servir PrivacyNotes des de la línia d'ordres (CLI) o des d'un agent d'IA?",
       "a": [
-        "Sí, amb `privacynotes`, la interfície de línia d'ordres (CLI) de PrivacyNotes. Qualsevol cosa que s'executi en un terminal pot fer-la servir: els teus propis scripts, tasques programades i agents de programació d'IA. Envia-hi Markdown, afegeix un títol i etiquetes, i la nota arriba a la carpeta Agent de les teves notes, a tots els teus dispositius després de la propera sincronització. `privacynotes` només pot afegir notes: no pot obrir, canviar ni suprimir les que ja tens. Necessita [Node.js](https://nodejs.org/en/download) 20 o posterior, i forma part de Pro.",
-        "Per configurar-lo, obre Configuració > CLI a l'app d'escriptori i tria Activa. Tria Instal·la, que posa l'ordre `privacynotes` en aquest ordinador, i després Crea un codi. En un terminal nou, executa `privacynotes login` i enganxa el codi. Després desa la teva primera nota:",
+        "Sí, amb `privacynotes`, la interfície de línia d'ordres (CLI) de PrivacyNotes. Qualsevol cosa que s'executi en un terminal pot fer-la servir: els teus propis scripts, tasques programades i agents de programació d'IA. Necessita [Node.js](https://nodejs.org/en/download) 20 o posterior, i forma part de Pro.",
+        "Per defecte, `privacynotes` es connecta a través d'una safata d'entrada al núvol de només afegir: envia-hi Markdown per canonada, afegeix un títol i etiquetes, i la nota arriba a la carpeta Agent a tots els teus dispositius després de la propera sincronització, fins i tot amb l'app tancada. A l'app d'escriptori també pots activar l'**Accés local** opcional a Configuració > CLI per a un ordinador, cosa que permet a `privacynotes` llistar, cercar, llegir, organitzar, editar i moure notes a la paperera mentre PrivacyNotes és obert i desbloquejat.",
+        "Per configurar la connexió al núvol, obre Configuració > CLI a l'app d'escriptori i tria Activa. Tria Instal·la, que posa l'ordre `privacynotes` en aquest ordinador, i després Crea un codi. En un terminal nou, executa `privacynotes login` i enganxa el codi. Després desa la teva primera nota:",
         "`echo \"# Hello\" | privacynotes save`",
-        "`privacynotes` té poques ordres, perquè fa una sola feina. Cadascuna mostra una targeta breu per a una persona, o una línia de JSON amb `--json` per a un script:",
-        "- `privacynotes login` connecta aquest ordinador amb un codi d'un sol ús de Configuració > CLI. Enganxa el codi, o envia'l per canonada.\n- `privacynotes save note.md` afegeix una nota des d'un fitxer, i `privacynotes save` sol llegeix el Markdown que li arriba per canonada. `--title` defineix el títol; si no, s'usa el primer encapçalament `#` o la primera línia. `--tag work,ideas` afegeix etiquetes.\n- `privacynotes status` mostra la connexió desada en aquest ordinador i l'última nota que ha desat. No pregunta al servidor: després d'eliminar l'ordinador a Configuració > CLI, continua apareixent com a connectat fins que es rebutja un desament.\n- `privacynotes logout` desconnecta aquest ordinador.\n- `privacynotes mcp` executa l'ordre com a eina per a una app d'IA sense terminal, vegeu [MCP](/ca/help/mcp).\n- `privacynotes help` (o `privacynotes --help`) llista totes les ordres i opcions, i `privacynotes --version` mostra la versió.",
-        "Amb un agent de programació d'IA, connecta `privacynotes` una vegada a l'ordinador on s'executa l'agent i demana-ho amb paraules normals: «Desa aquest pla a les meves PrivacyNotes amb privacynotes save, amb l'etiqueta project.» L'agent pot llegir `privacynotes --help` per als detalls, escriu el Markdown i l'envia per canonada. La mateixa ordre funciona als teus scripts i tasques programades:",
+        "Per activar l'accés local en un ordinador d'escriptori (també funciona en caixes fortes només locals), activa **Llegeix i gestiona notes en aquest ordinador** a Configuració > CLI, tria quines carpetes poden veure els agents i tria quines accions poden fer (Llegeix, Afegeix notes, Mou i etiqueta, Edita notes, Mou a la paperera). Els elements de la Caixa forta, les notes protegides amb PIN i les seccions protegides no es comparteixen mai, i l'accés local no pot buidar la paperera. Cada ordre mostra una targeta breu per a una persona, o JSON amb `--json` per a un script:",
+        "- `privacynotes login` connecta la safata d'entrada al núvol d'aquest ordinador amb un codi d'un sol ús de Configuració > CLI. Enganxa el codi o envia'l per canonada.\n- `privacynotes save note.md` afegeix una nota des d'un fitxer, i `privacynotes save` sol llegeix el Markdown que li arriba per canonada. `--title` defineix el títol, `--tag work,ideas` afegeix etiquetes i `--folder Work` tria una carpeta quan l'accés local està activat.\n- `privacynotes ls`, `privacynotes search QUERY`, `privacynotes cat ID`, `privacynotes folders` i `privacynotes tags` exploren i llegeixen notes dins l'abast del teu accés local.\n- `privacynotes mv ID... --to F` i `privacynotes tag ID... --add a,b --remove c` organitzen fins a 100 notes alhora.\n- `privacynotes edit ID --base REV [FILE]` substitueix el cos d'una nota només si la seva revisió encara coincideix (o `--append` afegeix al final). Les edicions es rebutgen mentre la nota és oberta a PrivacyNotes, i el text anterior a l'edició es conserva a l'Historial de la nota.\n- `privacynotes rm ID...` i `privacynotes restore ID...` mouen notes cap a la paperera o fora d'ella.\n- `privacynotes status` mostra tant l'estat de la connexió al núvol com el de l'accés local (funciona sense `privacynotes login`).\n- `privacynotes logout` desconnecta el token de la safata d'entrada al núvol d'aquest ordinador.\n- `privacynotes mcp` executa l'ordre com a servidor MCP per a una app d'IA sense terminal, vegeu [MCP](/ca/help/mcp).\n- `privacynotes help` (o `privacynotes --help`) llista totes les ordres i opcions, i `privacynotes --version` mostra la versió.",
+        "Amb un agent de programació d'IA, connecta `privacynotes` una vegada a l'ordinador on s'executa l'agent i demana-ho amb paraules normals: «Desa aquest pla a les meves PrivacyNotes amb privacynotes save, amb l'etiqueta project» o «Cerca tasques de llançament a les meves notes de Feina». La mateixa ordre funciona als teus scripts i tasques programades:",
         "- `git log --oneline -20 | privacynotes save --title \"Recent commits\"` desa els teus últims commits.\n- `pbpaste | privacynotes save --tag inbox` desa el que has copiat, en un Mac.\n- `privacynotes save --tag daily report.md` en una tasca nocturna desa un informe generat.\n- Una tecla que triïs a la configuració del sistema també pot executar `privacynotes save`, vegeu [Puc afegir una nota amb una drecera de teclat, sense obrir l'app?](/ca/help/quick-note-shortcut)",
-        "Una nota admet fins a 700 KB de Markdown, 20 etiquetes i un títol de 200 caràcters, i `privacynotes` ho comprova abans d'enviar-la. Surt amb 0 quan la nota es desa, 1 quan el servidor la rebutja, 2 per una entrada incorrecta, 3 quan l'ordinador no està connectat i 4 quan no hi ha xarxa, de manera que un script pot reaccionar. Una nota desada espera, segellada, fins que s'obre una de les teves apps; si cap ho fa en 90 dies, o elimines l'ordinador abans, se suprimeix. Per desconnectar un ordinador, tria Elimina al costat seu a Configuració > CLI. El que poden veure l'ordre i un agent és a [Pot l'eina de línia d'ordres o un agent d'IA llegir les meves notes?](/ca/help/cli-security)."
+        "Una nota admet fins a 700 KB de Markdown, 20 etiquetes i un títol de 200 caràcters. Els codis de sortida permeten que els scripts reaccionin de manera neta: 0 fet, 1 rebutjada, 2 entrada incorrecta, 3 no connectat o app no accessible, 4 temps d'espera exhaurit o sense xarxa, 5 conflicte o nota oberta a l'app. Una nota desada al núvol espera, segellada, fins que s'obre una de les teves apps; si cap ho fa en 90 dies, o elimines l'ordinador abans, se suprimeix. El que poden veure l'ordre i un agent és a [Pot l'eina de línia d'ordres o un agent d'IA llegir les meves notes?](/ca/help/cli-security)."
       ]
     },
     "quick-note-shortcut": {
@@ -574,12 +579,13 @@
       ]
     },
     "mcp": {
-      "q": "Pot una app d'IA desar notes a PrivacyNotes amb MCP?",
+      "q": "Pot una app d'IA treballar amb PrivacyNotes mitjançant MCP?",
       "a": [
-        "Sí. MCP (Model Context Protocol) és la manera estàndard que tenen les apps d'IA d'afegir eines, i `privacynotes`, la interfície de línia d'ordres de PrivacyNotes, pot funcionar com una. Afegeix-lo una vegada, i en qualsevol xat pots demanar amb paraules normals: «Desa un resum d'aquest xat a les meves notes, amb l'etiqueta meeting.» L'app crida l'eina save_note de `privacynotes`, i la nota va a la carpeta Agent de les teves notes, a tots els teus dispositius després de la propera sincronització. L'eina només pot afegir notes, de manera que [un xat no pot obrir, canviar ni suprimir les que ja tens](/ca/help/no-ai). Forma part de Pro.",
-        "Primer [configura l'ordre `privacynotes`](/ca/help/command-line) al mateix ordinador i connecta'l amb `privacynotes login`. Després obre la configuració de MCP de la teva app d'IA, una pantalla de configuració o un fitxer com mcp.json, afegeix aquesta entrada sota `mcpServers` i reinicia l'app:",
+        "Sí. MCP (Model Context Protocol) és la manera estàndard que tenen les apps d'IA d'afegir eines, i `privacynotes`, la interfície de línia d'ordres de PrivacyNotes, funciona com a servidor MCP local. Afegeix-lo una vegada, i en qualsevol xat pots demanar amb paraules normals: «Desa un resum d'aquest xat a les meves notes, amb l'etiqueta meeting.» Si només tens activada la connexió al núvol, `save_note` afegeix notes a la carpeta Agent i no pot obrir, canviar ni suprimir les notes que ja tens. Forma part de Pro.",
+        "Quan també actives l'**Accés local** a Configuració > CLI a l'app d'escriptori d'aquell ordinador, el servidor MCP incorpora eines de lectura i gestió mentre PrivacyNotes és obert i desbloquejat: `list_notes`, `search_notes`, `read_note`, `list_folders`, `list_tags`, `move_notes`, `tag_notes`, `edit_note`, `trash_notes` i `restore_notes`. Cada eina respecta les carpetes i els interruptors d'accions que has triat, mai no lliura elements de la caixa forta, notes protegides amb PIN ni seccions protegides, i explica a l'app d'IA amb paraules planes si una acció està desactivada o l'app és tancada.",
+        "Primer [instal·la l'ordre `privacynotes`](/ca/help/command-line) des de Configuració > CLI (i connecta'l amb `privacynotes login` si vols desaments al núvol mentre l'app és tancada). Després obre la configuració de MCP de la teva app d'IA, una pantalla de configuració o un fitxer com mcp.json, afegeix aquesta entrada sota `mcpServers` i reinicia l'app:",
         "`\"privacynotes\": { \"command\": \"privacynotes\", \"args\": [\"mcp\"] }`",
-        "L'eina rep el Markdown, i opcionalment un títol i etiquetes, amb els mateixos límits que `privacynotes save`: 700 KB, 20 etiquetes i un títol de 200 caràcters. Quan alguna cosa impedeix desar, l'eina ho explica a l'app amb paraules, perquè l'app t'ho pugui dir: l'ordre encara no està connectada, la nota és massa gran o el servidor l'ha rebutjada.",
+        "Qualsevol nota que deixis llegir a una app d'IA pot ser enviada per aquesta app a l'empresa d'IA que la gestiona, així que comparteix només les carpetes que vulguis que vegi l'app ([més informació sobre la seguretat de la CLI](/ca/help/cli-security)).",
         "Si l'app diu que no pot iniciar `privacynotes`, indica la ruta completa com a ordre: la que mostra `which privacynotes`, o `where privacynotes` a Windows. Les apps iniciades des del Dock o el menú Inici sovint no veuen les rutes que veu el teu terminal. L'ordre necessita [Node.js](https://nodejs.org/en/download) 20 o posterior en aquest ordinador."
       ]
     },
@@ -587,14 +593,15 @@
       "q": "Hi ha una extensió de PrivacyNotes per al navegador?",
       "a": [
         "Sí, per a navegadors basats en Chromium i en Firefox en un ordinador, i és gratuïta. Desa la pàgina que estàs llegint com a nota, amb el text principal i les imatges, o com a marcador, et deixa escriure una nota nova pròpia, i pot mostrar els inicis de sessió, les targetes, les claus SSH i els marcadors del lloc on ets. Copia un valor amb un clic, o tria Emplena (o prem Alt+Shift+L) i l'extensió escriu a la pàgina l'inici de sessió d'aquest lloc. Mai no emplena formularis per si sola.",
-        "Obre Configuració > Extensió, afegeix l'extensió des de la botiga del navegador, tria què pot fer i després tria Crea un codi. Copia el codi d'un sol ús i enganxa'l a l'extensió. Per eliminar-la, tria Elimina al costat seu, a Extensions del navegador, a la mateixa pàgina. Una extensió no ocupa cap plaça de dispositiu. Un compte gratuït connecta un navegador; Pro en connecta fins a 10. [Com protegeix les teves notes](/ca/help/browser-extension-security)."
+        "Obre Configuració > Baixades > Extensió del navegador, afegeix l'extensió des de la botiga del navegador, tria què pot fer i després tria Crea un codi. Copia el codi d'un sol ús i enganxa'l a l'extensió. Per eliminar-la, tria Elimina al costat seu, a Extensions del navegador, a la mateixa pàgina. Una extensió no ocupa cap plaça de dispositiu. Un compte gratuït connecta un navegador; Pro en connecta fins a 10. [Com protegeix les teves notes](/ca/help/browser-extension-security)."
       ]
     },
     "cli-security": {
       "q": "Pot l'eina de línia d'ordres o un agent d'IA llegir les meves notes?",
       "a": [
-        "No. L'ordre `privacynotes` té un token que només pot afegir notes i una clau pública que només pot segellar una nota per al teu compte, mai la clau que obre les teves notes. Una nota es xifra a l'ordinador que l'executa i espera al servidor, segellada, fins que una de les teves apps l'obre i la desa a la carpeta Agent. Així que un agent, o qualsevol que copiï el token, pot afegir notes però no pot obrir, canviar ni suprimir les que ja tens.",
-        "El token es guarda en un fitxer que només el teu compte d'usuari en aquest ordinador pot llegir. Per tallar l'accés d'un ordinador a l'instant, tria Elimina al costat seu a Configuració > CLI; Desactiva els desconnecta tots. El servidor veu que ha arribat una nota, quan, i la seva mida arrodonida cap amunt. Els detalls són al nostre [model d'amenaces](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
+        "No per defecte. Si només tens activada la connexió al núvol, `privacynotes` guarda un token de només afegir i una clau pública que només pot segellar una nota per al teu compte, mai la clau que obre les teves notes. Una nota es xifra a l'ordinador que l'executa i espera al servidor, segellada, fins que una de les teves apps l'obre i la desa a la carpeta Agent.",
+        "En un ordinador d'escriptori pots activar opcionalment l'**Accés local** a Configuració > CLI (desactivat per defecte, per ordinador, mai sincronitzat). Mentre està activat i PrivacyNotes és obert i desbloquejat (fins i tot a la safata), `privacynotes` pot llistar, cercar, llegir, organitzar, editar o moure a la paperera notes dins les carpetes i accions que permetis, demanant-ho a l'app d'escriptori a través d'un sòcol local restringit al teu compte d'usuari. `privacynotes` continua sense guardar cap clau que obri les notes ni emmagatzemar cap nota. Els elements de la Caixa forta, les notes protegides amb PIN i les seccions protegides no es comparteixen mai, i la paperera no es pot buidar.",
+        "Mentre l'accés local està activat, qualsevol programa que s'executi sota el teu compte d'usuari en aquell ordinador el pot fer servir, i una app d'IA que llegeix una nota en pot enviar el text a l'empresa que la gestiona. Desactiva'l en qualsevol moment a Configuració > CLI, o elimina-hi un ordinador connectat al núvol. Tots els límits de seguretat són al nostre [model d'amenaces](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/THREAT_MODEL.md)."
       ]
     },
     "browser-extension-security": {
@@ -698,9 +705,9 @@
     "phrase-compromised": {
       "q": "S'ha filtrat la meva frase de recuperació. Què faig?",
       "a": [
-        "Dona la caixa forta per cremada. Una frase no es pot canviar ni rotar, perquè la frase és la clau amb què està xifrat tot - així que la solució és passar a una caixa forta nova. Primer, al compte antic, exporta-ho tot: Configuració > Còpia de seguretat > Manuals > «Tot, sense xifrar (.zip)».",
-        "Tanca la sessió, crea una caixa forta nova (12 paraules noves) i torna a importar l'exportació a Configuració > Còpia de seguretat > Restaura > «Còpia de seguretat completa (.zip)». Després [suprimeix el compte antic](/ca/help/delete-account) des de qualsevol dispositiu que encara hi tingui la sessió iniciada: Configuració > Compte > «Suprimeix el compte i les dades...». Això n'elimina les dades sincronitzades i deixa fora qualsevol que tingui la frase antiga. Si vas iniciar la sessió amb Google, Apple o GitHub, suprimeix primer el compte antic i després torna a iniciar la sessió amb el mateix compte de Google, Apple o GitHub per començar la caixa forta nova.",
-        "Dues coses a resoldre abans: [cancel·la l'emmagatzematge addicional que tinguis actiu](/ca/help/manage-storage-addon), perquè la supressió ho exigeix, i tingues present que [Pro es queda al compte on es va comprar](/ca/help/pro-after-leak) en comptes de passar a la caixa forta nova. Després desa la frase nova en un gestor de contrasenyes i enlloc més: tota la prevenció és aquesta."
+        "Canvia-la de seguida a Configuració > Seguretat > Frase amb «Canvia la frase». L'app crea una frase nova, la frase filtrada deixa de funcionar a tot arreu i les teves notes, fitxers, historial, Pro i ID del compte es mantenen. Tots els altres dispositius demanen la frase nova una vegada, i els navegadors connectats i la línia d'ordres es tornen a connectar.",
+        "Al primer pas, desmarca qualsevol inici de sessió connectat o factor de 2FA que no reconeguis: s'eliminarà amb el canvi. Després [activa el 2FA](/ca/help/enable-2fa) si està desactivat, perquè algú que tingui la frase filtrada la podria canviar abans, i amb el 2FA activat també necessita el teu telèfon. Revisa Configuració > Compte > «Dispositius registrats» i [elimina qualsevol dispositiu](/ca/help/remove-device) que no coneguis.",
+        "Les dades escrites abans del canvi es tornen a xifrar en segon pla a cadascun dels teus dispositius que té la frase nova. Desa la frase nova en paper o en un gestor de contrasenyes a part i enlloc més."
       ]
     },
     "lost-device": {
@@ -708,6 +715,13 @@
       "a": [
         "Des de qualsevol dispositiu amb la sessió iniciada, obre Configuració > Compte > «Dispositius registrats» i [elimina el que has perdut](/ca/help/remove-device). El pròxim cop que aquell dispositiu es connecti, se li tanca la sessió i se n'esborren les dades locals, aproximadament un minut després del seu pròxim ús. Queda a la llista de «Eliminats fa poc» durant 72 hores perquè puguis confirmar que ja no hi és.",
         "Activa el bloqueig de l'aplicació (PIN o biometria) en tot allò portàtil i deixa activat el bloqueig de pantalla del teu sistema operatiu. Un dispositiu s'esborra tan bon punt es torna a connectar, així que fins llavors són aquestes barreres locals les que hi ha entre un telèfon perdut i les teves notes. La clau de debò és la frase: qualsevol que la tingui pot tornar a iniciar la sessió. Si sospites que és la mateixa frase la que s'ha filtrat, segueix més aviat el [protocol per a una frase filtrada](/ca/help/phrase-compromised)."
+      ]
+    },
+    "own-storage-lost-device": {
+      "q": "He perdut un dispositiu que feia servir el meu propi emmagatzematge. Què faig?",
+      "a": [
+        "[Elimina el dispositiu](/ca/help/lost-device) com amb qualsevol dispositiu perdut. Després crea una clau o contrasenya nova al teu proveïdor d'emmagatzematge, suprimeix-hi la clau antiga i tria «Fes servir una clau nova» o «Fes servir una contrasenya nova» a la targeta del teu emmagatzematge a Configuració > Emmagatzematge > Emmagatzematge propi. El dispositiu perdut guardava el secret del teu emmagatzematge, i només un de nou al proveïdor li barra l'accés.",
+        "Canviar només la frase no ho faria, ja que el secret d'emmagatzematge no arriba mai al nostre servidor. Les notes, imatges i fitxers que encara esperaven pujar des del dispositiu perdut es perden amb ell, per exemple en un telèfon que era lluny d'un NAS al qual només accedeixes des de casa. El que ja és al teu emmagatzematge s'hi queda."
       ]
     },
     "device-limit": {
@@ -758,6 +772,13 @@
       "a": [
         "No. La sincronització manté tots els dispositius iguals, així que quan se suprimeix una nota en un dispositiu, se suprimeix en tots. Un error, un bug o un dispositiu robat poden eliminar notes arreu alhora, i la sincronització no les pot tornar.",
         "Una còpia de seguretat és una còpia d'un dia anterior que la sincronització no toca. Les [còpies de seguretat automàtiques](/ca/help/automatic-backups) escriuen aquesta còpia en una carpeta que triïs i conserven diversos dies de còpies. Si una còpia conté molts menys elements que l'anterior, i aquella en tenia 20 o més, PrivacyNotes conserva les còpies més antigues fins que ho confirmis, així que una caixa forta buidada per accident no fa fora les teves bones còpies."
+      ]
+    },
+    "own-storage-backup": {
+      "q": "PrivacyNotes fa còpia de seguretat del meu propi emmagatzematge?",
+      "a": [
+        "No. Del teu emmagatzematge t'has de cuidar tu: no el podem reparar ni restaurar, i la nostra còpia de seguretat no el cobreix. Si el teu emmagatzematge perd una versió d'una nota, una imatge o un fitxer, allà desapareix fins que un dels teus dispositius que encara el conserva el torna a pujar. Les [còpies de seguretat automàtiques](/ca/help/automatic-backups) continuen funcionant, així que mantén-les activades.",
+        "«Comprova el meu emmagatzematge» a Configuració > Emmagatzematge > Emmagatzematge propi llista les notes i els fitxers que falten al teu emmagatzematge i ofereix tornar-hi a posar els que conserva aquest dispositiu. El teu emmagatzematge també guarda coses pel seu compte: en un bucket que conserva versions antigues, s'hi queden després d'una supressió i després d'un canvi de frase fins que les elimines a la consola del proveïdor, i Nextcloud conserva els fitxers suprimits i substituïts a la seva paperera i a les versions fins que caduquen."
       ]
     },
     "backup-cloud-folder": {
@@ -823,11 +844,19 @@
         "Després obre Configuració > Còpia de seguretat > Restaura, tria «Còpia de seguretat xifrada (.pnbackup, .pnbackupz)» i escull el fitxer més nou de [la carpeta de còpies](/ca/help/automatic-backups). La restauració afegeix el que falta al compte i conserva el que ja hi és ([com funciona una restauració](/ca/help/restore-backup)). Una còpia xifrada només s'obre al compte que la va fer."
       ]
     },
+    "restore-own-storage": {
+      "q": "Com puc restaurar les meves notes des del meu propi emmagatzematge?",
+      "a": [
+        "A les apps d'escriptori (macOS, Windows i Linux) o a les apps d'iPhone i Android, a la pantalla d'inici d'un dispositiu sense compte, tria «Restaura des del meu emmagatzematge». Necessita la teva frase de recuperació, l'adreça del teu emmagatzematge i el seu secret, res nostre: l'app només llegeix del teu emmagatzematge i no demana res als nostres servidors.",
+        "L'app demana el secret en una finestra pròpia, que indica el teu emmagatzematge i cap compte: llegeix l'adreça abans d'escriure. La caixa forta es queda en aquell dispositiu fins que iniciïs la sessió. Si feies servir un PIN, torna'l a establir: no és al teu emmagatzematge. L'historial es queda al teu emmagatzematge, sense llegir-se.",
+        "Una nota perduda o que no s'obre queda fora i es compta. Després d'un canvi de frase, una restauració necessita que algun dels teus dispositius s'hagi sincronitzat des d'aleshores. L'ID del compte de Configuració > ID & Sync només evita cercar la teva carpeta i no obre res que no obri la teva frase."
+      ]
+    },
     "backup-lost-phrase": {
       "q": "He perdut la meva frase de recuperació. Les meves còpies de seguretat encara m'ajuden?",
       "a": [
         "No, si ningú no et pot tornar a fer iniciar la sessió. Una còpia xifrada només s'obre amb la clau de la teva frase, així que amb autocustòdia i sense frase, ningú no la pot obrir, i nosaltres tampoc. Si ens vas deixar desar la teva clau quan et vas registrar amb Google, Apple o GitHub, inicia la sessió amb aquest inici de sessió, i les teves còpies s'obren com abans ([frase perduda](/ca/help/lost-phrase)).",
-        "Un «Tot, sense xifrar (.zip)» fet a mà és l'únic fitxer que es restaura en un compte nou, perquè no necessita cap frase. La millor solució costa deu segons: desa avui la teva frase de recuperació en un gestor de contrasenyes."
+        "Un «Tot, sense xifrar (.zip)» fet a mà és l'únic fitxer que es restaura en un compte nou, perquè no necessita cap frase. La millor solució costa deu segons: desa avui la teva frase de recuperació en paper o en un gestor de contrasenyes a part."
       ]
     },
     "restore-backup": {
@@ -861,7 +890,7 @@
     "upload-failed": {
       "q": "Per què ha fallat la pujada del meu fitxer?",
       "a": [
-        "L'error et diu quin sostre has tocat. Per fitxer: 5 MB al pla gratuït, 50 MB amb Pro, [100 MB amb qualsevol emmagatzematge addicional](/ca/help/storage-addons). En total: tot el que sincronitzes ha de cabre en l'emmagatzematge del teu compte (50 MB al pla gratuït, 500 MB amb Pro, més amb emmagatzematge addicional), així que una quota plena fa fallar una pujada encara que el fitxer sigui petit. S'accepta qualsevol tipus de fitxer.",
+        "L'error et diu quin sostre has tocat. Per fitxer: 5 MB al pla gratuït, 50 MB amb Pro, [100 MB amb qualsevol emmagatzematge addicional](/ca/help/storage-addons). En total: tot el que sincronitzes ha de cabre en l'emmagatzematge del teu compte (50 MB al pla gratuït, 1 GB amb Pro, més amb emmagatzematge addicional), així que una quota plena fa fallar una pujada encara que el fitxer sigui petit. S'accepta qualsevol tipus de fitxer.",
         "Comprova la barra d'emmagatzematge a la vista Fitxers o a Configuració > Emmagatzematge, i després tria la solució més barata: [allibera espai](/ca/help/storage-usage), millora el pla o redueix el fitxer (les fotos del telèfon sovint són originals de diversos MB; [un JPEG comprimit](/ca/help/image-quality) ocupa una fracció de la mida). Una pujada que falla per manca de connexió no es perd, es conserva: el fitxer es queda en aquest dispositiu i es puja sol quan tornes a ser en línia, i fins llavors Configuració > ID & Sync el compta com a pendent."
       ]
     },
@@ -878,6 +907,13 @@
         "Només la còpia del servidor. Quan l'interruptor està activat i cap dels teus dispositius es connecta, i no s'utilitza cap extensió del navegador ni cap línia d'ordres connectades, durant el període que has triat, d'1 mes a 5 anys, el servidor suprimeix les teves notes xifrades, el seu historial, els teus fitxers i la teva configuració. Com a marge de seguretat, espera dues setmanes més després que acabi el període abans de suprimir res (rarament fins a tres setmanes, quan molts comptes vencen alhora): un dispositiu que es connecti durant aquest temps encara atura la supressió. El teu compte es manté, de manera que la frase de recuperació et continua iniciant la sessió, i Pro es manté. Una subscripció d'emmagatzematge també es manté i es continua renovant. No rebràs cap avís per correu electrònic, i la supressió no es pot desfer. Les còpies xifrades dels fitxers suprimits poden quedar a la nostra paperera de fitxers i a les còpies de seguretat fins a 40 dies.",
         "Els teus dispositius conserven les seves notes. Quan un dispositiu torna a connectar-se després d'una supressió, deixa de sincronitzar i primer t'ho pregunta: baixa una còpia de seguretat de tot el que conté, que més endavant pots [restaurar](/ca/help/restore-backup), i després treu les notes d'aquell dispositiu. Llavors tanca la sessió, i el pròxim inici de sessió comença en el compte buit. Un fitxer que aquest dispositiu no va obrir mai pot haver desaparegut ja del servidor, i aleshores la còpia de seguretat l'indica com a absent. Mantén l'app actualitzada a tots els dispositius, perquè una versió antiga no t'ho pot preguntar abans.",
         "Activa'l a Configuració > ID & Sync > \"Interruptor d'home mort\" i tria el període. Obrir l'app amb connexió a qualsevol dels teus dispositius, o utilitzar una extensió del navegador o una línia d'ordres connectades, torna a posar el temps a zero, així que retira la línia d'ordres que desa per ella mateixa o l'interruptor l'espera. La \"Data de supressió\" d'aquesta pestanya mostra el primer dia en què es pot fer la supressió, amb les dues setmanes incloses. Desactiva l'interruptor quan vulguis per aturar-lo."
+      ]
+    },
+    "own-storage-dead-mans-switch": {
+      "q": "Què fa l'interruptor d'home mort al meu propi emmagatzematge?",
+      "a": [
+        "El buida, a través dels teus dispositius. El nostre servidor no pot arribar al teu emmagatzematge, així que quan l'interruptor s'activa suprimeix la seva banda, i el primer dels teus dispositius que es connecti després suprimeix les notes, l'historial, la configuració i els fitxers d'aquest compte al teu emmagatzematge. Un dispositiu només ho fa quan la seva pròpia configuració diu que vas activar l'interruptor mentre les teves notes ja hi eren, i el nostre servidor no pot escriure aquesta configuració. Si cap dispositiu teu torna a connectar-se, el teu contingut xifrat es queda al teu emmagatzematge.",
+        "Així que activa l'interruptor des d'una app d'escriptori (macOS, Windows o Linux) o des de l'app d'iPhone o d'Android: un dispositiu que no pot arribar al teu emmagatzematge no ho pot configurar. Si el vas activar abans que les teves notes s'hi moguessin, Configuració > ID & Sync > «Interruptor d'home mort» et demana que el desactivis i el tornis a activar. Cada dispositiu continua oferint una còpia de seguretat de la seva pròpia còpia abans d'eliminar-la, tal com passa amb [el que suprimeix l'interruptor](/ca/help/dead-mans-switch)."
       ]
     },
     "leaving": {
@@ -1027,7 +1063,7 @@
       "q": "Què passa si esborro les dades del navegador o les galetes?",
       "a": [
         "L'app web guarda les teves notes a l'emmagatzematge del navegador, així que esborrar les dades de lloc de PrivacyNotes elimina la còpia local i et tanca la sessió. Tot el que ja s'havia sincronitzat és fora de perill: inicia la sessió amb la teva frase de recuperació i torna. El que encara no s'havia sincronitzat es perd, perquè nosaltres no en vam tenir mai cap còpia.",
-        "Per tant fes dues coses. Comprova que el peu de pàgina diu \"Sincronitzat\" abans d'esborrar res, i guarda la teva frase en un gestor de contrasenyes, perquè un navegador buidat no te la pot demanar amablement. [Les apps d'escriptori i mòbil](/ca/help/platforms) no s'hi veuen afectades gens: [tenen el seu propi emmagatzematge](/ca/help/data-on-disk), que una neteja del navegador no toca mai."
+        "Per tant fes dues coses. Comprova que el peu de pàgina diu \"Sincronitzat\" abans d'esborrar res, i guarda la teva frase en paper o en un gestor de contrasenyes a part, perquè un navegador buidat no te la pot demanar amablement. [Les apps d'escriptori i mòbil](/ca/help/platforms) no s'hi veuen afectades gens: [tenen el seu propi emmagatzematge](/ca/help/data-on-disk), que una neteja del navegador no toca mai."
       ]
     },
     "phrase-not-saved": {
@@ -1097,8 +1133,8 @@
     "pro-after-leak": {
       "q": "S'ha filtrat la meva frase de recuperació. Perdo Pro?",
       "a": [
-        "Pro es queda al compte on el vas comprar, i aquest compte pertany a la teva frase de recuperació. Si la frase es filtra i passes a una caixa forta nova, Pro no ve amb tu, i ningú no el pot traspassar a mà, ni tan sols nosaltres. L'aplicació t'ho avisa quan et registres i un altre cop abans de tancar la sessió.",
-        "Si vas comprar Pro en els últims 30 dies, pots obtenir un [reemborsament complet](/ca/help/refunds) i tornar-lo a comprar a la caixa forta nova. Cada reemborsament ens costa comissions de pagament, així que reserva'l per a una filtració real. Els passos per traslladar les notes i tancar la caixa forta antiga són a [què fer si se't filtra la frase](/ca/help/phrase-compromised). Desa la frase nova en un gestor de contrasenyes i no l'escriguis enlloc més."
+        "No. Canvia la frase a Configuració > Seguretat > Frase amb «Canvia la frase», i Pro es manté, perquè pertany al teu compte, no a les paraules. Les teves notes, fitxers, emmagatzematge addicional i ID del compte també es mantenen.",
+        "Els passos i què cal revisar després són a [què fer si se't filtra la frase](/ca/help/phrase-compromised). Activa el [2FA](/ca/help/enable-2fa) després del canvi i desa la frase nova en paper o en un gestor de contrasenyes a part, sense escriure-la enlloc més."
       ]
     },
     "business-use": {
@@ -1121,6 +1157,57 @@
       "a": [
         "L'espai torna aproximadament un dia després de suprimir. Un fitxer suprimit continua comptant [per a la teva quota](/ca/help/storage-usage) fins que el fitxer xifrat mateix s'elimina de l'emmagatzematge, al servidor igual que en aquest dispositiu. Quan ja s'ha eliminat, prem la icona d'actualitzar del costat de la barra si encara mostra la xifra antiga: torna a comptar des del servidor. Un dispositiu que ha estat fora de línia manté el seu darrer recompte fins que es posa al dia.",
         "Aquesta espera pel fitxer xifrat és deliberada. Esborrar un fitxer de l'emmagatzematge és definitiu, no hi ha paperera d'on repescar-lo. Un dispositiu que no ha acabat de sincronitzar té una imatge incompleta de les teves notes, així que podria esborrar una imatge que una altra nota encara mostra. Per això un fitxer espera com a mínim 24 hores, i només el retira un dispositiu que ha completat una sincronització neta. Fins llavors continua comptant, així que suprimeix aviat quan siguis a prop del teu límit."
+      ]
+    },
+    "own-storage": {
+      "q": "Puc guardar les meves notes i fitxers al meu propi bucket S3 o en una carpeta WebDAV?",
+      "a": [
+        "Sí, amb Pro, sense cost addicional. Configuració > Emmagatzematge > Emmagatzematge propi mou les teves notes, el seu historial, la teva configuració, les teves imatges i els teus fitxers a l'emmagatzematge que triïs, xifrats primer al teu dispositiu. Funciona amb [proveïdors compatibles d'S3 i WebDAV](/ca/help/own-storage-supported). Nosaltres continuem gestionant l'inici de sessió, la sincronització i les actualitzacions, i [una petita part es queda amb nosaltres](/ca/help/own-storage-what-moves).",
+        "Necessites un bucket o una carpeta, millor si és buida, [una clau o un usuari propis](/ca/help/own-storage-providers) que hi puguin llegir, escriure, llistar i suprimir, i una adreça https amb [un certificat públic](/ca/help/own-storage-certificate). La configuració prova el teu emmagatzematge, després ho copia tot i comprova cada element abans que el teu compte faci el canvi. Funciona a les apps d'escriptori (macOS, Windows i Linux) i a les apps d'iPhone i Android. L'app arriba al teu emmagatzematge directament, mai a través d'un servidor intermediari del sistema, així que una xarxa que només deixa sortir trànsit per un servidor intermediari la bloqueja."
+      ]
+    },
+    "own-storage-supported": {
+      "q": "Quins proveïdors d'emmagatzematge funcionen amb l'emmagatzematge propi?",
+      "a": [
+        "Funciona qualsevol bucket compatible amb S3 o servidor WebDAV que admeti la protecció contra la sobreescriptura. La prova de configuració integrada ho comprova automàticament abans que es mogui res:",
+        "- **Compatibles amb S3:** Cloudflare R2, Amazon S3, Hetzner, Wasabi, Scaleway, OVHcloud, RustFS i SeaweedFS.\n- **WebDAV:** Nextcloud, Synology WebDAV Server i Apache.\n- **No compatibles:** Backblaze B2, Garage, nginx i rclone WebDAV no ofereixen protecció contra la sobreescriptura i es rebutgen per evitar la pèrdua de dades.\n- **Discos al núvol per a consumidors:** iCloud, Google Drive, Dropbox i OneDrive no ofereixen emmagatzematge estàndard S3 ni WebDAV.\n- **Proton Drive:** encara no és compatible per limitacions de la banda de Proton: el seu SDK està restringit a l'ús personal i no comercial i exigeix claus de compte complet en lloc d'una clau limitada a una carpeta.",
+        "Per tenir una còpia xifrada en un disc al núvol, apunta [les còpies de seguretat automàtiques a una carpeta sincronitzada](/ca/help/backup-cloud-folder) a l'escriptori. Consulta la [configuració del proveïdor](/ca/help/own-storage-providers) per veure els permisos."
+      ]
+    },
+    "own-storage-what-moves": {
+      "q": "Què es mou al meu propi emmagatzematge i què es queda a PrivacyNotes?",
+      "a": [
+        "Les teves notes, el seu historial, la teva configuració, les teves imatges i els teus fitxers es mouen, xifrats. El nostre servidor conserva el teu compte, els teus dispositius i Pro, i un petit índex per nota: el seu ID, la versió, l'hora d'edició i si s'ha suprimit. On és el teu emmagatzematge (l'adreça, el bucket o la carpeta, l'ID de clau o el nom d'usuari) també es desa amb nosaltres, bloquejat amb una clau derivada de la teva frase de recuperació. [El secret del teu emmagatzematge no arriba mai a nosaltres](/ca/help/own-storage-secret). El teu PIN es queda amb nosaltres, xifrat.",
+        "L'extensió del navegador, la línia d'ordres i les burn notes continuen funcionant: les seves petites còpies de sincronització xifrades i la safata d'entrada es queden als servidors de PrivacyNotes mentre les teves notes, l'historial, la configuració i els fitxers viuen al teu propi emmagatzematge. Les nostres còpies de les teves notes i fitxers s'eliminen una setmana després del trasllat, cadascuna només després que un dels teus dispositius hagi comprovat que el teu emmagatzematge la conserva."
+      ]
+    },
+    "own-storage-devices": {
+      "q": "Per què un dispositiu no mostra cap nota després de passar al meu propi emmagatzematge?",
+      "a": [
+        "Aquest dispositiu no pot arribar al teu emmagatzematge. L'app web encara no pot, així que un cop les teves notes són al teu emmagatzematge mostra un avís en lloc de les teves notes, el seu historial i la teva configuració. Les apps d'escriptori (macOS, Windows i Linux) i les apps d'iPhone i Android sí que poden. Abans del trasllat, la configuració indica cadascun dels teus dispositius que no ho pot fer.",
+        "Allò que aquest dispositiu ja conserva s'hi queda, darrere de l'avís, i ja no se n'envia res a PrivacyNotes. L'avís ofereix una còpia de seguretat de tot plegat, incloses les edicions que mai no va enviar, que pots [restaurar](/ca/help/restore-backup) en una app que arribi al teu emmagatzematge. L'inici de sessió, la llista de dispositius i el pla i la facturació continuen funcionant allà."
+      ]
+    },
+    "own-storage-secret": {
+      "q": "On he de guardar la clau secreta o la contrasenya del meu propi emmagatzematge?",
+      "a": [
+        "En un lloc segur fora de PrivacyNotes, com ara en paper o en un gestor de contrasenyes a part (no dins de la Caixa forta de PrivacyNotes). Nosaltres no la rebem mai. Cadascun dels teus dispositius te la demana una vegada i la guarda en aquell dispositiu, de manera que cada dispositiu nou te la torna a demanar, i nosaltres no te la podem retornar.",
+        "Si la perds, crea una clau o contrasenya nova al teu proveïdor. Després, a la targeta del teu emmagatzematge a Configuració > Emmagatzematge > Emmagatzematge propi, tria «Fes servir una clau nova» o «Fes servir una contrasenya nova». Cadascun dels teus altres dispositius confirma el canvi i te la demana una vegada. Amb S3, una clau nova porta un ID de clau nou.",
+        "L'app només demana el secret en una finestra pròpia, que indica el teu emmagatzematge i el teu compte: llegeix l'adreça que indica abans d'escriure. Qualsevol altra cosa que et demani el secret del teu emmagatzematge, inclòs un quadre dins de la pàgina, no és l'app."
+      ]
+    },
+    "own-storage-providers": {
+      "q": "Com configuro Nextcloud, Synology o un bucket per a PrivacyNotes?",
+      "a": [
+        "Dona a PrivacyNotes un accés propi que arribi només a un lloc. A Nextcloud, crea un usuari només per a PrivacyNotes i una contrasenya d'aplicació per a ell, perquè una contrasenya d'aplicació del teu propi usuari accedeix a tots els teus fitxers, calendaris i contactes. A Synology, fes servir un usuari que no sigui administrador, amb permisos només sobre una carpeta compartida. Per a un bucket, crea una clau d'accés que pugui llegir, escriure, llistar i suprimir en aquest bucket i en res més. A Amazon S3, crea un usuari IAM la política del qual només inclogui aquest bucket, i després una clau d'accés per a ell.",
+        "Dos comptes en un mateix bucket només es mantenen separats mitjançant claus que accedeixin cadascuna a la carpeta d'un sol compte, ja que una clau per a tot el bucket accedeix a tots dos. Per tant, dona a cada compte el seu propi bucket o, a WebDAV, el seu propi usuari. A WebDAV, crea primer la carpeta i fes servir la seva adreça completa, com ara `https://cloud.example.net/remote.php/dav/files/anna/PrivacyNotes/`. A Synology té un aspecte com `https://<name>.synology.me:5006/<shared folder>/`."
+      ]
+    },
+    "own-storage-certificate": {
+      "q": "El meu NAS fa servir el seu propi certificat. Com n'aconsegueixo un que l'app accepti?",
+      "a": [
+        "L'app només accepta certificats d'autoritats de certificació públiques. Un NAS amb el certificat que portava de fàbrica falla la prova amb «El teu NAS fa servir el seu propi certificat, que l'app no pot comprovar.», i el mateix passa amb un certificat d'una autoritat de certificació domèstica. Hi ha tres maneres d'obtenir un certificat públic:",
+        "- L'adreça gratuïta que ofereix el fabricant del teu NAS, amb un certificat de Let's Encrypt (Synology, QNAP). Es comprova per DNS i no necessita cap port obert.\n- Un nom de Tailscale, amb HTTPS activat a la teva tailnet. Cada dispositiu que el faci servir ha de ser a la teva tailnet, i el nom de la màquina apareix als registres públics de certificats. `tailscale serve` renova el certificat tot sol; un fitxer de `tailscale cert` s'ha de renovar a mà abans que caduqui.\n- Un domini propi, amb un certificat de Let's Encrypt. La comprovació habitual necessita el port 80 obert."
       ]
     },
     "spoiler-text": {
@@ -1153,6 +1240,17 @@
         "Aquestes són les funcions, i es combinen amb `+`, `-`, `*`, `/`, `^` per a una potència, i parèntesis:",
         "- `SUM`, `PRODUCT`, `AVG`, `MEDIAN`, `MIN`, `MAX` i `COUNT` actuen sobre un interval, com a `=SUM(B2:B10)`\n- `ABS`, `SQRT`, `SIGN`, `CEIL`, `FLOOR`, `ROUND` i `LOG` actuen sobre un sol valor, com a `=ROUND(B7, 2)`\n- `PI`, `E`, `TAU` i `PHI` són constants, i `RAND` dona un nombre aleatori\n- `=B7-B2` resta una cel·la d'una altra, i `=SUM(B2:B10)*0.2` calcula un percentatge d'un total",
         "Fes clic en una cel·la que mostra un resultat i la fórmula torna, a punt per canviar-la. La teva nota desa la fórmula mateixa, mai el resultat, així que una exportació i qualsevol altra app de Markdown mostren `=SUM(B2:B10)` exactament com ho vas escriure."
+      ]
+    },
+    "gpx-tracks": {
+      "q": "Puc afegir traces GPS, rutes o fitxers GPX a una nota?",
+      "a": [
+        "Sí. Arrossega un fitxer `.gpx`, `.kml`, `.kmz` o `.geojson` directament dins d'una nota, o tria **Mapa / ruta GPS** al menú Insereix de la barra d'eines i canvia a **Traçat / ruta**. Per a arxius comprimits complets de Strava, Google Maps, Organic Maps o una carpeta de fitxers GPX, obre Configuració > Transferència > Importa.",
+        "Per provar tots els gràfics i estadístiques compatibles alhora, baixa el fitxer GPX d'exemple i deixa'l anar dins d'una nota (o importa'l a Configuració > Transferència > Importa).",
+        "[Traça GPX d'exemple (.gpx)](/help/gpx-track-example.gpx)",
+        "PrivacyNotes dibuixa la ruta en un mapa allotjat per nosaltres (`maps.privacynotes.app`) i mostra només les estadístiques i els gràfics presents al teu fitxer:",
+        "- Distància, temps en moviment i temps total, ritme o velocitat mitjans i màxims, i desnivell positiu i negatiu\n- Gràfics interactius on pots passar el punter o arrossegar per moure un punt en directe al llarg del recorregut: Elevació, Ritme / Velocitat, Freqüència cardíaca i Potència\n- Parcials per quilòmetre o per milla que ressalten cada tram al mapa quan hi fas clic\n- Cadència, temperatura ambient, calories i xips de punts de pas amb nom quan figuren al fitxer",
+        "Canvia entre **Mètriques (km, m, °C)** i **Imperials (mi, ft, °F)** a Configuració > Calendari > Data i hora. Els traçats es desen dins de blocs de Markdown estàndard i es xifren al teu dispositiu amb la resta de la nota, i pots exportar qualsevol traçat de nou a un fitxer `.gpx` en qualsevol moment."
       ]
     },
     "statistics": {
@@ -1202,23 +1300,34 @@
     "ninja-quick-add": {
       "q": "Com afegeixo un esdeveniment o una tasca escrivint una frase?",
       "a": [
-        "Prem Cmd+K o Ctrl+K, escriu `+` i la frase, per exemple `+Dentista divendres 15:00 1 h abans`, i prem Retorn. Ninja llegeix el dia, l'hora, una durada, una repetició i un avís, i la resta es converteix en el títol. Cada part que ha llegit es mostra com a xip abans que premis Retorn, així que veus el resultat primer. Prem Q a qualsevol lloc per obrir el quadre amb `+` ja escrit.",
-        "Posa `tasca`, `nota` o `diari` al principi o al final per triar el tipus; si no hi poses res, obtens un esdeveniment. `/Viatge` el posa en una carpeta, `#escola` hi afegeix una etiqueta i `@feina` l'arxiva en un espai. Per mantenir una paraula com a text, posa-la entre cometes (`\"Divendres\" festa`) o fes clic al seu xip. Mira [les dates que entén Ninja](/ca/help/ninja-dates). Ninja i el calendari són gratuïts, i [els avisos sonen amb Pro](/ca/help/reminders)."
+        "Prem Cmd+K o Ctrl+K, escriu `+` i la frase, per exemple `+Dentista divendres 15:00 1 h abans`, i prem Retorn. Ninja llegeix el dia, l'hora, una durada, una repetició, un avís i una prioritat, i la resta es converteix en el títol. Cada part que ha llegit es mostra com a xip abans que premis Retorn, així que veus el resultat primer. Prem Q a qualsevol lloc per obrir el quadre amb `+` ja escrit.",
+        "Posa `tasca`, `nota` o `diari` al principi o al final per triar el tipus; si no hi poses res, obtens un esdeveniment (o una llista de tasques quan escrius una prioritat sense data). `/Viatge` el posa en una carpeta, `#escola` hi afegeix una etiqueta, `@feina` l'arxiva en un espai i `high priority` o `p1` defineix la prioritat. Vens d'una altra app? [Ninja també entén les dreceres d'afegit ràpid de Super Productivity, Todoist, TickTick, Obsidian i més](/ca/help/ninja-short-syntax), i les tradueix a paraules normals mentre escrius. Per mantenir una paraula com a text, posa-la entre cometes (`\"Divendres\" festa`) o fes clic al seu xip. Mira [les dates que entén Ninja](/ca/help/ninja-dates). Ninja i el calendari són gratuïts, i [els avisos sonen amb Pro](/ca/help/reminders)."
       ]
     },
     "ninja-dates": {
       "q": "Quines dates i hores puc escriure a Ninja?",
       "a": [
-        "Ninja llegeix les dates tal com les diries a una persona. Escriu només una data, com ara `demà` o `31 oct`, i la primera fila obre el calendari en aquell dia. Després de `+`, les mateixes paraules fixen el dia d'un element nou:",
-        "- Dies: `aquesta nit`, `aquest dissabte`, `passat demà`, `31 oct`, `2026-12-24`\n- Hores i durades: `migdia`, `15:00`, `15:00 durant 30 minuts`, `durant 3 dies`\n- Intervals: `de divendres a diumenge`, `20-25 oct`\n- Repeticions: `cada dia`, `cada dilluns i dimecres`, `cada divendres fins al 20 de desembre`, `cada dilluns, 10 vegades`\n- Avisos: `1 h abans`, `avís 1 dia i 1 hora abans`",
-        "Una data en xifres segueix el **Format de data** de Configuració > Data i hora, de manera que `24/12` es llegeix amb el mes primer o el dia primer segons el que hagis triat. Un any continua sent un any: `31 oct 2027` no són mai les 20:27. Les paraules de les dates segueixen la llengua de l'app, i la paraula `afegeix` funciona com `+` en català i en anglès (`add`). [Ninja és gratuït](/ca/help/ninja)."
+        "Ninja llegeix les dates tal com les diries a una persona. Escriu només una data, com ara `demà` o `31 oct`, i la primera fila obre el calendari en aquell dia. Després de `+`, les mateixes paraules programen un element nou, i abans de `>>` [defineixen un recordatori o una repetició en línia en una tasca](/ca/help/ninja-add-to-list) (a les 9:00 si no indiques cap hora):",
+        "- Dies: `aquesta nit`, `aquest dissabte`, `passat demà`, `en 3 dies`, `31 oct`, `2026-12-24`\n- Hores i durades: `migdia`, `15:00`, `9-17`, `15:00 durant 30 minuts`, `durant 3 dies`\n- Intervals: `de divendres a diumenge`, `20-25 oct`\n- Repeticions: `cada dia feiner`, `cada dos divendres`, `últim divendres de cada mes`, `cada divendres fins al 20 de desembre`, `cada dilluns, 10 vegades`\n- Avisos d'esdeveniment: `1 h abans`, `avís 1 dia i 1 hora abans`",
+        "Una data en xifres segueix el **Format de data** de Configuració > Calendari > Data i hora, de manera que `24/12` es llegeix amb el mes primer o el dia primer segons el que hagis triat. Un any continua sent un any: `31 oct 2027` no són mai les 20:27. Les paraules de les dates segueixen la llengua de l'app, i la paraula `afegeix` funciona com `+` en català i en anglès (`add`). Prefereixes les dreceres amb símbols d'una altra app? Consulta la [sintaxi d'afegit ràpid compatible](/ca/help/ninja-short-syntax). [Ninja és gratuït](/ca/help/ninja), i [els recordatoris sonen amb Pro](/ca/help/reminders)."
+      ]
+    },
+    "ninja-short-syntax": {
+      "q": "Ninja entén la sintaxi d'afegit ràpid de Todoist, Super Productivity, TickTick o altres apps?",
+      "a": [
+        "Sí - i mai no n'has de memoritzar res. Ninja està pensat per entendre paraules naturals i planes en la teva llengua, sense cap sintaxi per aprendre. Tot i així, si els teus dits ja coneixen les dreceres d'una altra app, Ninja (`Cmd+K` o `Q`), la captura en llistes amb `>>` i la casella d'afegit ràpid de Tasques també les entenen - i et mostren discretament la versió en paraules normals a sota mentre escrius.",
+        "`+Cafè amb l'Anna #amics @13:00 t60m p1`",
+        "Aquesta línia crea un element per avui de 13:00 a 14:00, amb l'etiqueta `#amics` i prioritat Alta (`P1`) - i Ninja et xiuxiueja `No calen símbols: 13:00 durant 60m prioritat alta` just a sota. Fes clic al suggeriment per passar a paraules normals, o fes clic en qualsevol xip per mantenir aquella paraula al títol.",
+        "**Sintaxi compatible per app:**",
+        "- **Super Productivity:** `@13:00`, `@14h30`, `@tomorrow`, `@2mon`, `@every fri`, `@daily`, `!fri` (data), `t60m` / `1h30m` / `1.5h` / `t60m/t25m` (durada), `+Carpeta`, `#etiqueta`, `p1`-`p3`\n- **Todoist:** `p1`-`p3`, `tod` / `tom` / `tmrw`, `ev fri`, `{fri}` o `{2026-12-12}`, `for 30m`\n- **TickTick:** `!high` / `!med` / `!low`, `~Carpeta`, `#etiqueta`, dates naturals\n- **Things 3:** `#etiqueta`, `tod` / `tom`, `this evening`, dates i hores naturals\n- **Remember The Milk:** `^tomorrow` / `^fri`, `=30m` / `=1h`, `!1`-`!3`, `#etiqueta`\n- **Sunsama:** `~30m` / `~1h`, `@tomorrow`, `#etiqueta`\n- **Akiflow:** `=30m` / `=1h`, `<tomorrow` / `<fri`, `!1`-`!3`, `#etiqueta`\n- **Vikunja:** `+Carpeta`, dates i hores naturals\n- **Obsidian Tasks:** `#etiqueta`, prioritat (`🔺` / `⏫` Alta, `🔼` Mitjana, `🔽` Baixa), dates (`📅` / `🛫` / `⏳ 2026-12-12`), repeticions (`🔁 every week`)\n- **todo.txt:** `(A)` / `(B)` / `(C)` al principi, `+Carpeta`, `due:2026-12-12`, `t:2026-12-12`",
+        "Els correus electrònics (`max@example.com`), els codis en majúscules (`Fix P1`), els tipus de fitxer (`mp3`) i la puntuació (`Fet!`) es queden intactes al títol. Tot s'executa localment al teu dispositiu. [Ninja](/ca/help/ninja) i les prioritats són gratuïts, i [els recordatoris de tasques](/ca/help/reminders) formen part de Pro."
       ]
     },
     "ninja-add-to-list": {
       "q": "Com afegeixo tasques a una llista sense obrir-la?",
       "a": [
-        "A Ninja, escriu les tasques, després `>>` i el nom de la llista, i prem Retorn: `llet, ous >> quev` afegeix dues tasques al final de la teva llista de Queviures, i et quedes on eres. N'hi ha prou amb unes quantes lletres del nom. Un nom que cap llista té encara crea aquesta llista amb les tasques a dins. En una nota o en una entrada de diari, el text hi entra com a paràgraf.",
-        "Les comes separen les tasques, i les cometes conserven una coma, així que `\"mitjons, gruixuts\", carregador` en fa dues. Un avís confirma què s'ha afegit, i quan aquella llista és oberta, un Desfés ho retira. Ninja no escriu mai dins [un element darrere del teu PIN](/ca/help/locked-vs-protected), un element de només lectura ni un tauler Kanban. [Tasques](/ca/help/tasks) i Ninja són gratuïts."
+        "A Ninja, escriu les tasques, després `>>` i el nom de la llista, i prem Retorn: `llet, ous >> quev` afegeix dues tasques a la teva llista de Queviures sense sortir de la nota. N'hi ha prou amb unes quantes lletres del nom, i un nom nou crea aquesta llista per tu. Dins d'una llista de tasques, [les dates, les hores, les repeticions](/ca/help/ninja-dates) i les prioritats (com `Truca al dentista demà 9:00 p1 >> Encàrrecs`) es previsualitzen i es desen com a xips en línia de recordatori i de prioritat (a les 9:00 si no indiques cap hora). En una nota o en una entrada de diari, el text hi entra com a paràgraf.",
+        "Les comes separen les tasques, i les cometes conserven una coma, així que `\"mitjons, gruixuts\", carregador` en fa dues. Un avís confirma què s'ha afegit, i quan aquella llista és oberta, un Desfés ho retira. Ninja no escriu mai dins [un element darrere del teu PIN](/ca/help/locked-vs-protected), un element de només lectura ni un tauler Kanban. [Tasques](/ca/help/tasks), les prioritats i Ninja són gratuïts; [els recordatoris de tasques](/ca/help/reminders) requereixen Pro."
       ]
     },
     "window-zoom": {
@@ -1238,7 +1347,7 @@
     "date-format": {
       "q": "Puc canviar com es mostren les dates?",
       "a": [
-        "Sí, a Configuració > Data i hora. **Format de data** ofereix Automàtic, Primer el dia, Primer el mes i Primer l'any (ISO), i **Format d'hora** ofereix Automàtic, 24 hores i 12 hores. Automàtic segueix la llengua de l'app i la regió de cada dispositiu, i la teva tria s'aplica a tots els teus dispositius.",
+        "Sí, a Configuració > Calendari > Data i hora. **Format de data** ofereix Automàtic, Primer el dia, Primer el mes i Primer l'any (ISO), i **Format d'hora** ofereix Automàtic, 24 hores i 12 hores. Automàtic segueix la llengua de l'app i la regió de cada dispositiu, i la teva tria s'aplica a tots els teus dispositius.",
         "[Les entrades de diari prenen el títol de la data](/ca/help/journal), i **Títols del diari**, al mateix lloc, ofereix formats ja fets en el teu format de data, o **Patró personalitzat** per crear el teu amb tokens com `YYYY`, `MMMM` i `ddd`, i les paraules entre claudàtors es queden tal com les escrius. Un patró nou només s'aplica a les entrades noves. Per posar la data d'avui en qualsevol nota, prem Cmd+; en un Mac o Ctrl+; a Windows i Linux, i afegeix Maj per incloure-hi també l'hora. Tot és gratuït."
       ]
     },
@@ -1246,7 +1355,7 @@
       "q": "Puc buidar, ordenar o reordenar una llista de tasques?",
       "a": [
         "Sí. El menú \"...\" de la nota té **Desmarca tots els elements** per reutilitzar una llista, **Suprimeix els elements marcats** per treure els que ja estan fets i **Ordena els elements per estat** per moure els elements marcats a sota de la resta. Cada opció només apareix quan canviaria alguna cosa. Suprimir demana confirmació abans, i Ordenar i Desmarcar es poden desfer amb Cmd+Z o Ctrl+Z. La part de baix de la nota compta el teu progrés, per exemple «3 de 6 marcats».",
-        "Per reordenar a mà, arrossega la nansa del final d'un element. Els elements niats es mouen amb ell, i Esc cancel·la l'arrossegament. La nansa apareix quan hi passes el punter en un ordinador i es queda lleugerament visible en una pantalla tàctil. Per defecte, un element marcat baixa a sota dels no marcats de la seva llista; desactiva-ho amb **Mou avall els elements marcats** a Configuració > Editor. Tot és gratuït."
+        "Per reordenar a mà, arrossega la nansa del final d'un element. Els elements niats es mouen amb ell, i Esc cancel·la l'arrossegament. La nansa apareix quan hi passes el punter en un ordinador i es queda lleugerament visible en una pantalla tàctil. Per defecte, un element marcat baixa a sota dels no marcats de la seva llista; canvia-ho a **Deixa-ho al lloc** o **Agrupats** (en una secció plegable de Completades) a **En marcar**, dins de Configuració > Tasques. Tot és gratuït."
       ]
     },
     "find-in-note": {
@@ -1281,7 +1390,7 @@
       "q": "Els recordatoris del calendari funcionen quan l'app està tancada?",
       "a": [
         "En un telèfon, sí: fins a 64 avisos, fins a 400 dies vista, es lliuren al mateix telèfon, de manera que sonen encara que PrivacyNotes estigui tancat; obrir i desbloquejar l'app en lliura més. A l'app d'escriptori, un recordatori sona mentre l'app s'executa, i en un navegador, mentre PrivacyNotes està obert en una pestanya. Cada dispositiu planifica els seus recordatoris a partir dels elements que conté, de manera que cap recordatori no ve del servidor, i el títol, l'hora i el dia d'un element només se sincronitzen dins de l'element xifrat.",
-        "Afegeix un avís des de la fila Avís de la vista Programació d'un element, fins a cinc per element, i defineix els valors per defecte a Configuració > Data i hora > Calendari, on també hi ha \"Mostra els títols als recordatoris\". [Un element protegit amb el teu PIN](/ca/help/locked-vs-protected) sempre sona com a \"Recordatori\" i l'hora, i també qualsevol avís programat mentre el bloqueig de l'app està activat. Un avís lliurat abans d'activar el bloqueig pot conservar el títol fins que soni. Els recordatoris formen part de Pro; [el calendari en si és gratuït](/ca/help/calendar)."
+        "Afegeix un avís des de la fila Avís de la vista Programació d'un element, fins a cinc per element, i defineix els valors per defecte a Configuració > Calendari. «Mostra els títols als recordatoris» també hi és, amb xips per tipus perquè puguis triar quins avisos mostren el nom a la pantalla de bloqueig (els elements de la Caixa forta i els medicaments es mantenen ocults per defecte). [Un element protegit amb el teu PIN](/ca/help/locked-vs-protected) sempre sona com a «Recordatori» i l'hora, i també qualsevol avís programat mentre el bloqueig de l'app està activat. Un avís lliurat abans d'activar el bloqueig pot conservar el títol fins que soni. Els recordatoris formen part de Pro; [el calendari en si és gratuït](/ca/help/calendar)."
       ]
     },
     "calendar-time-zones": {
@@ -1372,8 +1481,8 @@
     "medication-reminder-privacy": {
       "q": "Un recordatori de medicació mostra el nom del medicament?",
       "a": [
-        "No. Cada recordatori de medicació diu «Recordatori de medicació» i l'hora, sigui quin sigui el medicament, així que una pantalla de bloqueig o una llista de notificacions no mostra mai què prens. Això val encara que «Mostra els títols als recordatoris» estigui activat [per als elements del calendari](/ca/help/reminders).",
-        "En un mòbil, les hores dels recordatoris es lliuren al telèfon amb antelació perquè sonin amb l'app tancada, i aquests avisos només porten aquest text i l'hora. Tocar-ne un obre l'app al registre diari d'avui, on marques la dosi."
+        "No per defecte. Els recordatoris de medicació diuen «Recordatori de medicació» i l'hora perquè una pantalla de bloqueig o una llista de notificacions no mostri què prens. Si vols que hi surti el nom del medicament, activa el xip **Medicaments** a Configuració > Calendari > Mostra els títols als recordatoris [per als teus avisos](/ca/help/reminders); els avisos continuen sent genèrics mentre el bloqueig de l'app està activat.",
+        "En un mòbil, les hores dels recordatoris es lliuren al telèfon amb antelació perquè sonin amb l'app tancada. Tocar-ne un obre l'app al registre diari d'avui, on marques la dosi."
       ]
     },
     "medication-supply": {

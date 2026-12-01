@@ -310,6 +310,9 @@
     "collapse": "Свернуть раздел",
     "expand": "Развернуть раздел"
   },
+  "completedTasks": {
+    "title": "Выполненные"
+  },
   "math": {
     "sourceLabel": "Код LaTeX"
   },
@@ -391,6 +394,8 @@
     "columnCount_one": "{{count}} колонка",
     "cardCount_one": "{{count}} карточка",
     "addColumn": "Добавить колонку",
+    "syncDone": "Переместить отмеченные в «Готово»",
+    "doneColumn": "Колонка «Готово»",
     "removeBoard": "Убрать доску",
     "moveTo": "Переместить в",
     "cardCount_few": "{{count}} карточки",

@@ -9,10 +9,17 @@
  */
 
 import { isHexColor, PALETTE, TEXT_COLORS } from './editorColors';
-import { mergeLoginExtras } from './loginExtras';
+import { mergeCardExtras, mergeLoginExtras, mergeSshExtras } from './loginExtras';
 import { CLIP_SOURCE_KEY, SCHEDULE_KEYS, SOURCE_IDENTITY_KEY, type Repeat } from './schedule';
 import { LOCATION_KEY } from './noteLocation';
 import { isRecord } from './isRecord';
+import {
+  HEALTH_METRIC_IDS,
+  HEALTH_METRIC_SET,
+  isValidHealthSyncEntry,
+  type HealthMetricId,
+  type HealthSyncProvenance,
+} from './healthSyncTypes';
 
 // ------------------------------------------------------------------
 // Emotion tags - 24 fixed tags, clinically validated (PANAS-X, PHQ-9, GAD-7)
@@ -136,6 +143,9 @@ export interface MedicationScheduleEntry {
   asNeeded?: boolean;
   maxPerDay?: number;
   repeat?: Repeat;
+  /** Every-N-days only: count the next due day from the day the previous dose
+   *  was marked taken instead of from `startedAt`. */
+  afterTaken?: boolean;
   doses: MedicationDose[];
   endsOn?: string;
 }
@@ -167,6 +177,9 @@ export interface MedicationTemplate {
   maxPerDay?: number;
   /** Every N days or on weekdays, counted from `startedAt`. Absent: every day. */
   repeat?: Repeat;
+  /** Every-N-days only: count the interval from the day the previous dose was
+   *  marked taken instead of from `startedAt`. */
+  afterTaken?: boolean;
   doses?: MedicationDose[];
   /** The last day it is taken (local ISO day). */
   endsOn?: string;
@@ -241,6 +254,7 @@ export function readMedicationTemplates(raw: unknown): MedicationTemplate[] {
       ...(typeof m.asNeeded === 'boolean' ? { asNeeded: m.asNeeded } : {}),
       ...(num(m.maxPerDay) ? { maxPerDay: m.maxPerDay } : {}),
       ...(repeat ? { repeat } : {}),
+      ...(typeof m.afterTaken === 'boolean' ? { afterTaken: m.afterTaken } : {}),
       ...(Array.isArray(m.doses) ? { doses: listOf(m.doses, readDose) } : {}),
       ...(str(m.endsOn) ? { endsOn: m.endsOn } : {}),
       ...(Array.isArray(m.scheduleHistory)
@@ -256,6 +270,7 @@ export function readMedicationTemplates(raw: unknown): MedicationTemplate[] {
                 ...(typeof e.asNeeded === 'boolean' ? { asNeeded: e.asNeeded } : {}),
                 ...(num(e.maxPerDay) ? { maxPerDay: e.maxPerDay } : {}),
                 ...(r ? { repeat: r } : {}),
+                ...(typeof e.afterTaken === 'boolean' ? { afterTaken: e.afterTaken } : {}),
                 ...(str(e.endsOn) ? { endsOn: e.endsOn } : {}),
               };
             }),
@@ -582,15 +597,21 @@ export type BuiltinTrackerId =
   | 'emotions'
   | 'factors'
   | 'habits'
+  | 'mindfulness'
   | 'sleep'
   | 'sleepScore'
   | 'heartRate'
+  | 'hrv'
   | 'bloodPressure'
+  | 'bloodOxygen'
+  | 'respiratoryRate'
+  | 'bloodGlucose'
   | 'medication'
   | 'activity'
   | 'energy'
   | 'focus'
   | 'weight'
+  | 'bodyFat'
   | 'steps'
   | 'water'
   | 'screenTime'
@@ -606,15 +627,21 @@ export const BUILTIN_TRACKER_COLORS: Record<BuiltinTrackerId, string> = {
   emotions: PALETTE.purple,
   factors: PALETTE.teal,
   habits: PALETTE.green,
+  mindfulness: PALETTE.purple,
   sleep: PALETTE.purple,
   sleepScore: PALETTE.purple,
   heartRate: PALETTE.pink,
+  hrv: PALETTE.pink,
   bloodPressure: PALETTE.red,
+  bloodOxygen: PALETTE.blue,
+  respiratoryRate: PALETTE.teal,
+  bloodGlucose: PALETTE.red,
   medication: PALETTE.orange,
   activity: PALETTE.green,
   energy: PALETTE.yellow,
   focus: PALETTE.blue,
   weight: PALETTE.gray,
+  bodyFat: PALETTE.gray,
   steps: PALETTE.green,
   water: PALETTE.teal,
   screenTime: PALETTE.purple,
@@ -729,6 +756,50 @@ export function caffeineInput(unit: CaffeineUnit): { step: number; max: number; 
   return unit === 'mg' ? { step: 25, max: 1000, quick: [100, 200, 300, 400] } : { step: 1, max: 10, quick: [1, 2, 3, 4] };
 }
 
+// ------------------------------------------------------------------
+// Blood glucose units
+// ------------------------------------------------------------------
+
+/** mg/dL or mmol/L. mg/dL is stored canonically (two decimals) so a unit
+ *  switch re-renders the history losslessly without rewriting past entries. */
+export const BLOOD_GLUCOSE_UNITS = ['mgdL', 'mmolL'] as const;
+
+export type BloodGlucoseUnit = (typeof BLOOD_GLUCOSE_UNITS)[number];
+
+const MGDL_PER_MMOLL = 18.0182;
+
+const MMOL_GLUCOSE_REGIONS = new Set([
+  'GB', 'CA', 'AU', 'NZ', 'IE', 'NL', 'SE', 'NO', 'DK', 'FI', 'CH', 'CN', 'HK', 'SG', 'MY', 'ZA', 'RU', 'UA', 'CZ', 'SK',
+]);
+
+function defaultBloodGlucoseUnit(): BloodGlucoseUnit {
+  if (typeof navigator === 'undefined') return 'mgdL';
+  let region: string | undefined;
+  try {
+    region = new Intl.Locale(navigator.language || 'en').region;
+  } catch {
+    return 'mgdL';
+  }
+  return region && MMOL_GLUCOSE_REGIONS.has(region) ? 'mmolL' : 'mgdL';
+}
+
+export function bloodGlucoseToDisplay(mgdL: number, unit: BloodGlucoseUnit): number {
+  return unit === 'mgdL' ? Math.round(mgdL) : Number((mgdL / MGDL_PER_MMOLL).toFixed(1));
+}
+
+export function bloodGlucoseToCanonical(value: number, unit: BloodGlucoseUnit): number {
+  const mgdL = unit === 'mgdL' ? value : value * MGDL_PER_MMOLL;
+  return Number(mgdL.toFixed(2));
+}
+
+export function bloodGlucoseInput(unit: BloodGlucoseUnit): {
+  min: number; max: number; step: number; quick: readonly number[]; placeholder: string;
+} {
+  return unit === 'mmolL'
+    ? { min: 1.1, max: 33.3, step: 0.2, quick: [4.5, 5.5, 6.7, 8.3], placeholder: '5.3' }
+    : { min: 20, max: 600, step: 5, quick: [80, 100, 120, 150], placeholder: '95' };
+}
+
 /** The range a person can weigh, in kilograms. */
 const WEIGHT_RANGE_KG = { min: 20, max: 300 } as const;
 
@@ -793,26 +864,33 @@ export interface JournalTrackerData {
   mood?: number; // 1-10
   emotions?: string[]; // keys from EMOTION_TAGS
   sleep?: {
-    quality: SleepQuality;
+    quality?: SleepQuality;
     hours?: number;
   };
   medications?: MedicationLogEntry[];
   activity?: ActivityLevel;
   sleepScore?: number; // 0-100 (Apple Watch, Fitbit, etc.)
   heartRate?: number; // average resting BPM
+  hrv?: number; // heart rate variability, ms
   /** One reading in mmHg, the two numbers of one measurement (GitHub #746).
    *  Either side can be missing while the person types the other; an
    *  object with neither is no value. Merged whole, as one reading. */
   bloodPressure?: BloodPressure;
+  bloodOxygen?: number; // SpO2 percentage (50-100)
+  respiratoryRate?: number; // breaths per minute (4-60)
+  /** mg/dL, always. `trackerSettings.bloodGlucoseUnit` picks mg/dL vs mmol/L on display. */
+  bloodGlucose?: number;
   energy?: number; // 0-10
   focus?: number; // 0-10
   /** Kilograms, always. `trackerSettings.weightUnit` picks the unit the
    *  app shows it in, and every reader converts on the way out. */
   weight?: number;
+  bodyFat?: number; // percentage (2-75)
   steps?: number; // daily step count
   water?: number; // glasses of 250 ml; `trackerSettings.waterUnit` picks the unit shown
   screenTime?: number; // hours
   caffeine?: number; // cups of 95 mg; `trackerSettings.caffeineUnit` picks the unit shown
+  mindfulness?: number; // minutes (1-1440)
   pain?: number; // 0-10 scale
   social?: number; // 0-5 scale
   customTrackers?: CustomTrackerEntry[];
@@ -833,13 +911,19 @@ export interface JournalTrackerData {
   backfilled?: boolean;
   /** Weekly reflection text (stored on the Monday entry). */
   weekReflection?: string;
+  /** Per-metric provenance written by Phone Health Sync (Apple Health / Health Connect).
+   *  Bookkeeping only: never counted as logged content, preserved by CheckInCard "Start over"
+   *  and Note History restores, and stripped from readable exports.
+   *  Spec: docs/internal/plans/health-sync.md (section 4.1) */
+  healthSync?: HealthSyncProvenance;
 }
 
-/** Bookkeeping keys the app stamps on every journal entry at birth. They say
- *  when the entry is for, not anything the person tracked or typed: a
- *  `trackers` object holding only these is an untracked day, and a change to
- *  them is not an edit of the note. */
-export const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set(['journalDate', 'backfilled']);
+/** Bookkeeping keys the app stamps on a journal entry. They say when the
+ *  entry is for or what Health Sync last populated, not anything the person
+ *  logged: a `trackers` object holding only these is an untracked day, a
+ *  change to them is not an edit of the note, and CheckInCard "Start over"
+ *  keeps them intact. */
+export const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set(['journalDate', 'backfilled', 'healthSync']);
 
 /** Keys on a journal entry that say when it is or where it came from, never
  *  what the person logged: the bookkeeping, the schedule, an import's source
@@ -865,14 +949,43 @@ export function hasLoggedTrackers(trackers: Record<string, unknown> | undefined,
     !NOT_LOGGED.has(key) && (withReflection || key !== 'weekReflection') && isLoggedValue(v));
 }
 
+/** Whether a journal entry holds at least one intentional / manually logged
+ *  tracker value rather than only unmodified Health Sync values. Used by
+ *  CheckInCard (keeps "How are you today?" unfolded until the user logs
+ *  something) and checkInStreak (streaks count intentional check-ins, not
+ *  passive phone carrying).
+ *  Spec: docs/internal/plans/health-sync.md (section 4.4) */
+export function hasManualTrackers(trackers: Record<string, unknown> | undefined, withReflection = true): boolean {
+  if (!trackers) return false;
+  const hs = isRecord(trackers.healthSync) ? (trackers.healthSync as HealthSyncProvenance) : undefined;
+  for (const [key, v] of Object.entries(trackers)) {
+    if (NOT_LOGGED.has(key) || (!withReflection && key === 'weekReflection')) continue;
+    if (!isLoggedValue(v)) continue;
+    if (key === 'sleep' && isRecord(v)) {
+      if (v.quality != null) return true;
+      const syncedSleep = hs?.sleep;
+      if (v.hours != null && (!syncedSleep || canonical(v.hours) !== canonical(syncedSleep.v))) return true;
+      continue;
+    }
+    if (HEALTH_METRIC_SET.has(key)) {
+      const entry = hs?.[key as HealthMetricId];
+      if (!entry || canonical(v) !== canonical(entry.v)) return true;
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
 // ------------------------------------------------------------------
 // Reading a journal payload the app did not write
 // ------------------------------------------------------------------
 
 /** The `JournalTrackerData` keys that hold one finite number. */
 const NUMBER_KEYS = [
-  'mood', 'sleepScore', 'heartRate', 'energy', 'focus', 'weight', 'steps',
-  'water', 'screenTime', 'caffeine', 'pain', 'social',
+  'mood', 'sleepScore', 'heartRate', 'hrv', 'bloodOxygen', 'respiratoryRate',
+  'bloodGlucose', 'energy', 'focus', 'weight', 'bodyFat', 'steps',
+  'water', 'screenTime', 'caffeine', 'mindfulness', 'pain', 'social',
 ] as const;
 
 const MEDICATION_STATUSES: ReadonlySet<unknown> = new Set<MedicationStatus>(['taken', 'skipped', 'missed']);
@@ -947,8 +1060,37 @@ export function normalizeJournalTrackers(trackers: Record<string, unknown>): Rec
   }
   const sleep = trackers.sleep;
   if (sleep !== undefined) {
-    if (!isRecord(sleep) || !(SLEEP_QUALITIES as readonly unknown[]).includes(sleep.quality)) put('sleep', undefined);
-    else if (sleep.hours !== undefined && !(typeof sleep.hours === 'number' && Number.isFinite(sleep.hours))) put('sleep', { quality: sleep.quality });
+    if (!isRecord(sleep)) put('sleep', undefined);
+    else {
+      const qOk = (SLEEP_QUALITIES as readonly unknown[]).includes(sleep.quality);
+      const hOk = typeof sleep.hours === 'number' && Number.isFinite(sleep.hours) && (qOk ? sleep.hours >= 0 : sleep.hours > 0) && sleep.hours <= 24;
+      if (!qOk && !hOk) put('sleep', undefined);
+      else if ((sleep.quality !== undefined && !qOk) || (sleep.hours !== undefined && !hOk)) {
+        const kept: { quality?: SleepQuality; hours?: number } = {};
+        if (qOk) kept.quality = sleep.quality as SleepQuality;
+        if (hOk) kept.hours = sleep.hours as number;
+        put('sleep', kept);
+      }
+    }
+  }
+  const healthSync = trackers.healthSync;
+  if (healthSync !== undefined) {
+    if (!isRecord(healthSync)) put('healthSync', undefined);
+    else {
+      let changed = false;
+      const kept: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(healthSync)) {
+        if (HEALTH_METRIC_SET.has(k)) {
+          if (isValidHealthSyncEntry(k as HealthMetricId, v)) kept[k] = v;
+          else changed = true;
+        } else {
+          // Pass unknown future metric keys through untouched (forward compatibility).
+          kept[k] = v;
+        }
+      }
+      if (Object.keys(kept).length === 0) put('healthSync', undefined);
+      else if (changed) put('healthSync', kept);
+    }
   }
   const bp = trackers.bloodPressure;
   if (bp !== undefined) {
@@ -1044,7 +1186,14 @@ function unionById(
 /** Whether `mergeTrackers` merges this key's two values (a union by id, a set,
  *  or a per-field merge) rather than keeping one side's value whole. */
 export function isMergedTrackerKey(key: string): boolean {
-  return Object.hasOwn(KEYED_TRACKER_ARRAYS, key) || key === 'emotions' || key === 'login' || key === 'habits';
+  return (
+    Object.hasOwn(KEYED_TRACKER_ARRAYS, key) ||
+    key === 'emotions' ||
+    key === 'login' ||
+    key === 'card' ||
+    key === 'ssh' ||
+    key === 'habits'
+  );
 }
 
 export function mergeTrackers(
@@ -1066,8 +1215,50 @@ export function mergeTrackers(
   if (local.login !== undefined && remote.login !== undefined) {
     merged.login = mergeLoginExtras(local.login, remote.login);
   }
+  if (local.card !== undefined && remote.card !== undefined) {
+    merged.card = mergeCardExtras(local.card, remote.card);
+  }
+  if (local.ssh !== undefined && remote.ssh !== undefined) {
+    merged.ssh = mergeSshExtras(local.ssh, remote.ssh);
+  }
   if (isRecord(local.habits) && isRecord(remote.habits)) {
     merged.habits = { ...remote.habits, ...local.habits };
+  }
+  // Merge sleep per sub-field (hours and quality independently, local wins per sub-field).
+  if (isRecord(local.sleep) && isRecord(remote.sleep)) {
+    const sleepMerged: Record<string, unknown> = { ...remote.sleep, ...local.sleep };
+    if (local.sleep.quality === undefined && remote.sleep.quality !== undefined) sleepMerged.quality = remote.sleep.quality;
+    if (local.sleep.hours === undefined && remote.sleep.hours !== undefined) sleepMerged.hours = remote.sleep.hours;
+    merged.sleep = sleepMerged;
+  }
+  // Pair healthSync[m] with whichever side supplied the winning value of m so
+  // concurrent deterministic-ID backfills keep remote provenance intact.
+  const lhs = isRecord(local.healthSync) ? (local.healthSync as Record<string, unknown>) : undefined;
+  const rhs = isRecord(remote.healthSync) ? (remote.healthSync as Record<string, unknown>) : undefined;
+  if (lhs || rhs) {
+    const hsOut: Record<string, unknown> = {};
+    // Preserve unknown future metric keys (remote first, then local).
+    for (const src of [rhs, lhs]) {
+      if (!src) continue;
+      for (const [k, v] of Object.entries(src)) {
+        if (!HEALTH_METRIC_SET.has(k) && v !== undefined) hsOut[k] = v;
+      }
+    }
+    for (const metric of HEALTH_METRIC_IDS) {
+      const lHasVal = metric === 'sleep'
+        ? isRecord(local.sleep) && local.sleep.hours !== undefined
+        : local[metric] !== undefined;
+      const rHasVal = metric === 'sleep'
+        ? isRecord(remote.sleep) && remote.sleep.hours !== undefined
+        : remote[metric] !== undefined;
+      let chosen: unknown;
+      if (lHasVal) chosen = lhs?.[metric];
+      else if (rHasVal) chosen = rhs?.[metric];
+      else chosen = lhs?.[metric] ?? rhs?.[metric];
+      if (chosen !== undefined) hsOut[metric] = chosen;
+    }
+    if (Object.keys(hsOut).length > 0) merged.healthSync = hsOut;
+    else delete merged.healthSync;
   }
   return merged;
 }
@@ -1123,6 +1314,8 @@ export interface TrackerSettings {
   waterUnit: WaterUnit;
   /** The unit the caffeine tracker reads and writes in; cups are stored. */
   caffeineUnit: CaffeineUnit;
+  /** The unit the blood glucose tracker reads and writes in; mg/dL is stored. */
+  bloodGlucoseUnit: BloodGlucoseUnit;
 }
 
 export function defaultTrackerSettings(): TrackerSettings {
@@ -1139,6 +1332,7 @@ export function defaultTrackerSettings(): TrackerSettings {
     weightUnit: defaultWeightUnit(),
     waterUnit: defaultWaterUnit(),
     caffeineUnit: 'cups',
+    bloodGlucoseUnit: defaultBloodGlucoseUnit(),
   };
 }
 

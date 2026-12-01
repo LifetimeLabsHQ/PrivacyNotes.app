@@ -90,10 +90,13 @@ import {
   joinLoginsKey,
   loginEditProof,
   loginEditProofOk,
+  vaultEditProof,
+  vaultEditProofOk,
   loginsCopyAad,
   parseCopyEntry,
   browserHalfId,
   parseInboxKeyHalf,
+  parseInboxLoginEdit,
 } from '../packages/shared/dist/extension.js';
 
 /**
@@ -740,6 +743,51 @@ test('loginEditProof: the frozen proof, checked in constant time', () => {
   assert.ok(!loginEditProofOk('NAiZGE_7HslWZD6Tbtjm_oArSp9BU_RFr--P4_dw1jB', p, 'ab'.repeat(32), rowId, item));
 });
 
+// Extended login, card, and SSH key edits use domain-separated proofs (`vaultEditProof`),
+// distinct from `loginedit` and from each other so a proof for one kind cannot replay as another.
+test('vaultEditProof: frozen proofs for loginedit, logineditplus, cardedit and sshedit stay domain-separated', () => {
+  const p = new Uint8Array(32).fill(0x5a);
+  const account = 'ab'.repeat(32);
+  const rowId = '00000000-0000-4000-8000-000000000003';
+  const item = '00000000-0000-4000-8000-000000000004';
+  const loginMac = vaultEditProof(p, account, 'loginedit', rowId, item);
+  const loginPlusMac = vaultEditProof(p, account, 'logineditplus', rowId, item);
+  const cardMac = vaultEditProof(p, account, 'cardedit', rowId, item);
+  const sshMac = vaultEditProof(p, account, 'sshedit', rowId, item);
+  assert.equal(loginMac, 'NAiZGE_7HslWZD6Tbtjm_oArSp9BU_RFr--P4_dw1jA');
+  assert.equal(loginPlusMac, 'QIT0eMvIvYssSTnJysekcKmGE40NDl2daKy4nNme65w');
+  assert.equal(cardMac, 'BPKyqGbsiQoGUs5AhrzPFnijsOL2lT9BxXP93Ib7ZC4');
+  assert.equal(sshMac, '-z1E9wnBZcRgHkqOxZj4buFY-gPJXIotZxa9h4gg-hc');
+  assert.ok(vaultEditProofOk(loginPlusMac, p, account, 'logineditplus', rowId, item));
+  assert.ok(vaultEditProofOk(cardMac, p, account, 'cardedit', rowId, item));
+  assert.ok(vaultEditProofOk(sshMac, p, account, 'sshedit', rowId, item));
+  assert.ok(!vaultEditProofOk(loginPlusMac, p, account, 'loginedit', rowId, item), 'logineditplus proof must not validate as loginedit');
+  assert.ok(!vaultEditProofOk(cardMac, p, account, 'sshedit', rowId, item), 'cardedit proof must not validate as sshedit');
+  assert.ok(!vaultEditProofOk(cardMac, p, account, 'loginedit', rowId, item), 'cardedit proof must not validate as loginedit');
+  assert.ok(!vaultEditProofOk(sshMac, p, account, 'cardedit', rowId, item), 'sshedit proof must not validate as cardedit');
+});
+
+test('sealInbox and openInbox bind logineditplus, cardedit and sshedit rows to version 2 and their kind', () => {
+  const { secretKey, publicKey } = deriveInboxKeyPair(phraseToSeed(PHRASE));
+  for (const kind of ['logineditplus', 'cardedit', 'sshedit']) {
+    const ctx = { account: 'ab'.repeat(32), id: '00000000-0000-4000-8000-000000000009', kind };
+    const row = sealInbox(padInboxJson({ v: 1, kind }), publicKey, ctx);
+    assert.equal(inboxRowVersion(row), 2, `${kind} seals as version 2`);
+    assert.deepEqual(JSON.parse(new TextDecoder().decode(openInbox(row, secretKey, ctx))), { v: 1, kind });
+    assert.throws(() => openInbox(row, secretKey, { ...ctx, kind: 'loginedit' }), 'kind is bound into AAD');
+  }
+  const cardCopy = parseCopyEntry({
+    v: 2, kind: 'card', item: '00000000-0000-4000-8000-000000000002', name: 'Visa', pinned: false,
+    holder: 'Ana', number: '4111', expMonth: '04', expYear: '2029', cvv: '123', billingZip: '90210', network: 'Visa',
+  });
+  assert.equal(cardCopy?.kind === 'card' ? cardCopy.billingZip : undefined, '90210');
+  const sshCopy = parseCopyEntry({
+    v: 2, kind: 'ssh', item: '00000000-0000-4000-8000-000000000003', name: 'Deploy', label: 'prod', pinned: false,
+    publicKey: 'ssh-ed25519 AAAA', fingerprint: 'SHA256:abc', keyType: 'ED25519',
+  });
+  assert.equal(sshCopy?.kind === 'ssh' ? sshCopy.label : undefined, 'prod');
+});
+
 // A copy row as the apps write it and the extension reads it: its bound data and a
 // frozen row (beta #205 item 7).
 const KAT_COPY_ROW = '3b1fb63d-4059-8cb9-98b7-cc6138f67f3f';
@@ -751,7 +799,7 @@ test('loginsCopyAad and the frozen copy row', () => {
   assert.equal(loginsCopyAad(account, KAT_COPY_ROW), `privacynotes-ext-login-v1:${account}:${KAT_COPY_ROW}`);
   const p = new Uint8Array(32).fill(0x5a);
   const entry = parseCopyEntry(decryptJsonAad(base64ToBytes(KAT_COPY_CT), new Uint8Array(24).fill(11), p, loginsCopyAad(account, KAT_COPY_ROW)));
-  assert.deepEqual(entry, { v: 2, kind: 'login', item: '00000000-0000-4000-8000-000000000002', name: 'KAT', pinned: false, username: 'ada', password: 'pw', totp: '', urls: ['https://example.com'] });
+  assert.deepEqual(entry, { v: 2, kind: 'login', item: '00000000-0000-4000-8000-000000000002', name: 'KAT', pinned: false, notesOmitted: true, fieldsOmitted: true, username: 'ada', password: 'pw', totp: '', urls: ['https://example.com'] });
 });
 
 // A `loginedit` row is sealed as version 2, which binds `v2` into its data (beta #205 item 7).
@@ -966,4 +1014,383 @@ test('derivePasskeyScrypt: frozen pw-s1 vector, NFC normalization, and input bou
   await assert.rejects(() => kdf.derivePasskeyScrypt('', salt));
   await assert.rejects(() => kdf.derivePasskeyScrypt('a'.repeat(1025), salt));
   await assert.rejects(() => kdf.derivePasskeyScrypt('correct horse battery staple', new Uint8Array(16)));
+});
+
+// ------------------------------------------------------------------------------------
+// Phone Autofill & Passkeys (iOS & Android): fill-copy.bin, pending.bin, app.wrap,
+// secret.wrap (NFC, no trim, no NFKC), sealInbox outbox, F-keyed phoneProof, TOTP,
+// site matching, and ES256/PRF passkey signing (authData || clientDataHash).
+// Verified against the shared cross-platform fixture tools/fixtures/phone-fill-kat.json
+// consumed by SwiftPM (`swift test`) and Android Gradle (`testDebugUnitTest`).
+// Spec: docs/internal/plans/mobile-password-manager.md (section 3, D11)
+// ------------------------------------------------------------------------------------
+
+test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof, and passkeys', async () => {
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { resolve, dirname } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { x25519 } = await import('../packages/shared/node_modules/@noble/curves/ed25519.js');
+  const { p256 } = await import('../packages/shared/node_modules/@noble/curves/nist.js');
+  const { hkdf } = await import('../packages/shared/node_modules/@noble/hashes/hkdf.js');
+  const { sha256 } = await import('../packages/shared/node_modules/@noble/hashes/sha2.js');
+  const { xchacha20poly1305 } = await import('../packages/shared/node_modules/@noble/ciphers/chacha.js');
+  const pf = await import('../packages/shared/dist/phoneFill.js');
+  const totp = await import('../packages/shared/dist/totp.js');
+  const sp = await import('../packages/shared/dist/sitePasskey.js');
+  const pa = await import('../packages/shared/dist/passkeyAuthenticator.js');
+
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const fixturePath = resolve(root, 'tools/fixtures/phone-fill-kat.json');
+
+  const enc = new TextEncoder();
+  const cat = (...parts) => {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+  const detSealInbox = (plaintext, inboxPublic, ctx, esk, nonce) => {
+    const epk = x25519.getPublicKey(esk);
+    const shared = x25519.getSharedSecret(esk, inboxPublic);
+    const salt = cat(epk, inboxPublic);
+    const key = hkdf(sha256, shared, salt, enc.encode('privacynotes-clip-seal-v1'), 32);
+    const version = ctx.kind === 'loginedit' ? 2 : 1;
+    const aad = cat(enc.encode(`privacynotes-inbox:v${version}:${ctx.account}:${ctx.kind}:${ctx.id}:`), epk);
+    const ct = xchacha20poly1305(key, nonce, aad).encrypt(plaintext);
+    return bytesToBase64(cat(Uint8Array.of(version), epk, nonce, ct));
+  };
+
+  const seed = phraseToSeed(PHRASE);
+  const account = 'ab'.repeat(32);
+  const localDataKey = deriveLocalDataKey(seed);
+  const fillAppSubkey = pf.deriveFillAppSubkey(localDataKey);
+  const fillKey = Uint8Array.from({ length: 32 }, (_, i) => (i * 7 + 13) & 0xff);
+  const deviceDApp = Uint8Array.from({ length: 32 }, (_, i) => (i * 11 + 3) & 0xff);
+  const deviceDSec = Uint8Array.from({ length: 32 }, (_, i) => (i * 13 + 5) & 0xff);
+  const inbox = deriveInboxKeyPair(seed);
+
+  // Deterministic P-256 passkey keypair
+  const pkScalar = hexToBytes('11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff');
+  const pkPoint = p256.getPublicKey(pkScalar, false);
+  const pkPkcs8 = sp.p256Pkcs8(pkScalar, pkPoint);
+  const credId = hexToBytes('0102030405060708090a0b0c0d0e0f10');
+  const userHandle = hexToBytes('a1a2a3a4a5a6a7a8');
+  const prfSecret = Uint8Array.from({ length: 32 }, (_, i) => (i * 5 + 1) & 0xff);
+  const passkeyEntry = {
+    v: 1,
+    credentialId: bytesToBase64url(credId),
+    rpId: 'github.com',
+    userHandle: bytesToBase64url(userHandle),
+    userName: 'alex@pn.test',
+    displayName: 'Alex',
+    key: bytesToBase64url(pkPkcs8),
+    prfSecret: bytesToBase64url(prfSecret),
+    created: '2026-11-27T00:00:00.000Z',
+  };
+
+  const copyPayload = {
+    v: 1,
+    account,
+    updatedAt: 1764200000000,
+    items: [
+      {
+        v: 2,
+        kind: 'login',
+        item: '11111111-1111-4111-8111-111111111111',
+        name: 'GitHub',
+        pinned: true,
+        username: 'alex@pn.test',
+        password: 's3cr3t-password!',
+        totp: 'JBSWY3DPEHPK3PXP',
+        urls: [
+          'https://github.com/login',
+          'androidapp://com.github.android#sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        ],
+        passkeys: [passkeyEntry],
+      },
+      {
+        v: 2,
+        kind: 'login',
+        item: '22222222-2222-4222-8222-222222222222',
+        name: 'Example Mail',
+        pinned: false,
+        username: 'ops@pn.test',
+        password: 'another-password',
+        totp: 'otpauth://totp/Example:ops@pn.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA256&digits=8&period=60',
+        urls: ['https://mail.example.co.uk'],
+      },
+    ],
+  };
+
+  const copyNonce = Uint8Array.from({ length: 12 }, (_, i) => i + 0x10);
+  const copyBin = pf.sealFillCopy(copyPayload, fillKey, account, 'copy', copyNonce);
+  assert.deepEqual(pf.openFillCopy(copyBin, fillKey, account, 'copy'), copyPayload);
+
+  const pendingPayload = {
+    v: 1,
+    account,
+    updatedAt: 1764200005000,
+    items: [copyPayload.items[0]],
+  };
+  const pendingNonce = Uint8Array.from({ length: 12 }, (_, i) => i + 0x20);
+  const pendingBin = pf.sealFillCopy(pendingPayload, fillKey, account, 'pending', pendingNonce);
+  assert.deepEqual(pf.openFillCopy(pendingBin, fillKey, account, 'pending'), pendingPayload);
+
+  const appHkdfSalt = Uint8Array.from({ length: 32 }, (_, i) => i + 0x30);
+  const appNonce = Uint8Array.from({ length: 12 }, (_, i) => i + 0x40);
+  const appWrapKey = pf.deriveFillAppWrapKey(fillAppSubkey, deviceDApp, appHkdfSalt);
+  const appWrap = pf.sealAppWrap(fillKey, {
+    account,
+    keyEpoch: 1,
+    fillAppSubkey,
+    deviceDApp,
+    hkdfSalt: appHkdfSalt,
+    nonce: appNonce,
+  });
+  assert.deepEqual(pf.openAppWrap(appWrap, { account, fillAppSubkey, deviceDApp }), fillKey);
+  assert.throws(() => pf.openAppWrap({ ...appWrap, keyEpoch: 2 }, { account, fillAppSubkey, deviceDApp }));
+
+  const pinSalt = Uint8Array.from({ length: 16 }, (_, i) => i + 0x50);
+  const pinHkdfSalt = Uint8Array.from({ length: 32 }, (_, i) => i + 0x60);
+  const pinNonce = Uint8Array.from({ length: 12 }, (_, i) => i + 0x70);
+  const pinWrapKey = pf.deriveFillSecretWrapKey('4829', pinSalt, pf.PHONE_FILL_PBKDF2_ITERATIONS, deviceDSec, pinHkdfSalt);
+  const pinWrap = pf.sealSecretWrap(fillKey, {
+    account,
+    secret: '4829',
+    secretKind: 'pin',
+    iterations: pf.PHONE_FILL_PBKDF2_ITERATIONS,
+    deviceDSec,
+    pbkdf2Salt: pinSalt,
+    hkdfSalt: pinHkdfSalt,
+    nonce: pinNonce,
+  });
+  assert.deepEqual(pf.openSecretWrap(pinWrap, { account, secret: '4829', deviceDSec }), fillKey);
+  assert.throws(() => pf.openSecretWrap(pinWrap, { account, secret: '4828', deviceDSec }));
+
+  // Passcode: leading/trailing spaces (NO trim), composed/decomposed accent (NFC), ligature (NO NFKC).
+  const passNfc = '  caf\u00e9 \uFB01sh  ';
+  const passNfd = '  cafe\u0301 \uFB01sh  ';
+  const passNfkcWrong = '  caf\u00e9 fish  ';
+  const passTrimmedWrong = 'caf\u00e9 \uFB01sh';
+  const passSalt = Uint8Array.from({ length: 24 }, (_, i) => i + 0x80);
+  const passHkdfSalt = Uint8Array.from({ length: 32 }, (_, i) => i + 0x90);
+  const passNonce = Uint8Array.from({ length: 12 }, (_, i) => i + 0xa0);
+  const passWrap = pf.sealSecretWrap(fillKey, {
+    account,
+    secret: passNfc,
+    secretKind: 'passcode',
+    iterations: pf.PHONE_FILL_PBKDF2_ITERATIONS,
+    deviceDSec,
+    pbkdf2Salt: passSalt,
+    hkdfSalt: passHkdfSalt,
+    nonce: passNonce,
+  });
+  assert.deepEqual(pf.openSecretWrap(passWrap, { account, secret: passNfd, deviceDSec }), fillKey, 'NFD must open NFC wrap');
+  assert.throws(() => pf.openSecretWrap(passWrap, { account, secret: passNfkcWrong, deviceDSec }), 'NFKC must not match');
+  assert.throws(() => pf.openSecretWrap(passWrap, { account, secret: passTrimmedWrong, deviceDSec }), 'trimmed secret must not match');
+
+  // Outbox kind='login' (v1) + kind='loginedit' (v2) with phoneProof
+  const loginRowId = '33333333-3333-4333-8333-333333333333';
+  const loginPayload = {
+    v: 1,
+    id: loginRowId,
+    name: 'GitHub Android',
+    url: '',
+    username: 'alex@pn.test',
+    password: 'saved-from-phone',
+    extraUrls: ['androidapp://com.github.android#sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'],
+  };
+  const loginEsk = Uint8Array.from({ length: 32 }, (_, i) => i + 0xb0);
+  const loginNonce = Uint8Array.from({ length: 24 }, (_, i) => i + 0xc0);
+  const loginPadded = padInboxJson(loginPayload);
+  const loginWireB64 = detSealInbox(loginPadded, inbox.publicKey, { account, id: loginRowId, kind: 'login' }, loginEsk, loginNonce);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(openInbox(loginWireB64, inbox.secretKey, { account, id: loginRowId, kind: 'login' }))), loginPayload);
+
+  const editRowId = '44444444-4444-4444-8444-444444444444';
+  const editItemId = '11111111-1111-4111-8111-111111111111';
+  const editBodyNoProof = {
+    v: 1,
+    id: editRowId,
+    item: editItemId,
+    set: {},
+    addPasskeys: [passkeyEntry],
+    addExtraUrls: ['androidapp://com.github.android#sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'],
+    base: { name: 'GitHub', username: 'alex@pn.test', url: 'https://github.com/login' },
+  };
+  const canonicalNoProof = pf.canonicalJson(editBodyNoProof);
+  const phoneProof = pf.phoneLoginEditProof(fillKey, account, editRowId, editItemId, editBodyNoProof);
+  assert.equal(pf.phoneLoginEditProofOk(phoneProof, fillKey, account, editRowId, editItemId, editBodyNoProof), true);
+  assert.equal(pf.phoneLoginEditProofOk(phoneProof, fillKey, account, editRowId, editItemId, { ...editBodyNoProof, addExtraUrls: [] }), false);
+  const editPayload = { ...editBodyNoProof, phoneProof };
+  assert.ok(parseInboxLoginEdit(editPayload, editRowId), 'parseInboxLoginEdit must accept phoneProof + addExtraUrls');
+  const editEsk = Uint8Array.from({ length: 32 }, (_, i) => i + 0xd0);
+  const editNonce = Uint8Array.from({ length: 24 }, (_, i) => i + 0xe0);
+  const editWireB64 = detSealInbox(padInboxJson(editPayload), inbox.publicKey, { account, id: editRowId, kind: 'loginedit' }, editEsk, editNonce);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(openInbox(editWireB64, inbox.secretKey, { account, id: editRowId, kind: 'loginedit' }))), editPayload);
+
+  // TOTP vectors (at fixed timestamp 1764200010000 ms)
+  const totpNowMs = 1764200010000;
+  const totpVectors = [
+    {
+      input: 'JBSWY3DPEHPK3PXP',
+      nowMs: totpNowMs,
+      code: totp.generateTotpCode(totp.parseTotpInput('JBSWY3DPEHPK3PXP'), totpNowMs),
+      period: 30,
+      digits: 6,
+      algorithm: 'SHA1',
+    },
+    {
+      input: 'otpauth://totp/Example:ops@pn.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA256&digits=8&period=60',
+      nowMs: totpNowMs,
+      code: totp.generateTotpCode(totp.parseTotpInput('otpauth://totp/Example:ops@pn.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA256&digits=8&period=60'), totpNowMs),
+      period: 60,
+      digits: 8,
+      algorithm: 'SHA256',
+    },
+    {
+      input: 'otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA====&algorithm=SHA512&digits=6&period=30',
+      nowMs: totpNowMs,
+      code: totp.generateTotpCode(totp.parseTotpInput('otpauth://totp/Test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA====&algorithm=SHA512&digits=6&period=30'), totpNowMs),
+      period: 30,
+      digits: 6,
+      algorithm: 'SHA512',
+    },
+  ];
+
+  // Passkey KAT: authData || clientDataHash (direct hash, never double-hashed) + PRF
+  const clientDataHash = sha256(enc.encode('{"type":"webauthn.get","challenge":"Y2hhbGxlbmdl","origin":"https://github.com","crossOrigin":false}'));
+  const { UP, UV, BE, BS, AT } = pa.AUTH_DATA_FLAGS;
+  const authDataCreate = pa.authenticatorData('github.com', UP | UV | BE | BS | AT, { credentialId: credId, publicKey: pkPoint });
+  const authDataAssert = pa.authenticatorData('github.com', UP | UV | BE | BS);
+  const signedBytes = cat(authDataAssert, clientDataHash);
+  const sigDer = p256.sign(signedBytes, pkScalar, { format: 'der', extraEntropy: false });
+  assert.equal(p256.verify(sigDer, signedBytes, pkPoint, { format: 'der' }), true);
+  const prfFirst = hexToBytes('0101010101010101010101010101010101010101010101010101010101010101');
+  const prfSecond = hexToBytes('0202020202020202020202020202020202020202020202020202020202020202');
+
+  const kat = {
+    v: 1,
+    account,
+    localDataKeyB64: bytesToBase64(localDataKey),
+    fillAppSubkeyB64: bytesToBase64(fillAppSubkey),
+    fillKeyB64: bytesToBase64(fillKey),
+    deviceDAppB64: bytesToBase64(deviceDApp),
+    deviceDSecB64: bytesToBase64(deviceDSec),
+    inboxSecretB64: bytesToBase64(inbox.secretKey),
+    inboxPublicB64: bytesToBase64(inbox.publicKey),
+    fillCopy: {
+      aad: new TextDecoder().decode(pf.fillCopyAad(account, 'copy')),
+      nonceB64: bytesToBase64(copyNonce),
+      binB64: bytesToBase64(copyBin),
+      payload: copyPayload,
+    },
+    pendingCopy: {
+      aad: new TextDecoder().decode(pf.fillCopyAad(account, 'pending')),
+      nonceB64: bytesToBase64(pendingNonce),
+      binB64: bytesToBase64(pendingBin),
+      payload: pendingPayload,
+    },
+    appWrap: {
+      aad: new TextDecoder().decode(pf.fillAppWrapAad(account, 1)),
+      expectedWrapKeyB64: bytesToBase64(appWrapKey),
+      envelope: appWrap,
+    },
+    secretWraps: {
+      aad: new TextDecoder().decode(pf.fillSecretWrapAad(account)),
+      pin: {
+        secret: '4829',
+        wrongSecret: '4828',
+        expectedWrapKeyB64: bytesToBase64(pinWrapKey),
+        envelope: pinWrap,
+      },
+      passcode: {
+        secretNfc: passNfc,
+        secretNfd: passNfd,
+        wrongNfkc: passNfkcWrong,
+        wrongTrimmed: passTrimmedWrong,
+        envelope: passWrap,
+      },
+    },
+    outbox: {
+      login: {
+        rowId: loginRowId,
+        eskB64: bytesToBase64(loginEsk),
+        epkB64: bytesToBase64(x25519.getPublicKey(loginEsk)),
+        nonceB64: bytesToBase64(loginNonce),
+        payload: loginPayload,
+        wireB64: loginWireB64,
+      },
+      loginedit: {
+        rowId: editRowId,
+        itemId: editItemId,
+        eskB64: bytesToBase64(editEsk),
+        epkB64: bytesToBase64(x25519.getPublicKey(editEsk)),
+        nonceB64: bytesToBase64(editNonce),
+        canonicalJsonWithoutPhoneProof: canonicalNoProof,
+        expectedPhoneProof: phoneProof,
+        payload: editPayload,
+        wireB64: editWireB64,
+      },
+    },
+    totp: totpVectors,
+    match: [
+      { target: 'https://github.com/login', expectItems: ['11111111-1111-4111-8111-111111111111'] },
+      { target: 'https://gist.github.com/alex', expectItems: ['11111111-1111-4111-8111-111111111111'] },
+      { target: 'https://mail.example.co.uk/inbox', expectItems: ['22222222-2222-4222-8222-222222222222'] },
+      { target: 'https://other.co.uk', expectItems: [] },
+      { target: 'https://evil-github.com', expectItems: [] },
+      {
+        androidPackage: 'com.github.android',
+        certSha256: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+        expectItems: ['11111111-1111-4111-8111-111111111111'],
+      },
+      {
+        androidPackage: 'com.github.android',
+        certSha256: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+        expectItems: [],
+      },
+    ],
+    registrableDomain: [
+      { host: 'github.com', expect: 'github.com' },
+      { host: 'gist.github.com', expect: 'github.com' },
+      { host: 'mail.example.co.uk', expect: 'example.co.uk' },
+      { host: 'co.uk', expect: null },
+      { host: 'alice.github.io', expect: 'alice.github.io' },
+      { host: 'github.io', expect: null },
+      { host: 'demo.ngrok-free.app', expect: 'demo.ngrok-free.app' },
+      { host: 'ngrok-free.app', expect: null },
+      { host: 'svc.a.run.app', expect: 'svc.a.run.app' },
+      { host: 'a.run.app', expect: null },
+      { host: 'app1.vercel.app', expect: 'app1.vercel.app' },
+      { host: 'site1.pages.dev', expect: 'site1.pages.dev' },
+      { host: 'api.workers.dev', expect: 'api.workers.dev' },
+      { host: 'shop.com.vn', expect: 'shop.com.vn' },
+      { host: 'bank.com.pe', expect: 'bank.com.pe' },
+    ],
+    passkey: {
+      rpId: 'github.com',
+      credentialIdB64Url: passkeyEntry.credentialId,
+      userHandleB64Url: passkeyEntry.userHandle,
+      pkcs8B64Url: passkeyEntry.key,
+      publicKeyHex: bytesToHex(pkPoint),
+      coseKeyHex: bytesToHex(pa.coseKeyEs256(pkPoint)),
+      authDataCreateHex: bytesToHex(authDataCreate),
+      attestationObjectHex: bytesToHex(pa.noneAttestationObject(authDataCreate)),
+      authDataAssertHex: bytesToHex(authDataAssert),
+      clientDataHashHex: bytesToHex(clientDataHash),
+      signedBytesHex: bytesToHex(signedBytes),
+      signatureDerHex: bytesToHex(sigDer),
+      prfSecretB64Url: passkeyEntry.prfSecret,
+      prfFirstHex: bytesToHex(prfFirst),
+      prfSecondHex: bytesToHex(prfSecond),
+      expectedPrfFirstHex: bytesToHex(pa.prfFromSecret(prfSecret, prfFirst)),
+      expectedPrfSecondHex: bytesToHex(pa.prfFromSecret(prfSecret, prfSecond)),
+    },
+  };
+
+  const rendered = JSON.stringify(kat, null, 2) + '\n';
+  if (process.env.PN_WRITE_PHONE_FILL_KAT === '1') {
+    writeFileSync(fixturePath, rendered);
+  }
+  assert.equal(readFileSync(fixturePath, 'utf8'), rendered, 'tools/fixtures/phone-fill-kat.json drifted from crypto-kat.mjs');
 });

@@ -1,3 +1,5 @@
+import { useMenuInBar } from '../useIsMobile';
+import { TOUCH_ROW } from '../touchTarget';
 import { useContext, useState, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -57,9 +59,13 @@ export function ListNav({
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const palette = useContext(CommandPaletteContext);
+  // Under 1024 px the bottom bar starts with Menu and Ninja, under the thumb,
+  // so this header draws neither. A window too short for any bar keeps them.
+  const menuInBar = useMenuInBar();
 
   return (
     <div className="flex flex-1 items-center gap-2 min-w-0 text-pn">
+      {!menuInBar && (
       <button
         onClick={onOpenDrawer}
         aria-label={t('mobileHeader.openMenu')}
@@ -67,6 +73,7 @@ export function ListNav({
       >
         <List size={20} />
       </button>
+      )}
       {/* One element for both breakpoints, with no second copy of the icon +
           heading markup. Two copies drift. The negative margin keeps the icon
           on the same x as the pane below it, which the hover padding would
@@ -78,7 +85,7 @@ export function ListNav({
         onClick={() => setOpen(o => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 min-w-0 cursor-pointer rounded-lg px-1.5 py-1 -mx-1.5 transition-colors [@media(hover:hover)]:hover:bg-pn/5"
+        className={`flex items-center gap-2 min-w-0 cursor-pointer rounded-lg px-1.5 py-1 -mx-1.5 transition-colors [@media(hover:hover)]:hover:bg-pn/5 ${TOUCH_ROW}`}
       >
         {icon}
         <h2 className="text-heading font-semibold tracking-tight truncate">{title}</h2>
@@ -97,7 +104,7 @@ export function ListNav({
           sit behind the drawer. At the cluster's end, so it lands beside the
           pane's own button on the right.
           Spec: docs/internal/specs/keyboard-shortcuts.md (decision D15) */}
-      {palette && (
+      {palette && !menuInBar && (
         <button
           type="button"
           onClick={palette.openSwitcher}

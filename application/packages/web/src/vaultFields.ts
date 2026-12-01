@@ -18,7 +18,7 @@ import { parseCardBody, detectCardNetwork } from './CardForm';
 import { parseSshKeyBody } from './SshKeyForm';
 import { formatAddressLines, formatContactDate, parseContactBody } from './contactBody';
 import { dateLocale } from './intlFormat';
-import { isPublicField, loginExtrasOf } from './loginExtras';
+import { cardExtrasOf, isPublicField, loginExtrasOf, sshExtrasOf } from './loginExtras';
 import { noteFileLinks } from './vaultBody';
 
 export interface VaultField {
@@ -83,6 +83,9 @@ export function vaultContent(note: Pick<LocalNote, 'type' | 'body' | 'trackers'>
     if (c.expMonth || c.expYear) fields.push({ label: i18n.t('common:cardForm.expiry'), value: `${c.expMonth}/${c.expYear}` });
     if (c.cvv) fields.push({ label: i18n.t('common:cardForm.cvv'), value: c.cvv, secret: true });
     if (c.billingZip) fields.push({ label: i18n.t('common:cardForm.billingZip'), value: c.billingZip });
+    for (const f of cardExtrasOf(note.trackers).fields) {
+      if (f.value) fields.push({ label: f.label || i18n.t('shell:vaultItem.customField'), value: f.value, secret: !isPublicField(f) });
+    }
     return { fields, notes: c.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
   }
 
@@ -90,9 +93,13 @@ export function vaultContent(note: Pick<LocalNote, 'type' | 'body' | 'trackers'>
     const s = parseSshKeyBody(note.body);
     const fields: VaultField[] = [];
     if (s.label) fields.push({ label: i18n.t('common:sshKeyForm.label'), value: s.label, mono: true });
+    if (s.host) fields.push({ label: i18n.t('common:sshKeyForm.host'), value: s.host, mono: true });
     if (s.publicKey) fields.push({ label: i18n.t('common:sshKeyForm.publicKey'), value: s.publicKey, mono: true });
     if (s.privateKey) fields.push({ label: i18n.t('common:sshKeyForm.privateKey'), value: s.privateKey, mono: true, secret: true });
     if (s.passphrase) fields.push({ label: i18n.t('common:sshKeyForm.passphrase'), value: s.passphrase, mono: true, secret: true });
+    for (const f of sshExtrasOf(note.trackers).fields) {
+      if (f.value) fields.push({ label: f.label || i18n.t('shell:vaultItem.customField'), value: f.value, secret: !isPublicField(f) });
+    }
     return { fields, notes: s.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
   }
 

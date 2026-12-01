@@ -23,9 +23,9 @@ export type WeekBar = {
   contEnd: boolean;
 };
 
-/** A stable key for one occurrence of one item. */
+/** A stable key for one occurrence of one item (or one dated checkbox inside a note). */
 export function entryKey(e: DayEntry): string {
-  return `${e.id}|${e.span?.start ?? e.occurrence ?? ''}`;
+  return `${e.id}|${e.span?.start ?? e.occurrence ?? ''}${e.taskLine !== undefined ? `|t${e.taskLine}` : ''}`;
 }
 
 /**
@@ -117,8 +117,8 @@ const MIN_MINUTES = 20;
 export function timedBlocks(day: string, prevDay: string, index: DayIndex, hidden?: (e: DayEntry) => boolean): TimedBlock[] {
   const blocks: Omit<TimedBlock, 'col' | 'cols'>[] = [];
   for (const e of index.entriesOf(day)) {
-    // A multi-day item is a bar in the all-day band, timed or not.
-    if (!e.time || e.span || hidden?.(e)) continue;
+    // A multi-day item or an individual checkbox task stays in the all-day band.
+    if (!e.time || e.span || e.taskLine !== undefined || hidden?.(e)) continue;
     const start = minutesOf(e.time);
     const endRaw = e.timeEnd ? minutesOf(e.timeEnd) : start + DEFAULT_MINUTES;
     const end = Math.min(1440, endRaw <= start ? 1440 : endRaw);

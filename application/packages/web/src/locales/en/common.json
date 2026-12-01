@@ -19,6 +19,9 @@
     "add": "Add",
     "clearSearch": "Clear search"
   },
+  "pro": {
+    "feature": "Pro feature"
+  },
   "state": {
     "loading": "Loading...",
     "saving": "Saving...",
@@ -53,7 +56,58 @@
   "hotkeys": {
     "heading": "Hotkeys help",
     "typingNote": "Most shortcuts are ignored while you're typing in a text field, so regular keys like J and K still type J and K.",
-    "cheatSheet": "Printable cheat sheet"
+    "cheatSheet": "Printable cheat sheet",
+    "desktopMore": "The desktop app has more shortcuts: tabs, sections and new items.",
+    "groups": {
+      "navigation": "Navigation",
+      "drawTools": "Tools",
+      "drawEditing": "Editing"
+    },
+    "actions": {
+      "quickSwitcher": "Open Ninja: find, add or run anything",
+      "focusSearch": "Focus search",
+      "commandMode": "Commands (or type > in the search)",
+      "moveInList": "Move down / up in the list",
+      "listStep": "Previous / next in the list",
+      "history": "Back / forward in history",
+      "goToSection": "Sidebar section 1 to 9",
+      "switchSpace": "Switch space: Personal / Work (Pro)",
+      "movePanes": "Next / previous pane",
+      "clearSearch": "Clear search / filters / close note",
+      "newMenu": "New item, then its letter",
+      "quickAdd": "Quick add: a title with a day and a time",
+      "calendarKeys": "Calendar: today / day / week / month / new",
+      "vaultKeys": "Vault: user/pass/2FA/URL/open/large/edit",
+      "moveToTrash": "Delete / ask",
+      "selectSeveral": "Select several items",
+      "selectRange": "Select a range (while selecting)",
+      "openInTab": "Open in a tab (or middle-click)",
+      "closeTab": "Close the tab",
+      "nextTab": "Next / previous tab",
+      "findInNote": "Find in note (press again to close)",
+      "toggleOutline": "Toggle outline",
+      "toggleConnections": "Toggle connections",
+      "insertLink": "Insert link (while editing)",
+      "markdownView": "Markdown view on / off",
+      "invisibles": "Invisible characters on / off",
+      "insertDate": "Insert date / date and time",
+      "undoRedo": "Undo / redo",
+      "headings": "Headings",
+      "indentOutdent": "Indent / outdent a list",
+      "insertCallout": "Callout ([! on an empty line)",
+      "openSettings": "Settings / keyboard help",
+      "toggleSidebar": "Toggle sidebar",
+      "toggleTheme": "Toggle light / dark mode",
+      "appZoom": "App bigger / smaller",
+      "zenMode": "Zen (Pro) / Full screen",
+      "drawHand": "Move the canvas (hand)",
+      "drawEditText": "Edit text / finish editing",
+      "drawGroup": "Group / ungroup",
+      "drawZoom": "Zoom in / out",
+      "drawZoomReset": "Reset zoom / zoom to fit",
+      "drawSearch": "Search the drawing",
+      "drawHelp": "Show this list"
+    }
   },
   "palette": {
     "label": "Commands",
@@ -176,8 +230,13 @@
   "sshKeyForm": {
     "label": "Label",
     "labelPlaceholder": "e.g. GitHub deploy key",
+    "host": "User / host",
+    "hostPlaceholder": "e.g. ubuntu@192.168.1.100",
+    "copyHost": "Copy user / host",
     "publicKey": "Public key",
     "copyPublicKey": "Copy public key",
+    "fingerprint": "Key fingerprint",
+    "copyFingerprint": "Copy fingerprint",
     "privateKey": "Private key",
     "copyPrivateKey": "Copy private key",
     "downloadPublicKey": "Download public key",

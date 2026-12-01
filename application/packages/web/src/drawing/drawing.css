@@ -186,6 +186,11 @@
 .excalidraw .App-menu__left {
   width: 13.5rem;
 }
+/* Wide-layout style panel toggled off via the toolbar's Style button or
+   dismissed on touch/pen canvas input (DrawingCanvas.tsx, DrawingItem.tsx). */
+[data-pn-style-hidden] .excalidraw .selected-shape-actions {
+  display: none;
+}
 /* Excalidraw's phone layout lets the shape panel grow over the whole
    canvas; it keeps to the lower part, so the shape being styled shows:
    45% of the canvas, at least 10rem where the canvas is short (a phone on

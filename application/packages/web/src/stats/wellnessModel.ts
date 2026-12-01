@@ -98,12 +98,19 @@ export function formatValue(d: TrackerDescriptor, v: number, t: TFunction, digit
   // A night reads as a clock length, "7h 37m", as the sleep pill shows it,
   // never 7.6 hours (GitHub #792, #856).
   if (d.id === 'sleepHours') return clockHours(v, t);
-  // Steps, beats and millimetres of mercury are whole numbers.
-  const n = formatNumber(v, d.unit === 'steps' || d.unit === 'bpm' || d.unit === 'mmHg' ? 0 : digits);
+  // Steps, beats, milliseconds, minutes, mg/dL and millimetres of mercury are whole numbers.
+  const whole = d.unit === 'steps' || d.unit === 'bpm' || d.unit === 'ms' || d.unit === 'min' || d.unit === 'mmHg' || d.unit === 'mgdL';
+  const n = formatNumber(v, whole ? 0 : digits);
   switch (d.unit) {
     case 'h': return `${n} ${t('trackers:units.hoursSuffix')}`;
     case 'bpm': return `${n} ${t('trackers:units.bpm')}`;
+    case 'ms': return `${n} ${t('trackers:units.ms')}`;
+    case 'min': return `${n} ${t('trackers:units.min')}`;
+    case '%': return `${n}${t('trackers:units.percent')}`;
+    case 'breathsPerMin': return `${n} ${t('trackers:units.breathsPerMin')}`;
     case 'mmHg': return `${n} ${t('trackers:units.mmHg')}`;
+    case 'mgdL': return `${n} ${t('trackers:units.bloodGlucose.mgdL')}`;
+    case 'mmolL': return `${n} ${t('trackers:units.bloodGlucose.mmolL')}`;
     case 'kg': return `${n} ${t('trackers:units.kg')}`;
     case 'lb': return `${n} ${t('trackers:units.lb')}`;
     case 'l': return `${n} ${t('trackers:units.water.l')}`;

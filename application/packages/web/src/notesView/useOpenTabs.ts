@@ -368,8 +368,13 @@ const OPEN_IN_TABS_KEY = 'privacynotes.ui.openItemsInTabs';
 const OPEN_IN_TABS_EVENT = 'pn:open-items-in-tabs';
 
 /** On unless this device turned it off: only an explicit '0' is off. */
-function readOpenInTabs(): boolean {
+export function readOpenInTabs(): boolean {
   try { return localStorage.getItem(OPEN_IN_TABS_KEY) !== '0'; } catch { return true; }
+}
+
+export function setOpenInTabs(next: boolean): void {
+  try { localStorage.setItem(OPEN_IN_TABS_KEY, next ? '1' : '0'); } catch { /* storage unavailable */ }
+  window.dispatchEvent(new Event(OPEN_IN_TABS_EVENT));
 }
 
 function subscribeOpenInTabs(onChange: () => void): () => void {
@@ -384,31 +389,6 @@ function subscribeOpenInTabs(onChange: () => void): () => void {
 
 export function useOpenItemsInTabs(): [boolean, (on: boolean) => void] {
   const on = useSyncExternalStore(subscribeOpenInTabs, readOpenInTabs, () => true);
-  const set = useCallback((next: boolean) => {
-    try { localStorage.setItem(OPEN_IN_TABS_KEY, next ? '1' : '0'); } catch { /* storage unavailable */ }
-    window.dispatchEvent(new Event(OPEN_IN_TABS_EVENT));
-  }, []);
+  const set = useCallback((next: boolean) => setOpenInTabs(next), []);
   return [on, set];
-}
-
-/**
- * Whether this window has room for the strip: the md step, where the editor
- * becomes a pane of its own (`mdScreen` in NotesView.tsx reads the same query).
- * The Appearance row and its settings-search entry both ask this, so a phone
- * is offered no switch for a strip it never draws.
- */
-const PANE_QUERY = '(min-width: 768px)';
-
-export function tabsFit(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia(PANE_QUERY).matches;
-}
-
-function subscribeTabsFit(onChange: () => void): () => void {
-  const mq = window.matchMedia(PANE_QUERY);
-  mq.addEventListener('change', onChange);
-  return () => mq.removeEventListener('change', onChange);
-}
-
-export function useTabsFit(): boolean {
-  return useSyncExternalStore(subscribeTabsFit, tabsFit, () => false);
 }

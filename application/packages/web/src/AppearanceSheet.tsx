@@ -1,6 +1,8 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { lazyPart } from './chunkLoad';
 import { AppSizeRow } from './AppSizeRow';
+import { triggerCheckboxEffectAt } from './checkboxConfetti';
+import { CheckboxEffectsPicker } from './CheckboxEffectsPicker';
 import { appSizeSupported, DEFAULT_APP_ZOOM, applyAppZoom } from './appZoom';
 import { usePopoverPosition } from './usePopoverPosition';
 import { Trans, useTranslation } from 'react-i18next';
@@ -26,11 +28,13 @@ import {
   THEME_DISPLAY_NAME,
   FREE_THEMES,
   TEXT_SIZES,
+  ICON_WEIGHTS,
   NOTE_FONTS,
   CONTENT_WIDTHS,
   LINE_SPACINGS,
   NESTED_NUMBERS,
   CHECKED_TASK_STYLES,
+  type CheckedTaskStyle,
   resetStyleAxes,
   resetThemeAxes,
   noteFontStack,
@@ -40,9 +44,12 @@ import {
   paintedSlot,
   themeSwatch,
   previewThemeSpace,
+  hasSpaceModeOverride,
   hasSpaceThemeOverride,
   clearSpaceTheme,
+  spaceThemeMode,
   spaceThemeInfo,
+  type IconWeight,
   type LineSpacing,
   type NestedNumbers,
   type NoteFont,
@@ -51,7 +58,8 @@ import { allLocalFonts, canListAllFonts, fontInstalled, installedCandidates } fr
 import { intlLocale } from './languages';
 import type { UpgradeTrigger } from './UpgradeModal';
 import { proUnlocked } from './demo';
-import { PencilSimpleSlash, ArrowCounterClockwise, BookOpen, Folder, Intersect, X, List, ListBullets, Palette, Star, Toolbox, SquaresFour, Sparkle, DotsThreeOutlineVertical, CaretDown, CaretRight, Globe, Plus, ClipboardText, ArrowSquareOut, PencilSimple, Copy, UserSwitch, TextT, Scribble, TextAlignJustify, FrameCorners, PencilLine, HouseLine, ClockCounterClockwise, Layout, Tabs, Paragraph, Hash, LinkSimple, Eye, Brain, TextAa, ListNumbers, ListChecks, Check, ListMagnifyingGlass, CheckSquare, Confetti, CircleHalf, PaintBucket, Sun, Moon, DotsSixVertical, ArrowUp, ArrowDown, ArrowRight, BoxArrowDown, MapPin, Stack, PILLAR_GLYPHS, type Icon } from './icons';
+import { PencilSimpleSlash, ArrowCounterClockwise, BookOpen, Folder, Intersect, X, List, ListBullets, Palette, Star, Toolbox, SquaresFour, Sparkle, Snowflake, DotsThreeOutlineVertical, CaretDown, CaretRight, Globe, Plus, ClipboardText, ArrowSquareOut, PencilSimple, Copy, UserSwitch, TextT, Scribble, TextAlignJustify, FrameCorners, PencilLine, HouseLine, ClockCounterClockwise, Layout, Tabs, Paragraph, Hash, LinkSimple, Eye, Brain, TextAa, ListNumbers, ListChecks, Check, ListMagnifyingGlass, CheckSquare, Confetti, CircleHalf, PaintBucket, Sun, Moon, DotsSixVertical, ArrowUp, ArrowDown, ArrowRight, BoxArrowDown, MapPin, Stack, PILLAR_GLYPHS, type Icon } from './icons';
+import { activeSeasonalPromo, featuredSeasonalThemeIds, seasonalEffectForChoice, seasonalPromoTarget, setSeasonalEffectEnabled, useSeasonalEffectEnabled, type SeasonalEffect } from './seasonalThemes';
 import { SPACE_ICONS } from './SpaceSwitch';
 import type { SpaceView } from './spaces';
 import { setLineNumbersPref, useLineNumbersPref } from './editorPrefs';
@@ -63,7 +71,7 @@ import type { ThemeBuilderTarget } from './notesView/useThemeBuilder';
 import { CardMenuButton, QuickStarButton } from './ThemeCardMenuButton';
 import { QUICK_THEMES_MAX, quickThemesFor, restoreQuickThemes, toggleQuickTheme, useQuickThemeMarks } from './quickThemes';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from './ContextMenu';
-import { DRAG_SOURCE, DropLine, halfOf, nearestRow, usePointerReorder } from './ui';
+import { DRAG_SOURCE, DropLine, halfOf, nearestRow, TaskCheckbox, usePointerReorder } from './ui';
 import { siteHref } from './siteLinks';
 
 // The team and custom theme cards and the paste field: a lazy chunk with
@@ -73,6 +81,7 @@ import { textMatcher } from './textMatch';
 const ExtraThemeCards = lazyPart(() => import('./customThemeUI').then((m) => m.ExtraThemeCards));
 const ThemePasteField = lazyPart(() => import('./customThemeUI').then((m) => m.ThemePasteField));
 const FormatBarBoard = lazyPart(() => import('./FormatBarBoard').then((m) => m.FormatBarBoard));
+const NinjaGuideTab = lazyPart(() => import('./NinjaGuideTab').then((m) => m.NinjaGuideTab));
 // Loads the model code only when the Behavior tab opens: off the boot path.
 import { exemptOpts } from './i18nExempt';
 import { AccentBar, DeviceOnlyTip, EYEBROW_ICON_ROW, EyebrowGlyph, HeadlineRule, ROW_TITLE, ResetDefaultsButton, RowTitle, SectionEyebrow, SETTINGS_BTN, SETTINGS_CARD, SETTINGS_CARD_ON, SETTINGS_CARD_REST, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_SELECT, SettingsTabStrip, settingsChipClass, settingsSegClass, settingsTabClass, SETTINGS_TRACK } from './settingsUI';
@@ -82,16 +91,17 @@ import { pluginsShown, useMeaningState } from './onDeviceAi';
 import { canReadPosition } from './currentPosition';
 import { writeAutoLocation } from './autoLocation';
 import { AutoLocationSwitch } from './notesView/NoteLocationChip';
-import { useOpenItemsInTabs, useTabsFit } from './notesView/useOpenTabs';
+import { useOpenItemsInTabs } from './notesView/useOpenTabs';
 import { useReopenLastOpen } from './notesView/listPlace';
 import { faviconUrl } from './favicon';
 import { ViewCheckBox } from './SidebarOptionsPopover';
 import { allViewRows, moveView, resolveStartView, sidebarViewRows, startViewRows } from './viewRows';
 import { ViewMenu } from './ViewMenu';
 import type { View } from './views';
-import { defaultSettings, isShownInAll, type BindSetting } from './userSettings';
+import { checkedTaskBehavior, defaultSettings, isShownInAll, type BindSetting, type CheckedTaskBehavior } from './userSettings';
 import { NOTE_COLOR_CHOICES, NOTE_COLOR_LABEL, noteColorChoice, type NoteColorChoice } from './itemStyles';
-import { Button, CloseButton, IconUpgrade, Popover, ProMark, ThemeSwatchCard } from './ui';
+import { Badge, Button, CloseButton, IconUpgrade, Popover, ProMark, ThemeSwatchCard } from './ui';
+import { NinjaIcon } from './NinjaIcon';
 import { NoteColorExample } from './looks/NoteColorExample';
 import { usePaneTab } from './settingsPaneTab';
 import { clearToolbarTab, readToolbarTab } from './toolbarSettingsTab';
@@ -145,6 +155,8 @@ type Props = {
   onOpenAll?: (pane: AppearancePane, row?: string) => void;
   /** Opens Settings > Plugins (the Smart connections link row). */
   onOpenPlugins?: () => void;
+  /** Settings > Tasks > Ninja's door to Settings > Hotkeys > Ninja (all Ninja actions). */
+  onOpenNinjaActions?: () => void;
   /** The color themes a person made, from the settings blob.
    *  Spec: docs/contrib/color-themes.md (section 6) */
   customThemes: CustomThemes;
@@ -173,6 +185,14 @@ const LINE_SPACING_LABEL: Record<LineSpacing, string> = {
   tight: 'appearance.lineSpacingTight',
   compact: 'appearance.lineSpacingCompact',
   normal: 'appearance.lineSpacingNormal',
+};
+
+/** Translation key per icon weight. Keeps the order in ICON_WEIGHTS. */
+const ICON_WEIGHT_LABEL: Record<IconWeight, string> = {
+  thin: 'appearance.iconWeightThin',
+  light: 'appearance.iconWeightLight',
+  regular: 'appearance.iconWeightRegular',
+  bold: 'appearance.iconWeightBold',
 };
 
 /** Translation key per content width. Keeps the order in CONTENT_WIDTHS. */
@@ -449,7 +469,7 @@ function IconWord({ icon: Glyph, children }: { icon: Icon; children?: ReactNode 
   );
 }
 
-export type AppearancePane = 'design' | 'editor' | 'formatBar' | 'lists';
+export type AppearancePane = 'design' | 'editor' | 'tasks' | 'formatBar' | 'lists';
 
 /**
  * Editor > Behavior keeps one line for Smart connections once it lives in
@@ -472,13 +492,15 @@ function SmartConnectionsLink({ isPro, onOpen }: { isPro: boolean; onOpen?: () =
   );
 }
 
-export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = false, viewMode, onViewModeChange, editorMode, onEditorModeChange, formatBar, bind, hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange, noteColors, onNoteColorsChange, initialTab, pane = 'design', onOpenAll, onOpenPlugins, customThemes, themeIcons, onCustomThemesChange, onThemeIconsChange, onOpenThemeBuilder }: Props) {
+export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = false, viewMode, onViewModeChange, editorMode, onEditorModeChange, formatBar, bind, hiddenViews, hiddenInAll, archivedInAll, onToggleHidden, onViewOrderChange, noteColors, onNoteColorsChange, initialTab, pane = 'design', onOpenAll, onOpenPlugins, onOpenNinjaActions, customThemes, themeIcons, onCustomThemesChange, onThemeIconsChange, onOpenThemeBuilder }: Props) {
   const { value: lineSpacing, onChange: onLineSpacingChange } = bind('lineSpacing');
   const { value: nestedNumbers, onChange: onNestedNumbersChange } = bind('nestedNumbers');
   const { value: pageNumbers, onChange: onPageNumbersChange } = bind('pageNumbers');
   const { value: startView, onChange: onStartViewChange } = bind('startView');
   const { value: sinkCheckedTasks, onChange: onSinkCheckedTasksChange } = bind('sinkCheckedTasks');
+  const { value: groupCheckedTasks, onChange: onGroupCheckedTasksChange } = bind('groupCheckedTasks');
   const { value: taskConfetti, onChange: onTaskConfettiChange } = bind('taskConfetti');
+  const { value: taskCheckboxEffects, onChange: onTaskCheckboxEffectsChange } = bind('taskCheckboxEffects');
   const { value: checkedTaskStyle, onChange: onCheckedTaskStyleChange } = bind('checkedTaskStyle');
   const { value: typedSymbols, onChange: onTypedSymbolsChange } = bind('typedSymbols');
   const { value: linkSuggestions, onChange: onLinkSuggestionsChange } = bind('linkSuggestions');
@@ -498,8 +520,16 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   // Lists has two tabs: General, and the Sidebar and All table.
   const [listsTab, setListsTab] = usePaneTab<'general' | 'sidebar'>('lists', initialTab === 'sidebar' ? 'sidebar' : 'general');
   // Editor has two tabs: Display (how a note looks) and Behavior (what the
-  // editor does).
-  const [editorTab, setEditorTab] = usePaneTab<'display' | 'behavior'>('editor', initialTab === 'behavior' ? 'behavior' : 'display');
+  // editor does). Tasks has two tabs: Checkboxes (behavior + special effects)
+  // and Ninja (shared live quick-add & syntax guide).
+  const [editorTab, setEditorTab] = usePaneTab<'display' | 'behavior'>(
+    'editor',
+    initialTab === 'behavior' ? 'behavior' : 'display',
+  );
+  const [tasksTab, setTasksTab] = usePaneTab<'checkboxes' | 'ninja'>(
+    'tasks',
+    initialTab === 'ninja' ? 'ninja' : 'checkboxes',
+  );
   // The Toolbar pane's two bars: the note editor's and the drawing canvas's.
   // A gear names its side (toolbarSettingsTab.ts); it wins over the side
   // the window remembers, so each gear lands on its own bar.
@@ -540,7 +570,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
   const triggerRect = trigger?.getBoundingClientRect();
   const centred = !!triggerRect && triggerRect.left + triggerRect.width / 2 < window.innerWidth / 2;
   const popPos = usePopoverPosition(!!trigger, triggerRef, panelRef, { gap: 8, align: 'end', shrink: true });
-  const { theme, themeMode, setThemeMode, colorTheme, lightTheme, darkTheme, themeSpace, revision, setColorTheme, pickTheme, previewColor, textSize, setTextSize, contentWidth, setContentWidth, favicons, setFavicons, themeIconsEnabled, setThemeIconsEnabled, invisibles, setInvisibles, copyFormat, setCopyFormat, pasteFormat, setPasteFormat, linkModifier, setLinkModifier, openReadOnly, setOpenReadOnly, noteFont, setNoteFont, customFonts, setCustomFont } = useTheme();
+  const { theme, themeMode, setThemeMode, colorTheme, lightTheme, darkTheme, themeSpace, revision, setColorTheme, pickTheme, previewColor, textSize, setTextSize, contentWidth, setContentWidth, favicons, setFavicons, themeIconsEnabled, setThemeIconsEnabled, iconWeight, setIconWeight, invisibles, setInvisibles, copyFormat, setCopyFormat, pasteFormat, setPasteFormat, linkModifier, setLinkModifier, openReadOnly, setOpenReadOnly, noteFont, setNoteFont, customFonts, setCustomFont } = useTheme();
   const spacesOn = spaces && proUnlocked(isPro);
   // Which space card is selected in Settings > Design (#948). Starts on the
   // open space when it already has its own theme, else All so single-theme
@@ -552,7 +582,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     prevThemeSpaceRef.current = themeSpace;
     setEditingSpace(hasSpaceThemeOverride(themeSpace) ? themeSpace : 'all');
   }, [themeSpace]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!embedded || pane !== 'design' || !spacesOn) {
       previewThemeSpace(null);
       return;
@@ -561,14 +591,15 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     return () => previewThemeSpace(null);
   }, [embedded, pane, spacesOn, editingSpace]);
   const lineNumbers = useLineNumbersPref();
+  const seasonalEffectEnabled = useSeasonalEffectEnabled();
+  const seasonalPromo = activeSeasonalPromo();
+  const activeSeasonalEffect = seasonalEffectForChoice(theme === 'dark' ? darkTheme : lightTheme);
   // Its own store rather than an axis of useTheme(): a level is handed to the
   // webview under the page, not to a CSS variable on <html>, and keeping it
   // out of theme.ts keeps that module free of a native import on the boot
   // path. Spec: docs/internal/design-decisions.md (app zoom)
   const [openItemsInTabs, setOpenItemsInTabs] = useOpenItemsInTabs();
   const [reopenLastOpen, setReopenLastOpen] = useReopenLastOpen();
-  // No strip below the pane layout, so no switch for it either.
-  const tabsFit = useTabsFit();
   const exampleFavicon = faviconUrl('google.com');
 
   // The public demo unlocks every palette so visitors can try them for
@@ -678,6 +709,11 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
 
   // The mode only picks which slot is painted; the pair stays as it is.
   function handleModeClick(target: ThemeMode) {
+    if (embedded && spacesOn) {
+      if (target === themeMode && (editingSpace === 'all' || hasSpaceModeOverride(editingSpace))) return;
+      setThemeMode(target, editingSpace);
+      return;
+    }
     if (target === themeMode) return;
     setThemeMode(target);
   }
@@ -698,6 +734,13 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     if (mode !== theme) peekThemeMode(mode);
     if (snapshot) previewCustomTheme(mode, snapshot);
     else previewColor(mode, t);
+  }
+
+  function handleSeasonalPick(mode: Theme, id: string) {
+    void import('./customThemeUI').then(({ teamThemeSnapshotById }) => {
+      const snap = teamThemeSnapshotById(id);
+      if (snap) handleThemeClick(mode, customChoice(id), snap);
+    });
   }
 
   /** "<name> copy", shortened so that it still fits a theme name. */
@@ -834,15 +877,21 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     setPasteFormat('formatted');
     setLinkModifier(false);
     setOpenReadOnly(false);
-    onSinkCheckedTasksChange(d.sinkCheckedTasks);
-    onTaskConfettiChange(d.taskConfetti);
-    onCheckedTaskStyleChange(d.checkedTaskStyle);
     onTypedSymbolsChange(d.typedSymbols);
     onLinkSuggestionsChange(d.linkSuggestions);
     onConfirmTrashChange(d.confirmTrash);
     onConfirmArchiveChange(d.confirmArchive);
     writeAutoLocation('note', false);
     writeAutoLocation('journal', false);
+  }
+
+  function resetCheckboxes() {
+    const d = defaultSettings();
+    onSinkCheckedTasksChange(d.sinkCheckedTasks);
+    onGroupCheckedTasksChange(d.groupCheckedTasks);
+    onTaskConfettiChange(d.taskConfetti);
+    onTaskCheckboxEffectsChange(d.taskCheckboxEffects);
+    onCheckedTaskStyleChange(d.checkedTaskStyle);
   }
 
   function resetThemes() {
@@ -902,6 +951,18 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
       className={`${settingsSegClass(textSize === size, !embedded)} ${embedded ? '!px-0 lg:w-9' : '!px-2'} inline-flex items-center justify-center ${TEXT_SIZE_GLYPH[size]}`}
     >
       A
+    </button>
+  ));
+
+  const iconWeightButtons = ICON_WEIGHTS.map((w) => (
+    <button
+      key={w}
+      type="button"
+      onClick={() => setIconWeight(w)}
+      aria-pressed={iconWeight === w}
+      className={`${settingsSegClass(iconWeight === w, !embedded)} inline-flex items-center justify-center`}
+    >
+      {t(ICON_WEIGHT_LABEL[w])}
     </button>
   ));
 
@@ -984,12 +1045,99 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     const startRow = startRows.find((r) => r.key === resolveStartView(startView, hiddenViews));
     const themeRows = (
       <>
+        {/* Per-space look cards (#948): All is the shared default; Personal
+            and Work can each hold their own device-local mode and light/dark
+            pair. Placed above Mode and Themes so one selection scopes both. */}
+        {spacesOn && (
+          <div className="py-3 space-y-1.5" data-theme-rev={revision}>
+            <div role="group" aria-label={t('appearance.spaceThemeGroup')} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {([
+                ['all', Stack, tShell('spaces.all')],
+                ['personal', SPACE_ICONS.personal, tShell('spaces.personal')],
+                ['work', SPACE_ICONS.work, tShell('spaces.work')],
+              ] as const).map(([spaceKey, SpaceIcon, spaceLabel]) => {
+                const cardMode = spaceThemeMode(spaceKey);
+                const lightInfo = spaceThemeInfo(spaceKey, 'light');
+                const darkInfo = spaceThemeInfo(spaceKey, 'dark');
+                const on = editingSpace === spaceKey;
+                const sub = lightInfo.inherited
+                  ? t('appearance.spaceThemeFollowsAll')
+                  : cardMode === 'auto'
+                    ? `${t('appearance.modeAuto', exemptOpts('settings:appearance.modeAuto'))}: ${lightInfo.name} / ${darkInfo.name}`
+                    : cardMode === 'light'
+                      ? `${t('appearance.light')}: ${lightInfo.name}`
+                      : `${t('appearance.dark')}: ${darkInfo.name}`;
+                const singleSwatch = cardMode === 'dark' ? darkInfo.swatch : lightInfo.swatch;
+                return (
+                  <button
+                    key={spaceKey}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setEditingSpace(spaceKey)}
+                    className={`${SETTINGS_CARD} ${on ? SETTINGS_CARD_ON : SETTINGS_CARD_REST}`}
+                  >
+                    {cardMode === 'auto' ? (
+                      <span className="shrink-0 w-8 h-8 rounded-md border border-divider overflow-hidden grid grid-cols-2" aria-hidden="true">
+                        <span className="relative" style={{ backgroundColor: lightInfo.swatch[0] }}>
+                          <span className="absolute bottom-0.5 start-0.5 w-1.5 h-1.5 rounded-[2px]" style={{ backgroundColor: lightInfo.swatch[1] }} />
+                        </span>
+                        <span className="relative border-s border-divider" style={{ backgroundColor: darkInfo.swatch[0] }}>
+                          <span className="absolute bottom-0.5 end-0.5 w-1.5 h-1.5 rounded-[2px]" style={{ backgroundColor: darkInfo.swatch[1] }} />
+                        </span>
+                      </span>
+                    ) : (
+                      <span
+                        className="relative shrink-0 w-8 h-8 rounded-md border border-divider overflow-hidden"
+                        style={{ backgroundColor: singleSwatch[0] }}
+                        aria-hidden="true"
+                      >
+                        <span
+                          className="absolute bottom-1 start-1 w-2 h-2 rounded-[2px]"
+                          style={{ backgroundColor: singleSwatch[1] }}
+                        />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-small font-semibold text-pn truncate">
+                        <SpaceIcon className="shrink-0 text-accent" aria-hidden="true" />
+                        <span className="truncate">{spaceLabel}</span>
+                      </span>
+                      <span className="block text-meta text-pn-muted truncate" dir="auto">{sub}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className={`${SETTINGS_HELP} flex flex-wrap items-center gap-x-2`}>
+              {editingSpace === 'all' ? (
+                t('appearance.spaceThemeAllHint')
+              ) : hasSpaceThemeOverride(editingSpace) ? (
+                <>
+                  <span>{t('appearance.spaceThemeCustomHint', { space: tShell(`spaces.${editingSpace}`) })}</span>
+                  <button
+                    type="button"
+                    onClick={() => clearSpaceTheme(editingSpace)}
+                    className="font-medium text-accent hover:underline"
+                  >
+                    {t('appearance.spaceThemeFollowAll')}
+                  </button>
+                </>
+              ) : (
+                t('appearance.spaceThemeFollowsHint', { space: tShell(`spaces.${editingSpace}`) })
+              )}
+            </p>
+          </div>
+        )}
+
         {/* Mode - Auto / Light / Dark. Auto follows the OS and re-resolves
             live when it flips (see watchSystemTheme in theme.ts), and it
             switches between the two slots below. */}
         <div data-setting="appearance.mode" className={row}>
           <div className="min-w-0">
-            <RowTitle icon={CircleHalf} hint={<DeviceOnlyTip />}>{t('appearance.modeTitle')}</RowTitle>
+            <RowTitle icon={CircleHalf} hint={<DeviceOnlyTip />}>
+              {t('appearance.modeTitle')}
+              {spacesOn && <Badge tone="info">{tShell(`spaces.${editingSpace}`)}</Badge>}
+            </RowTitle>
             <p className={helpExplain}>{t('appearance.modeDesc')}</p>
             {themeMode === 'auto' && theme !== getSystemTheme() && (
               <p className={`${SETTINGS_HELP} mt-1 text-accent-strong`}>
@@ -1000,11 +1148,6 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
           <div className={track}>{modeButtons}</div>
         </div>
 
-        {/* App size in the desktop and phone apps (#834): how big the whole
-            app looks. Spec: docs/internal/design-decisions.md (app zoom) */}
-        {appSizeSupported() && <AppSizeRow />}
-
-
         {/* The pair: one palette per mode, both always shown, so a choice for
             the other mode is made without switching to it. */}
         <div data-setting="appearance.theme" className="py-3 space-y-4">
@@ -1012,24 +1155,27 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
               theme made or pasted here can land in either mode. */}
           <div data-setting="appearance.customThemes">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <RowTitle icon={Palette} hint={<DeviceOnlyTip />}>{t('common:palette.groups.themes')}</RowTitle>
+              <RowTitle icon={Palette} hint={<DeviceOnlyTip />}>
+                {t('common:palette.groups.themes')}
+                {spacesOn && <Badge tone="info">{tShell(`spaces.${editingSpace}`)}</Badge>}
+              </RowTitle>
               {openBuilderForSpace && (
                 <div className="flex flex-wrap items-center gap-2 text-body">
                   <Button
                     icon={<Plus aria-hidden="true" />}
+                    pro={!isPro}
                     onClick={() => openBuilderForSpace({})}
                   >
                     {t('settings:appearance.custom.builderNew')}
-                    {!isPro && <IconUpgrade size={12} />}
                   </Button>
                   <Button
                     icon={<ClipboardText aria-hidden="true" />}
+                    pro={!isPro}
                     aria-expanded={pasteOpen}
                     onClick={() => setPasteOpen((open) => !open)}
                     className={pasteOpen ? '!border-accent !text-pn' : undefined}
                   >
                     {t('appearance.custom.pasteCode')}
-                    {!isPro && <IconUpgrade size={12} />}
                   </Button>
                 </div>
               )}
@@ -1050,69 +1196,6 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
               </>
             )}
           </div>
-          {/* Per-space theme cards (#948): All is the shared default; Personal
-              and Work can each hold their own device-local light/dark pair. */}
-          {spacesOn && (
-            <div className="space-y-1.5" data-theme-rev={revision}>
-              <div role="group" aria-label={t('appearance.spaceThemeGroup')} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {([
-                  ['all', Stack, tShell('spaces.all')],
-                  ['personal', SPACE_ICONS.personal, tShell('spaces.personal')],
-                  ['work', SPACE_ICONS.work, tShell('spaces.work')],
-                ] as const).map(([spaceKey, SpaceIcon, spaceLabel]) => {
-                  const lightInfo = spaceThemeInfo(spaceKey, 'light');
-                  const darkInfo = spaceThemeInfo(spaceKey, 'dark');
-                  const on = editingSpace === spaceKey;
-                  const sub = lightInfo.inherited
-                    ? t('appearance.spaceThemeFollowsAll')
-                    : `${lightInfo.name} / ${darkInfo.name}`;
-                  return (
-                    <button
-                      key={spaceKey}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setEditingSpace(spaceKey)}
-                      className={`${SETTINGS_CARD} ${on ? SETTINGS_CARD_ON : SETTINGS_CARD_REST}`}
-                    >
-                      <span className="shrink-0 w-8 h-8 rounded-md border border-divider overflow-hidden grid grid-cols-2" aria-hidden="true">
-                        <span className="relative" style={{ backgroundColor: lightInfo.swatch[0] }}>
-                          <span className="absolute bottom-0.5 start-0.5 w-1.5 h-1.5 rounded-[2px]" style={{ backgroundColor: lightInfo.swatch[1] }} />
-                        </span>
-                        <span className="relative border-s border-divider" style={{ backgroundColor: darkInfo.swatch[0] }}>
-                          <span className="absolute bottom-0.5 end-0.5 w-1.5 h-1.5 rounded-[2px]" style={{ backgroundColor: darkInfo.swatch[1] }} />
-                        </span>
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5 text-small font-semibold text-pn truncate">
-                          <SpaceIcon className="shrink-0 text-accent" aria-hidden="true" />
-                          <span className="truncate">{spaceLabel}</span>
-                        </span>
-                        <span className="block text-meta text-pn-muted truncate" dir="auto">{sub}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className={`${SETTINGS_HELP} flex flex-wrap items-center gap-x-2`}>
-                {editingSpace === 'all' ? (
-                  t('appearance.spaceThemeAllHint')
-                ) : hasSpaceThemeOverride(editingSpace) ? (
-                  <>
-                    <span>{t('appearance.spaceThemeCustomHint', { space: tShell(`spaces.${editingSpace}`) })}</span>
-                    <button
-                      type="button"
-                      onClick={() => clearSpaceTheme(editingSpace)}
-                      className="font-medium text-accent hover:underline"
-                    >
-                      {t('appearance.spaceThemeFollowAll')}
-                    </button>
-                  </>
-                ) : (
-                  t('appearance.spaceThemeFollowsHint', { space: tShell(`spaces.${editingSpace}`) })
-                )}
-              </p>
-            </div>
-          )}
           {/* One row: find a theme by name, or go to the website for more. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="flex min-w-0 grow basis-48 sm:max-w-xs">
@@ -1123,54 +1206,78 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
                 ariaLabel={t('appearance.themeSearch')}
               />
             </div>
+            {activeSeasonalEffect && (
+              <SeasonalEffectPill
+                effect={activeSeasonalEffect}
+                on={seasonalEffectEnabled}
+                onToggle={() => setSeasonalEffectEnabled(!seasonalEffectEnabled)}
+              />
+            )}
             <a
               href={siteHref('/themes')}
               target="_blank"
               rel="noopener noreferrer"
-              className={`ms-auto ${SETTINGS_BTN}`}
+              className={`${activeSeasonalEffect ? '' : 'ms-auto '}${SETTINGS_BTN}`}
             >
               {t('appearance.madeBy.more')}
               <ArrowSquareOut aria-hidden="true" />
             </a>
           </div>
-          {(['light', 'dark'] as const).map((mode) => (
-            <div key={mode}>
-              <RowTitle icon={mode === 'dark' ? Moon : Sun}>
-                {mode === 'dark' ? t('appearance.darkThemes') : t('appearance.lightThemes')}
-              </RowTitle>
-              <p className={`${SETTINGS_HELP} mt-0.5 mb-2`}>
-                {mode === 'dark' ? t('appearance.darkThemesDesc') : t('appearance.lightThemesDesc')}
-              </p>
-              <div className="pn-theme-gallery grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(mode === 'dark' ? DARK_THEMES : LIGHT_THEMES)
-                  .filter((ct) => !themeMatch || themeMatch(THEME_DISPLAY_NAME[ct]))
-                  .map((ct) => themeCard(mode, ct, (mode === 'dark' ? darkTheme : lightTheme) === ct, false))}
-                <Suspense fallback={null}>
-                  <ExtraThemeCards
-                    mode={mode}
-                    compact={false}
-                    ctx={galleryCtx}
-                    query={themeNeedle}
-                    builtinCount={(mode === 'dark' ? DARK_THEMES : LIGHT_THEMES).length}
-                    expanded={allShown[mode]}
-                    onExpand={(open) => setAllShown((prev) => ({ ...prev, [mode]: open }))}
-                  />
-                </Suspense>
+          {(['light', 'dark'] as const).map((mode) => {
+            const builtins = mode === 'dark' ? DARK_THEMES : LIGHT_THEMES;
+            const featuredIds = featuredSeasonalThemeIds(mode);
+            const activeSlot = mode === 'dark' ? darkTheme : lightTheme;
+            const restBuiltins = builtins.filter((ct) => ct !== 'default');
+            return (
+              <div key={mode}>
+                <RowTitle icon={mode === 'dark' ? Moon : Sun}>
+                  {mode === 'dark' ? t('appearance.darkThemes') : t('appearance.lightThemes')}
+                </RowTitle>
+                <p className={`${SETTINGS_HELP} mt-0.5 mb-2`}>
+                  {mode === 'dark' ? t('appearance.darkThemesDesc') : t('appearance.lightThemesDesc')}
+                </p>
+                <div className="pn-theme-gallery grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(!themeMatch || themeMatch(THEME_DISPLAY_NAME.default)) &&
+                    themeCard(mode, 'default', activeSlot === 'default', false)}
+                  {featuredIds.map((id) => (
+                    <Suspense key={id} fallback={null}>
+                      <ExtraThemeCards mode={mode} compact={false} ctx={galleryCtx} only={id} query={themeNeedle} />
+                    </Suspense>
+                  ))}
+                  {restBuiltins
+                    .filter((ct) => !themeMatch || themeMatch(THEME_DISPLAY_NAME[ct]))
+                    .map((ct) => themeCard(mode, ct, activeSlot === ct, false))}
+                  <Suspense fallback={null}>
+                    <ExtraThemeCards
+                      mode={mode}
+                      compact={false}
+                      ctx={galleryCtx}
+                      query={themeNeedle}
+                      builtinCount={builtins.length + featuredIds.length}
+                      expanded={allShown[mode]}
+                      onExpand={(open) => setAllShown((prev) => ({ ...prev, [mode]: open }))}
+                      skipIds={featuredIds}
+                    />
+                  </Suspense>
+                </div>
+                {/* Shown by CSS while the grid above has no card (index.css). */}
+                <p className={`pn-theme-gallery-empty ${SETTINGS_HELP} rounded-lg border border-dashed border-divider px-3 py-4 text-center`}>
+                  {t('common:state.noResults')}
+                </p>
               </div>
-              {/* Shown by CSS while the grid above has no card (index.css). */}
-              <p className={`pn-theme-gallery-empty ${SETTINGS_HELP} rounded-lg border border-dashed border-divider px-3 py-4 text-center`}>
-                {t('common:state.noResults')}
-              </p>
-            </div>
-          ))}
+            );
+          })}
           {/* Reference text after the galleries, so the search leads straight
               to the themes. */}
           <div className="border-t border-divider pt-3">
             {/* What a star does, and the star a fourth one pushed out. */}
             <div>
-              <p className={`${SETTINGS_HELP} flex items-center gap-1.5`}>
-                <Star weight="fill" className="shrink-0 text-pro" aria-hidden="true" />
-                {t('appearance.favoritesHint')}
+              <p className={`${SETTINGS_HELP} flex items-start gap-1.5`}>
+                <Star weight="fill" className="mt-0.5 shrink-0 text-pro" aria-hidden="true" />
+                <span>
+                  {t('appearance.favoritesHint')}
+                  {!isPro && <> {t('appearance.proPreviewHint')}</>}
+                </span>
               </p>
               {droppedFav && (
                 <p className={`${SETTINGS_HELP} mt-1 flex flex-wrap items-center gap-x-2`} role="status">
@@ -1187,6 +1294,20 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
             </div>
           </div>
           {unlockNudge}
+        </div>
+
+        {/* App size in the desktop and phone apps (#834): device-wide, so it
+            sits below the space-scoped Mode and Themes block.
+            Spec: docs/internal/design-decisions.md (app zoom) */}
+        {appSizeSupported() && <AppSizeRow />}
+
+        {/* Icon weight - Phosphor stroke thickness across the app on this device. */}
+        <div data-setting="appearance.iconWeight" className={row}>
+          <div className="min-w-0">
+            <RowTitle icon={SquaresFour} hint={<DeviceOnlyTip />}>{t('appearance.iconWeightTitle')}</RowTitle>
+            <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.iconWeightDesc')}</p>
+          </div>
+          <div className={track}>{iconWeightButtons}</div>
         </div>
 
         {/* Theme app icons - whether built-in bespoke theme icons and user-
@@ -1729,82 +1850,62 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
         )}
 
 
-        {/* Checkboxes - what a tick does, in a note and in the Tasks view
-            alike. Both sync. */}
-        <div className="pt-4">
-          <SectionEyebrow icon={CheckSquare}>{t('appearance.checkboxesTitle')}</SectionEyebrow>
-          <div className="divide-y divide-divider">
-            <Switch
-              setting="appearance.taskConfetti"
-              icon={<Confetti className="text-accent" />}
-              labelClassName={ROW_TITLE}
-              label={t('appearance.taskConfettiTitle')}
-              description={t('appearance.taskConfettiDesc')}
-              checked={taskConfetti}
-              onChange={onTaskConfettiChange}
-              className="gap-x-5 py-3"
-            />
-            <Switch
-              setting="appearance.sinkChecked"
-              icon={<ListChecks className="text-accent" />}
-              labelClassName={ROW_TITLE}
-              label={t('appearance.sinkCheckedTitle')}
-              description={t('appearance.sinkCheckedDesc')}
-              checked={sinkCheckedTasks}
-              onChange={onSinkCheckedTasksChange}
-              className="gap-x-5 py-3"
-            />
-            <div data-setting="appearance.checkedTaskStyle" className="py-3 space-y-2.5">
-              <div className="min-w-0">
-                <RowTitle icon={CheckSquare}>{t('appearance.checkedTaskStyleTitle')}</RowTitle>
-                <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.checkedTaskStyleDesc')}</p>
-              </div>
-              <div
-                role="group"
-                aria-label={t('appearance.checkedTaskStyleTitle')}
-                className="grid grid-cols-2 sm:grid-cols-4 gap-2"
-              >
-                {CHECKED_TASK_STYLES.map((style) => {
-                  const on = checkedTaskStyle === style;
-                  const fade = style === 'fade-strike' || style === 'fade';
-                  const strike = style === 'fade-strike' || style === 'strike';
-                  const labelKey =
-                    style === 'fade-strike'
-                      ? 'appearance.checkedTaskStyleFadeStrike'
-                      : style === 'fade'
-                        ? 'appearance.checkedTaskStyleFade'
-                        : style === 'strike'
-                          ? 'appearance.checkedTaskStyleStrike'
-                          : 'appearance.checkedTaskStyleNone';
-                  return (
-                    <button
-                      key={style}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => onCheckedTaskStyleChange(style)}
-                      className={`${SETTINGS_CARD} ${on ? SETTINGS_CARD_ON : SETTINGS_CARD_REST}`}
-                    >
-                      <span className="min-w-0 w-full flex flex-col gap-1.5">
-                        <span className="flex items-center gap-1.5 text-small text-pn min-w-0" aria-hidden="true">
-                          <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-accent-fill text-white shrink-0">
-                            <Check size={11} weight="bold" aria-hidden="true" />
-                          </span>
-                          <span className={`truncate ${strike ? 'line-through' : ''} ${fade ? 'opacity-60' : ''}`}>
-                            {t('appearance.checkedTaskStyleSample')}
-                          </span>
-                        </span>
-                        <span className={`text-meta truncate ${on ? 'font-semibold text-accent-strong' : 'text-pn-soft'}`}>
-                          {t(labelKey)}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
+      </>
+    );
 
+    // Checkboxes tab - what a tick does and special effects, in a note and in
+    // the Tasks view alike. All synced across devices.
+    const checkedBehavior = checkedTaskBehavior(sinkCheckedTasks, groupCheckedTasks);
+    const setCheckedBehavior = (next: CheckedTaskBehavior) => {
+      onSinkCheckedTasksChange(next !== 'keep');
+      onGroupCheckedTasksChange(next === 'group');
+    };
+    const checkboxesRows = (
+      <>
+        <div data-setting="appearance.sinkChecked" className="py-3 space-y-2.5">
+          <div className="min-w-0">
+            <RowTitle icon={ListChecks}>{t('appearance.sinkCheckedTitle')}</RowTitle>
+            <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.sinkCheckedDesc')}</p>
+          </div>
+          <WhenCheckedPreviewCards
+            value={checkedBehavior}
+            checkedTaskStyle={checkedTaskStyle}
+            onChange={setCheckedBehavior}
+          />
+        </div>
+        <div data-setting="appearance.checkedTaskStyle" className="py-3 space-y-2.5">
+          <div className="min-w-0">
+            <RowTitle icon={CheckSquare}>{t('appearance.checkedTaskStyleTitle')}</RowTitle>
+            <p className={`${SETTINGS_HELP} mt-0.5`}>{t('appearance.checkedTaskStyleDesc')}</p>
+          </div>
+          <CheckedStylePreviewCards
+            value={checkedTaskStyle}
+            onChange={onCheckedTaskStyleChange}
+          />
+        </div>
+        <div className="flex-1 flex flex-col">
+          <Switch
+            setting="appearance.taskConfetti"
+            icon={<Confetti className="text-accent" />}
+            labelClassName={ROW_TITLE}
+            label={t('appearance.taskConfettiTitle')}
+            description={t('appearance.taskConfettiDesc')}
+            checked={taskConfetti}
+            onChange={(next) => {
+              onTaskConfettiChange(next);
+              if (next && taskCheckboxEffects.length === 0) {
+                onTaskCheckboxEffectsChange(['random']);
+              }
+            }}
+            className="gap-x-5 py-3"
+          />
+          <CheckboxEffectsPicker
+            enabled={taskConfetti}
+            effects={taskCheckboxEffects}
+            onEffectsChange={onTaskCheckboxEffectsChange}
+            resetButton={<ResetDefaultsButton key="tasks" onReset={resetCheckboxes} className="" />}
+          />
+        </div>
       </>
     );
 
@@ -1920,18 +2021,16 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
         {/* Open items in tabs - a row click opens a tab, so it changes what a
             click in a list does. Device-local, like the tabs themselves.
             Spec: docs/internal/specs/note-tabs.md */}
-        {tabsFit && (
-          <Switch
-            setting="appearance.openInTabs"
-            icon={<Tabs className="text-accent" />}
-            labelClassName={ROW_TITLE}
-            label={t('appearance.openInTabsTitle')}
-            description={t('appearance.openInTabsDesc')}
-            checked={openItemsInTabs}
-            onChange={setOpenItemsInTabs}
-            className="gap-x-5 py-3"
-          />
-        )}
+        <Switch
+          setting="appearance.openInTabs"
+          icon={<Tabs className="text-accent" />}
+          labelClassName={ROW_TITLE}
+          label={t('appearance.openInTabsTitle')}
+          description={t('appearance.openInTabsDesc')}
+          checked={openItemsInTabs}
+          onChange={setOpenItemsInTabs}
+          className="gap-x-5 py-3"
+        />
 
         {/* Website icons - the site logo on links and vault logins. The one
             thing they cost is a request per new domain to our proxy, so the
@@ -2147,8 +2246,14 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
         </div>
       );
     }
+    const tasksNinjaPane = (
+      <Suspense fallback={null}>
+        <NinjaGuideTab setting="tasks.ninja" onOpenAllActions={onOpenNinjaActions} />
+      </Suspense>
+    );
     const rows = pane === 'design' ? themeRows
       : pane === 'editor' ? (editorTab === 'behavior' ? behaviorRows : displayRows)
+      : pane === 'tasks' ? (tasksTab === 'ninja' ? tasksNinjaPane : checkboxesRows)
       : listsTab === 'sidebar' ? sidebarRows : generalRows;
     const tab = <T extends string>(id: T, current: T, pick: (id: T) => void, label: string, icon: ReactNode) =>
       ({ id, label, icon, on: current === id, pick: () => pick(id) });
@@ -2162,10 +2267,18 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
             tab('display', editorTab, setEditorTab, t('appearance.editorTabDisplay'), <Eye aria-hidden="true" />),
             tab('behavior', editorTab, setEditorTab, t('appearance.editorTabBehavior'), <Brain aria-hidden="true" />),
           ] }
-        : null;
+        : pane === 'tasks'
+          ? { label: t('shell:tagsRail.tasks'), items: [
+              tab('checkboxes', tasksTab, setTasksTab, t('appearance.checkboxesTitle'), <CheckSquare aria-hidden="true" />),
+              tab('ninja', tasksTab, setTasksTab, t('settings:ninjaGuide.tasksTab'), <NinjaIcon />),
+            ] }
+          : null;
     const reset = pane === 'design' ? resetThemes
       : pane === 'editor' ? (editorTab === 'behavior' ? resetBehavior : resetDisplay)
+      : pane === 'tasks' ? resetCheckboxes
       : resetLists;
+    const isTasksCheckboxes = pane === 'tasks' && tasksTab === 'checkboxes';
+    const hideBottomReset = pane === 'tasks';
     return (
       <div className="flex-1 min-h-0 flex flex-col text-pn">
         {tabs && (
@@ -2179,11 +2292,13 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
             ))}
           </SettingsTabStrip>
         )}
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          <div className="px-6 divide-y divide-divider">{rows}</div>
-          <div className="px-6 pb-4">
-            <ResetDefaultsButton key={`${pane}.${pane === 'editor' ? editorTab : ''}`} onReset={reset} />
-          </div>
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+          <div className={`px-6${pane === 'tasks' && tasksTab === 'ninja' ? '' : ' divide-y divide-divider'}${isTasksCheckboxes ? ' flex-1 flex flex-col' : ''}`}>{rows}</div>
+          {!hideBottomReset && (
+            <div className="px-6 pb-4">
+              <ResetDefaultsButton key={`${pane}.${pane === 'editor' ? editorTab : ''}`} onReset={reset} />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -2211,6 +2326,7 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     { pane: 'design', label: t('notes:settings.appearanceLabel'), glyph: Palette },
     { pane: 'editor', label: t('notes:settings.editorLabel'), glyph: PencilLine },
     { pane: 'lists', label: t('notes:settings.listsLabel'), glyph: ListBullets },
+    { pane: 'tasks', label: t('shell:tagsRail.tasks'), glyph: PILLAR_GLYPHS.tasks },
   ];
   return (
     <div
@@ -2273,21 +2389,90 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
               </button>
             ))}
           </div>
-          {!quickThemes.includes(paintedChoice) && (
-            <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-accent px-2 py-1.5 text-meta font-medium">
-              <span className="h-3.5 w-3.5 shrink-0 rounded" style={{ backgroundColor: 'rgb(var(--pn-accent))' }} aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate" dir="auto">{activeName}</span>
-              <button
-                type="button"
-                onClick={() => starTheme(painted, paintedChoice)}
-                aria-label={t('appearance.favoriteAdd', { name: activeName })}
-                className="inline-flex shrink-0 items-center gap-1 text-accent hover:underline"
-              >
-                <Star aria-hidden="true" />
-                {t('appearance.favoriteAddShort')}
-              </button>
-            </div>
-          )}
+          {(() => {
+            const promoTarget = seasonalPromo ? seasonalPromoTarget(seasonalPromo, painted) : null;
+            const promoChoice = promoTarget ? customChoice(promoTarget.id) : null;
+            const promoActive = !!promoTarget && painted === promoTarget.mode && paintedChoice === promoChoice;
+            const activeNotInQuick = !quickThemes.includes(paintedChoice);
+            const showExtraActiveChip = activeNotInQuick && !promoActive;
+            const showStarredEffectChip = !activeNotInQuick && !promoActive && activeSeasonalEffect !== null;
+            return (
+              <>
+                {promoTarget && (
+                  <div
+                    className={`mt-1.5 flex items-center gap-2 rounded-lg border px-2 py-1.5 text-meta font-medium transition ${
+                      promoActive
+                        ? 'border-accent bg-accent/10 text-pn'
+                        : 'border-divider bg-surface-1 text-pn hover:border-pn-muted'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleSeasonalPick(promoTarget.mode, promoTarget.id)}
+                      className="min-w-0 flex-1 flex items-center gap-2 text-start"
+                    >
+                      <SeasonalChipIcon effect={promoTarget.effect} />
+                      <span className="min-w-0 flex-1 truncate flex items-center gap-1.5" dir="auto">
+                        <span className="truncate font-semibold">{promoTarget.label}</span>
+                        {!promoActive && !isPro && (
+                          <span className="shrink-0 rounded-full bg-track px-1.5 py-0.5 text-meta font-medium text-pn-muted">
+                            {t('shell:free')}
+                          </span>
+                        )}
+                      </span>
+                      {!promoActive && (
+                        <span className="shrink-0 text-accent font-medium">{t('appearance.seasonalTry')}</span>
+                      )}
+                    </button>
+                    {promoActive && (
+                      <SeasonalEffectPill
+                        effect={promoTarget.effect}
+                        on={seasonalEffectEnabled}
+                        onToggle={() => setSeasonalEffectEnabled(!seasonalEffectEnabled)}
+                      />
+                    )}
+                  </div>
+                )}
+                {showExtraActiveChip && (
+                  <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-accent px-2 py-1.5 text-meta font-medium">
+                    {activeSeasonalEffect ? (
+                      <SeasonalChipIcon effect={activeSeasonalEffect} />
+                    ) : (
+                      <span className="h-3.5 w-3.5 shrink-0 rounded" style={{ backgroundColor: 'rgb(var(--pn-accent))' }} aria-hidden="true" />
+                    )}
+                    <span className="min-w-0 flex-1 truncate" dir="auto">{activeName}</span>
+                    {activeSeasonalEffect && (
+                      <SeasonalEffectPill
+                        effect={activeSeasonalEffect}
+                        on={seasonalEffectEnabled}
+                        onToggle={() => setSeasonalEffectEnabled(!seasonalEffectEnabled)}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => starTheme(painted, paintedChoice)}
+                      aria-label={t('appearance.favoriteAdd', { name: activeName })}
+                      className="inline-flex shrink-0 items-center gap-1 text-accent hover:underline"
+                    >
+                      <Star aria-hidden="true" />
+                      {t('appearance.favoriteAddShort')}
+                    </button>
+                  </div>
+                )}
+                {showStarredEffectChip && activeSeasonalEffect && (
+                  <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-accent bg-accent/10 px-2 py-1.5 text-meta font-medium">
+                    <SeasonalChipIcon effect={activeSeasonalEffect} />
+                    <span className="min-w-0 flex-1 truncate font-semibold" dir="auto">{activeName}</span>
+                    <SeasonalEffectPill
+                      effect={activeSeasonalEffect}
+                      on={seasonalEffectEnabled}
+                      onToggle={() => setSeasonalEffectEnabled(!seasonalEffectEnabled)}
+                    />
+                  </div>
+                )}
+              </>
+            );
+          })()}
           {unlockNudge}
         </div>
         {/* Mode last: the popover opens upward, so the last row sits nearest
@@ -2295,19 +2480,21 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
         {quickRow(CircleHalf, t('appearance.modeTitle'), modeButtons)}
       </div>
 
-      {/* Everything else lives on one of three panes since the split, so the
-          popover opens each of them, not one "all settings" page. */}
+      {/* Everything else lives on one of four panes since the split, so the
+          popover opens each of them in a 2x2 grid that leaves room for long
+          translated labels. */}
       {onOpenAll && (
-        <div className="shrink-0 grid grid-cols-3 gap-1 p-1.5 border-t border-divider">
+        <div className="shrink-0 grid grid-cols-2 gap-1.5 p-2 border-t border-divider">
           {doors.map(({ pane: target, label, glyph: Glyph }) => (
             <button
               key={target}
               type="button"
               onClick={() => onOpenAll(target)}
-              className="flex flex-col items-center gap-1 rounded-md py-2 text-small font-medium text-pn-soft hover:text-accent hover:bg-pn/5 transition"
+              className="group flex items-center gap-2 min-w-0 rounded-md bg-track/55 px-2.5 py-2 text-small font-medium text-pn-soft hover:bg-track hover:text-pn transition text-start"
             >
-              <Glyph className="text-accent" aria-hidden="true" />
-              {label}
+              <Glyph className="text-accent shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{label}</span>
+              <CaretRight className="text-pn-muted group-hover:text-accent shrink-0 transition" aria-hidden="true" />
             </button>
           ))}
         </div>
@@ -2315,4 +2502,359 @@ export function AppearanceSheet({ isPro, onOpenUpgrade, onClose, embedded = fals
     </div>
   );
 
+}
+
+interface PreviewTaskItem {
+  id: string;
+  done: boolean;
+}
+
+const INITIAL_WHEN_CHECKED: Record<CheckedTaskBehavior, PreviewTaskItem[]> = {
+  keep: [
+    { id: 'a', done: false },
+    { id: 'b', done: true },
+    { id: 'c', done: false },
+  ],
+  sink: [
+    { id: 'a', done: false },
+    { id: 'b', done: false },
+    { id: 'c', done: true },
+  ],
+  group: [
+    { id: 'a', done: false },
+    { id: 'b', done: true },
+  ],
+};
+
+function WhenCheckedPreviewCards({
+  value,
+  checkedTaskStyle,
+  onChange,
+}: {
+  value: CheckedTaskBehavior;
+  checkedTaskStyle: CheckedTaskStyle;
+  onChange: (next: CheckedTaskBehavior) => void;
+}) {
+  const { t } = useTranslation(['settings', 'notes', 'editor']);
+  const [lists, setLists] = useState<Record<CheckedTaskBehavior, PreviewTaskItem[]>>(INITIAL_WHEN_CHECKED);
+  const [groupOpen, setGroupOpen] = useState(true);
+
+  const fade = checkedTaskStyle === 'fade-strike' || checkedTaskStyle === 'fade';
+  const strike = checkedTaskStyle === 'fade-strike' || checkedTaskStyle === 'strike';
+
+  function toggleItem(mode: CheckedTaskBehavior, itemId: string) {
+    const prevItem = lists[mode].find((item) => item.id === itemId);
+    const willCheck = prevItem ? !prevItem.done : false;
+    setLists((prev) => ({
+      ...prev,
+      [mode]: prev[mode].map((item) => (item.id === itemId ? { ...item, done: !item.done } : item)),
+    }));
+    if (willCheck) {
+      const targetId = `pn-when-checked-${mode}-${itemId}`;
+      const fallbackGroupBtnId = `pn-when-checked-group-toggle`;
+      triggerCheckboxEffectAt(
+        () =>
+          document.getElementById(targetId) ??
+          (mode === 'group' ? document.getElementById(fallbackGroupBtnId) : null),
+        { waitFrames: 2 },
+      );
+    }
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={t('appearance.sinkCheckedTitle')}
+      className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+    >
+      {(['keep', 'sink', 'group'] as const).map((mode) => {
+        const on = value === mode;
+        const labelKey =
+          mode === 'keep'
+            ? 'appearance.sinkCheckedKeep'
+            : mode === 'sink'
+              ? 'appearance.sinkCheckedDown'
+              : 'appearance.sinkCheckedGroup';
+        const items = lists[mode];
+        const openItems = items.filter((item) => !item.done);
+        const doneItems = items.filter((item) => item.done);
+
+        const renderRow = (item: PreviewTaskItem, indent = false) => {
+          const inputId = `pn-when-checked-${mode}-${item.id}`;
+          return (
+            <div
+              key={item.id}
+              data-task-row="1"
+              onClick={(e) => e.stopPropagation()}
+              className={`flex items-center gap-2 min-w-0${indent ? ' ps-4' : ''}`}
+            >
+              <TaskCheckbox
+                id={inputId}
+                checked={item.done}
+                data-pn-effect-preview="1"
+                onChange={() => toggleItem(mode, item.id)}
+              />
+              <label
+                htmlFor={inputId}
+                className={`truncate cursor-pointer select-none text-pn transition-opacity duration-150 ${
+                  item.done ? `${strike ? 'line-through ' : ''}${fade ? 'opacity-60' : ''}` : ''
+                }`}
+              >
+                {item.done ? t('appearance.checkedTaskStyleSample') : t('notes:newMenu.task')}
+              </label>
+            </div>
+          );
+        };
+
+        return (
+          <div
+            key={mode}
+            onClick={() => onChange(mode)}
+            className={`${SETTINGS_CARD} px-3 py-2.5 items-stretch ${on ? SETTINGS_CARD_ON : SETTINGS_CARD_REST}`}
+          >
+            <div className="min-w-0 w-full flex flex-col gap-2">
+              <div className="flex flex-col gap-1.5 text-body min-w-0">
+                {mode === 'keep' && items.map((item) => renderRow(item))}
+                {mode === 'sink' && [...openItems, ...doneItems].map((item) => renderRow(item))}
+                {mode === 'group' && (
+                  <>
+                    {openItems.map((item) => renderRow(item))}
+                    {doneItems.length > 0 && (
+                      <>
+                        <button
+                          id="pn-when-checked-group-toggle"
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setGroupOpen((o) => !o);
+                          }}
+                          className="flex items-center gap-1 min-w-0 text-compact text-pn-soft hover:text-pn transition text-start"
+                        >
+                          {groupOpen ? (
+                            <CaretDown size={12} weight="bold" className="text-pn-muted shrink-0" aria-hidden="true" />
+                          ) : (
+                            <CaretRight size={12} weight="bold" className="text-pn-muted shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="truncate font-semibold text-pn">{t('editor:completedTasks.title')}</span>
+                          <span className="text-pn-muted tabular-nums shrink-0">({doneItems.length})</span>
+                        </button>
+                        {groupOpen && doneItems.map((item) => renderRow(item, true))}
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange(mode);
+                }}
+                className={`mt-auto text-start text-compact truncate ${on ? 'font-semibold text-accent-strong' : 'text-pn-soft'}`}
+              >
+                {t(labelKey)}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function makeCheckedStylePreviewMap(active: CheckedTaskStyle): Record<CheckedTaskStyle, boolean> {
+  return {
+    'fade-strike': active === 'fade-strike',
+    fade: active === 'fade',
+    strike: active === 'strike',
+    none: active === 'none',
+  };
+}
+
+function CheckedStylePreviewCards({
+  value,
+  onChange,
+}: {
+  value: CheckedTaskStyle;
+  onChange: (next: CheckedTaskStyle) => void;
+}) {
+  const { t } = useTranslation('settings');
+  const [checkedMap, setCheckedMap] = useState<Record<CheckedTaskStyle, boolean>>(() =>
+    makeCheckedStylePreviewMap(value),
+  );
+
+  // Sync preview ticks whenever the active style changes: active tile ticks checked
+  // to demonstrate its style, inactive tiles rest unchecked by default.
+  useEffect(() => {
+    setCheckedMap(makeCheckedStylePreviewMap(value));
+  }, [value]);
+
+  function activateStyle(style: CheckedTaskStyle) {
+    const wasChecked = checkedMap[style];
+    onChange(style);
+    setCheckedMap(makeCheckedStylePreviewMap(style));
+    if (!wasChecked) {
+      triggerCheckboxEffectAt(() => document.getElementById(`pn-checked-style-${style}`), { waitFrames: 1 });
+    }
+  }
+
+  function toggleStyleBox(style: CheckedTaskStyle) {
+    const willCheck = !checkedMap[style];
+    setCheckedMap((prev) => ({ ...prev, [style]: willCheck }));
+    if (willCheck) {
+      triggerCheckboxEffectAt(() => document.getElementById(`pn-checked-style-${style}`), { waitFrames: 1 });
+    }
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={t('appearance.checkedTaskStyleTitle')}
+      className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+    >
+      {CHECKED_TASK_STYLES.map((style) => {
+        const on = value === style;
+        const checked = checkedMap[style];
+        const fade = checked && (style === 'fade-strike' || style === 'fade');
+        const strike = checked && (style === 'fade-strike' || style === 'strike');
+        const labelKey =
+          style === 'fade-strike'
+            ? 'appearance.checkedTaskStyleFadeStrike'
+            : style === 'fade'
+              ? 'appearance.checkedTaskStyleFade'
+              : style === 'strike'
+                ? 'appearance.checkedTaskStyleStrike'
+                : 'appearance.checkedTaskStyleNone';
+        const inputId = `pn-checked-style-${style}`;
+
+        return (
+          <div
+            key={style}
+            onClick={() => activateStyle(style)}
+            className={`${SETTINGS_CARD} px-3 py-2.5 items-stretch ${on ? SETTINGS_CARD_ON : SETTINGS_CARD_REST}`}
+          >
+            <div className="min-w-0 w-full flex flex-col gap-2">
+              <div
+                data-task-row="1"
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-2 text-body text-pn min-w-0"
+              >
+                <TaskCheckbox
+                  id={inputId}
+                  checked={checked}
+                  data-pn-effect-preview="1"
+                  onChange={() => toggleStyleBox(style)}
+                />
+                <label
+                  htmlFor={inputId}
+                  className={`truncate cursor-pointer select-none transition-opacity duration-150 ${
+                    strike ? 'line-through' : ''
+                  } ${fade ? 'opacity-60' : ''}`}
+                >
+                  {t('appearance.checkedTaskStyleSample')}
+                </label>
+              </div>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  activateStyle(style);
+                }}
+                className={`text-start text-compact truncate ${on ? 'font-semibold text-accent-strong' : 'text-pn-soft'}`}
+              >
+                {t(labelKey)}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Compact 18px badge icon for the seasonal quick-menu chip. */
+function SeasonalChipIcon({ effect }: { effect: SeasonalEffect }) {
+  const uid = useId().replace(/:/g, '');
+  if (effect === 'snow') {
+    const red = `pn-sc-r-${uid}`;
+    return (
+      <svg viewBox="0 0 100 100" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
+        <defs>
+          <linearGradient id={red} x1="15%" y1="10%" x2="88%" y2="85%">
+            <stop offset="0%" stopColor="#EB263B" />
+            <stop offset="100%" stopColor="#990F20" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M18 68 C22 34 41 16 65 18 C77 19 86 27 88 38 C80 35 72 37 68 43 C73 50 76 59 77 68 Z"
+          fill={`url(#${red})`}
+          stroke="#750A17"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        <rect x="11" y="64" width="72" height="19" rx="9.5" fill="#FFFFFF" stroke="#9BB0C7" strokeWidth="3" />
+        <circle cx="84" cy="44" r="11" fill="#FFFFFF" stroke="#9BB0C7" strokeWidth="3" />
+      </svg>
+    );
+  }
+  const core = `pn-sc-ny-${uid}`;
+  return (
+    <svg viewBox="0 0 100 100" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
+      <defs>
+        <radialGradient id={core} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#F8CE5C" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="46" fill="#0D091A" />
+      <g stroke="#F8CE5C" strokeWidth="4.2" strokeLinecap="round">
+        <line x1="50" y1="50" x2="50" y2="14" />
+        <line x1="50" y1="50" x2="50" y2="86" />
+        <line x1="50" y1="50" x2="14" y2="50" />
+        <line x1="50" y1="50" x2="86" y2="50" />
+        <line x1="50" y1="50" x2="25" y2="25" />
+        <line x1="50" y1="50" x2="75" y2="75" />
+        <line x1="50" y1="50" x2="75" y2="25" />
+        <line x1="50" y1="50" x2="25" y2="75" />
+      </g>
+      <circle cx="50" cy="50" r="11" fill={`url(#${core})`} />
+    </svg>
+  );
+}
+
+/** Compact inline toggle pill for a seasonal theme's ambient canvas effect. */
+function SeasonalEffectPill({
+  effect,
+  on,
+  onToggle,
+}: {
+  effect: SeasonalEffect;
+  on: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation('settings');
+  const Glyph = effect === 'snow' ? Snowflake : Sparkle;
+  const label = on
+    ? effect === 'snow'
+      ? t('appearance.seasonalSnow')
+      : t('appearance.checkboxEffects.items.fireworks')
+    : t('appearance.spellCheckOff');
+  const ariaLabel = effect === 'snow' ? t('appearance.seasonalSnowToggle') : t('appearance.seasonalFireworksToggle');
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label={ariaLabel}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className={`${settingsChipClass(on)} shrink-0 gap-1`}
+    >
+      <Glyph aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
 }

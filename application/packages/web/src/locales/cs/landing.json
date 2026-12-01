@@ -83,7 +83,7 @@
       "file2": "plaz.heic",
       "file3": "hlasova-poznamka.m4a",
       "file4": "najemni-smlouva.pdf",
-      "storage": "46 MB z 500 MB"
+      "storage": "46 MB z 1 GB"
     },
     "calendar": {
       "ev4": "Narozeniny Any",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI pro AI agenty",
     "heading": "Tvoji AI agenti píšou. Tvoje poznámky si to nechají.",
-    "intro": "Požádej svého AI agenta, ať uloží plán, který právě napsal. Nech skript odložit dnešní večerní report. Řekni v AI chatu „ulož to“. Příkazový řádek PrivacyNotes, privacynotes, uloží všechno z toho do tvé složky Agent, na všech tvých zařízeních, zašifrované na tvém počítači.",
+    "intro": "Požádej svého AI agenta o uložení plánu, nech skript odložit dnešní večerní report nebo řekni v AI chatu „ulož to“. Ve výchozím nastavení umí privacynotes jen přidávat do tvé složky Agent, šifrovaně na tvém počítači. Zapni volitelný lokální přístup v desktopové aplikaci a umožni také vyhledávání, čtení, třídění, úpravy a přesun poznámek do koše ve složkách, které vybereš.",
     "tabsLabel": "Tři způsoby, jak používat privacynotes",
     "tabScript": "Skript",
     "tabAgent": "AI agent pro programování",
@@ -153,7 +153,8 @@
     "earlier": "dříve",
     "sampleNote1": "Pondělní stand-up",
     "sampleNote2": "Seznam četby",
-    "factFolder": "Jedna složka",
+    "factScope": "Jen přidávání, nebo řízený lokální přístup",
+    "factFolder": "Řízení složek a akcí",
     "factJson": "JSON pro skripty",
     "useHeading": "Co lidé ukládají přes privacynotes",
     "usePlanTitle": "Plány od tvého agenta pro programování",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "Alfred pro tvoje poznámky.",
     "tileLead": "Rozkazy plní bleskově.",
-    "tileBlurb": "Stiskni {{key}} a piš. Pár písmen tě přenese kamkoli, + vytvoří cokoli z běžných slov, > spustí příkaz. Ruce z klávesnice vůbec nesundáš.",
+    "tileBlurb": "Stiskni {{key}} a piš. Přejdi kamkoli, spusť příkazy nebo přidávej úkoly a události běžnými slovy bez nutnosti učit se jakoukoli syntaxi. Už znáš zkratky z Todoistu, Super Productivity, TickTicku, Things, Remember The Milk, Sunsamy, Akiflow, Vikunji, Obsidianu nebo todo.txt? Ninja rozumí i jim.",
     "chipDates": "Data běžnými slovy",
+    "chipSyntax": "Oblíbená syntaxe rychlého přidání",
     "chipAppend": ">> do libovolného seznamu",
     "chipTab": "Tab otevře nabídku",
     "chipTags": "Značky a složky",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "Spočítej si to",
     "headingLive": "Tvoje aplikace stojí <cost>{{amount}}</cost> ročně.<br />Naše začíná <free>zdarma</free>. Pro stojí <free>{{pro}} jednorázově</free>.",
+    "headingLiveEarly": "Tvoje aplikace stojí <cost>{{amount}}</cost> ročně.<br />Naše začíná <free>zdarma</free>. Pro stojí <was>{{full}}</was> <free>{{pro}} jednorázově</free>.",
     "pick": "Ťukni na to, za co dnes platíš",
     "group": {
       "mood": "Nálada a pohoda",
@@ -444,7 +447,7 @@
     "usKicker": "To všechno v jedné aplikaci, šifrované na tvém zařízení.",
     "usFreeBig": "navždy zdarma",
     "usProOnce": "jednou, tvoje navždy",
-    "usProLine": "Všechna zařízení, 50 verzí každé poznámky, poznámky zamčené PINem, přehledy pohody a 10× víc úložiště. Další místo od ${{price}} ročně, jediná věc, kterou účtujeme ročně."
+    "usProLine": "Všechna zařízení, 50 verzí každé poznámky, poznámky zamčené PINem, přehledy pohody a 1 GB úložiště (20× víc než bezplatný tarif). Další místo od ${{price}} ročně, jediná věc, kterou účtujeme ročně."
   },
   "extras": {
     "kicker": "A ještě",
@@ -556,7 +559,7 @@
   },
   "trust": {
     "openSourceHeading": "Open source",
-    "openSourceLink": "Přečti si kód na GitHub.com",
+    "openSourceLink": "Přečti si kód na GitHubu",
     "openSourceBody": "Aplikace i šifrování uvnitř jsou zveřejněné, takže si kdokoli může ověřit, jak se tvoje poznámky šifrují.",
     "dataStorageHeading": "Ukládání dat",
     "dataStorageBody": "Zašifrované poznámky, deníky a vše ostatní uložené v Curychu, <flag/> Švýcarsko. Nové obrázky a soubory z aktuální aplikace uložené v EU.",
@@ -566,11 +569,14 @@
   },
   "feedback": {
     "title": "Poslat zpětnou vazbu",
-    "intro": "Chyby a návrhy na funkce patří na GitHub, abychom mohli sledovat každý z nich.",
+    "checkFirstTitle": "Hledáš funkci nebo odpověď? Nejdřív se podívej",
+    "checkFirstBody": "Spousta přání už je hotová nebo v plánu. Prohledej centrum nápovědy, nebo se zeptej svého AI agenta s promptem, který najdeš v centru nápovědy.",
+    "helpAndAi": "Centrum nápovědy a prompt pro AI",
+    "intro": "Pořád ti něco chybí nebo tě trápí chyba? Chyby a návrhy na funkce patří na GitHub. Dotazy patří na Reddit.",
     "labelReportBug": "Nahlásit chybu",
     "descReportBug": "S předvyplněnou verzí",
-    "descGithub": "Nápady, dotazy, překlady",
-    "followHeading": "Sleduj nás",
+    "descGithub": "Návrhy na funkce, překlady",
+    "followHeading": "Ptej se na Redditu a sleduj nás",
     "outro": "Bezpečnostní problém? Použij <contact>soukromý bezpečnostní kontakt na GitHubu</contact>, ne veřejné hlášení."
   },
   "rate": {

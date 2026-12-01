@@ -41,10 +41,9 @@ export const LANGUAGE_META: Record<string, { native: string }> = {
   'pt-BR': { native: 'Português (BR)' },
   ja: { native: '日本語' },
   ko: { native: '한국어' },
-  // Script-based, never region-based: this catalog serves Taiwan, Hong Kong and
-  // Macau, so the label says the script and never "Taiwan" (it would contradict
-  // the zh-HK/zh-MO fallback). The flag is the ROC flag as an eyes-open
-  // compromise; see docs/internal/specs/i18n-cjk-plan.md section 4.
+  // Script-based, never region-based: zh-CN serves Mainland China, Singapore
+  // and Malaysia; zh-TW serves Taiwan, Hong Kong and Macau.
+  'zh-CN': { native: '简体中文' },
   'zh-TW': { native: '繁體中文' },
   ca: { native: 'Català' },
   cs: { native: 'Čeština' },
@@ -124,6 +123,17 @@ export function Flag({ code }: { code: string }): ReactNode {
           <rect x="44.5" y="29" width="4.5" height="1.2" /><rect x="51" y="29" width="4.5" height="1.2" /><rect x="44.5" y="31.4" width="4.5" height="1.2" /><rect x="51" y="31.4" width="4.5" height="1.2" /><rect x="44.5" y="33.8" width="4.5" height="1.2" /><rect x="51" y="33.8" width="4.5" height="1.2" />
         </g>
         <rect x="0.5" y="0.5" width="59" height="39" fill="none" stroke="rgba(0,0,0,0.18)" strokeWidth="1" />
+      </svg>;
+    // China (Simplified Chinese): red field with the five golden stars in the
+    // upper-left canton.
+    case 'zh-CN':
+      return <svg {...FLAG_BOX}>
+        <rect width="60" height="40" fill="#DE2910" />
+        <polygon points="10,4 11.4,8.2 15.8,8.2 12.2,10.8 13.6,15 10,12.4 6.4,15 7.8,10.8 4.2,8.2 8.6,8.2" fill="#FFDE00" />
+        <circle cx="20" cy="4.5" r="1.6" fill="#FFDE00" />
+        <circle cx="23.5" cy="8.5" r="1.6" fill="#FFDE00" />
+        <circle cx="23.5" cy="14" r="1.6" fill="#FFDE00" />
+        <circle cx="20" cy="18" r="1.6" fill="#FFDE00" />
       </svg>;
     // Taiwan (Traditional Chinese): red field, blue canton, white 12-ray sun
     // (24-point star) with the blue ring and white disc at its centre.

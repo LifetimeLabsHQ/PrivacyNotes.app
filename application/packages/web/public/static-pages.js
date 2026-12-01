@@ -107,17 +107,27 @@
     }
   }
 
-  // preferredLocale() equivalent: exact match, then 2-letter prefix.
+  // preferredLocale() equivalent: exact match, Chinese script/region rules,
+  // Portuguese norm, then 2-letter prefix.
   function preferredLocale(codes) {
     var nav = (navigator.language || 'en').toLowerCase();
+    var exact = codes.find(function (c) {
+      return c.toLowerCase() === nav;
+    });
+    if (exact) return exact;
+    if (nav.indexOf('zh-hant') === 0 || nav === 'zh-tw' || nav === 'zh-hk' || nav === 'zh-mo') {
+      return codes.indexOf('zh-TW') >= 0 ? 'zh-TW' : null;
+    }
+    if (nav === 'zh' || nav.indexOf('zh-') === 0) {
+      return codes.indexOf('zh-CN') >= 0 ? 'zh-CN' : null;
+    }
+    if (nav === 'pt' || nav.indexOf('pt-') === 0) {
+      return codes.indexOf('pt-PT') >= 0 ? 'pt-PT' : null;
+    }
     return (
       codes.find(function (c) {
-        return c.toLowerCase() === nav;
-      }) ||
-      codes.find(function (c) {
-        return nav.indexOf(c.toLowerCase().slice(0, 2)) === 0;
-      }) ||
-      null
+        return c.indexOf('-') === -1 && nav.indexOf(c.toLowerCase().slice(0, 2)) === 0;
+      }) || null
     );
   }
 
@@ -434,6 +444,27 @@
     if (!on || strip.scrollWidth <= strip.clientWidth) return;
     var delta = on.getBoundingClientRect().left - strip.getBoundingClientRect().left;
     strip.scrollLeft += delta - (strip.clientWidth - on.offsetWidth) / 2;
+  })();
+
+  // Keep build-time "Limited time · N days left" chips on static pages (such
+  // as /roadmap) accurate on the visitor's clock, and hide them once the cutoff
+  // passes.
+  (function updateEarlyCountdowns() {
+    var els = document.querySelectorAll('[data-early-ends]');
+    if (!els.length) return;
+    var now = Date.now();
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var end = Number(el.getAttribute('data-early-ends'));
+      if (!isFinite(end)) continue;
+      var diff = end - now;
+      if (diff <= 0) {
+        el.hidden = true;
+      } else {
+        var days = Math.ceil(diff / 86400000);
+        el.textContent = 'Limited time \u00b7 ' + days + (days === 1 ? ' day left' : ' days left');
+      }
+    }
   })();
 
   var page = document.body.getAttribute('data-static-page');
@@ -1013,6 +1044,22 @@
         function () {
           if (lbl) lbl.textContent = idle;
           btn.classList.remove('on');
+        }
+      );
+    });
+    var copyOpen = [].slice.call(document.querySelectorAll('.js-ask-copy-open'));
+    copyOpen.forEach(function (link) {
+      var lbl = link.querySelector('.lbl');
+      var idle = lbl ? lbl.textContent : '';
+      var done = link.getAttribute('data-copied') || idle;
+      copyOnClick(
+        link,
+        text,
+        function () {
+          if (lbl) lbl.textContent = done;
+        },
+        function () {
+          if (lbl) lbl.textContent = idle;
         }
       );
     });

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect &amp; PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes reads only the health metrics you explicitly turn on (such as steps, sleep, resting heart rate, HRV, blood pressure, blood oxygen, respiratory rate, blood glucose, weight, body fat, water, caffeine, mindfulness, or exercise) to fill your daily journal trackers.\n\nYour health data is read and encrypted on your device. PrivacyNotes never writes to Health Connect, never sells or shares health data, and never uses it for advertising.</string>
+    <string name="pn_hs_rationale_policy">Privacy Policy</string>
+    <string name="pn_hs_rationale_close">Close</string>
+</resources>

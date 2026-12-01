@@ -62,8 +62,8 @@ import { extractImageIds } from './imageProcessing';
 import { extractAttachmentIds } from './mediaRefs';
 import type { ImageStore } from './imageStore';
 import type { AttachmentStore } from './attachmentStore';
-import { hasQueuedVersions, listNoteVersions } from './noteVersions';
-import { decryptNote, base64ToBytes, type SupabaseClient } from '@notes/shared';
+import { hasQueuedVersions, hasQueuedVersionsForNote, listNoteVersions, noteVersionActivity } from './noteVersions';
+import { checkNoteBind, decryptNote, base64ToBytes, type SupabaseClient } from '@notes/shared';
 import { db } from './db';
 import { epochOf, openWithRing } from './keyRing';
 import { isDemoMode } from './demo';
@@ -71,7 +71,15 @@ import { isLocalTruthOnly, isUnsyncedLocalVault } from './localOnly';
 import { readFlushStashBodies } from './flushStash';
 import { isServerWriteBlocked } from './syncPause';
 import { fetchQuotaUsage, recalculateQuota } from './devices';
-import { blobBackend, type BlobEntry } from './blobStore';
+import { blobBackend, ourBlobBackend, type BlobBackend, type BlobEntry } from './blobStore';
+import type { StorageRecord } from './ownStorageRecord';
+// Step 3's list of versions that wait on the person's storage: every use behind the literal.
+import { waitingCount } from './waitingVersions';
+// Step 3's device cache of history blob UUIDs: every use behind the literal.
+import { extractBodyBlobRefs, pruneHistoryBlobRefs, readHistoryBlobRefs, recordHistoryBlobRefs } from './historyBlobRefs';
+import type { ObjectStore } from './ownStorageObjects';
+import { clearCleanupState, dropNotesCopyWeek } from './ownStorageCleanupState';
+import { collectLiveStorageRefs, drainPendingStorageGC, hasAnyStoredRows, retireLeftNotesCopies, retireOurNotesCopies, sweepStorageFolders, type CleanupContext } from './ownStorageCleanup';
 
 // Guards against overlapping sweeps: sweepBlobGC is fired unawaited after
 // every successful sync pass, so a slow sweep could still be running when
@@ -187,6 +195,9 @@ const heldForVersions = new Map<string, number>();
  */
 let versionActivity = 0;
 
+/** Combined monotonic activity fence across in-memory holds and noteVersions writes/drains. */
+const currentVersionActivity = () => versionActivity + noteVersionActivity();
+
 /** A version was saved on this device (useNoteEditing.ts, the restore). */
 export function markVersionActivity(): void {
   versionActivity += 1;
@@ -245,7 +256,7 @@ export async function gcOnBodyChange(
 
   // A state on its way to history keeps what it names, now and after the
   // reads below (see versionActivity).
-  const activity = versionActivity;
+  const activity = currentVersionActivity();
   const notHeld = (id: string) => !heldForVersion(id);
   imgCandidates = imgCandidates.filter(notHeld);
   attCandidates = attCandidates.filter(notHeld);
@@ -287,22 +298,32 @@ export async function gcOnBodyChange(
       // keeps a snapshot's blobs alive.
       return;
     }
-    if (versionActivity !== activity) return;
+    if (await hasQueuedVersionsForNote(noteId)) return;
+    if (currentVersionActivity() !== activity) return;
     const orphanedImgs = imgCandidates.filter((id) => !versionImgIds.has(id) && notHeld(id));
     if (orphanedImgs.length > 0) await imageStore.deferDelete(orphanedImgs);
-    const orphanedAtts = attCandidates.filter((id) => !versionAttIds.has(id) && notHeld(id));
-    if (orphanedAtts.length > 0 && attachmentStore) {
-      await attachmentStore.deferDelete(orphanedAtts);
+    if (attCandidates.length > 0 && attachmentStore) {
+      if (await hasQueuedVersionsForNote(noteId)) return;
+      if (currentVersionActivity() !== activity) return;
+      const orphanedAtts = attCandidates.filter((id) => !versionAttIds.has(id) && notHeld(id));
+      if (orphanedAtts.length > 0) {
+        await attachmentStore.deferDelete(orphanedAtts);
+      }
     }
     return;
   }
 
-  if (versionActivity !== activity) return;
+  if (await hasQueuedVersionsForNote(noteId)) return;
+  if (currentVersionActivity() !== activity) return;
   imgCandidates = imgCandidates.filter(notHeld);
-  attCandidates = attCandidates.filter(notHeld);
   if (imgCandidates.length > 0) await imageStore.deferDelete(imgCandidates);
   if (attCandidates.length > 0 && attachmentStore) {
-    await attachmentStore.deferDelete(attCandidates);
+    if (await hasQueuedVersionsForNote(noteId)) return;
+    if (currentVersionActivity() !== activity) return;
+    attCandidates = attCandidates.filter(notHeld);
+    if (attCandidates.length > 0) {
+      await attachmentStore.deferDelete(attCandidates);
+    }
   }
 }
 
@@ -462,8 +483,7 @@ async function uploadAgainWhatIsMissing(inBucket: ReadonlySet<string>): Promise<
 
 /** Every object the store holds for the account, or null when the listing
  *  failed part way. */
-async function listBucket(supabase: SupabaseClient, pubkey: string): Promise<BlobEntry[] | null> {
-  const backend = blobBackend(supabase, pubkey);
+async function listBucket(backend: BlobBackend): Promise<BlobEntry[] | null> {
   const objects: BlobEntry[] = [];
   for (let after: string | null = null; ; ) {
     const page = await backend.list(after, LIST_PAGE);
@@ -486,7 +506,7 @@ async function listBucket(supabase: SupabaseClient, pubkey: string): Promise<Blo
  */
 export async function uploadAgainAfterRestore(supabase: SupabaseClient, pubkey: string): Promise<void> {
   if (isDemoMode() || isUnsyncedLocalVault() || navigator.onLine === false) return;
-  const objects = await listBucket(supabase, pubkey);
+  const objects = await listBucket(blobBackend(supabase, pubkey));
   if (objects) await uploadAgainWhatIsMissing(new Set(objects.map((o) => o.uuid)));
 }
 
@@ -574,12 +594,16 @@ export async function sweepBlobGC(
   imageStore: ImageStore,
   attachmentStore: AttachmentStore | null,
   history: { supabase: SupabaseClient; pubkey: string; encryptionKey: Uint8Array },
-): Promise<void> {
+): Promise<number> {
   // Below the release floor server writes pause (see sync.ts) - and GC
   // deletes are the most dangerous write of all here, because an old client
   // is deleting blobs based on reference rules that may have changed.
-  if (isDemoMode() || isUnsyncedLocalVault() || isServerWriteBlocked() || navigator.onLine === false) return;
-  if (sweepInFlight) return;
+  if (isDemoMode() || isUnsyncedLocalVault() || isServerWriteBlocked() || navigator.onLine === false) return 0;
+  // Step 3: a version that waits on the person's storage may name a file
+  // this queue holds, and this device's notes cannot show it yet.
+  if ((await waitingCount()) > 0) return 0;
+  if (await hasQueuedVersions()) return 0;
+  if (sweepInFlight) return 0;
   sweepInFlight = true;
 
   try {
@@ -588,15 +612,15 @@ export async function sweepBlobGC(
     // best-effort, and a lost one otherwise leaves peers re-inflating the
     // quota row until the orphan reconcile mops it up days later.
     const queued = await db.blobGC.toArray();
-    if (queued.length === 0) return;
+    if (queued.length === 0) return 0;
     await imageStore.ensurePendingGC(queued.map((e) => e.uuid));
 
     const cutoff = new Date(Date.now() - BLOB_GC_GRACE_MS).toISOString();
     const entries = queued.filter((e) => e.enqueuedAt <= cutoff);
-    if (entries.length === 0) return;
+    if (entries.length === 0) return 0;
 
     const uuids = entries.map((e) => e.uuid);
-    const activity = versionActivity;
+    const activity = currentVersionActivity();
     const referenced = await findRefsAnywhere(uuids);
     // A version in another note's History can show a blob no live note
     // names: a delete queues it without asking (gcOnNotesDelete), and the
@@ -629,23 +653,23 @@ export async function sweepBlobGC(
     // Not referenced: actually remove the Storage objects, grouped by kind.
     // One a version on its way names stays queued for a later pass, and so
     // does everything when a version was saved while the History was read.
-    const mayRemove = historyKnown && versionActivity === activity;
+    const mayRemove = historyKnown && currentVersionActivity() === activity && !(await hasQueuedVersions());
     const toRemove = mayRemove
       ? entries.filter((e) => !referenced.has(e.uuid) && !heldForVersion(e.uuid))
       : [];
     const imgUuids = toRemove.filter((e) => e.kind === 'image').map((e) => e.uuid);
     const attUuids = toRemove.filter((e) => e.kind === 'attachment').map((e) => e.uuid);
 
-    // Checked again right before each removal: a hold can start while the
-    // reads above or the removal before it were awaited.
+    // Checked again right before each removal: a hold can start or a queued
+    // version can enqueue/drain while the reads above or the removal before it were awaited.
     const settled: string[] = [];
     const imgNow = imgUuids.filter((id) => !heldForVersion(id));
-    if (imgNow.length > 0) {
+    if (imgNow.length > 0 && !(await hasQueuedVersions()) && currentVersionActivity() === activity) {
       const { removed } = await imageStore.removeRemoteOnly(imgNow);
       settled.push(...removed);
     }
     const attNow = attUuids.filter((id) => !heldForVersion(id));
-    if (attNow.length > 0 && attachmentStore) {
+    if (attNow.length > 0 && attachmentStore && !(await hasQueuedVersions()) && currentVersionActivity() === activity) {
       const { removed } = await attachmentStore.removeRemoteOnly(attNow);
       settled.push(...removed);
     }
@@ -680,6 +704,7 @@ export async function sweepBlobGC(
         await imageStore.recountQuota();
       }
     }
+    return settled.length + cancelled.length;
   } finally {
     sweepInFlight = false;
   }
@@ -783,6 +808,362 @@ const LIST_PAGE = 1000;
  *
  * Best-effort throughout - every failure path returns without deleting.
  */
+/**
+ * T5 (docs/contrib/own-storage.md): a person's bucket keeps its own time, and
+ * one that runs behind makes a new upload that no saved note names yet look
+ * old, when the age is the only guard such an upload has. So in a person's
+ * own storage the sweep also needs this device's own record of when it first
+ * listed each name, in our server's time: a name listed for the first time is
+ * recorded now and waits the whole grace before it can go. The record keeps
+ * only the names the listing still has; a lost or unreadable one starts again
+ * from now, and so does a time ahead of our server's, which only waits longer.
+ * The retire below keeps one of its own for the store a move left behind.
+ */
+const bucketSeenKey = (pubkey: string) => `bucketFirstSeen:${pubkey}`;
+async function firstSeen(key: string, names: readonly string[], serverNow: number): Promise<Map<string, number>> {
+  let earlier: Record<string, unknown> = {};
+  try {
+    const entry = await db.kv.get(key);
+    const parsed: unknown = typeof entry?.value === 'string' ? JSON.parse(entry.value) : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) earlier = parsed as Record<string, unknown>;
+  } catch {
+    // Unreadable: every name counts from now.
+  }
+  const seen = new Map<string, number>();
+  for (const name of names) {
+    const at = earlier[name];
+    seen.set(name, typeof at === 'number' && Number.isFinite(at) && at <= serverNow ? at : serverNow);
+  }
+  // A write that fails throws, and the pass deletes nothing.
+  await db.kv.put({ key, value: JSON.stringify(Object.fromEntries(seen)) });
+  return seen;
+}
+
+/**
+ * The store a pass of the reconcile lists, fixed at its start (storeNow in
+ * ownStorageUse.ts): whether it is the person's, its backend, and whether the
+ * account's choice is still that store, asked right before a removal.
+ */
+type PassStore = { own: boolean; backend: BlobBackend; objects?: ObjectStore; notes?: 'storage'; same: () => Promise<boolean> };
+
+/** How long the copies a move left behind stay, so a device that had not caught up still finds them (4.5). */
+const RETIRE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+/** When this device first saw the record `active` (our copies' week) or `left` (the storage's), with the record's version. */
+const ourCopiesKey = (pubkey: string) => `ourCopiesSince:${pubkey}`;
+const theirCopiesKey = (pubkey: string) => `theirCopiesSince:${pubkey}`;
+/** T5 for the store a move left behind: ours after a move in, the person's after a move back. */
+const behindSeenKey = (pubkey: string, ours: boolean) => `${ours ? 'ourCopiesSeen' : 'theirCopiesSeen'}:${pubkey}`;
+const dropKeys = (keys: string[]) => Promise.all(keys.map((k) => db.kv.delete(k)));
+
+type RecordHere = { record: StorageRecord; nonce: string };
+
+/** This device's choice has not caught up with the record: it is looked up again, and the pass stops. */
+async function notCaughtUp(pubkey: string): Promise<false> {
+  (await import('./ownStorageUse')).resetOwnStorage(pubkey);
+  return false;
+}
+
+/**
+ * The account's key record as this device reads it now, with the key of its
+ * epoch (the current one, or a copy from the ring, zeroed after use): null for
+ * none or for no table of records on this server, `unreadable`, or `failed`
+ * when our server did not answer.
+ */
+async function readRecordHere(supabase: SupabaseClient, pubkey: string, encryptionKey: Uint8Array): Promise<RecordHere | null | 'unreadable' | 'failed'> {
+  const [{ loadRecord, RecordReadError }, { currentKeyEpoch, ringKeyCopies }, { zeroKeyRing }] = await Promise.all([
+    import('./ownStorageRecord'), import('./keyRing'), import('./keyRingStore'),
+  ]);
+  const ring = ringKeyCopies();
+  try {
+    const loaded = await loadRecord(supabase, pubkey, (epoch) => (epoch === currentKeyEpoch() ? encryptionKey : ring.get(epoch)?.sync ?? null));
+    return loaded === null || loaded === 'unreadable' ? loaded : { record: loaded.record, nonce: loaded.nonce };
+  } catch (err) {
+    return err instanceof RecordReadError && err.code === 'no-table' ? null : 'failed';
+  } finally {
+    zeroKeyRing(ring);
+  }
+}
+
+/**
+ * When this device first saw the record at this version (its nonce), in our
+ * server's time: the start of a retire's week. A stamp of another version (an
+ * earlier stay, a record saved again since) or one ahead of our server's time
+ * starts again now, which only waits longer.
+ */
+async function weekFrom(key: string, nonce: string, serverNow: number): Promise<number> {
+  let at = NaN;
+  try {
+    const v: unknown = JSON.parse(String((await db.kv.get(key))?.value ?? 'null'));
+    if (v && typeof v === 'object' && (v as { nonce?: unknown }).nonce === nonce) at = Number((v as { at?: unknown }).at);
+  } catch {
+    // Unreadable: the week starts now.
+  }
+  if (Number.isFinite(at) && at <= serverNow) return at;
+  await db.kv.put({ key, value: JSON.stringify({ at: serverNow, nonce }) });
+  return serverNow;
+}
+
+/**
+ * Own storage's part of the reconcile (docs/contrib/own-storage.md, 4.5 and
+ * section 5; PR 3), once its gates hold: the device purge and the retire of
+ * the copies a move left behind. Both read the record themselves, and run only
+ * when its state and the store this pass uses agree (an `active` or a
+ * `leaving` record and the person's storage, any other state and ours). A
+ * device whose choice has not caught up with the record lists the wrong
+ * store, so the whole pass stops there (the orphan sweep, and the upload
+ * again of what that listing lacks, too) and the choice is looked up again;
+ * so does a pass in a person's storage whose record did not read. A move
+ * back that copies (`leaving`) retires nothing. Answers false when the pass
+ * should stop.
+ */
+async function ownStorageUpkeep(
+  supabase: SupabaseClient,
+  pubkey: string,
+  encryptionKey: Uint8Array,
+  imageStore: ImageStore,
+  pass: PassStore,
+  serverNow: number,
+  sessionMoved: () => boolean,
+): Promise<boolean> {
+  if (!pass.own) await db.kv.delete(bucketSeenKey(pubkey));
+  const here = await readRecordHere(supabase, pubkey, encryptionKey);
+  if (here === 'failed' || here === 'unreadable') return !pass.own;
+  if (here === null) {
+    await dropKeys([ourCopiesKey(pubkey), theirCopiesKey(pubkey), behindSeenKey(pubkey, true), behindSeenKey(pubkey, false)]);
+    await dropNotesCopyWeek();
+    return pass.own ? notCaughtUp(pubkey) : true;
+  }
+  const inBucket = here.record.state === 'active' || here.record.state === 'leaving';
+  if (inBucket !== pass.own) return notCaughtUp(pubkey);
+  // The server purge leaves an account with a record out (migration 0186).
+  if (!(await purgeDuePending(supabase, pubkey, encryptionKey, imageStore, pass, serverNow, sessionMoved))) return false;
+  await retireCopies(supabase, pubkey, encryptionKey, here, pass, serverNow, sessionMoved);
+  return true;
+}
+
+/**
+ * The retire of the copies a move left behind (4.5; PR 3): ours after a move
+ * in (the record `active`), the person's storage's after a move back (`left`).
+ * Both stores are fixed for the pass, our own backend and the storage of the
+ * record's own fields (the pass's own for `active`), never the chooser, so a
+ * choice that changes midway cannot point a removal at the store in use.
+ *
+ * Every pass copies into the store in use each name the store left behind
+ * holds and it lacks (a name the store in use lists at any size stays as it
+ * is there), so a file a device that had not caught up wrote there is
+ * found: all but a name that nothing names any more (no note, no unconfirmed
+ * delete, no History version within the retention, old enough by the store's
+ * time and by this device's first sight of it, T5) and one this device queued
+ * for deletion. A week after this device first saw the record at its version,
+ * in our server's time, and with the record on our server still that version
+ * right before, the store left behind loses each name the store in use holds
+ * at the same size, and each name nothing names. After a move back, once the
+ * storage holds none of the account's names, the record goes over the row
+ * read; the lookup that follows finds none, so this device drops its pin and
+ * secret (rule 10), and every other device does at its next lookup.
+ */
+async function retireCopies(
+  supabase: SupabaseClient,
+  pubkey: string,
+  encryptionKey: Uint8Array,
+  here: RecordHere,
+  pass: PassStore,
+  serverNow: number,
+  sessionMoved: () => boolean,
+): Promise<void> {
+  const state = here.record.state;
+  if (state !== 'active' && state !== 'left') {
+    await dropKeys([ourCopiesKey(pubkey), theirCopiesKey(pubkey), behindSeenKey(pubkey, true), behindSeenKey(pubkey, false)]);
+    await dropNotesCopyWeek();
+    return;
+  }
+  const active = state === 'active';
+  await dropKeys(active ? [theirCopiesKey(pubkey), behindSeenKey(pubkey, false)] : [ourCopiesKey(pubkey), behindSeenKey(pubkey, true)]);
+  if (!active) await dropNotesCopyWeek();
+  const since = await weekFrom(active ? ourCopiesKey(pubkey) : theirCopiesKey(pubkey), here.nonce, serverNow);
+  const [{ bucketFor, resetOwnStorage }, { listAll, moveRun, removeHeld }, { readRecordRow, removeRecord }] = await Promise.all([
+        import('./ownStorageUse'), import('./ownStorageMove'), import('./ownStorageRecord'),
+      ]);
+  const sameRecord = async () => (await readRecordRow(supabase, pubkey).catch(() => undefined))?.nonce === here.nonce;
+  const step3Notes = here.record.notes === 'storage';
+  const canDeleteStep3 = async () =>
+    !(await hasQueuedVersions()) &&
+    (await db.notes.where('dirty').anyOf(1, 2).count()) === 0 &&
+    (((await waitingCount()) === 0));
+  let behind: BlobBackend;
+  let leftNotesEmpty = false;
+  if (active) {
+    behind = ourBlobBackend(supabase, pubkey);
+    if (step3Notes && pass.objects) {
+      await retireOurNotesCopies(
+        {
+          supabase,
+          pubkey,
+          encryptionKey,
+          objects: pass.objects,
+          serverNow,
+          graceMs: RECONCILE_GRACE_MS,
+          retireAfterMs: RETIRE_AFTER_MS,
+          sameStore: pass.same,
+          sessionMoved,
+          canDelete: canDeleteStep3,
+        },
+        here.nonce,
+        sameRecord,
+      ).catch(() => null);
+    }
+  } else {
+    // A device that cannot reach the storage leaves it to one that can.
+    const choice = await bucketFor(pubkey, here.record);
+    if (choice.use !== 'bucket') return;
+    behind = choice.backend;
+    // Run straggler copy-back (and day 7+ T5/row-reread retire) BEFORE file listings or < RETIRE_AFTER_MS returns.
+    if (step3Notes && choice.objects) {
+      const leftRes = await retireLeftNotesCopies(
+        {
+          supabase,
+          pubkey,
+          encryptionKey,
+          objects: choice.objects,
+          serverNow,
+          graceMs: RECONCILE_GRACE_MS,
+          retireAfterMs: RETIRE_AFTER_MS,
+          sameStore: pass.same,
+          sessionMoved,
+          canDelete: canDeleteStep3,
+        },
+        since,
+        sameRecord,
+      ).catch(() => null);
+      leftNotesEmpty = leftRes?.empty === true;
+    }
+  }
+  const inUse = pass.backend;
+
+  const [behindList, inUseList] = await Promise.all([listAll(behind), listAll(inUse)]);
+  if (!behindList || !inUseList || sessionMoved()) return;
+  const seen = await firstSeen(behindSeenKey(pubkey, active), behindList.map((e) => e.uuid), serverNow);
+  const held = new Set(inUseList.map((e) => e.uuid));
+  const queued = new Set((await db.blobGC.toArray()).map((e) => e.uuid));
+  const cutoff = serverNow - RECONCILE_GRACE_MS;
+  const aged = behindList.filter((e) => {
+    if (held.has(e.uuid) || queued.has(e.uuid) || heldForVersion(e.uuid)) return false;
+    const created = e.createdAt ? Date.parse(e.createdAt) : NaN;
+    return Number.isFinite(created) && created < cutoff && seen.get(e.uuid)! < cutoff;
+  });
+  const activity = currentVersionActivity();
+  const unnamed = new Set<string>();
+  if (aged.length > 0) {
+    const named = await findRefsAnywhere(aged.map((e) => e.uuid));
+    const rest = aged.filter((e) => !named.has(e.uuid));
+    if (rest.length > 0) {
+      const versionRefs = await collectVersionBlobRefs(supabase, pubkey, encryptionKey, {
+        maxAgeMs: HISTORY_BLOB_RETENTION_MS,
+        nowMs: serverNow,
+      });
+      if (!versionRefs) return;
+      for (const e of rest) if (!versionRefs.has(e.uuid)) unnamed.add(e.uuid);
+    }
+  }
+  if (currentVersionActivity() !== activity || sessionMoved()) return;
+
+  // The store in use keeps whatever it lists, at any size: its copy is the one the notes have been reading.
+  const run = await moveRun(behind, inUse, () => {}, sessionMoved, { only: (e) => !unnamed.has(e.uuid) && !queued.has(e.uuid), replace: false });
+  if (!run.done || sessionMoved() || serverNow - since < RETIRE_AFTER_MS) return;
+  // A note pulled while the copy ran may name one of them now: the notes once
+  // more, then the holds, right before the removal, as the sweep below does.
+  if (unnamed.size > 0) for (const uuid of await findRefsAnywhere([...unnamed])) unnamed.delete(uuid);
+  if (currentVersionActivity() !== activity) return;
+  for (const uuid of [...unnamed]) if (heldForVersion(uuid)) unnamed.delete(uuid);
+  const removed = await removeHeld(behind, inUse, unnamed, sessionMoved, sameRecord);
+  if (removed === null) return;
+  if (active) {
+    // Our server counts the account's usage again.
+    if (removed > 0) await recalculateQuota(supabase);
+    return;
+  }
+  const rest = await listAll(behind);
+  if (!rest || rest.length > 0 || sessionMoved()) return;
+  if (step3Notes) {
+    if (!leftNotesEmpty) return;
+    if ((await hasAnyStoredRows(supabase, pubkey, encryptionKey)) !== false) return;
+  }
+  if ((await removeRecord(supabase, pubkey, here.nonce).catch(() => null)) !== 'removed') return;
+  await dropKeys([theirCopiesKey(pubkey), behindSeenKey(pubkey, false)]);
+  if (step3Notes) {
+    try {
+      await supabase.from('pending_storage_gc').delete().eq('user_pubkey', pubkey);
+    } catch {
+      /* best effort */
+    }
+    await clearCleanupState();
+  }
+  // The next lookup finds no record and drops this device's pin and secret (rule 10, dropStalePin).
+  resetOwnStorage(pubkey);
+}
+
+/** The age at which purge-pending-blobs takes a queued deletion (`MIN_ROW_AGE_MS`, 120 hours). */
+const SERVER_PURGE_AGE_MS = 120 * 60 * 60 * 1000;
+
+/**
+ * The device purge for an account with a key record (docs/contrib/own-storage.md,
+ * section 5; PR 3), which the server purge leaves out (migration 0186), run by
+ * the reconcile once its gates hold, from the store this pass uses (its fixed
+ * backend, never the chooser). The queued
+ * deletions of the account older than the server purge's age, by our server's
+ * queue time and its clock, that this device did not queue itself (those are
+ * its own sweep's): each that no note, no unconfirmed delete and no History
+ * version within the retention names is removed from the storage, its local
+ * copies dropped and its row cleared. Safer than the server purge, which
+ * checks nothing. Answers false when the pass should stop: a read that failed,
+ * History that moved while it read, a session that moved, or a choice that is
+ * no longer the store the pass uses.
+ */
+async function purgeDuePending(
+  supabase: SupabaseClient,
+  pubkey: string,
+  encryptionKey: Uint8Array,
+  imageStore: ImageStore,
+  pass: PassStore,
+  serverNow: number,
+  sessionMoved: () => boolean,
+): Promise<boolean> {
+  const cutoff = new Date(serverNow - SERVER_PURGE_AGE_MS).toISOString();
+  const due: string[] = [];
+  for (let after = ''; ;) {
+    let query = supabase.from('pending_blob_gc').select('uuid').eq('user_pubkey', pubkey).lt('queued_at', cutoff);
+    if (after) query = query.gt('uuid', after);
+    const { data, error } = await query.order('uuid').limit(LIST_PAGE);
+    if (error) return false;
+    const page = ((data ?? []) as Array<{ uuid: string }>).map((r) => r.uuid);
+    due.push(...page);
+    if (page.length < LIST_PAGE) break;
+    after = page[page.length - 1]!;
+  }
+  const ownQueue = new Set((await db.blobGC.toArray()).map((e) => e.uuid));
+  let candidates = due.filter((uuid) => !ownQueue.has(uuid) && !heldForVersion(uuid));
+  if (candidates.length === 0) return true;
+  const activity = currentVersionActivity();
+  const referenced = await findRefsAnywhere(candidates);
+  candidates = candidates.filter((uuid) => !referenced.has(uuid));
+  if (candidates.length === 0) return true;
+  const versionRefs = await collectVersionBlobRefs(supabase, pubkey, encryptionKey, {
+    maxAgeMs: HISTORY_BLOB_RETENTION_MS,
+    nowMs: serverNow,
+  });
+  if (!versionRefs || currentVersionActivity() !== activity || sessionMoved()) return false;
+  candidates = candidates.filter((uuid) => !versionRefs.has(uuid) && !heldForVersion(uuid));
+  if (candidates.length === 0) return true;
+  if (!(await pass.same())) return false;
+  const { removed } = await pass.backend.remove(candidates);
+  if (removed.length > 0) {
+    await dropLocalCopies(removed);
+    // A row left behind names an object already gone: the next pass takes it again.
+    await imageStore.clearPendingGC(removed).catch(() => false);
+  }
+  return true;
+}
+
 export async function reconcileOrphanBlobs(
   supabase: SupabaseClient,
   pubkey: string,
@@ -791,6 +1172,16 @@ export async function reconcileOrphanBlobs(
 ): Promise<void> {
   // Same release-floor pause as sweepBlobGC above.
   if (isDemoMode() || isUnsyncedLocalVault() || isServerWriteBlocked() || navigator.onLine === false) return;
+  // Step 3: no mirror is complete while a version waits on the person's storage (waitingVersions.ts).
+  // In `left`, the copy-back of a straggler is the lookup's (ownStorageUse.ts) and the sync pass's
+  // (`retryLeftNotesBack`), never this sweep's.
+  if ((await waitingCount()) > 0) return;
+  // The store this pass lists, fixed now: a choice that changes midway (a
+  // move that switched, say) can neither have one store listed under the
+  // other's gates (T5, below) nor turn a retire on the store in use. Null
+  // while the store is closed on this device. Read before the in-flight
+  // check, so no await sits between that check and its set.
+  const pass: PassStore | null = await (await import('./ownStorageUse')).storeNow(pubkey, ourBlobBackend(supabase, pubkey));
   if (reconcileInFlight) return;
 
   const last = Number(localStorage.getItem(RECONCILE_AT_KEY) ?? 0);
@@ -892,9 +1283,40 @@ export async function reconcileOrphanBlobs(
       return;
     }
 
-    // Everything currently in the bucket under our prefix.
-    const objects = await listBucket(supabase, pubkey);
+    // A store closed on this device removes nothing.
+    if (!pass) return;
+    // With a key record, the device purge and the retire of a move's copies (section 5, 4.5; PR 3).
+    if (!(await ownStorageUpkeep(supabase, pubkey, encryptionKey, imageStore, pass, serverNow, () => sessionMoved))) return;
+
+    // Step 3 (8.6): drain aged pending_storage_gc and sweep n/, h/, s/, i/ with T5 + batch re-checks.
+    if (pass.own && pass.notes === 'storage' && pass.objects) {
+      const liveRefs = await collectLiveStorageRefs(supabase, pubkey, encryptionKey);
+      if (liveRefs && !sessionMoved) {
+        const cleanupCtx: CleanupContext = {
+          supabase,
+          pubkey,
+          encryptionKey,
+          objects: pass.objects,
+          serverNow,
+          graceMs: RECONCILE_GRACE_MS,
+          retireAfterMs: RETIRE_AFTER_MS,
+          sameStore: pass.same,
+          sessionMoved: () => sessionMoved,
+          canDelete: async () =>
+            !(await hasQueuedVersions()) &&
+            (await db.notes.where('dirty').anyOf(1, 2).count()) === 0 &&
+            (((await waitingCount()) === 0)),
+        };
+        await drainPendingStorageGC(cleanupCtx, liveRefs).catch(() => null);
+        await sweepStorageFolders(cleanupCtx, liveRefs).catch(() => null);
+      }
+    }
+
+    // Everything currently in the store under our prefix.
+    const objects = await listBucket(pass.backend);
     if (!objects) return;
+    // T5: in a person's own storage, when this device first listed each name.
+    const seen = pass.own ? await firstSeen(bucketSeenKey(pubkey), objects.map((o) => o.uuid), serverNow) : null;
     await uploadAgainWhatIsMissing(new Set(objects.map((o) => o.uuid)));
     if (objects.length === 0) {
       markReconcileDone();
@@ -905,14 +1327,15 @@ export async function reconcileOrphanBlobs(
     const cutoff = serverNow - RECONCILE_GRACE_MS;
     const aged = objects.filter((o) => {
       const created = o.createdAt ? Date.parse(o.createdAt) : NaN;
-      return Number.isFinite(created) && created < cutoff;
+      // Every listed name is in `seen`.
+      return Number.isFinite(created) && created < cutoff && (!seen || seen.get(o.uuid)! < cutoff);
     });
     if (aged.length === 0) {
       markReconcileDone();
       return;
     }
     // From here the pass reads references and then deletes on them.
-    const activity = versionActivity;
+    const activity = currentVersionActivity();
     const queued = new Set((await db.blobGC.toArray()).map((e) => e.uuid));
     const referenced = await findRefsAnywhere(
       aged.map((o) => o.uuid).filter((n) => !queued.has(n)),
@@ -940,16 +1363,20 @@ export async function reconcileOrphanBlobs(
     }
     // A state went on its way to history, or a version was saved, while
     // this pass read: what it read may be missing them, so a later pass
-    // decides. Then the holds once more, right before the removal.
-    if (versionActivity !== activity) return;
+    // decides. The choice must still be the store this pass listed. Then the
+    // holds once more, right before the removal.
+    if (!(await pass.same())) return;
+    if (await hasQueuedVersions()) return;
+    if (currentVersionActivity() !== activity) return;
     candidates = candidates.filter((uuid) => !heldForVersion(uuid));
     if (candidates.length === 0) return;
     if (sessionMoved) return;
 
     // Images and attachments share one bucket and one path shape, and the
-    // object name does not say which is which - removeRemoteOnly is the same
-    // call either way, so one store can remove both.
-    const { removed } = await imageStore.removeRemoteOnly(candidates);
+    // object name does not say which is which, so one removal takes both. It
+    // goes to the store this pass listed, through its fixed backend, never
+    // the chooser, which may have moved on since.
+    const { removed } = await pass.backend.remove(candidates);
     if (removed.length > 0) {
       console.warn('[imageGC] reconcile reclaimed', removed.length, 'orphaned blobs');
       await dropLocalCopies(removed);
@@ -997,7 +1424,7 @@ function parseIsoMicros(ts: string): bigint | null {
  * never saw still holds. Pages are ordered oldest-first so a snapshot written
  * mid-scan lands past the end instead of shifting rows across page boundaries.
  */
-async function collectVersionBlobRefs(
+export async function collectVersionBlobRefs(
   supabase: SupabaseClient,
   pubkey: string,
   encryptionKey: Uint8Array,
@@ -1011,7 +1438,10 @@ async function collectVersionBlobRefs(
     console.warn('[imageGC] reconcile version count failed:', countErr?.message);
     return null;
   }
-  if (count === 0) return new Set();
+  if (count === 0) {
+    await pruneHistoryBlobRefs(new Set()).catch(() => {});
+    return new Set();
+  }
   if (count > VERSION_SCAN_MAX) {
     console.warn('[imageGC] reconcile skipped -', count, 'version rows to scan');
     return null;
@@ -1020,12 +1450,25 @@ async function collectVersionBlobRefs(
   const maxAgeMs = opts?.maxAgeMs;
   const nowMs = opts?.nowMs ?? Date.now();
   const refs = new Set<string>();
+  const cache = await readHistoryBlobRefs();
+  const allSeenIds = new Set<string>();
+  let notesAt: import('./ownStorageUse').NotesStore | null = null;
+  let step3: typeof import('./ownStorageNotes') | null = null;
   let seen = 0;
   let cursor: { at: string; id: string } | null = null;
+  type ScanRow = {
+    id?: string;
+    note_id?: string;
+    ciphertext: string | null;
+    nonce: string;
+    created_at?: string;
+    key_epoch?: number;
+    in_storage?: boolean;
+  };
   for (;;) {
     let query = supabase
       .from('note_versions')
-      .select('id, ciphertext, nonce, created_at, key_epoch')
+      .select('id, note_id, ciphertext, nonce, created_at, key_epoch, in_storage')
       .eq('user_pubkey', pubkey);
     if (cursor !== null) {
       // Keyset pagination on (created_at, id) ascending: pruning an older
@@ -1041,29 +1484,101 @@ async function collectVersionBlobRefs(
       console.warn('[imageGC] reconcile version scan failed:', error.message);
       return null;
     }
-    const rows = (data ?? []) as { id?: string; ciphertext: string; nonce: string; created_at?: string; key_epoch?: number }[];
+    const rows = (data ?? []) as unknown as ScanRow[];
     if (rows.length === 0) break;
     seen += rows.length;
     if (seen > VERSION_SCAN_MAX) {
       console.warn('[imageGC] reconcile skipped - version scan exceeded cap');
       return null;
     }
+
+    const storedMisses: ScanRow[] = [];
     for (const row of rows) {
+      if (row.id) allSeenIds.add(row.id);
       if (maxAgeMs != null && !versionWithinRetention(row.created_at, nowMs, maxAgeMs)) {
         continue;
       }
-      let body: string;
+      if (row.in_storage === true) {
+        if (!row.id) return null;
+        const hit = cache?.[row.id];
+        if (hit && hit.n === row.nonce) {
+          for (const id of hit.r) refs.add(id);
+        } else {
+          storedMisses.push(row);
+        }
+        continue;
+      }
+      if (!row.ciphertext) return null;
+      let decrypted: ReturnType<typeof decryptNote>;
       try {
         const ct = base64ToBytes(row.ciphertext);
         const nonce = base64ToBytes(row.nonce);
-        body = openWithRing('sync', encryptionKey, (key) => decryptNote(ct, nonce, key), epochOf(row.key_epoch)).body ?? '';
+        decrypted = openWithRing('sync', encryptionKey, (key) => decryptNote(ct, nonce, key), epochOf(row.key_epoch));
       } catch {
         // A snapshot we cannot read is a reference we cannot rule out.
         return null;
       }
+      if (checkNoteBind(decrypted.bind, { id: row.note_id ?? '', kind: 'version' }, undefined, null) === 'moved') {
+        continue;
+      }
+      const body = decrypted.body ?? '';
       for (const id of extractImageIds(body)) refs.add(id);
       for (const id of extractAttachmentIds(body)) refs.add(id);
     }
+
+    if (storedMisses.length > 0) {
+      if (notesAt === null) {
+        notesAt = await (await import('./ownStorageUse')).notesStore(pubkey, {
+          supabase,
+          key: () => encryptionKey,
+        });
+      }
+      const fetched = new Map<string, Uint8Array | null>();
+      if (notesAt.where !== 'storage') {
+        if (storedMisses.some((r) => !r.ciphertext)) return null;
+      } else {
+        step3 ??= await import('./ownStorageNotes');
+        const store = notesAt.objects;
+        const mod = step3;
+        await mod.runBounded(storedMisses, 8, async (row) => {
+          const obj = row.id ? mod.historyObject(row.id, row.nonce) : null;
+          if (!obj) {
+            fetched.set(row.id!, null);
+            return;
+          }
+          try {
+            fetched.set(row.id!, await store.get(obj));
+          } catch {
+            fetched.set(row.id!, null);
+          }
+        });
+      }
+
+      const pageNewEntries: Array<{ id: string; nonce: string; refs: string[] }> = [];
+      for (const row of storedMisses) {
+        const got = fetched.get(row.id!) ?? null;
+        const ct = got ?? (row.ciphertext ? base64ToBytes(row.ciphertext) : null);
+        if (!ct) return null;
+        let decrypted: ReturnType<typeof decryptNote>;
+        try {
+          const nonce = base64ToBytes(row.nonce);
+          decrypted = openWithRing('sync', encryptionKey, (key) => decryptNote(ct, nonce, key), epochOf(row.key_epoch));
+        } catch {
+          return null;
+        }
+        if (checkNoteBind(decrypted.bind, { id: row.note_id ?? '', kind: 'version' }, undefined, null) === 'moved') {
+          return null;
+        }
+        const extracted = extractBodyBlobRefs(decrypted.body ?? '');
+        for (const id of extracted) refs.add(id);
+        pageNewEntries.push({ id: row.id!, nonce: row.nonce, refs: extracted });
+        if (cache) cache[row.id!] = { n: row.nonce, r: extracted };
+      }
+      if (pageNewEntries.length > 0) {
+        await recordHistoryBlobRefs(pageNewEntries).catch(() => {});
+      }
+    }
+
     const last = rows[rows.length - 1]!;
     if (!last.created_at || !last.id) {
       console.warn('[imageGC] reconcile version scan missing cursor fields');
@@ -1092,6 +1607,7 @@ async function collectVersionBlobRefs(
     console.warn('[imageGC] reconcile version scan short:', seen, 'of', count);
     return null;
   }
+  await pruneHistoryBlobRefs(allSeenIds).catch(() => {});
   return refs;
 }
 
@@ -1128,8 +1644,15 @@ export async function inspectHistoryOnlyBlobs(
   supabase: SupabaseClient,
   pubkey: string,
   encryptionKey: Uint8Array,
+  imageStore?: ImageStore | null,
 ): Promise<HistoryOnlyBlobsSummary | null> {
   if (isDemoMode() || isLocalTruthOnly() || isServerWriteBlocked() || navigator.onLine === false) return null;
+  // Not for a person's own storage: the listing below goes through the
+  // store, so there it would read the person's bucket, and the clear would
+  // delete there without T5's first sight. There the orphan sweep takes what
+  // History stops holding (reconcileOrphanBlobs; docs/contrib/own-storage.md, PR 3).
+  // A store not there yet (null) cannot tell, so nothing is listed.
+  if (imageStore === null || (await imageStore?.inOwnStorage())) return null;
   let sessionMoved = false;
   const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
     if (session?.user?.app_metadata?.pubkey !== pubkey) sessionMoved = true;
@@ -1144,7 +1667,7 @@ export async function inspectHistoryOnlyBlobs(
     const localLive = await db.notes.where('deleted').equals(0).count();
     if (localLive !== usage.noteCount) return null;
 
-    const objects = await listBucket(supabase, pubkey);
+    const objects = await listBucket(blobBackend(supabase, pubkey));
     if (!objects) return null;
     if (objects.length === 0) return { count: 0, bytes: 0, uuids: [] };
 
@@ -1189,6 +1712,8 @@ export async function clearHistoryOnlyBlobs(
 ): Promise<{ removedCount: number; removedBytes: number } | null> {
   if (targetUuids.length === 0) return { removedCount: 0, removedBytes: 0 };
   if (isDemoMode() || isLocalTruthOnly() || isServerWriteBlocked() || navigator.onLine === false) return null;
+  // Not in a person's own storage (as above): the store would delete these there.
+  if (await imageStore.inOwnStorage()) return null;
   let sessionMoved = false;
   const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
     if (session?.user?.app_metadata?.pubkey !== pubkey) sessionMoved = true;
@@ -1203,7 +1728,7 @@ export async function clearHistoryOnlyBlobs(
     const localLive = await db.notes.where('deleted').equals(0).count();
     if (localLive !== usage.noteCount) return null;
 
-    const objects = await listBucket(supabase, pubkey);
+    const objects = await listBucket(blobBackend(supabase, pubkey));
     if (!objects) return null;
     const sizeByUuid = new Map(objects.map((o) => [o.uuid, o.size ?? 0]));
 

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Lock, LockKeyOpen } from '../icons';
-import { clearPinFailures, getPinLockoutState, holdPinSurface, markPinUnlocked, pinCredentialStamp, pinIsPasscode, recordPinFailure, shouldPromptForPin, verifyPin } from '../pin';
+import { clearPinFailures, getPinLockoutState, holdPinSurface, markPinUnlocked, pinCredentialStamp, pinIsPasscode, recordPinFailure, shouldPromptForPin, verifyPin, verifyWithDuress } from '../pin';
 import type { PinInputHandle } from '../PinInput';
 import { SecretInput } from '../PasscodeInput';
 import { secretReady, type SecretKind } from '../secretKind';
 import { ForgotPinLink, PinRecoveryForm } from '../PinRecoveryForm';
 import type { UserSettings } from '../userSettings';
+import { executeDuressWipe } from '../duressWipe';
 import { Button, GateCard } from '../ui';
 
 /** What the gate needs to offer the phrase reset for a forgotten PIN. */
@@ -111,28 +112,40 @@ function InlinePinGate({
     setErr(null);
     try {
       const stamp = pinCredentialStamp();
-      const { valid: ok } = await verifyPin(candidate);
-      if (!alive.current) return;
-      // The secret changed on another device during the check: the answer is
-      // about a secret the account no longer holds, so it opens nothing.
-      if (pinCredentialStamp() !== stamp) {
-        setValue('');
-        inputRef.current?.clear();
-        return;
-      }
-      if (ok) {
-        clearPinFailures();
-        markPinUnlocked();
-        onSuccess();
+      const checked = await verifyWithDuress(candidate, () => verifyPin(candidate));
+      if (checked.duress) {
+        if (await executeDuressWipe()) {
+          clearPinFailures();
+          return;
+        }
       } else {
-        const state = recordPinFailure();
-        setLockout(state);
-        setErr(state.locked
-          ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
-          : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
-        setValue('');
-        inputRef.current?.clear();
+        // The secret changed on another device during the check: the answer is
+        // about a secret the account no longer holds, so it opens nothing.
+        if (pinCredentialStamp() !== stamp) {
+          if (alive.current) {
+            setValue('');
+            inputRef.current?.clear();
+          }
+          return;
+        }
+        if (checked.main.valid) {
+          if (!alive.current) return;
+          clearPinFailures();
+          markPinUnlocked();
+          onSuccess();
+          return;
+        }
       }
+      // Record wrong guesses before checking alive.current so closing the view
+      // mid-derivation cannot bypass the shared lockout counter.
+      const state = recordPinFailure();
+      if (!alive.current) return;
+      setLockout(state);
+      setErr(state.locked
+        ? t('security:lockScreen.tooManyAttempts', { seconds: state.secondsLeft })
+        : kind === 'passcode' ? t('security:lockScreen.incorrectPasscodeRetry') : t('security:lockScreen.incorrectPinRetry'));
+      setValue('');
+      inputRef.current?.clear();
     } catch {
       if (alive.current) setErr(kind === 'passcode' ? t('phraseGate.checkFailedPasscode') : t('phraseGate.checkFailed'));
     } finally {
@@ -167,6 +180,7 @@ function InlinePinGate({
         onComplete={(v) => void submit(v)}
         autoFocus
         compact
+        fill
         disabled={disabled}
       />
       {err && (

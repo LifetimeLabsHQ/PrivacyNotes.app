@@ -12,12 +12,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth';
 import { isDemoMode } from '../demo';
+import { lastCustodialTickAt, onCustodialTick } from '../devices';
 import { formatInstant } from '../intlFormat';
 import { decideReleaseRequest, pendingReleaseRequests, requestCode, type ReleaseRequest } from '../releaseNotice';
 import { Banner, Button, FeedbackButton } from '../ui';
 
 // Spec: docs/internal/plans/custodial-release-hardening.md (13.2: every minute)
 const LOOK_EVERY_MS = 60_000;
+const CUSTODIAL_TICK_FRESH_MS = 90_000;
 
 export function ReleaseApprovalBanner() {
   const { t } = useTranslation('security');
@@ -25,6 +27,8 @@ export function ReleaseApprovalBanner() {
   const live = auth.status === 'authenticated' && auth.isCustodial === true ? auth : null;
   const pubkey = live?.pubkey ?? null;
   const [request, setRequest] = useState<ReleaseRequest | null>(null);
+  const requestRef = useRef<ReleaseRequest | null>(null);
+  requestRef.current = request;
   const [busy, setBusy] = useState(false);
   const last = useRef(0);
 
@@ -41,10 +45,25 @@ export function ReleaseApprovalBanner() {
     if (!pubkey || isDemoMode()) return;
     last.current = 0;
     void look();
+    const unsub = onCustodialTick((ev) => {
+      if (ev.pubkey !== pubkey) return;
+      if (ev.id === null) {
+        setRequest(null);
+        return;
+      }
+      const cur = requestRef.current;
+      if (!cur || cur.id !== ev.id || (cur.until ?? null) !== ev.until) {
+        void look(true);
+      }
+    });
     const onVisibility = () => { void look(); };
     document.addEventListener('visibilitychange', onVisibility);
-    const timer = setInterval(() => { void look(true); }, LOOK_EVERY_MS);
+    const timer = setInterval(() => {
+      if (Date.now() - lastCustodialTickAt(pubkey) < CUSTODIAL_TICK_FRESH_MS) return;
+      void look(true);
+    }, LOOK_EVERY_MS);
     return () => {
+      unsub();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };

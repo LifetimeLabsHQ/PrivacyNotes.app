@@ -7,6 +7,7 @@
     "commandLock": "Lås valvet",
     "commandGenerate": "Skapa ett lösenord och kopiera det",
     "commandSaveBookmark": "Spara sidan som bokmärke",
+    "commandSaveTabs": "Spara öppna flikar som bokmärken",
     "commandNewNote": "Skriv en ny anteckning"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Ny anteckning från markeringen",
     "saveLinkBookmark": "Spara länken som bokmärke",
     "saveLinkedPage": "Spara den länkade sidan som anteckning",
-    "fillLogin": "Fyll i inloggning för den här webbplatsen",
-    "copyLogin": "Kopiera inloggning för den här webbplatsen",
-    "addLogin": "Lägg till en inloggning för den här webbplatsen",
-    "generatePassword": "Skapa ett lösenord"
+    "fillLogin": "Fyll i inloggning",
+    "copyLogin": "Kopiera inloggning",
+    "addLogin": "Lägg till inloggning",
+    "saveTabBookmark": "Spara flik som bokmärke",
+    "saveTabNote": "Spara flik som anteckning",
+    "saveOpenTabs": "Spara öppna flikar",
+    "saveSelectedTabs": "Spara markerade flikar",
+    "saveTabsInBrand": "Spara flikar i PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Mellanslag eller kommatecken mellan taggarna. # är valfritt.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Anslut den här webbläsaren",
     "step1": "Öppna PrivacyNotes på den här datorn eller använd use.privacynotes.app.",
-    "step2": "Öppna Inställningar > Tillägg och välj Skapa en kod.",
+    "step2": "Öppna Inställningar > Nedladdningar > Webbläsartillägg och välj Skapa en kod.",
     "step3": "Klistra in koden här.",
     "codeLabel": "Kod från appen",
     "paste": "Klistra in",
     "connect": "Anslut",
     "badCode": "Koden är inte komplett. Kopiera den igen från appen.",
-    "usedCode": "Koden är redan använd eller äldre än 10 minuter. Skapa en ny i appen. Dina anslutna webbläsare finns under Inställningar > Tillägg.",
+    "usedCode": "Koden är redan använd eller äldre än 10 minuter. Skapa en ny i appen. Dina anslutna webbläsare finns under Inställningar > Nedladdningar > Webbläsartillägg.",
     "offline": "Det går inte att nå PrivacyNotes. Kontrollera anslutningen och försök igen.",
     "connected": "Ansluten",
     "connectedClips": "Klippning är redo.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Publik nyckel kopierad",
     "autoLock": "Autolås",
     "lockHeader": "Lås valvet efter",
+    "clearClipboard": "Rensa urklipp",
     "unlockToCopy": "Lås upp för att kopiera",
     "omniboxDefault": "Sök efter %s i ditt PrivacyNotes-valv",
     "omniboxUnlock": "Lås upp PrivacyNotes för att söka",
     "moreOptions": "Fler alternativ",
-    "editNotSaved": "Din ändring av {{name}} nådde aldrig ditt Valv, så inloggningen behåller sina gamla värden. Redigera den igen för att spara ändringen."
+    "editNotSaved": "Din ändring av {{name}} nådde aldrig ditt Valv, så inloggningen behåller sina gamla värden. Redigera den igen för att spara ändringen.",
+    "editCustomFieldsHelp": "Nya fält läggs till vid nästa synk. Befintliga fält finns kvar i PrivacyNotes.",
+    "customFieldTooLong": "Det egna fältets namn (max 200) eller värde (max 4 000) är för långt."
+  },
+  "cards": {
+    "addTitle": "Lägg till kort",
+    "editTitle": "Redigera kort"
+  },
+  "ssh": {
+    "addTitle": "Lägg till SSH-nyckel",
+    "editTitle": "Redigera SSH-nyckel",
+    "generateEd25519": "Skapa Ed25519-nyckelpar",
+    "generating": "Skapar...",
+    "generateUnsupported": "Ed25519 stöds inte i den här webbläsaren. Klistra in dina nycklar manuellt.",
+    "privateKeyReplacePlaceholder": "Lagrad i PrivacyNotes Valv - klistra in eller skapa för att ersätta",
+    "passphraseReplacePlaceholder": "Lagrad i PrivacyNotes Valv - skriv för att ersätta",
+    "privateKeyEditHelp": "Din befintliga privata nyckel stannar i PrivacyNotes om du inte klistrar in eller skapar en ny.",
+    "privateKeyRevealHint": "Klicka för att ange eller visa den privata nyckeln",
+    "hidePrivateKey": "Dölj privat nyckel",
+    "showPrivateKey": "Visa privat nyckel",
+    "fingerprintCopied": "Fingeravtryck kopierat",
+    "privateKeyCopied": "Privat nyckel kopierad",
+    "passphraseCopied": "Lösenfras kopierad"
   },
   "shortcuts": {
     "notSet": "Inte inställt",
@@ -171,6 +199,8 @@
     "clearsIn": "Rensas om {{seconds}} s",
     "copyFailed": "Det gick inte att kopiera",
     "loginSaved": "Inloggning sparad",
+    "cardSaved": "Kort sparat",
+    "sshSaved": "SSH-nyckel sparad",
     "vaultNextSync": "Visas i ditt Valv vid nästa synk",
     "noteSaved": "Anteckning sparad",
     "notesNextSync": "Visas i Anteckningar vid nästa synk",
@@ -219,6 +249,30 @@
     "title": "Mapp och taggar",
     "unlockToPick": "Lås upp valvet för att välja",
     "addTag": "Lägg till tagg...",
-    "proFolders": "Mappar är en Pro-funktion. Öppna PrivacyNotes för att uppgradera."
+    "proFolders": "Mappar är en Pro-funktion. Öppna PrivacyNotes för att uppgradera.",
+    "createInFolder": "I {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Spara flikar",
+    "bookmarkAgain": "Bokmärk igen",
+    "emptyTitle": "Inga webbflikar att spara",
+    "emptyBody": "Öppna en eller flera webbplatsflikar i det här fönstret först.",
+    "collapsed_other": "{{count}} öppna dubblettflikar slogs ihop",
+    "pinnedUnchecked": "Fästa flikar börjar avmarkerade",
+    "groupFolders": "Spara flikgrupper som mappar",
+    "groupFoldersHelp": "Skapar undermappar vid synk: {{groups}}",
+    "groupFoldersPro": "Mappar för flikgrupper är en Pro-funktion. Öppna PrivacyNotes för att uppgradera.",
+    "groupFoldersUnlock": "Lås upp Valv för att spara flikgrupper som mappar",
+    "closeTabs": "Stäng sparade flikar",
+    "closeTabsHelp": "Stänger markerade flikar när de har sparats; fästa flikar förblir öppna.",
+    "saveButton_other": "Spara {{count}} flikar",
+    "savedButton_other": "Sparade {{count}} flikar",
+    "noticeSaved_other": "{{count}} flikar sparade",
+    "bookmarksNextSync": "Visas i Bokmärken vid nästa synk",
+    "failed": "Det gick inte att spara de här flikarna. Försök igen.",
+    "noticeSaved_one": "{{count}} flik sparad",
+    "savedButton_one": "Sparade {{count}} flik",
+    "saveButton_one": "Spara {{count}} flik",
+    "collapsed_one": "{{count}} öppen dubblettflik slogs ihop"
   }
 }

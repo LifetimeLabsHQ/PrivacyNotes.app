@@ -6,6 +6,9 @@
 export const FUNCTIONS_URL: string =
   (import.meta.env.WXT_FUNCTIONS_URL as string | undefined) ?? 'https://sync.privacynotes.app/functions/v1';
 
+/** The site homepage, linked from the extension header logo. */
+export const HOME_URL = 'https://privacynotes.app/';
+
 /** The app, for Open PrivacyNotes and Edit in the app. */
 export const APP_URL = 'https://use.privacynotes.app';
 

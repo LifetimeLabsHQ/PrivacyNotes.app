@@ -2,10 +2,10 @@
  * The icons a folder or a tag can wear, in the groups the picker shows them.
  *
  * Loaded on its own (`lookIconsLoader.ts`), so no boot path carries it: the
- * picker opens it, and so does the first glyph that has an icon to draw. It
- * holds data only, the bold-weight paths generated from Phosphor
- * (`lookIconPaths.gen.ts`): a chunk that imported icon components the rest of
- * the app also uses would pull those shared icons out of the boot chunks.
+ * picker opens it, and each icon weight's SVG paths live in their own lazy
+ * generated chunk (`lookIconPaths.{thin,light,regular,bold}.gen.ts`). Data-only
+ * chunks keep shared Phosphor components in the boot chunks and let each device
+ * download only the one Icon weight it chose.
  *
  * An id is stored in the synced settings and is permanent: never rename or
  * remove one. A retired icon leaves LOOK_ICON_GROUPS and moves to
@@ -15,7 +15,6 @@
  * `node tools/gen-look-icons.mjs`.
  * Spec: docs/internal/specs/folder-tag-icons.md (section 3)
  */
-import { LOOK_ICON_PATHS } from './lookIconPaths.gen';
 
 /** Picker order. */
 export const LOOK_ICON_GROUPS: readonly { key: string; ids: readonly string[] }[] = [
@@ -142,8 +141,11 @@ export const LOOK_ICON_GROUPS: readonly { key: string; ids: readonly string[] }[
 /** Ids no longer offered, still drawn. Empty so far. */
 export const RETIRED_LOOK_ICON_IDS: readonly string[] = ['radioactive'];
 
-/** Id -> the icon's paths, for every id above. */
-export const LOOK_ICONS = LOOK_ICON_PATHS;
+/** Every offered and retired icon id, for membership checks without loading path data. */
+export const LOOK_ICON_ID_SET: ReadonlySet<string> = new Set([
+  ...LOOK_ICON_GROUPS.flatMap((g) => g.ids),
+  ...RETIRED_LOOK_ICON_IDS,
+]);
 
 const NUMBER_IDS = LOOK_ICON_GROUPS.find((g) => g.key === 'numbers')!.ids.filter((id) =>
   id.startsWith('number-circle-'),

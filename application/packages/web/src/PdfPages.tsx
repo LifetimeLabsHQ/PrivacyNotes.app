@@ -356,6 +356,108 @@ export async function* readPdfForOcr(bytes: Uint8Array): AsyncGenerator<PdfPageF
  *  strip, where a page is about 155 px wide. */
 const STRIP_WIDTH_PX = 360;
 
+/** Pixel width of a thumbnail in the Edit PDF page grid. */
+const EDIT_THUMB_WIDTH_PX = 260;
+
+/**
+ * Render thumbnails for every page of a PDF sequentially using the shared
+ * CSP-safe pdf.js worker. Calls `onThumb` as each page finishes so the grid
+ * fills progressively. Caller owns revoking the object URLs.
+ */
+export async function renderPdfThumbnails(
+  bytes: Uint8Array,
+  onThumb: (pageIndex: number, url: string, aspect: number) => void,
+  signal?: AbortSignal,
+): Promise<{ pageCount: number }> {
+  const { task, doc } = await openPdf(new Uint8Array(bytes));
+  const pageCount = doc.numPages;
+  try {
+    for (let n = 1; n <= pageCount; n++) {
+      if (signal?.aborted) break;
+      const page = await doc.getPage(n);
+      try {
+        const base = page.getViewport({ scale: 1 });
+        const aspect = base.height / base.width;
+        const viewport = page.getViewport({ scale: EDIT_THUMB_WIDTH_PX / base.width });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        await page.render({ canvas, viewport }).promise;
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+        canvas.width = 0;
+        canvas.height = 0;
+        if (signal?.aborted) break;
+        if (blob) onThumb(n - 1, URL.createObjectURL(blob), aspect);
+      } finally {
+        page.cleanup();
+      }
+    }
+    return { pageCount };
+  } finally {
+    void task.destroy();
+  }
+}
+
+export type RenderedPdfBlob = {
+  pageNumber: number;
+  blob: Blob;
+  /** Logical page width in PDF points at scale 1. */
+  widthPt: number;
+  /** Logical page height in PDF points at scale 1. */
+  heightPt: number;
+};
+
+/**
+ * Render specific 1-based pages of a PDF to image blobs (for PDF compression
+ * and PDF-to-images export). Caps canvas area at MAX_CANVAS_PIXELS and cleans
+ * up every page immediately so mobile WebKit stays within memory limits.
+ */
+export async function renderPdfPagesToBlobs(
+  bytes: Uint8Array,
+  pageNumbers: readonly number[],
+  opts: { scale: number; mime: 'image/jpeg' | 'image/png'; quality?: number },
+  onProgress?: (done: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<RenderedPdfBlob[]> {
+  const { task, doc } = await openPdf(new Uint8Array(bytes));
+  const out: RenderedPdfBlob[] = [];
+  const total = pageNumbers.length;
+  try {
+    for (let i = 0; i < total; i++) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const n = pageNumbers[i]!;
+      const page = await doc.getPage(n);
+      try {
+        const base = page.getViewport({ scale: 1 });
+        let scale = opts.scale;
+        const area = base.width * base.height * scale * scale;
+        if (area > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / area);
+        const side = Math.max(base.width, base.height) * scale;
+        if (side > OCR_MAX_SIDE) scale *= OCR_MAX_SIDE / side;
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        await page.render({ canvas, viewport }).promise;
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, opts.mime, opts.mime === 'image/jpeg' ? opts.quality : undefined),
+        );
+        canvas.width = 0;
+        canvas.height = 0;
+        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (!blob) throw new Error(`Failed to render page ${n}.`);
+        out.push({ pageNumber: n, blob, widthPt: base.width, heightPt: base.height });
+        onProgress?.(i + 1, total);
+      } finally {
+        page.cleanup();
+      }
+    }
+    return out;
+  } finally {
+    void task.destroy();
+  }
+}
+
 /** One page as a PNG object URL, drawn `width` pixels wide. */
 async function drawPagePng(doc: Awaited<ReturnType<typeof openPdf>>['doc'], n: number, width: number): Promise<string> {
   const page = await doc.getPage(n);

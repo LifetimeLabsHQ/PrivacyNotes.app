@@ -215,11 +215,12 @@ type ImagePolicy = {
   spaceSaver: boolean;
   spaceSaverLevel?: SpaceSaverLevel;
   stripMetadata: boolean;
+  suggestPhotoLocation?: boolean;
   contactCeiling: boolean;
 };
 
 /** Every switch on, standard preset: the behaviour every editor image path always had. */
-let policy: ImagePolicy = { spaceSaver: true, spaceSaverLevel: 'standard', stripMetadata: true, contactCeiling: true };
+let policy: ImagePolicy = { spaceSaver: true, spaceSaverLevel: 'standard', stripMetadata: true, suggestPhotoLocation: true, contactCeiling: true };
 
 /**
  * NotesView mirrors the synced switches here whenever they change. A
@@ -227,7 +228,16 @@ let policy: ImagePolicy = { spaceSaver: true, spaceSaverLevel: 'standard', strip
  * ProseMirror plugins and importers with no component above them.
  */
 export function setImagePolicy(next: ImagePolicy): void {
-  policy = { ...next, spaceSaverLevel: next.spaceSaverLevel ?? 'standard' };
+  policy = {
+    ...next,
+    spaceSaverLevel: next.spaceSaverLevel ?? 'standard',
+    suggestPhotoLocation: next.suggestPhotoLocation ?? true,
+  };
+}
+
+/** Whether geotagged photos dropped/pasted into an unplaced note should offer to pin it. */
+export function shouldSuggestPhotoLocation(): boolean {
+  return policy.suggestPhotoLocation !== false;
 }
 
 /** The options a door passes, derived from the app-wide switches.

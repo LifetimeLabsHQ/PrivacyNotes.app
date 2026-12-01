@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { BellSimple, CalendarDots, Clock, Hash, Package, Palette, Pill, Plus, Repeat as RepeatGlyph, TextT, X, type Icon } from '../icons';
 import { MedicationGlyph } from './icons';
 import { TEXT_COLORS } from '../editorColors';
@@ -13,7 +13,7 @@ import { timeLabel } from '../JournalCalendar';
 import { weekdayOf, type Repeat } from '../schedule';
 import { Switch } from '../Switch';
 import { TimeInput } from '../TimeInput';
-import { ROW_TITLE, RowTitle, SETTINGS_HELP, SETTINGS_SELECT, SETTINGS_TRACK, settingsChipClass, settingsSegClass } from '../settingsUI';
+import { DeviceOnlyTip, ROW_TITLE, RowTitle, SETTINGS_HELP, SETTINGS_SELECT, SETTINGS_TRACK, settingsChipClass, settingsSegClass } from '../settingsUI';
 import { Button, EditRow, IconButton, Popover, ProMark, TextField, useProGate } from '../ui';
 import { MEDICATION_FORMS, type MedicationDose, type MedicationForm, type MedicationTemplate } from '../trackerTypes';
 import { MAX_DOSES, MAIN_DOSE, dosesOf, newDoseId } from '../medicationDoses';
@@ -50,7 +50,7 @@ function unitKey(form: MedicationForm | undefined): string | null {
   return form && form !== 'other' ? `medication.units.${form}` : null;
 }
 
-export function MedicationEditor({ initial, remind: initialRemind, supply, runsOut, unlocked, showPro, onUpgrade, onSave, onCancel }: {
+export function MedicationEditor({ initial, remind: initialRemind, supply, runsOut, unlocked, showPro, onUpgrade, onOpenReminderTitles, onSave, onCancel }: {
   initial: MedicationTemplate;
   /** Whether this medication rings on this device now. */
   remind: boolean;
@@ -63,6 +63,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
   /** The rocket shows for every account without Pro, the demo included. */
   showPro: boolean;
   onUpgrade?: () => void;
+  onOpenReminderTitles?: () => void;
   onSave: (edit: MedicationEdit) => void;
   /** Closes an edit. A new medication's form has none: it stays open and
    *  ends on Add, as the custom tracker form ends on Create. */
@@ -81,6 +82,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
   const [kind, setKind] = useState<RepeatKind>(kindOf(initial.repeat));
   const [weekdays, setWeekdays] = useState<number[]>(initial.repeat?.weekdays ?? [weekdayOf(initial.startedAt)]);
   const [interval, setInterval] = useState(String(initial.repeat?.every === 'day' && initial.repeat.interval > 1 ? initial.repeat.interval : 2));
+  const [afterTaken, setAfterTaken] = useState(!!initial.afterTaken);
   const [doses, setDoses] = useState<DoseDraft[]>(dosesOf(initial).map((d) => ({ id: d.id, time: d.time, amount: String(d.amount) })));
   const [startedAt, setStartedAt] = useState(initial.startedAt);
   const [endsOn, setEndsOn] = useState<string | undefined>(initial.endsOn);
@@ -92,7 +94,6 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
   const weekStart = useWeekStart();
   const unit = unitKey(form || undefined);
   const timed = doses.some((d) => d.time);
-  const remindId = useId();
 
   // Add and Save stay on; a press without a name says so under the field
   // and puts the cursor there. Spec: docs/internal/design/ui-patterns.md section 197
@@ -105,7 +106,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
       nameRef.current?.focus();
       return;
     }
-    const n = Math.max(2, Math.min(99, Number(interval) || 2));
+    const n = Math.max(2, Math.min(365, Number(interval) || 2));
     const repeat: Repeat | undefined = kind === 'daily' ? undefined
       : kind === 'weekdays' ? { every: 'week', interval: 1, weekdays: [...weekdays].sort((a, b) => a - b) }
         : { every: 'day', interval: n };
@@ -126,13 +127,14 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
         asNeeded: asNeeded || undefined,
         maxPerDay: asNeeded && Number.isInteger(max) && max >= 1 && max <= 24 ? max : undefined,
         repeat: asNeeded ? initial.repeat : repeat,
+        afterTaken: !asNeeded && kind === 'interval' && afterTaken ? true : undefined,
         doses: asNeeded ? initial.doses : isDefaultDoses ? undefined : cleanDoses,
         startedAt,
         endsOn: endsOn && endsOn >= startedAt ? endsOn : undefined,
       },
       // Free: nothing Pro is saved, whatever the form held.
       refill: unlocked && count !== null && Number.isFinite(count) && count >= 0 ? count : null,
-      remind: remind && unlocked,
+      remind: remind && unlocked && timed,
     });
   };
 
@@ -143,16 +145,19 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
         <span className="truncate">{day ? formatDay(day, 'date') : <span className="text-pn-muted">{t('medication.noEnd')}</span>}</span>
       </button>
       <Popover open={picking === which} anchorRef={ref} onClose={() => setPicking(null)}>
-        <MonthGrid
-          marked={NO_DAYS}
-          selected={day}
-          initialMonth={day ?? startedAt}
-          onPick={(d) => {
-            if (which === 'start') setStartedAt(d);
-            else setEndsOn(d < startedAt ? startedAt : d);
-            setPicking(null);
-          }}
-        />
+        <div className="w-[272px] max-w-[calc(100vw-24px)] px-3 pt-3 pb-2">
+          <MonthGrid
+            wide
+            marked={NO_DAYS}
+            selected={day}
+            initialMonth={day ?? startedAt}
+            onPick={(d) => {
+              if (which === 'start') setStartedAt(d);
+              else setEndsOn(d < startedAt ? startedAt : d);
+              setPicking(null);
+            }}
+          />
+        </div>
         {which === 'end' && endsOn && (
           <div className="px-3 pb-3">
             <Button icon={<X aria-hidden="true" />} onClick={() => { setEndsOn(undefined); setPicking(null); }}>{t('medication.noEnd')}</Button>
@@ -300,11 +305,22 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
                   </div>
                 )}
                 {kind === 'interval' && (
-                  <label className="flex items-center gap-2 text-compact text-pn">
-                    {t('medication.every')}
-                    <TextField size="sm" type="number" inputMode="numeric" min={2} max={99} value={interval} onChange={(e) => setInterval(e.target.value)} className="w-16 text-center" aria-label={t('medication.every')} />
-                    {t('medication.days')}
-                  </label>
+                  <div className="flex flex-col gap-2">
+                    <label className="flex items-center gap-2 text-compact text-pn">
+                      {t('medication.every')}
+                      <TextField size="sm" type="number" inputMode="numeric" min={2} max={365} value={interval} onChange={(e) => setInterval(e.target.value)} className="w-16 text-center" aria-label={t('medication.every')} />
+                      {t('medication.days')}
+                    </label>
+                    <div role="group" aria-label={t('medication.repeatBase')} className={`${SETTINGS_TRACK} ${TRACK_FIT}`}>
+                      <button type="button" aria-pressed={!afterTaken} onClick={() => setAfterTaken(false)} className={`${settingsSegClass(!afterTaken, true)} ${SEG_FIT}`}>
+                        {t('medication.fixedSchedule')}
+                      </button>
+                      <button type="button" aria-pressed={afterTaken} onClick={() => setAfterTaken(true)} className={`${settingsSegClass(afterTaken, true)} ${SEG_FIT}`}>
+                        {t('medication.afterLastDose')}
+                      </button>
+                    </div>
+                    {afterTaken && <p className={SETTINGS_HELP}>{t('medication.afterLastDoseHelp')}</p>}
+                  </div>
                 )}
               </div>
             </Field>
@@ -317,17 +333,29 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
           second={{ icon: CalendarDots, label: t('medication.ends'), children: <div className="w-full @lg:w-40">{dayButton('end', endsOn, endRef)}</div> }}
         />
         {!asNeeded && (
-          <Field icon={BellSimple} label={t('medication.remind')} htmlFor={remindId} pro={showPro}>
-            {/* The switch sits in the control column; what it does is its own label. */}
+          <div className="pt-3 border-t border-divider">
             <Switch
-              id={remindId}
-              className="w-fit max-w-full"
-              labelClassName={SETTINGS_HELP}
-              label={timed ? t('medication.remindHelp') : t('medication.remindNeedsTime')}
-              checked={remind && unlocked}
+              icon={<BellSimple className="text-accent" />}
+              labelClassName={ROW_TITLE}
+              label={t('medication.remind')}
+              hint={<><DeviceOnlyTip />{showPro && <ProMark />}</>}
+              description={!timed ? t('medication.remindNeedsTime') : kind === 'interval' && afterTaken ? t('medication.remindHelpAfter') : undefined}
+              checked={remind && unlocked && timed}
+              disabled={unlocked && !timed}
               onChange={gate((on: boolean) => { setRemind(on); if (on) askForRemindersOnce(); })}
             />
-          </Field>
+            {onOpenReminderTitles && (
+              <p className={`${SETTINGS_HELP} mt-0.5`}>
+                <Trans
+                  t={t}
+                  i18nKey="medication.remindTitleLink"
+                  components={{
+                    link: <button type="button" onClick={onOpenReminderTitles} className="text-accent underline underline-offset-2 hover:no-underline" />,
+                  }}
+                />
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -373,20 +401,13 @@ const LABEL_COL = '@lg:w-40 @lg:shrink-0';
 
 /** One labeled row: the label above its control on a narrow pane, beside it
  *  on a wide one. `top` holds the label to the first line of a tall control. */
-function Field({ icon: Glyph, label, top = false, htmlFor, pro = false, children }: { icon: Icon; label: string; top?: boolean; htmlFor?: string; pro?: boolean; children: ReactNode }) {
+function Field({ icon: Glyph, label, top = false, pro = false, children }: { icon: Icon; label: string; top?: boolean; pro?: boolean; children: ReactNode }) {
   return (
     <div className={`flex flex-col gap-1.5 @lg:flex-row @lg:gap-4 ${top ? '@lg:items-start' : '@lg:items-center'}`}>
       <div className={`${LABEL_COL} ${top ? '@lg:min-h-9 @lg:flex @lg:items-center' : ''}`}>
         {/* A Pro field carries the mark after its label, as a Pro heading does. */}
         <span className="inline-flex flex-wrap items-center gap-x-1.5">
-          {htmlFor ? (
-            <label htmlFor={htmlFor} className={ROW_TITLE}>
-              <Glyph className="text-accent shrink-0" aria-hidden="true" />
-              {label}
-            </label>
-          ) : (
-            <RowTitle icon={Glyph}>{label}</RowTitle>
-          )}
+          <RowTitle icon={Glyph}>{label}</RowTitle>
           {pro && <ProMark />}
         </span>
       </div>
@@ -430,7 +451,8 @@ export function describeMedication(med: MedicationTemplate, t: (...args: [key: s
   const r = med.repeat;
   const when = !r || (r.every === 'day' && r.interval === 1) ? t('medication.summary.everyDay')
     : r.every === 'week' ? t('medication.summary.onDays', { days: (r.weekdays ?? [weekdayOf(med.startedAt)]).map((w) => weekdayLabel(weekdayDate(w), 'short')).join(', ') })
-      : t('medication.summary.everyN', { count: r.interval });
+      : med.afterTaken ? t('medication.summary.afterN', { count: r.interval })
+        : t('medication.summary.everyN', { count: r.interval });
   // The times in the clock the person set (8 AM or 08:00).
   const today = toLocalIso(new Date());
   const times = doses.filter((d) => d.time).map((d) => d.time!).sort().map((time) => timeLabel(today, time));

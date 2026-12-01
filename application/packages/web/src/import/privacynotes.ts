@@ -42,7 +42,7 @@ import { isJunkEntry, normalizeTagList } from './importHelpers';
 import { isUuid } from '../uuid';
 import { cleanFileName, cleanMimeType } from '../fileNames';
 import { mimeFromExt } from './blobImport';
-import { createFolder, type FolderDef } from '../folders';
+import { createFolder, validateFolders, type FolderDef } from '../folders';
 import { commonRootPrefix, IMPORT_FOLDER_LIMIT, parseFolderPath } from './folderImport';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string => i18n.t(`importLog:privacynotes.${key}`, options);
@@ -184,23 +184,50 @@ function extFromName(name: string): string {
  * where it was. In a vault that holds none of those ids the names decide, so
  * same-named siblings arrive there as one folder.
  */
-function rebuildFolders(notes: ImportedNote[]): {
+/** Resolve the saved folder id for each segment of a note's `folderPath` from
+ *  the manifest's validated folder tree. Returns null when the manifest lacks
+ *  a matching chain (older zips), falling back to the leaf-only id. */
+function ancestorSavedIds(
+  note: ImportedNote,
+  manifestById: ReadonlyMap<string, FolderDef>,
+): string[] | null {
+  const path = note.folderPath ?? [];
+  if (path.length === 0 || !note.folderId || manifestById.size === 0) return null;
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  let cur: FolderDef | undefined = manifestById.get(note.folderId);
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    ids.push(cur.id);
+    cur = cur.parentId ? manifestById.get(cur.parentId) : undefined;
+  }
+  ids.reverse();
+  if (ids.length !== path.length) return null;
+  for (let i = 0; i < path.length; i++) {
+    if (manifestById.get(ids[i]!)?.name !== path[i]) return null;
+  }
+  return ids;
+}
+
+function rebuildFolders(notes: ImportedNote[], manifestFolders: readonly FolderDef[] = []): {
   folders: FolderDef[];
   originalIds: Map<string, string>;
 } {
   let folders: FolderDef[] = [];
   const known = new Map<string, string>();
   const originalIds = new Map<string, string>();
+  const manifestById = new Map(manifestFolders.map((f) => [f.id, f]));
   // Sorted by path, so siblings land in a stable, predictable order.
   const byPath = notes
     .map((note) => ({ note, key: (note.folderPath ?? []).join('/') }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   for (const { note } of byPath) {
     const path = note.folderPath ?? [];
+    const chain = ancestorSavedIds(note, manifestById);
     let parentId: string | null = null;
     for (let depth = 0; depth < path.length; depth++) {
       const name = path[depth]!;
-      const saved = depth === path.length - 1 ? note.folderId : null;
+      const saved = chain ? chain[depth]! : (depth === path.length - 1 ? note.folderId : null);
       let key = JSON.stringify([parentId, name]);
       let id = known.get(key);
       const claimed = id ? originalIds.get(id) : undefined;
@@ -396,7 +423,8 @@ export async function parsePrivacyNotesBackup(
     notes.push(note);
   }
 
-  const { folders: rebuiltFolders, originalIds } = rebuildFolders(notes);
+  const manifestFolders = manifest.folders !== undefined ? validateFolders(manifest.folders) : [];
+  const { folders: rebuiltFolders, originalIds } = rebuildFolders(notes, manifestFolders);
 
   if (notes.length === 0) {
     throw new Error(msg('noMarkdownFiles'));

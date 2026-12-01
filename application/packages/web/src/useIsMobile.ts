@@ -61,8 +61,32 @@ export function useIsPhoneLayout(): boolean {
   return useMediaQuery('(max-width: 767px)');
 }
 
+/** Matches Tailwind's `sm` breakpoint (640px). Below that, floating windows already fill the screen. */
+export function useIsSmallScreen(): boolean {
+  return useMediaQuery('(max-width: 639px)');
+}
+
 export function useHasPhoneBar(): boolean {
   return useMediaQuery('(max-width: 767px) and (min-height: 321px)');
+}
+
+/** The bottom bar holds Menu and Ninja: wherever the sidebar is a drawer
+ *  (under 1024 px) and the window is tall enough for a bar at all. The list
+ *  headers then draw neither. Spec: docs/internal/design/ui-patterns.md section 137 */
+export function useMenuInBar(): boolean {
+  return useMediaQuery('(max-width: 1023px) and (min-height: 321px)');
+}
+
+/** A mouse or trackpad is the main pointer: the test the editor's own
+ *  touch-only controls hide on (the undo and redo pair of the tag row). */
+export function useHasFinePointer(): boolean {
+  return useMediaQuery('(hover: hover) and (pointer: fine)');
+}
+
+/** A window with the desktop footer: wide and tall enough for it (the
+ *  breakpoint FullFooter and the pinned counts line share). */
+export function useHasDesktopFooter(): boolean {
+  return useMediaQuery('(min-width: 768px) and (min-height: 501px)');
 }
 
 export function useIsTouchDevice(): boolean {

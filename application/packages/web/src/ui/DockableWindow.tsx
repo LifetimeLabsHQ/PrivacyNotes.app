@@ -5,8 +5,9 @@ import { isAndroidViewport } from '../useKeyboardOpen';
 import { ArrowsIn, ArrowsLeftRight, ArrowsOut, SidebarSimple } from '../icons';
 import { isImeComposing } from '../imeComposing';
 import { useEscapeToClose } from '../useEscapeToClose';
-import { useIsMobile } from '../useIsMobile';
+import { useIsMobile, useIsSmallScreen } from '../useIsMobile';
 import { CloseButton, IconButton } from './Button';
+import { MAC_DRAG_PROPS } from '../macTitlebar';
 import { keepTabInside, useWindowFocus } from './Modal';
 
 // Spec: docs/internal/design/patterns/181-190.md (section 183)
@@ -82,10 +83,14 @@ function dockInsets(edge: DockEdge, widthPx = DOCK_WIDTH): { top: number; bottom
 export interface WindowDockState {
   size: WindowSize;
   edge: DockEdge;
-  /** True when the window fills the viewport on desktop (`size === 'full'`). */
+  /** True when the window fills the viewport (`size === 'full'` at `>= sm`). */
   wide: boolean;
-  /** True when docked as a live side panel on desktop (`size === 'side'` at `>= lg`). */
+  /** True when docked as a live side panel (`size === 'side'` at `>= lg`). */
   docked: boolean;
+  /** True when the viewport is wide enough to dock a side panel (`>= lg`, non-phone). */
+  canDock: boolean;
+  /** True when the window sits as a floating modal that can expand to full window (`>= sm`, non-phone). */
+  canFull: boolean;
   /** True below the `lg` breakpoint. */
   isMobile: boolean;
   insets: { top: number; bottom: number };
@@ -129,8 +134,11 @@ export function useWindowDock({
     }
   });
   const isMobile = useIsMobile();
-  const wide = size === 'full' && !isMobile && !NATIVE_PHONE;
-  const docked = size === 'side' && !isMobile && !NATIVE_PHONE;
+  const isSmallScreen = useIsSmallScreen();
+  const canDock = !isMobile && !NATIVE_PHONE;
+  const canFull = !isSmallScreen && !NATIVE_PHONE;
+  const wide = size === 'full' && canFull;
+  const docked = size === 'side' && canDock;
 
   const flipEdge = useCallback(() => {
     setEdge((prev) => {
@@ -215,6 +223,8 @@ export function useWindowDock({
     edge,
     wide,
     docked,
+    canDock,
+    canFull,
     isMobile,
     insets,
     mountReady,
@@ -228,25 +238,27 @@ export function useWindowDock({
 
 /**
  * Header controls for any dockable/full-screen window:
- * - Modal: Dock to the side (`SidebarSimple`) + Use the full window / Back to normal size (`ArrowsOut` / `ArrowsIn`).
+ * - Modal: Dock to the side (`SidebarSimple`, `>= lg`) + Use the full window / Back to normal size (`ArrowsOut` / `ArrowsIn`, `>= sm`).
  * - Docked: Move to the other side (`ArrowsLeftRight`) + Back to the normal size (`ArrowsIn`).
- * Hidden on phones and viewports below `lg`.
+ * Hidden on native phones and viewports below `sm` (where windows already fill the screen).
  */
 export function WindowSizeButtons({
   docked,
   wide,
-  isMobile,
+  canDock,
+  canFull,
   pickSize,
   flipEdge,
 }: {
   docked: boolean;
   wide: boolean;
-  isMobile: boolean;
+  canDock: boolean;
+  canFull: boolean;
   pickSize: (next: WindowSize) => void;
   flipEdge: () => void;
 }) {
   const { t } = useTranslation('settings');
-  if (NATIVE_PHONE || isMobile) return null;
+  if (NATIVE_PHONE || (!canDock && !canFull)) return null;
   if (docked) {
     return (
       <>
@@ -261,17 +273,21 @@ export function WindowSizeButtons({
   }
   return (
     <>
-      <IconButton label={t('shell.dockWindow')} position="start" onClick={() => pickSize('side')}>
-        <SidebarSimple aria-hidden="true" />
-      </IconButton>
-      <IconButton
-        label={wide ? t('shell.restoreWindow') : t('shell.fillWindow')}
-        position="start"
-        onClick={() => pickSize('full')}
-        aria-pressed={wide}
-      >
-        {wide ? <ArrowsIn aria-hidden="true" /> : <ArrowsOut aria-hidden="true" />}
-      </IconButton>
+      {canDock && (
+        <IconButton label={t('shell.dockWindow')} position="start" onClick={() => pickSize('side')}>
+          <SidebarSimple aria-hidden="true" />
+        </IconButton>
+      )}
+      {canFull && (
+        <IconButton
+          label={wide ? t('shell.restoreWindow') : t('shell.fillWindow')}
+          position="start"
+          onClick={() => pickSize('full')}
+          aria-pressed={wide}
+        >
+          {wide ? <ArrowsIn aria-hidden="true" /> : <ArrowsOut aria-hidden="true" />}
+        </IconButton>
+      )}
     </>
   );
 }
@@ -293,10 +309,10 @@ export function dockBackdropClass({
     return `fixed inset-0 flex z-40 pointer-events-none ${edge === 'end' ? 'justify-end' : 'justify-start'} items-stretch`;
   }
   const tint = backdropTone === 'subtle' ? 'bg-black/20 dark:bg-black/20' : 'bg-black/50 dark:bg-black/70';
-  const align = isMobile
-    ? 'items-stretch sm:items-center sm:pt-[max(1rem,var(--pn-safe-top))] sm:pb-[max(1rem,var(--pn-safe-bottom))] sm:pl-[max(1rem,var(--pn-safe-left))] sm:pr-[max(1rem,var(--pn-safe-right))]' /* rtl-ok: physical hardware safe-area insets */
-    : wide
-      ? 'items-stretch'
+  const align = wide
+    ? 'items-stretch'
+    : isMobile
+      ? 'items-stretch sm:items-center sm:pt-[max(1rem,var(--pn-safe-top))] sm:pb-[max(1rem,var(--pn-safe-bottom))] sm:pl-[max(1rem,var(--pn-safe-left))] sm:pr-[max(1rem,var(--pn-safe-right))]' /* rtl-ok: physical hardware safe-area insets */
       : 'items-center pt-[max(1rem,var(--pn-safe-top))] sm:pt-[max(1.5rem,var(--pn-safe-top))] pb-[max(1rem,var(--pn-safe-bottom))] sm:pb-[max(1.5rem,var(--pn-safe-bottom))] pl-[max(1rem,var(--pn-safe-left))] sm:pl-[max(1.5rem,var(--pn-safe-left))] pr-[max(1rem,var(--pn-safe-right))] sm:pr-[max(1.5rem,var(--pn-safe-right))]'; /* rtl-ok: physical hardware safe-area insets */
   return `fixed inset-0 flex z-50 justify-center ${tint} ${align}`;
 }
@@ -403,7 +419,10 @@ export function DockableWindow({
         onKeyDown={dock.docked ? dock.onDockedKey : (e) => keepTabInside(e, panelRef.current)}
         className={panelClass}
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-divider px-5 py-3">
+        <div
+          {...(dock.wide ? MAC_DRAG_PROPS : {})}
+          className={`flex shrink-0 items-center justify-between gap-3 border-b border-divider px-5 py-3${dock.wide ? ' pn-mac-full-head' : ''}`}
+        >
           <h2 id={titleId} className="flex min-w-0 items-center gap-2 text-heading font-semibold text-pn">
             {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}
             <span className="min-w-0 truncate">{title}</span>
@@ -413,7 +432,8 @@ export function DockableWindow({
             <WindowSizeButtons
               docked={dock.docked}
               wide={dock.wide}
-              isMobile={dock.isMobile}
+              canDock={dock.canDock}
+              canFull={dock.canFull}
               pickSize={dock.pickSize}
               flipEdge={dock.flipEdge}
             />

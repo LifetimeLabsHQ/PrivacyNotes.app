@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Conexão Saúde e PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">O PrivacyNotes lê apenas as métricas de saúde que você ativar explicitamente (como passos, sono, frequência cardíaca em repouso, pressão arterial, peso, água, cafeína ou exercícios) para preencher os rastreadores do seu diário.\n\nSeus dados de saúde são lidos e criptografados no seu dispositivo. O PrivacyNotes nunca grava no Conexão Saúde, nunca vende ou compartilha dados de saúde e nunca os usa para publicidade.</string>
+    <string name="pn_hs_rationale_policy">Política de Privacidade</string>
+    <string name="pn_hs_rationale_close">Fechar</string>
+</resources>

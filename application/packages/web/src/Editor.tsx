@@ -51,9 +51,9 @@ declare module '@tiptap/core' {
 import { invisibleCharacterBuilders, LazyInvisibleCharacters } from './editorInvisibles';
 import { FaviconChips, refreshFavicons } from './editorFavicons';
 import { BlockDirection } from './editorDirection';
-import { EncryptedImage, isPictureSelection, sanitizePastedHtml } from './EncryptedImage';
+import { EncryptedImage, isPictureSelection, registerPhotoGpsHandler, sanitizePastedHtml } from './EncryptedImage';
 import { ClipboardSpacing, copySelectionAs } from './clipboardSpacing';
-import { EncryptedAttachment, holdsOneFile, requestAttachmentRename } from './EncryptedAttachment';
+import { EncryptedAttachment, holdsOneFile, registerGeoDropPlaceHandler, requestAttachmentRename } from './EncryptedAttachment';
 import { WikiLink } from './NoteLink';
 import { AudioRecordingBanner, type AudioRecordingState } from './AudioRecorder';
 import { LinkSheet } from './LinkSheet';
@@ -104,8 +104,11 @@ import { lineGutter, NUMBER_GAP, NUMBER_GAP_FOLDS } from './lineNumbers';
 // Line numbers are off by default: their layer loads on demand, off the boot path.
 const BlockLineNumbers = lazy(() => import('./BlockLineNumbers').then((m) => ({ default: m.BlockLineNumbers })));
 const TaskReminderPopover = lazy(() => import('./TaskReminderPopover'));
+const TaskPriorityPopover = lazy(() => import('./TaskPriorityPopover'));
 import { findTaskReminderInItem, setTaskItemReminder } from './editorTaskReminder';
+import { findTaskPriorityInItem, setTaskItemPriority } from './editorTaskPriority';
 import type { TaskReminder } from './taskReminderSyntax';
+import type { TaskPriority } from './taskPrioritySyntax';
 import {
   TextStyleMarkdown,
   TaskListInputRule,
@@ -145,6 +148,8 @@ import {
   replaceBodyUndoably,
   InlineIcon,
   TaskReminderNode,
+  TaskPriorityNode,
+  TaskDoneNode,
 } from './editorExtensions';
 import { FocusClickCaret } from './editorFocusCaret';
 import type { SourcePreviewControls } from './sourcePreviewButtons';
@@ -230,6 +235,10 @@ type Props = {
   lineNumbers?: boolean | { text: string; caretLine: number | null };
   /** The note's own place: Insert > Location opens prefilled with it. */
   place?: NoteLocation;
+  /** Sets the note's own place when a GPS track is inserted or dropped on an unplaced note. */
+  onSetNotePlace?: (loc: NoteLocation) => Promise<boolean>;
+  /** Fires when a geotagged photo is added (GPS read on-device before EXIF strip). */
+  onPhotoGps?: (gps: { lat: number; lng: number }) => void;
   /**
    * Called when a file chip in this note is renamed and that note's name
    * lives outside the document too. Only fires for a note holding exactly
@@ -245,6 +254,9 @@ type Props = {
   /** Whether a ticked task moves below the open ones (the synced
    *  `sinkCheckedTasks` setting). Defaults to on. */
   sinkCheckedTasks?: boolean;
+  /** Whether checked tasks group into a collapsible `Completed` section below
+   *  their list (the synced `groupCheckedTasks` setting). Defaults to off. */
+  groupCheckedTasks?: boolean;
   /** Whether a typed pair such as `->` turns into its symbol (the synced
    *  `typedSymbols` setting, #660). Defaults to off. */
   typedSymbols?: boolean;
@@ -320,7 +332,7 @@ export type EditorHandle = {
 const TOUCH_HANDLE_HEIGHT = 32;
 
 const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }>(function EditorInner(
-  { value, onChange, readOnly = false, noSpellcheck = false, onFocusChange, toolbarVisible = true, isPro = false, onOpenUpgrade, noteId, noteTitle, cachedDoc, hideEncryptedMedia, onInsertFiles, bodyControls, notice, connections, toolbarSlot, onShowMarkdown, sourcePreview, lineNumbers, place, onRenameFile, fileNote = false, hideChrome = false, preview = false, idle = false, sinkCheckedTasks = true, typedSymbols = false, placeholder, allTags, onSelectTag, onReady },
+  { value, onChange, readOnly = false, noSpellcheck = false, onFocusChange, toolbarVisible = true, isPro = false, onOpenUpgrade, noteId, noteTitle, cachedDoc, hideEncryptedMedia, onInsertFiles, bodyControls, notice, connections, toolbarSlot, onShowMarkdown, sourcePreview, lineNumbers, place, onSetNotePlace, onPhotoGps, onRenameFile, fileNote = false, hideChrome = false, preview = false, idle = false, sinkCheckedTasks = true, groupCheckedTasks = false, typedSymbols = false, placeholder, allTags, onSelectTag, onReady },
   ref
 ) {
   const { t } = useTranslation('editor');
@@ -351,6 +363,8 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   noteTitleRef.current = noteTitle ?? '';
   const sinkCheckedRef = useRef(sinkCheckedTasks);
   sinkCheckedRef.current = sinkCheckedTasks;
+  const groupCheckedRef = useRef(groupCheckedTasks);
+  groupCheckedRef.current = groupCheckedTasks;
   const typedSymbolsRef = useRef(typedSymbols);
   typedSymbolsRef.current = typedSymbols;
   const placeholderRef = useRef(placeholder);
@@ -626,6 +640,23 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
     setReminderPicker({ taskPos, current });
   };
 
+  // Per-checkbox priority popover state (opened by the task row flag or chip).
+  const [priorityPicker, setPriorityPicker] = useState<{
+    taskPos: number;
+    current: TaskPriority | null;
+  } | null>(null);
+  const priorityAnchorRef = useRef<HTMLElement | null>(null);
+  const openTaskPriorityRef = useRef<(anchor: HTMLElement, taskPos: number, current?: TaskPriority | null) => void>(() => {});
+  openTaskPriorityRef.current = (anchor, taskPos, explicitCurrent) => {
+    const ed = editorRef.current;
+    if (!ed || !ed.isEditable) return;
+    const item = ed.state.doc.nodeAt(taskPos);
+    if (!item || item.type.name !== 'taskItem') return;
+    const current = explicitCurrent !== undefined ? explicitCurrent : (findTaskPriorityInItem(item)?.priority ?? null);
+    priorityAnchorRef.current = anchor;
+    setPriorityPicker({ taskPos, current });
+  };
+
   const handleAudioStateChange = useCallback(
     (state: AudioRecordingState, duration: number) => {
       setAudioState(state);
@@ -763,7 +794,9 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
           class: 'task-item',
         },
         sinkChecked: () => sinkCheckedRef.current,
+        groupChecked: () => groupCheckedRef.current,
         onOpenReminder: (anchor, taskPos) => openTaskReminderRef.current(anchor, taskPos),
+        onOpenPriority: (anchor, taskPos) => openTaskPriorityRef.current(anchor, taskPos),
       }),
       // Enter on an empty item that holds a sub-list ends the list (#709).
       EmptyListItemEnter,
@@ -812,6 +845,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       ...(preview ? [] : [SlashSuggestion.configure({
         getActions: () => slashActionsRef.current,
         openReminder: (anchor, taskPos) => openTaskReminderRef.current(anchor, taskPos),
+        openPriority: (anchor, taskPos) => openTaskPriorityRef.current(anchor, taskPos),
         isPro: () => isProRef.current,
         proUnlocked: () => proUnlocked(isProRef.current),
         onUpgrade: () => onOpenUpgradeRef.current?.(null),
@@ -823,6 +857,12 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
       TaskReminderNode.configure({
         onOpenReminder: (anchor, taskPos, current) => openTaskReminderRef.current(anchor, taskPos, current),
       }),
+      // :p[1..3] - per-checkbox priority chip.
+      TaskPriorityNode.configure({
+        onOpenPriority: (anchor, taskPos, current) => openTaskPriorityRef.current(anchor, taskPos, current),
+      }),
+      // :done[YYYY-MM-DD HH:MM] - when a checkbox was ticked off (editorTasks.ts writes it).
+      TaskDoneNode,
       CalloutTitle,
       Callout.configure({
         kanbanUnlocked: () => proUnlocked(isProRef.current),
@@ -1109,6 +1149,30 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
   useEffect(() => {
     if (editor) setEditorNote(editor, noteId ?? '');
   }, [editor, noteId]);
+
+  const onSetNotePlaceRef = useRef(onSetNotePlace);
+  onSetNotePlaceRef.current = onSetNotePlace;
+  const placeRef = useRef(place);
+  placeRef.current = place;
+  const onPhotoGpsRef = useRef(onPhotoGps);
+  onPhotoGpsRef.current = onPhotoGps;
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const view = editor.view;
+    registerGeoDropPlaceHandler(view, (loc) => {
+      if (!placeRef.current && onSetNotePlaceRef.current) {
+        void onSetNotePlaceRef.current(loc);
+      }
+    });
+    registerPhotoGpsHandler(view, (gps) => {
+      onPhotoGpsRef.current?.(gps);
+    });
+    return () => {
+      registerGeoDropPlaceHandler(view, null);
+      registerPhotoGpsHandler(view, null);
+    };
+  }, [editor]);
 
   // Sync readOnly prop to TipTap's editable state. The editor is keyed by
   // note id so it doesn't remount when `locked` toggles - this effect
@@ -1422,6 +1486,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
         <Toolbar
           editor={editor}
           place={place}
+          onSetNotePlace={onSetNotePlace}
           mobileTabIndex={isMobile ? -1 : undefined}
           onOpenLinkPopover={askForLink}
           linkBtnRef={linkBtnRef}
@@ -1440,6 +1505,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
         <Toolbar
           editor={editor}
           place={place}
+          onSetNotePlace={onSetNotePlace}
           mobileTabIndex={isMobile ? -1 : undefined}
           onOpenLinkPopover={askForLink}
           linkBtnRef={linkBtnRef}
@@ -1479,6 +1545,19 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
               setTaskItemReminder(editor, reminderPicker.taskPos, next);
             }}
             onClose={() => setReminderPicker(null)}
+          />
+        </Suspense>
+      )}
+      {editor && !readOnly && priorityPicker && (
+        <Suspense fallback={null}>
+          <TaskPriorityPopover
+            open
+            anchorRef={priorityAnchorRef}
+            current={priorityPicker.current}
+            onSave={(next) => {
+              setTaskItemPriority(editor, priorityPicker.taskPos, next);
+            }}
+            onClose={() => setPriorityPicker(null)}
           />
         </Suspense>
       )}
@@ -1623,7 +1702,7 @@ const EditorInner = forwardRef<EditorHandle, Props & { cachedDoc?: JSONContent }
           gate read here would only be as fresh as the last render of this
           component, which a transaction does not cause. */}
       {editor && !readOnly && (
-        <TableControls editor={editor} formulasUnlocked={proUnlocked(isPro)} onUpgrade={() => onOpenUpgradeRef.current?.(null)} />
+        <TableControls editor={editor} isPro={isPro} formulasUnlocked={proUnlocked(isPro)} onUpgrade={() => onOpenUpgradeRef.current?.(null)} />
       )}
       {editor && !readOnly && (
         <ColumnsControls

@@ -310,6 +310,9 @@
     "collapse": "Згорнути розділ",
     "expand": "Розгорнути розділ"
   },
+  "completedTasks": {
+    "title": "Виконані"
+  },
   "math": {
     "sourceLabel": "Код LaTeX"
   },
@@ -391,6 +394,8 @@
     "columnCount_one": "{{count}} колонка",
     "cardCount_one": "{{count}} картка",
     "addColumn": "Додати колонку",
+    "syncDone": "Перемістити позначені у «Виконано»",
+    "doneColumn": "Колонка «Виконано»",
     "removeBoard": "Прибрати дошку",
     "moveTo": "Перемістити до",
     "cardCount_few": "{{count}} картки",

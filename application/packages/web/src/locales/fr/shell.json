@@ -59,9 +59,14 @@
     "copied": "Copié !",
     "copyField": "Copier {{label}}",
     "reveal": "Révéler",
+    "largeType": "Afficher en grand format",
+    "largeTypeLower": "Minuscule",
+    "largeTypeUpper": "Majuscule",
+    "largeTypeDigit": "Chiffre",
+    "largeTypeSymbol": "Symbole",
     "fieldUrl": "URL",
     "fieldUser": "Utilisateur",
-    "fieldPass": "Mot de passe",
+    "dropFilesHint": "Clique pour choisir ou dépose des fichiers ici",
     "fieldName": "Nom",
     "fieldNumber": "Numéro",
     "fieldExpires": "Expire le",
@@ -79,7 +84,17 @@
     "expiryNeedsBoth": "L'expiration nécessite le mois et l'année, ou laisse les deux vides.",
     "customField": "Champ personnalisé",
     "fieldNeedsName": "Donne un nom à chaque champ personnalisé.",
-    "saveFailed": "Impossible d'enregistrer. Tes modifications sont toujours là."
+    "saveFailed": "Impossible d'enregistrer. Tes modifications sont toujours là.",
+    "expired": "Expiré",
+    "expiresToday": "Expire aujourd'hui",
+    "expiresIn_one": "Expire dans {{count}} jour",
+    "expiresIn_other": "Expire dans {{count}} jours",
+    "expiredHint": "Cet élément a expiré.",
+    "expiryOptional": "Date d'expiration facultative",
+    "expiryReminder": "Rappel d'expiration",
+    "expiryReminderDefault": "Par défaut ({{alert}})",
+    "expiryReminderNone": "Aucun rappel",
+    "clearExpiry": "Effacer la date d'expiration"
   },
   "fileTypes": {
     "audio": "Audio",
@@ -159,6 +174,9 @@
     "bookmarks": "Signets",
     "contacts": "Contacts",
     "calendar": "Calendrier"
+  },
+  "helpMenu": {
+    "learn": "Apprendre"
   },
   "browseToggle": {
     "label": "Parcourir par",
@@ -241,8 +259,7 @@
     "endsAt": "Se termine à",
     "noEnd": "Aucune",
     "removeFromCalendar": "Retirer du calendrier",
-    "makeEvent": "Convertis-le en <b>Événement</b> pour le répéter",
-    "repeatRemoved": "La répétition est supprimée"
+    "repeatRemoved": "La conversion en Journal supprime la répétition"
   },
   "selectionToolbar": {
     "exitSelection": "Quitter la sélection",
@@ -294,7 +311,7 @@
     "groupsByLetter": "Groupés par première lettre",
     "groupsNoneForSize": "Indisponible avec le tri par taille",
     "compactRows": "Lignes compactes",
-    "compactRowsHint": "Sans icône, espacement réduit",
+    "compactRowsHint": "Sans icône, date courte, espacement réduit",
     "moodCalendar": "Afficher les humeurs dans le calendrier"
   },
   "backfillPopover": {
@@ -481,7 +498,7 @@
     "quickAddPlaceholder": "Colle ou saisis un lien…",
     "urlLabel": "Signet (URL)",
     "urlInvalid": "Saisis une adresse web, comme example.com ou https://example.com/page.",
-    "urlDuplicate": "Un autre signet a déjà cette URL, la modification n'a pas été enregistrée.",
+    "urlDuplicate": "Un autre signet a déjà cette URL.",
     "copiedUrl": "Lien copié",
     "emptyNone": "Aucun signet pour l'instant.",
     "emptyTitle": "Garde les sites qui comptent",
@@ -620,7 +637,13 @@
   "tabStrip": {
     "label": "Onglets ouverts",
     "close": "Fermer {{title}}",
-    "moreTabs": "Autres onglets"
+    "moreTabs": "Autres onglets",
+    "buttonLabel_one": "{{count}} onglet ouvert",
+    "buttonLabel_other": "{{count}} onglets ouverts",
+    "newTab": "Nouvel onglet",
+    "findNote": "Trouver une note",
+    "openInTabPrompt": "Ouvrir une note dans un nouvel onglet...",
+    "empty": "Aucun onglet ouvert"
   },
   "shareInbox": {
     "saved": "Enregistré dans PrivacyNotes",
@@ -657,6 +680,7 @@
   "spaces": {
     "label": "Espace",
     "all": "Tous",
+    "allSpaces": "Tous les espaces",
     "personal": "Personnel",
     "work": "Travail",
     "moveToWork": "Déplacer vers <b>Travail</b>",
@@ -682,6 +706,7 @@
     "moveToNextWeek": "Déplacer à la semaine prochaine",
     "deleteEvent": "Supprimer l'événement",
     "openContact": "Ouvrir le contact",
+    "openVaultItem": "Ouvrir l'élément du coffre",
     "newOnDay": "Nouvel événement ce jour-là",
     "showDay": "Afficher ce jour",
     "countFrom": "Compter les jours à partir d'ici",
@@ -722,9 +747,11 @@
       "note": "Notes",
       "task": "Listes de tâches",
       "journal": "Entrées de journal",
-      "contact": "Anniversaires et dates"
+      "contact": "Anniversaires et dates",
+      "vault": "Expirations du coffre"
     },
     "birthdays": "Anniversaires",
+    "vaultExpiry": "{{name}} expire",
     "contactDate": "{{name}} : {{label}}",
     "birthdayAge_one": "{{name}} a {{count}} an",
     "birthdayAge_other": "{{name}} a {{count}} ans",
@@ -761,16 +788,21 @@
     "allOccurrences": "Toutes les occurrences",
     "label": "Répétition",
     "never": "Ne se répète pas",
-    "daily_one": "Chaque jour",
+    "dailySingle": "Chaque jour",
+    "daily_one": "Tous les {{count}} jour",
     "daily_other": "Tous les {{count}} jours",
     "weekdays": "Chaque jour de semaine (du lundi au vendredi)",
-    "weekly_one": "Chaque semaine le {{days}}",
+    "weeklySingle": "Chaque semaine le {{days}}",
+    "weekly_one": "Toutes les {{count}} semaine le {{days}}",
     "weekly_other": "Toutes les {{count}} semaines le {{days}}",
-    "monthlyDay_one": "Chaque mois le {{day}}",
+    "monthlyDaySingle": "Chaque mois le {{day}}",
+    "monthlyDay_one": "Tous les {{count}} mois le {{day}}",
     "monthlyDay_other": "Tous les {{count}} mois le {{day}}",
-    "monthlyNth_one": "Chaque mois le {{nth}} {{weekday}}",
+    "monthlyNthSingle": "Chaque mois le {{nth}} {{weekday}}",
+    "monthlyNth_one": "Tous les {{count}} mois le {{nth}} {{weekday}}",
     "monthlyNth_other": "Tous les {{count}} mois le {{nth}} {{weekday}}",
-    "yearly_one": "Chaque année le {{date}}",
+    "yearlySingle": "Chaque année le {{date}}",
+    "yearly_one": "Tous les {{count}} an le {{date}}",
     "yearly_other": "Tous les {{count}} ans le {{date}}",
     "withUntil": "{{rule}}, jusqu'au {{date}}",
     "withCount_one": "{{rule}}, {{count}} fois",
@@ -822,6 +854,7 @@
     "daysBeforeAt_one": "{{count}} jour avant à {{time}}",
     "daysBeforeAt_other": "{{count}} jours avant à {{time}}",
     "custom": "Personnalisée",
+    "specificDate": "Date précise",
     "max": "Jusqu'à cinq alertes.",
     "units": {
       "minutes": "minutes",
@@ -833,28 +866,54 @@
     "remove": "Retirer {{alert}}",
     "reminder": "Rappel",
     "medication": "Rappel de médicament",
+    "vaultExpiry": "Un élément du coffre expire bientôt",
+    "expiresOn": "Expire le {{date}}",
     "snooze": "Rappeler dans 10 min",
     "offOnPhone": "Les rappels sont désactivés sur ce téléphone",
     "turnOn": "Activer"
   },
   "taskReminder": {
-    "set": "Définir un rappel",
-    "edit": "Modifier le rappel",
+    "set": "Définir une date",
+    "edit": "Modifier la date",
     "laterToday": "Plus tard aujourd'hui",
-    "pickDateTime": "Choisir une date et une heure",
+    "startDate": "Date de début",
+    "dueDate": "Échéance",
+    "onDueDate": "À l'échéance",
+    "pickDateTime": "Choisir une date",
     "dateTime": "Date et heure",
-    "remove": "Retirer le rappel",
+    "remove": "Retirer la date",
+    "filterLabel": "Filtrer par date",
+    "filterUpcoming": "À venir",
+    "noTasksToday": "Aucune tâche prévue aujourd'hui",
+    "noTasksUpcoming": "Aucune tâche à venir",
     "onSchedule": "À date fixe",
     "afterCompletion": "Une fois terminée",
     "afterDone": "{{count}} {{unit}} une fois terminée",
     "afterDoneHint": "Compte à partir du jour où tu coches cette tâche.",
     "weekdaysShort": "Jours de semaine",
-    "everyWeeks_one": "Chaque semaine",
+    "everyWeek": "Chaque semaine",
+    "everyWeeks_one": "Toutes les {{count}} semaine",
     "everyWeeks_other": "Toutes les {{count}} semaines",
-    "everyMonths_one": "Chaque mois",
+    "everyMonth": "Chaque mois",
+    "everyMonths_one": "Tous les {{count}} mois",
     "everyMonths_other": "Tous les {{count}} mois",
-    "everyYears_one": "Chaque année",
+    "everyYear": "Chaque année",
+    "everyYears_one": "Tous les {{count}} an",
     "everyYears_other": "Tous les {{count}} ans"
+  },
+  "taskPriority": {
+    "set": "Définir la priorité",
+    "edit": "Changer la priorité",
+    "clear": "Effacer la priorité",
+    "filterLabel": "Filtrer par priorité",
+    "level": {
+      "1": "Haute",
+      "2": "Moyenne",
+      "3": "Basse"
+    }
+  },
+  "taskDone": {
+    "label": "Terminée {{when}}"
   },
   "quickAdd": {
     "group": "Créer",
@@ -901,6 +960,13 @@
       "writeNote": "Écrire une note"
     },
     "keepAsText": "Garder ceci comme texte",
+    "plainHint": "Aucun symbole nécessaire : {{words}}",
+    "plainHintApply": "Clique pour utiliser des mots simples",
+    "appsHint": {
+      "label": "Tu viens d'une autre app ?",
+      "detail": "Comprend aussi Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian et todo.txt",
+      "sample": "Café avec Anna #amis @13:00 t60m p1"
+    },
     "placeholder": "Titre, jour, heure, répétition...",
     "example": "Essaie : {{example}}",
     "examples": {
@@ -939,6 +1005,11 @@
         "examples": "1h avant · rappel 10 min",
         "insert": "1h avant"
       },
+      "priority": {
+        "label": "Priorité",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Dossier et étiquette",
         "examples": "/Voyages · #école",
@@ -956,7 +1027,7 @@
       },
       "append": {
         "label": "Ajouter à une liste ou une note existante",
-        "examples": "lait, œufs >> Courses · appeler la banque >> Démarches",
+        "examples": "lait, œufs >> Courses · appeler le dentiste demain 9h p1 >> Démarches",
         "insert": "lait, œufs >>"
       }
     },
@@ -1113,7 +1184,33 @@
     "turnOff": "Désactiver",
     "turnOffTitle": "Désactiver la CLI ?",
     "turnOffHint": "Chaque ordinateur connecté est déconnecté. Le dossier Agent reste un dossier normal, avec ses notes.",
-    "demoSignUp": "Inscris-toi pour connecter privacynotes"
+    "demoSignUp": "Inscris-toi pour connecter privacynotes",
+    "localTitle": "Lire et gérer des notes sur cet ordinateur",
+    "localSub": "Laisse privacynotes et les apps d'IA travailler avec tes notes tant que PrivacyNotes est ouvert et déverrouillé.",
+    "localStatusError": "Impossible de démarrer",
+    "localErrorTitle": "Impossible de démarrer l'accès local sur cet ordinateur",
+    "localStoppedHint": "L'accès local s'est arrêté après plusieurs expirations. Désactive-le puis réactive-le pour le relancer.",
+    "localSeeHeading": "Ce que les agents peuvent voir",
+    "localAgentLocked": "Toujours inclus",
+    "localUnfiled": "Notes hors dossiers",
+    "localAddFolder": "Ajouter un dossier...",
+    "localRemoveFolder": "Retirer {{name}} de l'accès local",
+    "localSeeHelp": "Les éléments du Coffre, les notes protégées par un PIN et les sections protégées ne sont jamais partagés. Un dossier partagé s'affiche avec le nom des dossiers qui le contiennent.",
+    "localDoHeading": "Ce que les agents peuvent faire",
+    "localActRead": "Lire",
+    "localActReadHelp": "Lister, rechercher et lire les notes dans les dossiers ci-dessus. Toujours actif tant que l'accès local est activé.",
+    "localActAdd": "Ajouter des notes",
+    "localActOrganize": "Déplacer et étiqueter",
+    "localActEdit": "Modifier les notes",
+    "localActEditHelp": "Un agent ne peut pas modifier la note que tu as ouverte. Le texte d'avant les modifications d'un agent est conservé dans l'Historique de la note.",
+    "localActTrash": "Mettre à la corbeille",
+    "localActTrashHelp": "La corbeille se vide toute seule après la durée définie dans ton paramètre de corbeille.",
+    "localNoticeAi": "Une app d'IA qui lit une note peut envoyer son texte à l'entreprise qui l'exploite.",
+    "localNoticeUser": "Tant que cette option est activée, tout programme exécuté sous ton compte sur cet ordinateur peut l'utiliser.",
+    "localNoticeTray": "Dans la zone de notification, PrivacyNotes reste déverrouillé, donc cet accès reste disponible jusqu'à ce que tu verrouilles ou quittes l'app.",
+    "localTrayHint": "Fonctionne tant que PrivacyNotes est ouvert et déverrouillé. Active Rester actif dans la zone de notification pour le garder disponible après avoir fermé la fenêtre.",
+    "localOpenSystem": "Ouvrir les paramètres Système",
+    "localActivityEmpty": "Aucune activité locale pour l'instant."
   },
   "extensionConnect": {
     "clips": "Capture web",

@@ -275,6 +275,8 @@ export function createForceSimulation(options: ForceSimulationOptions = {}): For
     }
 
     let restoredCount = 0;
+    let addedCount = 0;
+    let addedRestoredCount = 0;
     for (const n of nodes) {
       const m = massFor(n);
       const deg = n.degree ?? 0;
@@ -288,6 +290,7 @@ export function createForceSimulation(options: ForceSimulationOptions = {}): For
         continue;
       }
 
+      addedCount += 1;
       const saved = savedLayout?.[n.id];
       if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
         bodies.set(n.id, {
@@ -303,6 +306,7 @@ export function createForceSimulation(options: ForceSimulationOptions = {}): For
           folderId,
         });
         restoredCount += 1;
+        addedRestoredCount += 1;
         continue;
       }
 
@@ -347,8 +351,10 @@ export function createForceSimulation(options: ForceSimulationOptions = {}): For
       alpha = 0;
     } else if (isInitial) {
       alpha = restoredCount >= bodyList.length * 0.5 ? RESTORED_ALPHA : 1.0;
-    } else {
+    } else if (addedCount > 0 && addedRestoredCount < addedCount) {
       alpha = Math.max(alpha, INCREMENTAL_ALPHA);
+    } else {
+      alpha = Math.max(alpha, RESTORED_ALPHA);
     }
 
     initialized = true;

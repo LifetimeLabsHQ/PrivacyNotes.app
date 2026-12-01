@@ -16,11 +16,29 @@ mod device_key_linux;
 #[cfg(target_os = "linux")]
 mod emoji_font;
 
+/// WebKitGTK spell checking on Linux using the user's locale languages and
+/// host Hunspell dictionaries (GitHub #1015). Compiled under `#[cfg(test)]`
+/// too so its pure language-resolution unit tests run on every OS.
+#[cfg(any(target_os = "linux", test))]
+mod spellcheck_linux;
+
+/// Linux foreground handoff for external URL opens: Wayland `xdg_activation_v1`
+/// tokens (including inside the AppImage's bundled GTK 3.24.33) and X11
+/// `DESKTOP_STARTUP_ID` timestamps (GitHub #1027). Compiled under `#[cfg(test)]`
+/// too so its pure unit tests run on every OS.
+#[cfg(any(target_os = "linux", test))]
+mod activation_linux;
+
 /// Who the OS opens Markdown files with, and pointing it at us on the two
 /// platforms that permit it. Desktop only: neither mobile OS has user-settable
 /// file associations. Spec: docs/internal/specs/markdown-folder.md (section 11)
 #[cfg(desktop)]
 mod file_assoc;
+
+/// Local CLI/MCP desktop bridge (GitHub #1035).
+/// Spec: docs/internal/plans/cli-local-access.md (section 4)
+#[cfg(desktop)]
+mod bridge;
 
 /// Native print for the two platforms whose webview refuses to print itself:
 /// macOS and iOS both render in WKWebView, which never implements JavaScript's
@@ -68,13 +86,16 @@ mod autostart;
 mod navigation;
 /// A policy on every script the app serves, so its workers run under one.
 mod script_csp;
+/// Phone Health Sync (Apple Health / Health Connect): pure validators + mobile commands.
+/// Spec: docs/internal/plans/health-sync.md (section 5.2)
+mod health_sync;
 
 /// Links, text and files other apps shared into this one, waiting for the
 /// unlocked app to take them. Compiled everywhere so its tests run on the
 /// host; only the mobile builds expose its commands.
 /// Spec: docs/internal/specs/share-into-app.md
 mod pasteboard;
-use pasteboard::pasteboard_pictures;
+use pasteboard::{pasteboard_copy_secret, pasteboard_pictures};
 mod share_inbox;
 #[cfg(mobile)]
 use share_inbox::{
@@ -91,10 +112,27 @@ use avif::decode_avif;
 /// Spec: docs/internal/specs/web-clipper-stage1.md (section 3.1)
 mod clip_fetch;
 use clip_fetch::clip_fetch;
+/// A person's own storage: the pin, the address check, the requests and the S3
+/// signature, the native prompt for its secret and the device's store, all on
+/// this side. Without the `own-storage` feature its commands are not
+/// registered, so nothing of it runs. Spec: docs/contrib/own-storage.md (PR 4)
+#[cfg_attr(not(feature = "own-storage"), allow(dead_code))]
+mod own_storage;
+/// While the prompt for a storage secret is open, nothing a script can read
+/// gets the keys: one flag, and every app command held until it closes.
+/// Spec: docs/contrib/own-storage.md (PR 4, rule 13)
+mod gate;
+/// The opener's and the dialog's commands for the main window, as app
+/// commands the gate holds. Spec: docs/contrib/own-storage.md (PR 4, rule 13)
+mod shell_gate;
 /// Where automatic backups go: the folder the person picked, held on this
 /// side, and the staged, checked write into it.
 /// Spec: docs/internal/plans/auto-backup.md (section 7)
 mod backup_dest;
+/// Phone Autofill & Passkeys command surface and sealed outbox reader.
+/// Compiled everywhere so its unit tests run on the host; mobile builds expose
+/// its commands. Spec: docs/internal/plans/mobile-password-manager.md
+mod fill_copy;
 /// Install for `privacynotes`, the command line tool (Settings > CLI).
 /// Spec: docs/internal/plans/agent-cli.md (section 3.7)
 #[cfg(desktop)]
@@ -107,6 +145,9 @@ mod opened_file;
 /// The pictures of a Markdown file opened without its folder.
 #[cfg(desktop)]
 mod file_pictures;
+/// Moving a Markdown folder note into `<root>/.trash/` without widening the fs scope to dot-paths.
+#[cfg(desktop)]
+mod markdown_trash;
 /// A forgotten Markdown folder leaves the persisted fs scope (beta #214 item 2).
 #[cfg(desktop)]
 mod folder_scope;
@@ -551,6 +592,22 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_backup_folder::init());
 
+    // Phone Autofill & Passkeys native bridge (plugins/phone-autofill). No
+    // capability entry: only src/fill_copy.rs reaches it, from Rust.
+    // Spec: docs/internal/plans/mobile-password-manager.md (section 4.1)
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_phone_autofill::init());
+
+    // Phone Health Sync native bridge (plugins/health-sync). No capability
+    // entry: only src/health_sync.rs reaches it, from Rust. Compiled in on
+    // Android when PN_ENABLE_HEALTH_SYNC=1 and on iOS when `--features health-sync`.
+    // Spec: docs/internal/plans/health-sync.md (section 5.1)
+    #[cfg(any(
+        all(target_os = "android", health_sync_enabled),
+        all(target_os = "ios", feature = "health-sync")
+    ))]
+    let builder = builder.plugin(tauri_plugin_health_sync::init());
+
     // Apple Vision (Text in pictures) and VisionKit (Scan a page) for
     // Settings > Plugins; the page calls it (capabilities/apple-ml.json).
     // Spec: docs/internal/plans/plugins.md (section 6.7)
@@ -574,6 +631,11 @@ pub fn run() {
     #[cfg(target_os = "android")]
     let builder = builder.plugin(tauri_plugin_biometric_key::init());
 
+    // The own storage commands keep the pin and its secret here, loaded from
+    // their file at the first command (own_storage/commands.rs).
+    #[cfg(feature = "own-storage")]
+    let builder = builder.manage(own_storage::commands::State::default());
+
     // App-defined commands. build.rs declares each one in an app manifest, so
     // a window calls only the ones a capability grants it: the main window
     // every one (capabilities/app-commands.json), the Ninja box ninja_dismiss
@@ -582,9 +644,11 @@ pub fn run() {
     // the web view's call is refused. The biometric pair is registered on every platform and
     // answers "unavailable" where no OS gate exists (Linux), so the frontend can
     // always ask and fall back to WebAuthn on a false. The updater command is
-    // desktop-only, which is the only reason there are two lists.
+    // desktop-only, which is the only reason there are two lists. Both go
+    // through `gate::hold`: while the prompt for a storage secret is open,
+    // every app command waits until it closes (own-storage.md, PR 4, rule 13).
     #[cfg(desktop)]
-    let builder = builder.invoke_handler(tauri::generate_handler![
+    let builder = builder.invoke_handler(gate::hold(tauri::generate_handler![
         can_self_update,
         is_scoop_install,
         updater_target_info,
@@ -601,6 +665,7 @@ pub fn run() {
         opened_file::take_pending_opens,
         opened_file::read_opened_file,
         file_pictures::grant_file_picture,
+        markdown_trash::trash_markdown_file,
         folder_scope::forget_folder_scope,
         markdown_assoc_status,
         markdown_assoc_claim,
@@ -611,10 +676,15 @@ pub fn run() {
         set_capture_block,
         set_title_bar_colors,
         pasteboard_pictures,
+        pasteboard_copy_secret,
         clip_fetch,
         decode_avif,
         cli_status,
         install_cli,
+        bridge::bridge_start,
+        bridge::bridge_stop,
+        bridge::bridge_take,
+        bridge::bridge_reply,
         tray::set_tray_mode,
         app_icon::set_app_icon,
         ninja::set_ninja_shortcut,
@@ -638,8 +708,34 @@ pub fn run() {
         plugin_files::plugin_file_write,
         plugin_files::plugin_file_delete,
         plugin_files::plugin_files_clear,
-        plugin_files::plugin_files_reveal
-    ]);
+        plugin_files::plugin_files_reveal,
+        shell_gate::open_url,
+        shell_gate::reveal_item_in_dir,
+        shell_gate::save_dialog,
+        shell_gate::open_dialog,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_begin,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_request,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_commit,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_cancel,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_adopt,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_ask_secret,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_status,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_remove,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_restore_begin,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_restore_request,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_restore_end
+    ]));
     // Close and minimize go to the tray while that switch is on (tray.rs).
     // The Ninja box closes when it loses the focus (ninja.rs).
     #[cfg(desktop)]
@@ -648,7 +744,7 @@ pub fn run() {
         ninja::on_window_event(window, event);
     });
     #[cfg(mobile)]
-    let builder = builder.invoke_handler(tauri::generate_handler![
+    let builder = builder.invoke_handler(gate::hold(tauri::generate_handler![
         biometric_available,
         biometric_authenticate,
         biometric_key_create,
@@ -666,6 +762,7 @@ pub fn run() {
         share_limit_set,
         share_catalog_set,
         pasteboard_pictures,
+        pasteboard_copy_secret,
         clip_fetch,
         backup_dest::backup_dest_pick,
         backup_dest::backup_dest_status,
@@ -677,8 +774,50 @@ pub fn run() {
         backup_dest::backup_dest_delete,
         backup_dest::backup_dest_reveal,
         backup_dest::backup_dest_clear,
-        backup_dest::backup_dest_metered
-    ]);
+        backup_dest::backup_dest_metered,
+        fill_copy::fill_status,
+        fill_copy::fill_device_derive,
+        fill_copy::fill_setup,
+        fill_copy::fill_copy_write,
+        fill_copy::fill_app_wrap_write,
+        fill_copy::fill_secret_rewrap,
+        fill_copy::fill_bio_rebind,
+        fill_copy::fill_secret_drop,
+        fill_copy::fill_suspend,
+        fill_copy::fill_clear,
+        fill_copy::fill_outbox_list,
+        fill_copy::fill_outbox_read,
+        fill_copy::fill_outbox_remove,
+        fill_copy::fill_open_os_settings,
+        health_sync::health_sync_status,
+        health_sync::health_sync_request_permissions,
+        health_sync::health_sync_read_days,
+        health_sync::health_sync_open_settings,
+        shell_gate::open_url,
+        shell_gate::save_dialog,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_begin,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_request,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_commit,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_cancel,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_adopt,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_ask_secret,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_status,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_remove,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_restore_begin,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_restore_request,
+        #[cfg(feature = "own-storage")]
+        own_storage::commands::own_storage_restore_end
+    ]));
 
     // A load can replace the web view's content view, so the iOS keyboard bar
     // is taken off again after each one. The status bar tap rides along: it
@@ -688,6 +827,10 @@ pub fn run() {
     // One handler for both: a second `on_page_load` replaces the first.
     #[cfg(any(target_os = "ios", desktop))]
     let builder = builder.on_page_load(|webview, payload| {
+        #[cfg(desktop)]
+        if payload.event() == tauri::webview::PageLoadEvent::Started {
+            bridge::on_main_page_load_started(webview.label());
+        }
         if payload.event() == tauri::webview::PageLoadEvent::Finished {
             #[cfg(target_os = "ios")]
             {
@@ -713,10 +856,21 @@ pub fn run() {
     // other platforms grant capture in wry or ask the OS, so they stay as they
     // were.
     // Spec: docs/contrib/gotchas.md (Camera or microphone dead with no prompt)
-    #[cfg(target_os = "linux")]
+    //
+    // A page never reads the clipboard (`navigator.clipboard.readText()` and
+    // `read()`): the app never does, a paste by keyboard or menu is no read,
+    // and a page that could would read a storage secret the person just
+    // pasted into the native prompt. WebView2 asks the person otherwise, so
+    // the answer is a deny; WebKitGTK reports no clipboard request to wry,
+    // and its own default refuses the read.
+    // Spec: docs/contrib/own-storage.md (PR 4, rule 13)
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     let builder = builder.on_permission_request(|webview, kind| {
         use tauri::webview::{PermissionKind, PermissionResponse};
+        let _ = &webview;
         match kind {
+            PermissionKind::ClipboardRead => PermissionResponse::Deny,
+            #[cfg(target_os = "linux")]
             PermissionKind::Camera if serves_app_origin(&webview) => PermissionResponse::Allow,
             _ => PermissionResponse::Default,
         }
@@ -743,9 +897,38 @@ pub fn run() {
                 let builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
                     .on_navigation(navigation::guard(app.handle()))
                     .on_web_resource_request(script_csp::hook(app.handle()));
+                // A new window (`window.open`, a link with a target) never
+                // opens: links leave through the opener, and a window of its
+                // own could take what the person types (own-storage.md, PR 4,
+                // rule 13). WebView2 and WebKitGTK open none without a
+                // handler either; this keeps it so.
+                #[cfg(desktop)]
+                let builder = builder.on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+                #[cfg(windows)]
+                let builder = builder.additional_browser_args(&webview2_args(app.handle()));
+                // macOS merges the traffic lights into the app's own h-14 (56px)
+                // top bar so there is no stacked system title bar above it (#1067).
+                // (14, 30) lands the 16pt Tahoe buttons at x=13..75pt, y=20..36pt
+                // (center 28pt = midpoint of h-14); change --pn-mac-tl-w in
+                // index.css together if these numbers move.
+                // Spec: docs/internal/design/patterns/221-230.md (section 222)
+                #[cfg(target_os = "macos")]
+                let builder = builder
+                    .hidden_title(true)
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .traffic_light_position(tauri::LogicalPosition::new(14.0, 30.0));
                 #[cfg(desktop)]
                 let builder = builder.visible(false);
-                builder.build()?;
+                let main_window = builder.build()?;
+                #[cfg(target_os = "linux")]
+                {
+                    spellcheck_linux::enable_for_webview(&main_window);
+                    activation_linux::install(&main_window);
+                }
+                #[cfg(desktop)]
+                app_icon::restore_window_icon(app.handle(), &main_window);
+                #[cfg(not(any(desktop, target_os = "linux")))]
+                let _ = main_window;
                 // A page that never finishes loading must still leave a window
                 // to look at.
                 #[cfg(desktop)]
@@ -783,6 +966,7 @@ pub fn run() {
             {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || cli_install::refresh_at_launch(&handle));
+                bridge::cleanup_stale_at_launch(app.handle());
             }
             // A Markdown folder forgotten in this run stays out of the saved
             // fs scope after every later grant (folder_scope.rs).
@@ -798,12 +982,17 @@ pub fn run() {
                 use tauri::Manager;
                 if let Some(window) = app.get_webview_window("main") {
                     disable_browser_accelerator_keys(&window);
+                    gate_script_dialogs(&window);
                 }
                 autostart::refresh(app.handle());
             }
             // An entry an earlier build wrote names the AppImage unquoted.
             #[cfg(target_os = "linux")]
             {
+                use tauri::Manager;
+                if let Some(window) = app.get_webview_window("main") {
+                    gate_script_dialogs(&window);
+                }
                 autostart::refresh(app.handle());
             }
             // Bring the main window to the foreground on launch. After an
@@ -916,6 +1105,10 @@ pub fn run() {
                         submenu.insert(&close, i)?;
                     }
                 }
+                // The alert for a storage secret puts this menu back before it
+                // opens (own-storage.md, PR 4, rule 13).
+                #[cfg(feature = "own-storage")]
+                own_storage::prompt::keep_menu(menu.clone());
                 app.set_menu(menu)?;
                 app.on_menu_event(|app, event| match event.id().as_ref() {
                     "about" => open_about_window(app),
@@ -946,17 +1139,122 @@ pub fn run() {
         })
         .build(context)
         .expect("error while building PrivacyNotes")
-        .run(|_app, _event| {
-            // macOS delivers a file open as an Apple Event, never in argv, so
-            // this is the ONLY place a double-click arrives there. Reaching it
-            // is why the builder ends in build()+run() rather than run() alone.
-            // Spec: docs/internal/specs/markdown-folder.md (section 11)
-            #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Opened { urls } = &_event {
-                opened_file::queue_urls(urls);
-                opened_file::notify(_app);
+        .run({
+            #[cfg(target_os = "linux")]
+            let restarting_appimage = std::sync::atomic::AtomicBool::new(false);
+            move |_app, _event| {
+                #[cfg(target_os = "linux")]
+                if matches!(
+                    _event,
+                    tauri::RunEvent::ExitRequested { code: Some(code), .. }
+                        if code == tauri::RESTART_EXIT_CODE
+                ) && tauri::Manager::env(_app).appimage.is_some()
+                {
+                    restarting_appimage.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+                #[cfg(desktop)]
+                if matches!(_event, tauri::RunEvent::Exit) {
+                    bridge::stop_now();
+                    #[cfg(target_os = "linux")]
+                    if restarting_appimage.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                        tray::remove(_app);
+                        restart_linux_appimage(&tauri::Manager::env(_app));
+                    }
+                }
+                // macOS delivers a file open as an Apple Event, never in argv, so
+                // this is the ONLY place a double-click arrives there. Reaching it
+                // is why the builder ends in build()+run() rather than run() alone.
+                // Spec: docs/internal/specs/markdown-folder.md (section 11)
+                #[cfg(target_os = "macos")]
+                if let tauri::RunEvent::Opened { urls } = &_event {
+                    opened_file::queue_urls(urls);
+                    opened_file::notify(_app);
+                }
             }
         });
+}
+
+/// Whether `path` points at or inside a Linux AppImage FUSE mount, so a
+/// restarted AppImage never pins the old mount as its working directory (#987).
+#[cfg(all(desktop, any(target_os = "linux", test)))]
+fn is_inside_appimage_mount(path: &std::path::Path, appdir: Option<&str>) -> bool {
+    if appdir
+        .map(|d| d.trim_end_matches('/'))
+        .filter(|d| !d.is_empty())
+        .is_some_and(|dir| path.starts_with(std::path::Path::new(dir)))
+    {
+        return true;
+    }
+    path.to_string_lossy().contains("/.mount_")
+}
+
+/// Working directory for a relaunched Linux AppImage: prefer the original
+/// launch directory (`OWD`), then `HOME`, then `/`, skipping anything inside
+/// the current AppImage mount (`APPDIR` / `/.mount_`).
+#[cfg(all(desktop, any(target_os = "linux", test)))]
+fn clean_restart_dir(
+    owd: Option<&std::ffi::OsStr>,
+    home: Option<&std::ffi::OsStr>,
+    appdir: Option<&str>,
+    is_dir: impl Fn(&std::path::Path) -> bool,
+) -> std::path::PathBuf {
+    for candidate in [owd, home].into_iter().flatten() {
+        if candidate.is_empty() {
+            continue;
+        }
+        let path = std::path::Path::new(candidate);
+        if !is_inside_appimage_mount(path, appdir) && is_dir(path) {
+            return path.to_path_buf();
+        }
+    }
+    std::path::PathBuf::from("/")
+}
+
+/// Relaunch a Linux AppImage cleanly after an in-app update (#987).
+/// Tauri's default `process::restart` inherits `cwd` (`$APPDIR/usr`) and the
+/// old AppImage's `LD_LIBRARY_PATH` / `APPDIR` / `PN_HOST_ENV_SAVED`, so the
+/// new AppImage's FUSE runtime pins the old `/tmp/.mount_*` mount open until
+/// the user fully quits. Spawning with a clean host environment, a working
+/// directory outside the mount, null stdio, and a fresh session lets the old
+/// FUSE mount unmount immediately when this process exits.
+#[cfg(target_os = "linux")]
+fn restart_linux_appimage(env: &tauri::Env) -> ! {
+    use std::os::unix::process::CommandExt as _;
+    use std::process::{Command, Stdio};
+
+    if let Some(appimage) = &env.appimage {
+        let clean_env = tauri_plugin_opener::clean_host_env(std::env::vars_os());
+        let appdir = env
+            .appdir
+            .as_ref()
+            .and_then(|v| v.to_str())
+            .map(str::to_owned)
+            .or_else(|| std::env::var("APPDIR").ok());
+        let cwd = clean_restart_dir(
+            std::env::var_os("OWD").as_deref(),
+            std::env::var_os("HOME").as_deref(),
+            appdir.as_deref(),
+            |p| p.is_dir(),
+        );
+        let mut cmd = Command::new(appimage);
+        cmd.args(env.args_os.iter().skip(1))
+            .env_clear()
+            .envs(clean_env)
+            .current_dir(cwd)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        unsafe {
+            cmd.pre_exec(|| {
+                let _ = libc::setsid();
+                Ok(())
+            });
+        }
+        if let Err(e) = cmd.spawn() {
+            eprintln!("failed to restart AppImage: {e}");
+        }
+    }
+    std::process::exit(0);
 }
 
 /// Whether this executable was unpacked by Scoop rather than installed by our NSIS
@@ -1011,6 +1309,126 @@ fn disable_browser_accelerator_keys(window: &tauri::WebviewWindow) {
         if let Ok(settings) = settings.cast::<ICoreWebView2Settings3>() {
             let _ = settings.SetAreBrowserAcceleratorKeysEnabled(false);
         }
+    });
+}
+
+/// Windows: the browser options of every web view of the app. They share one
+/// WebView2 environment, so every window starts with the same options, or
+/// WebView2 refuses it (0x8007139F): the main window's from the config, or
+/// WebView2's defaults as wry sets them, and the page's own file pickers
+/// (`showSaveFilePicker`, `showOpenFilePicker`, `showDirectoryPicker`) turned
+/// off. No app command reaches them, so the gate of own storage's rule 13
+/// could not hold them, and a Save picker hands the typed name back to the
+/// page; the app picks files through `save_dialog` and `open_dialog`.
+/// Spec: docs/contrib/own-storage.md (PR 4, rule 13)
+#[cfg(windows)]
+pub(crate) fn webview2_args<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> String {
+    let base = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .and_then(|w| w.additional_browser_args.clone())
+        .unwrap_or_else(|| "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required".to_owned());
+    // Off without the own storage feature: there is no prompt to keep them from.
+    if cfg!(feature = "own-storage") {
+        format!("{base} --disable-blink-features=FileSystemAccessLocal")
+    } else {
+        base
+    }
+}
+
+/// The web view's own `prompt()` box never opens, so a script cannot ask for
+/// the storage secret in a box that hands the text back to it; it answers
+/// null. The dialog plugin's script replaces `alert()` and `confirm()` with
+/// its own commands, which main holds no grant of, so the web view's own
+/// boxes for those two are reached only through an object the script does
+/// not cover. Such a box shows as before, in a message box over the main
+/// window, except while the prompt for a storage secret is open, when it
+/// answers at once. WebView2 shows these boxes itself only with its default
+/// dialogs on, and then gives no way to refuse one kind, so they are off and
+/// this handler shows them; a box is shown after the event returns, with the
+/// event's deferral, as WebView2 asks of a host that shows UI.
+/// Spec: docs/contrib/own-storage.md (PR 4, rule 13)
+#[cfg(target_os = "windows")]
+fn gate_script_dialogs(window: &tauri::WebviewWindow) {
+    use tauri::Manager;
+    /// COM pointers that only ever run on the main thread, carried there.
+    struct OnMain<T>(T);
+    unsafe impl<T> Send for OnMain<T> {}
+    impl<T> OnMain<T> {
+        fn take(self) -> T {
+            self.0
+        }
+    }
+    let app = window.app_handle().clone();
+    let parent = window.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+    let _ = window.with_webview(move |webview| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_SCRIPT_DIALOG_KIND, COREWEBVIEW2_SCRIPT_DIALOG_KIND_ALERT, COREWEBVIEW2_SCRIPT_DIALOG_KIND_BEFOREUNLOAD,
+            COREWEBVIEW2_SCRIPT_DIALOG_KIND_CONFIRM,
+        };
+        use webview2_com::{take_pwstr, ScriptDialogOpeningEventHandler};
+        use windows::core::{HSTRING, PCWSTR, PWSTR};
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDOK, MB_ICONINFORMATION, MB_OK, MB_OKCANCEL};
+        let Ok(core) = webview.controller().CoreWebView2() else { return };
+        let Ok(settings) = core.Settings() else { return };
+        if settings.SetAreDefaultScriptDialogsEnabled(false).is_err() {
+            return;
+        }
+        let handler = ScriptDialogOpeningEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_SCRIPT_DIALOG_KIND::default();
+            args.Kind(&mut kind)?;
+            if kind == COREWEBVIEW2_SCRIPT_DIALOG_KIND_BEFOREUNLOAD {
+                return args.Accept();
+            }
+            let alert = kind == COREWEBVIEW2_SCRIPT_DIALOG_KIND_ALERT;
+            if !(alert || kind == COREWEBVIEW2_SCRIPT_DIALOG_KIND_CONFIRM) || crate::gate::is_open() {
+                return Ok(());
+            }
+            let mut message = PWSTR::null();
+            args.Message(&mut message)?;
+            let text = take_pwstr(message);
+            let deferral = args.GetDeferral()?;
+            let held = OnMain((args, deferral));
+            let _ = app.run_on_main_thread(move || {
+                let (args, deferral) = held.take();
+                // A prompt may have opened since the event: then no box at all.
+                if crate::gate::is_open() {
+                    let _ = deferral.Complete();
+                    return;
+                }
+                let style = if alert { MB_OK | MB_ICONINFORMATION } else { MB_OKCANCEL | MB_ICONINFORMATION };
+                let answer = MessageBoxW(Some(HWND(parent as *mut _)), PCWSTR(HSTRING::from(text.as_str()).as_ptr()), &HSTRING::from("PrivacyNotes"), style);
+                if answer == IDOK && !crate::gate::is_open() {
+                    let _ = args.Accept();
+                }
+                let _ = deferral.Complete();
+            });
+            Ok(())
+        }));
+        let mut token = 0i64;
+        let _ = core.add_ScriptDialogOpening(&handler, &mut token);
+    });
+}
+
+/// The web view's own `prompt()` box never opens (it answers null), and its
+/// own `alert()` and `confirm()` boxes (the dialog plugin's script replaces
+/// the page's, as on Windows) answer at once while the prompt for a storage
+/// secret is open; otherwise WebKitGTK shows them as before.
+/// Spec: docs/contrib/own-storage.md (PR 4, rule 13)
+#[cfg(target_os = "linux")]
+fn gate_script_dialogs(window: &tauri::WebviewWindow) {
+    let _ = window.with_webview(|webview| {
+        use webkit2gtk::{ScriptDialogType, WebViewExt};
+        webview.inner().connect_script_dialog(|_, dialog| match dialog.dialog_type() {
+            ScriptDialogType::Prompt => true,
+            ScriptDialogType::Alert | ScriptDialogType::Confirm => crate::gate::is_open(),
+            _ => false,
+        });
     });
 }
 
@@ -1204,6 +1622,7 @@ fn consume_update_restart_marker<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -
 #[tauri::command]
 fn prepare_update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>, active: bool) {
     if active {
+        bridge::stop_now();
         use tauri_plugin_window_state::{AppHandleExt, StateFlags};
         let _ = app.save_window_state(StateFlags::all() & !StateFlags::VISIBLE);
     }
@@ -1463,27 +1882,28 @@ async fn print_html(
     html: String,
     job_name: String,
     page_numbers: Option<PrintPageNumbers>,
+    page_bg: Option<String>,
 ) -> Result<(), String> {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
-        print::print(&app, html, job_name, page_numbers)
+        print::print(&app, html, job_name, page_numbers, page_bg)
     }
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     {
-        let _ = (app, html, job_name, page_numbers);
+        let _ = (app, html, job_name, page_numbers, page_bg);
         Err("Native printing is only needed on macOS and iOS.".to_owned())
     }
 }
 
 /// Arm or disarm the cover the operating system photographs in place of the
-/// notes. The frontend is the only side that knows whether the app lock is on,
-/// and it pushes from the one place local settings are written.
+/// notes. Driven by the device-local "Hide from screen capture" switch and
+/// revealed vault secrets on screen.
 ///
 /// The cover is black on every theme, so nothing but the switch crosses the
 /// bridge. Spec: docs/internal/specs/app-switcher-privacy-screen.md
 #[tauri::command]
-fn set_privacy_screen(enabled: bool) {
-    privacy_screen::set(enabled);
+fn set_privacy_screen(app: tauri::AppHandle, enabled: bool) {
+    privacy_screen::set(&app, enabled);
 }
 
 /// Keep the window out of screenshots, screen recordings and screen sharing,
@@ -1499,7 +1919,8 @@ fn set_capture_block(app: tauri::AppHandle, enabled: bool) {
 /// Paint the Windows title bar in the app shell's color and text color, and
 /// make it dark or light; `dark: None` follows the system. Takes the window it
 /// was called from and three-byte colors, so a caller can only recolor this
-/// app's own title bar. A no-op off Windows.
+/// app's own title bar. Off Windows it paints nothing; on every desktop the own
+/// storage prompt takes light or dark from the shell color.
 #[cfg(desktop)]
 #[tauri::command]
 fn set_title_bar_colors(
@@ -1508,6 +1929,8 @@ fn set_title_bar_colors(
     text: [u8; 3],
     dark: Option<bool>,
 ) {
+    // The own storage prompt takes light or dark from the same shell colour.
+    own_storage::prompt::note_app_theme(caption);
     title_bar::paint(&window, caption, text, dark);
 }
 
@@ -1663,5 +2086,82 @@ mod tests {
         assert!(!wants_ninja_box(&argv(&["privacynotes", "privacynotes:x", "--ninja"])));
         assert!(!wants_ninja_box(&argv(&["privacynotes", "PRIVACYNOTES://x", "--ninja"])));
         assert!(!wants_ninja_box(&argv(&["privacynotes", "notes.md"])));
+    }
+
+    /// Issue #987: a relaunched Linux AppImage must pick a working directory
+    /// outside the old `/tmp/.mount_*` / `$APPDIR` mount so FUSE unmounts it.
+    #[test]
+    fn clean_restart_dir_avoids_appimage_mounts() {
+        use std::ffi::OsStr;
+        use std::path::{Path, PathBuf};
+
+        let exists = |p: &Path| {
+            matches!(
+                p.to_str(),
+                Some("/home/user" | "/home/user/docs" | "/tmp/.mount_PrivacOLD/usr" | "/opt/app2")
+            )
+        };
+
+        // Prefers OWD when it is an existing directory outside the mount.
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/home/user/docs")),
+                Some(OsStr::new("/home/user")),
+                Some("/tmp/.mount_PrivacOLD"),
+                exists,
+            ),
+            PathBuf::from("/home/user/docs"),
+        );
+
+        // Skips OWD when it points inside APPDIR or any /.mount_ path.
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/tmp/.mount_PrivacOLD/usr")),
+                Some(OsStr::new("/home/user")),
+                Some("/tmp/.mount_PrivacOLD/"),
+                exists,
+            ),
+            PathBuf::from("/home/user"),
+        );
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/tmp/.mount_PrivacOLD/usr")),
+                Some(OsStr::new("/home/user")),
+                None,
+                exists,
+            ),
+            PathBuf::from("/home/user"),
+        );
+
+        // Skips missing OWD and falls back to HOME, then /.
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/deleted/dir")),
+                Some(OsStr::new("/home/user")),
+                Some("/tmp/.mount_PrivacOLD"),
+                exists,
+            ),
+            PathBuf::from("/home/user"),
+        );
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/tmp/.mount_PrivacOLD/usr")),
+                Some(OsStr::new("/missing/home")),
+                Some("/tmp/.mount_PrivacOLD"),
+                exists,
+            ),
+            PathBuf::from("/"),
+        );
+
+        // Component-wise APPDIR match: /opt/app2 is not inside /opt/app.
+        assert_eq!(
+            clean_restart_dir(
+                Some(OsStr::new("/opt/app2")),
+                Some(OsStr::new("/home/user")),
+                Some("/opt/app"),
+                exists,
+            ),
+            PathBuf::from("/opt/app2"),
+        );
     }
 }

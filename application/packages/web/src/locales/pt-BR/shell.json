@@ -59,9 +59,14 @@
     "copied": "Copiado!",
     "copyField": "Copiar {{label}}",
     "reveal": "Revelar",
+    "largeType": "Mostrar em letras grandes",
+    "largeTypeLower": "Minúscula",
+    "largeTypeUpper": "Maiúscula",
+    "largeTypeDigit": "Dígito",
+    "largeTypeSymbol": "Símbolo",
     "fieldUrl": "URL",
     "fieldUser": "Usuário",
-    "fieldPass": "Senha",
+    "dropFilesHint": "Clique para escolher ou solte arquivos aqui",
     "fieldName": "Nome",
     "fieldNumber": "Número",
     "fieldExpires": "Validade",
@@ -79,7 +84,17 @@
     "expiryNeedsBoth": "A validade precisa de mês e ano, ou deixe os dois em branco.",
     "customField": "Campo personalizado",
     "fieldNeedsName": "Dê um nome a cada campo personalizado.",
-    "saveFailed": "Não foi possível salvar. Suas alterações continuam aqui."
+    "saveFailed": "Não foi possível salvar. Suas alterações continuam aqui.",
+    "expired": "Vencido",
+    "expiresToday": "Vence hoje",
+    "expiresIn_one": "Vence em {{count}} dia",
+    "expiresIn_other": "Vence em {{count}} dias",
+    "expiredHint": "Este item venceu.",
+    "expiryOptional": "Data de validade opcional",
+    "expiryReminder": "Lembrete de validade",
+    "expiryReminderDefault": "Padrão ({{alert}})",
+    "expiryReminderNone": "Sem lembrete",
+    "clearExpiry": "Limpar data de validade"
   },
   "fileTypes": {
     "audio": "Áudio",
@@ -159,6 +174,9 @@
     "bookmarks": "Marcadores",
     "contacts": "Contatos",
     "calendar": "Calendário"
+  },
+  "helpMenu": {
+    "learn": "Aprender"
   },
   "browseToggle": {
     "label": "Navegar por",
@@ -241,8 +259,7 @@
     "endsAt": "Termina às",
     "noEnd": "Nenhum",
     "removeFromCalendar": "Remover do calendário",
-    "makeEvent": "Converter em <b>Evento</b> para repetir",
-    "repeatRemoved": "A repetição foi removida"
+    "repeatRemoved": "Converter em Diário remove a repetição"
   },
   "selectionToolbar": {
     "exitSelection": "Sair da seleção",
@@ -294,7 +311,7 @@
     "groupsByLetter": "Agrupado pela primeira letra",
     "groupsNoneForSize": "Indisponível ao ordenar por tamanho",
     "compactRows": "Linhas compactas",
-    "compactRowsHint": "Sem ícone, menos espaçamento",
+    "compactRowsHint": "Sem ícone, data curta, menos espaçamento",
     "moodCalendar": "Mostrar o humor no calendário"
   },
   "backfillPopover": {
@@ -481,7 +498,7 @@
     "quickAddPlaceholder": "Cole ou digite um link…",
     "urlLabel": "Marcador (URL)",
     "urlInvalid": "Digite um endereço web, como example.com ou https://example.com/page.",
-    "urlDuplicate": "Outro marcador já tem esta URL, então a alteração não foi salva.",
+    "urlDuplicate": "Outro marcador já tem esta URL.",
     "copiedUrl": "Link copiado",
     "emptyNone": "Ainda não há marcadores.",
     "emptyTitle": "Salve os sites que valem a pena",
@@ -620,7 +637,13 @@
   "tabStrip": {
     "label": "Abas abertas",
     "close": "Fechar {{title}}",
-    "moreTabs": "Mais abas"
+    "moreTabs": "Mais abas",
+    "buttonLabel_one": "{{count}} aba aberta",
+    "buttonLabel_other": "{{count}} abas abertas",
+    "newTab": "Nova aba",
+    "findNote": "Encontrar nota",
+    "openInTabPrompt": "Abrir uma nota em uma nova aba...",
+    "empty": "Nenhuma aba aberta"
   },
   "shareInbox": {
     "saved": "Salvo no PrivacyNotes",
@@ -657,6 +680,7 @@
   "spaces": {
     "label": "Espaço",
     "all": "Todos",
+    "allSpaces": "Todos os espaços",
     "personal": "Pessoal",
     "work": "Trabalho",
     "moveToWork": "Mover para <b>Trabalho</b>",
@@ -682,6 +706,7 @@
     "moveToNextWeek": "Mover para a próxima semana",
     "deleteEvent": "Excluir evento",
     "openContact": "Abrir contato",
+    "openVaultItem": "Abrir item do cofre",
     "newOnDay": "Novo evento neste dia",
     "showDay": "Mostrar este dia",
     "countFrom": "Contar dias a partir daqui",
@@ -722,9 +747,11 @@
       "note": "Notas",
       "task": "Listas de tarefas",
       "journal": "Entradas de diário",
-      "contact": "Aniversários e datas"
+      "contact": "Aniversários e datas",
+      "vault": "Validades do Cofre"
     },
     "birthdays": "Aniversários",
+    "vaultExpiry": "{{name}} vence",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} faz {{count}} ano",
     "birthdayAge_other": "{{name}} faz {{count}} anos",
@@ -761,16 +788,21 @@
     "allOccurrences": "Todas as ocorrências",
     "label": "Repetir",
     "never": "Não se repete",
-    "daily_one": "Todo dia",
+    "dailySingle": "Todo dia",
+    "daily_one": "A cada {{count}} dia",
     "daily_other": "A cada {{count}} dias",
     "weekdays": "Todo dia útil (segunda a sexta)",
-    "weekly_one": "Toda semana em {{days}}",
+    "weeklySingle": "Toda semana em {{days}}",
+    "weekly_one": "A cada {{count}} semana em {{days}}",
     "weekly_other": "A cada {{count}} semanas em {{days}}",
-    "monthlyDay_one": "Todo mês no dia {{day}}",
+    "monthlyDaySingle": "Todo mês no dia {{day}}",
+    "monthlyDay_one": "A cada {{count}} mês no dia {{day}}",
     "monthlyDay_other": "A cada {{count}} meses no dia {{day}}",
-    "monthlyNth_one": "Todo mês na {{nth}} {{weekday}}",
+    "monthlyNthSingle": "Todo mês na {{nth}} {{weekday}}",
+    "monthlyNth_one": "A cada {{count}} mês na {{nth}} {{weekday}}",
     "monthlyNth_other": "A cada {{count}} meses na {{nth}} {{weekday}}",
-    "yearly_one": "Todo ano em {{date}}",
+    "yearlySingle": "Todo ano em {{date}}",
+    "yearly_one": "A cada {{count}} ano em {{date}}",
     "yearly_other": "A cada {{count}} anos em {{date}}",
     "withUntil": "{{rule}}, até {{date}}",
     "withCount_one": "{{rule}}, {{count}} vez",
@@ -822,6 +854,7 @@
     "daysBeforeAt_one": "{{count}} dia antes, às {{time}}",
     "daysBeforeAt_other": "{{count}} dias antes, às {{time}}",
     "custom": "Personalizado",
+    "specificDate": "Data específica",
     "max": "Até cinco alertas.",
     "units": {
       "minutes": "minutos",
@@ -833,28 +866,54 @@
     "remove": "Remover {{alert}}",
     "reminder": "Lembrete",
     "medication": "Lembrete de medicação",
+    "vaultExpiry": "Item do cofre vence em breve",
+    "expiresOn": "Vence em {{date}}",
     "snooze": "Adiar 10 min",
     "offOnPhone": "Os lembretes estão desligados neste celular",
     "turnOn": "Ativar"
   },
   "taskReminder": {
-    "set": "Definir lembrete",
-    "edit": "Editar lembrete",
+    "set": "Definir data",
+    "edit": "Editar data",
     "laterToday": "Mais tarde hoje",
-    "pickDateTime": "Escolher data e hora",
+    "startDate": "Data de início",
+    "dueDate": "Data de vencimento",
+    "onDueDate": "Na data de vencimento",
+    "pickDateTime": "Escolher uma data",
     "dateTime": "Data e hora",
-    "remove": "Remover lembrete",
+    "remove": "Remover data",
+    "filterLabel": "Filtrar por data",
+    "filterUpcoming": "Em breve",
+    "noTasksToday": "Nenhuma tarefa para hoje",
+    "noTasksUpcoming": "Nenhuma tarefa próxima",
     "onSchedule": "Na data agendada",
     "afterCompletion": "Após concluir",
     "afterDone": "{{count}} {{unit}} após concluir",
     "afterDoneHint": "Conta a partir do dia em que você marcar esta tarefa como concluída.",
     "weekdaysShort": "Dias úteis",
-    "everyWeeks_one": "Toda semana",
+    "everyWeek": "Toda semana",
+    "everyWeeks_one": "A cada {{count}} semana",
     "everyWeeks_other": "A cada {{count}} semanas",
-    "everyMonths_one": "Todo mês",
+    "everyMonth": "Todo mês",
+    "everyMonths_one": "A cada {{count}} mês",
     "everyMonths_other": "A cada {{count}} meses",
-    "everyYears_one": "Todo ano",
+    "everyYear": "Todo ano",
+    "everyYears_one": "A cada {{count}} ano",
     "everyYears_other": "A cada {{count}} anos"
+  },
+  "taskPriority": {
+    "set": "Definir prioridade",
+    "edit": "Alterar prioridade",
+    "clear": "Limpar prioridade",
+    "filterLabel": "Filtrar por prioridade",
+    "level": {
+      "1": "Alta",
+      "2": "Média",
+      "3": "Baixa"
+    }
+  },
+  "taskDone": {
+    "label": "Concluída {{when}}"
   },
   "quickAdd": {
     "group": "Criar",
@@ -901,6 +960,13 @@
       "writeNote": "Escrever uma nota"
     },
     "keepAsText": "Manter como texto",
+    "plainHint": "Sem precisar de símbolos: {{words}}",
+    "plainHintApply": "Clique para usar palavras simples",
+    "appsHint": {
+      "label": "Vindo de outro app?",
+      "detail": "Também entende Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian e todo.txt",
+      "sample": "Tomar café com a Ana #amigos @13:00 t60m p1"
+    },
     "placeholder": "Título, dia, horário, repetição...",
     "example": "Experimente: {{example}}",
     "examples": {
@@ -939,6 +1005,11 @@
         "examples": "1h antes · lembrete 10 min",
         "insert": "1h antes"
       },
+      "priority": {
+        "label": "Prioridade",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Pasta e etiqueta",
         "examples": "/Viagens · #escola",
@@ -956,7 +1027,7 @@
       },
       "append": {
         "label": "Adicionar a uma lista ou nota que você já tem",
-        "examples": "leite, ovos >> Mercado · ligar para o banco >> Pendências",
+        "examples": "leite, ovos >> Mercado · ligar para o dentista amanhã 9h p1 >> Pendências",
         "insert": "leite, ovos >>"
       }
     },
@@ -1110,7 +1181,33 @@
     "turnOff": "Desativar",
     "turnOffTitle": "Desativar a CLI?",
     "turnOffHint": "Todos os computadores conectados são desconectados. A pasta Agent continua como uma pasta normal, com as notas dela.",
-    "demoSignUp": "Cadastre-se para conectar o privacynotes"
+    "demoSignUp": "Cadastre-se para conectar o privacynotes",
+    "localTitle": "Ler e gerenciar notas neste computador",
+    "localSub": "Permita que o privacynotes e apps de IA trabalhem com suas notas enquanto o PrivacyNotes está aberto e desbloqueado.",
+    "localStatusError": "Não foi possível iniciar",
+    "localErrorTitle": "Não foi possível iniciar o acesso local neste computador",
+    "localStoppedHint": "O acesso local parou após vários tempos limite seguidos. Desative e ative de novo para reiniciar.",
+    "localSeeHeading": "O que os agentes podem ver",
+    "localAgentLocked": "Sempre incluída",
+    "localUnfiled": "Notas fora de pastas",
+    "localAddFolder": "Adicionar uma pasta...",
+    "localRemoveFolder": "Remover {{name}} do acesso local",
+    "localSeeHelp": "Itens do Cofre, notas protegidas por PIN e seções protegidas nunca são compartilhados. Uma pasta compartilhada aparece com os nomes das pastas acima dela.",
+    "localDoHeading": "O que os agentes podem fazer",
+    "localActRead": "Ler",
+    "localActReadHelp": "Listar, buscar e ler notas nas pastas acima. Sempre ativado enquanto o acesso local estiver ligado.",
+    "localActAdd": "Adicionar notas",
+    "localActOrganize": "Mover e etiquetar",
+    "localActEdit": "Editar notas",
+    "localActEditHelp": "Um agente não pode editar a nota que você tem aberta. O texto anterior às edições de um agente fica guardado no Histórico da nota.",
+    "localActTrash": "Mover para a Lixeira",
+    "localActTrashHelp": "A Lixeira se esvazia sozinha depois do tempo definido na sua configuração da Lixeira.",
+    "localNoticeAi": "Um app de IA que lê uma nota pode enviar o texto dela para a empresa que o opera.",
+    "localNoticeUser": "Enquanto isso estiver ativado, qualquer programa rodando na sua conta neste computador pode usá-lo.",
+    "localNoticeTray": "Na bandeja o PrivacyNotes continua desbloqueado, então isso continua disponível até você bloquear ou sair do app.",
+    "localTrayHint": "Funciona enquanto o PrivacyNotes está aberto e desbloqueado. Ative Continuar rodando na bandeja para mantê-lo disponível depois de fechar a janela.",
+    "localOpenSystem": "Abrir configurações de Sistema",
+    "localActivityEmpty": "Nenhuma atividade local ainda."
   },
   "extensionConnect": {
     "clips": "Recorte web",

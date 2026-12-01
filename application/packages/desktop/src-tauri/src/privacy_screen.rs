@@ -58,12 +58,13 @@ use objc2::rc::Retained;
 #[cfg(target_os = "ios")]
 use objc2::runtime::{AnyClass, AnyObject, Bool};
 #[cfg(target_os = "ios")]
+use objc2::sel;
+#[cfg(target_os = "ios")]
 use objc2_foundation::{NSRect, NSString};
 
-/// Whether the app lock or the capture block is on. Pushed by the frontend,
-/// which is the only side that knows. False until it pushes, which is safe:
-/// enabling the app lock strips the stored phrase, so a cold start with it on
-/// shows the lock screen and a picture taken in that window holds no notes.
+/// Whether the app-switcher cover is armed (from "Hide from screen capture" or
+/// a revealed vault secret on screen). Pushed by the frontend, which is the
+/// only side that knows. False until it pushes.
 static ARMED: AtomicBool = AtomicBool::new(false);
 
 #[cfg(target_os = "ios")]
@@ -94,9 +95,15 @@ const FLEXIBLE_SIZE: usize = (1 << 1) | (1 << 4);
 
 /// The frontend's push. Also the switch that disarms, which is the half that
 /// breaks in silence: a cover that never comes off is a protection the user
-/// took away and still has.
-pub fn set(enabled: bool) {
+/// took away and still has. Refreshes on the main thread on iOS so disarming
+/// immediately drops any active cover rather than waiting for the next scene
+/// transition.
+pub fn set<R: tauri::Runtime>(app: &tauri::AppHandle<R>, enabled: bool) {
     ARMED.store(enabled, Ordering::Relaxed);
+    #[cfg(target_os = "ios")]
+    let _ = app.run_on_main_thread(refresh);
+    #[cfg(not(target_os = "ios"))]
+    let _ = app;
 }
 
 /// The frontend's push for the capture block. Off is the half that matters as
@@ -191,6 +198,12 @@ pub fn observe() {
 
     add_observer(&centre, "UIApplicationWillResignActiveNotification", resign);
     add_observer(&centre, "UIApplicationDidBecomeActiveNotification", activate);
+    // The app adopts `UIApplicationSceneManifest` (iOS 27), so watch scene
+    // transitions too: a system sheet (such as HealthKit's remote privacy
+    // sheet) can transition scene activation without firing the legacy
+    // application pair symmetrically.
+    add_observer(&centre, "UISceneWillDeactivateNotification", resign);
+    add_observer(&centre, "UISceneDidActivateNotification", activate);
     add_observer(&centre, "UIScreenCapturedDidChangeNotification", refresh);
     // The shield's frame follows the window through a rotation. Counted, so
     // asking for the notifications cannot stop them for anybody else.
@@ -297,7 +310,31 @@ fn shield_on() -> bool {
 }
 
 #[cfg(target_os = "ios")]
-/// Take the shield away and put the window's layer back in the field's place.
+/// True when `ancestor` appears in `layer`'s superlayer chain (bounded so a
+/// corrupted cycle can never loop forever).
+unsafe fn has_ancestor_layer(layer: *mut AnyObject, ancestor: *mut AnyObject) -> bool {
+    if layer.is_null() || ancestor.is_null() {
+        return false;
+    }
+    let mut cursor: *mut AnyObject = msg_send![layer, superlayer];
+    for _ in 0..8 {
+        if cursor.is_null() {
+            return false;
+        }
+        if cursor == ancestor {
+            return true;
+        }
+        cursor = msg_send![cursor, superlayer];
+    }
+    false
+}
+
+#[cfg(target_os = "ios")]
+/// Take the shield away and put every shielded window's layer back in the
+/// field's place. Restores layers BEFORE clearing `secureTextEntry` so UIKit
+/// tearing down the field's secure canvas sublayer cannot detach or strand the
+/// window layer, and sweeps every connected scene window in case `host_window`
+/// transiently shifted.
 fn shield_off() {
     let field = SHIELD.swap(std::ptr::null_mut(), Ordering::Relaxed);
     if field.is_null() {
@@ -307,22 +344,18 @@ fn shield_off() {
         let Some(field) = Retained::from_raw(field) else {
             return;
         };
-        let _: () = msg_send![&*field, setSecureTextEntry: Bool::NO];
         let field_layer: *mut AnyObject = msg_send![&*field, layer];
         let home: *mut AnyObject = msg_send![field_layer, superlayer];
-        if let Some(window) = host_window() {
-            let layer: *mut AnyObject = msg_send![&*window, layer];
-            let parent: *mut AnyObject = msg_send![layer, superlayer];
-            let parent_home: *mut AnyObject = if parent.is_null() {
-                std::ptr::null_mut()
-            } else {
-                msg_send![parent, superlayer]
-            };
-            if parent_home == field_layer && !home.is_null() {
-                let _: () = msg_send![layer, removeFromSuperlayer];
-                let _: () = msg_send![home, insertSublayer: layer, below: field_layer];
+        if !home.is_null() {
+            for window in all_windows() {
+                let layer: *mut AnyObject = msg_send![&*window, layer];
+                if has_ancestor_layer(layer, field_layer) {
+                    let _: () = msg_send![layer, removeFromSuperlayer];
+                    let _: () = msg_send![home, insertSublayer: layer, below: field_layer];
+                }
             }
         }
+        let _: () = msg_send![&*field, setSecureTextEntry: Bool::NO];
         let _: () = msg_send![field_layer, removeFromSuperlayer];
     }
 }
@@ -410,15 +443,19 @@ fn cover() {
 
 #[cfg(target_os = "ios")]
 fn uncover() {
-    let Some(window) = host_window() else {
-        return;
-    };
-    unsafe {
-        let existing: *mut AnyObject = msg_send![&*window, viewWithTag: COVER_TAG];
-        if existing.is_null() {
-            return;
+    // Sweep every window across every connected scene so a cover can never be
+    // left stranded if `keyWindow` transiently shifted to a system sheet or
+    // overlay window during dismissal.
+    for window in all_windows() {
+        unsafe {
+            for _ in 0..8 {
+                let existing: *mut AnyObject = msg_send![&*window, viewWithTag: COVER_TAG];
+                if existing.is_null() {
+                    break;
+                }
+                let _: () = msg_send![existing, removeFromSuperview];
+            }
         }
-        let _: () = msg_send![existing, removeFromSuperview];
     }
 }
 
@@ -434,21 +471,91 @@ fn black() -> Option<Retained<AnyObject>> {
 }
 
 #[cfg(target_os = "ios")]
-/// The window the cover goes over. `keyWindow` is null in some states, hence
-/// the fallback; `print.rs` reaches the same view the same way.
-fn host_window() -> Option<Retained<AnyObject>> {
-    let class = AnyClass::get(c"UIApplication")?;
+/// Every UIWindow attached to any connected `UIWindowScene`, plus `keyWindow`
+/// and `app.windows` as fallbacks, deduplicated by pointer identity.
+fn all_windows() -> Vec<Retained<AnyObject>> {
+    let Some(class) = AnyClass::get(c"UIApplication") else {
+        return Vec::new();
+    };
+    let mut out: Vec<Retained<AnyObject>> = Vec::new();
+    let mut seen: Vec<*const AnyObject> = Vec::new();
+    let mut push = |ptr: *mut AnyObject| {
+        if ptr.is_null() || seen.contains(&(ptr as *const AnyObject)) {
+            return;
+        }
+        if let Some(retained) = unsafe { Retained::retain(ptr) } {
+            seen.push(ptr as *const AnyObject);
+            out.push(retained);
+        }
+    };
     unsafe {
         let app: Retained<AnyObject> = msg_send![class, sharedApplication];
-        let mut window: *mut AnyObject = msg_send![&*app, keyWindow];
-        if window.is_null() {
-            let windows: *mut AnyObject = msg_send![&*app, windows];
-            if !windows.is_null() {
-                window = msg_send![windows, firstObject];
+        let scenes: *mut AnyObject = msg_send![&*app, connectedScenes];
+        if !scenes.is_null() {
+            let scene_list: *mut AnyObject = msg_send![scenes, allObjects];
+            if !scene_list.is_null() {
+                let scene_count: usize = msg_send![scene_list, count];
+                for i in 0..scene_count {
+                    let scene: *mut AnyObject = msg_send![scene_list, objectAtIndex: i];
+                    if scene.is_null() {
+                        continue;
+                    }
+                    let has_windows: Bool = msg_send![scene, respondsToSelector: sel!(windows)];
+                    if !has_windows.as_bool() {
+                        continue;
+                    }
+                    let windows: *mut AnyObject = msg_send![scene, windows];
+                    if windows.is_null() {
+                        continue;
+                    }
+                    let count: usize = msg_send![windows, count];
+                    for j in 0..count {
+                        let win: *mut AnyObject = msg_send![windows, objectAtIndex: j];
+                        push(win);
+                    }
+                }
             }
         }
-        Retained::retain(window)
+        let key: *mut AnyObject = msg_send![&*app, keyWindow];
+        push(key);
+        let legacy: *mut AnyObject = msg_send![&*app, windows];
+        if !legacy.is_null() {
+            let count: usize = msg_send![legacy, count];
+            for i in 0..count {
+                let win: *mut AnyObject = msg_send![legacy, objectAtIndex: i];
+                push(win);
+            }
+        }
     }
+    out
+}
+
+#[cfg(target_os = "ios")]
+/// The app's own main window for the cover and capture shield. Prefers a
+/// visible normal-level (`windowLevel == 0.0`) key window from the connected
+/// scenes so transient overlay or keyboard windows (`UITextEffectsWindow`) are
+/// never picked instead.
+fn host_window() -> Option<Retained<AnyObject>> {
+    let windows = all_windows();
+    let pick = |predicate: &dyn Fn(&AnyObject) -> bool| -> Option<Retained<AnyObject>> {
+        windows
+            .iter()
+            .find(|w| predicate(w))
+            .cloned()
+    };
+    let is_normal = |w: &AnyObject| unsafe {
+        let hidden: Bool = msg_send![w, isHidden];
+        let level: f64 = msg_send![w, windowLevel];
+        !hidden.as_bool() && level == 0.0
+    };
+    let is_key = |w: &AnyObject| unsafe {
+        let key: Bool = msg_send![w, isKeyWindow];
+        key.as_bool()
+    };
+    pick(&|w| is_normal(w) && is_key(w))
+        .or_else(|| pick(&is_normal))
+        .or_else(|| pick(&is_key))
+        .or_else(|| windows.into_iter().next())
 }
 
 /// Nothing to watch anywhere else: Android sets a window property of its own

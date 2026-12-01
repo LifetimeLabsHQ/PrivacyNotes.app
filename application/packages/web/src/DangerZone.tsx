@@ -12,12 +12,13 @@ import { Button, Callout, Checkbox, TextField } from './ui';
 import { isDemoMode } from './demo';
 import { HelpChip } from './HelpChip';
 import { ensureLevel2, MfaCancelledError, mfaSessionIdentity } from './mfaStep';
-import { jwtPayloadPubkey, PHRASE_STORAGE_KEY } from './authStorage';
-import { announceSignOut, beginSignOutMark, endLiveSignIn } from './liveSignIn';
+import { jwtPayloadPubkey, ownsLocalData, PHRASE_STORAGE_KEY } from './authStorage';
+import { announceSignOut, beginSignOutMark, endLiveSignIn, hasLiveSignIn, holdsSignOutMark, signedOutSince, signInStamp, type SignInStamp } from './liveSignIn';
 import { trustAwareStorage } from './trustStorage';
 import { removeBiometricCredential, removePinWrappedPhrase } from './biometric';
 import { clearLocalOnlyFlagsSync, isLocalOnly } from './localOnly';
 import { clearLocalDataKey } from './localKey';
+import { stopBridge } from './bridge/bridgeNative';
 import { forgetFolder } from './markdownFolder/folderMemory';
 import { clearDestination } from './autoBackup/destination';
 import { clearPluginFolders } from './plugins/pluginStore';
@@ -44,6 +45,8 @@ export async function wipeThisDevice(
   authed: { encryptionKey: Uint8Array; signingPrivateKey: Uint8Array },
   supabase: ReturnType<typeof useAuth>['supabase'],
 ): Promise<void> {
+  // Stop the desktop local bridge listener before clearing local keys (5.2).
+  void stopBridge();
   const localOnlyVault = isLocalOnly();
   // A sync pass already in flight must not write the phrase back
   // between this wipe and the reload, here or in another tab of this
@@ -113,7 +116,14 @@ export async function wipeThisDevice(
   await remindersTeardownSettled(RELOAD_WAIT_MS);
 }
 
-export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void }) {
+/**
+ * `ownFiles`: the account's files are in its own storage (a developer build
+ * only; docs/contrib/own-storage.md, O3). A key record in any other state (a
+ * move not done, one moved back) leaves copies there too, so the dialog reads
+ * the record itself and says the storage is not touched for those as well; it
+ * offers the emptying only where this device can reach the storage.
+ */
+export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStarted: () => void; ownFiles?: boolean }) {
   const { t } = useTranslation('settings');
   const { auth, supabase } = useAuth();
   const authed = auth.status === 'authenticated' ? auth : null;
@@ -131,6 +141,27 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
   // We block server-side deletion until the user cancels their storage
   // sub in Paddle (surface-and-defer per gap #8).
   const [hasActiveSub, setHasActiveSub] = useState<boolean | null>(null);
+  // O3 (fig 14): how many files the person's storage holds, and whether this device empties it after the deletion.
+  const [hasRecord, setHasRecord] = useState(false);
+  /** Step 3: the account's notes, their history and its settings are in the storage too, so the words name them. */
+  const [ownNotes, setOwnNotes] = useState(false);
+  const own = ownFiles || hasRecord;
+  const [ownCount, setOwnCount] = useState<number | null>(null);
+  /** Whether this device reaches the storage now: the emptying is offered only then. */
+  const [ownOpen, setOwnOpen] = useState(false);
+  const [emptyOwn, setEmptyOwn] = useState(false);
+  /** What the emptying left after the deletion (-1: the storage did not list), shown before the wipe goes on. */
+  const [emptyLeft, setEmptyLeft] = useState<number | null>(null);
+  const goOn = useRef<(() => void) | null>(null);
+  const mounted = useRef(true);
+  // A dialog closed while it shows what was left, or before it got there: the wipe goes on all the same.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      goOn.current?.();
+    };
+  }, []);
 
   const authRef = useRef(authed);
   authRef.current = authed;
@@ -163,9 +194,26 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
     return () => { cancelled = true; };
   }, [expanded, authed, supabase, noServerAccount]);
 
+  useEffect(() => {
+    if (!expanded || !authed || noServerAccount) return;
+    let cancelled = false;
+    void (async () => {
+      const [use, rec] = await Promise.all([import('./ownStorageUse'), import('./ownStorageRecord')]);
+      const [row, choice] = await Promise.all([rec.readRecordRow(supabase, authed.pubkey).catch(() => null), use.ownStorageChoice(authed.pubkey)]);
+      if (cancelled) return;
+      setHasRecord(row !== null);
+      setOwnOpen(choice.use === 'bucket');
+      setOwnNotes(choice.use !== 'ours' && choice.notes === 'storage');
+      if (!ownFiles && row === null) return;
+      const size = await use.ownStorageSize(authed.pubkey).catch(() => null);
+      if (!cancelled) setOwnCount(size?.files ?? null);
+    })().catch(() => {});
+    return () => { cancelled = true; };
+  }, [ownFiles, expanded, authed, supabase, noServerAccount]);
+
   // What the local wipe destroys outright. Live while the panel is open,
   // and released before the wipe starts.
-  const atStake = useOnlyOnThisDevice(expanded && authed !== null && !busy);
+  const atStake = useOnlyOnThisDevice(expanded && authed !== null && !busy && emptyLeft === null);
 
   if (!authed) return null;
 
@@ -187,6 +235,32 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
     if (!authed || !canDelete) return;
     setBusy(true);
     setError(null);
+    // O3 (a developer build): the wipe's mark this dialog put down once our server deleted the account, before the
+    // emptying, and the sign-outs seen by then. The wipe goes on while this device's data is still this account's
+    // and no sign-in went live since: the mark is still ours, or a sign-out took it with no sign-in live after it
+    // (the account's own: its device row is gone, so a heartbeat signs it out, which writes its own mark). Another
+    // account's sign-in takes the data (the owner marker) or the mark (adoptLiveSignIn), and then nothing of it is
+    // wiped or marked.
+    let o3Ran = false;
+    let wipeMark: string | null = null;
+    let markedAt: SignInStamp | null = null;
+    // Another account took this device's data while delete-account was out: nothing of it is marked or wiped here.
+    let lost = false;
+    const markIfOurs = () => {
+      o3Ran = true;
+      if (!ownsLocalData(authed.pubkey)) {
+        lost = true;
+        return;
+      }
+      markedAt = signInStamp();
+      wipeMark = beginSignOutMark('wipe');
+    };
+    const stillOurs = () => {
+      if (lost || !ownsLocalData(authed.pubkey)) return false;
+      // A mark the store refused: the data's owner is all there is to go by.
+      if (wipeMark === null) return true;
+      return holdsSignOutMark(wipeMark) || (markedAt !== null && signedOutSince(markedAt) && !hasLiveSignIn());
+    };
 
     try {
       // Server deletion first (while we still have credentials).
@@ -214,6 +288,14 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
         }
         if (authRef.current?.pubkey !== authed.pubkey || mfaSessionIdentity(session) !== identity || jwtPayloadPubkey(session.access_token) !== authed.pubkey) throw new MfaCancelledError();
 
+        // O3, in the safe order (S4 of security-standards.md): the person's
+        // storage is read now, while the record still names it, and emptied
+        // only after the server's OK, from this device and only the
+        // account's own folder. A refused or dropped deletion leaves every
+        // file where it was.
+        let emptyAfter: Awaited<ReturnType<typeof import('./ownStorageUse')['ownStorageChoice']>> | null = null;
+        if (own && ownOpen && emptyOwn) emptyAfter = await (await import('./ownStorageUse')).ownStorageChoice(authed.pubkey);
+
         // Block any further sync calls before we kick off deletion. An
         // in-flight `sync()` started before this click can still land
         // upserts after the server delete - we can't abort it from out
@@ -232,12 +314,35 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
         // paused indefinitely. 60s is generous for a cold-start + DB ops.
         // See gap #43.
         const DELETE_TIMEOUT_MS = 60_000;
-        await Promise.race([
+        const deleting = () => Promise.race([
           deleteAccountServer(deleteArgs),
           new Promise<never>((_, reject) =>
             setTimeout(() => reject(new Error(t('danger.deleteTimeout'))), DELETE_TIMEOUT_MS),
           ),
         ]);
+        // O3: how many of the account's files the emptying left (-1: the storage did not list), when it ran.
+        let left: number | null = null;
+        if (emptyAfter?.use === 'bucket') {
+          const target = { files: emptyAfter.backend, objects: emptyAfter.objects };
+          const [{ keepPinWhile }, { emptyAccountStorage }] = await Promise.all([import('./ownStorageUse'), import('./ownStorageEmpty')]);
+          // The pin and secret stay from before the deletion, which takes the
+          // record with it, until the emptying ends (rule 10): a lookup in
+          // between finds no record and would drop them.
+          left = await keepPinWhile(async () => {
+            await deleting();
+            // The wipe's mark before the emptying, which can take long: a page that ends meanwhile finishes the wipe at its next start (signOutFinish.ts).
+            markIfOurs();
+            // One emptying for the files and every kind of step 3 (PR 7a, D7): the notes, their history and the settings go with the files.
+            return (await emptyAccountStorage(target).catch(() => null))?.left ?? -1;
+          });
+        } else {
+          await deleting();
+          // The emptying was asked for, but the storage closed on this device since the dialog opened: what stayed cannot be told.
+          if (own && ownOpen && emptyOwn) {
+            left = -1;
+            markIfOurs();
+          }
+        }
 
         // No second call: once the Auth user is gone no request of ours gets
         // past the session check. A sync that was already in flight is the
@@ -245,12 +350,28 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
         // last step takes exclusively, which then deletes what such a write
         // stored, and a later write finds no user and is refused.
         // Spec: packages/supabase/migrations/history/0136_deletion_file_bytes_pin_window.sql
+
+        // Only while the mark is still ours: one a sign-out took, or one the store refused, does not wait.
+        if ((left !== null) && left !== 0 && mounted.current && wipeMark !== null && holdsSignOutMark(wipeMark) && stillOurs()) {
+          // The account is gone; what stayed in the storage is said before the wipe goes on, which a Done (or closing the dialog) lets go.
+          setEmptyLeft(left);
+          setBusy(false);
+          await new Promise<void>((resolve) => { goOn.current = resolve; });
+          goOn.current = null;
+          setBusy(true);
+        }
       }
 
       // Local wipe - always runs when server is deleted (the session
       // is gone), and optionally runs on its own ("wipe this device").
       if (effectiveDeleteLocal) {
-        if (authRef.current?.pubkey !== authed.pubkey) throw new MfaCancelledError();
+        // O3: once the account is gone its session may end during the emptying
+        // or the wait for Done, and the wipe goes on for it (stillOurs); but
+        // never once another account signed in. A release build checks as it
+        // always did.
+        const ended = (wipeMark !== null) && authRef.current === null;
+        if (authRef.current?.pubkey !== authed.pubkey && !ended) throw new MfaCancelledError();
+        if (o3Ran && !stillOurs()) throw new MfaCancelledError();
         await wipeThisDevice(authed, supabase);
       }
 
@@ -312,7 +433,7 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
       <Checkbox
         checked={effectiveDeleteLocal}
         onChange={(e) => setDeleteLocal(e.target.checked)}
-        disabled={busy || deleteServer}
+        disabled={busy || deleteServer || emptyLeft !== null}
         label={t('danger.localLabel')}
         description={
           <>
@@ -326,10 +447,31 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
         <Checkbox
           checked={deleteServer}
           onChange={(e) => setDeleteServer(e.target.checked)}
-          disabled={busy}
+          disabled={busy || emptyLeft !== null}
           label={t('danger.cloudLabel')}
           description={t('danger.cloudDesc')}
         />
+      )}
+
+      {own && deleteServer && (
+        <Callout tone="warning" title={t('ownStorage:app.deleteTitle')}>
+          {ownNotes ? t('ownStorage:app.deleteBodyNotes') : ownCount !== null ? t('ownStorage:app.deleteBody', { count: ownCount }) : t('ownStorage:app.deleteBodyUncounted')}
+        </Callout>
+      )}
+      {own && ownOpen && deleteServer && (
+        <Checkbox
+          checked={emptyOwn}
+          onChange={(e) => setEmptyOwn(e.target.checked)}
+          disabled={busy || emptyLeft !== null}
+          label={t(ownNotes ? 'ownStorage:app.deleteEmptyNotes' : 'ownStorage:app.deleteEmpty')}
+          description={t('ownStorage:app.deleteVersions')}
+        />
+      )}
+      {(emptyLeft !== null) && (
+        <Callout tone="danger">
+          <p>{emptyLeft > 0 ? t(ownNotes ? 'ownStorage:app.deleteLeftNotes' : 'ownStorage:app.deleteLeft', { count: emptyLeft }) : t('ownStorage:app.deleteLeftUnknown')}</p>
+          <Button action="done" className="mt-3" onClick={() => goOn.current?.()} />
+        </Callout>
       )}
 
       {localOnly && atStakeLine && (
@@ -348,7 +490,7 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
         type="text"
         value={confirmText}
         onChange={(e) => setConfirmText(e.target.value)}
-        disabled={busy}
+        disabled={busy || emptyLeft !== null}
         placeholder="DELETE"
         autoComplete="off"
         {...NO_TEXT_ASSIST}
@@ -368,14 +510,14 @@ export function DangerZone({ onDeleteStarted }: { onDeleteStarted: () => void })
             setConfirmText('');
             setError(null);
           }}
-          disabled={busy}
+          disabled={busy || emptyLeft !== null}
           className="flex-1"
         />
         <Button
           action="delete"
           variant="danger"
           onClick={() => void handleDelete()}
-          disabled={!canDelete || busy}
+          disabled={!canDelete || busy || emptyLeft !== null}
           className="flex-1"
         >
           {busy ? t('danger.deleting') : t('danger.deletePermanently')}

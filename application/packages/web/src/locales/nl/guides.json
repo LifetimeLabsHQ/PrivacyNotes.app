@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Je Craft-space exporteren",
+      "metaTitle": "Je Craft-notities exporteren - PrivacyNotes",
+      "lead": "Exporteer je Craft-space als Markdown of TextBundle, en PrivacyNotes bouwt je mappen opnieuw op, maakt van Craft-links notitielinks, zet markeringen, toggles en aandachtsblokken om en importeert je afbeeldingen en bestanden.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Het menu met drie puntjes van Craft All Docs, rechts geopend, met Show Daily Notes, Import, Export as Markdown en Export as TextBundle.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Je hele space als Markdown exporteren",
+          "steps": [
+            "Open Craft op het web of op je computer en klik links in de zijbalk op All Docs.",
+            "Klik rechtsboven bij de documentenlijst op het menu met drie puntjes (...).",
+            "Kies \"Export as Markdown\". Dit is gratis bij elk Craft-abonnement en bundelt je mappen, notities, afbeeldingen en bijgevoegde bestanden in één archief.",
+            "Zodra Craft de export heeft gebouwd, klik je op Download en sla je het .zip-bestand op. Slaat Craft Web het bestand op zonder extensie (met de naam \"zip\"), wijzig dan de naam zodat die op .zip eindigt.",
+            "Sleep die .zip zoals hij is in PrivacyNotes, zonder hem uit te pakken."
+          ],
+          "p": [
+            "Gebruik je Craft Plus en heb je al als TextBundle geëxporteerd? Sleep dan dat .zip- of .textpack-bestand op dezelfde Craft-rij. Een enkel document via Share > Export > Markdown (.md) wordt ook los geïmporteerd, al blijven afbeeldingen bij exports van één bestand externe links."
+          ]
+        },
+        {
+          "h": "Kies Markdown of TextBundle, niet PDF of Word",
+          "p": [
+            "Exports als PDF, Image en MS Word maken je documenten plat en laten links tussen pagina's vallen. Kies \"Export as Markdown\" bij All Docs, zodat je maphiërarchie, afbeeldingen, pdf's en andere bijlagen samen in .assets-mappen worden gebundeld."
+          ]
+        },
+        {
+          "h": "Wat er meekomt",
+          "p": [
+            "Mappen worden genest opgebouwd zoals jij ze had georganiseerd, en documenten in Unsorted komen op het hoogste niveau binnen. Subpagina's en kaarten voegt Craft onder koppen in, dus hun tekst blijft binnen de bovenliggende notitie.",
+            "Koppen, vet, cursief, doorgehaald, inline code, Craft-markeringen (::tekst::), codeblokken met de taal erbij, inline wiskunde en wiskundeblokken, tabellen, geneste lijsten, scheidingslijnen en takenlijsten komen mee. Toggles worden inklapbare blokken, Block decorations worden aandachtsblokken, [interne Craft-links worden notitielinks](/nl/help/note-links), inline #tags blijven tags, en afbeeldingen, pdf's, audio en andere bijgevoegde bestanden worden in je opslag geïmporteerd.",
+            "Daily Notes met inhoud worden geïmporteerd als dagboeknotities op hun eigen datum, en een Task inbox of Task logbook met inhoud wordt geïmporteerd als takenlijst. Craft laat sterren en documenten in Recently Deleted weg uit zijn export."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Je Anytype-space exporteren",

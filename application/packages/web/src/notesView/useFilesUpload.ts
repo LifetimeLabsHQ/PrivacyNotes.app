@@ -6,6 +6,7 @@ import { fetchQuotaUsage } from '../devices';
 import { isUnsyncedLocalVault } from '../localOnly';
 import type { AttachmentStore } from '../attachmentStore';
 import { formatFileSize, validateAttachment } from '../attachmentValidation';
+import { PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { proUnlocked } from '../demo';
 import { currentImageOptions, isSupportedImage, processImage } from '../imageProcessing';
 import type { LocalNote } from '../db';
@@ -18,6 +19,7 @@ import { holdLockReload } from '../lockReload';
 import { createNote } from '../notesRepo';
 import type { FileUploadEntry } from '../UploadProgressModal';
 import type { View } from '../views';
+import { isPermanentUploadError } from '../blobStore';
 
 /**
  * A file whose bytes are read only when its turn in the upload comes: the
@@ -298,6 +300,14 @@ export function useFilesUpload({
    *  for good on their size. A file that failed for a reason that can pass
    *  (no room yet, a failed read, a failed local store) is left out, so the
    *  share inbox keeps it. */
+  /** A server upload that failed, as the row says it: for an account in its own storage, that the file waits here (its store's message is no sentence). */
+  function uploadFailed(err: unknown, message: string, store: AttachmentStore): string {
+    if (!store.inOwnStorageNow()) return message;
+    // A refusal for good (the storage's size limit; the store marks it) is never tried again: "kept until it takes it" would not be true.
+    const forGood = (err as { refusedForGood?: unknown } | null)?.refusedForGood === true || isPermanentUploadError(message);
+    return forGood ? t('ownStorage:app.uploadRefused') : t('ownStorage:app.uploadKept');
+  }
+
   async function doAttachmentUpload<T extends UploadSource>(
     fileArr: T[],
     store: AttachmentStore,
@@ -349,6 +359,8 @@ export function useFilesUpload({
       } catch {
         freeBytes = null;
       }
+      // Files of an account in its own storage use none of our room; the per-file cap above still reads our plan (O2).
+      if (freeBytes !== null && (await store.inOwnStorage())) freeBytes = null;
     }
     if (!current()) return [];
 
@@ -359,7 +371,7 @@ export function useFilesUpload({
       // is null before the first sync, which validated an add-on holder
       // against the plain Pro limit while the pane hint said otherwise.
       // Checked on the size alone, so a file read later is refused unread.
-      const v = validateAttachment(source, proUnlocked(auth.isPro), (maxTotalBytes ?? quotaRef.current?.maxBytes ?? 0) > 500 * 1000 * 1000);
+      const v = validateAttachment(source, proUnlocked(auth.isPro), (maxTotalBytes ?? quotaRef.current?.maxBytes ?? 0) > PRO_BASE_STORAGE_BYTES);
       if (!v.ok) {
         initial[i] = { ...initial[i]!, status: 'failed', error: v.error };
         if (current()) setUploadEntries([...initial]);
@@ -435,7 +447,7 @@ export function useFilesUpload({
               initial[row] = {
                 ...initial[row]!,
                 status: 'failed',
-                error: uploadMsg,
+                error: uploadFailed(uploadErr, uploadMsg, store),
                 ...(quota ? { errorCode: 'storage-full-kept' as const } : {}),
               };
               setUploadEntries([...initial]);
@@ -464,7 +476,7 @@ export function useFilesUpload({
             initial[i] = {
               ...initial[i]!,
               status: 'failed',
-              error: uploadMsg,
+              error: uploadFailed(uploadErr, uploadMsg, store),
               ...(quota ? { errorCode: 'storage-full-kept' as const } : {}),
             };
           }

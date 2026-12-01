@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "description": "Lets the macOS main window drag from empty header strips under the overlay title bar (#1067). macOS only, scoped to main; About and Ninja manage their own grants.",
+  "identifier": "macos-titlebar",
+  "permissions": ["core:window:allow-start-dragging"],
+  "platforms": ["macOS"],
+  "windows": ["main"]
+}

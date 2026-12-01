@@ -26,7 +26,6 @@ import androidx.core.app.RemoteInput
 import app.tauri.Logger
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.PluginManager
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.json.JSONException
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -131,6 +130,7 @@ class TauriNotificationManager(
 
   private fun trigger(notificationManager: NotificationManagerCompat, notification: Notification): Int {
     dismissVisibleNotification(notification.id)
+    storage.forgetShown(listOf(notification.id))
     cancelTimerForNotification(notification.id)
     buildNotification(notificationManager, notification)
 
@@ -270,7 +270,12 @@ class TauriNotificationManager(
           notificationAction.title,
           actionPendingIntent
         )
-        if (notificationAction.input == true) {
+        // No reply box in a notification when the app has own storage
+        // (`input: true` is then ignored): a script could show one while the
+        // prompt for a storage secret is open, and what the person types there
+        // comes back to the page. The app's own actions take no text.
+        // PrivacyNotes patch; see own-storage.md, PR 4, rule 13.
+        if (notificationAction.input == true && !appHasOwnStorage(context)) {
           val remoteInput = RemoteInput.Builder(REMOTE_INPUT_KEY).setLabel(
             notificationAction.title
           ).build()
@@ -425,22 +430,22 @@ class TauriNotificationManager(
   }
 
   /** Shows again, without sound, what keepShown recorded (an app update
-   *  removed it from the screen). */
+   *  or device restart removed it from the screen). */
   fun showAgain(records: List<JSONObject>) {
     val notificationManager = NotificationManagerCompat.from(context)
     for (record in records) {
       try {
         val notification = Notification()
         notification.id = record.getInt("id")
-        notification.title = record.optString("title").takeIf { record.has("title") }
-        notification.body = record.optString("body").takeIf { record.has("body") }
-        notification.largeBody = record.optString("largeBody").takeIf { record.has("largeBody") }
-        notification.summary = record.optString("summary").takeIf { record.has("summary") }
-        notification.actionTypeId = record.optString("actionTypeId").takeIf { record.has("actionTypeId") }
-        notification.channelId = record.optString("channelId").takeIf { record.has("channelId") }
-        notification.group = record.optString("group").takeIf { record.has("group") }
+        notification.title = record.optString("title").takeIf { !record.isNull("title") }
+        notification.body = record.optString("body").takeIf { !record.isNull("body") }
+        notification.largeBody = record.optString("largeBody").takeIf { !record.isNull("largeBody") }
+        notification.summary = record.optString("summary").takeIf { !record.isNull("summary") }
+        notification.actionTypeId = record.optString("actionTypeId").takeIf { !record.isNull("actionTypeId") }
+        notification.channelId = record.optString("channelId").takeIf { !record.isNull("channelId") }
+        notification.group = record.optString("group").takeIf { !record.isNull("group") }
         notification.isAutoCancel = record.optBoolean("autoCancel")
-        notification.visibility = if (record.has("visibility")) record.getInt("visibility") else null
+        notification.visibility = if (!record.isNull("visibility")) record.getInt("visibility") else null
         notification.shownAt = record.getLong("when")
         buildNotification(notificationManager, notification)
       } catch (ex: Exception) {
@@ -507,6 +512,19 @@ class TauriNotificationManager(
   }
 }
 
+/**
+ * True in an app built with own storage: the app's resource
+ * `bool/privacynotes_own_storage`, which its Gradle build makes from the
+ * property `ownStorage`. Read through the context, so every path honours it,
+ * the receivers that rebuild notifications after a reboot or an update
+ * included. No such resource: false, the plugin's own behaviour.
+ * PrivacyNotes patch; see own-storage.md, PR 4, rule 13.
+ */
+internal fun appHasOwnStorage(context: Context): Boolean {
+  val id = context.resources.getIdentifier("privacynotes_own_storage", "bool", context.packageName)
+  return id != 0 && context.resources.getBoolean(id)
+}
+
 class NotificationDismissReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val intExtra =
@@ -515,7 +533,7 @@ class NotificationDismissReceiver : BroadcastReceiver() {
       Logger.error(Logger.tags("Notification"), "Invalid notification dismiss operation", null)
       return
     }
-    val notificationStorage = NotificationStorage(context, ObjectMapper())
+    val notificationStorage = NotificationStorage(context, NotificationStorage.storageObjectMapper())
     notificationStorage.forgetShown(listOf(intExtra))
     val isRemovable =
       intent.getBooleanExtra(NOTIFICATION_IS_REMOVABLE_KEY, true)
@@ -545,7 +563,7 @@ class TimedNotificationPublisher : BroadcastReceiver() {
     if (id == Int.MIN_VALUE) {
       Logger.error(Logger.tags("Notification"), "No valid id supplied", null)
     }
-    val storage = NotificationStorage(context, ObjectMapper())
+    val storage = NotificationStorage(context, NotificationStorage.storageObjectMapper())
 
     val savedNotification = storage.getSavedNotification(id.toString())
     if (savedNotification != null) {
@@ -605,29 +623,41 @@ class TimedNotificationPublisher : BroadcastReceiver() {
 }
 
 class LocalNotificationRestoreReceiver : BroadcastReceiver() {
+  companion object {
+    /** Drop missed one-shot alarms older than 24 h on boot (matching
+     *  RANG_KEPT_MS in useReminders.tsx) so a multi-day power-off never
+     *  triggers a burst of stale reminders that taps can no longer open. */
+    const val MAX_RESTORE_PAST_MS = 24L * 60 * 60 * 1000
+  }
+
   @SuppressLint("ObsoleteSdkInt")
   override fun onReceive(context: Context, intent: Intent) {
+    // Credential-encrypted storage is only available after unlock, and Android
+    // always delivers BOOT_COMPLETED once unlocked (even with no lock screen).
     if (SDK_INT >= Build.VERSION_CODES.N) {
+      if (intent.action == Intent.ACTION_LOCKED_BOOT_COMPLETED) return
       val um = context.getSystemService(
         UserManager::class.java
       )
       if (um == null || !um.isUserUnlocked) return
     }
-    val storage = NotificationStorage(context, ObjectMapper())
+    val storage = NotificationStorage(context, NotificationStorage.storageObjectMapper())
     var config: PluginConfig? = null
     try {
       config = PluginManager.loadConfig(context, "notification", PluginConfig::class.java)
     } catch (ex: Exception) {
       ex.printStackTrace()
     }
+    val notificationManager = TauriNotificationManager(storage, null, context, config)
     // An update removes the app's notifications from the screen but keeps
     // its alarms: show again what was on screen (beta issue #808).
     if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-      TauriNotificationManager(storage, null, context, config).showAgain(storage.getShown())
+      notificationManager.showAgain(storage.getShown())
       return
     }
-    // A restart clears the screen too, and nothing is shown again after it.
-    storage.forgetAllShown()
+    // A restart clears both AlarmManager and the shade: reschedule saved
+    // future alarms and silently restore undismissed reminders (#1000).
+    val nowMs = System.currentTimeMillis()
     val ids = storage.getSavedNotificationIds()
     val notifications = mutableListOf<Notification>()
     val updatedNotifications = mutableListOf<Notification>()
@@ -635,11 +665,14 @@ class LocalNotificationRestoreReceiver : BroadcastReceiver() {
       val notification = storage.getSavedNotification(id) ?: continue
       val schedule = notification.schedule
       if (schedule != null && schedule is NotificationSchedule.At) {
-        val at: Date = schedule.date
-        if (at.before(Date())) {
+        val atMs = schedule.date.time
+        if (atMs < nowMs - MAX_RESTORE_PAST_MS) {
+          storage.deleteNotification(id)
+          continue
+        }
+        if (atMs < nowMs) {
           // modify the scheduled date in order to show notifications that would have been delivered while device was off.
-          val newDateTime = Date().time + 15 * 1000
-          schedule.date = Date(newDateTime)
+          schedule.date = Date(nowMs + 15 * 1000)
           updatedNotifications.add(notification)
         }
       }
@@ -649,7 +682,19 @@ class LocalNotificationRestoreReceiver : BroadcastReceiver() {
       storage.appendNotifications(updatedNotifications)
     }
 
-    val notificationManager = TauriNotificationManager(storage, null, context, config)
-    notificationManager.schedule(notifications)
+    val scheduledIds = mutableSetOf<Int>()
+    for (notification in notifications) {
+      try {
+        notificationManager.schedule(notification)
+        scheduledIds.add(notification.id)
+      } catch (ex: Exception) {
+        Logger.error(Logger.tags("Notification"), "Could not reschedule notification ${notification.id}", ex)
+      }
+    }
+    val shown = storage.getShown().filter { record ->
+      val id = record.optInt("id", Int.MIN_VALUE)
+      id != Int.MIN_VALUE && id !in scheduledIds
+    }
+    notificationManager.showAgain(shown)
   }
 }

@@ -241,6 +241,61 @@ export function noteLinkTargets(body: string): string[] {
   return noteLinkEntries(body).map((e) => e.target);
 }
 
+export type NoteLinkSegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'link'; target: string; label?: string };
+
+function isEscaped(text: string, index: number): boolean {
+  let slashes = 0;
+  for (let i = index - 1; i >= 0 && text[i] === '\\'; i--) slashes++;
+  return slashes % 2 === 1;
+}
+
+/**
+ * Split a line (or short body) into text runs and `[[note-link]]` segments,
+ * skipping code spans, `![[embeds]]`, and backslash-escaped `\[[`. Consumes
+ * any trailing `SUGGESTED_LINK_MARKER` so callers never print it as text.
+ */
+export function splitNoteLinkSegments(body: string): NoteLinkSegment[] {
+  if (!body) return [];
+  if (!body.includes('[[')) return [{ kind: 'text', text: body }];
+  const out: NoteLinkSegment[] = [];
+  let emitted = 0;
+  const pushText = (start: number, end: number) => {
+    if (end <= start) return;
+    const chunk = body.slice(start, end);
+    const prev = out[out.length - 1];
+    if (prev && prev.kind === 'text') prev.text += chunk;
+    else out.push({ kind: 'text', text: chunk });
+  };
+  const scan = (text: string, offset: number) => {
+    NOTE_LINK_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = NOTE_LINK_RE.exec(text)) !== null) {
+      if (m[1] === undefined) continue;
+      const abs = offset + m.index;
+      if (abs > 0 && body[abs - 1] === '!') continue;
+      if (isEscaped(body, abs)) continue;
+      const target = (m[1] ?? '').trim();
+      if (!target) continue;
+      const label = (m[2] ?? '').trim() || undefined;
+      let end = abs + m[0].length;
+      if (body.startsWith(SUGGESTED_LINK_MARKER, end)) end += SUGGESTED_LINK_MARKER.length;
+      pushText(emitted, abs);
+      out.push(label ? { kind: 'link', target, label } : { kind: 'link', target });
+      emitted = end;
+    }
+  };
+  let cursor = 0;
+  for (const span of codeSpans(body)) {
+    if (cursor < span.start) scan(body.slice(cursor, span.start), cursor);
+    cursor = span.end;
+  }
+  if (cursor < body.length) scan(body.slice(cursor), cursor);
+  pushText(emitted, body.length);
+  return out;
+}
+
 /**
  * Point every `[[oldTitle]]` and `[[oldTitle|label]]` in `body` at `newTitle`.
  * A display label is kept as the user wrote it; a link with no label follows

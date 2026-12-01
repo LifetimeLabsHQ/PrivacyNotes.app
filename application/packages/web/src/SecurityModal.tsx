@@ -7,7 +7,7 @@ import { useUnsyncedLocalVault } from './localOnly';
 import { DemoAccountTeaser } from './DemoAccountTeaser';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
 import { SettingsTabStrip, settingsTabClass } from './settingsUI';
-import { Modal } from './ui';
+import { Modal, SettingsTabLabel } from './ui';
 import { passkeysReleased } from './passkeysRelease';
 import { BiometricTab } from './security/BiometricTab';
 import { PhraseTab } from './security/PhraseTab';
@@ -123,7 +123,13 @@ export function SecurityModal({
       </TabButton>
       <TabButton setting="security.twoFactor" active={tab === 'twoFactor'} onClick={() => pickTab('twoFactor')}>
         <Shield className="text-accent" aria-hidden="true" />
-        <span>{t(passkeysShown ? 'modal.tabTwoFactorPasskeys' : 'modal.tabTwoFactor')}</span>
+        <span>
+          {passkeysShown ? (
+            <SettingsTabLabel full={t('modal.tabTwoFactorPasskeys')} short={t('modal.tabTwoFactor')} />
+          ) : (
+            t('modal.tabTwoFactor')
+          )}
+        </span>
       </TabButton>
     </SettingsTabStrip>
   );
@@ -155,6 +161,8 @@ export function SecurityModal({
     {tab === 'pin' && (
       <PinTab
         phrase={phrase}
+        pubkey={pubkey}
+        localOnly={localOnly}
         onOpenLockTab={() => pickTab('biometric')}
         userSettings={userSettings}
         onSettingsChange={onSettingsChange}

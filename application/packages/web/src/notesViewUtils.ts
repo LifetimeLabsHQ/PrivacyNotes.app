@@ -7,8 +7,9 @@ import { isUntouchedKanbanBody } from './kanbanLayout';
 import type { NoteType } from '@notes/shared';
 import type { LocalNote } from './db';
 import type { Space } from './spaces';
-import { indexedBodyText, indexedPlaceText, isPhraseQuery } from './search';
-import { foldForMatch, textMatcher } from './textMatch';
+import { gatedSearchCopy, indexedBodyText, indexedPlaceText, isPhraseQuery, notesHolding, searchNotes } from './search';
+import { foldForMatch, parseSearchQuery, queryMatchesFields, textMatcher } from './textMatch';
+import { effectiveNoteTags } from './inlineTags';
 import { MARKDOWN_NOTE_TYPES, isKnownNoteType, traitsOf } from './noteTypes';
 import { SCHEDULE_KEYS, dayNumber, occurrencesOf, scheduleOf, shiftDay, spanLength, withSchedule, type Schedule } from './schedule';
 export { MARKDOWN_NOTE_TYPES, isKnownNoteType } from './noteTypes';
@@ -22,14 +23,15 @@ import { isEmptyScene, parseScene, sceneText } from './drawing/scene';
 import type { PinGatePurpose } from './ProtectedNoteGate';
 import type { NoteConflict } from './sync';
 import { isDelimiterRow, isTableMarker } from './tableDelimiterRow';
-import { bindingCaps, bindingText, visibleBindings } from './commandKeys';
-import { DESKTOP_APP, KEY_OS } from './shortcutMatch';
 import { hasLoggedTrackers } from './trackerTypes';
 import { attachmentLinks } from './fileNames';
 import { ANY_PICTURE, FILE_LINK, MEDIA_PICTURE, markdownLinks } from './linkScan';
 import { INLINE_ICON_RE } from './editorIconSyntax';
-import { parseTaskReminderSpec, TASK_REMINDER_RE } from './taskReminderSyntax';
+import { extractDatedOpenTasksFromBody, parseTaskReminderSpec, TASK_REMINDER_RE, type TaskReminder } from './taskReminderSyntax';
+import { TASK_PRIORITY_RE } from './taskPrioritySyntax';
+import { parseTaskDoneSpec, TASK_DONE_RE } from './taskDoneSyntax';
 import { withoutDoodleData } from './doodle/doodleFence';
+import { effectiveVaultAlerts, isVaultItemType, vaultExpiryDay, type VaultDayAlert } from './vaultExpiry';
 
 // ── Server-cost estimation ────────────────────────────────────────
 //
@@ -319,9 +321,11 @@ function stripInlineMarkdown(line: string): string {
     // editorInlineSyntax.ts, so "a == b" stays as typed.
     .replace(/==(?![\s=])([^\n]*?)==/g, (run, inner: string) => (inner && !/\s$/.test(inner) ? inner : run))
     // :icon[name] and :logo[name] -> nothing: an icon in the text is a
-    // picture, not words. Same for :remind[...] task reminder directives.
+    // picture, not words. Same for :remind[...], :p[1..3] and :done[...] task directives.
     .replace(INLINE_ICON_RE, '')
     .replace(TASK_REMINDER_RE, (run, inner: string) => (parseTaskReminderSpec(inner) ? '' : run))
+    .replace(TASK_PRIORITY_RE, '')
+    .replace(TASK_DONE_RE, (run, inner: string) => (parseTaskDoneSpec(inner) ? '' : run))
     // [text](url) -> text; an empty one ("[](url)", left when its text was a
     // picture, as a clipped page writes a linked image) -> "". The hover text
     // of [text](url "hover text") goes whole: a `"` inside it is escaped on
@@ -418,25 +422,112 @@ export function stripToPlainText(line: string): string {
 }
 
 /**
- * Whether a note says `query` as typed: several terms (`isPhraseQuery`), in
- * that order, within one line of the text the index reads
- * (`indexedBodyText`, so a vault password is never consulted) or in the
- * title. Case, runs of whitespace and inline markup do not count, because
- * the reader is matching what the editor shows; the raw line is tried too,
- * for a string the stripper would eat, like a name with underscores. The
- * check is `textMatcher`, the matcher every other list uses, and it folds
- * both sides as the index does, so the differences the index ignores, such
- * as accents, do not count here either. One term is never a phrase. The list
- * holds only the hits that say the phrase (GitHub #288).
+ * Whether `n` holds `phrase` as a contiguous match inside its title, place
+ * name, tags, or one line of `indexedBodyText` (so a vault password is never
+ * consulted). Case, runs of whitespace and inline markup do not count; the
+ * raw line is tried too for strings the stripper would eat (underscores).
  */
-export function noteSaysPhrase(n: LocalNote, query: string): boolean {
-  if (!isPhraseQuery(query)) return false;
-  const says = textMatcher(query);
+function noteContainsExact(n: LocalNote, phrase: string): boolean {
+  const says = textMatcher(phrase);
   if (says(n.title) || says(indexedPlaceText(n))) return true;
+  for (const tag of effectiveNoteTags(n)) if (says(tag)) return true;
   for (const line of indexedBodyText(n).split(/\r?\n/)) {
     if (says(stripToPlainText(line)) || says(line)) return true;
   }
   return false;
+}
+
+/**
+ * Whether a note says `query` as typed: several terms (`isPhraseQuery`), in
+ * that order, within one line of the text the index reads
+ * (`indexedBodyText`, so a vault password is never consulted), in its title,
+ * place name, or tags. One term is never a phrase. Used to boost exact phrase
+ * hits ahead of scattered multi-word matches and to enforce quoted phrases or
+ * single punctuated tokens (GitHub #288, #1059).
+ */
+export function noteSaysPhrase(n: LocalNote, query: string): boolean {
+  if (!isPhraseQuery(query)) return false;
+  return noteContainsExact(n, query);
+}
+
+/**
+ * Check any strict contiguous terms in `query` against `n`: explicitly quoted
+ * phrases (`"clean up"`, `"cleanup"`) and single whitespace tokens split by
+ * punctuation or CJK segmentation (`encrypted-images`, `crypto.ts`). Plain
+ * space-separated words pass unconditionally so they can match anywhere.
+ */
+export function noteMatchesStrictTerms(n: LocalNote, query: string): boolean {
+  const terms = parseSearchQuery(query);
+  for (const term of terms) {
+    if (term.quoted || isPhraseQuery(term.raw)) {
+      if (!noteContainsExact(n, term.raw)) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Shared list search over a candidate array: ranked MiniSearch AND hits first,
+ * then multi-term substring and compound-split matches (`notesHolding`) and
+ * optional date hits in fallback order. Multi-word queries match all terms in
+ * any order across title, body, tags and place, with exact-phrase hits ranked
+ * first; quoted phrases (`"..."`) and single punctuated tokens stay strict.
+ * Used by both `NotesView` and the desktop bridge host.
+ * Spec: docs/internal/plans/cli-local-access.md (section 5.4)
+ */
+export function filterNotesByListSearch(
+  query: string,
+  list: readonly LocalNote[],
+  opts?: {
+    dated?: ReadonlySet<string>;
+    isGated?: (n: LocalNote) => boolean;
+    compareFallback?: (a: LocalNote, b: LocalNote) => number;
+  },
+): LocalNote[] {
+  const terms = parseSearchQuery(query);
+  const dated = opts?.dated;
+  if (terms.length === 0 && !dated?.size) return [];
+
+  const hitIds = searchNotes(query);
+  const byId = new Map(list.map((n) => [n.id, n] as const));
+  const ordered: LocalNote[] = [];
+  for (const id of hitIds) {
+    const hit = byId.get(id);
+    if (hit) ordered.push(hit);
+  }
+  const ranked = new Set(hitIds);
+  const holding = notesHolding(query);
+  const extra = list.filter((n) => (holding.has(n.id) || Boolean(dated?.has(n.id))) && !ranked.has(n.id));
+  if (opts?.compareFallback) extra.sort(opts.compareFallback);
+  ordered.push(...extra);
+
+  const isGated = opts?.isGated;
+  const strictTerms = terms.filter((t) => t.quoted || isPhraseQuery(t.raw));
+  const gatedMatch = isGated ? queryMatchesFields(query) : null;
+  const filtered = ordered.filter((n) => {
+    if (dated?.has(n.id)) return true;
+    const gated = Boolean(isGated?.(n));
+    if (gated && gatedMatch && !gatedMatch([n.title, ...n.tags])) return false;
+    if (strictTerms.length > 0) {
+      const safe = gated ? gatedSearchCopy(n) : n;
+      for (const term of strictTerms) {
+        if (!noteContainsExact(safe, term.raw)) return false;
+      }
+    }
+    return true;
+  });
+
+  if (terms.length >= 2 && !terms.some((t) => t.quoted)) {
+    const exact: LocalNote[] = [];
+    const rest: LocalNote[] = [];
+    for (const n of filtered) {
+      const safe = isGated?.(n) ? gatedSearchCopy(n) : n;
+      if (noteSaysPhrase(safe, query)) exact.push(n);
+      else rest.push(n);
+    }
+    return [...exact, ...rest];
+  }
+  return filtered;
 }
 
 /** The line that opens or closes a code block, with its language: syntax,
@@ -841,7 +932,9 @@ export function deriveExcerpt(n: LocalNote, long = false): string {
   if (n.type === 'ssh-key') {
     try {
       const data = JSON.parse(n.body);
-      return typeof data.label === 'string' && data.label ? data.label : i18n.t('shell:noteRow.noLabel');
+      const host = typeof data.host === 'string' ? data.host : '';
+      const label = typeof data.label === 'string' ? data.label : '';
+      return host || label || i18n.t('shell:noteRow.noLabel');
     } catch { return ''; }
   }
   // Drawings: the words of its text boxes, never the scene JSON.
@@ -877,19 +970,6 @@ export function deriveExcerpt(n: LocalNote, long = false): string {
   if (lines.length) return lines.join('\n').slice(0, LONG_EXCERPT_CHARS);
   return imageExcerpt(n.body);
 }
-
-// The new-note key of this device and app, from the command list: ⌘N in the
-// desktop apps, ⌥⇧N in a browser, which keeps Mod+N for a new window.
-export const isMacPlatform =
-  typeof navigator !== 'undefined' &&
-  /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-const newNoteKey = visibleBindings('newNote', KEY_OS, DESKTOP_APP)[0]!;
-export const hotkeyKeys = bindingCaps(newNoteKey, KEY_OS);
-export const hotkeyLabel = bindingText(newNoteKey, KEY_OS);
-// The spelled-out form ("Option + Shift + N") is NOT here: key-cap names are
-// localized (de "Umschalt", fr "Maj"), so it lives in the notes catalog as
-// footer.newNoteHintMac / footer.newNoteHintOther and is picked with
-// isMacPlatform at the call site. The chips above stay code-side and symbolic.
 
 // ── Journal entry dates ───────────────────────────────────────────
 //
@@ -987,7 +1067,10 @@ export function journalEntriesByDay(notes: readonly LocalNote[]): Map<string, st
 
 /** The item types a calendar day can hold: the four that keep a day in
  *  `trackers.journalDate`, and a contact on its birthday. */
-export type DayKind = 'event' | 'journal' | 'note' | 'task' | 'contact';
+/** The item types a calendar shows: an event, a journal entry, a note or task
+ *  list with a day in `trackers.journalDate`, a contact on its birthday, or a
+ *  vault item on its expiration day. */
+export type DayKind = 'event' | 'journal' | 'note' | 'task' | 'contact' | 'vault';
 
 /** One item the calendar offers for a day: its type, its space (null with
  *  Spaces off) and the title the chooser shows, plus what the large calendar
@@ -1013,6 +1096,8 @@ export type DayEntry = {
   /** The subscribed calendar a read-only event comes from (#619). Such an
    *  entry is never dragged, selected or edited, and has no item behind it. */
   feed?: string;
+  /** 0-based line index when this entry is an individual dated checkbox inside a note (#1013). */
+  taskLine?: number;
 };
 
 /** What a calendar reads: whether a day holds anything, and what. */
@@ -1200,16 +1285,22 @@ function itemDayOf(n: LocalNote): string | null {
   return null;
 }
 
-/** Whether an item shows on a calendar: a day of its own, or a birthday or
- *  another labelled date on a contact its PIN does not guard. */
+/** Whether an item shows on a calendar: a day of its own, an open dated task
+ *  inside its body, or a birthday or another labelled date on a contact its PIN
+ *  does not guard. */
 export function isOnCalendar(n: LocalNote, isGated: (n: LocalNote) => boolean): boolean {
   if (itemDayOf(n) !== null) return true;
-  if (n.type !== 'contact' || isGated(n)) return false;
-  const c = parseContactBody(n.body);
-  return contactBirthday(c) !== null || contactOtherDates(c).length > 0;
+  if (isGated(n)) return false;
+  if (n.type === 'contact') {
+    const c = parseContactBody(n.body);
+    return contactBirthday(c) !== null || contactOtherDates(c).length > 0;
+  }
+  if (isVaultItemType(n.type)) return vaultExpiryDay(n) !== null;
+  if (!hasStructuredBody(n.type) && extractDatedOpenTasksFromBody(n.body).length > 0) return true;
+  return false;
 }
 
-const KIND_ORDER: Record<DayKind, number> = { event: 0, journal: 1, note: 2, task: 3, contact: 4 };
+const KIND_ORDER: Record<DayKind, number> = { event: 0, journal: 1, note: 2, task: 3, contact: 4, vault: 5 };
 
 /** The days one expansion of a repeating event covers in the calendar index. */
 const SERIES_WINDOW = 64;
@@ -1245,6 +1336,11 @@ export function calendarIndex(
     /** The title of a birthday whose row has the year of birth, from the
      *  contact's title and the age that day ("Anna turns 30", #750). */
     birthdayTitle?: (name: string, age: number) => string;
+    /** The title of a vault item expiration ("Stripe API key expires", #1009). */
+    vaultExpiryTitle?: (name: string) => string;
+    /** Settings › Calendar default alert for vault expirations, used to show
+     *  the alert bell on calendar entries. */
+    vaultAlertDefault?: VaultDayAlert | null;
     /** The space of an item, or null for one that shows in both (a
      *  subscribed calendar set to All, #772). */
     spaceOf?: (n: LocalNote) => Space | null;
@@ -1258,7 +1354,10 @@ export function calendarIndex(
   type Placed = { n: LocalNote; s: Schedule; start: string };
   // A contact date: the label is null for the birthday, `born` its year when known.
   type Dated = { n: LocalNote; label: string | null; born?: number | null };
+  type DatedTask = { n: LocalNote; lineIdx: number; title: string; reminder: TaskReminder };
   const byDay = new Map<string, Placed[]>();
+  const tasksByDay = new Map<string, DatedTask[]>();
+  const vaultByDay = new Map<string, LocalNote[]>();
   const byDate = new Map<string, Dated[]>();
   const series: { n: LocalNote; s: Schedule; len: number }[] = [];
   for (const n of notes) {
@@ -1278,6 +1377,30 @@ export function calendarIndex(
         if (!list.some((x) => x.n === n)) byDate.set(key, [...list, { n, label: d.label, born: 'born' in d ? d.born : null }]);
       }
       continue;
+    }
+    if (isVaultItemType(n.type)) {
+      if (opts.isGated(n)) continue;
+      const expiryDay = vaultExpiryDay(n);
+      if (expiryDay) {
+        const list = vaultByDay.get(expiryDay);
+        if (list) list.push(n);
+        else vaultByDay.set(expiryDay, [n]);
+      }
+      continue;
+    }
+    if (!hasStructuredBody(n.type) && !opts.isGated(n) && n.body && n.body.includes(':remind[')) {
+      for (const t of extractDatedOpenTasksFromBody(n.body)) {
+        const clean = stripToPlainText(t.text).trim() || opts.titleOf(n);
+        const entry: DatedTask = { n, lineIdx: t.lineIdx, title: clean, reminder: t.reminder };
+        const start = t.reminder.start && t.reminder.start < t.reminder.day ? t.reminder.start : t.reminder.day;
+        const spanDays = Math.min(366, dayNumber(t.reminder.day) - dayNumber(start));
+        for (let i = 0; i <= spanDays; i++) {
+          const d = i === 0 ? start : shiftDay(start, i);
+          const list = tasksByDay.get(d);
+          if (list) list.push(entry);
+          else tasksByDay.set(d, [entry]);
+        }
+      }
     }
     const s = scheduleOfItem(n);
     if (!s) continue;
@@ -1355,6 +1478,23 @@ export function calendarIndex(
         if (feed) entry.feed = feed;
         return entry;
       }),
+      ...(tasksByDay.get(day) ?? []).map(({ n, lineIdx, title, reminder }): DayEntry & { at: string } => {
+        const hasSpan = Boolean(reminder.start && reminder.start < reminder.day);
+        const sameDayAlert = Boolean(reminder.time && (!reminder.alertDay || reminder.alertDay === day));
+        return {
+          id: n.id,
+          kind: 'task',
+          space: opts.spaceOf ? opts.spaceOf(n) : null,
+          title,
+          at: n.createdAt,
+          tags: n.tags,
+          folderId: n.folderId ?? null,
+          taskLine: lineIdx,
+          ...(hasSpan ? { span: { start: reminder.start!, end: reminder.day } } : {}),
+          ...(reminder.time ? { alerted: true as const, ...(!hasSpan && sameDayAlert ? { time: reminder.time } : {}) } : {}),
+          ...(reminder.repeat ? { repeating: true as const } : {}),
+        };
+      }),
       ...contactDatesOn(day).map(({ n, label, born }): DayEntry & { at: string } => ({
         id: n.id,
         kind: 'contact',
@@ -1366,6 +1506,20 @@ export function calendarIndex(
         tags: n.tags,
         folderId: n.folderId ?? null,
       })),
+      ...(vaultByDay.get(day) ?? []).map((n): DayEntry & { at: string } => {
+        const name = opts.titleOf(n);
+        const alerted = effectiveVaultAlerts(n, opts.vaultAlertDefault ?? null).length > 0;
+        return {
+          id: n.id,
+          kind: 'vault',
+          space: opts.spaceOf ? opts.spaceOf(n) : null,
+          title: opts.vaultExpiryTitle ? opts.vaultExpiryTitle(name) : name,
+          at: n.createdAt,
+          tags: n.tags,
+          folderId: n.folderId ?? null,
+          ...(alerted ? { alerted: true as const } : {}),
+        };
+      }),
     ]
       .sort((a, b) =>
         spaceRank(a.space) - spaceRank(b.space)
@@ -1379,7 +1533,7 @@ export function calendarIndex(
     return entries;
   };
   return {
-    has: (day) => byDay.has(day) || contactDatesOn(day).length > 0 || seriesOn(day).length > 0,
+    has: (day) => byDay.has(day) || tasksByDay.has(day) || vaultByDay.has(day) || contactDatesOn(day).length > 0 || seriesOn(day).length > 0,
     entriesOf,
   };
 }
@@ -1417,6 +1571,8 @@ export function itemsDatedAs(query: string, notes: readonly LocalNote[], isGated
       // 29 February falls on the 28th in a year without it, as on the calendar.
       const dayOfMonth = b && b.month === 2 && b.day === 29 && new Date(year, 1, 29).getDate() !== 29 ? 28 : b?.day;
       if (b) day = `${year}-${String(b.month).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
+    } else if (isVaultItemType(n.type) && !isGated(n)) {
+      day = vaultExpiryDay(n);
     }
     if (day !== null && named(day)) found.add(n.id);
   }
@@ -1464,7 +1620,7 @@ export const TASK_LIST_EMPTY_BODY = '- [ ] &nbsp;\n\n&nbsp;';
 export const VAULT_EMPTY_BODIES: Record<string, string> = {
   login: JSON.stringify({ url: '', username: '', password: '', notes: '' }),
   card: JSON.stringify({ cardholderName: '', cardNumber: '', expMonth: '', expYear: '', cvv: '', billingZip: '', notes: '' }),
-  'ssh-key': JSON.stringify({ label: '', privateKey: '', publicKey: '', passphrase: '', notes: '' }),
+  'ssh-key': JSON.stringify({ label: '', host: '', privateKey: '', publicKey: '', passphrase: '', notes: '' }),
   // A contact stores only what exists, so its empty body is the empty document.
   contact: '{}',
 };

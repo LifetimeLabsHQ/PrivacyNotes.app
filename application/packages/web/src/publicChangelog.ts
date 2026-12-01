@@ -30,6 +30,225 @@ export type ChangelogRelease = {
 
 export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '0.920',
+    date: '2026-12-01',
+    title: '1 GB Pro storage and 10, 50 & 100 GB encrypted add-ons',
+    items: [
+      { type: 'new', text: 'All new and existing Pro accounts automatically double from 500 MB to 1 GB of encrypted storage at no extra cost.' },
+      { type: 'new', text: 'Pro storage add-ons expand to +10 GB ($18/yr), +50 GB ($48/yr), and +100 GB ($84/yr) for up to 101 GB of total encrypted storage, and any add-on lifts your per-file size limit from 50 MB to 100 MB.', shot: 'storage-addons' },
+      { type: 'improved', text: 'Existing 1 GB, 2 GB, and 5 GB storage add-on subscribers automatically receive a free upgrade to 3 GB, 5 GB, and 10 GB at their current yearly price.' },
+    ],
+  },
+  {
+    version: '0.919',
+    date: '2026-12-01',
+    title: '14-metric Apple Health & Health Connect sync + 6 trackers',
+    items: [
+      { type: 'new', text: 'Six new built-in journal trackers: HRV, Mindfulness, Blood oxygen, Respiratory rate, Blood glucose (with an mg/dL and mmol/L toggle), and Body fat across journal entries, daily check-in summaries, Wellness Statistics, exports, and encrypted backups.' },
+      { type: 'new', text: 'Opt in on iPhone (Apple Health) or Android (Health Connect) to sync 14 daily metrics (steps, sleep, resting heart rate, HRV, mindfulness, blood oxygen, respiratory rate, blood pressure, blood glucose, weight, body fat, water, caffeine, and workouts) on your device in one permission step.', shot: ['apple-health-access', 'apple-health-metrics-1', 'apple-health-metrics-2'] },
+      { type: 'new', text: 'Backfill up to three years of history while keeping manual edits and check-in streaks untouched, refresh today\'s metrics smoothly throughout the day, and keep textless health check-ins out of Graph by default with an optional Check-ins toggle.', shot: 'apple-health-history' },
+    ],
+  },
+  {
+    version: '0.918',
+    date: '2026-12-01',
+    title: 'GPX tracks, telemetry charts, and Places & tracks import',
+    items: [
+      { type: 'new', text: 'Drop a GPX, KML, KMZ, or GeoJSON file onto a note or use Insert > Map / GPS track to embed an interactive route map with clickable waypoints, Elevation, Pace/Speed, Heart rate, Power, and per-km/mi Splits charts that scrub a live dot on the map.', issues: [991], shot: 'gpx-track' },
+      { type: 'new', text: 'Import routes and saved places from GPX, Strava, Google Maps, Organic Maps, and KML/GeoJSON in Settings > Transfer > Import, export your Places & tracks as GeoJSON, and browse every route with elevation profiles on the Places map.', issues: [991], shot: 'places-importers' },
+      { type: 'new', text: 'Switch between Metric and Imperial units in Settings > Calendar > Date & Time (synced across devices), try the full-telemetry sample in the GPX guide, and let photos suggest a note location on your device before EXIF metadata is stripped.', issues: [991], link: { phrase: 'GPX guide', href: '/help/gpx-tracks' } },
+    ],
+  },
+  {
+    version: '0.917',
+    date: '2026-12-01',
+    title: 'Tasks: priorities, start & due dates, repeats & done stamps',
+    items: [
+      { type: 'new', text: 'Assign P1, P2, or P3 priority, optional Start and Due date spans, and separate reminder dates to checkboxes and task lists, filter Tasks by All, Today, Upcoming, or Priority, and view multi-day tasks as timeline bars on Calendar (also imported from Todoist and Microsoft To Do).', issues: [986, 1013, 1066], shot: 'tasks-overhaul' },
+      { type: 'new', text: 'Set repeating reminders directly on plain notes and task lists (and in Ninja) without converting them into calendar events, with full-width mini calendars and consistent Start-above-Due and Starts-above-Ends date menus.', issues: [1041, 1066], shot: 'note-repeat' },
+      { type: 'new', text: 'Every checked task stamps the date it was completed (keeping a history on repeating tasks), and Settings > Tasks lets you choose Keep in place, Move to bottom, or a collapsible Grouped Completed section.', shot: 'tasks-grouped' },
+      { type: 'new', text: 'Attached photos, files, and clickable note-links on tasks now show directly in the Tasks view and Home Tasks widget, and you can drag tasks across headings and sections in a note.', issues: [1012, 1029] },
+      { type: 'new', text: 'Ninja understands shorthand from Todoist, TickTick, Things, Obsidian and more (@date, p1, !high, t60m, +Folder, and >> live preview chips) with plain-words whispers, interactive Quick tasks, Quick events, and Ninja overview tabs in Settings, and a new short syntax guide.', issues: [986], link: { phrase: 'short syntax guide', href: '/help/ninja-short-syntax' }, shot: 'ninja-shorthand' },
+    ],
+  },
+  {
+    version: '0.916',
+    date: '2026-12-01',
+    title: '169 checkbox special effects and Settings > Tasks',
+    items: [
+      { type: 'new', text: 'Celebrate checked tasks with 169 Canvas 2D special effects across 9 categories (including Japan, Zelda, Zen, sci-fi, and arcade animations), full right-to-left playback, and ticked rows held in place until the animation finishes.', issues: [1069] },
+      { type: 'new', text: 'Manage checkbox behavior and preview every animation live in the new Settings > Tasks > Checkboxes tab with interactive When checked and Checked items cards.', shot: 'checkbox-effects' },
+    ],
+  },
+  {
+    version: '0.915',
+    date: '2026-12-01',
+    title: 'Phone autofill & passkeys on iPhone and Android',
+    items: [
+      { type: 'new', text: 'Fill saved Vault logins, passwords, 2FA codes (Pro), and passkeys straight into apps and browsers on iPhone (iOS AutoFill) and Android (AutofillService and Credential Manager) from an offline encrypted copy on your device.', issues: [151, 411], shot: ['phone-autofill-settings', 'phone-autofill-picker', 'phone-autofill-prompt'] },
+      { type: 'new', text: 'Unlock with Face ID, Touch ID, fingerprint, or your app PIN or passcode, save new logins and passkeys right from apps or browsers into your encrypted Vault, and enable it in Settings > Phone autofill.', issues: [151, 411], shot: ['phone-autofill-unlock', 'phone-autofill-filled'] },
+    ],
+  },
+  {
+    version: '0.914',
+    date: '2026-12-01',
+    title: 'Local CLI and MCP access for desktop apps',
+    items: [
+      { type: 'new', text: 'Turn on optional local access in Settings > CLI on macOS, Windows, and Linux so the privacynotes command line and AI coding agents over MCP can list, search, read, organize, edit, and trash notes directly through the open desktop app (including local-only vaults).', issues: [1035], link: { phrase: 'command line', href: '/help/command-line' } },
+      { type: 'new', text: 'Choose exactly which folders and actions (Read, Add notes, Move and tag, Edit notes, Move to trash) local tools can use per computer, with hard blocks on Vault items, PIN-locked notes, protected sections, and emptying Trash.', issues: [1035] },
+    ],
+  },
+  {
+    version: '0.913',
+    date: '2026-12-01',
+    title: 'Edit PDFs on your device: reorder, rotate, merge & compress',
+    items: [
+      { type: 'new', text: 'Edit PDFs directly on your device in a dockable Edit PDF window (Pro): reorder, rotate, delete, split, extract, and merge pages, compress file size with Standard, Small, or Tiny presets, or export pages as JPEG, PNG, or ZIP.', issues: [984], shot: 'pdf-editor' },
+      { type: 'new', text: 'Open Edit PDF from any PDF chip (with in-place Replace + Undo or Save copy), from the PDF viewer, or from Files right-click and multi-select (Merge PDF for two or more PDFs, Make PDF from two or more images).', issues: [984] },
+    ],
+  },
+  {
+    version: '0.912',
+    date: '2026-12-01',
+    title: "Free Christmas & New Year's Eve themes with snow & fireworks",
+    items: [
+      { type: 'new', text: 'Celebrate the holidays with free Christmas Light and Christmas Dark themes featuring a Santa Hat sidebar icon and gentle falling snow you can toggle on or off anytime from the footer Design menu or Settings > Design.', shot: ['christmas-theme', 'christmas-dark-theme'] },
+      { type: 'new', text: "Ring in the new year with the free dark New Year's Eve theme in deep indigo and champagne gold with subtle midnight fireworks - all three holiday themes are free for everyone and stay available year-round in the theme gallery.", link: { phrase: 'theme gallery', href: '/themes' }, shot: 'new-years-eve-theme' },
+    ],
+  },
+  {
+    version: '0.911',
+    date: '2026-12-01',
+    title: 'Multi-word search, sidebar flyouts, macOS bar & backups',
+    items: [
+      { type: 'new', text: 'Search now matches space-separated words in any order, handles compound splits (such as "cleanup" matching "Clean Up"), and supports quoted exact phrases across notes, Quick Switcher, Tasks, Files, Calendar, and Graph.', issues: [1059] },
+      { type: 'new', text: 'Clicking Tags or Folders on the collapsed sidebar opens an anchored flyout beside the rail (with drag spring-open and full folder/tag actions) without forcing the full sidebar open, and the Other section below Pinned can now collapse cleanly.', issues: [1060, 1065] },
+      { type: 'new', text: 'Back up and restore your themes, layout, editor, and Home preferences on their own under Settings > Backup > Manual and Settings > Backup > Restore (excluding PINs, locks, and secrets), alongside space-preserving fixes for full backup restores.', issues: [1070] },
+      { type: 'improved', text: 'The macOS desktop app integrates window controls cleanly into the top bar with full zoom and fullscreen support, paired with a simpler Spaces header across every platform.', issues: [1067] },
+    ],
+  },
+  {
+    version: '0.910',
+    date: '2026-12-01',
+    title: 'Vault shortcuts, large-type peek & upgraded generator',
+    items: [
+      { type: 'new', text: 'Hold Option (macOS) or Ctrl (Windows/Linux) to peek at masked secrets, open a numbered Large-Type view (Aa button or V key), use single-key Vault view shortcuts (U, P, C, L, O, V, E), add dedicated Security Question fields on logins, and generate secrets right inside hidden custom fields.', issues: [1055, 1056, 1057] },
+      { type: 'new', text: 'The password and passphrase generator expands to 128-character passwords, 0-9 digit and symbol steppers, a Capitalize all words option, and localized BIP-39 wordlists across the app and browser extension.', issues: [1057] },
+      { type: 'improved', text: 'Vault secrets use a fixed 10-dot mask so password lengths stay hidden, Generator joins the All New menu, Vault file attachments use a drag-and-drop zone in Edit mode, custom folder and tag icons follow your Icon weight setting, and Ctrl/Cmd+S triggers an immediate sync.', issues: [995] },
+    ],
+  },
+  {
+    version: '0.909',
+    date: '2026-12-01',
+    title: 'Kanban: optional checkboxes and two-way Done-column sync',
+    items: [
+      { type: 'new', text: 'Kanban boards start clean without competing card checkboxes by default, with optional Checkboxes and Move checked to Done toggles in the board menu and a Done column selector on every column.', issues: [1037], shot: 'kanban-done-sync' },
+      { type: 'new', text: 'Moving a card into Done checks it off with a completion stamp, checking a card glides it straight to Done, and toggling synced Kanban tasks from the Tasks view moves their cards between columns automatically.', issues: [1037] },
+    ],
+  },
+  {
+    version: '0.908',
+    date: '2026-12-01',
+    title: 'Device-local duress PIN and passcode',
+    items: [
+      { type: 'new', text: 'Set a separate device-local duress PIN or passcode in Settings > Security > PIN that silently wipes local PrivacyNotes data and signs out only this device while leaving synced notes untouched on the server.', issues: [1001], shot: 'duress-pin' },
+      { type: 'new', text: 'Works across the app lock screen, protected notes and sections, delete and export PIN checks, and the recovery-phrase gate, with PIN-first unlock when active and clear warnings for biometrics or paused sync.', issues: [1001] },
+      { type: 'improved', text: 'Settings > Security > PIN features full-width PIN fields and a clear active summary card for both 4-digit PINs and passcodes.' },
+    ],
+  },
+  {
+    version: '0.907',
+    date: '2026-12-01',
+    title: 'Change your recovery phrase, and optional 24-word phrases',
+    items: [
+      { type: 'new', text: 'Change your recovery phrase at any time in Settings > Security > Phrase without losing your notes, files, history, Pro status, or Account ID - your old phrase stops working everywhere while older data re-encrypts in the background on your devices.', link: { phrase: 'Settings > Security > Phrase', href: '/help/phrase-compromised' }, shot: 'phrase-length' },
+      { type: 'new', text: 'Choose a 24-word (256-bit) recovery phrase when creating an account ("Use 24 words instead") or switch between 12 and 24 words later through a guided step-by-step wizard that lets you keep or remove connected logins and 2FA factors.', link: { phrase: '24-word', href: '/help/twelve-word-phrase' }, shot: 'phrase-wizard' },
+    ],
+  },
+  {
+    version: '0.906',
+    date: '2026-12-01',
+    title: 'Mobile tabs switcher and faster phone navigation',
+    items: [
+      { type: 'new', text: 'View, switch, pin, and close open note tabs on phones from a browser-style tab counter in the bottom bar and a full-screen two-column tile switcher that honors note colors, item types, and PIN locks.', issues: [868], shot: 'mobile-tabs' },
+      { type: 'improved', text: 'Phones add Settings directly to the bottom bar and sidebar drawer, tighten note header spacing, and decouple the app-switcher privacy cover from App Lock so Hide from screen capture controls it cleanly on its own.' },
+    ],
+  },
+  {
+    version: '0.905',
+    date: '2026-12-01',
+    title: 'Vault expiry alerts, custom fields, and clipboard auto-clear',
+    items: [
+      { type: 'new', text: 'Track expiration dates on Logins, SSH keys, and Payment cards with Expired and Expires soon badges, Calendar and Home visibility, KeePass XML expiry import, and privacy-respecting advance reminders (Pro).', issues: [1009] },
+      { type: 'new', text: 'Save all open browser tabs into a bookmark folder from the browser extension (with duplicate cleanup in Smart Suggestions), and generate random-word or email-alias usernames right inside the shared generator and login forms.', issues: [998], shot: 'username-generator' },
+      { type: 'new', text: 'Copied Vault secrets automatically clear from your clipboard (30 seconds by default, configurable in Settings > Security and the browser extension) using OS concealed clipboard flags so secrets stay out of clipboard history.', issues: [1028] },
+      { type: 'new', text: 'Add custom text or hidden fields to Cards and SSH keys, add a monospace User / host field with one-click copy on SSH keys, and view, add, or edit Logins, Cards, and SSH keys with full custom fields, calendar expiry picker, and draft recovery in the browser extension.', issues: [1030], shot: 'vault-expiry-ssh' },
+    ],
+  },
+  {
+    version: '0.904',
+    date: '2026-12-01',
+    title: 'Import Excel, Word, LibreOffice, Google Docs, and Craft',
+    items: [
+      { type: 'new', text: 'Import Excel, LibreOffice, Google Sheets, and Apple Numbers spreadsheets (.xlsx, .ods, .csv, .tsv, or .zip) into tables with live formulas, cell colors, dates, and multi-sheet folders in Settings > Transfer > Import.', issues: [1019], shot: 'spreadsheet-import' },
+      { type: 'new', text: 'Import Word, LibreOffice, Google Docs, and Apple Pages documents (.docx, .odt, or .zip) with headings, formatting, colors, lists, tables, and embedded images.' },
+      { type: 'new', text: 'Import Craft Docs bulk Markdown archives, Craft Plus TextBundle packages, and single files - preserving nested folders, highlights, inline math, toggles, callouts, note-links, Daily Notes, tasks, and attachments, with a new Craft export guide.', link: { phrase: 'Craft export guide', href: '/help/import/craft' } },
+    ],
+  },
+  {
+    version: '0.903',
+    date: '2026-12-01',
+    title: 'Per-space Light/Dark mode, DeLorean & Carbon Cyan themes',
+    items: [
+      { type: 'new', text: 'Pick an independent Light, Dark, or Auto appearance mode for Personal and Work spaces in Settings > Design (Pro), so Personal can stay light while Work stays dark on your device.', issues: [948], shot: 'space-modes' },
+      { type: 'new', text: 'Community themes DeLorean DMC-12 (brushed stainless-steel light theme) and Carbon Cyan (slate-carbon dark theme with neon cyan crystal mark) join the theme gallery with bespoke sidebar icons.', link: { phrase: 'theme gallery', href: '/themes' }, shot: 'delorean-theme' },
+    ],
+  },
+  {
+    version: '0.902',
+    date: '2026-12-01',
+    title: 'Calmer app shell, Ninja learning hub, and pinned table bar',
+    items: [
+      { type: 'improved', text: 'The sidebar starts calmer: the open Space sits in the header with its switcher menu, Ninja and New share one action row with a clickable Ninja learning hub, footer utility icons stay visible in one neutral row with a grouped Help menu, and Settings > Design adds an Icon weight picker.', shot: 'calmer-shell' },
+      { type: 'improved', text: 'The floating table toolbar pins smoothly to the bottom of the editor while editing tall tables so row, column, and cell color controls stay within reach without scrolling, and compact list rows drop background watermarks with flush-aligned dates.', issues: [1052] },
+      { type: 'improved', text: 'Touch screens get 44 px shell targets, Settings > Downloads brings Apps, Browser extension, Plugins, and package-manager commands together, and About adds a one-click copy button for your version and platform.', issues: [1048], shot: 'downloads-pane' },
+    ],
+  },
+  {
+    version: '0.901',
+    date: '2026-12-01',
+    title: 'Simplified Chinese, translated Hotkeys & 57 offline langs',
+    items: [
+      { type: 'new', text: 'Simplified Chinese joins the app, website, help center, and starter notes alongside Traditional Chinese, with cleaner singular repeat labels (Every day, Every week) across Asian languages.', shot: 'translate-languages' },
+      { type: 'new', text: 'Offline Translate notes expands to 57 two-way translation languages - adding Simplified Chinese, Hindi, Vietnamese, Indonesian, Greek, Hebrew, Danish, Finnish, Norwegian, Hungarian, Romanian, Persian, Filipino, Croatian, and more - downloaded once and run privately on your device.' },
+      { type: 'improved', text: 'Settings > Hotkeys (Typing and Drawing tabs) and the Drawing hotkeys window now translate into your app language while the printable cheat sheet stays compact in English.', issues: [1043] },
+    ],
+  },
+  {
+    version: '0.900',
+    date: '2026-12-01',
+    title: 'Medication countdowns, reminder privacy chips, and Drawing',
+    items: [
+      { type: 'new', text: 'Schedule multi-day medications (up to 365 days) to count from after the last dose taken with overdue carry-forward, next-dose countdowns, Take early, and editable taken times on scheduled and as-needed doses.', issues: [1025] },
+      { type: 'improved', text: 'Settings > Calendar combines reminder title privacy into one Show titles in reminders switch with per-category chips (Notes & events, Tasks, Birthdays, Vault items, Medications) to keep lock-screen alerts private.', shot: 'reminder-privacy' },
+      { type: 'improved', text: 'Drawing starts with the Style panel closed on desktop (and dismisses it on touch), adds a Reset view button and an Extra thin stroke width, and renders imported photos with accurate colors in dark mode on Safari, iPhone, iPad, macOS, and Linux.', issues: [994, 1008, 1021, 1022, 1033] },
+    ],
+  },
+  {
+    version: '0.899',
+    date: '2026-12-01',
+    title: 'Colored PDF exports, lighter sync, Linux fixes, and polish',
+    items: [
+      { type: 'new', text: "PDF, Print, HTML exports, and burn links preserve each note's background color, nested bullet lists show tiered bullet styles by depth, and the editor status bar adds an optional divider line.", issues: [1007, 1020, 1031] },
+      { type: 'new', text: 'Note-link [[ autocomplete displays item-type icons, clicking a title shared by a note and a bookmark opens a clean picker, and the mobile share sheet adds a Save pictures toggle for Clip page.', issues: [1026] },
+      { type: 'improved', text: 'Background sync is significantly lighter on battery and network traffic with far fewer idle requests, inline #tags stay out of the sidebar tag rail so pasted config files never clutter it, the lock screen PIN and passcode field stays focused across clicks and window focus, and the Help center adds privacy-first AI launchers.', issues: [988, 1050, 1064] },
+      { type: 'improved', text: 'Bookmark rows add a clear Open button and labeled touch menus, tags sort in natural numeric order, Pro hover tooltips are standardized across the app, long note titles scroll horizontally, Settings uses a compact tile grid on narrow screens, and Graph replay runs smoothly on phones.', issues: [981, 989, 1004, 1017, 1027, 1034] },
+      { type: 'fixed', text: 'Linux desktop spell check works out of the box, windows no longer hide to tray on sleep and AppImage updates unmount cleanly, custom app icons persist across restarts, opening bookmarks brings the browser to the foreground, Calendar renders cleanly under app zoom, and deleting files in a Markdown folder moves them cleanly to .trash.', issues: [987, 996, 999, 1011, 1015, 1027] },
+      { type: 'fixed', text: 'Ctrl+Backspace deletes tasks in Tasks view, Space switching works on BEPO keyboards, Backspace works in Android 4-digit PIN boxes on AOSP keyboards, mid-screen Date & time popovers stay expanded beside their trigger, and hiding then showing the formatting toolbar keeps every button visible.', issues: [1038, 1039, 1040, 1042, 1047] },
+      { type: 'fixed', text: 'Android reminder notifications survive phone restarts, phrase sign-in Continue stays visible on small phones, macOS PDF page numbers and multi-page splits stay aligned, Clear formatting flattens footnotes cleanly, Kanban line numbers stop overlapping, folder/tag icon overrides apply cleanly, mobile Calendar Show today syncs both strip and agenda, and Standard Notes/Bear/UpNote imports handle tags cleanly.', issues: [953, 966, 983, 997, 1000, 1004, 1006] },
+    ],
+  },
+  {
     version: '0.864',
     date: '2026-11-27',
     title: 'Passkeys for every manager (Bitwarden, KeePassXC) & extension',

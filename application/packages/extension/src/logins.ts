@@ -13,12 +13,13 @@
  */
 import { browser } from 'wxt/browser';
 import { base64ToBytes, bytesToBase64, bytesToHex, decryptJsonAad } from '@notes/shared';
-import { browserHalfId, joinLoginsKey, loginsCopyAad, padInboxJson, parseCopyEntry, parseOrganizerEntry, type CopyEntry, type InboxKeyHalf, type OrganizerFolder } from '@notes/shared/extension';
+import { browserHalfId, isAppBoundLogin, joinLoginsKey, loginsCopyAad, padInboxJson, parseCopyEntry, parseOrganizerEntry, type CopyEntry, type InboxKeyHalf, type OrganizerFolder } from '@notes/shared/extension';
 import { call, type Answer } from './api';
 import { APP_URL } from './config';
 import { forgetLocal, readConnection, saveConnection, sealRow, settlePending, type Connection } from './connection';
 import { forgetBiometric } from './biometric';
 import { copySecret } from './clipboard';
+import { POPUP_DRAFT_KEY } from './draft';
 import { loginsOf, matchLogins } from './match';
 import { readPrefs } from './prefs';
 import { deriveProof } from './proof';
@@ -41,11 +42,10 @@ interface PullBody {
   rows: { id: string; ciphertext: string; nonce: string; deleted: boolean; changed_at: string }[];
 }
 
-/** While unlocked, a pull every 20 minutes keeps the server's ticket alive:
- *  the server ends a ticket after 24 hours with no request (and 7 days in
- *  all, migration 0112), so the lock time the person chose decides, and a
- *  night of sleep does not lock the vault. */
+/** While unlocked, a pull every 60 minutes keeps the 24-hour server ticket
+ *  alive with minimal idle traffic (7-day total cap, migration 0112). */
 export const KEEP_ALARM = 'keep-ticket';
+const KEEP_ALARM_MINUTES = 60;
 /** Point the browser's idle detection at the chosen lock time. A choice
  *  that is not a time keeps the longest interval, since only the computer's
  *  lock (or nothing) ends it. */
@@ -69,6 +69,9 @@ export const CLIP_FOLDER_SESSION_KEY = 'clipFolder';
 const PRO_HINT_KEY = 'proHint';
 /** The local storage key of the sealed rows; the list listens for it. */
 export const ROWS_KEY = 'loginRows';
+/** Separate timestamp of the last completed pull so 0-row delta pulls do not
+ *  rewrite `ROWS_KEY` and trigger redundant vault decrypts or menu rebuilds. */
+const SYNCED_AT_KEY = 'loginSyncedAt';
 
 /** Whether the account was Pro at the last unlock. */
 export async function proHint(): Promise<boolean> {
@@ -114,7 +117,7 @@ export async function lockLogins(): Promise<void> {
   if (draft && typeof draft === 'object' && draft.folderId) {
     await browser.storage.session.set({ noteDraft: { ...draft, folderId: null } });
   }
-  await browser.storage.session.remove([SESSION_KEY, 'enrollProof', CLIP_FOLDER_SESSION_KEY]);
+  await browser.storage.session.remove([SESSION_KEY, 'enrollProof', CLIP_FOLDER_SESSION_KEY, POPUP_DRAFT_KEY]);
   await browser.alarms.clear(KEEP_ALARM);
 }
 
@@ -173,7 +176,7 @@ export async function unlock(input: { secret: string } | { proof: Uint8Array }):
   // Not a secret: only whether the generator offers the passphrase while locked.
   await browser.storage.local.set({ [PRO_HINT_KEY]: answer.body.pro === true });
   await applyLockTime();
-  browser.alarms.create(KEEP_ALARM, { periodInMinutes: 20 });
+  browser.alarms.create(KEEP_ALARM, { periodInMinutes: KEEP_ALARM_MINUTES });
   void pull();
   return { kind: 'ok' };
 }
@@ -229,7 +232,10 @@ async function readRows(): Promise<StoredRows | null> {
 /** When the last pull of the copy ended, on the server's clock: a time the
  *  server had passed before anything queued after it (queue.ts `since`). */
 export async function lastPullAt(): Promise<number | undefined> {
-  return (await readRows())?.syncedAt;
+  const got = await browser.storage.local.get([SYNCED_AT_KEY, ROWS_KEY]);
+  const stamped = got[SYNCED_AT_KEY];
+  if (typeof stamped === 'number') return stamped;
+  return (got[ROWS_KEY] as StoredRows | undefined)?.syncedAt;
 }
 
 /** `failed`: the server answered with an error that does not end the
@@ -257,6 +263,7 @@ async function pullNow(): Promise<PullResult> {
   let state = await session();
   if (!connection || !state) return 'locked';
   let stored = await readRows();
+  let rowsChanged = !stored || stored.tag !== state.tag;
   if (!stored || stored.tag !== state.tag) stored = { tag: state.tag, cursor: null, rows: {} };
   let after: { at: string; id: string | null } | null = stored.cursor
     ? { at: new Date(Date.parse(stored.cursor.at) - 60_000).toISOString(), id: null }
@@ -291,21 +298,40 @@ async function pullNow(): Promise<PullResult> {
       await rekeyPending(base64ToBytes(old.p), old.tag, base64ToBytes(state.p), state.tag, connection.account).catch(() => undefined);
       await browser.storage.session.set({ [SESSION_KEY]: state });
       stored = { tag: body.key_tag, cursor: null, rows: {} };
+      rowsChanged = true;
       after = null;
       continue;
     }
     for (const row of body.rows) {
-      if (row.deleted) delete stored.rows[row.id];
-      else stored.rows[row.id] = { ciphertext: row.ciphertext, nonce: row.nonce, at: row.changed_at };
-      stored.cursor = { at: row.changed_at, id: row.id };
+      if (row.deleted) {
+        if (row.id in stored.rows) {
+          delete stored.rows[row.id];
+          rowsChanged = true;
+        }
+      } else {
+        const prev = stored.rows[row.id];
+        if (!prev || prev.ciphertext !== row.ciphertext || prev.nonce !== row.nonce || prev.at !== row.changed_at) {
+          stored.rows[row.id] = { ciphertext: row.ciphertext, nonce: row.nonce, at: row.changed_at };
+          rowsChanged = true;
+        }
+      }
+      if (stored.cursor?.at !== row.changed_at || stored.cursor?.id !== row.id) {
+        stored.cursor = { at: row.changed_at, id: row.id };
+        rowsChanged = true;
+      }
     }
     if (state.pro !== body.pro) {
       state = { ...state, pro: body.pro === true };
       await browser.storage.session.set({ [SESSION_KEY]: state });
       await browser.storage.local.set({ [PRO_HINT_KEY]: state.pro });
     }
-    if (!body.more && answer.serverTime) stored.syncedAt = answer.serverTime;
-    await browser.storage.local.set({ [ROWS_KEY]: stored });
+    if (rowsChanged) {
+      await browser.storage.local.set({ [ROWS_KEY]: stored });
+      rowsChanged = false;
+    }
+    if (!body.more && answer.serverTime) {
+      await browser.storage.local.set({ [SYNCED_AT_KEY]: answer.serverTime });
+    }
     if (!body.more) {
       if (passkeysReleased()) await countPasskeys();
       return 'ok';
@@ -319,6 +345,8 @@ async function pullNow(): Promise<PullResult> {
 export interface OrganizerData {
   folders: OrganizerFolder[];
   tags: string[];
+  aliasEmail?: string;
+  aliasDomain?: string;
 }
 
 /** Every entry the copy holds, opened with P and checked for shape. A row
@@ -326,7 +354,7 @@ export interface OrganizerData {
  *  shown half. The single organizer row (folders + unlocked tags) is returned
  *  separately so Vault views never treat it as a vault item. */
 export async function allEntries(): Promise<{ entries: CopyEntry[]; organizer: OrganizerData | null; pro: boolean; notSaved?: NotSavedEdit[] } | null> {
-  const [connection, state, stored] = await Promise.all([readConnection(), session(), readRows()]);
+  const [connection, state, stored, syncedAt] = await Promise.all([readConnection(), session(), readRows(), lastPullAt()]);
   if (!connection || !state || !stored || stored.tag !== state.tag) return state ? { entries: [], organizer: null, pro: state.pro } : null;
   const p = base64ToBytes(state.p);
   const entries: CopyEntry[] = [];
@@ -342,7 +370,14 @@ export async function allEntries(): Promise<{ entries: CopyEntry[]; organizer: O
         continue;
       }
       const org = parseOrganizerEntry(raw);
-      if (org) organizer = { folders: org.folders, tags: org.tags };
+      if (org) {
+        organizer = {
+          folders: org.folders,
+          tags: org.tags,
+          ...(org.aliasEmail ? { aliasEmail: org.aliasEmail } : {}),
+          ...(org.aliasDomain ? { aliasDomain: org.aliasDomain } : {}),
+        };
+      }
     } catch {
       // Not under this key: a row the next pull replaces.
     }
@@ -351,7 +386,7 @@ export async function allEntries(): Promise<{ entries: CopyEntry[]; organizer: O
   // What this browser sent and the copy does not show yet (passkeys.md section 6).
   const pending = await readPending(p, state.tag, connection.account);
   if (!pending.length) return { entries, organizer, pro: state.pro };
-  const laid = overlayPending(entries, pending, changedAt, Date.now(), stored.syncedAt, await queuedIds());
+  const laid = overlayPending(entries, pending, changedAt, Date.now(), syncedAt, await queuedIds());
   if (laid.kept.length !== pending.length) await writePending(laid.kept, p, state.tag, connection.account);
   return { entries: laid.entries, organizer, pro: state.pro, notSaved: notSavedEdits(laid.kept, entries) };
 }
@@ -371,11 +406,12 @@ export async function loginsKey(): Promise<{ p: Uint8Array; tag: string; account
 }
 
 /** How many site passkeys the copy and the pending store hold, for a locked
- *  extension's door. Written at the end of a pull and when a passkey is saved. */
+ *  extension's door. Written at the end of a pull and when a passkey is saved.
+ *  A passkey an Android app made is that app's alone, so it does not count. */
 export async function countPasskeys(): Promise<void> {
   const found = await allEntries();
   if (!found) return;
-  const count = found.entries.reduce((n, e) => n + (e.kind === 'login' ? (e.passkeys?.length ?? 0) : 0), 0);
+  const count = found.entries.reduce((n, e) => n + (e.kind === 'login' && !isAppBoundLogin(e.urls) ? (e.passkeys?.length ?? 0) : 0), 0);
   await browser.storage.local.set({ [PASSKEY_COUNT_KEY]: count });
 }
 

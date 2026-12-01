@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import i18n, { activeLocale } from './i18n';
 import { formatDay, weekdayDate, weekdayLabel } from './intlFormat';
 import { intlLocale } from './languages';
 import { isLastWeekdayOfMonth, minutesOf, nthOf, weekdayOf, type Alert, type Repeat, type Schedule } from './schedule';
@@ -33,21 +34,44 @@ function nthWord(nth: number, t: TFunction): string {
 
 const WORKWEEK = [1, 2, 3, 4, 5];
 
+/**
+ * Pick the explicit singular key on interval 1 when the active locale carries
+ * it, falling back to the plural key so locales awaiting translation keep
+ * their existing `_one` text instead of dropping to English. Needed for
+ * locales without a CLDR `one` plural (zh-CN, zh-TW, ja, ko, th) and Slavic
+ * locales where `one` also fires on 21.
+ */
+export function repeatIntervalText(
+  t: TFunction,
+  singleKey: string,
+  pluralKey: string,
+  opts: Record<string, unknown> & { count: number },
+): string {
+  if (opts.count === 1) {
+    const bare = singleKey.includes(':') ? singleKey.slice(singleKey.indexOf(':') + 1) : singleKey;
+    const lng = activeLocale();
+    if (i18n.exists(bare, { ns: 'shell', lng, fallbackLng: false })) {
+      return t(singleKey, opts);
+    }
+  }
+  return t(pluralKey, opts);
+}
+
 /** A repeat read as one sentence, its end included. */
 export function describeRepeat(r: Repeat, day: string, t: TFunction): string {
   const count = r.interval;
   let rule: string;
-  if (r.every === 'day') rule = t('repeat.daily', { count });
+  if (r.every === 'day') rule = repeatIntervalText(t, 'repeat.dailySingle', 'repeat.daily', { count });
   else if (r.every === 'week') {
     const days = [...new Set(r.weekdays?.length ? r.weekdays : [weekdayOf(day)])].sort((a, b) => a - b);
     rule = count === 1 && days.join() === WORKWEEK.join()
       ? t('repeat.weekdays')
-      : t('repeat.weekly', { count, days: listOf(days.map((w) => weekdayName(w))) });
+      : repeatIntervalText(t, 'repeat.weeklySingle', 'repeat.weekly', { count, days: listOf(days.map((w) => weekdayName(w))) });
   } else if (r.every === 'month') {
     rule = r.monthly === 'weekday'
-      ? t('repeat.monthlyNth', { count, nth: nthWord(r.nth ?? (nthOf(day) > 4 ? -1 : nthOf(day)), t), weekday: weekdayName(weekdayOf(day)) })
-      : t('repeat.monthlyDay', { count, day: Number(day.slice(8, 10)) });
-  } else rule = t('repeat.yearly', { count, date: formatDay(day, 'dayMonth') });
+      ? repeatIntervalText(t, 'repeat.monthlyNthSingle', 'repeat.monthlyNth', { count, nth: nthWord(r.nth ?? (nthOf(day) > 4 ? -1 : nthOf(day)), t), weekday: weekdayName(weekdayOf(day)) })
+      : repeatIntervalText(t, 'repeat.monthlyDaySingle', 'repeat.monthlyDay', { count, day: Number(day.slice(8, 10)) });
+  } else rule = repeatIntervalText(t, 'repeat.yearlySingle', 'repeat.yearly', { count, date: formatDay(day, 'dayMonth') });
   if (r.until) return t('repeat.withUntil', { rule, date: formatDay(r.until, 'date') });
   if (r.count) return t('repeat.withCount', { rule, count: r.count });
   return rule;
@@ -98,7 +122,7 @@ export const TIMED_ALERTS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080] as co
 /** The alerts an all-day item offers, in days before, at the default time. */
 export const ALL_DAY_ALERTS = [0, 1, 2, 7] as const;
 
-/** One alert in words: "10 minutes before", "1 day before at 09:00". */
+/** One alert in words: "10 minutes before", "1 day before at 09:00", or "Thu, Dec 4, 9:00 AM". */
 export function alertLabel(a: Alert, day: string, t: TFunction): string {
   if ('before' in a) {
     const m = a.before;
@@ -107,6 +131,9 @@ export function alertLabel(a: Alert, day: string, t: TFunction): string {
     if (m % 1440 === 0) return t('alerts.daysBefore', { count: m / 1440 });
     if (m % 60 === 0) return t('alerts.hoursBefore', { count: m / 60 });
     return t('alerts.minutesBefore', { count: m });
+  }
+  if ('on' in a) {
+    return `${formatDay(a.on, 'weekdayDate')}, ${timeLabel(a.on, a.at)}`;
   }
   const at = timeLabel(day, a.at);
   return a.days === 0 ? t('alerts.onDayAt', { time: at }) : t('alerts.daysBeforeAt', { count: a.days, time: at });
@@ -136,5 +163,7 @@ export function describeSchedule(s: Schedule, t: TFunction): string {
 
 /** Minutes an alert fires before an item's start, for sorting the list. */
 export function alertOrder(a: Alert): number {
-  return 'before' in a ? a.before : a.days * 1440 + (1440 - minutesOf(a.at));
+  if ('before' in a) return a.before;
+  if ('on' in a) return 1_000_000 + minutesOf(a.at);
+  return a.days * 1440 + (1440 - minutesOf(a.at));
 }

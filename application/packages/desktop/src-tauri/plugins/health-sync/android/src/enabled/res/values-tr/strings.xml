@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect ve PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes, günlük kayıtlarınızdaki takipleri doldurmak için yalnızca açıkça açtığınız sağlık ölçümlerini (örneğin adımlar, uyku, dinlenme kalp atış hızı, kan basıncı, kilo, su, kafein veya egzersiz) okur.\n\nSağlık verileriniz cihazınızda okunur ve şifrelenir. PrivacyNotes Health Connect\'e asla yazmaz, sağlık verilerini asla satmaz veya paylaşmaz ve asla reklam için kullanmaz.</string>
+    <string name="pn_hs_rationale_policy">Gizlilik Politikası</string>
+    <string name="pn_hs_rationale_close">Kapat</string>
+</resources>

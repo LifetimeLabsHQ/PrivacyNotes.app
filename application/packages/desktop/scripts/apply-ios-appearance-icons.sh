@@ -125,12 +125,190 @@ else
   echo "Share extension target already in project.yml, skipping."
 fi
 
+# The AutoFill Credential Provider extension (iOS passwords, 2FA, passkeys).
+# Enabled by default; set PN_ENABLE_PHONE_AUTOFILL=0 to strip the extension
+# target and entitlements.
+# Spec: docs/internal/plans/mobile-password-manager.md (section 4.2)
+if [ "${PN_ENABLE_PHONE_AUTOFILL:-1}" = "1" ]; then
+  if ! grep -q "privacynotes_AutoFill:" "$GEN/project.yml"; then
+    python3 - "$GEN/project.yml" "$HERE/src-tauri/ios-autofill/target.yml" <<'PYEOF'
+import sys
+p, frag = sys.argv[1], sys.argv[2]
+s = open(p).read()
+anchor = "      - framework: libapp.a\n"
+top = [l for l in s.splitlines() if l and not l[0].isspace()]
+if anchor not in s or not top or top[-1] != "targets:":
+    sys.exit("apply-ios-appearance-icons: project.yml libapp.a anchor not found; "
+             "Tauri changed its template, re-derive the autofill target by hand")
+s = s.replace(anchor, "      - target: privacynotes_AutoFill\n      - framework: libapp.a\n", 1)
+open(p, "w").write(s.rstrip("\n") + "\n" + open(frag).read())
+PYEOF
+    SPEC_CHANGED=1
+    echo "Added the AutoFill Credential Provider extension target."
+  else
+    echo "AutoFill extension target already in project.yml, skipping."
+  fi
+else
+  if grep -q "privacynotes_AutoFill\|AutoFill Credential Provider extension" "$GEN/project.yml"; then
+    python3 - "$GEN/project.yml" <<'PYEOF'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+s = s.replace("      - target: privacynotes_AutoFill\n", "")
+# Strip only the privacynotes_AutoFill target block (up to the next 2-space target key or EOF),
+# preserving any target defined after it.
+pattern = re.compile(
+    r"\n(?:  # The AutoFill Credential Provider extension[^\n]*\n(?:  #[^\n]*\n)*)?  privacynotes_AutoFill:\n(?:(?:    .*|[ \t]*)\n)*",
+)
+s = pattern.sub("\n", s)
+open(p, "w").write(s)
+PYEOF
+    SPEC_CHANGED=1
+    echo "Removed the AutoFill Credential Provider extension target (PN_ENABLE_PHONE_AUTOFILL != 1)."
+  fi
+fi
+
 # project.yml is only read by xcodegen, and Tauri already ran it during init -
 # so an edit above is invisible until xcodegen runs again. Do it here rather
-# than making the caller remember a second init.
+# than making the caller remember a second init. xcodegen blanks the main
+# entitlements file and strips Tauri's merged Info.plist keys, so preserve both
+# across it when they already exist.
 if [ "$SPEC_CHANGED" = 1 ]; then
+  ENT="$GEN/privacynotes_iOS/privacynotes_iOS.entitlements"
+  ENT_BAK=""
+  if [ -f "$ENT" ] && grep -q "<key>" "$ENT"; then
+    ENT_BAK="$(mktemp)"
+    cp "$ENT" "$ENT_BAK"
+  fi
+  INFO="$GEN/privacynotes_iOS/Info.plist"
+  INFO_BAK=""
+  if [ -f "$INFO" ] && grep -q "<key>CFBundleLocalizations</key>" "$INFO"; then
+    INFO_BAK="$(mktemp)"
+    cp "$INFO" "$INFO_BAK"
+  fi
   (cd "$GEN" && xcodegen generate --spec project.yml >/dev/null)
+  if [ -n "$ENT_BAK" ]; then
+    cp "$ENT_BAK" "$ENT"
+    rm -f "$ENT_BAK"
+  fi
+  if [ -n "$INFO_BAK" ]; then
+    cp "$INFO_BAK" "$INFO"
+    rm -f "$INFO_BAK"
+  fi
   echo "Regenerated the Xcode project from the patched spec."
+fi
+
+ENT="$GEN/privacynotes_iOS/privacynotes_iOS.entitlements"
+if [ -f "$ENT" ]; then
+  if [ "${PN_ENABLE_PHONE_AUTOFILL:-1}" = "1" ]; then
+    python3 - "$ENT" <<'PYEOF'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    d = plistlib.load(f)
+d["com.apple.developer.authentication-services.autofill-credential-provider"] = True
+d["keychain-access-groups"] = [
+    "$(AppIdentifierPrefix)app.privacynotes",
+    "$(AppIdentifierPrefix)app.privacynotes.fill",
+]
+with open(p, "wb") as f:
+    plistlib.dump(d, f, sort_keys=False)
+PYEOF
+  else
+    python3 - "$ENT" <<'PYEOF'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    d = plistlib.load(f)
+changed = False
+for k in ("com.apple.developer.authentication-services.autofill-credential-provider", "keychain-access-groups"):
+    if k in d:
+        del d[k]
+        changed = True
+if changed:
+    with open(p, "wb") as f:
+        plistlib.dump(d, f, sort_keys=False)
+PYEOF
+  fi
+
+  # Phone Health Sync (HealthKit) entitlement: enabled by default; set
+  # PN_ENABLE_HEALTH_SYNC=0 to strip.
+  # Spec: docs/internal/plans/health-sync.md (section 5.1)
+  python3 - "$ENT" "${PN_ENABLE_HEALTH_SYNC:-1}" <<'PYEOF'
+import plistlib, sys
+p, flag = sys.argv[1], sys.argv[2]
+with open(p, "rb") as f:
+    d = plistlib.load(f)
+changed = False
+if flag == "1":
+    if d.get("com.apple.developer.healthkit") is not True:
+        d["com.apple.developer.healthkit"] = True
+        changed = True
+else:
+    if "com.apple.developer.healthkit" in d:
+        del d["com.apple.developer.healthkit"]
+        changed = True
+if changed:
+    with open(p, "wb") as f:
+        plistlib.dump(d, f, sort_keys=False)
+PYEOF
+fi
+
+INFO="$GEN/privacynotes_iOS/Info.plist"
+if [ -f "$INFO" ]; then
+  python3 - "$INFO" "${PN_ENABLE_PHONE_AUTOFILL:-1}" <<'PYEOF'
+import plistlib, sys
+p, flag = sys.argv[1], sys.argv[2]
+with open(p, "rb") as f:
+    d = plistlib.load(f)
+key = "PNKeychainFillGroup"
+val = "$(AppIdentifierPrefix)app.privacynotes.fill"
+changed = False
+if flag == "1":
+    if d.get(key) != val:
+        d[key] = val
+        changed = True
+else:
+    if key in d:
+        del d[key]
+        changed = True
+if changed:
+    with open(p, "wb") as f:
+        plistlib.dump(d, f, sort_keys=False)
+PYEOF
+  python3 - "$INFO" "${PN_ENABLE_HEALTH_SYNC:-1}" <<'PYEOF'
+import plistlib, sys
+p, flag = sys.argv[1], sys.argv[2]
+with open(p, "rb") as f:
+    d = plistlib.load(f)
+# Apple's App Store validator (ITMS-90683) requires both HealthKit purpose
+# strings whenever requestAuthorization(toShare:read:) is linked, even when
+# toShare is always nil (read-only).
+entries = {
+    "NSHealthShareUsageDescription": (
+        "PrivacyNotes reads the health metrics you choose to fill your daily journal trackers. "
+        "Your health data is encrypted on your device and is never shared."
+    ),
+    "NSHealthUpdateUsageDescription": (
+        "PrivacyNotes only reads the health metrics you choose to fill your daily journal trackers "
+        "and does not write data to Apple Health. Your health data is encrypted on your device and is never shared."
+    ),
+}
+changed = False
+if flag == "1":
+    for key, desc in entries.items():
+        if d.get(key) != desc:
+            d[key] = desc
+            changed = True
+else:
+    for key in entries:
+        if key in d:
+            del d[key]
+            changed = True
+if changed:
+    with open(p, "wb") as f:
+        plistlib.dump(d, f, sort_keys=False)
+PYEOF
 fi
 
 echo "Rebuild with 'pnpm ios:dev' or in Xcode to see the changes."

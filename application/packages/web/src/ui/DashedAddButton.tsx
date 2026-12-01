@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { ProTip } from '../HoverLabel';
 import { Plus } from '../icons';
 import { IconUpgrade } from '../proMark';
 
@@ -21,15 +22,20 @@ export function DashedAddButton({
   fullWidth?: boolean;
   children: ReactNode;
 }) {
-  return (
+  const btn = (
     <button
       type={type}
       {...rest}
-      className={`${fullWidth ? 'w-full ' : ''}inline-flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-divider px-3 py-2 text-compact font-medium text-pn-soft hover:border-accent hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition${className ? ` ${className}` : ''}`}
+      className={`${fullWidth ? 'w-full ' : ''}${pro ? 'flex-1 ' : ''}inline-flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-divider px-3 py-2 text-compact font-medium text-pn-soft hover:border-accent hover:text-accent disabled:opacity-40 disabled:cursor-not-allowed transition${className ? ` ${className}` : ''}`}
     >
       {icon ?? <Plus aria-hidden="true" />}
       {children}
       {pro && <IconUpgrade size={12} />}
     </button>
   );
+  return pro ? (
+    <ProTip pro position="above" className={fullWidth ? 'flex w-full' : 'inline-flex'}>
+      {btn}
+    </ProTip>
+  ) : btn;
 }

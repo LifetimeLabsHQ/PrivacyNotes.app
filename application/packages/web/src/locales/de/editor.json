@@ -298,6 +298,9 @@
     "collapse": "Abschnitt einklappen",
     "expand": "Abschnitt ausklappen"
   },
+  "completedTasks": {
+    "title": "Erledigt"
+  },
   "math": {
     "sourceLabel": "LaTeX-Quelltext"
   },
@@ -381,6 +384,8 @@
     "cardCount_one": "{{count}} Karte",
     "cardCount_other": "{{count}} Karten",
     "addColumn": "Spalte hinzufügen",
+    "syncDone": "Abgehakte nach Erledigt verschieben",
+    "doneColumn": "Erledigt-Spalte",
     "removeBoard": "Board entfernen",
     "moveTo": "Verschieben nach"
   },

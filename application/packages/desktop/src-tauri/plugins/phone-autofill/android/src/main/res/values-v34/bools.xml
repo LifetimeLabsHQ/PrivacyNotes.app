@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="pn_autofill_enabled">@bool/pn_autofill_flag</bool>
+    <bool name="pn_credman_enabled">@bool/pn_autofill_flag</bool>
+</resources>

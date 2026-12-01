@@ -299,6 +299,9 @@
     "collapse": "Comprimi sezione",
     "expand": "Espandi sezione"
   },
+  "completedTasks": {
+    "title": "Completate"
+  },
   "math": {
     "sourceLabel": "Codice LaTeX"
   },
@@ -380,6 +383,8 @@
     "columnCount_other": "{{count}} colonne",
     "cardCount_other": "{{count}} schede",
     "addColumn": "Aggiungi colonna",
+    "syncDone": "Sposta le spuntate in Completato",
+    "doneColumn": "Colonna Completato",
     "removeBoard": "Rimuovi bacheca",
     "moveTo": "Sposta in",
     "cardCount_one": "{{count}} scheda",

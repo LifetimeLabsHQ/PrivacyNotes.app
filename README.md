@@ -7,11 +7,11 @@
 <br><br>
 
 **Notes, tasks, and journal, encrypted on your device.**<br>
-Your 12-word phrase is your identity and your key. With a phrase sign-up there is no email, no password and no account to leak.
+Your 12- or 24-word recovery phrase is your identity and your key. With a phrase sign-up there is no email to give and no password to choose.
 
-[**Website**](https://privacynotes.app/en) &nbsp;·&nbsp; [**Try it, no account**](https://try.privacynotes.app) &nbsp;·&nbsp; [**Verify it yourself**](VERIFY.md) &nbsp;·&nbsp; [**Security**](SECURITY.md) &nbsp;·&nbsp; [**Threat model**](THREAT_MODEL.md)
+[**Website**](https://privacynotes.app/) &nbsp;·&nbsp; [**Try it, no account**](https://try.privacynotes.app) &nbsp;·&nbsp; [**Verify it yourself**](VERIFY.md) &nbsp;·&nbsp; [**Security**](SECURITY.md) &nbsp;·&nbsp; [**Threat model**](THREAT_MODEL.md)
 
-Signed apps for [**macOS**](https://privacynotes.app/en#downloads), [**Windows**](https://privacynotes.app/en#downloads), [**Linux**](https://privacynotes.app/en#downloads), [**Android**](https://privacynotes.app/en#downloads) and [**iOS**](https://apps.apple.com/app/id6785958812), or run it in the browser.
+Signed apps for [**macOS**](https://privacynotes.app/#downloads), [**Windows**](https://privacynotes.app/#downloads), [**Linux**](https://privacynotes.app/#downloads), [**Android**](https://privacynotes.app/#downloads) and [**iOS**](https://apps.apple.com/app/id6785958812), or run it in the browser.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL--3.0-1E40AF.svg)](LICENSE)
 [![Encryption](https://img.shields.io/badge/Encryption-XChaCha20--Poly1305-10B981.svg)](crypto/crypto.ts)
@@ -38,7 +38,7 @@ no account and nothing synced: the real app, whose notes stay in this browser,<b
 <img src="assets/database.webp" alt="Real rows from the notes table, containing only ciphertext" width="760">
 
 <em>Real rows from the <code>notes</code> table in production. A public key, a ciphertext, a nonce.<br>
-No title, no body, no tags. Just bytes that only your phrase opens.</em>
+No title, no body, no tags. Just bytes that your phrase opens.</em>
 
 <br>
 
@@ -59,25 +59,25 @@ No title, no body, no tags. Just bytes that only your phrase opens.</em>
 
 ## What PrivacyNotes is
 
-A notes, tasks and journal app for macOS, Windows, Linux, Android, iOS and the browser, encrypted on your device. You get a 12-word phrase instead of an account, and everything you write is encrypted on your device under a key derived from it, on disk and on the way to us. The few exceptions, such as the domain of a link the app fetches an icon for, are listed in [VERIFY.md](VERIFY.md) and [THREAT_MODEL.md](THREAT_MODEL.md). Under self-custody, that key is yours alone. Notes, journal entries, tasks, a password vault, and file attachments all live under that one key.
+A notes, tasks and journal app for macOS, Windows, Linux, Android, iOS and the browser, encrypted on your device. You get a 12- or 24-word recovery phrase instead of an email and a password, and everything you write is encrypted on your device under keys derived from it, on disk and on the way to us. The few exceptions, such as the domain of a link the app fetches an icon for, or a Markdown folder you choose to keep as plain files, are listed in [VERIFY.md](VERIFY.md) and [THREAT_MODEL.md](THREAT_MODEL.md). Under self-custody, those keys are yours alone. Notes, journal entries, tasks, a password vault, and file attachments all live under that one phrase.
 
 ---
 
 ## Why this repo exists
 
-Privacy claims need proof. The parts you actually have to trust are here: the client applications, the cryptographic core, and the threat model - the real files that ship, not summaries. Reading `crypto.ts` proves the encryption is sound; having the client around it proves the encryption is used on every path.
+Privacy claims need proof. The parts you actually have to trust are here: the client applications, the cryptographic core, and the threat model - the real files that ship, not summaries. Reading `crypto.ts` lets you check the encryption; the client around it lets you check that every path uses it.
 
 Three claims we make, and where to check each one without taking our word for it:
 
 | The claim | Check it here |
 | :--- | :--- |
-| Under self-custody, your phrase never leaves your device, unless you add a sign-in passkey: then our server keeps a copy that only that passkey opens (with its passkey password, when your passkey app needs one) | [`crypto/crypto.ts`](crypto/crypto.ts), and the derivation strings in the live bundle |
+| Under self-custody, your phrase reaches our server only encrypted under keys it never holds: inside your encrypted settings once you turn on the app lock (until you remove the PIN or passcode), and under a sign-in passkey if you add one | [VERIFY.md](VERIFY.md) tiers 1 and 2, and [`crypto/crypto.ts`](crypto/crypto.ts) |
 | Your notes are encrypted on your device, at rest and on the way to us | [`crypto/crypto.ts`](crypto/crypto.ts), the XChaCha20-Poly1305 path |
-| The server stores only ciphertext | [VERIFY.md](VERIFY.md) tier 1: watch your own notes leave in your browser's network tab |
+| The server stores your notes only as ciphertext | [VERIFY.md](VERIFY.md) tier 1: watch your own notes leave in your browser's network tab |
 
 If any of those stops holding, the claim is broken and you can prove it. That is the entire point of this repo.
 
-The first claim holds under self-custody, which every phrase sign-up uses. Its exception is [custodial mode](#custodial-mode-the-exception-to-the-first-claim), which a sign-up with Google, Apple or GitHub preselects, and a sign-in passkey you add keeps an encrypted copy of the phrase that only that passkey opens (with its passkey password, when your passkey app needs one).
+The first claim holds under self-custody, which every phrase sign-up uses. Its exception is [custodial mode](#custodial-mode-the-exception-to-the-first-claim), which a sign-up with Google, Apple or GitHub preselects.
 
 ---
 
@@ -85,29 +85,27 @@ The first claim holds under self-custody, which every phrase sign-up uses. Its e
 
 | Path | What it is |
 | :--- | :--- |
-| [`application/`](application/) | The client applications, as we build them: the web app, the desktop and mobile shells, and the shared crypto package. `cd application && pnpm install && pnpm build`. |
-| [`crypto/crypto.ts`](crypto/crypto.ts) | Key derivation and note encryption, about 890 lines, commented step by step. Not a reference implementation. The production code, copied here so the link is short; the canonical file is `application/packages/shared/src/crypto.ts`. Attachments and images use the same cipher through [`crypto/blob.ts`](crypto/blob.ts), which is another 50 lines. |
+| [`application/`](application/) | The client applications, as we build them: the web app, the desktop and mobile shells, and the shared crypto package. `cd application && pnpm install && pnpm build`, with the two public build values from [VERIFY.md](VERIFY.md#tier-3-a-weekend-building-it). |
+| [`crypto/crypto.ts`](crypto/crypto.ts) | Key derivation and note encryption, about 900 lines, commented step by step. Not a reference implementation. The production code, copied here so the link is short; the canonical file is `application/packages/shared/src/crypto.ts`. Attachments and images use the same cipher through [`crypto/blob.ts`](crypto/blob.ts), which is another 50 lines. |
 | [`SECURITY.md`](SECURITY.md) | What we protect against, what we do not, and what the server can see. Written for users. |
 | [`THREAT_MODEL.md`](THREAT_MODEL.md) | Trust boundaries, cryptographic detail, and known limitations, including the unflattering ones. Written for auditors. **Start here if you are reviewing the project.** |
 
 ### The design in brief
 
-**Identity and key derivation.** A 12-word BIP-39 mnemonic (128 bits of entropy) is generated on your device and turned into a 64-byte seed via the standard BIP-39 PBKDF2 path. The keys below come out of that seed via HKDF-SHA256, each under its own domain-separated info string so that no two uses share key material:
+**Identity and key derivation.** A 12- or 24-word BIP-39 mnemonic (128 or 256 bits of entropy) is generated on your device and turned into a 64-byte seed via the standard BIP-39 PBKDF2 path. The keys below come out of that seed via HKDF-SHA256, each under its own domain-separated info string so that no two uses share key material:
 
 | Info string | Produces | Used for |
 | :--- | :--- | :--- |
-| `privacynotes-signing-v1` | Ed25519 private key | Its public key is your user ID |
+| `privacynotes-signing-v1` | Ed25519 private key | Signs sensitive requests (devices, custody, account changes); its public key is your account ID (your first phrase's, if you change it) |
 | `privacynotes-encryption-v1` | 32-byte symmetric key | Note, attachment and image encryption |
-| `privacynotes-local-at-rest-v1` | 32-byte symmetric key | Seals note content at rest in the device's own storage; never stored, never transmitted |
+| `privacynotes-local-at-rest-v1` | 32-byte symmetric key | Seals note content at rest in the device's own storage; derived at each unlock, never stored or sent except, after a phrase change, inside the key ring encrypted under the new phrase |
 | `privacynotes-auth-password-v1` | 32-byte secret | The password for the anonymous account that carries your session |
 | `privacynotes-fp-pepper-v1` | 32-byte pepper | Hashes the device-grouping signals described in SECURITY.md, so the server never sees the raw GPU, core count or language values |
-| `privacynotes-clip-inbox-v1` | X25519 key pair | Opens what the browser extension and the command line seal for your apps |
+| `privacynotes-clip-inbox-v1` | X25519 key pair | Opens what the browser extension, the command line, phone autofill and a locked desktop app seal for your apps |
 
-**Note encryption.** Each note is encrypted with XChaCha20-Poly1305 under a random 24-byte nonce. The plaintext payload includes title, body, tags, and metadata such as trashed and starred state. The server sees none of it. The 24-byte nonce is what makes random generation safe without collision risk, unlike AES-GCM's 12 bytes.
+**Note encryption.** XChaCha20-Poly1305 with a random 24-byte nonce per write. Title, body, tags and flags travel inside one ciphertext. The rest of the key tree, and how requests are signed, is in [THREAT_MODEL.md](THREAT_MODEL.md#cryptographic-design).
 
-**Challenge signing.** Pubkey-to-account binding uses Ed25519 signatures over structured challenges (`link:<authUid>`). Device registration, device removal and account deletion use the same shape. Every signature names the operation and the account's auth UID, so it cannot be moved to another operation or another account. Custody changes, device removal and account deletion also sign a one-use nonce bound to the session. Linking and device registration do not, and while older app versions are supported the server also accepts the older signatures of the others, so a captured one can be used again in a later session of the same account ([THREAT_MODEL.md](THREAT_MODEL.md#challenge-response-authentication)).
-
-**Dependencies**, all from the [@noble](https://github.com/paulmillr/noble-hashes) and [@scure](https://github.com/paulmillr/scure-bip39) families: `@scure/bip39`, `@noble/hashes`, `@noble/ed25519`, `@noble/curves`, `@noble/ciphers`. No dependencies beyond each other, written to be auditable, deployed in production by major wallets.
+**Dependencies**, all from the [@noble](https://github.com/paulmillr/noble-hashes) and [@scure](https://github.com/paulmillr/scure-bip39) families: `@scure/bip39`, `@noble/hashes`, `@noble/ed25519`, `@noble/curves`, `@noble/ciphers`, `@noble/post-quantum`. No dependencies beyond each other, and written to be audited.
 
 ---
 
@@ -143,11 +141,11 @@ console.log('Domain-separated :', hex(encKey) !== hex(sigKey));
 "
 ```
 
-Two lines of that output are the ones that matter. `Deterministic: true` says the phrase alone reproduces the key, on any machine, forever, with nothing fetched from us. `Domain-separated: true` says the signing key and the encryption key cannot be derived from each other, so publishing your user ID does not leak the key your notes are under.
+Two lines of that output are the ones that matter. `Deterministic: true` says the phrase alone reproduces the key, on any machine, forever, with nothing fetched from us. `Domain-separated: true` shows the two keys differ: HKDF gives each info string its own key, and one does not reveal the other, so publishing your account ID does not leak the key your notes are under.
 
-**Diff it against production.** The bundle is minified, so a textual diff is not practical, but the derivation is falsifiable anyway. Open the JavaScript served at PrivacyNotes.app and search it for `privacynotes-signing-v1` and `privacynotes-encryption-v1`, the HKDF-SHA256 construction, and XChaCha20-Poly1305 with 24-byte nonces. They are in there right now. If they ever are not, we are lying and you can show it.
+**Diff it against production.** The bundle is minified, so a textual diff is not practical, but the derivation is falsifiable anyway. Open the JavaScript that `https://use.privacynotes.app` loads and search it for `privacynotes-signing-v1` and `privacynotes-encryption-v1`. They are in there right now. If they ever are not, we are lying and you can show it.
 
-**Watch the wire.** The strongest check needs no source at all. Open your browser's network tab, type a word into a note, and read what the app sends: a ciphertext, a nonce, the note's id, a public key and timestamps. No title, no body, nothing you typed. [VERIFY.md](VERIFY.md) walks it in about a minute. It beats reading our table definitions, because it measures what actually leaves your machine rather than what we say we store.
+**Watch the wire.** The strongest check needs no source at all. Open your browser's network tab, type a word into a note, and read what the app sends: a ciphertext, a nonce, the note's id, a public key and timestamps. No title, no body, nothing you typed. [VERIFY.md](VERIFY.md) walks it in about a minute.
 
 ---
 
@@ -170,65 +168,64 @@ A sign-up with Google, Apple or GitHub preselects custodial mode: your phrase is
 
 ## Security contact
 
-Found a flaw in the crypto, the derivation, or the client? [**Report it privately on GitHub**](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/security/advisories/new) rather than opening a public issue, so it can be fixed before it is public. A private report there reaches us fastest and keeps the whole exchange in one place.
+Found a flaw in the crypto, the derivation, or the client? [**Report it privately on GitHub**](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/security/advisories/new) rather than opening a public issue, or email **sec@lifetimelabs.dev** if you cannot use GitHub. [SECURITY.md](SECURITY.md#reporting-a-vulnerability) has the details.
 
-If you cannot use GitHub, email **sec@lifetimelabs.dev** as a backup. That address is also published in our [security.txt](https://privacynotes.app/.well-known/security.txt) on our own domain, so you can confirm it is really us. If a fix needs coordination we will work with you on timing before disclosure. There is no paid bounty program yet.
-
-**No third-party audit has been performed yet.** The first serious spend out of revenue is one, with Cure53 as the target firm.
+**No third-party audit has been performed yet.** One is planned, with Cure53 as the target firm, and [SECURITY.md](SECURITY.md#audit-status) will link the report.
 
 ---
 
 <!-- credits:start -->
 ## Credits
 
-PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 127 people have opened an issue, and 613 reports are now fixed or built.
+PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 130 people have opened an issue, and 634 reports are now fixed or built.
 
 <p align="center">
-<a href="https://github.com/tech2-user" title="tech2-user, 94 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
-<a href="https://github.com/harishbewe" title="harishbewe, 42 shipped"><img src="https://github.com/harishbewe.png?size=112" width="56" height="56" alt="harishbewe"></a>
+<a href="https://github.com/tech2-user" title="tech2-user, 100 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
+<a href="https://github.com/harishbewe" title="harishbewe, 44 shipped"><img src="https://github.com/harishbewe.png?size=112" width="56" height="56" alt="harishbewe"></a>
 <a href="https://github.com/scamidge" title="scamidge, 34 shipped"><img src="https://github.com/scamidge.png?size=112" width="56" height="56" alt="scamidge"></a>
 <a href="https://github.com/AndreFeliciano" title="AndreFeliciano, 29 shipped"><img src="https://github.com/AndreFeliciano.png?size=112" width="56" height="56" alt="AndreFeliciano"></a>
 <a href="https://github.com/Real-Fruit-Snacks" title="Real-Fruit-Snacks, 29 shipped"><img src="https://github.com/Real-Fruit-Snacks.png?size=112" width="56" height="56" alt="Real-Fruit-Snacks"></a>
-<a href="https://github.com/snogglefromp" title="snogglefromp, 24 shipped"><img src="https://github.com/snogglefromp.png?size=112" width="56" height="56" alt="snogglefromp"></a>
+<a href="https://github.com/snogglefromp" title="snogglefromp, 26 shipped"><img src="https://github.com/snogglefromp.png?size=112" width="56" height="56" alt="snogglefromp"></a>
 <a href="https://github.com/MrJarvisHere" title="MrJarvisHere, 20 shipped"><img src="https://github.com/MrJarvisHere.png?size=112" width="56" height="56" alt="MrJarvisHere"></a>
-<a href="https://github.com/shriganesh" title="shriganesh, 17 shipped"><img src="https://github.com/shriganesh.png?size=112" width="56" height="56" alt="shriganesh"></a>
+<a href="https://github.com/shriganesh" title="shriganesh, 18 shipped"><img src="https://github.com/shriganesh.png?size=112" width="56" height="56" alt="shriganesh"></a>
 <a href="https://github.com/KamikazeWolf" title="KamikazeWolf, 15 shipped"><img src="https://github.com/KamikazeWolf.png?size=112" width="56" height="56" alt="KamikazeWolf"></a>
 <a href="https://github.com/mburr" title="mburr, 14 shipped"><img src="https://github.com/mburr.png?size=112" width="56" height="56" alt="mburr"></a>
 <a href="https://github.com/laulaugaby" title="laulaugaby, 14 shipped"><img src="https://github.com/laulaugaby.png?size=112" width="56" height="56" alt="laulaugaby"></a>
+<a href="https://github.com/thediamondgeezer" title="thediamondgeezer, 12 shipped"><img src="https://github.com/thediamondgeezer.png?size=112" width="56" height="56" alt="thediamondgeezer"></a>
 <a href="https://github.com/amirhafez69" title="amirhafez69, 12 shipped"><img src="https://github.com/amirhafez69.png?size=112" width="56" height="56" alt="amirhafez69"></a>
-<a href="https://github.com/thediamondgeezer" title="thediamondgeezer, 11 shipped"><img src="https://github.com/thediamondgeezer.png?size=112" width="56" height="56" alt="thediamondgeezer"></a>
 <a href="https://github.com/les-incompetent" title="les-incompetent, 11 shipped"><img src="https://github.com/les-incompetent.png?size=112" width="56" height="56" alt="les-incompetent"></a>
 <a href="https://github.com/Tobias1000" title="Tobias1000, 11 shipped"><img src="https://github.com/Tobias1000.png?size=112" width="56" height="56" alt="Tobias1000"></a>
 <a href="https://github.com/block6791" title="block6791, 10 shipped"><img src="https://github.com/block6791.png?size=112" width="56" height="56" alt="block6791"></a>
 <a href="https://github.com/deftly1970" title="deftly1970, 10 shipped"><img src="https://github.com/deftly1970.png?size=112" width="56" height="56" alt="deftly1970"></a>
+<a href="https://github.com/grub-basket" title="grub-basket, 10 shipped"><img src="https://github.com/grub-basket.png?size=112" width="56" height="56" alt="grub-basket"></a>
 <a href="https://github.com/javaskript" title="javaskript, 10 shipped"><img src="https://github.com/javaskript.png?size=112" width="56" height="56" alt="javaskript"></a>
-<a href="https://github.com/grub-basket" title="grub-basket, 9 shipped"><img src="https://github.com/grub-basket.png?size=112" width="56" height="56" alt="grub-basket"></a>
 <a href="https://github.com/AstroByteOne" title="AstroByteOne, 9 shipped"><img src="https://github.com/AstroByteOne.png?size=112" width="56" height="56" alt="AstroByteOne"></a>
 <a href="https://github.com/hall9989" title="hall9989, 8 shipped"><img src="https://github.com/hall9989.png?size=112" width="56" height="56" alt="hall9989"></a>
 <a href="https://github.com/pdmcgeejr" title="pdmcgeejr, 8 shipped"><img src="https://github.com/pdmcgeejr.png?size=112" width="56" height="56" alt="pdmcgeejr"></a>
+<a href="https://github.com/thecoffeebin" title="thecoffeebin, 8 shipped"><img src="https://github.com/thecoffeebin.png?size=112" width="56" height="56" alt="thecoffeebin"></a>
 <a href="https://github.com/TheArtForm" title="TheArtForm, 8 shipped"><img src="https://github.com/TheArtForm.png?size=112" width="56" height="56" alt="TheArtForm"></a>
 <a href="https://github.com/RuinTD" title="RuinTD, 7 shipped"><img src="https://github.com/RuinTD.png?size=112" width="56" height="56" alt="RuinTD"></a>
-<a href="https://github.com/thecoffeebin" title="thecoffeebin, 7 shipped"><img src="https://github.com/thecoffeebin.png?size=112" width="56" height="56" alt="thecoffeebin"></a>
+<a href="https://github.com/LTR26" title="LTR26, 6 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/gijs-epping" title="gijs-epping, 5 shipped"><img src="https://github.com/gijs-epping.png?size=112" width="56" height="56" alt="gijs-epping"></a>
 <a href="https://github.com/825i" title="825i, 5 shipped"><img src="https://github.com/825i.png?size=112" width="56" height="56" alt="825i"></a>
-<a href="https://github.com/LTR26" title="LTR26, 5 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/BackupSFG" title="BackupSFG, 4 shipped"><img src="https://github.com/BackupSFG.png?size=112" width="56" height="56" alt="BackupSFG"></a>
 <a href="https://github.com/michaeldurland" title="michaeldurland, 4 shipped"><img src="https://github.com/michaeldurland.png?size=112" width="56" height="56" alt="michaeldurland"></a>
 <a href="https://github.com/ajgraves" title="ajgraves, 4 shipped"><img src="https://github.com/ajgraves.png?size=112" width="56" height="56" alt="ajgraves"></a>
 <a href="https://github.com/FrostyLime" title="FrostyLime, 4 shipped"><img src="https://github.com/FrostyLime.png?size=112" width="56" height="56" alt="FrostyLime"></a>
 <a href="https://github.com/gitglub" title="gitglub, 4 shipped"><img src="https://github.com/gitglub.png?size=112" width="56" height="56" alt="gitglub"></a>
 <a href="https://github.com/GregHabiskis" title="GregHabiskis, 4 shipped"><img src="https://github.com/GregHabiskis.png?size=112" width="56" height="56" alt="GregHabiskis"></a>
+<a href="https://github.com/MaudMan" title="MaudMan, 4 shipped"><img src="https://github.com/MaudMan.png?size=112" width="56" height="56" alt="MaudMan"></a>
 <a href="https://github.com/ylnztrkk" title="ylnztrkk, 4 shipped"><img src="https://github.com/ylnztrkk.png?size=112" width="56" height="56" alt="ylnztrkk"></a>
 <a href="https://github.com/Xarcell" title="Xarcell, 3 shipped"><img src="https://github.com/Xarcell.png?size=112" width="56" height="56" alt="Xarcell"></a>
 <a href="https://github.com/tactfuljeer" title="tactfuljeer, 3 shipped"><img src="https://github.com/tactfuljeer.png?size=112" width="56" height="56" alt="tactfuljeer"></a>
-<a href="https://github.com/MaudMan" title="MaudMan, 3 shipped"><img src="https://github.com/MaudMan.png?size=112" width="56" height="56" alt="MaudMan"></a>
+<a href="https://github.com/stepoviy-hub" title="stepoviy-hub, 3 shipped"><img src="https://github.com/stepoviy-hub.png?size=112" width="56" height="56" alt="stepoviy-hub"></a>
 <a href="https://github.com/adrcotfas" title="adrcotfas, 3 shipped"><img src="https://github.com/adrcotfas.png?size=112" width="56" height="56" alt="adrcotfas"></a>
 <a href="https://github.com/Alexander182182" title="Alexander182182, 3 shipped"><img src="https://github.com/Alexander182182.png?size=112" width="56" height="56" alt="Alexander182182"></a>
 <a href="https://github.com/ameetjeeva" title="ameetjeeva, 3 shipped"><img src="https://github.com/ameetjeeva.png?size=112" width="56" height="56" alt="ameetjeeva"></a>
 <a href="https://github.com/Duckto" title="Duckto, 3 shipped"><img src="https://github.com/Duckto.png?size=112" width="56" height="56" alt="Duckto"></a>
 <a href="https://github.com/iplayball" title="iplayball, 3 shipped"><img src="https://github.com/iplayball.png?size=112" width="56" height="56" alt="iplayball"></a>
 <a href="https://github.com/simonthexylem" title="simonthexylem, 3 shipped"><img src="https://github.com/simonthexylem.png?size=112" width="56" height="56" alt="simonthexylem"></a>
-<a href="https://github.com/stepoviy-hub" title="stepoviy-hub, 3 shipped"><img src="https://github.com/stepoviy-hub.png?size=112" width="56" height="56" alt="stepoviy-hub"></a>
+<a href="https://github.com/texinick" title="texinick, 3 shipped"><img src="https://github.com/texinick.png?size=112" width="56" height="56" alt="texinick"></a>
 </p>
 
 Everyone, with their counts, is in [CREDITS.md](CREDITS.md).

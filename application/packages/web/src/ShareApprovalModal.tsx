@@ -2,9 +2,10 @@ import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from './ConfirmModal';
 import { formatFileSize } from './attachmentValidation';
-import { iconBookmark, iconFile, iconNote } from './icons';
+import { iconBookmark, iconFile, iconNote, Image as ImageIcon } from './icons';
 import { TagInput } from './TagInput';
-import { Button, FIELD_CLASS, ProMark, Select, SettingsSegmented, TextField } from './ui';
+import { Button, FIELD_CLASS, ProMark, ROW_TITLE, Select, SettingsSegmented, Switch, TextField } from './ui';
+import { readClipPictures } from './clipMessages';
 import {
   isSharedImage,
   loneWebUrl,
@@ -123,6 +124,7 @@ export function ShareApprovalModal({
   });
   const [folderId, setFolderId] = useState<string>('');
   const [tags, setTags] = useState<string[]>([]);
+  const [clipPictures, setClipPictures] = useState<boolean>(readClipPictures);
   const decidedRef = useRef(false);
 
   function decide(choice: ShareApproval) {
@@ -156,6 +158,7 @@ export function ShareApprovalModal({
         ...(cleanTitle ? { title: cleanTitle } : {}),
         ...(cleanText ? { text: cleanText } : {}),
         ...(target === 'task' ? { taskListId: taskListId || null } : {}),
+        ...(target === 'clip' ? { clipPictures } : {}),
         ...(target !== 'task' && target !== 'journal' && foldersUnlocked && folderId ? { folderId } : {}),
         ...(target !== 'task' && tags.length > 0 ? { tags } : {}),
       },
@@ -165,6 +168,7 @@ export function ShareApprovalModal({
   const isTask = target === 'task';
   const isJournal = target === 'journal';
   const isFiles = target === 'files';
+  const isClip = batchKind === 'url' && target === 'clip';
   const showTitle =
     (batchKind === 'url') ||
     (batchKind === 'text' && target === 'note') ||
@@ -236,6 +240,18 @@ export function ShareApprovalModal({
               rows={batchKind === 'text' ? 3 : 2}
               className={`w-full resize-none ${FIELD_CLASS}`}
             />
+          )}
+          {isClip && (
+            <div className="rounded-lg border border-divider bg-surface-2 px-3 py-2">
+              <Switch
+                id="pn-share-clip-pictures"
+                label={t('shell:clipper.savePictures')}
+                icon={<ImageIcon className="text-accent" />}
+                labelClassName={`${ROW_TITLE} text-pn`}
+                checked={clipPictures}
+                onChange={setClipPictures}
+              />
+            </div>
           )}
           {isJournal && (
             <p className="text-help text-pn-muted">{t('shell:shareInbox.journalHint')}</p>

@@ -2,8 +2,7 @@
  * The drawing canvas's own keys, in a window of their own: they work while
  * the canvas has the focus, so they stay out of the app's list. Opened from
  * the canvas's main menu and from `?` in the canvas; Settings > Hotkeys
- * shows the same rows on its Drawing tab. Lazy: a `lazyModal` from each door. The rows are English, as
- * the app's hotkey list is.
+ * shows the same rows on its Drawing tab. Lazy: a `lazyModal` from each door.
  * Spec: docs/internal/specs/drawing.md (section 0, Keys)
  */
 import { useTranslation } from 'react-i18next';

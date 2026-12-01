@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect и PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes считывает только те показатели здоровья, которые вы сами включили (например, шаги, сон, пульс в покое, давление, вес, воду, кофеин или тренировки), чтобы заполнять ваши ежедневные трекеры в дневнике.\n\nВаши данные о здоровье считываются и шифруются на вашем устройстве. PrivacyNotes никогда не записывает данные в Health Connect, не продаёт и не передаёт данные о здоровье и не использует их для рекламы.</string>
+    <string name="pn_hs_rationale_policy">Политика конфиденциальности</string>
+    <string name="pn_hs_rationale_close">Закрыть</string>
+</resources>

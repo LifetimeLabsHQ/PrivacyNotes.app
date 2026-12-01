@@ -3,42 +3,34 @@ import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import { HoverLabel } from './HoverLabel';
 import { useIsTouchDevice } from './useIsMobile';
-import { DotsThreeOutlineVertical, PencilSimple, Trash } from './icons';
+import { ArrowSquareOut, DotsThreeOutlineVertical, Trash } from './icons';
 import { SETTINGS_BTN } from './ui';
 import { ARMED_MS } from './ui/DeleteButton';
 
 /**
- * The edit / delete pair a bookmark row wears on hover.
+ * The row / tile actions a saved bookmark wears across Bookmarks, All and Pinned.
  *
- * Passed as `trailing` to NoteRow and NoteCard, so the reveal, the placement
- * and the truncation bargain all come from the row itself (`pn-row-actions`
- * in index.css). Lives in its own file because a bookmark is a bookmark in
- * every pillar: the Bookmarks pane draws these, and so do the All and Pinned
- * lists, which showed a link row with no way to edit or delete it until
- * 2026-08-25.
+ * Clicking or tapping the bookmark row opens its detail pane (`BookmarkItem`,
+ * matching Notes, Vault and Contacts) so accidental taps never launch the
+ * browser (#981, #1027). The Open icon stays visible at rest on both phone and
+ * desktop for fast 1-click launches, routed through the PIN-gated `onOpen`.
  *
- * Delete is armed, not immediate: the first click swaps the pair for a
- * labelled confirm pill, a second click inside six seconds (`ARMED_MS`) does it, and
- * silence disarms. Each row owns that state, so arming one never disturbs
- * another.
- *
- * On touch the pair is one "..." button that opens the row menu, which
- * carries edit, delete and everything else a right-click offers. Touch has
- * no hover to hide the pair behind, so two permanent buttons sat on every
- * title (GitHub #339), and a bookmark row cannot be the way in instead:
- * tapping it opens the website.
+ * On desktop, Delete sits to the start of Open inside `.pn-action-hover` and
+ * fades in on hover with its inline armed "Delete?" pill (`ARMED_MS`).
+ * On touch, a "..." menu button sits beside Open for edit, copy, delete, etc.
  *
  * Spec: docs/internal/design/ui-patterns.md (sections 74 and 104)
  */
 export function BookmarkRowActions({
   note,
-  onEdit,
+  onOpen,
   onTrash,
   onMenu,
   tipPos,
 }: {
   note: LocalNote;
-  onEdit: (note: LocalNote) => void;
+  /** Opens the bookmark URL behind the PIN gate. */
+  onOpen: (note: LocalNote) => void;
   onTrash: (note: LocalNote) => void;
   /** Opens the row menu at the tap. Touch only. */
   onMenu: (note: LocalNote, e: React.MouseEvent) => void;
@@ -51,19 +43,34 @@ export function BookmarkRowActions({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
+  const openBtn = (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onOpen(note); }}
+      onTouchStart={(e) => e.stopPropagation()}
+      aria-label={t('shell:contacts.open')}
+      className="w-7 h-7 rounded-md border border-divider bg-surface-1 text-accent inline-flex items-center justify-center transition hover:border-accent hover:bg-surface-2 active:scale-95"
+    >
+      <ArrowSquareOut aria-hidden="true" />
+    </button>
+  );
+
   if (isTouch) {
     return (
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); onMenu(note, e); }}
-        // The row's long press selects it; a finger resting on this button
-        // is aiming at the menu, not at the row.
-        onTouchStart={(e) => e.stopPropagation()}
-        aria-label={t('shell:selectionToolbar.more')}
-        className="w-7 h-7 rounded-md border border-divider bg-surface-1 text-pn-muted inline-flex items-center justify-center transition active:scale-95"
-      >
-        <DotsThreeOutlineVertical />
-      </button>
+      <>
+        {openBtn}
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onMenu(note, e); }}
+          // The row's long press selects it; a finger resting on this button
+          // is aiming at the menu, not at the row.
+          onTouchStart={(e) => e.stopPropagation()}
+          aria-label={t('shell:selectionToolbar.more')}
+          className="w-7 h-7 rounded-md border border-divider bg-surface-1 text-pn-muted inline-flex items-center justify-center transition active:scale-95"
+        >
+          <DotsThreeOutlineVertical aria-hidden="true" />
+        </button>
+      </>
     );
   }
 
@@ -84,14 +91,12 @@ export function BookmarkRowActions({
       <button
         type="button"
         onClick={arm}
-        /* Opaque bg-surface-2, and bordered like the two icon buttons it
-           replaces. This cluster leaves the flow on a tile and on a hovered
-           row, so it sits ON the title - a translucent fill let the title
-           read straight through the armed pill (reported 2026-08-23).
+        /* Opaque bg-surface-2, and bordered like the icon button it replaces,
+           so the row title underneath never bleeds through.
            Spec: docs/internal/design/ui-patterns.md (section 74) */
         className={`${SETTINGS_BTN} !rounded-full !border-danger/50 !bg-surface-2 !px-2.5 !py-1 !text-small !text-danger hover:!border-danger`}
       >
-        <Trash />
+        <Trash aria-hidden="true" />
         {t('common:actions.deleteConfirm')}
       </button>
     );
@@ -99,28 +104,23 @@ export function BookmarkRowActions({
 
   return (
     <>
-      <HoverLabel label={t('common:actions.edit')} position={tipPos}>
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onEdit(note); }}
-          aria-label={t('common:actions.edit')}
-          className="w-7 h-7 rounded-md border border-divider bg-surface-1 text-pn-muted inline-flex items-center justify-center transition hover:text-accent hover:border-accent"
-        >
-          <PencilSimple />
-        </button>
-      </HoverLabel>
-      <HoverLabel label={t('common:actions.delete')} position={tipPos}>
-        <button
-          type="button"
-          onClick={arm}
-          aria-label={t('common:actions.delete')}
-          /* Opaque bg-surface-1 / hover:bg-surface-2 so the row title underneath
-             never bleeds through on hover (reported 2026-08-25).
-             Spec: docs/internal/design/ui-patterns.md (section 74) */
-          className="w-7 h-7 rounded-md border border-divider bg-surface-1 text-danger inline-flex items-center justify-center transition hover:border-danger hover:bg-surface-2"
-        >
-          <Trash />
-        </button>
+      <span className="pn-action-hover">
+        <HoverLabel label={t('common:actions.delete')} position={tipPos}>
+          <button
+            type="button"
+            onClick={arm}
+            aria-label={t('common:actions.delete')}
+            /* Opaque bg-surface-1 / hover:bg-surface-2 so the row title underneath
+               never bleeds through on hover (reported 2026-08-25).
+               Spec: docs/internal/design/ui-patterns.md (section 74) */
+            className="w-7 h-7 rounded-md border border-divider bg-surface-1 text-danger inline-flex items-center justify-center transition hover:border-danger hover:bg-surface-2"
+          >
+            <Trash aria-hidden="true" />
+          </button>
+        </HoverLabel>
+      </span>
+      <HoverLabel label={t('shell:contacts.open')} position={tipPos}>
+        {openBtn}
       </HoverLabel>
     </>
   );

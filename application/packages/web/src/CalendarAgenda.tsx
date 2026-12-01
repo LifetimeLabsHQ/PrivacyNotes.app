@@ -5,7 +5,7 @@ import { MonthGrid, addDays, dayAtNoon } from './MonthGrid';
 import { CalendarItemRow } from './JournalCalendar';
 import { formatInstant, relativeDayName, toLocalIso } from './intlFormat';
 import { intlLocale } from './languages';
-import { textMatcher } from './textMatch';
+import { textTermsMatcher } from './textMatch';
 import { setItemDragImage, writeItemDrag, type ItemDragPayload } from './itemDrag';
 import type { DayEntry, DayIndex } from './notesViewUtils';
 import { dayNumber } from './schedule';
@@ -93,6 +93,7 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
   const [ahead, setAhead] = useState(AHEAD_DAYS);
   const [weeks, setWeeks] = useState<1 | 6>(1);
   const [stripDay, setStripDay] = useState(today);
+  const [stripFocus, setStripFocus] = useState(today);
   const [todayOut, setTodayOut] = useState<'above' | 'below' | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);
   const pending = useRef<string | null>(today);
@@ -103,7 +104,7 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
   const days = useMemo(() => {
     const back = query ? SEARCH_DAYS : BACK_DAYS;
     const forward = query ? SEARCH_DAYS : ahead;
-    const match = query ? textMatcher(query) : null;
+    const match = query ? textTermsMatcher(query) : null;
     const out: { day: string; entries: readonly DayEntry[]; offset: number }[] = [];
     let offset = 0;
     for (let i = -back; i <= forward; i++) {
@@ -220,12 +221,20 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
     }
   }
 
+  /** Return both the mini-calendar and the agenda list to today (#997). */
+  function returnToToday() {
+    setStripFocus(today);
+    setStripDay(today);
+    if (days.some((d) => d.day === today)) goTo(today);
+  }
+
   // Scroll today to the top when the Calendar pane's Today button or shortcut fires (#867).
   const lastTodaySignal = useRef(todaySignal);
   useEffect(() => {
     if (todaySignal === lastTodaySignal.current) return;
     lastTodaySignal.current = todaySignal;
     if (!days.some((d) => d.day === today)) return;
+    setStripFocus(today);
     setStripDay(today);
     goTo(today);
     // Only run on a fresh Today trigger; query and day rollovers are handled above.
@@ -260,6 +269,9 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
           <MonthGrid
             marked={index}
             selected={stripDay}
+            focus={stripFocus}
+            onFocusChange={setStripFocus}
+            onShowToday={returnToToday}
             wide
             weekNumbers={weekNumbers}
             weeks={weeks}
@@ -313,15 +325,15 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
                     <div className={`px-2 py-1.5 flex flex-col gap-0.5 ${day < today ? 'opacity-70' : ''}`}>
                       {entries.slice(0, Math.max(0, reveal.visible - offset - 1)).map((entry) => (
                         <CalendarItemRow
-                          key={`${entry.id}|${entry.occurrence ?? ''}`}
+                          key={`${entry.id}|${entry.occurrence ?? ''}${entry.taskLine !== undefined ? `|t${entry.taskLine}` : ''}`}
                           entry={entry}
                           day={day}
                           mixed={mixed}
                           size="agenda"
                           onOpen={openRow}
-                          onMenu={onItemMenu}
+                          onMenu={entry.taskLine === undefined ? onItemMenu : undefined}
                           dragProps={{
-                            ...(entry.kind === 'contact' || entry.feed || !dragPayload ? {} : {
+                            ...(entry.kind === 'contact' || entry.kind === 'vault' || entry.feed || entry.taskLine !== undefined || !dragPayload ? {} : {
                               draggable: true,
                               onDragStart: (e: React.DragEvent<HTMLButtonElement>) => {
                                 const p = dragPayload(entry.id);
@@ -356,7 +368,7 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
         <Button
           variant="primary"
           icon={<ArrowLineDown aria-hidden="true" className={todayOut === 'above' ? 'rotate-180' : ''} />}
-          onClick={() => goTo(today)}
+          onClick={returnToToday}
           className="absolute bottom-4 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 z-20 !rounded-full !bg-accent-fill !text-white !border-transparent shadow-lg !px-3 !py-1.5 !text-compact"
         >
           {(() => { const w = relativeDayName(0); return `${w.charAt(0).toLocaleUpperCase(intlLocale())}${w.slice(1)}`; })()}

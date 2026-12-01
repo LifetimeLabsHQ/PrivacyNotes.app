@@ -1,3 +1,4 @@
+import { TOUCH_TARGET } from './touchTarget';
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { formatBytes } from './formatBytes';
@@ -5,7 +6,7 @@ import { SETTINGS_EYEBROW } from './settingsUI';
 import { HoverLabel } from './HoverLabel';
 
 /** Share of the quota used, 0 to 100. */
-function usedPct(usedBytes: number, maxBytes: number): number {
+export function usedPct(usedBytes: number, maxBytes: number): number {
   return maxBytes > 0 ? Math.min((usedBytes / maxBytes) * 100, 100) : 0;
 }
 
@@ -13,7 +14,7 @@ function usedPct(usedBytes: number, maxBytes: number): number {
  * The ring itself: the track and the used arc, amber over 80%. One drawing
  * for Settings, the list panes and the footer.
  */
-function Ring({ pct, stroke, radius = 43, className, size }: { pct: number; stroke: number; radius?: number; className?: string; size?: number }) {
+export function Ring({ pct, stroke, radius = 43, className, size }: { pct: number; stroke: number; radius?: number; className?: string; size?: number }) {
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - Math.max(pct, 0.5) / 100);
   return (
@@ -150,7 +151,7 @@ export function QuotaRingButton({ usedBytes, maxBytes, onOpen, size = 20, tipPos
         type="button"
         onClick={onOpen}
         aria-label={`${usage} - ${t('storageBar.open')}`}
-        className="inline-flex items-center justify-center rounded-md p-1 hover:bg-pn/5 transition"
+        className={`inline-flex items-center justify-center rounded-md p-1 hover:bg-pn/5 transition ${TOUCH_TARGET}`}
       >
         {/* Radius 35 + stroke 13 spans 83% of the 100x100 viewBox, matching
             Phosphor bold's circular optical box (Gear, ArrowsClockwise) so

@@ -28,7 +28,7 @@ import { activeLocale } from './i18n';
 
 const FORCE_EN = { lng: 'en' } as const;
 
-const CJK = ['ja', 'ko', 'zh-TW'] as const;
+const CJK = ['ja', 'ko', 'zh-CN', 'zh-TW'] as const;
 // The target locales whose labels are measured slot by slot: Latin script,
 // plus Cyrillic and Thai, which run as long or as wide. The name predates the
 // non-Latin ones, and tools/check-help-paths.mjs and tools/locale-review.mjs
@@ -69,31 +69,6 @@ const RENDER_TRANSLATED: Record<string, readonly string[]> = {
   // stays translated at Taggar + Mappar (6+6), between de (10) and cs (12).
   'shell:browseToggle.tags': allBut('fr', 'es', 'ca', 'tr'),
   'shell:browseToggle.folders': allBut('fr', 'es', 'ca', 'tr'),
-
-  // Sidebar footer pair (Feedback / Import). feedback: es "Comentarios", ca
-  // "Comentaris" and cs "Zpetna vazba" (12ch, two words) truncate. import: nl
-  // "Importeren" (10ch) truncates; the other Latin forms (Importer/Importar,
-  // <=8ch, and cs "Import") fit. Everywhere else both translate.
-  // tr "Geri bildirim" is 13 glyphs over two words, the same shape that got cs
-  // excluded. sv takes the loanword "Feedback" (8), as de/it/nl/pt-PT already do.
-  // sk "Spätná väzba" is the cs shape, 12 glyphs over two words.
-  'shell:tagsRail.feedback': allBut('es', 'ca', 'cs', 'sk', 'tr'),
-  // tr "İçe aktar" is two words in a slot where nl's single 10-glyph
-  // "Importeren" already overflows; sv "Importera" (9) sits just under it.
-  'shell:tagsRail.import': allBut('nl', 'tr'),
-
-  // Sidebar footer icon-row hover pill (the label that expands beside the
-  // hovered icon; touch shows icons only, so this is the only label slot).
-  // One label renders at a time but the w-60 rail still caps it at ~80px:
-  // fr "Téléchargements" and pt-PT "Transferências" exceed that and render
-  // English. tagsRail.help and tagsRail.rate are absent from this map
-  // because every translation fits the pill. Estimated by glyph count;
-  // re-measure in-browser (2026-07-21 method) if the row layout changes.
-  // sv "Nedladdningar" (13) lands in the fr/pt-PT class here; tr "İndirmeler"
-  // (10) matches cs "Ke stažení" (10), which already fits this pill.
-  // uk "Завантаження" (12) joins the sv class; ru "Загрузки" (8) fits.
-  // sk "Na stiahnutie" (13, two words) joins it too.
-  'shell:tagsRail.downloads': allBut('fr', 'pt-PT', 'sv', 'sk', 'uk'),
 
   // The footer Settings word and the sync-status words were English in every
   // Latin locale for the width of the footer slot (2026-07-21). Since

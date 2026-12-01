@@ -10,9 +10,15 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { isSoftKeyboardDevice, suppressSoftKeyboard } from './softKeyboard';
 import { isStoredAlignment } from './editorAlignment';
 import { dragCard, kanbanCardOf, markCardGrip, openCardMenu } from './kanbanDrag';
+import { isPlaceholderTask, syncKanbanCardOnToggle } from './kanban';
 import { scrollParentOf } from './scrollParent';
 import { toLocalIso } from './intlFormat';
 import { completeRepeatingTaskItem, hasTaskReminderInItem } from './editorTaskReminder';
+import { hasTaskPriorityInItem } from './editorTaskPriority';
+import { stampTaskItemDone } from './editorTaskDone';
+import { taskDoneNow } from './taskDoneSyntax';
+import { COMPLETED_FOLD_META } from './calloutKeywords';
+import { triggerCheckboxEffectAt } from './checkboxConfetti';
 
 /**
  * Markdown autoformatting for task lists. StarterKit ships input rules for
@@ -66,18 +72,214 @@ function moveTaskToGroupEdge(tr: Transaction, pos: number): number | null {
   return insertAt;
 }
 
+/** True when `node` is a collapsible Completed fold (`> [!fold|completed]`). */
+function isCompletedFold(node: ProseMirrorNode | null | undefined): boolean {
+  return (
+    !!node &&
+    node.type.name === 'callout' &&
+    node.attrs.type === 'fold' &&
+    String(node.attrs.meta ?? '').toLowerCase() === COMPLETED_FOLD_META
+  );
+}
+
+/** An empty paragraph, or one holding only `&nbsp;` spaces. */
+function isBlankParagraphNode(node: ProseMirrorNode): boolean {
+  if (node.type.name !== 'paragraph') return false;
+  let blank = true;
+  node.content.forEach((child) => {
+    if (!child.isText || child.text!.replace(/\u00a0/g, '').trim() !== '') blank = false;
+  });
+  return blank;
+}
+
+/** Keep the caret out of a folded callout's hidden body after its source list collapses. */
+function keepSelectionOutOfFoldedBody(tr: Transaction, foldStart: number) {
+  const fold = tr.doc.nodeAt(foldStart);
+  if (!fold || !fold.attrs.folded) return;
+  const title = fold.firstChild;
+  if (!title || title.type.name !== 'calloutTitle') return;
+  const bodyStart = foldStart + 1 + title.nodeSize;
+  const foldEnd = foldStart + fold.nodeSize;
+  const { from, to } = tr.selection;
+  if (from >= bodyStart && to <= foldEnd) {
+    tr.setSelection(TextSelection.create(tr.doc, foldStart + 1 + title.content.size));
+  }
+}
+
+/**
+ * Moves a toggled task item according to the active checked-item mode:
+ * - `group = false`: moves to the open/done boundary within its own list.
+ * - `group = true`: checking a top-level task moves it into a collapsible
+ *   `Completed` fold (`> [!fold|completed]- Completed`) directly below its
+ *   list (creating the fold collapsed on first check, or prepending into an
+ *   existing one while preserving its open/folded state); unchecking a task
+ *   inside that fold moves it back to the open list above it and removes the
+ *   fold once empty. Nested sub-tasks and Kanban column cards stay in their
+ *   own list and sink normally.
+ *
+ * Returns the moved item's new position for slide animation, or null when no
+ * animation should run (already in place or moved into a collapsed fold).
+ */
+type TaskToggleMove = {
+  /** Position of the moved task when it landed somewhere visible. */
+  movedTo: number | null;
+  /** Position of the collapsed Completed fold when the task moved into one. */
+  foldedAt: number | null;
+};
+
+const NO_MOVE: TaskToggleMove = { movedTo: null, foldedAt: null };
+
+function moveTaskOnToggle(tr: Transaction, pos: number, checked: boolean, group: boolean): TaskToggleMove {
+  if (!group) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  const $pos = tr.doc.resolve(pos);
+  const list = $pos.parent;
+  const listDepth = $pos.depth;
+  if (list.type.name !== 'taskList' || listDepth < 1) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  const listParent = $pos.node(listDepth - 1);
+  // Nested sub-tasks and Kanban column cards never leave their own container.
+  if (listParent.type.name === 'taskItem') return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  if (listParent.type.name === 'callout' && listParent.attrs.type === 'column') {
+    return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  }
+
+  const item = list.child($pos.index());
+  const listStart = $pos.before(listDepth);
+  const listEnd = $pos.after(listDepth);
+  const listIndex = $pos.index(listDepth - 1);
+  const onlyItem = list.childCount === 1;
+  const { callout: calloutType, calloutTitle: titleType, taskList: taskListType } = tr.doc.type.schema.nodes;
+
+  if (checked) {
+    // Already inside a Completed fold: just keep open/done ordered inside it.
+    if (isCompletedFold(listParent)) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+    if (!calloutType || !titleType || !taskListType) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+    if (!listParent.contentMatchAt(listIndex + 1).matchType(calloutType)) {
+      return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+    }
+
+    const nextSibling = listIndex + 1 < listParent.childCount ? listParent.child(listIndex + 1) : null;
+    if (isCompletedFold(nextSibling)) {
+      const foldStart = listEnd;
+      const wasFolded = Boolean(nextSibling!.attrs.folded);
+      let destListPos: number | null = null;
+      let blankBody: { from: number; to: number } | null = null;
+      let afterTitlePos = foldStart + 1;
+      let childPos = foldStart + 1;
+      nextSibling!.forEach((child, _offset, idx) => {
+        if (idx === 0 && child.type.name === 'calloutTitle') {
+          afterTitlePos = childPos + child.nodeSize;
+        } else if (destListPos === null && child.type.name === 'taskList') {
+          destListPos = childPos;
+        } else if (nextSibling!.childCount === 2 && idx === 1 && isBlankParagraphNode(child)) {
+          blankBody = { from: childPos, to: childPos + child.nodeSize };
+        }
+        childPos += child.nodeSize;
+      });
+
+      const delStep = tr.steps.length;
+      if (onlyItem) tr.delete(listStart, listEnd);
+      else tr.delete(pos, pos + item.nodeSize);
+      const map = tr.mapping.slice(delStep);
+      const mappedFold = map.map(foldStart);
+      let insertAt: number;
+      if (destListPos !== null) {
+        insertAt = map.map(destListPos) + 1;
+        tr.insert(insertAt, item);
+      } else if (blankBody !== null) {
+        const at = map.map((blankBody as { from: number; to: number }).from);
+        const end = map.map((blankBody as { from: number; to: number }).to);
+        tr.replaceWith(at, end, taskListType.create(null, item));
+        insertAt = at + 1;
+      } else {
+        const at = map.map(afterTitlePos);
+        tr.insert(at, taskListType.create(null, item));
+        insertAt = at + 1;
+      }
+      if (wasFolded) {
+        keepSelectionOutOfFoldedBody(tr, mappedFold);
+        return { movedTo: null, foldedAt: mappedFold };
+      }
+      return { movedTo: insertAt, foldedAt: null };
+    }
+
+    const titleText = i18n.t('editor:completedTasks.title', { defaultValue: 'Completed' });
+    const titleNode = titleType.create(null, titleText ? tr.doc.type.schema.text(titleText) : null);
+    const foldNode = calloutType.create(
+      { type: 'fold', meta: COMPLETED_FOLD_META, folded: false },
+      [titleNode, taskListType.create(null, item)],
+    );
+    let foldPos: number;
+    if (onlyItem) {
+      tr.replaceWith(listStart, listEnd, foldNode);
+      foldPos = listStart;
+    } else {
+      const delStep = tr.steps.length;
+      tr.delete(pos, pos + item.nodeSize);
+      foldPos = tr.mapping.slice(delStep).map(listEnd);
+      tr.insert(foldPos, foldNode);
+    }
+    // Position of `item` inside `[callout, calloutTitle, taskList, item]`.
+    const insertedItemPos = foldPos + 1 + titleNode.nodeSize + 1;
+    return { movedTo: insertedItemPos, foldedAt: null };
+  }
+
+  // Unchecking: move back out of a Completed fold into the list above it.
+  if (!isCompletedFold(listParent)) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  const foldDepth = listDepth - 1;
+  if (foldDepth < 1 || !taskListType) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  const foldParent = $pos.node(foldDepth - 1);
+  const foldIndex = $pos.index(foldDepth - 1);
+  const foldStart = $pos.before(foldDepth);
+  const foldEnd = $pos.after(foldDepth);
+  const prevSibling = foldIndex > 0 ? foldParent.child(foldIndex - 1) : null;
+  const foldBodyCount = listParent.childCount - (listParent.firstChild?.type.name === 'calloutTitle' ? 1 : 0);
+  const removeWholeFold = onlyItem && foldBodyCount === 1;
+
+  if (prevSibling?.type.name === 'taskList') {
+    const prevListStart = foldStart - prevSibling.nodeSize;
+    let insertAt = prevListStart + 1;
+    let offset = prevListStart + 1;
+    prevSibling.forEach((child) => {
+      offset += child.nodeSize;
+      if (!child.attrs.checked) insertAt = offset;
+    });
+    if (removeWholeFold) tr.delete(foldStart, foldEnd);
+    else if (onlyItem) tr.delete(listStart, listEnd);
+    else tr.delete(pos, pos + item.nodeSize);
+    tr.insert(insertAt, item);
+    return { movedTo: insertAt, foldedAt: null };
+  }
+
+  if (!foldParent.contentMatchAt(foldIndex).matchType(taskListType)) {
+    return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  }
+  const freshList = taskListType.create(null, item);
+  if (removeWholeFold) {
+    tr.replaceWith(foldStart, foldEnd, freshList);
+  } else {
+    if (onlyItem) tr.delete(listStart, listEnd);
+    else tr.delete(pos, pos + item.nodeSize);
+    tr.insert(foldStart, freshList);
+  }
+  return { movedTo: foldStart + 1, foldedAt: null };
+}
+
 /**
  * Slides a moved task from where it was to where it is, so the reader sees
  * where the task went instead of a different task under the pointer.
+ * Returns the running Animation so callers can wait for it to settle before
+ * anchoring effects at the landed coordinates.
  */
-function slideIn(dom: Node | null, topBefore: number) {
-  if (!(dom instanceof HTMLElement) || typeof dom.animate !== 'function') return;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  const dy = topBefore - dom.getBoundingClientRect().top;
-  if (!dy) return;
-  dom.animate(
-    [{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
-    { duration: 180, easing: 'ease-out' },
+function slideIn(dom: Node | null, rectBefore: { left: number; top: number }): Animation | null {
+  if (!(dom instanceof HTMLElement) || typeof dom.animate !== 'function') return null;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return null;
+  const r = dom.getBoundingClientRect();
+  const dx = Math.round(rectBefore.left - r.left);
+  const dy = Math.round(rectBefore.top - r.top);
+  if (!dx && !dy) return null;
+  return dom.animate(
+    [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+    { duration: dx ? 240 : 180, easing: 'ease-out' },
   );
 }
 
@@ -127,12 +329,326 @@ export function moveWithinParent(tr: Transaction, pos: number, toIndex: number):
   return tr;
 }
 
+export type TaskDropTarget =
+  | { kind: 'in-list'; listPos: number; toIndex: number }
+  | { kind: 'new-list'; containerStart: number; beforeIndex: number };
+
+/**
+ * Moves the task item at `pos` either to another position in its own list, into
+ * another task list, or into a fresh task list at a section boundary in the same
+ * container (#1029). Deletes the source task list when its last item leaves so
+ * the document stays schema-valid, and carries an interior caret/selection along
+ * with the moved task in one undoable transaction.
+ */
+export function moveTaskItem(tr: Transaction, pos: number, target: TaskDropTarget): Transaction {
+  const $pos = tr.doc.resolve(pos);
+  const srcList = $pos.parent;
+  if (srcList.type.name !== 'taskList') return tr;
+  const srcListPos = $pos.before();
+  const self = $pos.index();
+  const item = srcList.child(self);
+
+  if (target.kind === 'in-list' && target.listPos === srcListPos) {
+    return moveWithinParent(tr, pos, target.toIndex);
+  }
+
+  let targetOffset: number;
+  if (target.kind === 'in-list') {
+    const destList = tr.doc.nodeAt(target.listPos);
+    if (!destList || destList.type.name !== 'taskList') return tr;
+    targetOffset = target.listPos + 1;
+    for (let k = 0; k < target.toIndex && k < destList.childCount; k++) {
+      targetOffset += destList.child(k).nodeSize;
+    }
+  } else {
+    const containerDepth = $pos.depth - 1;
+    if (containerDepth < 0) return tr;
+    const container = $pos.node(containerDepth);
+    if ($pos.start(containerDepth) !== target.containerStart) return tr;
+    if (!container.contentMatchAt(target.beforeIndex).matchType(srcList.type)) return tr;
+    targetOffset = target.containerStart;
+    for (let k = 0; k < target.beforeIndex && k < container.childCount; k++) {
+      targetOffset += container.child(k).nodeSize;
+    }
+  }
+
+  const { from, to } = tr.selection;
+  const inside = from > pos && to < pos + item.nodeSize;
+  const deleteStep = tr.steps.length;
+  if (srcList.childCount === 1) tr.delete(srcListPos, srcListPos + srcList.nodeSize);
+  else tr.delete(pos, pos + item.nodeSize);
+  const at = tr.mapping.slice(deleteStep).map(targetOffset);
+
+  if (target.kind === 'in-list') {
+    tr.insert(at, item);
+    if (inside) tr.setSelection(TextSelection.between(tr.doc.resolve(at + from - pos), tr.doc.resolve(at + to - pos)));
+  } else {
+    tr.insert(at, srcList.type.create(null, item));
+    if (inside) {
+      tr.setSelection(TextSelection.between(tr.doc.resolve(at + 1 + from - pos), tr.doc.resolve(at + 1 + to - pos)));
+    }
+  }
+  return tr;
+}
+
 /** Distance from a scroll edge, in px, inside which a drag scrolls the note. */
 const DRAG_EDGE = 48;
 
+type TaskDropSlot = {
+  target: TaskDropTarget | null;
+  measure: () => { top: number; bottom: number; left: number; width: number } | null;
+};
+
+function edgeSlot(
+  el: HTMLElement,
+  boxEl: HTMLElement,
+  edge: 'top' | 'bottom',
+  target: TaskDropTarget,
+): TaskDropSlot {
+  return {
+    target,
+    measure: () => {
+      const r = el.getBoundingClientRect();
+      const b = boxEl.getBoundingClientRect();
+      if (r.height === 0 || b.width === 0) return null;
+      const y = edge === 'top' ? r.top : r.bottom;
+      return { top: y, bottom: y, left: b.left, width: b.width };
+    },
+  };
+}
+
 /**
- * Drags a block by its grip to another place among its siblings: a task in its
- * own list, a callout or a Kanban board among the blocks around it (#628).
+ * Shared pointer-drag loop for `dragBlock` and `dragTaskItem`: captures the
+ * pointer, auto-scrolls near viewport/scroller edges, draws the drop bar, and
+ * commits or cancels on release / Escape.
+ */
+function runPointerDrag(
+  event: PointerEvent,
+  item: HTMLElement,
+  place: (lastY: number, marker: HTMLElement) => void,
+  commit: () => void,
+) {
+  event.preventDefault();
+  // Capture keeps a touch drag from turning into a scroll. The listeners sit on
+  // the window, so the drag also survives a capture the browser refuses.
+  try {
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  } catch {
+    /* the window listeners below still follow the pointer */
+  }
+  const pointerId = event.pointerId;
+  const scroller = scrollParentOf(item);
+  const startY = event.clientY;
+  const startScroll = scroller.scrollTop;
+  const marker = document.createElement('div');
+  marker.className = 'pn-task-drop';
+  document.body.append(marker);
+  item.classList.add('pn-task-dragging');
+  document.documentElement.classList.add('pn-task-drag-active');
+  let lastY = startY;
+  let frame = 0;
+
+  const update = () => {
+    item.style.transform = `translateY(${lastY - startY + scroller.scrollTop - startScroll}px)`;
+    place(lastY, marker);
+  };
+
+  const tick = () => {
+    const box = scroller === document.scrollingElement
+      ? { top: 0, bottom: window.innerHeight }
+      : scroller.getBoundingClientRect();
+    const step = lastY < box.top + DRAG_EDGE ? -8 : lastY > box.bottom - DRAG_EDGE ? 8 : 0;
+    if (step) {
+      scroller.scrollTop += step;
+      update();
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    lastY = e.clientY;
+    update();
+  };
+  const finish = (drop: boolean) => {
+    cancelAnimationFrame(frame);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+    window.removeEventListener('keydown', onKey, true);
+    marker.remove();
+    item.classList.remove('pn-task-dragging');
+    item.style.transform = '';
+    document.documentElement.classList.remove('pn-task-drag-active');
+    if (drop) commit();
+  };
+  const onUp = (e: PointerEvent) => { if (e.pointerId === pointerId) finish(true); };
+  const onCancel = (e: PointerEvent) => { if (e.pointerId === pointerId) finish(false); };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    finish(false);
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onCancel);
+  window.addEventListener('keydown', onKey, true);
+}
+
+/**
+ * Drags a top-level task item by its grip within its own list, into any other
+ * task list in the same container (e.g. under another heading), or directly
+ * under an empty section heading (#1029). Sub-tasks inside another task or list
+ * item fall back to `dragBlock` so they stay within their parent sub-list.
+ */
+function dragTaskItem(event: PointerEvent, getPos: () => number | undefined, editor: TipTapEditor) {
+  const pos = getPos();
+  if (!editor.isEditable || event.button !== 0 || typeof pos !== 'number') return;
+  const { view } = editor;
+  const $pos = view.state.doc.resolve(pos);
+  const srcList = $pos.parent;
+  if (srcList.type.name !== 'taskList' || $pos.depth < 1) {
+    dragBlock(event, getPos, editor);
+    return;
+  }
+  const containerDepth = $pos.depth - 1;
+  const container = $pos.node(containerDepth);
+  // Sub-tasks stay inside their parent task/list item.
+  if (container.type.name === 'taskItem' || container.type.name === 'listItem') {
+    dragBlock(event, getPos, editor);
+    return;
+  }
+
+  const item = view.nodeDOM(pos);
+  const srcListPos = $pos.before();
+  const srcListDom = view.nodeDOM(srcListPos);
+  if (!(item instanceof HTMLElement) || !(srcListDom instanceof HTMLElement)) return;
+
+  const home = $pos.index();
+  const containerStart = $pos.start(containerDepth);
+  const slots: TaskDropSlot[] = [];
+
+  let blockPos = containerStart;
+  for (let blockIndex = 0; blockIndex < container.childCount; blockIndex++) {
+    const block = container.child(blockIndex);
+    const blockDom = view.nodeDOM(blockPos);
+    const visible = blockDom instanceof HTMLElement && blockDom.getBoundingClientRect().height > 0;
+
+    if (visible && block.type.name === 'taskList') {
+      if (blockPos === srcListPos) {
+        let prevDom: HTMLElement | null = null;
+        let nextDom: HTMLElement | null = null;
+        const afterSlots: TaskDropSlot[] = [];
+        let itemPos = blockPos + 1;
+        for (let k = 0; k < block.childCount; k++) {
+          const child = block.child(k);
+          if (k !== home) {
+            const dom = view.nodeDOM(itemPos);
+            if (dom instanceof HTMLElement && dom.getBoundingClientRect().height > 0) {
+              if (k === home - 1) prevDom = dom;
+              if (k === home + 1) nextDom = dom;
+              if (k < home) {
+                slots.push(edgeSlot(dom, blockDom, 'top', { kind: 'in-list', listPos: blockPos, toIndex: k }));
+              } else {
+                afterSlots.push(edgeSlot(dom, blockDom, 'bottom', { kind: 'in-list', listPos: blockPos, toIndex: k }));
+              }
+            }
+          }
+          itemPos += child.nodeSize;
+        }
+        // Home occupies the dragged item's own un-translated vertical band.
+        slots.push({
+          target: null,
+          measure: () => {
+            const listRect = blockDom.getBoundingClientRect();
+            const top = prevDom ? prevDom.getBoundingClientRect().bottom : listRect.top;
+            const bottom = nextDom ? nextDom.getBoundingClientRect().top : listRect.bottom;
+            return { top: Math.min(top, bottom), bottom: Math.max(top, bottom), left: listRect.left, width: listRect.width };
+          },
+        });
+        slots.push(...afterSlots);
+      } else {
+        let itemPos = blockPos + 1;
+        let lastDom: HTMLElement | null = null;
+        for (let k = 0; k < block.childCount; k++) {
+          const child = block.child(k);
+          const dom = view.nodeDOM(itemPos);
+          if (dom instanceof HTMLElement && dom.getBoundingClientRect().height > 0) {
+            slots.push(edgeSlot(dom, blockDom, 'top', { kind: 'in-list', listPos: blockPos, toIndex: k }));
+            lastDom = dom;
+          }
+          itemPos += child.nodeSize;
+        }
+        if (lastDom) {
+          slots.push(edgeSlot(lastDom, blockDom, 'bottom', { kind: 'in-list', listPos: blockPos, toIndex: block.childCount }));
+        }
+      }
+    } else if (visible && block.type.name !== 'footnotes') {
+      const beforeIndex = blockIndex + 1;
+      const nextBlock = beforeIndex < container.childCount ? container.child(beforeIndex) : null;
+      const prevBlock = blockIndex > 0 ? container.child(blockIndex - 1) : null;
+      const isTrailingEmptyAfterTaskList =
+        blockIndex === container.childCount - 1 &&
+        block.type.name === 'paragraph' &&
+        block.content.size === 0 &&
+        prevBlock?.type.name === 'taskList';
+      if (
+        nextBlock?.type.name !== 'taskList' &&
+        !isTrailingEmptyAfterTaskList &&
+        container.contentMatchAt(beforeIndex).matchType(srcList.type)
+      ) {
+        slots.push(edgeSlot(blockDom, blockDom, 'bottom', { kind: 'new-list', containerStart, beforeIndex }));
+      }
+    }
+
+    blockPos += block.nodeSize;
+  }
+
+  if (!slots.some((s) => s.target !== null)) return;
+  let chosen: TaskDropTarget | null = null;
+
+  runPointerDrag(
+    event,
+    item,
+    (lastY, marker) => {
+      let bestSlot: TaskDropSlot | null = null;
+      let bestRect: { top: number; bottom: number; left: number; width: number } | null = null;
+      let bestDist = Infinity;
+      for (const slot of slots) {
+        const m = slot.measure();
+        if (!m) continue;
+        const dist = lastY < m.top ? m.top - lastY : lastY > m.bottom ? lastY - m.bottom : 0;
+        // On an exact tie, prefer staying home over jumping to an adjacent edge.
+        if (dist < bestDist || (dist === bestDist && slot.target === null)) {
+          bestDist = dist;
+          bestSlot = slot;
+          bestRect = m;
+        }
+      }
+      chosen = bestSlot?.target ?? null;
+      if (!chosen || !bestRect) {
+        marker.style.display = 'none';
+        return;
+      }
+      marker.style.display = 'block';
+      marker.style.top = `${bestRect.top - 1}px`;
+      marker.style.left = `${bestRect.left}px`;
+      marker.style.width = `${bestRect.width}px`;
+    },
+    () => {
+      const now = getPos();
+      if (chosen && typeof now === 'number') {
+        editor.view.dispatch(moveTaskItem(editor.state.tr, now, chosen));
+      }
+    },
+  );
+}
+
+/**
+ * Drags a block by its grip to another place among its siblings: a sub-task in
+ * its own sub-list, a callout or a Kanban board among the blocks around it (#628).
  * Pointer events, so a mouse, a pen and a finger take the same path. The block
  * moves in one transaction on release, so undo takes it back, and what it holds
  * travels with it. A block never leaves its parent: the grip of a sub-task
@@ -157,101 +673,46 @@ export function dragBlock(event: PointerEvent, getPos: () => number | undefined,
     offset += child.nodeSize;
   });
   if (siblings.length !== $pos.parent.childCount - 1 || siblings.length === 0) return;
-  event.preventDefault();
-  // Capture keeps a touch drag from turning into a scroll. The listeners sit on
-  // the window, so the drag also survives a capture the browser refuses.
-  try {
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-  } catch {
-    /* the window listeners below still follow the pointer */
-  }
-  const pointerId = event.pointerId;
 
-  const scroller = scrollParentOf(item);
-  const startY = event.clientY;
-  const startScroll = scroller.scrollTop;
-  const marker = document.createElement('div');
-  marker.className = 'pn-task-drop';
-  document.body.append(marker);
-  item.classList.add('pn-task-dragging');
-  document.documentElement.classList.add('pn-task-drag-active');
-  let lastY = startY;
   let target = home;
-  let frame = 0;
-
-  const place = () => {
-    item.style.transform = `translateY(${lastY - startY + scroller.scrollTop - startScroll}px)`;
-    target = siblings.findIndex((el) => {
-      const r = el.getBoundingClientRect();
-      return r.top + r.height / 2 > lastY;
-    });
-    if (target < 0) target = siblings.length;
-    if (target === home) {
-      marker.style.display = 'none';
-      return;
-    }
-    const areaBox = area.getBoundingClientRect();
-    const edge = target < siblings.length
-      ? siblings[target]!.getBoundingClientRect().top
-      : siblings[siblings.length - 1]!.getBoundingClientRect().bottom;
-    marker.style.display = 'block';
-    marker.style.top = `${edge - 1}px`;
-    marker.style.left = `${areaBox.left}px`;
-    marker.style.width = `${areaBox.width}px`;
-  };
-
-  const tick = () => {
-    const box = scroller === document.scrollingElement
-      ? { top: 0, bottom: window.innerHeight }
-      : scroller.getBoundingClientRect();
-    const step = lastY < box.top + DRAG_EDGE ? -8 : lastY > box.bottom - DRAG_EDGE ? 8 : 0;
-    if (step) {
-      scroller.scrollTop += step;
-      place();
-    }
-    frame = requestAnimationFrame(tick);
-  };
-  frame = requestAnimationFrame(tick);
-
-  const onMove = (e: PointerEvent) => {
-    if (e.pointerId !== pointerId) return;
-    lastY = e.clientY;
-    place();
-  };
-  const finish = (drop: boolean) => {
-    cancelAnimationFrame(frame);
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onCancel);
-    window.removeEventListener('keydown', onKey, true);
-    marker.remove();
-    item.classList.remove('pn-task-dragging');
-    item.style.transform = '';
-    document.documentElement.classList.remove('pn-task-drag-active');
-    const now = getPos();
-    if (drop && target !== home && typeof now === 'number') {
-      editor.view.dispatch(moveWithinParent(editor.state.tr, now, target));
-    }
-  };
-  const onUp = (e: PointerEvent) => { if (e.pointerId === pointerId) finish(true); };
-  const onCancel = (e: PointerEvent) => { if (e.pointerId === pointerId) finish(false); };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
-    e.preventDefault();
-    e.stopPropagation();
-    finish(false);
-  };
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onCancel);
-  window.addEventListener('keydown', onKey, true);
+  runPointerDrag(
+    event,
+    item,
+    (lastY, marker) => {
+      target = siblings.findIndex((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top + r.height / 2 > lastY;
+      });
+      if (target < 0) target = siblings.length;
+      if (target === home) {
+        marker.style.display = 'none';
+        return;
+      }
+      const areaBox = area.getBoundingClientRect();
+      const edge = target < siblings.length
+        ? siblings[target]!.getBoundingClientRect().top
+        : siblings[siblings.length - 1]!.getBoundingClientRect().bottom;
+      marker.style.display = 'block';
+      marker.style.top = `${edge - 1}px`;
+      marker.style.left = `${areaBox.left}px`;
+      marker.style.width = `${areaBox.width}px`;
+    },
+    () => {
+      const now = getPos();
+      if (target !== home && typeof now === 'number') {
+        editor.view.dispatch(moveWithinParent(editor.state.tr, now, target));
+      }
+    },
+  );
 }
 
 export const GRIP_SVG =
   '<svg viewBox="0 0 10 16"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg>';
 const CHECK_SVG = `<svg viewBox="0 0 12 12"><path d="${TASK_CHECK_PATH}"/></svg>`;
-const BELL_SVG =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+const CALENDAR_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+const FLAG_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
 
 /** Each icon is parsed once and cloned for every task: a note with thousands
  *  of tasks otherwise parses the same markup thousands of times on open. */
@@ -293,14 +754,21 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
   /** Whether a ticked task moves below the open ones. Read at each tick, so
    *  the setting applies to an editor that is already open. */
   sinkChecked: () => boolean;
+  /** When `sinkChecked` is on, whether checked tasks move into a collapsible
+   *  `Completed` fold below their list instead of staying in the same list. */
+  groupChecked: () => boolean;
   /** Opens the per-checkbox reminder picker anchored to the row's bell button. */
   onOpenReminder?: (anchor: HTMLElement, taskPos: number) => void;
+  /** Opens the per-checkbox priority picker anchored to the row's flag button. */
+  onOpenPriority?: (anchor: HTMLElement, taskPos: number) => void;
 }>({
   addOptions() {
     return {
       ...(this.parent?.() as TaskItemOptions),
       sinkChecked: () => true,
+      groupChecked: () => false,
       onOpenReminder: undefined,
+      onOpenPriority: undefined,
     };
   },
 
@@ -414,7 +882,7 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
         // A Kanban card can also move to another column, and a tap on its
         // grip opens Move to.
         if (kanbanCardOf(listItem)) dragCard(event, listItem, getPos, editor as TipTapEditor);
-        else dragBlock(event, getPos, editor as TipTapEditor);
+        else dragTaskItem(event, getPos, editor as TipTapEditor);
       });
       // Once the item is in the document, a card's grip becomes a button.
       requestAnimationFrame(() => markCardGrip(grip, listItem));
@@ -424,14 +892,35 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
         if (event.detail !== 0 || typeof getPos !== 'function' || !kanbanCardOf(listItem)) return;
         openCardMenu(grip, getPos, editor as TipTapEditor);
       });
-      const remindLabel = i18n.t('shell:taskReminder.set', { defaultValue: 'Set reminder' });
+      const priorityLabel = i18n.t('shell:taskPriority.set', { defaultValue: 'Set priority' });
+      const priorityBtn = document.createElement('button');
+      priorityBtn.type = 'button';
+      priorityBtn.className = 'pn-task-priority-btn';
+      priorityBtn.contentEditable = 'false';
+      priorityBtn.setAttribute('aria-label', priorityLabel);
+      priorityBtn.dataset.pnTip = priorityLabel;
+      priorityBtn.append(svgCopy(FLAG_SVG));
+      priorityBtn.addEventListener('mousedown', (event) => event.preventDefault());
+      priorityBtn.addEventListener(
+        'touchstart',
+        () => suppressSoftKeyboard(editor.view.dom as HTMLElement),
+        { passive: true },
+      );
+      priorityBtn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!editor.isEditable || typeof getPos !== 'function') return;
+        const pos = getPos();
+        if (typeof pos === 'number') this.options.onOpenPriority?.(priorityBtn, pos);
+      });
+      const remindLabel = i18n.t('shell:taskReminder.set', { defaultValue: 'Set date' });
       const remindBtn = document.createElement('button');
       remindBtn.type = 'button';
       remindBtn.className = 'pn-task-remind-btn';
       remindBtn.contentEditable = 'false';
       remindBtn.setAttribute('aria-label', remindLabel);
       remindBtn.dataset.pnTip = remindLabel;
-      remindBtn.append(svgCopy(BELL_SVG));
+      remindBtn.append(svgCopy(CALENDAR_SVG));
       remindBtn.addEventListener('mousedown', (event) => event.preventDefault());
       remindBtn.addEventListener(
         'touchstart',
@@ -465,6 +954,7 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       checkboxStyler.append(svgCopy(CHECK_SVG));
       checkbox.type = 'checkbox';
       checkbox.className = 'pn-task-checkbox';
+      checkbox.dataset.pnEditorTask = '1';
       checkbox.addEventListener('mousedown', (event) => event.preventDefault());
       // Skipping `.focus()` below is not enough once the editor already holds
       // focus: the tap itself is what re-raises the IME. Arm the suppression
@@ -483,8 +973,8 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
         }
         const { checked } = event.target as HTMLInputElement;
         if (editor.isEditable && typeof getPos === 'function') {
-          const topBefore = listItem.getBoundingClientRect().top;
-          let movedTo: number | null = null;
+          const rectBefore = listItem.getBoundingClientRect();
+          let move: TaskToggleMove = NO_MOVE;
           const chain = editor.chain();
           // Skip the focus on touch devices so toggling a checkbox doesn't
           // pop the soft keyboard (#153). The setNodeMarkup command below
@@ -498,26 +988,106 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
               if (typeof position !== 'number') {
                 return false;
               }
+              const sink = this.options.sinkChecked();
+              const group = sink && this.options.groupChecked();
               if (checked) {
                 const donePos = completeRepeatingTaskItem(tr, position, toLocalIso(new Date()));
                 if (donePos !== null) {
-                  movedTo = this.options.sinkChecked() ? moveTaskToGroupEdge(tr, donePos) : null;
+                  const kanbanMoved = syncKanbanCardOnToggle(tr, donePos, true);
+                  move =
+                    kanbanMoved !== null
+                      ? { movedTo: kanbanMoved, foldedAt: null }
+                      : sink
+                        ? moveTaskOnToggle(tr, donePos, true, group)
+                        : NO_MOVE;
                   return true;
                 }
               }
               const currentNode = tr.doc.nodeAt(position);
+              const wasPlaceholder = !!currentNode && isPlaceholderTask(currentNode);
               tr.setNodeMarkup(position, undefined, {
                 ...currentNode?.attrs,
                 checked,
               });
-              movedTo = this.options.sinkChecked() ? moveTaskToGroupEdge(tr, position) : null;
+              // Ticking writes when it was done; unticking takes it off.
+              stampTaskItemDone(tr, position, checked ? taskDoneNow() : null);
+              const kanbanMoved = wasPlaceholder ? null : syncKanbanCardOnToggle(tr, position, checked);
+              move =
+                kanbanMoved !== null
+                  ? { movedTo: kanbanMoved, foldedAt: null }
+                  : sink
+                    ? moveTaskOnToggle(tr, position, checked, group)
+                    : NO_MOVE;
               return true;
             })
             .run();
-          if (movedTo !== null) {
-            const moved = editor.view.nodeDOM(movedTo);
-            slideIn(moved, topBefore);
-            if (checked) drawMovedTick(checkbox, moved);
+          if (move.movedTo !== null) {
+            const movedPos = move.movedTo;
+            const safeNodeDom = (pos: number): HTMLElement | null => {
+              if (editor.isDestroyed) return null;
+              try {
+                const el = editor.view.nodeDOM(pos);
+                return el instanceof HTMLElement ? el : null;
+              } catch {
+                return null;
+              }
+            };
+            const moved = safeNodeDom(movedPos);
+            const slideAnim = slideIn(moved, rectBefore);
+            if (checked) {
+              drawMovedTick(checkbox, moved);
+              // Fire the special effect only after the slide animation settles
+              // at the card's final position (never mid-flight between columns).
+              const resolveMovedRow = () => (moved && moved.isConnected ? moved : safeNodeDom(movedPos));
+              const resolveMovedBox = () => {
+                const el = resolveMovedRow();
+                if (!el) return null;
+                return el.querySelector<HTMLElement>(':scope > label > .pn-task-checkbox') ?? el;
+              };
+              if (slideAnim?.finished) {
+                void slideAnim.finished.catch(() => {}).finally(() => {
+                  triggerCheckboxEffectAt(resolveMovedBox, {
+                    rowEl: resolveMovedRow,
+                    waitFrames: 2,
+                  });
+                });
+              } else {
+                triggerCheckboxEffectAt(resolveMovedBox, {
+                  rowEl: resolveMovedRow,
+                  delayMs: slideAnim ? 260 : 0,
+                  waitFrames: slideAnim ? 2 : 4,
+                });
+              }
+            }
+          } else if (checked && move.foldedAt !== null) {
+            // Task folded into a collapsed Completed section: play the effect
+            // on the Completed fold toggle once its node view has mounted.
+            const foldPos = move.foldedAt;
+            const safeFoldDom = (): HTMLElement | null => {
+              if (editor.isDestroyed) return null;
+              try {
+                const el = editor.view.nodeDOM(foldPos);
+                return el instanceof HTMLElement ? el : null;
+              } catch {
+                return null;
+              }
+            };
+            const resolveFoldAnchor = () => {
+              const el = safeFoldDom();
+              if (!el) return null;
+              return el.querySelector<HTMLElement>('.pn-callout-toggle') ?? el;
+            };
+            const resolveFoldRow = () => {
+              const el = safeFoldDom();
+              if (!el) return null;
+              return el.querySelector<HTMLElement>('.pn-callout') ?? el;
+            };
+            triggerCheckboxEffectAt(resolveFoldAnchor, {
+              rowEl: resolveFoldRow,
+              waitFrames: 4,
+            });
+          } else if (checked) {
+            triggerCheckboxEffectAt(checkbox, { rowEl: listItem });
           }
         }
         if (!editor.isEditable && this.options.onReadOnlyChecked) {
@@ -532,9 +1102,10 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       });
       listItem.dataset.checked = String(node.attrs.checked);
       listItem.dataset.hasReminder = hasTaskReminderInItem(node) ? 'true' : 'false';
+      listItem.dataset.hasPriority = hasTaskPriorityInItem(node) ? 'true' : 'false';
       checkbox.checked = node.attrs.checked;
       checkboxWrapper.append(checkbox, checkboxStyler);
-      listItem.append(checkboxWrapper, content, remindBtn, grip);
+      listItem.append(checkboxWrapper, content, priorityBtn, remindBtn, grip);
       Object.entries(HTMLAttributes).forEach(([key, value]) => {
         listItem.setAttribute(key, value as string);
       });
@@ -544,13 +1115,15 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
         contentDOM: content,
         // A drag restyles the item and its grip; that is not an edit.
         ignoreMutation: (mutation) =>
-          mutation.type === 'attributes' && (mutation.target === listItem || mutation.target === grip || mutation.target === remindBtn),
+          mutation.type === 'attributes' &&
+          (mutation.target === listItem || mutation.target === grip || mutation.target === remindBtn || mutation.target === priorityBtn),
         update: (updatedNode: typeof node) => {
           if (updatedNode.type !== this.type) {
             return false;
           }
           listItem.dataset.checked = String(updatedNode.attrs.checked);
           listItem.dataset.hasReminder = hasTaskReminderInItem(updatedNode) ? 'true' : 'false';
+          listItem.dataset.hasPriority = hasTaskPriorityInItem(updatedNode) ? 'true' : 'false';
           checkbox.checked = updatedNode.attrs.checked;
           updateA11Y();
           return true;

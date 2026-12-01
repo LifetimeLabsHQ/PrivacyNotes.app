@@ -8,6 +8,7 @@
  */
 
 import { useState, useMemo, useRef, useEffect, useCallback, useContext } from 'react';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import type { ContextMenuItem } from './ContextMenu';
 import type { LocalNote } from './db';
@@ -24,7 +25,8 @@ import {
 import { FolderGroupLabelsContext, FolderNamesContext } from './folderNames';
 import { parseDay } from './localDate';
 import { formatBytes, parseSizeToBytes } from './formatBytes';
-import { StorageBar } from './StorageBar';
+import { StorageBar, StorageFold } from './StorageBar';
+import { formatFileSize } from './attachmentValidation';
 import { editedAtOf, mimeToLabel } from './notesViewUtils';
 import { formatInstant, useDateFormatKey } from './intlFormat';
 import { CardGlyph, FileTileIcon, TagChips } from './NoteRow';
@@ -32,14 +34,17 @@ import { ItemFlags, ItemRow, ItemTile, applyCompactRows, type ItemFlag, type Ite
 import { itemLookDraw, useNoteLook } from './looks/LookGlyph';
 import { itemGridClass, routeItemClick, useContextTarget, useItemList } from './itemList';
 import { useCompactRows } from './viewMode';
-import { iconPin, iconTrash, iconEditPencil, Check, Folder, LinkSimple, Upload, FunnelSimple, Files, PILLAR_GLYPHS, Image, MusicNotes, File, FileDashed } from './icons';
+import { iconPin, iconTrash, iconEditPencil, Check, Folder, LinkSimple, SlidersHorizontal, Upload, FunnelSimple, Files, PILLAR_GLYPHS, Image, MusicNotes, File, FileDashed, HardDrives } from './icons';
 import { Button, EmptyState, IconUpgrade, KindChips, SelectionCountStrip, type KindChip } from './ui';
 import { NewButton } from './NewButton';
 import { HoverLabel } from './HoverLabel';
-import { SelectionToolbar } from './SelectionToolbar';
+import { SelectionToolbar, type SelectionToolbarAction } from './SelectionToolbar';
+import { openPdfEditor } from './pdf/pdfEditorBridge';
+import { loadAttachmentData } from './EncryptedAttachment';
+import { loadStoredImageBytes } from './EncryptedImage';
+import { IMAGE_FORMAT_MIME, sniffImageFormat } from './imageMetadata';
 import { suppressShiftTextSelection } from './useMultiSelect';
 import { ListSearchInput } from './ListSearchInput';
-import { Switch } from './Switch';
 import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips } from './ListFilterChips';
 import type { View } from './views';
 import { ListNav } from './notesView/ListNav';
@@ -53,7 +58,7 @@ import { useQuotaBlockedUuids } from './usePendingUploads';
 import { unescapeMarkdownText } from './fileNames';
 import { noteFileLinks } from './vaultBody';
 import type { FileUse } from './connectionsIndex';
-import { textMatcher } from './textMatch';
+import { queryMatchesFields } from './textMatch';
 import { setItemDragImage, writeItemDrag } from './itemDrag';
 import { isUuid } from './uuid';
 
@@ -327,6 +332,12 @@ interface FilesListProps {
   hasStorageSub: boolean;
   /** Opens the storage management modal (SyncOptions storage tab). */
   onManageStorage: () => void;
+  /**
+   * The account's files are in its own storage (docs/contrib/own-storage.md,
+   * fig 8): the bar of our plan gives way to the size there, when counted,
+   * and the line opens Settings > Storage > Your own storage.
+   */
+  ownStorage?: { bytes: number | null; onOpen: () => void };
   /** Shared list preferences (sort field/dir). */
   listPrefs: ListPrefs;
   /** Global layout: narrow rows ('list') or full-width tiles ('grid'). */
@@ -391,11 +402,12 @@ function getFileTypeLabel(item: FileItem): string {
 // Free-vs-Pro comparison shown to free users in the Files view, under the
 // storage gauge: each limit as "5 MB -> 50 MB", the Pro value in the accent,
 // so no heading row is needed. Spec: docs/internal/pro-features.md (free vs Pro limits).
-function ProUpsell({ onUpgrade, className = '' }: { onUpgrade: () => void; className?: string }) {
+function ProUpsell({ onUpgrade, perFileOnly = false, className = '' }: { onUpgrade: () => void; perFileOnly?: boolean; className?: string }) {
   const { t } = useTranslation('shell');
+  // Files in the person's own storage use none of our room: only the per-file cap applies (fig 8, O2).
   const rows = [
     { label: t('filesList.perFile'), free: 5, pro: 50 },
-    { label: t('settings:tabs.storage'), free: 50, pro: 500 },
+    ...(perFileOnly ? [] : [{ label: t('settings:tabs.storage'), free: 50, pro: 500 }]),
   ];
   return (
     <div className={`w-full ${className}`}>
@@ -444,6 +456,7 @@ export function FilesList({
   onOpenUpgrade,
   hasStorageSub,
   onManageStorage,
+  ownStorage,
   selectionMode,
   selectedIds,
   selectionAllStarred,
@@ -475,6 +488,8 @@ export function FilesList({
   gatedNoteIds,
 }: FilesListProps) {
   const { t } = useTranslation(['shell', 'notes', 'media']);
+  // Own storage is a developer build's (decision 8): the literal lets a release build drop the branch and its icon.
+  const own = ownStorage;
   // The rows format their dates inline: a new date setting renders them again.
   useDateFormatKey();
   const showNote = listPrefs.showAttachedNotes;
@@ -694,6 +709,20 @@ export function FilesList({
             onSelect: () => onRenameFile(item.noteId, item.uuid),
           }]
         : []),
+      ...(item.kind === 'attachment' && isPdf(item.mime, item.name) && !gatedNoteIds().has(item.noteId)
+        ? [{
+            label: t('media:pdfEdit.title'),
+            icon: <SlidersHorizontal size={14} aria-hidden="true" />,
+            pro: !isPro,
+            onSelect: () => openPdfEditor({
+              kind: 'edit',
+              uuid: item.uuid,
+              filename: item.name || 'document.pdf',
+              editable: false,
+              load: async () => (await loadAttachmentData(item.uuid))?.data ?? null,
+            }),
+          }]
+        : []),
       // A file inside a note is part of that note, which has its own row.
       ...(item.standalone && isUuid(item.noteId)
         ? [{
@@ -758,8 +787,8 @@ export function FilesList({
     // Apply search - match on file name or parent note title.
     const q = search.trim();
     if (q) {
-      const match = textMatcher(q);
-      items = items.filter((f) => match(f.label) || match(f.name) || match(f.noteTitle));
+      const match = queryMatchesFields(q);
+      items = items.filter((f) => match([f.label, f.name, f.noteTitle]));
     }
     // Sort - pinned standalone files always float to top, then user's chosen sort within each group.
     const dir = sortDir === 'asc' ? 1 : -1;
@@ -883,6 +912,65 @@ export function FilesList({
     });
   }
 
+  // Contextual PDF multi-select actions: Merge PDF when 2+ PDFs are selected,
+  // Make PDF when 2+ images are selected. Invisible otherwise.
+  const pdfSelectionActions = useMemo((): SelectionToolbarAction[] => {
+    if (selectedFileIds.size < 2) return [];
+    const gated = gatedNoteIds();
+    const chosen = filtered.filter((f) => selectedFileIds.has(fileKey(f)) && !gated.has(f.noteId));
+    if (chosen.length < 2) return [];
+    if (chosen.every((f) => f.kind === 'attachment' && isPdf(f.mime, f.name))) {
+      return [{
+        key: 'mergePdf',
+        label: t('media:pdfEdit.mergeMenu'),
+        icon: <File />,
+        pro: !isPro,
+        onClick: () => {
+          openPdfEditor({
+            kind: 'merge',
+            items: chosen.map((f) => ({
+              uuid: f.uuid,
+              filename: f.name || 'document.pdf',
+              load: async () => (await loadAttachmentData(f.uuid))?.data ?? null,
+            })),
+          });
+          clearFileSelection();
+        },
+      }];
+    }
+    if (chosen.every((f) => fileCategory(f) === 'image')) {
+      return [{
+        key: 'makePdf',
+        label: t('media:pdfEdit.makeTitle'),
+        icon: <File />,
+        pro: !isPro,
+        onClick: () => {
+          openPdfEditor({
+            kind: 'imagesToPdf',
+            items: chosen.map((f) => ({
+              name: f.label || f.name,
+              load: async () => {
+                if (f.kind === 'image') {
+                  const bytes = await loadStoredImageBytes(f.uuid);
+                  if (!bytes) return null;
+                  const mime = IMAGE_FORMAT_MIME[sniffImageFormat(bytes)] ?? 'image/png';
+                  return { bytes, mime };
+                }
+                const att = await loadAttachmentData(f.uuid);
+                if (!att) return null;
+                const mime = att.meta.mime || IMAGE_FORMAT_MIME[sniffImageFormat(att.data)] || 'image/png';
+                return { bytes: att.data, mime };
+              },
+            })),
+          });
+          clearFileSelection();
+        },
+      }];
+    }
+    return [];
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFileIds, filtered, isPro, t]);
+
   return (
     <div className="flex flex-col h-full">
       {/* ── Header bar - matches NotesList h-14 pattern ──────────── */}
@@ -902,9 +990,10 @@ export function FilesList({
           onRestore={() => {}}
           onDeleteForever={() => {}}
           allTags={allTags}
+          extraActions={pdfSelectionActions}
         />
       ) : (
-      <div className="shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
+      <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
 
         <ListNav
           hiddenViews={hiddenViews}
@@ -939,24 +1028,6 @@ export function FilesList({
           onSelectAll={selectAllFiles}
           onDeselectAll={clearFileSelection}
         />
-      )}
-
-      {/* ── Storage bar: one line that opens Settings > Storage; the
-          Free-vs-Pro comparison stays below it for a free account. The
-          add-ons live in Settings only, where somebody goes to look. ── */}
-      {quotaMaxBytes > 0 && (
-        <StorageBar
-          label={t('settings:tabs.storage')}
-          usedBytes={quotaUsedBytes}
-          maxBytes={quotaMaxBytes}
-          onRefresh={onRefreshStorage}
-          onOpen={onManageStorage}
-        />
-      )}
-      {!isPro && (
-        <div className="shrink-0 px-4 pb-1">
-          <ProUpsell onUpgrade={onOpenUpgrade} />
-        </div>
       )}
 
       {/* ── Type filter chips: the Vault's kind chips (ui-patterns.md section 190) ── */}
@@ -1005,16 +1076,44 @@ export function FilesList({
         )}
       </div>
 
-      {/* ── Attachment toggle - inline like Trash's auto-delete ──── */}
-      <div className="shrink-0 px-4 py-2 border-b border-divider">
-        <Switch
-          label={t('filesList.showNotesWithAttachments')}
-          checked={showNote}
-          onChange={setShowNote}
-          className="gap-2 select-none"
-          labelClassName="text-small text-pn-muted"
-        />
-      </div>
+      {/* ── Storage, folded behind one row like the Today row of the note
+          lists: the gauge that opens Settings > Storage, and under it the
+          Free-vs-Pro comparison for a free account. The add-ons live in
+          Settings only, where somebody goes to look.
+          Spec: docs/internal/design/ui-patterns.md section 204 ── */}
+      {own ? (
+        <>
+          <div className="shrink-0 px-4 pt-2 pb-1">
+            <Button icon={<HardDrives aria-hidden="true" />} onClick={own.onOpen}>
+              {own.bytes !== null
+                ? t('ownStorage:app.filesSize', { size: formatFileSize(own.bytes) })
+                : t('ownStorage:app.filesHere')}
+            </Button>
+          </div>
+          {!isPro && (
+            <div className="shrink-0 px-4 pb-2">
+              <ProUpsell onUpgrade={onOpenUpgrade} perFileOnly />
+            </div>
+          )}
+        </>
+      ) : (quotaMaxBytes > 0 || !isPro) && (
+        <StorageFold label={t('settings:tabs.storage')} usedBytes={quotaUsedBytes} maxBytes={quotaMaxBytes}>
+          {quotaMaxBytes > 0 && (
+            <StorageBar
+              label={t('settings:tabs.storage')}
+              usedBytes={quotaUsedBytes}
+              maxBytes={quotaMaxBytes}
+              onRefresh={onRefreshStorage}
+              onOpen={onManageStorage}
+            />
+          )}
+          {!isPro && (
+            <div className="shrink-0 px-4 pb-2">
+              <ProUpsell onUpgrade={onOpenUpgrade} />
+            </div>
+          )}
+        </StorageFold>
+      )}
 
       {/* ── File list ─────────────────────────────────────────────── */}
       <PullToSyncBar {...pull} />

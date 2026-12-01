@@ -1634,5 +1634,251 @@
       "bytes": 37114,
       "sha256": "460f40a148f1905e1a687ec10dd932e28bed9c92396ce6ec6220138a2c7c7454"
     }
+  },
+  "0.900": {
+    "reminder-privacy": {
+      "w": 2000,
+      "h": 1618,
+      "bytes": 177472,
+      "sha256": "a32346d5d6b65ce91d7191b2faafa4a4be24e8de6648e86dcf1598cff31ff2fb"
+    }
+  },
+  "0.901": {
+    "translate-languages": {
+      "w": 2000,
+      "h": 1618,
+      "bytes": 149000,
+      "sha256": "d12a1f8616f1f68902ff1703b505d2fe2bf93289be6641b2474899570d5f1971"
+    }
+  },
+  "0.902": {
+    "calmer-shell": {
+      "w": 2000,
+      "h": 1282,
+      "bytes": 578990,
+      "sha256": "2d367059bd348b918a350d2bfb3e7b183b1b8a488cf30c6da6a9e5999fe26ed6"
+    },
+    "downloads-pane": {
+      "w": 2000,
+      "h": 1618,
+      "bytes": 189498,
+      "sha256": "d245c6e92cf73b5127b5e48e42961cd6cadf66e0d38c1cae9ae6fc8f8503e504"
+    }
+  },
+  "0.903": {
+    "delorean-theme": {
+      "w": 2000,
+      "h": 1282,
+      "bytes": 591134,
+      "sha256": "eb66c05f9bc57ab8260734104ced00ac139aa0ea42b9310dd102c4ff3f714f4e"
+    },
+    "space-modes": {
+      "w": 2000,
+      "h": 1618,
+      "bytes": 167054,
+      "sha256": "269b0784cd830059d54b708aa6118bd00a77f45f120ba1c9f39fb70de5fe4122"
+    }
+  },
+  "0.904": {
+    "spreadsheet-import": {
+      "w": 1444,
+      "h": 1902,
+      "bytes": 58032,
+      "sha256": "6a59f189a859cba16ec27496deabb747bc63e005249c409570b111af5403daa7"
+    }
+  },
+  "0.905": {
+    "username-generator": {
+      "w": 840,
+      "h": 1056,
+      "bytes": 31158,
+      "sha256": "a27f342782ead58e904a95dd38f44bd33cbc49c4bb0259f3751c2d55a848c4ba"
+    },
+    "vault-expiry-ssh": {
+      "w": 1444,
+      "h": 1720,
+      "bytes": 58652,
+      "sha256": "03aa46db039798f735b478cd86e31045eaf8e4af5cb6d5aed69a5f46eb435a6a"
+    }
+  },
+  "0.906": {
+    "mobile-tabs": {
+      "w": 780,
+      "h": 1688,
+      "bytes": 31416,
+      "sha256": "64511e371af6b3cc3b866d5c9b5428149de0f3b2fde4851c65b11a27f3522498"
+    }
+  },
+  "0.907": {
+    "phrase-length": {
+      "w": 2000,
+      "h": 1653,
+      "bytes": 198506,
+      "sha256": "415b410ab9f9eb8acfaa56964f403ed55841b8b612b41263e91ec8068659bf0f"
+    },
+    "phrase-wizard": {
+      "w": 904,
+      "h": 1052,
+      "bytes": 47450,
+      "sha256": "a25036138743261cb6da9d714dcf8a31c2ddb16a09253a264aace502d3e83379"
+    }
+  },
+  "0.908": {
+    "duress-pin": {
+      "w": 2000,
+      "h": 1618,
+      "bytes": 145628,
+      "sha256": "b2518afc7d96853727c92e8b6f5958b895192714d813f9fa5012f978e17655a3"
+    }
+  },
+  "0.909": {
+    "kanban-done-sync": {
+      "w": 1444,
+      "h": 1028,
+      "bytes": 39506,
+      "sha256": "3150176b6cedce54fed41f64e39b973b42852a61e7a630ee9e850b2e4684f32a"
+    }
+  },
+  "0.912": {
+    "christmas-dark-theme": {
+      "w": 2000,
+      "h": 1282,
+      "bytes": 585562,
+      "sha256": "15f4cdc3f387878f07e4c7da6b1bc745ca6a943cf6cc35a8b34c567eef2d8639"
+    },
+    "christmas-theme": {
+      "w": 2000,
+      "h": 1282,
+      "bytes": 431264,
+      "sha256": "ff114da859c6fc87b464f70a704704c3ee03972a6c3b72cc8405017657da14e8"
+    },
+    "new-years-eve-theme": {
+      "w": 2000,
+      "h": 1282,
+      "bytes": 589118,
+      "sha256": "8178256fd0b88da17d6448db050d96e67513f5a104f3218d1f50ad62afcd485c"
+    }
+  },
+  "0.913": {
+    "pdf-editor": {
+      "w": 1544,
+      "h": 1520,
+      "bytes": 44154,
+      "sha256": "fa20fc909e60c1e72f3c7edd07a2f26fea9fc0d127dc1f656595c3d2f3533002"
+    }
+  },
+  "0.915": {
+    "phone-autofill-filled": {
+      "w": 1206,
+      "h": 1844,
+      "bytes": 145794,
+      "sha256": "01f5a906961d2b7a1c658149274ba583cc1639a59149e4238afc3de2694184a0"
+    },
+    "phone-autofill-picker": {
+      "w": 1206,
+      "h": 1822,
+      "bytes": 209344,
+      "sha256": "4b6600bf8932d35a8dd01d18953b60f05dd209b09be816973bc870810b1a2e82"
+    },
+    "phone-autofill-prompt": {
+      "w": 1206,
+      "h": 2436,
+      "bytes": 212982,
+      "sha256": "5f0ae229ed93b538e542e5ab66305c0a6a51d77675784cdff68debc78fc059eb"
+    },
+    "phone-autofill-settings": {
+      "w": 1206,
+      "h": 1291,
+      "bytes": 154628,
+      "sha256": "10b065d02a9ed1240cacf0a18f3de3a48c15f1797bac724aaa9698dbaa51aca4"
+    },
+    "phone-autofill-unlock": {
+      "w": 1206,
+      "h": 2436,
+      "bytes": 18922,
+      "sha256": "8aeb453fd9abe59f00d5a7b972e7c40686e77bc3f767815c932312135ed4ac40"
+    }
+  },
+  "0.916": {
+    "checkbox-effects": {
+      "w": 1600,
+      "h": 980,
+      "bytes": 4535654,
+      "sha256": "c6c3b8002c589624294d4353c785b293c289c41f8a915397430def4292f9d360"
+    }
+  },
+  "0.917": {
+    "ninja-shorthand": {
+      "w": 1288,
+      "h": 780,
+      "bytes": 56934,
+      "sha256": "88aa090df7257e63992840e2d0d17f8fdc3e806ed0650a9408c7c8f8705bc741"
+    },
+    "note-repeat": {
+      "w": 1444,
+      "h": 1840,
+      "bytes": 58034,
+      "sha256": "40ac9142305bce0b06499be21414f59f5c76082e2769e26007a0188e72381b37"
+    },
+    "tasks-grouped": {
+      "w": 1444,
+      "h": 924,
+      "bytes": 28052,
+      "sha256": "d40b495df70e2e1ce91c6fb41ac7ca7959596ceab8278cf71fa7643493c35eae"
+    },
+    "tasks-overhaul": {
+      "w": 1104,
+      "h": 1720,
+      "bytes": 66760,
+      "sha256": "2b8e11dae106c37f966b0fdc6226ce0ad13b3bd81525548af2ac4f6231b81a9a"
+    }
+  },
+  "0.918": {
+    "gpx-track": {
+      "w": 1444,
+      "h": 2080,
+      "bytes": 96530,
+      "sha256": "1942dd86d23b07b7b716a6e9fe4f97f96e71f5ca4117524bab28bee7c514fa26"
+    },
+    "places-importers": {
+      "w": 2000,
+      "h": 1618,
+      "bytes": 176734,
+      "sha256": "fbeb0320696fbd20150ba996719c6ccea5d5c0757eca044a1639b717db7ef5b2"
+    }
+  },
+  "0.919": {
+    "apple-health-access": {
+      "w": 1206,
+      "h": 2436,
+      "bytes": 296742,
+      "sha256": "8aa173f8688600abc901912cf157821478dfa6b171d1adb4912ac768283f7a4a"
+    },
+    "apple-health-history": {
+      "w": 1206,
+      "h": 2436,
+      "bytes": 288918,
+      "sha256": "d21b96f26a6b47cbe9b900b06cb0a5542266568d2577b841a2ee19a12dd2d77c"
+    },
+    "apple-health-metrics-1": {
+      "w": 1206,
+      "h": 2436,
+      "bytes": 266398,
+      "sha256": "2a811c46e4b6a619bca1a4bbad33cbd8c1a562e528d946e3e0497cc391a1559a"
+    },
+    "apple-health-metrics-2": {
+      "w": 1206,
+      "h": 2436,
+      "bytes": 249640,
+      "sha256": "6897eb79ade937a1e42b6c7809cbafdab036cceb5c6ab82b8a2357ed25c100f7"
+    }
+  },
+  "0.920": {
+    "storage-addons": {
+      "w": 1596,
+      "h": 843,
+      "bytes": 45758,
+      "sha256": "b19876081a4818b76600869f36bea2e472e871148f3373ef87c240b2454fae5f"
+    }
   }
 }

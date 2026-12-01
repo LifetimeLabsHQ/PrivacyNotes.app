@@ -83,7 +83,7 @@
       "file2": "platja.heic",
       "file3": "nota-de-veu.m4a",
       "file4": "lloguer.pdf",
-      "storage": "46 MB de 500 MB"
+      "storage": "46 MB d'1 GB"
     },
     "calendar": {
       "ev4": "Aniversari de l'Ana",
@@ -140,7 +140,7 @@
   "cli": {
     "kicker": "PrivacyNotes CLI, per a agents d'IA",
     "heading": "Els teus agents d'IA escriuen. Les teves notes ho guarden.",
-    "intro": "Demana al teu agent d'IA que desi el pla que acaba d'escriure. Deixa que un script hi deixi l'informe d'aquesta nit. Digues «desa això» en un xat d'IA. La línia d'ordres de PrivacyNotes, privacynotes, posa cadascun a la teva carpeta Agent, a tots els teus dispositius, xifrat al teu ordinador.",
+    "intro": "Demana al teu agent d'IA que desi un pla, deixa que un script hi deixi l'informe d'aquesta nit o digues «desa això» en un xat d'IA. De sèrie, privacynotes només afegeix a la teva carpeta Agent, xifrat al teu ordinador. Activa l'accés local opcional a l'app d'escriptori per cercar, llegir, organitzar, editar i enviar a la paperera les notes de les carpetes que triïs.",
     "tabsLabel": "Tres maneres de fer servir privacynotes",
     "tabScript": "Un script",
     "tabAgent": "Un agent de programació d'IA",
@@ -153,7 +153,8 @@
     "earlier": "abans",
     "sampleNote1": "Reunió de dilluns",
     "sampleNote2": "Llista de lectures",
-    "factFolder": "Una carpeta",
+    "factScope": "Només afegir o accés local limitat",
+    "factFolder": "Controls de carpetes i accions",
     "factJson": "JSON per a scripts",
     "useHeading": "Què desa la gent amb privacynotes",
     "usePlanTitle": "Plans del teu agent de programació",
@@ -221,8 +222,9 @@
   "ninja": {
     "tileTagline": "L'Alfred de les teves notes.",
     "tileLead": "Tu manes, ell executa.",
-    "tileBlurb": "Prem {{key}} i escriu. Amb quatre lletres saltes a qualsevol lloc, + crea el que vulguis amb paraules planeres, > executa una ordre. Les mans no deixen mai el teclat.",
+    "tileBlurb": "Prem {{key}} i escriu. Salta a qualsevol lloc, executa ordres o afegeix tasques i esdeveniments amb paraules planeres, sense sintaxi per aprendre. Ja fas servir Todoist, Super Productivity, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian o todo.txt? Ninja també entén aquelles dreceres.",
     "chipDates": "Dates amb paraules planeres",
+    "chipSyntax": "Sintaxi d'afegit ràpid popular",
     "chipAppend": ">> a qualsevol llista",
     "chipTab": "Tab per al menú",
     "chipTags": "Etiquetes i carpetes",
@@ -418,6 +420,7 @@
   "comparison": {
     "kicker": "Fem números",
     "headingLive": "Les teves apps costen <cost>{{amount}}</cost> l'any.<br />La nostra comença <free>gratis</free>. Pro costa <free>{{pro}}, un sol cop</free>.",
+    "headingLiveEarly": "Les teves apps costen <cost>{{amount}}</cost> l'any.<br />La nostra comença <free>gratis</free>. Pro costa <was>{{full}}</was> <free>{{pro}}, un sol cop</free>.",
     "pick": "Toca el que pagues avui",
     "group": {
       "mood": "Estat d'ànim i benestar",
@@ -441,7 +444,7 @@
     "usKicker": "Tot en una sola app, xifrat al teu dispositiu.",
     "usFreeBig": "gratuït per sempre",
     "usProOnce": "un sol cop, teu per sempre",
-    "usProLine": "Tots els dispositius, 50 versions de cada nota, notes bloquejades amb PIN, observacions de benestar i 10 vegades més emmagatzematge. Més espai des de ${{price}} l'any, l'única cosa que cobrem cada any."
+    "usProLine": "Tots els dispositius, 50 versions de cada nota, notes bloquejades amb PIN, observacions de benestar i 1 GB d'emmagatzematge (20 vegades el gratuït). Més espai des de ${{price}} l'any, l'única cosa que cobrem cada any."
   },
   "extras": {
     "kicker": "I a més",
@@ -553,7 +556,7 @@
   },
   "trust": {
     "openSourceHeading": "Codi obert",
-    "openSourceLink": "Llegeix el codi a GitHub.com",
+    "openSourceLink": "Llegeix el codi a GitHub",
     "openSourceBody": "L'aplicació i el xifratge que porta dins estan publicats, així que qualsevol pot comprovar com es xifren les teves notes.",
     "dataStorageHeading": "Emmagatzematge de dades",
     "dataStorageBody": "Les notes, els diaris i la resta, xifrats, emmagatzemats a Zuric, <flag/> Suïssa. Les imatges i els fitxers nous de l'app actual, emmagatzemats a la UE.",
@@ -563,11 +566,14 @@
   },
   "feedback": {
     "title": "Envia comentaris",
-    "intro": "Els bugs i les peticions de funcions van a GitHub, així podem fer el seguiment de cadascun.",
+    "checkFirstTitle": "Busques una funció o una resposta? Comprova-ho primer",
+    "checkFirstBody": "Moltes peticions ja estan fetes o previstes. Cerca al centre d'ajuda, o pregunta al teu agent d'IA amb la indicació que hi trobaràs.",
+    "helpAndAi": "Centre d'ajuda i indicació per a IA",
+    "intro": "Encara et falta alguna cosa o has trobat un bug? Els bugs i les peticions de funcions van a GitHub. Les preguntes, a Reddit.",
     "labelReportBug": "Informa d'un bug",
     "descReportBug": "Amb la teva versió ja emplenada",
-    "descGithub": "Idees, preguntes, traduccions",
-    "followHeading": "Segueix-nos",
+    "descGithub": "Peticions de funcions, traduccions",
+    "followHeading": "Pregunta a Reddit i segueix-nos",
     "outro": "Has trobat un problema de seguretat? Fes servir el <contact>contacte de seguretat privat a GitHub</contact>, no una incidència pública."
   },
   "rate": {

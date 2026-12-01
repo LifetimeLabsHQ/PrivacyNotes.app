@@ -13,30 +13,42 @@ import { storedVaultKeys } from './vaultBody';
  * ──────────────────────────────────────────────────────────────── */
 export interface SshKeyData {
   label: string;
+  host: string;
   privateKey: string;
   publicKey: string;
   passphrase: string;
   notes: string;
 }
 
+type SshKeyBodyInput = Omit<SshKeyData, 'host'> & { host?: string };
+
 export function parseSshKeyBody(body: string): SshKeyData {
   try {
     const p = JSON.parse(body);
     return {
       label: typeof p.label === 'string' ? p.label : '',
+      host: typeof p.host === 'string' ? p.host : '',
       privateKey: typeof p.privateKey === 'string' ? p.privateKey : '',
       publicKey: typeof p.publicKey === 'string' ? p.publicKey : '',
       passphrase: typeof p.passphrase === 'string' ? p.passphrase : '',
       notes: typeof p.notes === 'string' ? p.notes : '',
     };
   } catch {
-    return { label: '', privateKey: '', publicKey: '', passphrase: '', notes: '' };
+    return { label: '', host: '', privateKey: '', publicKey: '', passphrase: '', notes: '' };
   }
 }
 
 /** `previous` is the stored body; keys a newer version wrote in it are kept. */
-export function serializeSshKeyBody(data: SshKeyData, previous = ''): string {
-  return JSON.stringify({ ...storedVaultKeys(previous), ...data });
+export function serializeSshKeyBody(data: SshKeyBodyInput, previous = ''): string {
+  return JSON.stringify({
+    ...storedVaultKeys(previous),
+    label: data.label,
+    host: data.host ?? '',
+    privateKey: data.privateKey,
+    publicKey: data.publicKey,
+    passphrase: data.passphrase,
+    notes: data.notes,
+  });
 }
 
 /** ED25519, RSA or ECDSA from the type token of a public key line; empty
@@ -67,4 +79,10 @@ export async function sshKeyFingerprint(publicKey: string): Promise<string> {
   if (!name.every((b, i) => blob[4 + i] === b)) return '';
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', blob as Uint8Array<ArrayBuffer>));
   return `SHA256:${bytesToBase64(digest).replace(/=+$/, '')}`;
+}
+
+/** Extract comment from an SSH public key (the trailing part after the base64). */
+export function extractKeyComment(pubKey: string): string {
+  const parts = pubKey.trim().split(/\s+/);
+  return parts.length >= 3 ? parts.slice(2).join(' ') : '';
 }

@@ -17,6 +17,7 @@ import { formatBytes } from '../formatBytes';
 import { Archive, CalendarBlank, Check, ClockCounterClockwise, Folder, MinusCircle, Warning, X } from '../icons';
 import { formatInstant, formatRelative } from '../intlFormat';
 import { protectedFolder, saveFailureText } from '../saveFile';
+import { repeatIntervalText } from '../scheduleText';
 import {
   Badge, Button, Callout, FeedbackButton, ProgressBar, SectionEyebrow, Select, SETTINGS_HELP, StatusLine, Switch, UpdateToast,
 } from '../ui';
@@ -55,7 +56,7 @@ function RhythmRow() {
         onChange={(e) => patchConfig({ period: e.target.value as BackupPeriod })}
         className="min-w-0 flex-1 basis-44"
       >
-        {PERIOD_CHOICES.map((p) => <option key={p} value={p}>{p === 'day' ? t('shell:repeat.daily', { count: 1 }) : t(`auto.period.${p}`)}</option>)}
+        {PERIOD_CHOICES.map((p) => <option key={p} value={p}>{p === 'day' ? repeatIntervalText(t, 'shell:repeat.dailySingle', 'shell:repeat.daily', { count: 1 }) : t(`auto.period.${p}`)}</option>)}
       </Select>
       {pruning && (
         <Select

@@ -16,7 +16,7 @@
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CaretDown, CaretRight, Fingerprint, Hourglass, Image, Key, Keyboard, LockKey, Password, SignOut, Timer } from '@web/icons';
+import { CaretDown, CaretRight, Copy, Fingerprint, Hourglass, Image, Key, Keyboard, LockKey, Password, SignOut, Timer } from '@web/icons';
 import { Button } from '@web/ui/Button';
 import { Callout } from '@web/ui/feedback';
 import { Switch } from '@web/Switch';
@@ -24,9 +24,9 @@ import { ROW_TITLE, SETTINGS_GROUP, SectionEyebrow } from '@web/settingsUI';
 import type { Prefs } from '../../src/prefs';
 import { TotpBar, useSecondTick } from './TotpBar';
 
-export type ViewPrefs = Pick<Prefs, 'showTotp' | 'totpBar' | 'favicons'>;
+export type ViewPrefs = Pick<Prefs, 'showTotp' | 'totpBar' | 'favicons' | 'clearClipboard'>;
 
-const ViewPrefsContext = createContext<ViewPrefs>({ showTotp: true, totpBar: true, favicons: true });
+const ViewPrefsContext = createContext<ViewPrefs>({ showTotp: true, totpBar: true, favicons: true, clearClipboard: 30 });
 export const ViewPrefsProvider = ViewPrefsContext.Provider;
 /** What the rows show, as the settings have it. */
 export const useViewPrefs = () => useContext(ViewPrefsContext);
@@ -56,6 +56,8 @@ export function SettingsView({ prefs, onChange, vault, onShortcuts, onDisconnect
   vault?: {
     lockLabel: string;
     openLock: (el: HTMLElement) => void;
+    clearLabel: string;
+    openClear: (el: HTMLElement) => void;
     changeSecret?: { label: string; open: () => void };
     /** Fingerprint or face, where this computer has it: on opens the PIN step, off forgets it. */
     biometric?: { on: boolean; set: (on: boolean) => void };
@@ -83,6 +85,13 @@ export function SettingsView({ prefs, onChange, vault, onShortcuts, onDisconnect
               <span className={`flex-1 min-w-0 ${ROW_TITLE}`}>{t('vault.autoLock')}</span>
               <Button icon={<CaretDown aria-hidden="true" />} aria-haspopup="menu" onClick={(e) => vault.openLock(e.currentTarget)} className="shrink-0">
                 {vault.lockLabel}
+              </Button>
+            </div>
+            <div className={ROW}>
+              <Copy className="shrink-0 text-accent" aria-hidden="true" />
+              <span className={`flex-1 min-w-0 ${ROW_TITLE}`}>{t('vault.clearClipboard')}</span>
+              <Button icon={<CaretDown aria-hidden="true" />} aria-haspopup="menu" onClick={(e) => vault.openClear(e.currentTarget)} className="shrink-0">
+                {vault.clearLabel}
               </Button>
             </div>
             {vault.biometric && (

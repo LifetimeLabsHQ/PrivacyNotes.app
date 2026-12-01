@@ -16,6 +16,16 @@
 
 import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import { DEFAULT_COLORS, slotIcon } from './kanbanLayout';
+import {
+  columnColorOf,
+  formatColumnMeta,
+  formatKanbanMeta,
+  isColumnMarkedDone,
+  parseKanbanMeta,
+  type KanbanBoardOptions,
+} from './calloutKeywords';
+import { stampTaskItemDone } from './editorTaskDone';
+import { taskDoneNow } from './taskDoneSyntax';
 import { emojiChar } from './looks/lookIconsLoader';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 
@@ -153,12 +163,75 @@ function makeColumn(schema: Schema, name: string, color: string | null, icon: st
   );
 }
 
-export function makeBoard(schema: Schema, names: string[], colors: (string | null)[], icons: (string | null)[] = []): PMNode {
+export function makeBoard(
+  schema: Schema,
+  names: string[],
+  colors: (string | null)[],
+  icons: (string | null)[] = [],
+  opts?: Partial<KanbanBoardOptions>,
+): PMNode {
   const columns = names.map((name, i) => makeColumn(schema, name, colors[i] ?? null, icons[i] ?? null));
+  const meta = opts ? formatKanbanMeta({ checkboxes: opts.checkboxes ?? false, syncDone: opts.syncDone ?? true }) : null;
   return schema.nodes.callout!.create(
-    { type: 'kanban', folded: false, keyword: null, meta: null },
+    { type: 'kanban', folded: false, keyword: null, meta },
     [schema.nodes.calloutTitle!.create(), ...columns],
   );
+}
+
+/** The checkbox and Done-column sync options of a board. */
+export function boardOptionsOf(board: PMNode): KanbanBoardOptions {
+  return parseKanbanMeta(board.attrs.meta as string | null);
+}
+
+/** Updates one or both options of the board at `boardPos`. */
+export function setBoardOptions(
+  tr: Transaction,
+  boardPos: number,
+  patch: Partial<KanbanBoardOptions>,
+): boolean {
+  const board = boardAt(tr, boardPos);
+  if (!board) return false;
+  const cur = boardOptionsOf(board);
+  const next: KanbanBoardOptions = {
+    checkboxes: patch.checkboxes ?? cur.checkboxes,
+    syncDone: patch.syncDone ?? cur.syncDone,
+  };
+  const meta = formatKanbanMeta(next, board.attrs.meta as string | null);
+  if (meta === (board.attrs.meta ?? null)) return false;
+  tr.setNodeMarkup(boardPos, undefined, { ...board.attrs, meta });
+  return true;
+}
+
+/** Index of the board's Done column: the first column marked `done`, else the last column. */
+export function doneColumnIndex(board: PMNode): number {
+  const cols = columnsOf(board);
+  if (cols.length === 0) return -1;
+  const marked = cols.findIndex((c) => isColumnMarkedDone(c.attrs.meta as string | null));
+  return marked >= 0 ? marked : cols.length - 1;
+}
+
+/** Marks column `index` as the board's Done column, clearing any earlier mark. */
+export function setDoneColumn(tr: Transaction, boardPos: number, index: number): boolean {
+  const board = boardAt(tr, boardPos);
+  if (!board) return false;
+  const cols = columnsOf(board);
+  if (index < 0 || index >= cols.length) return false;
+  let offset = boardPos + 1;
+  let seen = -1;
+  let changed = false;
+  board.forEach((child) => {
+    if (isColumn(child)) {
+      seen++;
+      const prev = (child.attrs.meta as string | null) ?? null;
+      const next = formatColumnMeta(columnColorOf(prev), seen === index, prev);
+      if (next !== prev) {
+        tr.setNodeMarkup(offset, undefined, { ...child.attrs, meta: next });
+        changed = true;
+      }
+    }
+    offset += child.nodeSize;
+  });
+  return changed;
 }
 
 /** Replaces the board at `pos` with the same board holding `columns`. */
@@ -181,7 +254,9 @@ export function setColumnColor(tr: Transaction, boardPos: number, index: number,
   let done = false;
   board.forEach((child) => {
     if (!done && isColumn(child) && ++seen === index) {
-      tr.setNodeMarkup(offset, undefined, { ...child.attrs, meta: color });
+      const prev = (child.attrs.meta as string | null) ?? null;
+      const meta = formatColumnMeta(color, isColumnMarkedDone(prev), prev);
+      tr.setNodeMarkup(offset, undefined, { ...child.attrs, meta });
       done = true;
     }
     offset += child.nodeSize;
@@ -291,13 +366,28 @@ export function deleteColumn(tr: Transaction, boardPos: number, index: number): 
   return true;
 }
 
+/** If a synced board still relies on its implicit last Done column, stamp
+ *  `done` onto that column before a move or append changes which column is last. */
+function pinImplicitDone(board: PMNode, cols: PMNode[]): PMNode[] {
+  if (!boardOptionsOf(board).syncDone || cols.length === 0) return cols;
+  if (cols.some((c) => isColumnMarkedDone(c.attrs.meta as string | null))) return cols;
+  const last = cols.length - 1;
+  const col = cols[last]!;
+  const prev = (col.attrs.meta as string | null) ?? null;
+  const meta = formatColumnMeta(columnColorOf(prev), true, prev);
+  const out = cols.slice();
+  out[last] = col.type.create({ ...col.attrs, meta }, col.content, col.marks);
+  return out;
+}
+
 export function moveColumn(tr: Transaction, boardPos: number, index: number, dir: -1 | 1): boolean {
   const board = boardAt(tr, boardPos);
   if (!board) return false;
   const cols = foldedColumns(board);
   const to = index + dir;
   if (index < 0 || index >= cols.length || to < 0 || to >= cols.length) return false;
-  const next = cols.slice();
+  const base = index === cols.length - 1 || to === cols.length - 1 ? pinImplicitDone(board, cols) : cols;
+  const next = base.slice();
   [next[index], next[to]] = [next[to]!, next[index]!];
   replaceColumns(tr, boardPos, board, next);
   return true;
@@ -308,7 +398,8 @@ export function addColumn(tr: Transaction, boardPos: number, name: string, color
   if (!board) return false;
   const cols = foldedColumns(board);
   if (cols.length >= MAX_COLUMNS) return false;
-  replaceColumns(tr, boardPos, board, [...cols, makeColumn(board.type.schema, name, color)]);
+  const base = pinImplicitDone(board, cols);
+  replaceColumns(tr, boardPos, board, [...base, makeColumn(board.type.schema, name, color)]);
   return true;
 }
 
@@ -400,19 +491,45 @@ export function cardPlace(doc: PMNode, pos: number): CardPlace | null {
  * Moves the card at `pos` into column `to`, at `index` among that column's
  * cards (its first task list), or last when `index` is left out. A list the
  * card leaves empty goes, and an emptied column keeps one empty line.
+ * When the board syncs with its Done column, moving into Done checks the card
+ * (and stamps `:done[...]`) and moving out of Done unchecks it.
+ * Returns the moved card's new position in `tr.doc`, or null if not moved.
  */
-export function moveCard(tr: Transaction, pos: number, to: number, index?: number): boolean {
+function moveCardAndPos(
+  tr: Transaction,
+  pos: number,
+  to: number,
+  index?: number,
+  opts?: { syncChecked?: boolean },
+): number | null {
   const place = cardPlace(tr.doc, pos);
   const item = tr.doc.nodeAt(pos);
-  if (!place || !item) return false;
+  if (!place || !item) return null;
   const board = boardAt(tr, place.boardPos)!;
   const cols = foldedColumns(board);
-  if (to < 0 || to >= cols.length) return false;
+  if (to < 0 || to >= cols.length) return null;
   const schema = board.type.schema;
   const $pos = tr.doc.resolve(pos);
   const list = $pos.parent;
   const itemIndex = $pos.index();
   const listIndexInColumn = $pos.index($pos.depth - 1) - 1;
+
+  let movedItem = item;
+  let stampDone: 'add' | 'clear' | null = null;
+  if (opts?.syncChecked !== false && boardOptionsOf(board).syncDone && place.column !== to && !isPlaceholderTask(item)) {
+    const doneIdx = doneColumnIndex(board);
+    if (to === doneIdx) {
+      if (!item.attrs.checked) {
+        movedItem = item.type.create({ ...item.attrs, checked: true }, item.content, item.marks);
+        stampDone = 'add';
+      }
+    } else if (place.column === doneIdx) {
+      if (item.attrs.checked) {
+        movedItem = item.type.create({ ...item.attrs, checked: false }, item.content, item.marks);
+      }
+      stampDone = 'clear';
+    }
+  }
 
   const source = cols[place.column]!;
   const sourceBody = bodyOf(source);
@@ -427,8 +544,9 @@ export function moveCard(tr: Transaction, pos: number, to: number, index?: numbe
   const target = next[to]!;
   const targetBody = bodyOf(target);
   const listAt = targetBody.findIndex((b) => b.type.name === 'taskList');
+  let placedIndex = 0;
   if (listAt < 0) {
-    targetBody.push(list.type.create(list.attrs, item));
+    targetBody.push(list.type.create(list.attrs, movedItem));
   } else {
     const tl = targetBody[listAt]!;
     const kids: PMNode[] = [];
@@ -438,16 +556,75 @@ export function moveCard(tr: Transaction, pos: number, to: number, index?: numbe
     // Without a place, an open card goes last among the open cards, the
     // order a ticked task sinks to.
     let at = index ?? kids.length;
-    if (index === undefined && !item.attrs.checked) {
+    if (index === undefined && !movedItem.attrs.checked) {
       const firstDone = kids.findIndex((k) => k.attrs.checked);
       if (firstDone >= 0) at = firstDone;
     }
-    kids.splice(Math.max(0, Math.min(at, kids.length)), 0, item);
+    placedIndex = Math.max(0, Math.min(at, kids.length));
+    kids.splice(placedIndex, 0, movedItem);
     targetBody[listAt] = tl.type.create(tl.attrs, kids);
   }
   next[to] = columnWithBody(schema, target, targetBody);
   replaceColumns(tr, place.boardPos, board, next);
-  return true;
+
+  let movedPos: number | null = null;
+  const nextBoard = tr.doc.nodeAt(place.boardPos);
+  if (nextBoard) {
+    let colOffset = place.boardPos + 1;
+    let colSeen = -1;
+    nextBoard.forEach((col) => {
+      if (movedPos === null && isColumn(col) && ++colSeen === to) {
+        let blockOffset = colOffset + 1;
+        col.forEach((block) => {
+          if (movedPos === null && block.type.name === 'taskList') {
+            let itemOffset = blockOffset + 1;
+            block.forEach((child, _o, idx) => {
+              if (idx === placedIndex) movedPos = itemOffset;
+              itemOffset += child.nodeSize;
+            });
+          }
+          blockOffset += block.nodeSize;
+        });
+      }
+      colOffset += col.nodeSize;
+    });
+  }
+
+  if (movedPos !== null && stampDone === 'add') {
+    stampTaskItemDone(tr, movedPos, taskDoneNow());
+  } else if (movedPos !== null && stampDone === 'clear') {
+    stampTaskItemDone(tr, movedPos, null);
+  }
+  return movedPos;
+}
+
+export function moveCard(tr: Transaction, pos: number, to: number, index?: number): boolean {
+  return moveCardAndPos(tr, pos, to, index) !== null;
+}
+
+/**
+ * When a top-level card's checkbox toggles on a board with Done-column sync,
+ * moves the card into the Done column (at the top) when checked, or back to
+ * the first non-Done column when unchecked from Done. Returns the moved card's
+ * new position, or null when no cross-column move applies.
+ */
+export function syncKanbanCardOnToggle(tr: Transaction, pos: number, checked: boolean): number | null {
+  const place = cardPlace(tr.doc, pos);
+  if (!place) return null;
+  const board = boardAt(tr, place.boardPos);
+  if (!board || !boardOptionsOf(board).syncDone) return null;
+  const cols = columnsOf(board);
+  if (cols.length < 2) return null;
+  const doneIdx = doneColumnIndex(board);
+  if (doneIdx < 0) return null;
+  if (checked && place.column !== doneIdx) {
+    return moveCardAndPos(tr, pos, doneIdx, 0, { syncChecked: false });
+  }
+  if (!checked && place.column === doneIdx) {
+    const target = doneIdx === 0 ? 1 : 0;
+    return moveCardAndPos(tr, pos, target, undefined, { syncChecked: false });
+  }
+  return null;
 }
 
 /**

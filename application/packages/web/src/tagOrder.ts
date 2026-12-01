@@ -16,8 +16,13 @@
  */
 const tagCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
+/** Compare two tag names naturally: case-insensitive, digit runs as numbers (`2.3.` before `2.10.`). */
+export function compareTagNames(a: string, b: string): number {
+  return tagCollator.compare(a, b) || a.localeCompare(b);
+}
+
 export function sortTags(tags: string[]): string[] {
   return tags
     .slice()
-    .sort(tagCollator.compare);
+    .sort(compareTagNames);
 }

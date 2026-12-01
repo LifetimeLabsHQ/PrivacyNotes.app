@@ -3040,7 +3040,7 @@ dependencies = [
 
 [[package]]
 name = "privacynotes"
-version = "0.864.3"
+version = "0.921.8"
 dependencies = [
  "auto-launch",
  "base64 0.22.1",
@@ -3072,16 +3072,19 @@ dependencies = [
  "tauri-plugin-fs",
  "tauri-plugin-geolocation",
  "tauri-plugin-global-shortcut",
+ "tauri-plugin-health-sync",
  "tauri-plugin-iap",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tauri-plugin-persisted-scope",
+ "tauri-plugin-phone-autofill",
  "tauri-plugin-process",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tauri-plugin-window-state",
  "tokio",
  "url",
+ "webkit2gtk",
  "webpki-roots",
  "webview2-com",
  "windows 0.62.2",
@@ -4453,6 +4456,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tauri-plugin-health-sync"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
 name = "tauri-plugin-iap"
 version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4523,6 +4535,15 @@ dependencies = [
  "tauri",
  "tauri-plugin-fs",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "tauri-plugin-phone-autofill"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

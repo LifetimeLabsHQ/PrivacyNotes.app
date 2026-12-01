@@ -6,7 +6,7 @@ import { ancestorIds, canMoveFolder, childrenOf, subtreeIds, type FolderDef } fr
 import { CaretDown, DotsSixVertical } from './icons';
 import { FolderGlyph, LooksContext, sidebarRowTint } from './looks/LookGlyph';
 import { folderColor } from './itemStyles';
-import { SIDEBAR_ICON_PX } from './sidebarUI';
+import { SIDEBAR_ACTIVE, SIDEBAR_ICON_PX } from './sidebarUI';
 import { DRAG_SOURCE, DROP_INSIDE, DropLine, usePointerReorder } from './ui';
 
 /**
@@ -347,10 +347,10 @@ export function FolderTreeView({
           {editing ? (
             <div
               className={`flex-1 min-w-0 flex items-center ${
-                rail ? 'gap-2 py-2 pe-1' : 'gap-2 py-2 pe-1'
+                rail ? 'gap-2 py-2 lg:py-1.5 pe-1' : 'gap-2 py-2 pe-1'
               }`}
             >
-              <span className="inline-flex shrink-0 text-label">
+              <span className={`inline-flex shrink-0 ${rail ? 'text-pn-muted' : 'text-label'}`}>
                 <FolderGlyph folderId={folder.id} size={rail ? SIDEBAR_ICON_PX : undefined} />
               </span>
               {renderName?.(folder)}
@@ -373,16 +373,16 @@ export function FolderTreeView({
                 data-row-name={folder.name}
                 aria-current={active || undefined}
                 className={`flex-1 min-w-0 flex items-center text-start ${
-                  rail ? 'gap-2 py-2 pe-1' : 'gap-2 py-2 pe-1'
+                  rail ? 'gap-2 py-2 lg:py-1.5 pe-1' : 'gap-2 py-2 pe-1'
                 } ${disabled ? 'cursor-not-allowed' : ''}`}
               >
                 <span
                   data-folder-glyph
                   className={`inline-flex shrink-0 ${
-                    disabled ? '' : active ? 'text-accent' : 'text-label'
+                    disabled ? '' : active ? 'text-accent' : rail ? 'text-pn-muted' : 'text-label'
                   }${dimmed ? ' opacity-60' : ''}${onGlyphClick ? ' pn-look-glyph' : ''}`}
                 >
-                  <FolderGlyph folderId={folder.id} size={rail ? SIDEBAR_ICON_PX : undefined} />
+                  <FolderGlyph folderId={folder.id} size={rail ? SIDEBAR_ICON_PX : undefined} weight={rail && active ? 'fill' : undefined} />
                 </span>
                 {renderName ? renderName(folder) : <span className="truncate">{folder.name}</span>}
               </button>
@@ -460,7 +460,7 @@ function rowClass({
   if (disabled) return `${base} text-pn-muted/75 cursor-not-allowed`;
   if (active) {
     return rail
-      ? `${base} pn-on-tint bg-accent/15 text-accent-strong dark:bg-accent/20`
+      ? `${base} ${SIDEBAR_ACTIVE}`
       : `${base} pn-on-tint bg-accent/15 text-accent-strong dark:bg-accent/20 hover:bg-accent/20 dark:hover:bg-accent/25`;
   }
   return `${base} ${dimmed ? 'text-pn-muted' : 'text-pn'} hover:bg-pn/5`;

@@ -50,8 +50,8 @@ export function MobileDrawer({
       <div
         className={`absolute inset-0 bg-black/50 backdrop-blur-sm ${
           open
-            ? 'opacity-100 pointer-events-auto [transition:opacity_200ms_ease-out]'
-            : 'opacity-0 invisible [transition:opacity_200ms_ease-out,visibility_0s_200ms]'
+            ? 'opacity-100 pointer-events-auto [transition:opacity_150ms_ease-out]'
+            : 'opacity-0 invisible [transition:opacity_150ms_ease-out,visibility_0s_150ms]'
         }`}
         onClick={onClose}
       />
@@ -63,10 +63,10 @@ export function MobileDrawer({
           that lined up by chance; in RTL it sits at the far side and the
           menus opened off screen. */}
       <div
-        className={`relative flex h-full w-72 bg-surface-0 shadow-2xl flex-col pointer-events-auto ${
+        className={`pn-mac-drawer relative flex h-full w-72 bg-surface-0 shadow-2xl flex-col pointer-events-auto ${
           open
-            ? 'visible [transition:transform_200ms_ease-out]'
-            : '-translate-x-full rtl:translate-x-full invisible [transition:transform_200ms_ease-out,visibility_0s_200ms]'
+            ? 'visible [transition:transform_150ms_ease-out]'
+            : '-translate-x-full rtl:translate-x-full invisible [transition:transform_150ms_ease-out,visibility_0s_150ms]'
         }`}
         onTouchStart={(e) => {
           const t = e.touches[0];

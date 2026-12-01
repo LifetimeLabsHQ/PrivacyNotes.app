@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LOCALES } from './i18n';
 import { LANGUAGE_META as META, Flag, activeLocale, currentLanguageChoice, setLanguage, sortByNative } from './languages';
-import { ArrowSquareOut, Bug, CalendarBlank, Check, Clock as ClockIcon, TextAUnderline, Translate } from './icons';
+import { ArrowSquareOut, Bug, CalendarBlank, Check, Clock as ClockIcon, Ruler, TextAUnderline, Translate } from './icons';
 import { HelpChip } from './HelpChip';
 import { Switch } from './Switch';
 import { useTheme } from './theme';
@@ -10,7 +10,7 @@ import { DeviceOnlyTip, EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SET
 import { JournalTitles, type JournalTitlesProps } from './JournalsSheet';
 import { journalTitle } from './notesViewUtils';
 import { defaultSettings } from './userSettingsShape';
-import { formatInstantWith, type Clock, type DateOrder } from './intlFormat';
+import { formatInstantWith, type Clock, type DateOrder, type MeasurementUnits } from './intlFormat';
 
 type Props = {
   onClose: () => void;
@@ -19,11 +19,13 @@ type Props = {
 };
 
 type DateProps = {
-  /** The synced date settings and their setters. */
+  /** The synced date and unit settings and their setters. */
   dateOrder: DateOrder;
   onDateOrderChange: (order: DateOrder) => void;
   clock: Clock;
   onClockChange: (clock: Clock) => void;
+  measurementUnits: MeasurementUnits;
+  onMeasurementUnitsChange: (units: MeasurementUnits) => void;
 };
 
 /**
@@ -178,6 +180,7 @@ export function DateSheet({ journal, ...props }: DateProps & { journal: JournalT
             const d = defaultSettings();
             props.onDateOrderChange(d.dateOrder);
             props.onClockChange(d.clock);
+            props.onMeasurementUnitsChange(d.measurementUnits);
             journal.onFormatChange(d.journalTitleFormat);
             journal.onSuffixChange(d.journalTitleSuffix);
             journal.onPatternChange(d.journalTitlePattern);
@@ -193,7 +196,16 @@ export function DateSheet({ journal, ...props }: DateProps & { journal: JournalT
  * Each row's help line writes today, or now, in the shape the row picks.
  * Spec: docs/internal/specs/dates.md (section 3.3)
  */
-function DateTimeSection({ dateOrder, onDateOrderChange, clock, onClockChange, today, now }: DateProps & { today: string; now: string }) {
+function DateTimeSection({
+  dateOrder,
+  onDateOrderChange,
+  clock,
+  onClockChange,
+  measurementUnits,
+  onMeasurementUnitsChange,
+  today,
+  now,
+}: DateProps & { today: string; now: string }) {
   const { t } = useTranslation('settings');
   const orders: Array<{ value: DateOrder; label: string }> = [
     { value: 'auto', label: t('language.automatic') },
@@ -205,6 +217,10 @@ function DateTimeSection({ dateOrder, onDateOrderChange, clock, onClockChange, t
     { value: 'auto', label: t('language.automatic') },
     { value: 'h23', label: t('language.hour24') },
     { value: 'h12', label: t('language.hour12') },
+  ];
+  const units: Array<{ value: MeasurementUnits; label: string }> = [
+    { value: 'metric', label: t('language.unitsMetric') },
+    { value: 'imperial', label: t('language.unitsImperial') },
   ];
   return (
     <>
@@ -229,6 +245,19 @@ function DateTimeSection({ dateOrder, onDateOrderChange, clock, onClockChange, t
         <div className={SETTINGS_TRACK}>
           {clocks.map(({ value, label }) => (
             <button key={value} type="button" onClick={() => onClockChange(value)} aria-pressed={clock === value} className={settingsSegClass(clock === value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div data-setting="language.units" className={SETTINGS_ROW}>
+        <div className="min-w-0">
+          <RowTitle icon={Ruler}>{t('language.units')}</RowTitle>
+          <p className={`${SETTINGS_HELP} mt-0.5`}>{t('language.unitsHelp')}</p>
+        </div>
+        <div className={SETTINGS_TRACK}>
+          {units.map(({ value, label }) => (
+            <button key={value} type="button" onClick={() => onMeasurementUnitsChange(value)} aria-pressed={measurementUnits === value} className={settingsSegClass(measurementUnits === value)}>
               {label}
             </button>
           ))}

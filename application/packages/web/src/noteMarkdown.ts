@@ -52,7 +52,10 @@ export function noteToMarkdown(
   folderPath: string[] = [],
 ): string {
   const place = readLocation(note.trackers);
-  const { [LOCATION_KEY]: _place, ...trackersLine } = note.trackers ?? {};
+  const { [LOCATION_KEY]: _place, healthSync: _healthSync, ...portableTrackers } = note.trackers ?? {};
+  const trackersLine = fullMeta && _healthSync !== undefined
+    ? { ...portableTrackers, healthSync: _healthSync }
+    : portableTrackers;
   const fm: string[] = ['---'];
   fm.push(`title: ${quoteTitle(oneLineTitle(note.title))}`);
   fm.push(`created: ${note.createdAt}`);

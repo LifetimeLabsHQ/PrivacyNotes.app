@@ -11,12 +11,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
 import { splitTagText } from '@notes/shared/extension';
+import type { InboxNewFolder } from '@notes/shared/extension';
 import { FloppyDisk, Note, NotePencil } from '@web/icons';
 import { Button } from '@web/ui/Button';
 import { Callout } from '@web/ui/feedback';
 import { HoverLabel } from '@web/HoverLabel';
 import { bindingKeyText } from '@web/shortcutMatch';
 import { FIELD_CLASS, FieldLabel } from '@web/formFields';
+import { clearPopupDraft, writePopupDraft } from '../../src/draft';
 import { mergeTags } from '../../src/organize';
 import type { NoteResult } from '../../src/save';
 import type { OrganizeContext } from './ClipView';
@@ -66,6 +68,7 @@ export function NoteView({ start, organize, onDone }: {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [newFolder, setNewFolder] = useState<InboxNewFolder | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -78,8 +81,12 @@ export function NoteView({ start, organize, onDone }: {
   }, [start]);
 
   useEffect(() => {
-    if (draft) void browser.storage.session.set({ [DRAFT_KEY]: draft });
-  }, [draft]);
+    if (!draft || done) return;
+    void browser.storage.session.set({ [DRAFT_KEY]: draft });
+    const hasContent = Boolean(draft.title.trim() || draft.markdown.trim() || draft.tags.length || draft.tagDraft.trim() || draft.folderId);
+    if (hasContent) void writePopupDraft({ kind: 'note' });
+    else void clearPopupDraft();
+  }, [draft, done]);
 
   // Clear any remembered folder id from the draft once vault hydration confirms it is locked or non-Pro.
   const hydrated = organize.hydrated ?? true;
@@ -106,19 +113,23 @@ export function NoteView({ start, organize, onDone }: {
   const save = async () => {
     setBusy(true);
     setError(null);
-    const folder = organize.canFolder && organize.unlocked && organize.pro && draft.folderId && organize.folders.some((f) => f.id === draft.folderId)
+    const canFolder = organize.canFolder && organize.unlocked && organize.pro;
+    const folder = canFolder && !newFolder && draft.folderId && organize.folders.some((f) => f.id === draft.folderId)
       ? draft.folderId
       : undefined;
+    const pendingNew = canFolder && newFolder ? newFolder : undefined;
     const request = {
       title: draft.title,
       markdown: draft.markdown,
       tags: mergeTags(draft.tags, draft.tagDraft),
       ...(folder ? { folder } : {}),
+      ...(pendingNew ? { newFolder: pendingNew } : {}),
     };
     const result = (await browser.runtime.sendMessage({ type: 'saveNote', request })) as NoteResult | null;
     setBusy(false);
     if (result?.state === 'sent' || result?.state === 'queued') {
       await browser.storage.session.remove(DRAFT_KEY);
+      await clearPopupDraft();
       // Save says Saved for a moment, then the sheet closes and the footer says where it went.
       setDone(true);
       const sent = result.state === 'sent';
@@ -144,7 +155,7 @@ export function NoteView({ start, organize, onDone }: {
         }
       }}
     >
-      <SheetHeader title={t('notes:header.newNote')} onBack={() => onDone(null)} />
+      <SheetHeader title={t('notes:header.newNote')} onBack={() => { void clearPopupDraft(); onDone(null); }} />
       <div>
         <FieldLabel icon={<Note />} htmlFor="pn-note-title">{t('shell:listPrefs.title')}</FieldLabel>
         <input id="pn-note-title" value={draft.title} onChange={(e) => set({ title: e.target.value })} placeholder={t('notes:editor.titlePlaceholder')} maxLength={200} className={`${FIELD_CLASS} !bg-surface-2 shadow-xs`} dir="auto" />
@@ -165,6 +176,8 @@ export function NoteView({ start, organize, onDone }: {
         {...organize}
         folderId={draft.folderId}
         onFolderChange={(folderId) => set({ folderId })}
+        newFolder={newFolder}
+        onNewFolderChange={setNewFolder}
         tags={draft.tags}
         onTagsChange={(tags) => set({ tags })}
         tagDraft={draft.tagDraft}
@@ -173,7 +186,7 @@ export function NoteView({ start, organize, onDone }: {
       {error && <Callout look="card" tone="danger">{error}</Callout>}
       <div className="grid grid-cols-2 gap-2">
         {/* Cancel drops the draft; the back arrow and Escape keep it. */}
-        <Button action="cancel" onClick={() => void browser.storage.session.remove(DRAFT_KEY).then(() => onDone(null))} disabled={busy || done} className="bg-surface-2 shadow-xs" />
+        <Button action="cancel" onClick={() => void Promise.all([browser.storage.session.remove(DRAFT_KEY), clearPopupDraft()]).then(() => onDone(null))} disabled={busy || done} className="bg-surface-2 shadow-xs" />
         <HoverLabel label={t('common:actions.save')} keys={bindingKeyText({ mod: true, key: 'Enter' })} position="above">
           <SaveButton
             type="submit"

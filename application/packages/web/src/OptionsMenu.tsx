@@ -24,6 +24,7 @@ export function OptionsMenu({
   view,
   onClose,
   onEscape,
+  align = 'end',
   className = 'w-80',
   children,
 }: {
@@ -34,18 +35,20 @@ export function OptionsMenu({
   onClose: () => void;
   /** Escape: steps back from a second view, or closes. Defaults to close. */
   onEscape?: () => void;
+  /** Which horizontal edge of the anchor the menu aligns to. Defaults to end. */
+  align?: 'start' | 'end';
   /** The menu's width. */
   className?: string;
   children: ReactNode;
 }) {
   useEscapeToClose(onEscape ?? onClose);
   const ref = useRef<HTMLDivElement | null>(null);
-  // Right-aligned dropdown under the "..." button. The hook measures the menu
-  // (which changes height as items toggle) and keeps it on-screen, flipping
-  // above when there's no room below. With room on neither side (a phone
-  // with its keyboard up) it takes the larger side and scrolls, instead of
-  // climbing under the status bar (GitHub #707).
-  const pos = usePopoverPosition(true, anchorRef, ref, { align: 'end', shrink: true });
+  // Dropdown at its anchor. The hook measures the menu (which changes height
+  // as items toggle or views switch) and keeps it on-screen, flipping above
+  // when there's no room below, placing beside a mid-screen trigger when the
+  // full menu fits in the viewport (GitHub #1047), and shrinking to scroll
+  // when the viewport itself is shorter than the menu (GitHub #707).
+  const pos = usePopoverPosition(true, anchorRef, ref, { align, shrink: true, contentKey: view });
 
   // Close on outside pointerdown. Anchor clicks are ignored so the
   // "..." button can toggle without a re-open flicker.
@@ -65,6 +68,7 @@ export function OptionsMenu({
   // arrow keys below have somewhere to start. The container takes it, not
   // the first row, so a mouse user sees no ring.
   useEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
     ref.current?.focus({ preventScroll: true });
   }, [view]);
 
@@ -89,6 +93,7 @@ export function OptionsMenu({
     <div
       ref={ref}
       role="dialog"
+      data-pn-options-menu=""
       tabIndex={-1}
       aria-label={label}
       onKeyDown={onKeyDown}
@@ -158,12 +163,12 @@ export function ToggleItem({
       {pro && <ProBadge />}
       <span
         aria-hidden
-        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition ${
+        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-100 ${
           checked ? 'bg-accent-fill' : 'bg-pn-muted/35'
         }`}
       >
         <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white transition ${
+          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-100 ${
             checked ? 'translate-x-4 rtl:-translate-x-4' : 'translate-x-0.5 rtl:-translate-x-0.5'
           }`}
         />

@@ -24,6 +24,8 @@ export interface NoteTypeTraits {
   /** The catalog key of the title field's placeholder. A bookmark shows its
    *  domain first, a contact the name being typed. */
   titleKey: string;
+  /** The catalog key of this type's short singular name ("Note", "Bookmark", ...). */
+  labelKey: string;
 }
 
 /**
@@ -34,23 +36,23 @@ export interface NoteTypeTraits {
  * trait without a decision, so a new type decides each one.
  */
 const TYPE_TRAITS: Record<NoteType, NoteTypeTraits> = {
-  note: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: 'note', translate: true, titleKey: 'notes:editor.titlePlaceholder' },
-  task: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: null, translate: true, titleKey: 'notes:editor.titlePlaceholder' },
-  journal: { body: 'markdown', dated: 'entry', tagRow: true, autoPlace: 'journal', translate: true, titleKey: 'notes:editor.titlePlaceholder' },
+  note: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: 'note', translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.note' },
+  task: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: null, translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.task' },
+  journal: { body: 'markdown', dated: 'entry', tagRow: true, autoPlace: 'journal', translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.journal' },
   // An event has no tag row: its card above the body holds the schedule.
-  event: { body: 'markdown', dated: 'schedule', tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder' },
-  file: { body: 'markdown', dated: null, tagRow: true, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder' },
-  link: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderLink' },
-  contact: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'shell:contacts.menuName' },
-  login: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderLogin' },
-  card: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderCard' },
-  'ssh-key': { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'common:sshKeyForm.labelPlaceholder' },
-  drawing: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder' },
+  event: { body: 'markdown', dated: 'schedule', tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.event' },
+  file: { body: 'markdown', dated: null, tagRow: true, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'shell:fileTypes.file' },
+  link: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderLink', labelKey: 'notes:newMenu.bookmark' },
+  contact: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'shell:contacts.menuName', labelKey: 'notes:newMenu.contact' },
+  login: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderLogin', labelKey: 'notes:newMenu.login' },
+  card: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderCard', labelKey: 'shell:vaultItem.badgeCard' },
+  'ssh-key': { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'common:sshKeyForm.labelPlaceholder', labelKey: 'notes:vaultNew.sshKey' },
+  drawing: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.drawing' },
 };
 
 /** What a type this build does not know gets: nothing, and a form body. */
 const UNKNOWN_TYPE: NoteTypeTraits = {
-  body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder',
+  body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.note',
 };
 
 /**
@@ -97,8 +99,9 @@ export function isConvertSource(type: string | undefined): boolean {
  * becomes a journal entry or an event with no day takes `today` (a local ISO
  * day): the journal fallback, the UTC day of createdAt, would file its
  * tracker values under the day the item was made, and an event lives on the
- * calendar. An event that becomes anything else loses its repeat, because a
- * series is an event; the Convert to view says so.
+ * calendar. Converting to a journal entry drops any repeat, because a journal
+ * entry belongs to one diary day; converting between events, notes and task
+ * lists keeps the repeat.
  * Spec: docs/internal/specs/convert-type.md, docs/internal/specs/calendar-pillar-spec.md (decision 10)
  */
 export function convertPatch(
@@ -111,7 +114,7 @@ export function convertPatch(
   if ((target === 'journal' || target === 'event') && typeof existing.journalDate !== 'string') {
     next = { ...next, journalDate: today };
   }
-  if (target !== 'event' && 'repeat' in next) {
+  if (target === 'journal' && 'repeat' in next) {
     const { repeat: _repeat, ...rest } = next;
     next = rest;
   }

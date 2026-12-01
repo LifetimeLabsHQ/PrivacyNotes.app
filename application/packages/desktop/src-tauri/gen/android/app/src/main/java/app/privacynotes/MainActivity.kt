@@ -1,18 +1,32 @@
 package app.privacynotes
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PersistableBundle
+import android.os.SystemClock
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.OpenableColumns
+import android.webkit.ConsoleMessage
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
 import android.webkit.MimeTypeMap
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.view.View
@@ -24,6 +38,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import app.privacynotes.biometrickey.SecretPromptState
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,6 +82,14 @@ class MainActivity : TauriActivity() {
   private var mainWebView: WebView? = null
   // Copies shared files off the main thread, one share after another.
   private val shareCopier = Executors.newSingleThreadExecutor()
+  // Timed auto-clear for vault secrets copied through __pnClipboard. Tracks a
+  // monotonic generation in ClipDescription.extras so clearing checks metadata
+  // without reading clipboard text (no Android 12+ paste toast).
+  private val clipboardHandler = Handler(Looper.getMainLooper())
+  private var clipboardGen = 0L
+  private var pendingClipboardGen = 0L
+  private var pendingClipboardDeadlineMs = 0L
+  private var clipboardClearRunnable: Runnable? = null
   // Back press routing (#174). TauriActivity sets wry's
   // handleBackNavigation to false, so with no callback of our own a
   // back press finishes the activity - the app appears to quit from
@@ -96,8 +119,15 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(PrintBridge(), "__pnPrint")
     webView.addJavascriptInterface(InstallerBridge(), "__pnInstaller")
     webView.addJavascriptInterface(PrivacyBridge(), "__pnPrivacy")
+    webView.addJavascriptInterface(ClipboardBridge(), "__pnClipboard")
     mainWebView = webView
     watchFillUi()
+    // The web view's own dialogs (own-storage.md, PR 4, rule 13). wry sets
+    // its chrome client right after this call returns, so a client set here
+    // would be replaced; ours goes in on the next turn of the loop, before
+    // the page's first script runs, and wraps a wry client of its own.
+    // getWebChromeClient would hand back wry's, but needs API 26.
+    webView.post { webView.webChromeClient = DialogGate(RustWebChromeClient(this, (webView as RustWebView).id)) }
 
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
@@ -429,13 +459,37 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  override fun onResume() {
+    super.onResume()
+    if (pendingClipboardGen != 0L && SystemClock.elapsedRealtime() >= pendingClipboardDeadlineMs) {
+      clearClipboardIfUnchanged(pendingClipboardGen)
+    }
+  }
+
   override fun onDestroy() {
+    clipboardClearRunnable?.let { clipboardHandler.removeCallbacks(it) }
+    clipboardClearRunnable = null
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       (fillUiCallback as? AutofillManager.AutofillCallback)?.let {
         getSystemService(AutofillManager::class.java)?.unregisterCallback(it)
       }
     }
     super.onDestroy()
+  }
+
+  private fun clearClipboardIfUnchanged(gen: Long) {
+    if (pendingClipboardGen != gen) return
+    pendingClipboardGen = 0L
+    pendingClipboardDeadlineMs = 0L
+    clipboardClearRunnable = null
+    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    val currentGen = cm.primaryClipDescription?.extras?.getLong(CLIP_GEN_EXTRA, -1L) ?: -1L
+    if (currentGen != gen) return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      cm.clearPrimaryClip()
+    } else {
+      cm.setPrimaryClip(ClipData.newPlainText("", ""))
+    }
   }
 
   /**
@@ -485,8 +539,11 @@ class MainActivity : TauriActivity() {
     fun set(enabled: Boolean) {
       runOnUiThread {
         privacyScreenArmed = enabled
-        if (!enabled && !captureBlocked) {
-          window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (!enabled) {
+          hidePrivacyCover()
+          if (!captureBlocked) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+          }
         }
       }
     }
@@ -504,6 +561,44 @@ class MainActivity : TauriActivity() {
           window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else if (hasWindowFocus() || !privacyScreenArmed) {
           window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+      }
+    }
+  }
+
+  /**
+   * JS -> native channel for copying vault secrets with EXTRA_IS_SENSITIVE and
+   * timed auto-clear. Matches PrivacyBridge: @JavascriptInterface arrives on a
+   * binder thread, so clipboard writes hop to the UI thread.
+   *
+   * Tracked in git; restore after any `tauri android init`.
+   * Spec: docs/internal/android-setup.md (re-apply checklist)
+   */
+  private inner class ClipboardBridge {
+    @JavascriptInterface
+    fun copySecret(text: String, clearAfterSecs: Int) {
+      if (text.length > CLIP_MAX_SECRET_CHARS) return
+      val secs = clearAfterSecs.coerceIn(0, CLIP_MAX_CLEAR_SECS)
+      runOnUiThread {
+        clipboardClearRunnable?.let { clipboardHandler.removeCallbacks(it) }
+        clipboardClearRunnable = null
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@runOnUiThread
+        val gen = ++clipboardGen
+        val clip = ClipData.newPlainText("", text)
+        clip.description.extras = PersistableBundle().apply {
+          putBoolean("android.content.extra.IS_SENSITIVE", true)
+          putLong(CLIP_GEN_EXTRA, gen)
+        }
+        cm.setPrimaryClip(clip)
+        if (secs > 0) {
+          pendingClipboardGen = gen
+          pendingClipboardDeadlineMs = SystemClock.elapsedRealtime() + secs * 1000L
+          val task = Runnable { clearClipboardIfUnchanged(gen) }
+          clipboardClearRunnable = task
+          clipboardHandler.postDelayed(task, secs * 1000L)
+        } else {
+          pendingClipboardGen = 0L
+          pendingClipboardDeadlineMs = 0L
         }
       }
     }
@@ -594,6 +689,8 @@ class MainActivity : TauriActivity() {
   private inner class BarsBridge {
     @JavascriptInterface
     fun set(color: String, dark: Boolean) {
+      // The own storage sheet is drawn light or dark as the app is (own-storage.md, PR 4, rule 12).
+      SecretPromptState.appDark = dark
       val parsed = try {
         Color.parseColor(color)
       } catch (e: IllegalArgumentException) {
@@ -607,6 +704,65 @@ class MainActivity : TauriActivity() {
     }
   }
 
+  /**
+   * The web view's chrome client: wry's, with its script dialogs and file
+   * pickers gated (own-storage.md, PR 4, rule 13). `prompt()` never opens, so
+   * a script cannot ask for the storage secret in a box that hands the text
+   * back to it, and `alert()` and `confirm()` answer at once while the prompt
+   * for a storage secret is open. The page's own Save picker
+   * (`showSaveFilePicker`, MODE_SAVE) never opens, since it hands the typed
+   * name back to the page and the app saves through its own command, and no
+   * picker opens while the prompt is. Every other call goes to wry's client: this list
+   * is every method RustWebChromeClient overrides (wry 0.57), and a method
+   * wry adds later needs a line here.
+   * Tracked in git; restore after any `tauri android init`.
+   */
+  private class DialogGate(private val inner: WebChromeClient) : WebChromeClient() {
+    override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String, result: JsPromptResult): Boolean {
+      result.cancel()
+      return true
+    }
+
+    override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+      if (SecretPromptState.open) {
+        result.cancel()
+        return true
+      }
+      return inner.onJsAlert(view, url, message, result)
+    }
+
+    override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+      if (SecretPromptState.open) {
+        result.cancel()
+        return true
+      }
+      return inner.onJsConfirm(view, url, message, result)
+    }
+
+    override fun onShowCustomView(view: View, callback: CustomViewCallback) = inner.onShowCustomView(view, callback)
+
+    override fun onHideCustomView() = inner.onHideCustomView()
+
+    override fun onPermissionRequest(request: PermissionRequest) = inner.onPermissionRequest(request)
+
+    override fun getDefaultVideoPoster(): Bitmap? = inner.defaultVideoPoster
+
+    override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) =
+      inner.onGeolocationPermissionsShowPrompt(origin, callback)
+
+    override fun onShowFileChooser(webView: WebView, filePathCallback: ValueCallback<Array<Uri>>, fileChooserParams: FileChooserParams): Boolean {
+      if (SecretPromptState.open || fileChooserParams.mode == FileChooserParams.MODE_SAVE) {
+        filePathCallback.onReceiveValue(null)
+        return true
+      }
+      return inner.onShowFileChooser(webView, filePathCallback, fileChooserParams)
+    }
+
+    override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean = inner.onConsoleMessage(consoleMessage)
+
+    override fun onReceivedTitle(view: WebView, title: String) = inner.onReceivedTitle(view, title)
+  }
+
   private companion object {
     // The same caps as the iOS extension and src/share_inbox.rs: the largest
     // per-file limit the app grants, and the app's own text cap.
@@ -616,5 +772,8 @@ class MainActivity : TauriActivity() {
     const val SHARE_MAX_FILES = 10
     // Shares waiting in the inbox before a new one is refused.
     const val SHARE_MAX_WAITING = 50
+    const val CLIP_GEN_EXTRA = "app.privacynotes.clip_gen"
+    const val CLIP_MAX_SECRET_CHARS = 256 * 1024
+    const val CLIP_MAX_CLEAR_SECS = 3600
   }
 }

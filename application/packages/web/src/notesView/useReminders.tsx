@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { TFunction } from 'i18next';
 import { PRIMARY_BTN_SKIN } from '../settingsUI';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from '../db';
@@ -7,10 +8,11 @@ import { inSection } from '../sectionLock';
 import { BellSimple, Check, Gear } from '../icons';
 import { Button } from '../ui/Button';
 import { UpdateToast } from '../UpdateToast';
-import { formatInstant, toLocalIso } from '../intlFormat';
+import { formatDay, formatInstant, toLocalIso } from '../intlFormat';
 import { contactBirthday, parseContactBody } from '../contactBody';
 import { entryDayOf } from '../notesViewUtils';
 import { scheduleOf, type Schedule } from '../schedule';
+import { effectiveVaultAlerts, isVaultItemType, vaultExpiryDay, type VaultDayAlert } from '../vaultExpiry';
 import { isDemoMode } from '../demo';
 import { CHECK_IN_REMINDER_ID, checkInReminderItem } from '../checkIn';
 import { MEDICATION_REMINDER_PREFIX } from '../medicationReminders';
@@ -18,6 +20,7 @@ import { BACKUP_REMINDER_ID } from '../autoBackup/reminder';
 import { TASK_REMINDER_PREFIX, taskReminderItems } from '../taskReminders';
 import { mayWriteUnstamped } from '../liveSignIn';
 import { LOCKED_REMINDERS_KEY, SHOWN_REMINDER_KEY } from '../lockReloadKeys';
+import { defaultReminderTitleKinds, type ReminderTitleKinds } from '../userSettingsShape';
 import {
   keepUnseen,
   localMoment,
@@ -28,6 +31,7 @@ import {
   readSnoozes,
   reminderText,
   snooze,
+  vaultExpiryReminderText,
   type PlannedAlert,
   type ReminderItem,
 } from '../reminders';
@@ -250,8 +254,8 @@ const FALLBACK_RANG_MS = 6 * 60 * 60_000;
 /** Every id this device handed the OS, with its instant, until it is
  *  cancelled. The map lets an alert go twenty-four hours after its minute, and
  *  Android may still hold it then; the teardown cancels from this list too,
- *  because Android's cancel-all reaches only its own store, which these
- *  never enter. Ids and times only. */
+ *  so alarms from older Android builds or sends still in flight are cancelled
+ *  even if the plugin's own store does not list them. Ids and times only. */
 const HANDED_KEY = 'privacynotes.reminderHanded';
 /** No OS still holds an alarm this long past its minute. */
 const HANDED_KEPT_MS = 7 * 86_400_000;
@@ -352,8 +356,9 @@ let channelNameHere = '';
  *  recorded, is cancelled and rings again ten minutes later as a snooze, with
  *  the plan's text. Only the OS's own pending list names one: a notification
  *  delivered and dismissed is in neither that list nor the shown one, and
- *  must not ring again. Android lists no alarm of this app there, so on
- *  Android nothing is relabelled.
+ *  must not ring again. Both iOS and our patched Android plugin list
+ *  scheduled alerts there; on older Android builds whose pending list omits
+ *  them, nothing is relabelled.
  *  The runs go one after the other, and a run that a newer plan replaced
  *  stops at its next step, so an older plan that waited on the permission
  *  never schedules after a newer, empty one (a Pro lock). A run also stops
@@ -533,8 +538,8 @@ export function cancelDeviceReminders(): Promise<void> {
     await first;
     const ids = [...new Set([...listed, ...named()])];
     if (ids.length) await p.cancel(ids).catch(() => {});
-    // iOS removes every pending request, ids neither list held included;
-    // Android cancels only what its own store lists, which holds none of these.
+    // Removes every pending request the OS or plugin store holds (iOS system
+    // queue and Android's NOTIFICATION_STORE), including any id the lists missed.
     await p.cancelAll().catch(() => {});
     await p.removeAllActive().catch(() => {});
     forgetToCancel(ids);
@@ -714,7 +719,7 @@ function writeKeptShown(v: KeptShown | null): void {
 function formatReminder(
   item: ReminderItem,
   startsAt: number,
-  opts: { titles: boolean; appLock: boolean; t: (key: string) => string },
+  opts: { titles: boolean; titleKinds: ReminderTitleKinds; appLock: boolean; t: TFunction },
 ): { plain: boolean; title: string; body: string; locked: { title: string; body: string } } {
   // The check-in reminder carries the question and nothing else: no
   // title, no value, so the lock and the titles switch change nothing.
@@ -726,16 +731,36 @@ function formatReminder(
     const text = { title: opts.t('importExport:auto.toastDue'), body: '' };
     return { plain: true, ...text, locked: text };
   }
-  // A medication reminder says what it is and when, never which one:
-  // a lock screen is read over a shoulder.
+  // A medication reminder says what it is and when by default; showing the
+  // medication name requires opting in via Settings > Calendar and stays hidden
+  // while locked.
   if (item.id.startsWith(MEDICATION_REMINDER_PREFIX)) {
-    const text = { title: opts.t('alerts.medication'), body: formatInstant(new Date(startsAt), 'time') };
-    return { plain: true, ...text, locked: text };
+    const time = formatInstant(new Date(startsAt), 'time');
+    const generic = { title: opts.t('alerts.medication'), body: time };
+    const plain = !opts.titles || !opts.titleKinds.medications || opts.appLock || item.gated || !item.title;
+    if (plain) return { plain: true, ...generic, locked: generic };
+    return { plain: false, title: item.title, body: time, locked: generic };
+  }
+  if (item.vaultExpiry) {
+    const day = toLocalIso(new Date(startsAt));
+    const when = day === toLocalIso(new Date())
+      ? opts.t('vaultItem.expiresToday')
+      : opts.t('alerts.expiresOn', { date: formatDay(day, 'date') });
+    return vaultExpiryReminderText(item, when, {
+      titles: opts.titles && opts.titleKinds.vault && !opts.appLock,
+      genericTitle: opts.t('alerts.vaultExpiry'),
+      untitled: opts.t('common:state.untitled'),
+    });
   }
   const start = new Date(startsAt);
   const today = toLocalIso(start) === toLocalIso(new Date());
   const when = item.schedule.time ? formatInstant(start, today ? 'time' : 'row') : formatInstant(start, today ? 'weekday' : 'date');
-  const plain = !opts.titles || opts.appLock || item.gated;
+  const kindAllowed = item.id.startsWith(TASK_REMINDER_PREFIX)
+    ? opts.titleKinds.tasks
+    : item.birthday
+      ? opts.titleKinds.birthdays
+      : opts.titleKinds.notes;
+  const plain = !opts.titles || !kindAllowed || opts.appLock || item.gated;
   const words = { reminder: opts.t('alerts.reminder'), untitled: opts.t('common:state.untitled') };
   const text = reminderText(item, when, { ...words, titles: !plain });
   return { plain, ...text, locked: plain ? text : reminderText(item, when, { ...words, titles: false }) };
@@ -768,9 +793,10 @@ export function ringWhileLocked(): () => void {
 
 const NO_ITEMS: readonly ReminderItem[] = [];
 const NO_VIEWS: readonly View[] = [];
+const DEFAULT_TITLE_KINDS: ReminderTitleKinds = defaultReminderTitleKinds();
 
 export function useReminders({
-  notes, protectedViews = NO_VIEWS, loaded, titleOf, folderName, alertsUnlocked, titles, appLock, birthday, checkIn, medications = NO_ITEMS, backup = null, onOpen,
+  notes, protectedViews = NO_VIEWS, loaded, titleOf, folderName, alertsUnlocked, titles, titleKinds = DEFAULT_TITLE_KINDS, appLock, birthday, vaultExpiry = null, checkIn, medications = NO_ITEMS, backup = null, onOpen,
 }: {
   notes: readonly LocalNote[];
   /** Protected sections: an item in one rings as "Reminder" with no title,
@@ -787,19 +813,22 @@ export function useReminders({
   alertsUnlocked: boolean;
   /** Settings › Calendar: show titles in reminders. */
   titles: boolean;
+  /** Settings › Calendar: which reminder categories may show titles when `titles` is on. */
+  titleKinds?: ReminderTitleKinds;
   /** The app lock is on. A reminder then shows only the word and the time,
    *  as a PIN-protected item's does: what the OS holds and shows sits outside
    *  the lock, on its lock screen and in its own store. */
   appLock: boolean;
   /** Settings › Calendar: the birthday alert, or null for none. */
   birthday: { days: number; at: string } | null;
+  /** Settings › Calendar: default Vault expiration alert, or null for none. */
+  vaultExpiry?: VaultDayAlert | null;
   /** The daily check-in reminder of this device: its time, and whether
    *  today's check-in is done. Null while it is off. Free: it rings with
    *  alerts locked. Opened under CHECK_IN_REMINDER_ID. */
   checkIn: { time: string; done: boolean } | null;
   /** The medication reminders of this device (medicationReminderItems).
-   *  Pro, like the calendar alerts: with alerts locked they ring never. They
-   *  never name the medication. */
+   *  Pro, like the calendar alerts: with alerts locked they ring never. */
   medications?: readonly ReminderItem[];
   /** The overdue-backup notification of this device (autoBackup/reminder.ts).
    *  Free, like the check-in; it names nothing. Opened under BACKUP_REMINDER_ID. */
@@ -838,6 +867,20 @@ export function useReminders({
         // rings on the day the calendar draws it in every year.
         born = b;
         s = { day: toLocalIso(new Date()), alerts: [birthday] };
+      } else if (isVaultItemType(n.type)) {
+        const expiryDay = vaultExpiryDay(n);
+        if (!expiryDay) continue;
+        const alerts = effectiveVaultAlerts(n, vaultExpiry);
+        if (!alerts.length) continue;
+        const gated = n.pinProtected === 1 || inSection(n, protectedViews);
+        out.push({
+          id: n.id,
+          schedule: { day: expiryDay, alerts },
+          title: gated ? '' : (titleOf(n) || n.title),
+          gated,
+          vaultExpiry: true,
+        });
+        continue;
       } else {
         s = scheduleOf(n.trackers as Record<string, unknown> | undefined, n.type, n.type === 'journal' ? entryDayOf(n) : undefined);
       }
@@ -849,16 +892,16 @@ export function useReminders({
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes, protectedViews, alertsUnlocked, birthday?.days, birthday?.at, checkIn?.time, checkIn?.done, backup?.schedule.day, backup?.schedule.time, medications, tick]);
+  }, [notes, protectedViews, alertsUnlocked, birthday?.days, birthday?.at, vaultExpiry?.days, vaultExpiry?.at, checkIn?.time, checkIn?.done, backup?.schedule.day, backup?.schedule.time, medications, tick]);
 
   const plan = useMemo(() => {
     const raw = planAlerts(items, Date.now(), readSnoozes());
     const byId = new Map(items.map((i) => [i.id, i]));
     return raw.map((a) => {
       const item = byId.get(a.itemId)!;
-      return { ...a, ...formatReminder(item, a.startsAt, { titles, appLock, t }) };
+      return { ...a, ...formatReminder(item, a.startsAt, { titles, titleKinds, appLock, t }) };
     });
-  }, [items, titles, appLock, t, tick]);
+  }, [items, titles, titleKinds, appLock, t, tick]);
 
   // An item that can no longer ring (deleted, trashed, archived, its alert
   // removed, here or by sync) gives up the Calendar row's bell (GitHub #722).
@@ -898,7 +941,7 @@ export function useReminders({
       return;
     }
     const startsAt = occurrence ? localMoment(occurrence, item.schedule.time ?? '00:00').getTime() : kept.at;
-    const text = formatReminder(item, startsAt, { titles, appLock, t });
+    const text = formatReminder(item, startsAt, { titles, titleKinds, appLock, t });
     setShown({
       key: kept.key,
       nid: notificationId(kept.key),
@@ -909,7 +952,7 @@ export function useReminders({
       title: text.title,
       body: text.body,
     });
-  }, [items, loaded, shown, titles, appLock, t]);
+  }, [items, loaded, shown, titles, titleKinds, appLock, t]);
 
   // The plan the lock screen rings from (ringWhileLocked). The view plans
   // afresh, so a plan a lock's reload kept for this tab is spent.

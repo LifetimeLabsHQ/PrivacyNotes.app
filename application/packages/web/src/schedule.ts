@@ -7,14 +7,19 @@ import type { NoteType } from '@notes/shared';
  * the rules are testable as a table of dates.
  *
  * Who may hold what: every dated type a day, a time and alerts; a note, a task
- * list and an event an end day; an event alone a repeat, because a repeating
- * task list would share one checklist and a repeating journal entry would move
- * its journal day ("a series is an event"). The index honors what it finds on
+ * list and an event an end day and a repeat; a journal entry neither, because
+ * a journal entry belongs to one diary day. The index honors what it finds on
  * any type except those two rules.
  * Spec: docs/internal/specs/calendar-pillar-spec.md (section 4)
  */
 
 export type RepeatUnit = 'day' | 'week' | 'month' | 'year';
+
+/** Whether a note type may carry a repeat rule: events, notes and task lists. */
+function canRepeat(type: NoteType | undefined): boolean {
+  const t = type ?? 'note';
+  return t === 'event' || t === 'note' || t === 'task';
+}
 
 export type Repeat = {
   every: RepeatUnit;
@@ -33,8 +38,9 @@ export type Repeat = {
   skip?: string[];
 };
 
-/** Minutes before a timed item, or days before an all-day item at a time of day. */
-export type Alert = { before: number } | { days: number; at: string };
+/** Minutes before a timed item, days before an all-day item at a time of day,
+ *  or an independent reminder on a specific local day and time. */
+export type Alert = { before: number } | { days: number; at: string } | { on: string; at: string };
 
 export type Schedule = {
   day: string;
@@ -142,6 +148,7 @@ function isAlert(v: unknown): v is Alert {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const a = v as Record<string, unknown>;
   if ('before' in a) return Number.isInteger(a.before) && (a.before as number) >= 0 && (a.before as number) <= 60 * 24 * 28;
+  if ('on' in a) return isDay(a.on) && isTime(a.at);
   return Number.isInteger(a.days) && (a.days as number) >= 0 && (a.days as number) <= 28 && isTime(a.at);
 }
 
@@ -161,10 +168,10 @@ export function isValidSchedule(trackers: Record<string, unknown> | undefined): 
  * The tracker values with every schedule key that does not hold dropped: an
  * end day on or before the day, an end time with no start or equal to it, a
  * time that is not one, alerts past five or of no known shape, and a repeat on
- * anything but an event. Runs where a merged or edited item is written back,
- * so a schedule that no longer holds never persists. Keys it does not own pass
- * through. A journal entry keeps an end day it carries, unread, so a convert
- * back restores it.
+ * a type that cannot repeat (a journal entry or a form item). Runs where a
+ * merged or edited item is written back, so a schedule that no longer holds
+ * never persists. Keys it does not own pass through. A journal entry keeps an
+ * end day it carries, unread, so a convert back restores it.
  */
 export function normalizeSchedule(trackers: Record<string, unknown> | undefined, type: NoteType | undefined): Record<string, unknown> | undefined {
   if (!trackers) return trackers;
@@ -179,16 +186,16 @@ export function normalizeSchedule(trackers: Record<string, unknown> | undefined,
     if (kept.length) t.alerts = kept;
     else delete t.alerts;
   }
-  if (t.repeat !== undefined && ((type ?? 'note') !== 'event' || !isRepeat(t.repeat))) delete t.repeat;
+  if (t.repeat !== undefined && (!canRepeat(type) || !isRepeat(t.repeat))) delete t.repeat;
   if (t.detachedFrom !== undefined && typeof t.detachedFrom !== 'string') delete t.detachedFrom;
   return t;
 }
 
 /**
  * The schedule an item's tracker values hold, read by type: a journal entry
- * never has an end day or a repeat, and only an event repeats. Null without a
- * day. The day of a journal entry from before the field is the caller's
- * (`entryDayOf`), passed as `day`.
+ * never has an end day or a repeat; events, notes and task lists may repeat.
+ * Null without a day. The day of a journal entry from before the field is the
+ * caller's (`entryDayOf`), passed as `day`.
  */
 export function scheduleOf(trackers: Record<string, unknown> | undefined, type: NoteType | undefined, day?: string | null): Schedule | null {
   const t = trackers ?? {};
@@ -201,7 +208,7 @@ export function scheduleOf(trackers: Record<string, unknown> | undefined, type: 
     s.time = t.time;
     if (isTime(t.timeEnd) && t.timeEnd !== t.time) s.timeEnd = t.timeEnd;
   }
-  if (type === 'event' && isRepeat(t.repeat)) s.repeat = t.repeat;
+  if (canRepeat(type) && isRepeat(t.repeat)) s.repeat = t.repeat;
   if (Array.isArray(t.alerts)) {
     const alerts = t.alerts.filter(isAlert).slice(0, MAX_ALERTS);
     if (alerts.length) s.alerts = alerts;
@@ -491,15 +498,16 @@ export function detachOccurrence(
   trackers: Record<string, unknown>,
   seriesId: string,
   occurrence: string,
+  type: NoteType = 'event',
 ): { seriesRepeat: Repeat; copyTrackers: Record<string, unknown> } | null {
-  const s = scheduleOf(trackers, 'event');
+  const s = scheduleOf(trackers, type);
   if (!s?.repeat) return null;
   const seriesRepeat: Repeat = { ...s.repeat, skip: [...new Set([...(s.repeat.skip ?? []), occurrence])].sort() };
   const len = spanLength(s);
   const copy: Record<string, unknown> = { ...withoutSourceIdentity(trackers), journalDate: occurrence, detachedFrom: seriesId };
   delete copy.repeat;
   if (len > 0) copy.dateEnd = shiftDay(occurrence, len);
-  return { seriesRepeat, copyTrackers: normalizeSchedule(copy, 'event') ?? {} };
+  return { seriesRepeat, copyTrackers: normalizeSchedule(copy, type) ?? {} };
 }
 
 /**
@@ -510,8 +518,9 @@ export function detachOccurrence(
 export function splitSeries(
   trackers: Record<string, unknown>,
   occurrence: string,
+  type: NoteType = 'event',
 ): { seriesRepeat: Repeat; restTrackers: Record<string, unknown> } | null {
-  const s = scheduleOf(trackers, 'event');
+  const s = scheduleOf(trackers, type);
   if (!s?.repeat || occurrence <= s.day) return null;
   const before = occurrencesBefore(s.day, s.repeat, occurrence);
   const seriesRepeat: Repeat = { ...s.repeat, until: shiftDay(occurrence, -1) };
@@ -526,7 +535,7 @@ export function splitSeries(
   const restTrackers: Record<string, unknown> = { ...withoutSourceIdentity(trackers), journalDate: occurrence, repeat: rest };
   if (len > 0) restTrackers.dateEnd = shiftDay(occurrence, len);
   delete restTrackers.detachedFrom;
-  return { seriesRepeat, restTrackers: normalizeSchedule(restTrackers, 'event') ?? {} };
+  return { seriesRepeat, restTrackers: normalizeSchedule(restTrackers, type) ?? {} };
 }
 
 // ── One edit, applied to an item or an occurrence ────────────────

@@ -4,6 +4,7 @@ import { AccentBar, HeadlineRule } from './settingsUI';
 import { openExternal } from './openExternal';
 import { noteLinkDisplayText } from './noteLinks';
 import { Check, Copy } from './icons';
+import { ProGlyph } from './proMark';
 import { Button } from './ui/Button';
 
 /**
@@ -28,14 +29,21 @@ export const DETAIL_COLUMN = 'w-full max-w-[640px]';
 export const DETAIL_TILE_PX = 48;
 
 /** The hero: the tile, the title, a second line, and the Edit button. */
-export function DetailHero({ tile, title, subtitle, onEdit, editLabel }: {
+export function DetailHero({ tile, title, subtitle, onEdit, editLabel, editKeys }: {
   tile: ReactNode;
   title: string;
   subtitle?: ReactNode;
   /** Absent when the item cannot be edited: trashed, or locked. */
   onEdit?: () => void;
   editLabel: string;
+  /** Optional shortcut shown in the Edit button's hover tooltip. */
+  editKeys?: string;
 }) {
+  const editButton = onEdit && (
+    <Button action="edit" onClick={onEdit} className="shrink-0">
+      {editLabel}
+    </Button>
+  );
   return (
     <div className="flex items-center justify-between gap-3 mb-2">
       <div className="flex items-center gap-4 min-w-0">
@@ -45,11 +53,11 @@ export function DetailHero({ tile, title, subtitle, onEdit, editLabel }: {
           {subtitle}
         </div>
       </div>
-      {onEdit && (
-        <Button action="edit" onClick={onEdit} className="shrink-0">
-          {editLabel}
-        </Button>
-      )}
+      {editButton && (editKeys ? (
+        <HoverLabel label={editLabel} keys={editKeys} position="below-end">
+          {editButton}
+        </HoverLabel>
+      ) : editButton)}
     </div>
   );
 }
@@ -111,18 +119,23 @@ export function DetailRow({ icon, label, children, actions, multiline = false }:
 
 /** One cell of a row's action group. The hover fill sits on the cell, which
  *  rounds at the group's ends; the group never clips, so the hover label shows. */
-export function DetailAction({ label, onClick, href, children }: {
+export function DetailAction({ label, keys, onClick, href, pro = false, children }: {
   label: string;
+  /** Optional shortcut shown in the tooltip's native key format (`HoverLabel.keys`). */
+  keys?: string;
   onClick?: () => void;
   href?: string;
+  /** Pro-gated for this user: corner rocket on the glyph and gold "· Pro" on the tooltip. */
+  pro?: boolean;
   children: ReactNode;
 }) {
   // Accent, like every glyph beside a label in the app: a grey one in a
   // bordered cell read as a disabled control rather than as a button.
   const cls = 'w-8 h-8 inline-flex items-center justify-center text-accent/70 hover:text-accent transition';
+  const body = <ProGlyph pro={pro}>{children}</ProGlyph>;
   return (
     <span className="inline-flex border-s border-divider first:border-s-0 first:rounded-s-[5px] last:rounded-e-[5px] hover:bg-accent/10 transition">
-      <HoverLabel label={label} position="start">
+      <HoverLabel label={label} keys={keys} pro={pro} position="start">
         {href ? (
           <a
             href={href}
@@ -131,10 +144,10 @@ export function DetailAction({ label, onClick, href, children }: {
             aria-label={label}
             className={cls}
           >
-            {children}
+            {body}
           </a>
         ) : (
-          <button type="button" onClick={onClick} aria-label={label} className={cls}>{children}</button>
+          <button type="button" onClick={onClick} aria-label={label} className={cls}>{body}</button>
         )}
       </HoverLabel>
     </span>
@@ -142,15 +155,18 @@ export function DetailAction({ label, onClick, href, children }: {
 }
 
 /** The copy cell: a check replaces the icon while `copied` names this row. */
-export function DetailCopyAction({ value, id, copied, onCopy, label }: {
+export function DetailCopyAction({ value, id, copied, onCopy, label, keys, secret }: {
   value: string;
   id: string;
   copied: string | null;
-  onCopy: (text: string, id: string) => void;
+  onCopy: (text: string, id: string, opts?: { secret?: boolean }) => void;
   label: string;
+  /** Optional shortcut shown in the tooltip while not in the "Copied!" state. */
+  keys?: string;
+  secret?: boolean;
 }) {
   return (
-    <DetailAction label={label} onClick={() => onCopy(value, id)}>
+    <DetailAction label={label} keys={copied === id ? undefined : keys} onClick={() => onCopy(value, id, secret ? { secret: true } : undefined)}>
       {copied === id ? <Check className="text-success" /> : <Copy />}
     </DetailAction>
   );

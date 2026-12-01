@@ -14,10 +14,10 @@
  * recents picture is a window property.
  * Spec: docs/internal/specs/app-switcher-privacy-screen.md
  *
- * Armed by the app lock or by the capture block below, so what the switches
- * say in Settings is what the phone does. `shouldReLock` additionally demands
- * a wrapped phrase blob, because a lock with no door strands the user; a cover
- * cannot lock anybody out of anything, so it needs no such refusal.
+ * Armed only by the capture block below or while a secret (recovery phrase,
+ * sign-in QR, or revealed passkey password) is on screen, never by App Lock:
+ * keeping the app-switcher cover tied to one switch avoids a black multitasking
+ * card when the user turned "Hide from screen capture" off.
  *
  * The capture block keeps the window out of screenshots, screen recordings and
  * screen sharing, where the operating system offers a way to. It is a device
@@ -42,9 +42,9 @@ declare global {
  * stored picture of a backgrounded app, so there is nothing to cover and the
  * line of copy in Settings would be a false statement.
  */
-export function shouldArmPrivacyScreen(appLockEnabled: boolean, platform: Platform): boolean {
+export function shouldArmPrivacyScreen(armed: boolean, platform: Platform): boolean {
   if (platform !== 'ios' && platform !== 'android') return false;
-  return appLockEnabled;
+  return armed;
 }
 
 /**
@@ -63,19 +63,20 @@ export function captureBlockSupported(build: string = __PN_BUILD_PLATFORM__): bo
 
 /**
  * What the native side is told, as one answer so both halves are tested
- * together. The capture block also arms the cover on a phone: somebody who
- * refuses a screenshot does not want the notes on the app switcher card.
+ * together. "Hide from screen capture" (and any revealed vault secret) controls
+ * both the capture block and the phone app-switcher cover; App Lock stays
+ * independent so turning capture hiding off never leaves a black card behind.
  */
 export function privacyPush(
-  appLockEnabled: boolean,
   blockCapture: boolean,
   platform: Platform,
   build: string,
-  /** The recovery phrase or its sign-in QR is on screen (useSecretOnScreen). */
+  /** The recovery phrase, its sign-in QR, or a revealed passkey password is on screen (useSecretOnScreen). */
   secretShown = false,
 ): { cover: boolean; block: boolean } {
-  const block = (blockCapture || secretShown) && captureBlockSupported(build);
-  return { cover: shouldArmPrivacyScreen(appLockEnabled || block || secretShown, platform), block };
+  const active = blockCapture || secretShown;
+  const block = active && captureBlockSupported(build);
+  return { cover: shouldArmPrivacyScreen(active, platform), block };
 }
 
 const CAPTURE_KEY = 'privacynotes.blockCapture';
@@ -94,27 +95,25 @@ function getCaptureBlock(): boolean {
   return captureBlock;
 }
 
-/** The app lock value of the last push, so the capture switch can re-push without reading settings. */
-let lastLock = false;
-
-/** How many views show the recovery phrase or its QR right now. */
+/** How many views show a revealed vault secret right now. */
 let secretsShown = 0;
 
 /**
- * What was last handed to the native side. The push runs on every settings
- * write, which is far more often than the answer changes, and an unchanged
- * answer must not cross the bridge.
+ * What was last handed to the native side. An unchanged answer does not cross
+ * the bridge.
  */
 let pushedCover: boolean | null = null;
 let pushedBlock: boolean | null = null;
 
-/** Called from the one place local settings are written, so no caller can
- *  forget, and so turning the app lock off disarms the cover on the same
- *  path that turning it on arms it. */
-export function applyPrivacyScreen(appLockEnabled: boolean): void {
-  lastLock = appLockEnabled;
+/** Serializes async Tauri invokes so a fast ON -> OFF cannot deliver `true` after `false`. */
+let nativeQueue: Promise<void> = Promise.resolve();
+
+/** Push the current device-local capture block and secret-on-screen state to
+ *  the native shell. Optional argument kept ignored for legacy test harnesses. */
+export function applyPrivacyScreen(_appLockEnabled?: boolean): void {
+  if (typeof window === 'undefined') return;
   const platform = detectPlatform();
-  const next = privacyPush(appLockEnabled, getCaptureBlock(), platform, __PN_BUILD_PLATFORM__, secretsShown > 0);
+  const next = privacyPush(getCaptureBlock(), platform, __PN_BUILD_PLATFORM__, secretsShown > 0);
   if (next.cover !== pushedCover) {
     pushedCover = next.cover;
     pushCover(next.cover, platform);
@@ -131,7 +130,7 @@ function pushCover(armed: boolean, platform: Platform): void {
     return;
   }
   if (platform !== 'ios') return;
-  void invokeNative('set_privacy_screen', armed);
+  enqueueNative('set_privacy_screen', armed);
 }
 
 /** Pushes false at boot too, so the stored switch is what decides and not
@@ -142,7 +141,11 @@ function pushBlock(blocked: boolean): void {
     return;
   }
   if (!captureBlockSupported()) return;
-  void invokeNative('set_capture_block', blocked);
+  enqueueNative('set_capture_block', blocked);
+}
+
+function enqueueNative(command: string, enabled: boolean): void {
+  nativeQueue = nativeQueue.then(() => invokeNative(command, enabled));
 }
 
 async function invokeNative(command: string, enabled: boolean): Promise<void> {
@@ -164,26 +167,26 @@ export function setCaptureBlock(on: boolean): void {
   } catch {
     /* Storage refused: the switch holds for this session only. */
   }
-  applyPrivacyScreen(lastLock);
+  applyPrivacyScreen();
   notify();
 }
 
 /**
  * While `shown`, the window stays out of screenshots, recordings and screen
- * sharing, and a phone covers its app switcher card, whatever the two
- * switches say: the recovery phrase and its sign-in QR open the vault, and a
- * capture of them is a copy of the key (beta.privacynotes.app #213 item 8).
- * Put back as the switches say when the view hides them or goes.
+ * sharing, and a phone covers its app switcher card, whatever the switch says:
+ * the recovery phrase and its sign-in QR open the vault, and a capture of them
+ * is a copy of the key (beta.privacynotes.app #213 item 8). Put back as the
+ * switch says when the view hides them or goes.
  * Spec: docs/internal/specs/app-switcher-privacy-screen.md (section 14)
  */
 export function useSecretOnScreen(shown: boolean): void {
   useEffect(() => {
     if (!shown) return;
     secretsShown += 1;
-    applyPrivacyScreen(lastLock);
+    applyPrivacyScreen();
     return () => {
-      secretsShown -= 1;
-      applyPrivacyScreen(lastLock);
+      secretsShown = Math.max(0, secretsShown - 1);
+      applyPrivacyScreen();
     };
   }, [shown]);
 }

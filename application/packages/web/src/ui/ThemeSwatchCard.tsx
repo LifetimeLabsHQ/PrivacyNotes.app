@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
+import { HoverLabel } from '../HoverLabel';
 import { Star, UsersThree } from '../icons';
 import { IconUpgrade } from '../proMark';
 
 /**
  * @catalog ThemeSwatchCard
- * use: the three-band palette swatch card in `AppearanceSheet` and `ThemeBuilder`, supporting `compact` height, `pro` corner rocket, `quick` star indicator, `community` author mark, and hover `actions`.
+ * use: the three-band palette swatch card in `AppearanceSheet` and `ThemeBuilder`, supporting `compact` height, `pro` corner rocket with Pro hover label, `quick` star indicator, `community` author mark, and hover `actions`.
  * never: a hand-drawn three-color theme swatch button with custom border or ring classes.
  */
 export function ThemeSwatchCard({
@@ -89,11 +90,17 @@ export function ThemeSwatchCard({
     </button>
   );
 
-  if (!actions) return card;
+  const wrapped = pro ? (
+    <HoverLabel label={name} pro position="below" className="min-w-0">
+      {card}
+    </HoverLabel>
+  ) : card;
+
+  if (!actions) return wrapped;
 
   return (
     <div className="group/card relative min-w-0">
-      {card}
+      {wrapped}
       {actions}
     </div>
   );

@@ -1,27 +1,108 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createListeners } from './listeners';
+
+declare global {
+  interface Window {
+    /** Installed by MainActivity.kt in the Android app; absent everywhere else. */
+    __pnClipboard?: { copySecret: (text: string, clearAfterSecs: number) => void };
+  }
+}
 
 /* ────────────────────────────────────────────────────────────────
- * Shared copy-to-clipboard hook for the vault forms - single source
- * of truth (was duplicated per form).
+ * Shared copy-to-clipboard hook and native secret-clipboard auto-clear.
  *
- * `copy(text, label)` writes to the clipboard and lights the matching
- * button's "Copied" state for 2s. Copies are plain writes: there is
- * deliberately NO timed auto-clear. The web platform cannot do one
- * honestly - clearing from a background tab is rejected (and WebKit
- * wants a user gesture), while re-firing a missed wipe when the user
- * returns cannot know whether the clipboard still holds our secret
- * or something they copied elsewhere in the meantime (reading it
- * back needs a permission prompt), so it risks eating user data.
- * Removed 2026-07-24; if reviving, see docs/internal/roadmap.md (native
- * read-compare-clear via the Tauri clipboard-manager plugin is the
- * only honest path, desktop-only).
+ * Plain copies (`copy(text, label)`) write through the Web Clipboard API
+ * and never auto-clear.
+ *
+ * Secret copies (`copy(text, label, { secret: true })`) on native builds
+ * (macOS, Windows, Linux, iOS, Android) route through the OS pasteboard so
+ * secrets are marked concealed/sensitive (hidden from clipboard managers,
+ * Win+V history, Universal Clipboard, and Android 13+ popups) and cleared
+ * after the user's chosen timeout only if nothing else replaced them.
+ *
+ * On web, `clearClipboardSupported()` is false: browsers cannot honestly
+ * clear background tabs without silently failing or wiping unrelated user
+ * data, so the setting stays hidden on web and copies stay plain writes.
  * ──────────────────────────────────────────────────────────────── */
+
+export const CLEAR_CLIPBOARD_CHOICES = [0, 10, 20, 30, 60, 120, 300] as const;
+export type ClearClipboardSeconds = (typeof CLEAR_CLIPBOARD_CHOICES)[number];
+export const DEFAULT_CLEAR_CLIPBOARD: ClearClipboardSeconds = 30;
+
+const CLEAR_CLIPBOARD_KEY = 'privacynotes.clearClipboard';
+
+/** True on desktop and mobile native shells; false in the browser. */
+export function clearClipboardSupported(build: string = __PN_BUILD_PLATFORM__): boolean {
+  return build === 'darwin' || build === 'windows' || build === 'linux' || build === 'ios' || build === 'android';
+}
+
+export function normalizeClearClipboard(value: unknown): ClearClipboardSeconds {
+  const n = typeof value === 'number' ? value : Number(value);
+  return (CLEAR_CLIPBOARD_CHOICES as readonly number[]).includes(n)
+    ? (n as ClearClipboardSeconds)
+    : DEFAULT_CLEAR_CLIPBOARD;
+}
+
+let cachedClearSecs: ClearClipboardSeconds | null = null;
+const { subscribe, notify } = createListeners();
+
+export function getClearClipboard(): ClearClipboardSeconds {
+  if (cachedClearSecs === null) {
+    try {
+      const raw = localStorage.getItem(CLEAR_CLIPBOARD_KEY);
+      cachedClearSecs = raw === null ? DEFAULT_CLEAR_CLIPBOARD : normalizeClearClipboard(raw);
+    } catch {
+      cachedClearSecs = DEFAULT_CLEAR_CLIPBOARD;
+    }
+  }
+  return cachedClearSecs;
+}
+
+export function setClearClipboard(secs: ClearClipboardSeconds): void {
+  const next = normalizeClearClipboard(secs);
+  cachedClearSecs = next;
+  try {
+    localStorage.setItem(CLEAR_CLIPBOARD_KEY, String(next));
+  } catch {
+    /* Storage refused: holds for this session only. */
+  }
+  notify();
+}
+
+export function useClearClipboard(): ClearClipboardSeconds {
+  return useSyncExternalStore(subscribe, getClearClipboard);
+}
+
+async function writeSecretNative(text: string, clearAfterSecs: number): Promise<boolean> {
+  if (typeof window !== 'undefined' && window.__pnClipboard) {
+    try {
+      window.__pnClipboard.copySecret(text, clearAfterSecs);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (!clearClipboardSupported()) return false;
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('pasteboard_copy_secret', { text, clearAfterSecs });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type CopyFn = (text: string, label: string, opts?: { secret?: boolean }) => void;
+
 export function useCopyToClipboard() {
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [copied, setCopied] = useState<string | null>(null);
 
-  const copy = useCallback((text: string, label: string) => {
-    navigator.clipboard.writeText(text).then(() => {
+  const copy: CopyFn = useCallback((text: string, label: string, opts?: { secret?: boolean }) => {
+    const write = opts?.secret && clearClipboardSupported()
+      ? writeSecretNative(text, getClearClipboard()).then((ok) => (ok ? undefined : navigator.clipboard.writeText(text)))
+      : navigator.clipboard.writeText(text);
+    write.then(() => {
       setCopied(label);
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       feedbackTimer.current = setTimeout(() => setCopied(null), 2000);

@@ -127,7 +127,6 @@ const ListGroupHeader = memo(function ListGroupHeader({
   label,
   count,
   collapsed,
-  collapsible,
   foldable,
   grid,
   as = 'li',
@@ -137,9 +136,6 @@ const ListGroupHeader = memo(function ListGroupHeader({
   label: string;
   count: number;
   collapsed: boolean;
-  /** False for the unpinned `rest` band under a standalone Pinned fold: marks
-   *  where the sorted list starts without offering to collapse the whole list. */
-  collapsible: boolean;
   /** False in selection mode, where every item stays on screen. */
   foldable: boolean;
   grid: boolean;
@@ -149,7 +145,6 @@ const ListGroupHeader = memo(function ListGroupHeader({
   onContextMenu?: (e: React.MouseEvent) => void;
 }) {
   const Tag = as;
-  const canToggle = collapsible && foldable;
   return (
     // No data-item-id: the list keys and the tab middle-click skip a header.
     <Tag
@@ -158,35 +153,24 @@ const ListGroupHeader = memo(function ListGroupHeader({
       // pt-4): tiles never show above it. -mt-3 takes back the grid's gap-3
       // and no more, so the header's box never covers the tile above it.
       className={`sticky z-10 bg-surface-1 ${grid ? 'col-span-full -top-4 -mt-3 pt-4' : 'top-0 border-b border-divider/50'}`}
-      onContextMenu={canToggle ? onContextMenu : undefined}
+      onContextMenu={foldable ? onContextMenu : undefined}
     >
-      {collapsible ? (
-        <button
-          type="button"
-          onClick={foldable ? onToggle : undefined}
-          aria-expanded={foldable ? !collapsed : undefined}
-          aria-disabled={foldable ? undefined : true}
-          className={`w-full flex items-center gap-1.5 text-start text-small font-semibold text-pn-muted select-none ${
-            grid ? 'py-1.5' : 'px-4 py-1.5'
-          } ${foldable ? 'cursor-pointer hover:text-pn' : 'cursor-default'}`}
-        >
-          <CaretDown
-            aria-hidden="true"
-            className={`shrink-0 transition-transform ${foldable ? '' : 'opacity-40'} ${collapsed ? '-rotate-90 rtl:rotate-90' : ''}`}
-          />
-          <span className="min-w-0 truncate" dir="auto">{label}</span>
-          <span className="ms-auto shrink-0 font-normal tabular-nums">{count}</span>
-        </button>
-      ) : (
-        <div
-          className={`w-full flex items-center gap-1.5 text-start text-small font-semibold text-pn-muted select-none ${
-            grid ? 'py-1.5' : 'px-4 py-1.5'
-          }`}
-        >
-          <span className="min-w-0 truncate" dir="auto">{label}</span>
-          <span className="ms-auto shrink-0 font-normal tabular-nums">{count}</span>
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={foldable ? onToggle : undefined}
+        aria-expanded={foldable ? !collapsed : undefined}
+        aria-disabled={foldable ? undefined : true}
+        className={`w-full flex items-center gap-1.5 text-start text-small font-semibold text-pn-muted select-none ${
+          grid ? 'py-1.5' : 'px-4 py-1.5'
+        } ${foldable ? 'cursor-pointer hover:text-pn' : 'cursor-default'}`}
+      >
+        <CaretDown
+          aria-hidden="true"
+          className={`shrink-0 transition-transform ${foldable ? '' : 'opacity-40'} ${collapsed ? '-rotate-90 rtl:rotate-90' : ''}`}
+        />
+        <span className="min-w-0 truncate" dir="auto">{label}</span>
+        <span className="ms-auto shrink-0 font-normal tabular-nums">{count}</span>
+      </button>
     </Tag>
   );
 });
@@ -324,8 +308,7 @@ export function useItemGroups<T>({
     if (!groups) return null;
     const out: ItemGroupEntry<T>[] = [];
     for (const group of groups) {
-      const collapsible = group.key !== REST_KEY;
-      const collapsed = collapsible && !selectionMode && fold.folded.has(group.key);
+      const collapsed = !selectionMode && fold.folded.has(group.key);
       out.push({ kind: 'header', group, collapsed });
       if (!collapsed) {
         for (let i = group.start; i < group.start + group.count; i++) {
@@ -349,7 +332,7 @@ export function useItemGroups<T>({
     if (!selectedId || !gs) return;
     const index = all.findIndex((item) => accessors.current.idOf(item) === selectedId);
     const group = gs.find((g) => index >= g.start && index < g.start + g.count);
-    if (group && group.key !== REST_KEY && f.folded.has(group.key)) {
+    if (group && f.folded.has(group.key)) {
       f.update((prev) => {
         const next = new Set(prev);
         next.delete(group.key);
@@ -360,24 +343,22 @@ export function useItemGroups<T>({
 
   const header = (entry: { kind: 'header'; group: ListGroup; collapsed: boolean }, grid: boolean) => {
     const { group, collapsed } = entry;
-    const collapsible = group.key !== REST_KEY;
-    const collapsibleKeys = groups ? groups.filter((g) => g.key !== REST_KEY).map((g) => g.key) : [];
+    const groupKeys = groups ? groups.map((g) => g.key) : [];
     return (
       <ListGroupHeader
         key={`h:${group.key}:${group.start}`}
         label={groupLabel(group.key, t, folderNames)}
         count={group.count}
         collapsed={collapsed}
-        collapsible={collapsible}
         foldable={!selectionMode}
         grid={grid}
         as={as}
         onToggle={(e) =>
           fold.update((prev) => {
-            // Alt-click works as on a macOS disclosure triangle: every collapsible
-            // group takes the state the clicked one moves to.
-            if (e.altKey && collapsibleKeys.length > 1) {
-              return prev.has(group.key) ? new Set() : new Set(collapsibleKeys);
+            // Alt-click works as on a macOS disclosure triangle: every group
+            // takes the state the clicked one moves to.
+            if (e.altKey && groupKeys.length > 1) {
+              return prev.has(group.key) ? new Set() : new Set(groupKeys);
             }
             const next = new Set(prev);
             if (next.has(group.key)) next.delete(group.key);
@@ -386,10 +367,10 @@ export function useItemGroups<T>({
           })
         }
         onContextMenu={
-          onContextMenu && collapsibleKeys.length > 1
+          onContextMenu && groupKeys.length > 1
             ? (e) =>
                 onContextMenu(e, [
-                  { label: t('listGroups.collapseAll'), onSelect: () => fold.update(() => new Set(collapsibleKeys)) },
+                  { label: t('listGroups.collapseAll'), onSelect: () => fold.update(() => new Set(groupKeys)) },
                   { label: t('listGroups.expandAll'), onSelect: () => fold.update(() => new Set()) },
                 ])
             : undefined

@@ -1,5 +1,6 @@
 export * from './types.js';
 export * from './crypto.js';
+export { sha256Hex } from './digest.js';
 export * from './noteBind.js';
 export * from './supabase.js';
 export * from './blob.js';

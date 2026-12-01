@@ -107,11 +107,11 @@ export { StatTile } from '../settingsUI';
 export { ResetDefaultsButton } from '../settingsUI';
 
 /**
- * @catalog SettingsTabStrip (settingsTabClass)
+ * @catalog SettingsTabStrip (settingsTabClass, SettingsTabLabel)
  * use: the tabs of a pane, directly under the pane title and outside its scroll area.
  * never: tabs inside the scroll area; a second tab style.
  */
-export { SettingsTabStrip, settingsTabClass } from '../settingsUI';
+export { SettingsTabLabel, SettingsTabStrip, settingsTabClass } from '../settingsUI';
 
 /**
  * @catalog ProMark, IconUpgrade, ProGlyph, ProBadge
@@ -135,11 +135,11 @@ export { HelpChip } from '../HelpChip';
 export { ScaleTiles, MoodScale } from '../MoodScale';
 
 /**
- * @catalog HoverLabel
- * use: the tooltip of a control; `keys` shows its shortcut. `IconButton` already wraps it.
+ * @catalog HoverLabel, ProTip
+ * use: the tooltip of a control; `keys` shows its shortcut, `pro` adds gold `· Pro`. `ProTip` shows a gold "Pro feature" pill on a labeled Pro control. `IconButton` and `Button pro` already wrap it.
  * never: a `title` attribute as the only tooltip; a tooltip of your own.
  */
-export { HoverLabel } from '../HoverLabel';
+export { HoverLabel, ProTip } from '../HoverLabel';
 export { OverflowTip } from '../OverflowTip';
 export { QuotaRing, QuotaRingButton } from '../QuotaRing';
 export { TotpRing } from '../TotpRing';

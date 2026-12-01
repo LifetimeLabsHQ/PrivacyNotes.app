@@ -7,6 +7,7 @@ import { brandMark, CHROME_CSS, OG_IMAGE_TAGS, ogLocaleTag, SITE_FOOTER, siteNav
 // Type-only, so it erases at build time and leaves src/roadmap.ts the
 // import-free module loadRoadmap() transpiles and imports as a data URL.
 import type { RoadmapIcon } from './src/roadmap.ts';
+import { EARLY_PRICE_ENDS_AT, earlyPriceDaysLeft } from './src/pricing.ts';
 
 // Pre-renders a static /roadmap page from the single source of truth:
 // src/roadmap.ts. Emitted as roadmap/index.html so Cloudflare serves it
@@ -140,6 +141,11 @@ const ICONS: Record<RoadmapIcon, string> = {
   puzzle: `${S}<path d="M14.5 4a2 2 0 0 1 2 2v2h2a2 2 0 1 1 0 4h-2v6a1.5 1.5 0 0 1-1.5 1.5h-4v-2a2 2 0 1 0-4 0v2H5.5A1.5 1.5 0 0 1 4 18v-4h2a2 2 0 1 0 0-4H4V6.5A1.5 1.5 0 0 1 5.5 5H10V4a2 2 0 0 1 4.5 0z"/></svg>`,
   columns: `${S}<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><line x1="12" y1="4.5" x2="12" y2="19.5"/></svg>`,
   'wifi-off': `${S}<line x1="3" y1="3" x2="21" y2="21"/><path d="M16.7 11.1a8 8 0 0 1 2.2 1.5"/><path d="M5.1 12.6a8 8 0 0 1 5.4-2.1"/><path d="M8.5 16.1a4.5 4.5 0 0 1 6.1-.4"/><circle cx="12" cy="19.2" r="1" fill="currentColor" stroke="none"/></svg>`,
+  route: `${S}<circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="6" r="2.3"/><path d="M8.3 18H14a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h5.7"/></svg>`,
+  activity: `${S}<polyline points="3 12 7 12 10 5 14 19 17 12 21 12"/></svg>`,
+  document: `${S}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>`,
+  smartphone: `${S}<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><line x1="10.5" y1="18" x2="13.5" y2="18"/></svg>`,
+  server: `${S}<rect x="3.5" y="4" width="17" height="6.5" rx="1.8"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.8"/><circle cx="7.5" cy="7.25" r=".9" fill="currentColor" stroke="none"/><circle cx="7.5" cy="16.75" r=".9" fill="currentColor" stroke="none"/></svg>`,
 };
 
 /** Everything not yet shipped and not deferred past 1.0 is the live edge. */
@@ -158,6 +164,7 @@ function counts(items: RoadmapItem[]) {
 function renderItems(items: RoadmapItem[], labels: Record<RoadmapStatus, string>): string {
   const firstLive = items.findIndex((i) => statusPhase(i.status) === 'live');
   const firstFuture = items.findIndex((i) => statusPhase(i.status) === 'future');
+  const earlyDaysLeft = earlyPriceDaysLeft();
 
   const rows = items
     .map((it, i) => {
@@ -170,13 +177,20 @@ function renderItems(items: RoadmapItem[], labels: Record<RoadmapStatus, string>
             ? `<li class="mark mark-later"><span>${esc(labels.final)}</span></li>\n`
             : '';
       const icon = ICONS[it.icon] ?? ICONS.rocket;
+      const earlyChip =
+        it.id === 'early-pricing-ends' && earlyDaysLeft !== null
+          ? `<span class="badge b-early" data-early-ends="${EARLY_PRICE_ENDS_AT}">Limited time · ${earlyDaysLeft} ${earlyDaysLeft === 1 ? 'day' : 'days'} left</span>`
+          : '';
+      const badgesHtml = earlyChip
+        ? `<div class="badges"><span class="badge b-${esc(it.status)}">${esc(labels[it.status])}</span>${earlyChip}</div>`
+        : `<span class="badge b-${esc(it.status)}">${esc(labels[it.status])}</span>`;
       return `${marker}<li class="item side-${side} p-${phase}" id="${esc(it.id)}">
 <span class="node" aria-hidden="true"></span>
 <span class="stub" aria-hidden="true"></span>
 <div class="card">
 <span class="ico">${icon}</span>
 <div class="txt">
-<span class="badge b-${esc(it.status)}">${esc(labels[it.status])}</span>
+${badgesHtml}
 <h2 class="t">${esc(it.title)}</h2>
 <p class="d">${descriptionHtml(it)}</p>
 </div>
@@ -243,7 +257,10 @@ const PAGE_CSS = `.meter{display:flex;align-items:center;gap:20px;border:1px sol
 .card{display:flex;gap:13px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--bg)}
 .ico{flex:0 0 auto;width:36px;height:36px;border-radius:10px;background:var(--card);color:var(--muted);display:flex;align-items:center;justify-content:center}
 .txt{min-width:0}
+.badges{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.badges .badge{margin-bottom:0}
 .badge{display:inline-block;font-size:var(--fs-meta);font-weight:600;letter-spacing:.07em;text-transform:uppercase;padding:2px 7px;border-radius:20px;margin-bottom:6px}
+.b-early{background:var(--next-fg);color:var(--early-fg);text-transform:none;letter-spacing:0;font-size:var(--fs-small);font-weight:600;padding:4px 12px;line-height:1.35;font-variant-numeric:tabular-nums}
 .b-shipped{background:var(--done-bg);color:var(--done-fg)}
 .b-in-progress{background:var(--prog-bg);color:var(--prog-fg)}
 .b-in-review{background:var(--rev-bg);color:var(--rev-fg)}
@@ -310,8 +327,8 @@ ${THEME_SCRIPT_TAG}
 <script src="/static-pages.js" defer></script>
 <style>
 ${themeVarsCss(
-  `${WASHI_LIGHT};--accent:#1E40AF;--mark-fg:#1E40AF;--on-accent:#fff;--done-bg:#eaf3de;--done-fg:#3b6d11;--prog-bg:#E8EAF2;--prog-fg:#0c447c;--rev-bg:#f1e9fb;--rev-fg:#5b2ea6;--next-bg:#faeeda;--next-fg:#8f570b;--next-halo:rgba(239,159,39,.16);--late-bg:#E6DCBF;--late-fg:#6A6152;--node:#D4C9AA;--node-done:#639922`,
-  `${WASHI_DARK};--accent:#4A90D9;--mark-fg:#7FB0E4;--on-accent:#03203E;--done-bg:#1c2a14;--done-fg:#a7cf6f;--prog-bg:#1D2234;--prog-fg:#85b7eb;--rev-bg:#251a3a;--rev-fg:#bda2f2;--next-bg:#2e2410;--next-fg:#e3a84e;--next-halo:rgba(227,168,78,.18);--late-bg:#2B2419;--late-fg:#A69E8F;--node:#4A4030;--node-done:#97c459`
+  `${WASHI_LIGHT};--accent:#1E40AF;--mark-fg:#1E40AF;--on-accent:#fff;--done-bg:#eaf3de;--done-fg:#3b6d11;--prog-bg:#E8EAF2;--prog-fg:#0c447c;--rev-bg:#f1e9fb;--rev-fg:#5b2ea6;--next-bg:#faeeda;--next-fg:#8f570b;--early-fg:#fff;--next-halo:rgba(239,159,39,.16);--late-bg:#E6DCBF;--late-fg:#6A6152;--node:#D4C9AA;--node-done:#639922`,
+  `${WASHI_DARK};--accent:#4A90D9;--mark-fg:#7FB0E4;--on-accent:#03203E;--done-bg:#1c2a14;--done-fg:#a7cf6f;--prog-bg:#1D2234;--prog-fg:#85b7eb;--rev-bg:#251a3a;--rev-fg:#bda2f2;--next-bg:#2e2410;--next-fg:#e3a84e;--early-fg:#171310;--next-halo:rgba(227,168,78,.18);--late-bg:#2B2419;--late-fg:#A69E8F;--node:#4A4030;--node-done:#97c459`
 )}
 ${THEME_TOGGLE_CSS}
 ${CHROME_CSS}

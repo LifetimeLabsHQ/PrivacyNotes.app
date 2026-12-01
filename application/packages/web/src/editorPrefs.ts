@@ -90,8 +90,42 @@ export function setLineNumbersPref(on: boolean) {
   lineNumberListeners.notify();
 }
 
+export function getLineNumbersPref(): boolean {
+  return lineNumbersOn;
+}
+
 export function useLineNumbersPref(): boolean {
   return useSyncExternalStore(lineNumberListeners.subscribe, () => lineNumbersOn);
+}
+
+/**
+ * Quiet top hairline separating a note's body from its bottom counts row
+ * (GitHub #1031). Device-local and off by default: a layout taste for this
+ * screen, kept across sign-out like line numbers. A store, so the menu,
+ * side-by-side panes and Markdown folder panes stay in sync.
+ * Spec: docs/internal/design/ui-patterns.md section 217
+ */
+const FOOTER_DIVIDER_KEY = 'privacynotes.editor.footerDivider';
+let footerDividerOn = readFlag(FOOTER_DIVIDER_KEY);
+const footerDividerListeners = createListeners();
+
+export function setFooterDividerPref(on: boolean) {
+  if (on === footerDividerOn) return;
+  footerDividerOn = on;
+  try {
+    localStorage.setItem(FOOTER_DIVIDER_KEY, on ? '1' : '0');
+  } catch {
+    /* the in-memory flag still holds for this session */
+  }
+  footerDividerListeners.notify();
+}
+
+export function getFooterDividerPref(): boolean {
+  return footerDividerOn;
+}
+
+export function useFooterDividerPref(): boolean {
+  return useSyncExternalStore(footerDividerListeners.subscribe, () => footerDividerOn);
 }
 
 /**
@@ -190,6 +224,8 @@ export function writeColorPref(kind: ColorPrefKind, name: string) {
 export interface KanbanPref {
   count: 3 | 4;
   colors: string[];
+  checkboxes?: boolean;
+  syncDone?: boolean;
 }
 
 const KANBAN_PREF_KEY = 'privacynotes.editor.kanban';
@@ -198,10 +234,20 @@ export function readKanbanPref(): KanbanPref | null {
   try {
     const raw = JSON.parse(localStorage.getItem(KANBAN_PREF_KEY) ?? 'null') as unknown;
     if (!raw || typeof raw !== 'object') return null;
-    const { count, colors } = raw as { count?: unknown; colors?: unknown };
+    const { count, colors, checkboxes, syncDone } = raw as {
+      count?: unknown;
+      colors?: unknown;
+      checkboxes?: unknown;
+      syncDone?: unknown;
+    };
     if (count !== 3 && count !== 4) return null;
     if (!Array.isArray(colors) || !colors.every((c) => typeof c === 'string')) return null;
-    return { count, colors: colors.slice(0, count) };
+    return {
+      count,
+      colors: colors.slice(0, count),
+      ...(typeof checkboxes === 'boolean' ? { checkboxes } : {}),
+      ...(typeof syncDone === 'boolean' ? { syncDone } : {}),
+    };
   } catch {
     return null;
   }

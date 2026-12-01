@@ -13,7 +13,7 @@
  */
 import type { Icon } from '../icons';
 import {
-  ArrowUpRight, ArrowUUpLeft, ArrowUUpRight, BoundingBox, Circle, Crosshair, Diamond, Eraser, FolderOpen, Hand, Image,
+  ArrowUpRight, ArrowUUpLeft, ArrowUUpRight, BoundingBox, Circle, CornersIn, Crosshair, Diamond, Eraser, FolderOpen, Hand, Image,
   Gear, Hash, Keyboard, LineSegment, LineVertical, LockSimpleOpen, MagnifyingGlass, MagnifyingGlassMinus, MagnifyingGlassPlus,
   NavigationArrow, PencilSimple, Square, TextT, Trash,
 } from '../icons';
@@ -28,7 +28,7 @@ export const DRAWING_BAR_ITEMS: readonly FormatBarItem[] = [
   bar('hand'), bar('selection'), bar('rectangle'), bar('diamond'), bar('ellipse'), bar('arrow'), bar('line'),
   bar('freedraw'), bar('text'), bar('steps'), bar('image'), bar('eraser'), bar('frame'), bar('laser'),
   bar('separator2'), bar('undo'), bar('redo'),
-  bar('separator3'), bar('zoomOut'), bar('zoomReset'), bar('zoomIn'),
+  bar('separator3'), bar('zoomOut'), bar('zoomReset'), bar('zoomIn'), bar('resetView'),
   end('open'), end('reset'), end('hotkeys'), end('customize'),
 ];
 
@@ -82,6 +82,7 @@ export const DRAWING_BAR_LOOK: Readonly<Record<string, DrawingBarLook>> = {
   zoomOut: { Icon: MagnifyingGlassMinus, label: 'media:viewer.zoomOut', hotkey: 'drawZoom', alt: 1, press: { key: '-', code: 'Minus', mod: true } },
   zoomReset: { Icon: MagnifyingGlass, label: 'notes:drawing.tools.resetZoom', hotkey: 'drawZoomReset', alt: 0, press: { key: '0', code: 'Digit0', mod: true } },
   zoomIn: { Icon: MagnifyingGlassPlus, label: 'media:viewer.zoomIn', hotkey: 'drawZoom', alt: 0, press: { key: '=', code: 'Equal', mod: true } },
+  resetView: { Icon: CornersIn, label: 'notes:drawing.tools.resetView' },
   open: { Icon: FolderOpen, label: 'notes:drawing.tools.open', press: { key: 'o', code: 'KeyO', mod: true } },
   reset: { Icon: Trash, label: 'notes:drawing.tools.reset' },
   hotkeys: { Icon: Keyboard, label: 'notes:drawing.hotkeysTitle' },

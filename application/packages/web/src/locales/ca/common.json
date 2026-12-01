@@ -19,6 +19,9 @@
     "add": "Afegeix",
     "clearSearch": "Esborra la cerca"
   },
+  "pro": {
+    "feature": "Funció Pro"
+  },
   "state": {
     "loading": "S'està carregant...",
     "saving": "S'està desant...",
@@ -54,7 +57,58 @@
   "hotkeys": {
     "heading": "Ajuda de dreceres",
     "typingNote": "La majoria de dreceres s'ignoren mentre escrius en un camp de text, de manera que les tecles normals com la J i la K continuen escrivint J i K.",
-    "cheatSheet": "Guia ràpida per imprimir"
+    "cheatSheet": "Guia ràpida per imprimir",
+    "desktopMore": "L'app d'escriptori té més dreceres: pestanyes, seccions i elements nous.",
+    "groups": {
+      "navigation": "Navegació",
+      "drawTools": "Eines",
+      "drawEditing": "Edició"
+    },
+    "actions": {
+      "quickSwitcher": "Obre Ninja: troba, afegeix o executa qualsevol cosa",
+      "focusSearch": "Vés a la cerca",
+      "commandMode": "Ordres (o escriu > a la cerca)",
+      "moveInList": "Baixa / puja a la llista",
+      "listStep": "Anterior / següent a la llista",
+      "history": "Enrere / endavant a l'historial",
+      "goToSection": "Secció 1 a 9 de la barra lateral",
+      "switchSpace": "Canvia d'espai: Personal / Feina (Pro)",
+      "movePanes": "Panell següent / anterior",
+      "clearSearch": "Esborra la cerca / els filtres / tanca la nota",
+      "newMenu": "Element nou, i després la seva lletra",
+      "quickAdd": "Afegit ràpid: un títol amb un dia i una hora",
+      "calendarKeys": "Calendari: avui / dia / setmana / mes / nou",
+      "vaultKeys": "Caixa forta: usuari/contrasenya/2FA/URL/obre/gran/edita",
+      "moveToTrash": "Suprimeix / pregunta",
+      "selectSeveral": "Selecciona diversos elements",
+      "selectRange": "Selecciona un interval (mentre selecciones)",
+      "openInTab": "Obre en una pestanya (o clic del mig)",
+      "closeTab": "Tanca la pestanya",
+      "nextTab": "Pestanya següent / anterior",
+      "findInNote": "Cerca dins la nota (torna-hi a prémer per tancar)",
+      "toggleOutline": "Mostra o amaga l'esquema",
+      "toggleConnections": "Mostra o amaga les connexions",
+      "insertLink": "Insereix un enllaç (mentre edites)",
+      "markdownView": "Activa / desactiva la vista Markdown",
+      "invisibles": "Activa / desactiva els caràcters invisibles",
+      "insertDate": "Insereix la data / la data i l'hora",
+      "undoRedo": "Desfés / refés",
+      "headings": "Encapçalaments",
+      "indentOutdent": "Augmenta / redueix el sagnat d'una llista",
+      "insertCallout": "Requadre destacat ([! en una línia buida)",
+      "openSettings": "Configuració / ajuda del teclat",
+      "toggleSidebar": "Mostra o amaga la barra lateral",
+      "toggleTheme": "Canvia entre mode clar i fosc",
+      "appZoom": "App més gran / més petita",
+      "zenMode": "Zen (Pro) / Pantalla completa",
+      "drawHand": "Mou el llenç (mà)",
+      "drawEditText": "Edita el text / acaba d'editar",
+      "drawGroup": "Agrupa / desagrupa",
+      "drawZoom": "Amplia / redueix",
+      "drawZoomReset": "Restableix el zoom / ajusta a la pantalla",
+      "drawSearch": "Cerca al dibuix",
+      "drawHelp": "Mostra aquesta llista"
+    }
   },
   "palette": {
     "label": "Ordres",
@@ -178,8 +232,13 @@
   "sshKeyForm": {
     "label": "Etiqueta",
     "labelPlaceholder": "p. ex. clau de desplegament de GitHub",
+    "host": "Usuari / amfitrió",
+    "hostPlaceholder": "p. ex. ubuntu@192.168.1.100",
+    "copyHost": "Copia l'usuari / amfitrió",
     "publicKey": "Public key",
     "copyPublicKey": "Copia la clau pública",
+    "fingerprint": "Empremta de la clau",
+    "copyFingerprint": "Copia l'empremta",
     "privateKey": "Private key",
     "copyPrivateKey": "Copia la clau privada",
     "downloadPublicKey": "Baixa la clau pública",

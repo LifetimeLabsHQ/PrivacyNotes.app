@@ -6,21 +6,24 @@ import { useLastLogged } from '../trackerLastLogged';
 import { TRACKER_ICONS } from './icons';
 import { ChoiceGrid, NumberStepper, PanelQuestion } from './panelUI';
 import { joinSleepHours, sleepHoursText, splitSleepHours } from '../trackerExport';
+import { Button } from '../ui';
 
 /** The hours the quick picks offer; the usual nights. */
 const QUICK_HOURS = [6, 7, 8, 9] as const;
 const QUICK_MINUTES = [0, 15, 30, 45] as const;
 const DEFAULT_HOURS = 7.5;
+const MIN_HOURS_ONLY = joinSleepHours(0, 5);
+
+type SleepValue = { quality?: SleepQuality; hours?: number };
 
 /**
- * Sleep pill - the night as two steppers side by side, hours (0 to 14) and
- * minutes (0 to 59), then the quality as one choice. A night is a clock
- * length, so 7 and 37 is seven hours and 37 minutes, never 7.37 hours
- * (GitHub #792); it is stored as decimal hours, to the minute. Both fields
- * take the number pad. The hours save as they change; the quality tap
- * commits both and closes the panel, so it is the step that moves the pass
- * on. A quality without hours takes the default night. A tap on the chosen
- * quality removes the night, hours and all.
+ * Sleep pill - the night as two steppers side by side, hours (0 to 24) and
+ * minutes (0 to 59, clamped to 0 at 24h), then the quality as one choice.
+ * Supports hours-only values populated by Health Sync (preserving absent
+ * quality when editing hours, and offering a Clear button when no quality tile
+ * is active to tap-toggle). When `skipDefaultHours` is true (Health Sync for
+ * sleep is on), tapping a quality before hours sync writes `{ quality }` only
+ * so the watch's hours can fill in later without being blocked by a 7.5h stub.
  */
 export function SleepPill({
   value,
@@ -28,40 +31,45 @@ export function SleepPill({
   onToggle,
   onChange,
   readOnly,
+  skipDefaultHours = false,
 }: {
-  value?: { quality: SleepQuality; hours?: number };
+  value?: SleepValue;
   expanded: boolean;
   onToggle: () => void;
   /** `undefined` removes the night. */
-  onChange: (v: { quality: SleepQuality; hours?: number } | undefined) => void;
+  onChange: (v: SleepValue | undefined) => void;
   readOnly?: boolean;
+  skipDefaultHours?: boolean;
 }) {
   const { t } = useTranslation('trackers');
   const lastHours = useLastLogged((d) => d.sleep?.hours);
   const filledLabel = value
-    ? `${t(`sleep.quality.${value.quality}`)} (${sleepHoursText(value.hours ?? DEFAULT_HOURS)})`
+    ? value.quality && value.hours != null
+      ? `${t(`sleep.quality.${value.quality}`)} (${sleepHoursText(value.hours)})`
+      : value.quality
+        ? t(`sleep.quality.${value.quality}`)
+        : value.hours != null
+          ? sleepHoursText(value.hours)
+          : undefined
     : undefined;
   const qualities = SLEEP_QUALITIES.map((q) => ({ key: q, label: t(`sleep.quality.${q}`) }));
-  // The hours and the quality each write the pair, built from the last pair
-  // this pill wrote: the typed hours save on blur or on close, a moment
-  // before or after the quality tap, and `value` can still be the pair from
-  // before the other write.
-  type Sleep = { quality: SleepQuality; hours?: number };
-  const latest = useRef<Sleep | undefined>(value);
+  const latest = useRef<SleepValue | undefined>(value);
   useEffect(() => { latest.current = value; }, [value]);
-  const write = (v: Sleep) => { latest.current = v; onChange(v); };
-  // One side of the night changes, the other is kept: the stored night, else
-  // the hint the empty field shows, the last night's hours and no minutes.
+  const write = (v: SleepValue) => { latest.current = v; onChange(v); };
   const hintHours = splitSleepHours(lastHours ?? DEFAULT_HOURS).h;
   const night = value?.hours != null ? splitSleepHours(value.hours) : null;
-  // A quality tap on an empty night fills the default length; hours typed
-  // just before it save after it, and must not take the default's minutes.
   const defaulted = useRef(false);
   useEffect(() => { if (expanded) defaulted.current = false; }, [expanded]);
   const writeTime = (part: { h?: number; m?: number }) => {
     const held = latest.current?.hours != null && !defaulted.current ? splitSleepHours(latest.current.hours) : { h: hintHours, m: 0 };
     defaulted.current = false;
-    write({ quality: latest.current?.quality ?? 'okay', hours: joinSleepHours(part.h ?? held.h, part.m ?? held.m) });
+    const rawH = Math.min(24, Math.max(0, part.h ?? held.h));
+    const rawM = rawH >= 24 ? 0 : Math.min(59, Math.max(0, part.m ?? held.m));
+    const hadHoursOnly = latest.current != null && latest.current.quality == null;
+    const nextQuality = hadHoursOnly ? undefined : (latest.current?.quality ?? 'okay');
+    let nextHours = joinSleepHours(rawH, rawM);
+    if (nextQuality == null && nextHours < MIN_HOURS_ONLY) nextHours = MIN_HOURS_ONLY;
+    write(nextQuality != null ? { quality: nextQuality, hours: nextHours } : { hours: nextHours });
   };
 
   return (
@@ -82,7 +90,7 @@ export function SleepPill({
               value={night?.h ?? null}
               onChange={(h) => writeTime({ h })}
               min={0}
-              max={14}
+              max={24}
               step={1}
               unit={t('units.hoursSuffix')}
               quick={QUICK_HOURS}
@@ -94,7 +102,7 @@ export function SleepPill({
               value={night?.m ?? null}
               onChange={(m) => writeTime({ m })}
               min={0}
-              max={59}
+              max={night?.h === 24 ? 0 : 59}
               step={5}
               unit={t('units.minutesSuffix')}
               quick={QUICK_MINUTES}
@@ -109,12 +117,24 @@ export function SleepPill({
             options={qualities}
             value={value?.quality}
             onPick={(q) => {
-              defaulted.current = latest.current?.hours == null;
-              write({ quality: q, hours: latest.current?.hours ?? DEFAULT_HOURS });
+              const hasHours = latest.current?.hours != null;
+              defaulted.current = !hasHours && !skipDefaultHours;
+              if (hasHours) write({ quality: q, hours: latest.current!.hours });
+              else if (skipDefaultHours) write({ quality: q });
+              else write({ quality: q, hours: DEFAULT_HOURS });
               onToggle();
             }}
             onClear={() => { latest.current = undefined; onChange(undefined); }}
           />
+          {value != null && value.quality == null && (
+            <div className="mt-2">
+              <Button
+                action="remove"
+                variant="secondary"
+                onClick={() => { latest.current = undefined; onChange(undefined); }}
+              />
+            </div>
+          )}
         </div>
       </div>
     </PillShell>

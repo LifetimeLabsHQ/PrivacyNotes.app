@@ -41,7 +41,7 @@ export function matchBookmarks(bookmarks: readonly BookmarkCopyEntry[], pageUrl:
 }
 
 export const loginsOf = (entries: readonly CopyEntry[]): LoginCopyEntry[] => entries.filter((e): e is LoginCopyEntry => e.kind === 'login');
-const bookmarksOf = (entries: readonly CopyEntry[]): BookmarkCopyEntry[] => entries.filter((e): e is BookmarkCopyEntry => e.kind === 'bookmark');
+export const bookmarksOf = (entries: readonly CopyEntry[]): BookmarkCopyEntry[] => entries.filter((e): e is BookmarkCopyEntry => e.kind === 'bookmark');
 
 /** The first section of the popup: the page's logins and bookmarks. */
 export function forSite(entries: readonly CopyEntry[], pageUrl: string): CopyEntry[] {
@@ -68,18 +68,30 @@ export function bookmarkOfPage(entries: readonly CopyEntry[], pageUrl: string): 
 }
 
 /** A free-text search over every entry: the name, the username, the sites,
- *  the holder, the key type. Never a password, a number or a code. */
+ *  the holder, the key type, notes, and non-hidden custom fields. Never a
+ *  password, card number, code, or hidden custom field value. */
 export function searchEntries(entries: readonly CopyEntry[], query: string, limit = 50): CopyEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
+  const extraTexts = (e: { notes?: string; fields?: { label: string; value: string; type: string }[] }): string[] => {
+    const out: string[] = [];
+    if (e.notes) out.push(e.notes);
+    if (e.fields) {
+      for (const f of e.fields) {
+        if (f.label) out.push(f.label);
+        if (f.type === 'text' && f.value) out.push(f.value);
+      }
+    }
+    return out;
+  };
   const texts = (e: CopyEntry): string[] => {
     switch (e.kind) {
       case 'login':
-        return [e.name, e.username, ...e.urls];
+        return [e.name, e.username, ...e.urls, ...extraTexts(e)];
       case 'card':
-        return [e.name, e.holder, e.network, e.number.slice(-4)];
+        return [e.name, e.holder, e.network, e.number.slice(-4), ...extraTexts(e)];
       case 'ssh':
-        return [e.name, e.keyType, e.fingerprint];
+        return [e.name, e.label ?? '', e.host ?? '', e.keyType, e.fingerprint, ...extraTexts(e)];
       case 'bookmark':
         return [e.name, e.url];
     }

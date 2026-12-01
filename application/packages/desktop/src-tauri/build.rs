@@ -33,6 +33,17 @@ fn main() {
         println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
     }
 
+    // Phone Health Sync (Android + iOS): enabled by default; set
+    // PN_ENABLE_HEALTH_SYNC=0 (and --no-default-features on iOS) to build
+    // without HealthKit / Health Connect.
+    // Spec: docs/internal/plans/health-sync.md (section 5.1)
+    println!("cargo:rerun-if-env-changed=PN_ENABLE_HEALTH_SYNC");
+    println!("cargo:rustc-check-cfg=cfg(health_sync_enabled)");
+    let health_sync_enabled = std::env::var("PN_ENABLE_HEALTH_SYNC").as_deref() != Ok("0");
+    if health_sync_enabled {
+        println!("cargo:rustc-cfg=health_sync_enabled");
+    }
+
     // The iOS sign-in sheet completes on an https return address only when
     // the app claims that host as an associated web-credentials domain. The
     // deep-link plugin's build script writes the associated-domains array
@@ -46,7 +57,16 @@ fn main() {
     // tests/desktopCapabilities.test.ts holds the two together.
     // Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 8.2)
     if target_os == "ios" {
-        claim_associated_domains();
+        let ios_health_feature = cfg!(feature = "health-sync");
+        if health_sync_enabled != ios_health_feature {
+            panic!(
+                "iOS build mismatch: PN_ENABLE_HEALTH_SYNC={} disagrees with Cargo feature `health-sync` (enabled={}). \
+                 Set BOTH PN_ENABLE_HEALTH_SYNC=1 and `--features health-sync` together, or leave both off.",
+                if health_sync_enabled { "1" } else { "0" },
+                ios_health_feature
+            );
+        }
+        claim_associated_domains(health_sync_enabled);
     }
 
     // The app's own commands get an access list like the plugin commands
@@ -84,6 +104,7 @@ const APP_COMMANDS: &[&str] = &[
     "take_pending_opens",
     "read_opened_file",
     "grant_file_picture",
+    "trash_markdown_file",
     "forget_folder_scope",
     "markdown_assoc_status",
     "markdown_assoc_claim",
@@ -94,10 +115,15 @@ const APP_COMMANDS: &[&str] = &[
     "set_capture_block",
     "set_title_bar_colors",
     "pasteboard_pictures",
+    "pasteboard_copy_secret",
     "clip_fetch",
     "decode_avif",
     "cli_status",
     "install_cli",
+    "bridge_start",
+    "bridge_stop",
+    "bridge_take",
+    "bridge_reply",
     "set_tray_mode",
     "set_app_icon",
     "set_ninja_shortcut",
@@ -128,12 +154,45 @@ const APP_COMMANDS: &[&str] = &[
     "plugin_file_delete",
     "plugin_files_clear",
     "plugin_files_reveal",
+    "fill_status",
+    "fill_device_derive",
+    "fill_setup",
+    "fill_copy_write",
+    "fill_app_wrap_write",
+    "fill_secret_rewrap",
+    "fill_bio_rebind",
+    "fill_secret_drop",
+    "fill_suspend",
+    "fill_clear",
+    "fill_outbox_list",
+    "fill_outbox_read",
+    "fill_outbox_remove",
+    "fill_open_os_settings",
+    "health_sync_status",
+    "health_sync_request_permissions",
+    "health_sync_read_days",
+    "health_sync_open_settings",
+    "open_url",
+    "reveal_item_in_dir",
+    "save_dialog",
+    "open_dialog",
+    "own_storage_begin",
+    "own_storage_request",
+    "own_storage_commit",
+    "own_storage_cancel",
+    "own_storage_adopt",
+    "own_storage_ask_secret",
+    "own_storage_status",
+    "own_storage_remove",
+    "own_storage_restore_begin",
+    "own_storage_restore_request",
+    "own_storage_restore_end",
 ];
 
 /// The helper exists on a Mac host only, which is also the only host that
 /// builds iOS; the other hosts compile an empty function.
 #[cfg(target_os = "macos")]
-fn claim_associated_domains() {
+fn claim_associated_domains(health_sync_enabled: bool) {
     // Cargo re-runs this script only when an input it knows about changes.
     // The entitlements file is one, because xcodegen blanks it and the
     // deep-link plugin's script rewrites it; the two variables are another,
@@ -141,12 +200,48 @@ fn claim_associated_domains() {
     println!("cargo:rerun-if-changed=tauri.conf.json");
     println!("cargo:rerun-if-env-changed=TAURI_IOS_PROJECT_PATH");
     println!("cargo:rerun-if-env-changed=TAURI_IOS_APP_NAME");
+    println!("cargo:rerun-if-env-changed=PN_ENABLE_PHONE_AUTOFILL");
     if let (Ok(project), Ok(app)) = (
         std::env::var("TAURI_IOS_PROJECT_PATH"),
         std::env::var("TAURI_IOS_APP_NAME"),
     ) {
+        println!("cargo:rerun-if-changed={project}/project.yml");
         println!("cargo:rerun-if-changed={project}/{app}_iOS/{app}_iOS.entitlements");
+        println!("cargo:rerun-if-changed={project}/{app}_iOS/Info.plist");
     }
+    // Phone Autofill & Passkeys (iOS AutoFill Credential Provider): enabled by
+    // default; set `PN_ENABLE_PHONE_AUTOFILL=0` (and run
+    // `PN_ENABLE_PHONE_AUTOFILL=0 bash packages/desktop/scripts/apply-ios-appearance-icons.sh`)
+    // to strip the extension target and entitlements. Xcode strips custom env
+    // vars before running its `Build Rust Code` phase, so when unset we follow
+    // `privacynotes_AutoFill:` in `gen/apple/project.yml` and fail closed
+    // whenever an explicit env value disagrees with `project.yml`.
+    let project_yml_path = std::env::var("TAURI_IOS_PROJECT_PATH")
+        .ok()
+        .map(|p| format!("{p}/project.yml"));
+    let project_has_autofill = project_yml_path
+        .as_deref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .is_some_and(|s| s.contains("privacynotes_AutoFill:"));
+    let phone_autofill_enabled = match std::env::var("PN_ENABLE_PHONE_AUTOFILL").as_deref() {
+        Ok("0") => {
+            if project_has_autofill {
+                panic!(
+                    "PN_ENABLE_PHONE_AUTOFILL=0 conflicts with privacynotes_AutoFill in gen/apple/project.yml; run PN_ENABLE_PHONE_AUTOFILL=0 bash packages/desktop/scripts/apply-ios-appearance-icons.sh first"
+                );
+            }
+            false
+        }
+        Ok("1") => {
+            if project_yml_path.is_some() && !project_has_autofill {
+                panic!(
+                    "PN_ENABLE_PHONE_AUTOFILL=1 requires privacynotes_AutoFill in gen/apple/project.yml; run bash packages/desktop/scripts/apply-ios-appearance-icons.sh first"
+                );
+            }
+            true
+        }
+        _ => project_has_autofill,
+    };
 
     let conf: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string("tauri.conf.json").expect("tauri.conf.json is unreadable"),
@@ -180,9 +275,74 @@ fn claim_associated_domains() {
             "com.apple.security.application-groups".into(),
             plist::Value::Array(vec![plist::Value::String("group.app.privacynotes".into())]),
         );
+        // Phone Autofill & Passkeys entitlements stay gated off on release
+        // builds until Apple Developer Portal setup and launch (D12).
+        // Keep the app's own default keychain group FIRST so biometric.rs items
+        // remain in the default group.
+        // Spec: docs/internal/plans/mobile-password-manager.md (section 4.2)
+        if phone_autofill_enabled {
+            entitlements.insert(
+                "com.apple.developer.authentication-services.autofill-credential-provider".into(),
+                plist::Value::Boolean(true),
+            );
+            entitlements.insert(
+                "keychain-access-groups".into(),
+                plist::Value::Array(vec![
+                    plist::Value::String("$(AppIdentifierPrefix)app.privacynotes".into()),
+                    plist::Value::String("$(AppIdentifierPrefix)app.privacynotes.fill".into()),
+                ]),
+            );
+        } else {
+            entitlements.remove("com.apple.developer.authentication-services.autofill-credential-provider");
+            entitlements.remove("keychain-access-groups");
+        }
+        // Phone Health Sync (Apple Health / HealthKit) entitlement stays gated
+        // off until App Store Connect HealthKit capability + App Privacy review
+        // are configured (PN_ENABLE_HEALTH_SYNC=1 + --features health-sync).
+        // Spec: docs/internal/plans/health-sync.md (section 5.1)
+        if health_sync_enabled {
+            entitlements.insert(
+                "com.apple.developer.healthkit".into(),
+                plist::Value::Boolean(true),
+            );
+        } else {
+            entitlements.remove("com.apple.developer.healthkit");
+        }
     })
     .expect("failed to write the iOS entitlements");
+
+    tauri_plugin::mobile::update_info_plist(|info| {
+        if phone_autofill_enabled {
+            info.insert(
+                "PNKeychainFillGroup".into(),
+                plist::Value::String("$(AppIdentifierPrefix)app.privacynotes.fill".into()),
+            );
+        } else {
+            info.remove("PNKeychainFillGroup");
+        }
+        if health_sync_enabled {
+            info.insert(
+                "NSHealthShareUsageDescription".into(),
+                plist::Value::String(
+                    "PrivacyNotes reads the health metrics you choose to fill your daily journal trackers. Your health data is encrypted on your device and is never shared.".into(),
+                ),
+            );
+            // Apple's App Store validator (ITMS-90683) requires both HealthKit
+            // purpose strings whenever `requestAuthorization(toShare:read:)` is
+            // linked, even when `toShare` is always `nil` (read-only).
+            info.insert(
+                "NSHealthUpdateUsageDescription".into(),
+                plist::Value::String(
+                    "PrivacyNotes only reads the health metrics you choose to fill your daily journal trackers and does not write data to Apple Health. Your health data is encrypted on your device and is never shared.".into(),
+                ),
+            );
+        } else {
+            info.remove("NSHealthShareUsageDescription");
+            info.remove("NSHealthUpdateUsageDescription");
+        }
+    })
+    .expect("failed to write the iOS Info.plist");
 }
 
 #[cfg(not(target_os = "macos"))]
-fn claim_associated_domains() {}
+fn claim_associated_domains(_health_sync_enabled: bool) {}

@@ -110,6 +110,8 @@ type ToolbarProps = {
   editor: TipTapEditor | null;
   /** The note's own place: Insert > Location opens prefilled with it. */
   place?: NoteLocation;
+  /** Sets the note's own `trackers.location` when inserting a GPS track with "Also set as this note's place". */
+  onSetNotePlace?: (loc: NoteLocation) => Promise<boolean>;
   /** Pass -1 on mobile to remove toolbar buttons from iOS form-assistant chain. */
   mobileTabIndex?: number;
   /** Opens the URL link popover (chain icon / Cmd+K). */
@@ -159,7 +161,7 @@ type ToolbarProps = {
 // The heading button's glyph for the level the caret is in, 0 for body text.
 const HEADING_ICONS = [TextH, TextHOne, TextHTwo, TextHThree, TextHFour, TextHFive, TextHSix] as const;
 
-export function Toolbar({ editor, place, mobileTabIndex, onOpenLinkPopover, linkBtnRef, onAudioStateChange, audioStopRef, hideEncryptedMedia = false, onInsertFiles, onShowMarkdown, sourcePreview, barHidden = false, fallbackAnchorRef, slashActionsRef }: ToolbarProps) {
+export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenLinkPopover, linkBtnRef, onAudioStateChange, audioStopRef, hideEncryptedMedia = false, onInsertFiles, onShowMarkdown, sourcePreview, barHidden = false, fallbackAnchorRef, slashActionsRef }: ToolbarProps) {
   const { t } = useTranslation('editor');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
@@ -1242,7 +1244,7 @@ export function Toolbar({ editor, place, mobileTabIndex, onOpenLinkPopover, link
           open={locationOpen}
           anchorRef={barHidden && fallbackAnchorRef ? fallbackAnchorRef : rightClusterRef}
           onClose={() => setLocationOpen(false)}
-          title={t('notes:location.title')}
+          title={t('notes:location.insertTitle')}
           align={barHidden ? 'start' : 'end'}
           className="w-80"
         >
@@ -1251,12 +1253,29 @@ export function Toolbar({ editor, place, mobileTabIndex, onOpenLinkPopover, link
             place={place}
             readOnly={false}
             startEditing
+            hasNotePlace={Boolean(place)}
             saveText={t('notes:location.insertMap')}
             onDone={() => setLocationOpen(false)}
             onSave={async (loc) => editor.chain().focus().insertContent({
               type: PlaceMapNode.name,
               attrs: { lat: loc.lat, lng: loc.lng, label: loc.label ?? null },
             }).run()}
+            onInsertTrack={async ({ place: trackPlace, track, alsoSetNotePlace }) => {
+              const { serializeMapTrack } = await import('./geoTrack');
+              const inserted = editor.chain().focus().insertContent({
+                type: PlaceMapNode.name,
+                attrs: {
+                  lat: trackPlace.lat,
+                  lng: trackPlace.lng,
+                  label: trackPlace.label ?? null,
+                  track: serializeMapTrack(track),
+                },
+              }).run();
+              if (inserted && alsoSetNotePlace && onSetNotePlace) {
+                void onSetNotePlace(trackPlace);
+              }
+              return inserted;
+            }}
           />
         </Popover>
       )}

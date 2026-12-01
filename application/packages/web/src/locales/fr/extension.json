@@ -7,6 +7,7 @@
     "commandLock": "Verrouiller le coffre",
     "commandGenerate": "Générer un mot de passe et le copier",
     "commandSaveBookmark": "Enregistrer la page en signet",
+    "commandSaveTabs": "Enregistrer les onglets ouverts en signets",
     "commandNewNote": "Écrire une nouvelle note"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nouvelle note à partir de la sélection",
     "saveLinkBookmark": "Enregistrer le lien en signet",
     "saveLinkedPage": "Enregistrer la page liée en note",
-    "fillLogin": "Remplir l'identifiant de ce site",
-    "copyLogin": "Copier l'identifiant de ce site",
-    "addLogin": "Ajouter un identifiant pour ce site",
-    "generatePassword": "Générer un mot de passe"
+    "fillLogin": "Remplir l'identifiant",
+    "copyLogin": "Copier l'identifiant",
+    "addLogin": "Ajouter un identifiant",
+    "saveTabBookmark": "Enregistrer l'onglet en signet",
+    "saveTabNote": "Enregistrer l'onglet en note",
+    "saveOpenTabs": "Enregistrer les onglets ouverts",
+    "saveSelectedTabs": "Enregistrer les onglets sélectionnés",
+    "saveTabsInBrand": "Enregistrer les onglets dans PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Un espace ou une virgule entre les étiquettes. Le # est facultatif.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Connecte ce navigateur",
     "step1": "Ouvre PrivacyNotes sur cet ordinateur ou use.privacynotes.app.",
-    "step2": "Ouvre Paramètres > Extension et choisis Créer un code.",
+    "step2": "Ouvre Paramètres > Téléchargements > Extension de navigateur et choisis Créer un code.",
     "step3": "Colle le code ici.",
     "codeLabel": "Code de l'app",
     "paste": "Coller",
     "connect": "Connecter",
     "badCode": "Ce code est incomplet. Copie-le à nouveau depuis l'app.",
-    "usedCode": "Ce code a déjà servi ou date de plus de 10 minutes. Crées-en un nouveau dans l'app. Tes navigateurs connectés se trouvent dans Paramètres > Extension.",
+    "usedCode": "Ce code a déjà servi ou date de plus de 10 minutes. Crées-en un nouveau dans l'app. Tes navigateurs connectés se trouvent dans Paramètres > Téléchargements > Extension de navigateur.",
     "offline": "Impossible de joindre PrivacyNotes. Vérifie ta connexion et réessaie.",
     "connected": "Connecté",
     "connectedClips": "Captures prêtes.",
@@ -152,11 +157,34 @@
     "publicKeyCopied": "Clé publique copiée",
     "autoLock": "Verrouillage automatique",
     "lockHeader": "Verrouiller le coffre après",
+    "clearClipboard": "Effacer le presse-papiers",
     "unlockToCopy": "Déverrouille pour copier",
     "omniboxDefault": "Rechercher %s dans ton coffre PrivacyNotes",
     "omniboxUnlock": "Déverrouille PrivacyNotes pour rechercher",
     "moreOptions": "Plus d'options",
-    "editNotSaved": "Ta modification de {{name}} n'a jamais atteint ton Coffre, donc l'identifiant garde ses anciennes valeurs. Modifie-le à nouveau pour enregistrer le changement."
+    "editNotSaved": "Ta modification de {{name}} n'a jamais atteint ton Coffre, donc l'identifiant garde ses anciennes valeurs. Modifie-le à nouveau pour enregistrer le changement.",
+    "editCustomFieldsHelp": "Les nouveaux champs sont ajoutés à la prochaine synchronisation. Les champs existants restent dans PrivacyNotes.",
+    "customFieldTooLong": "Le nom du champ personnalisé (200 max.) ou sa valeur (4 000 max.) est trop long."
+  },
+  "cards": {
+    "addTitle": "Ajouter une carte",
+    "editTitle": "Modifier la carte"
+  },
+  "ssh": {
+    "addTitle": "Ajouter une clé SSH",
+    "editTitle": "Modifier la clé SSH",
+    "generateEd25519": "Générer une paire de clés Ed25519",
+    "generating": "Génération...",
+    "generateUnsupported": "Ed25519 n'est pas pris en charge dans ce navigateur. Colle tes clés manuellement.",
+    "privateKeyReplacePlaceholder": "Stockée dans le Coffre PrivacyNotes - colle ou génère pour remplacer",
+    "passphraseReplacePlaceholder": "Stockée dans le Coffre PrivacyNotes - saisis pour remplacer",
+    "privateKeyEditHelp": "Ta clé privée existante reste dans PrivacyNotes sauf si tu en colles ou génères une nouvelle.",
+    "privateKeyRevealHint": "Clique pour saisir ou révéler la clé privée",
+    "hidePrivateKey": "Masquer la clé privée",
+    "showPrivateKey": "Afficher la clé privée",
+    "fingerprintCopied": "Empreinte copiée",
+    "privateKeyCopied": "Clé privée copiée",
+    "passphraseCopied": "Phrase secrète copiée"
   },
   "shortcuts": {
     "notSet": "Non défini",
@@ -174,6 +202,8 @@
     "clearsIn": "Effacé dans {{seconds}} s",
     "copyFailed": "Impossible de copier",
     "loginSaved": "Identifiant enregistré",
+    "cardSaved": "Carte enregistrée",
+    "sshSaved": "Clé SSH enregistrée",
     "vaultNextSync": "Apparaît dans ton Coffre à la prochaine synchronisation",
     "noteSaved": "Note enregistrée",
     "notesNextSync": "Apparaît dans Notes à la prochaine synchronisation",
@@ -222,6 +252,30 @@
     "title": "Dossier et étiquettes",
     "unlockToPick": "Déverrouille le Coffre pour choisir",
     "addTag": "Ajouter une étiquette...",
-    "proFolders": "Les dossiers sont une fonctionnalité Pro. Ouvre PrivacyNotes pour passer à Pro."
+    "proFolders": "Les dossiers sont une fonctionnalité Pro. Ouvre PrivacyNotes pour passer à Pro.",
+    "createInFolder": "Dans {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Enregistrer les onglets",
+    "bookmarkAgain": "Ajouter à nouveau aux signets",
+    "emptyTitle": "Aucun onglet web à enregistrer",
+    "emptyBody": "Ouvre d'abord un ou plusieurs onglets de site web dans cette fenêtre.",
+    "collapsed_one": "{{count}} onglet ouvert en double regroupé",
+    "collapsed_other": "{{count}} onglets ouverts en double regroupés",
+    "pinnedUnchecked": "Les onglets épinglés sont décochés par défaut",
+    "groupFolders": "Classer les groupes d'onglets en dossiers",
+    "groupFoldersHelp": "Crée des sous-dossiers à la synchronisation : {{groups}}",
+    "groupFoldersPro": "Les dossiers de groupes d'onglets sont une fonctionnalité Pro. Ouvre PrivacyNotes pour passer à Pro.",
+    "groupFoldersUnlock": "Déverrouille le Coffre pour classer les groupes d'onglets en dossiers",
+    "closeTabs": "Fermer les onglets enregistrés",
+    "closeTabsHelp": "Ferme les onglets cochés une fois enregistrés ; les onglets épinglés restent ouverts.",
+    "saveButton_one": "Enregistrer {{count}} onglet",
+    "saveButton_other": "Enregistrer {{count}} onglets",
+    "savedButton_one": "{{count}} onglet enregistré",
+    "savedButton_other": "{{count}} onglets enregistrés",
+    "noticeSaved_one": "{{count}} onglet enregistré",
+    "noticeSaved_other": "{{count}} onglets enregistrés",
+    "bookmarksNextSync": "Apparaît dans Signets à la prochaine synchronisation",
+    "failed": "Impossible d'enregistrer ces onglets. Réessaie."
   }
 }

@@ -23,8 +23,14 @@
     "guideAria": "Návod na import pre {{app}}",
     "guideLabel": "Návod",
     "searchPlaceholder": "Nájdi svoju aplikáciu",
+    "groupPlaces": "Miesta a trasy",
     "groupCalendar": "Kalendár a kontakty",
-    "noMatch": "Žiadna aplikácia sa nezhoduje. Väčšina aplikácií na poznámky vie exportovať súbory Markdown a tie sa dajú importovať tu."
+    "noMatch": "Žiadna aplikácia sa nezhoduje. Väčšina aplikácií na poznámky vie exportovať súbory Markdown a tie sa dajú importovať tu.",
+    "healthGroup": "Zdravie a kondícia",
+    "healthDetail": "Synchronizácia v zariadení",
+    "healthDescIos": "Importuj predchádzajúce kroky, spánok, pokojovú tepovú frekvenciu, krvný tlak, hmotnosť, vodu, kofeín a tréningy z Apple Health priamo v tomto telefóne.",
+    "healthDescAndroid": "Importuj predchádzajúce kroky, spánok, pokojovú tepovú frekvenciu, krvný tlak, hmotnosť, vodu, kofeín a tréningy z Health Connect priamo v tomto telefóne.",
+    "healthOpenAction": "Nastaviť import zdravia"
   },
   "folderImport": {
     "tagLabel": "Označiť poznámky aj podľa priečinka",
@@ -124,6 +130,7 @@
     "joplin": "Súbor .jex z File > Export all > „JEX - Joplin Export File“. Zo zápisníkov sa stanú priečinky a značky, úlohy, odkazy na poznámky aj prílohy prejdú s nimi.",
     "anytype": "Súbor .zip vo formáte Any-Block v1 JSON zo space settings > Export, vrátane súborov a archivovaných objektov. Z kolekcií sa stanú priečinky a značky, úlohy, callouty, zbaliteľné bloky, tabuľky, odkazy na poznámky aj súbory prejdú s nimi.",
     "capacities": "Súbor .zip z Capacities: Settings > Full Export > Manual Full Export, vrátane médií. Z typov objektov sa stanú priečinky a značky, vlastnosti, dátumy, odkazy medzi objektmi, tabuľky, obrázky aj súbory prejdú s nimi.",
+    "craft": "V Crafte otvor All Docs, klikni na ponuku ... a zvoľ Export as Markdown (zadarmo v každom tarife) alebo Export as TextBundle (Plus), potom sem pretiahni súbor .zip. Obnoví priečinky, prevedie zvýraznenia, zbaliteľné bloky, callouty, matematiku a interné odkazy na odkazy na poznámky a prenesie aj obrázky, súbory, denné poznámky a zoznamy úloh.",
     "siyuan": "Súbor Data.zip z ponuky SiYuan > Data migration > Data.zip > Export alebo zápisník exportovaný ako SiYuan .sy.zip. Zo zápisníkov a vnorených dokumentov sa stanú priečinky a značky, odkazy na bloky, callouty, matematika, tabuľky aj súbory prejdú s nimi.",
     "onenote": "Súbor .onepkg z OneNotu pre Windows: File > Export > Notebook > OneNote Package. Funguje aj súbor sekcie (.one) alebo zabalený priečinok zápisníka. Zo sekcií a skupín sekcií sa stanú priečinky a podstránky, úlohy, značky OneNotu, tabuľky, odkazy na stránky, obrázky aj priložené súbory prejdú s nimi.",
     "upnote": "V UpNote: Settings > Backup > Backup now, potom zabaľ do zipu všetko v priečinku so zálohou. Zachová zápisníky, značky, pripnutia, odkazy na poznámky, formátovanie a prílohy. Fungujú aj exporty jednotlivých poznámok z mobilných aplikácií - zvoľ „Export to HTML“.",
@@ -132,21 +139,60 @@
     "browserBookmarks": "Súbor so záložkami (.html) z „Export bookmarks“ v tvojom prehliadači, alebo .zip, ktorý zapíše Safari. Chrome, Firefox, Safari, Edge, Opera, Brave aj Vivaldi majú rovnaký súbor. Priečinky a dátumy prídu s ním.",
     "vcard": "Súbor .vcf, ktorý exportuje tvoj adresár: iPhone a Mac cez iCloud alebo Kontakty, Android, Kontakty Google. Prenesie sa každá vizitka aj s fotkami a opakovaný import toho istého súboru preskočí ľudí, ktorých už máš.",
     "bitwarden": "Nešifrovaný export trezora z Bitwardenu (Tools > Export vault > .json alebo .zip (with attachments)). Prenesú sa prihlasovacie údaje, karty, SSH kľúče, zabezpečené poznámky, kódy TOTP, prístupové kľúče aj prílohy.",
-    "browserPasswords": "Súbor s heslami (.csv) z Chrome, Edge, Brave, Opery, Vivaldi, Firefoxu alebo Safari, alebo .zip, ktorý zapíše Safari. Z každého riadku budú prihlasovacie údaje. Keď skončíš, súbor odstráň - sú v ňom tvoje heslá v čitateľnej podobe."
+    "browserPasswords": "Súbor s heslami (.csv) z Chrome, Edge, Brave, Opery, Vivaldi, Firefoxu alebo Safari, alebo .zip, ktorý zapíše Safari. Z každého riadku budú prihlasovacie údaje. Keď skončíš, súbor odstráň - sú v ňom tvoje heslá v čitateľnej podobe.",
+    "gpx": "Importuj túry, behy, jazdy alebo súbory bodov (.gpx alebo viacero zabalených v .zip) z aplikácií Garmin, Komoot, AllTrails, OsmAnd alebo Apple Watch. Z každej trasy bude poznámka s interaktívnou mapou trasy, vzdialenosťou, prevýšením a dátumom.",
+    "strava": "V Strave požiadaj o archív v časti Settings > My Account > Download or Delete Your Account a pretiahni sem súbor .zip alebo jednotlivú aktivitu .gpx. Zachová názvy, dátumy, športové značky, popisy a trasy GPX.",
+    "googleMaps": "Importuj uložené miesta z Google Takeout (Saved Places.json, Saved/*.csv alebo Takeout .zip) alebo Google My Maps (.kml/.kmz). Z každého uloženého zoznamu bude priečinok poznámok so špendlíkom na tvojej mape Miesta.",
+    "organicMaps": "Exportuj zoznam záložiek alebo trasu z Organic Maps ako .kmz, .kml alebo .gpx a pretiahni súbor sem. Zachová priečinky zoznamov, poznámky k špendlíkom a trasy na mape Miesta.",
+    "kmlGeoJson": "Importuj univerzálne mapové súbory (.kml, .kmz, .geojson alebo .zip) z Google Earth, uMap, QGIS alebo plánovačov výletov. Prenesie bodové špendlíky aj čiary trás do poznámok a na mapu Miesta.",
+    "spreadsheets": "Importuj súbory .xlsx, .ods, .csv alebo .tsv (prípadne ich .zip) z Excelu, Tabuliek Google, LibreOffice, OpenOffice alebo Apple Numbers. Z každého hárku bude poznámka s tabuľkou, ktorá zachová podporované vzorce živé a pri ostatných použije uložené výsledky.",
+    "documents": "Importuj súbory .docx alebo .odt (prípadne ich .zip, vrátane Google Drive Takeout) z Wordu, Dokumentov Google, LibreOffice, OpenOffice alebo Apple Pages. Zachová nadpisy, formátovanie, zoznamy, odkazy, tabuľky a obrázky."
   },
   "sourceLabel": {
     "privacynotes": "Úplná záloha PrivacyNotes",
     "browserBookmarks": "Záložky z prehliadača",
     "browserPasswords": "Heslá z prehliadača",
     "vcard": "Kontakty (vCard)",
-    "markdownFolder": "Súbory Markdown"
+    "markdownFolder": "Súbory Markdown",
+    "gpx": "Trasy GPX",
+    "kmlGeoJson": "KML a GeoJSON",
+    "spreadsheets": "Tabuľky",
+    "documents": "Dokumenty"
   },
   "restorePick": {
     "intro": "Obnov zálohu PrivacyNotes z predchádzajúceho exportu.",
     "fullBackupTitle": "Úplná záloha (.zip)",
     "fullBackupDesc": "Obnoví poznámky, denníky, položky trezora, úlohy, obrázky, zvuk a súbory. Poznámka, ktorú už máš, sa zachová, alebo sa aktualizuje, ak záloha obsahuje jej novšiu kópiu.",
     "encryptedBackupTitle": "Šifrovaná záloha (.pnbackup, .pnbackupz)",
-    "encryptedBackupDesc": "Obnov šifrovanú zálohu pomocou kľúča z tvojej frázy. Súbor .pnbackupz vráti všetko vrátane súborov; .pnbackup obsahuje iba text a metadáta. Zálohy z iného zariadenia alebo účtu si vypýtajú obnovovaciu frázu danej zálohy."
+    "encryptedBackupDesc": "Obnov šifrovanú zálohu pomocou kľúča z tvojej frázy. Súbor .pnbackupz vráti všetko vrátane súborov; .pnbackup obsahuje iba text a metadáta. Zálohy z iného zariadenia alebo účtu si vypýtajú obnovovaciu frázu danej zálohy.",
+    "settingsBackupTitle": "Iba nastavenia (.json)",
+    "settingsBackupDesc": "Obnoví uložený snímok nastavení. Nahradí tvoj aktuálny vzhľad, editor, rozloženie, bočný panel, panel nástrojov, rozloženie Domova a vlastné motívy bez zásahu do poznámok, priečinkov či zámkov."
+  },
+  "settingsBackup": {
+    "label": "Záloha nastavení",
+    "previewTitle": "Skontroluj pred obnovením",
+    "exportedAt": "Uložené {{when}}",
+    "includes": "Zahrnuté nastavenia",
+    "overwriteWarning": "Obnovenie nahradí tvoje aktuálne nastavenia prispôsobenia na tomto zariadení a synchronizuje predvoľby účtu do tvojich ďalších zariadení. Tvoje poznámky, priečinky, PIN, zámok aplikácie a súkromné odkazy na kalendáre sa nezmenia.",
+    "restoreButton": "Obnoviť nastavenia",
+    "restoring": "Obnovujú sa nastavenia…",
+    "restoredToast": "Nastavenia sú obnovené.",
+    "exportedToast": "Záloha nastavení je uložená.",
+    "invalidJson": "Tento súbor nie je platný JSON. Vyber zálohu nastavení exportovanú z PrivacyNotes.",
+    "wrongFormat": "Tento súbor nie je záloha nastavení PrivacyNotes. Na obnovenie poznámok použi Úplnú zálohu alebo Šifrovanú zálohu.",
+    "newerVersion": "Táto záloha nastavení bola uložená novšou verziou PrivacyNotes. Aktualizuj aplikáciu a skús to znova.",
+    "emptyFile": "Táto záloha nastavení neobsahuje žiadne nastavenia na obnovenie.",
+    "tooLarge": "Tento súbor je príliš veľký na to, aby bol zálohou nastavení.",
+    "groups": {
+      "design": "Vzhľad, motívy a ikony",
+      "editor": "Editor a predvoľby písania",
+      "layout": "Rozloženie, bočný panel a zoznamy",
+      "toolbar": "Lišta",
+      "home": "Rozloženie Domova",
+      "dates": "Predvoľby dátumu, času a kalendára",
+      "trackers": "Predvoľby sledovaných hodnôt a záznamov nálady",
+      "language": "Jazyk a klávesové skratky"
+    }
   },
   "restoreForeign": {
     "title": "Odomknúť inou obnovovacou frázou",
@@ -258,6 +304,9 @@
     "intro": "Tvoje dáta patria tebe. Exportuj kedykoľvek a zadarmo.",
     "manualIntro": "Kópia všetkého, vytvorená teraz. Ulož si ju na bezpečné miesto.",
     "fullBackupHeading": "Úplná záloha",
+    "settingsOnlyHeading": "Iba nastavenia",
+    "settingsBackupTitle": "Záloha nastavení (.json)",
+    "settingsBackupDesc": "Tvoj vzhľad, editor, rozloženie, bočný panel, panel nástrojov, rozloženie Domova a vlastné motívy, bez poznámok, súborov, PIN-ov či súkromných odkazov na kalendáre. Obyčajný JSON, prenosný medzi zariadeniami.",
     "portableHeading": "Prenosný export",
     "vaultOnlyHeading": "Iba trezor",
     "zipBackupTitle": "Všetko, nešifrované (.zip)",
@@ -274,6 +323,8 @@
     "textBackupDesc": "Všetok text a metadáta ako obyčajný JSON. Bez obrázkov a súborov. Ulož ju na miesto, ktorému dôveruješ - nie je šifrovaná.",
     "vaultExportTitle": "Export trezora (.json)",
     "vaultExportDesc": "Prihlasovacie údaje, karty a SSH kľúče vo formáte kompatibilnom s Bitwardenom. Väčšina správcov hesiel ich dokáže importovať. Nešifrovaný text - zaobchádzaj s ním opatrne.",
+    "placesExportTitle": "Miesta a trasy (.geojson)",
+    "placesExportDesc": "Každá poznámka s polohou a trasa GPS v štandardnom formáte GeoJSON, pripravená pre QGIS, uMap alebo akýkoľvek prehliadač máp. Položky chránené PIN-om a kôš sú vynechané.",
     "bookmarksOnlyHeading": "Iba záložky",
     "bookmarksExportTitle": "Súbor so záložkami (.html)",
     "bookmarksExportDesc": "Štandardný súbor so záložkami, ktorý prečíta každý prehliadač. Importuj ho do Chrome, Firefoxu, Safari alebo Edge a priečinky zostanú zachované.",

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect وPrivacyNotes</string>
+    <string name="pn_hs_rationale_body">لا يقرأ PrivacyNotes إلا المقاييس الصحية التي تشغّلها صراحةً (مثل الخطوات أو النوم أو معدل نبض القلب أثناء الراحة أو ضغط الدم أو الوزن أو الماء أو الكافيين أو التمرين) لتعبئة متتبعات يومياتك.\n\nتُقرأ بياناتك الصحية وتُشفَّر على جهازك. لا يكتب PrivacyNotes أبدًا إلى Health Connect، ولا يبيع البيانات الصحية أو يشاركها أبدًا، ولا يستخدمها للإعلانات.</string>
+    <string name="pn_hs_rationale_policy">سياسة الخصوصية</string>
+    <string name="pn_hs_rationale_close">إغلاق</string>
+</resources>

@@ -66,6 +66,8 @@ export interface UseNoteEditingReturn {
    *  in one write. Resolves false when the write was refused. */
   handleVaultSave: (id: string, body: string, trackers?: Record<string, unknown>) => Promise<boolean>;
   scheduleSync: () => void;
+  /** Record a note edit against the server-version cadence (versionSchedule.ts). */
+  recordEdit: (id: string, before: LocalNote | undefined, bodyAfter?: string) => void;
   patchLocal: (id: string, patch: Partial<LocalNote>, nextUpdatedAt: string, opts?: { edit?: false }) => void;
   contentHash: (n: LocalNote) => Promise<string>;
   lastVersionHashRef: React.MutableRefObject<Map<string, string>>;
@@ -722,9 +724,10 @@ export function useNoteEditing({
     // only caught up after switching pillars. Same type list, and the same
     // reasoning, as the note-link retarget skip above.
     const type = notes.find((n) => n.id === id)?.type;
-    // The row's file and picture icons and the sidebar's inline `#tags` read
-    // the notes array too, so a save that adds or removes any of them flushes
-    // as well. Ordinary typing leaves all three unchanged and keeps the list still.
+    // The row's file and picture icons and inline `#tags` (active tag filter
+    // and counts for explicit tags) read the notes array too, so a save that
+    // adds or removes any of them flushes as well. Ordinary typing leaves all
+    // three unchanged and keeps the list still.
     // Spec: issue #759.
     const listBody = latestNotesRef.current.find((n) => n.id === id)?.body ?? '';
     if (
@@ -813,6 +816,7 @@ export function useNoteEditing({
     handleTrackersPatch,
     handleVaultSave,
     scheduleSync,
+    recordEdit,
     patchLocal,
     contentHash,
     lastVersionHashRef,

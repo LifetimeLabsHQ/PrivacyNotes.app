@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect a PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes čte jen zdravotní metriky, které výslovně zapneš (například kroky, spánek, klidový tep, krevní tlak, váhu, vodu, kofein nebo cvičení), aby je doplnilo do denních sledovaných hodnot v tvém deníku.\n\nTvoje zdravotní data se čtou a šifrují na tvém zařízení. PrivacyNotes nikdy nezapisuje do Health Connect, nikdy zdravotní data neprodává ani nesdílí a nikdy je nepoužívá k reklamě.</string>
+    <string name="pn_hs_rationale_policy">Zásady ochrany osobních údajů</string>
+    <string name="pn_hs_rationale_close">Zavřít</string>
+</resources>

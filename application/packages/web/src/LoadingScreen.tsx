@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { buildPool, mountTypewriter, type Typewriter, type TypewriterLook } from './typewriter';
+import { buildPool, ensureTypewriterStyle, mountTypewriter, type Typewriter } from './typewriter';
 
 // Full-screen loading state: a blinking caret that types its way
 // through a rotating list of on-brand one-liners. Keeps the feel of a
@@ -39,35 +39,35 @@ const SINGLE_LINE_TYPE_MS = 60;
 
 export function TypewriterLine({ text }: { text: string }) {
   const [len, setLen] = useState(0);
+  const all = Array.from(text);
+
+  useEffect(() => { ensureTypewriterStyle(); }, []);
 
   useEffect(() => {
-    if (len >= text.length) return;
+    if (len >= all.length) return;
     const t = setTimeout(() => setLen(len + 1), SINGLE_LINE_TYPE_MS);
     return () => clearTimeout(t);
-  }, [len, text]);
+  }, [len, all.length]);
+
+  const chars = all.slice(0, len);
+  const done = len >= all.length;
 
   return (
     <div className="font-mono text-body text-pn-muted select-none">
-      <span>{text.slice(0, len)}</span>
+      <span>
+        {chars.map((c, i) => (
+          <span key={i} className="pn-tw-ink">{c}</span>
+        ))}
+      </span>
       <span
-        className="inline-block w-[0.5ch] ms-[1px] -mb-[2px] align-baseline bg-pn-muted animate-pulse"
-        style={{ height: '1em' }}
+        className={done ? 'pn-tw-caret pn-tw-caret-blink' : 'pn-tw-caret'}
         aria-hidden="true"
-      />
+      >
+        {'\u2060'}
+      </span>
     </div>
   );
 }
-
-// What the app paints the shared engine (./typewriter) with.
-const APP_LOOK: TypewriterLook = {
-  caret: 'bg-pn-muted',
-  caretBlink: 'pn-caret-blink',
-  caretPulse: 'animate-pulse',
-  select: 'rounded-sm bg-accent/20 text-pn',
-  strike: 'line-through decoration-[1.5px]',
-  cipher: 'text-accent',
-  scanner: 'rounded-sm bg-accent/25 text-pn',
-};
 
 /**
  * The rotating typewriter itself: shuffled `loading.lines`, typed, held and
@@ -103,7 +103,6 @@ export function TypewriterRotation({ running = true, paused = false, human = fal
     };
     engine.current = mountTypewriter(el, {
       pool: buildPool(list('loading.lines'), loading ? list('loading.loadingOnly') : []),
-      look: APP_LOOK,
       human,
       paused,
       running,

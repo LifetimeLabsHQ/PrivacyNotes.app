@@ -30,7 +30,7 @@ export type SettingsCategory = {
    * without knowing the shell. `initialTab` is the inner tab a search result
    * or a `navigate` points at; the pane opens on it.
    */
-  render?: (tools: { navigate: (id: string, tab?: string) => void; initialTab?: string }) => ReactNode;
+  render?: (tools: { navigate: (id: string, tab?: string, settingId?: string) => void; initialTab?: string }) => ReactNode;
 };
 
 export type SettingsShellProps = {

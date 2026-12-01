@@ -132,7 +132,7 @@ fn is_own_address(ip: IpAddr) -> bool {
 
 /// The ports the Fetch standard blocks, so a page cannot aim a request at a
 /// mail, shell or database service. https://fetch.spec.whatwg.org/#port-blocking
-fn is_bad_port(port: u16) -> bool {
+pub(crate) fn is_bad_port(port: u16) -> bool {
     const BAD: [u16; 82] = [
         0, 1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109,
         110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530,
@@ -190,7 +190,7 @@ fn is_blocked_v6(ip: Ipv6Addr) -> bool {
 /// Teredo
 /// (`2001::/32`, the client address inverted in the last two groups) or 6to4
 /// (`2002::/16`) address.
-fn embedded_v4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
+pub(crate) fn embedded_v4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
     if let Some(v4) = ip.to_ipv4_mapped() {
         return Some(v4);
     }
@@ -264,7 +264,7 @@ async fn resolve(url: &Url, guard: &Guard) -> Result<SocketAddr, &'static str> {
 /// Certificates are checked offline, against the Mozilla root list, on every
 /// platform. A platform verifier may fetch a missing issuer certificate from
 /// an address the site's certificate names, outside every check above.
-fn tls_config() -> Result<rustls::ClientConfig, &'static str> {
+pub(crate) fn tls_config() -> Result<rustls::ClientConfig, &'static str> {
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
     Ok(rustls::ClientConfig::builder_with_provider(provider)

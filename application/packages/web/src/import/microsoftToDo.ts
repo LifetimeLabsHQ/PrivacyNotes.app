@@ -13,6 +13,7 @@ import { ImportTooLargeError, mediaTooLargeWarning, zipEntryText } from './zipEn
 import { openZip } from './zipOpen';
 import { isTime } from '../schedule';
 import { isValidIsoDay, taskReminderMarkdown, type TaskRepeat } from '../taskReminderSyntax';
+import { taskPriorityMarkdown } from '../taskPrioritySyntax';
 import { cleanMimeType } from '../fileNames';
 
 const msg = (key: string, options: Record<string, unknown> = {}): string =>
@@ -649,6 +650,7 @@ async function readMicrosoftToDo(file: File, onProgress?: (msg: string) => void)
           : isObj(rawReminderDt);
       const reminderDt = hasReminderFlag ? formatGraphDateTime(rawReminderDt, source.exportedTimeZone) : null;
       let reminderToken = '';
+      let dueAsToken = false;
       if (reminderDt) {
         reminderToken = taskReminderMarkdown({
           day: reminderDt.day,
@@ -656,14 +658,23 @@ async function readMicrosoftToDo(file: File, onProgress?: (msg: string) => void)
           ...(parsedRepeat ? { repeat: parsedRepeat } : {}),
         });
         importedReminders++;
-      } else if (hasReminderFlag) {
-        skippedReminders++;
+      } else {
+        if (hasReminderFlag) {
+          skippedReminders++;
+        }
+        if (due && isValidIsoDay(due)) {
+          reminderToken = taskReminderMarkdown({
+            day: due,
+            ...(parsedRepeat ? { repeat: parsedRepeat } : {}),
+          });
+          dueAsToken = true;
+        }
       }
 
       const meta: string[] = [];
-      if (importance === 'high') meta.push(`[${i18n.t('editor:callout.types.important')}]`);
+      if (importance === 'high') meta.push(taskPriorityMarkdown(1));
       if (statusTag) meta.push(`[${statusTag}]`);
-      if (due) meta.push(`(${msg('dueValue', { value: due })})`);
+      if (due && !dueAsToken) meta.push(`(${msg('dueValue', { value: due })})`);
       if (recurrence && !(reminderToken && parsedRepeat)) meta.push(`(${msg('repeatsValue', { value: recurrence })})`);
       for (const cat of categories) {
         meta.push(`[${plainInlineToMarkdown(cat, markLinkified)}]`);

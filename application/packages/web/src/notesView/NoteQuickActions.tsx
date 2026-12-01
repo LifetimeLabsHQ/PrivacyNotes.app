@@ -22,8 +22,9 @@ import { isConvertSource } from '../noteTypes';
  * - 960-1279px (Wide): Tier 1 Pro shortcuts appear (Read-only, Protect, History).
  * - >= 1280px (Full): Tier 2 shortcuts join (Duplicate, Convert to).
  *
- * Move to folder stays off the header because the Folder chip sits directly
- * below it in the tag row, and Full screen stays in "..." (with its shortcut).
+ * Move to folder stays off the header: the Folder chip is in the tag row
+ * (which the header's Tags button opens while it holds nothing), and Full
+ * screen stays in "..." (with its shortcut).
  * Spec: docs/internal/design/ui-patterns.md (section 80)
  */
 export const HEADER_COMPACT_PX = 560;

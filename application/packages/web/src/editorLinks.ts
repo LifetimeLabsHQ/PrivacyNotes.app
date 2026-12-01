@@ -18,6 +18,7 @@
 
 import { Extension, InputRule, getMarkRange } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
+import type {} from '@tiptap/extension-link';
 import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorState } from '@tiptap/pm/state';

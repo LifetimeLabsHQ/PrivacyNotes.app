@@ -20,6 +20,23 @@ use tauri::{AppHandle, Runtime};
 
 pub const ARG: &str = "--autostart";
 
+/// Debug and dev-server builds load the Vite dev server instead of bundled
+/// assets; registering one as a sign-in entry leaves a blank white window
+/// after reboot once Vite is not running, and would overwrite a real
+/// installed copy's login item.
+fn is_dev_build() -> bool {
+    cfg!(debug_assertions) || tauri::is_dev()
+}
+
+/// Whether this build may read or modify the OS sign-in entry.
+fn allow_autostart_for_build(dev_build: bool) -> Result<(), String> {
+    if dev_build {
+        Err("Open at login is disabled in debug builds".into())
+    } else {
+        Ok(())
+    }
+}
+
 /// The sign-in entry for this copy of the app.
 fn entry<R: Runtime>(app: &AppHandle<R>) -> Result<AutoLaunch, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -69,18 +86,26 @@ pub fn started_at_login() -> bool {
 }
 
 /// Whether the sign-in entry is there. The system is the record: the person
-/// can remove it in the system settings, and the switch must say so.
+/// can remove it in the system settings, and the switch must say so. Always
+/// false in debug/dev builds so they never touch an installed copy's entry.
 #[tauri::command]
 pub fn autostart_enabled<R: Runtime>(app: AppHandle<R>) -> bool {
+    if allow_autostart_for_build(is_dev_build()).is_err() {
+        return false;
+    }
     entry(&app).and_then(|e| e.is_enabled().map_err(|e| e.to_string())).unwrap_or(false)
 }
 
 /// Write the sign-in entry again at start when it is on, so an entry from an
 /// earlier build (an unquoted path, a copy that moved) names this copy as it
 /// is now. An entry the person turned off in Task Manager reads as off and
-/// stays off.
+/// stays off. Skipped in debug/dev builds so launching dev never overwrites
+/// an installed copy's Run key.
 #[cfg(windows)]
 pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    if allow_autostart_for_build(is_dev_build()).is_err() {
+        return;
+    }
     if let Ok(launch) = entry(app) {
         if launch.is_enabled().unwrap_or(false) {
             let _ = launch.enable();
@@ -91,9 +116,13 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
 /// The same at start on Linux, so an entry an earlier build wrote with the
 /// AppImage path unquoted gets the quoted one (beta issue 200, item 5). An
 /// entry the desktop's own settings switched off (`Hidden=true`, GNOME's
-/// `X-GNOME-Autostart-enabled=false`) is left as it is.
+/// `X-GNOME-Autostart-enabled=false`) is left as it is. Skipped in debug/dev
+/// builds so launching dev never overwrites an installed copy's entry.
 #[cfg(target_os = "linux")]
 pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    if allow_autostart_for_build(is_dev_build()).is_err() {
+        return;
+    }
     let Ok(launch) = entry(app) else { return };
     if !launch.is_enabled().unwrap_or(false) {
         return;
@@ -114,8 +143,11 @@ fn switched_off_in_entry(text: &str) -> bool {
 }
 
 /// Write or remove the sign-in entry, and answer what the system now has.
+/// Refused in debug/dev builds so `target/debug/privacynotes` can never
+/// register itself to start at login.
 #[tauri::command]
 pub fn set_autostart<R: Runtime>(app: AppHandle<R>, enabled: bool) -> Result<bool, String> {
+    allow_autostart_for_build(is_dev_build())?;
     let launch = entry(&app)?;
     if enabled { launch.enable() } else { launch.disable() }.map_err(|e| e.to_string())?;
     Ok(launch.is_enabled().unwrap_or(enabled))
@@ -134,7 +166,7 @@ pub fn finish_login_start<R: Runtime>(app: AppHandle<R>, minimized: bool, tray: 
 
 #[cfg(test)]
 mod tests {
-    use super::switched_off_in_entry;
+    use super::{allow_autostart_for_build, is_dev_build, switched_off_in_entry};
 
     /// Beta issue 200 (5): the rewrite at start keeps an entry the desktop
     /// switched off, and rewrites any other.
@@ -145,5 +177,12 @@ mod tests {
         assert!(switched_off_in_entry(&format!("{ours}Hidden=true\n")));
         assert!(switched_off_in_entry(&format!("{ours}X-GNOME-Autostart-enabled=false\n")));
         assert!(!switched_off_in_entry(&format!("{ours}X-GNOME-Autostart-enabled=true\n")));
+    }
+
+    #[test]
+    fn debug_and_dev_builds_cannot_register_autostart() {
+        assert!(is_dev_build());
+        assert!(allow_autostart_for_build(true).is_err());
+        assert!(allow_autostart_for_build(false).is_ok());
     }
 }

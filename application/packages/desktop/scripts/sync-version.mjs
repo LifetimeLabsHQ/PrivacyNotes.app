@@ -22,6 +22,17 @@ if (!match) {
 }
 const version = match[1];
 
+function writeIfChanged(filePath, content) {
+  try {
+    if (readFileSync(filePath, 'utf8') === content) return false;
+  } catch {
+    // Missing or unreadable target; create parent directory and write fresh.
+  }
+  mkdirSync(dirname(filePath), { recursive: true });
+  writeFileSync(filePath, content);
+  return true;
+}
+
 const updated = [];
 
 // tauri.conf.json: top-level "version": "x.y.z"
@@ -97,6 +108,21 @@ if (sharePlistNext !== sharePlist) {
   updated.push('ios-share/Info.plist');
 }
 
+// The iOS AutoFill Credential Provider extension Info.plist stays version-locked
+// to version.ts alongside ios-share/Info.plist.
+const autofillPlistPath = resolve(root, 'packages/desktop/src-tauri/ios-autofill/Info.plist');
+if (existsSync(autofillPlistPath)) {
+  const autofillPlist = readFileSync(autofillPlistPath, 'utf8');
+  const autofillPlistNext = autofillPlist.replace(
+    /(<key>(?:CFBundleShortVersionString|CFBundleVersion)<\/key>\s*<string>)[^<]*(<\/string>)/g,
+    `$1${version}$2`,
+  );
+  if (autofillPlistNext !== autofillPlist) {
+    writeFileSync(autofillPlistPath, autofillPlistNext);
+    updated.push('ios-autofill/Info.plist');
+  }
+}
+
 // CFBundleLocalizations: the languages the macOS and iOS bundles declare. iOS hands
 // the webview only those of the phone's languages the bundle declares, so a missing
 // entry opens the app in English on a phone set to that language. The shared
@@ -113,8 +139,9 @@ if (!declared) {
   console.error('sync-version: could not find SUPPORTED_LOCALES in', i18nPath);
   process.exit(1);
 }
+const appleLocale = (lang) => (lang === 'zh-TW' ? 'zh-Hant' : lang === 'zh-CN' ? 'zh-Hans' : lang);
 const localizations = [...(declared[1] ?? '').matchAll(/'([^']+)'/g)].map((m) =>
-  m[1] === 'zh-TW' ? 'zh-Hant' : m[1],
+  appleLocale(m[1]),
 );
 const LOCALIZATIONS = /(<key>CFBundleLocalizations<\/key>\s*<array>)[\s\S]*?\n([ \t]*)(<\/array>)/;
 for (const [plistRel, required] of [
@@ -167,6 +194,7 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
     ['note', notes.newMenu?.note],
     ['bookmark', notes.newMenu?.bookmark],
     ['clipPage', notes.newMenu?.clipPage],
+    ['savePictures', shell.clipper?.savePictures],
     ['task', notes.newMenu?.task],
     ['journal', notes.newMenu?.journal],
     ['files', shell.tagsRail?.files],
@@ -185,12 +213,142 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
   ].filter(([, value]) => typeof value === 'string' && value.length > 0);
   const quote = (s) => JSON.stringify(s);
   const strings = entries.map(([k, v]) => `"${k}" = ${quote(v)};\n`).join('');
-  const dir = resolve(root, 'packages/desktop/src-tauri/ios-share', `${lang === 'zh-TW' ? 'zh-Hant' : lang}.lproj`);
+  const dir = resolve(root, 'packages/desktop/src-tauri/ios-share', `${appleLocale(lang)}.lproj`);
   const stringsPath = resolve(dir, 'Localizable.strings');
-  if (existsSync(stringsPath) && readFileSync(stringsPath, 'utf8') === strings) continue;
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(stringsPath, strings);
-  updated.push(`ios-share/${lang} strings`);
+  if (writeIfChanged(stringsPath, strings)) updated.push(`ios-share/${lang} strings`);
+}
+
+// Native Phone Autofill strings: iOS ios-autofill/<lang>.lproj/Localizable.strings
+// and Android plugins/phone-autofill/android/src/main/res/values*/strings.xml.
+// Merges unique keys from locales/<lang>/autofill.json with borrowed shared keys
+// from common/security/extension/notes so no English string is duplicated.
+// Spec: docs/internal/plans/mobile-password-manager.md (section 4.2 & 6)
+const xmlEscape = (s) =>
+  s
+    .replace(/\\/g, '\\\\')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '\\"')
+    .replace(/'/g, "\\'");
+
+const androidValuesFolder = (lang) => {
+  if (lang === 'en') return 'values';
+  if (lang === 'zh-TW') return 'values-b+zh+Hant';
+  if (lang === 'zh') return 'values-zh-rCN';
+  if (lang === 'pt-BR') return 'values-pt-rBR';
+  return `values-${lang.replace('-', '-r')}`;
+};
+
+for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
+  const dirPath = resolve(root, 'packages/web/src/locales', lang);
+  const autofillPath = resolve(dirPath, 'autofill.json');
+  if (!existsSync(autofillPath)) continue;
+  const af = JSON.parse(readFileSync(autofillPath, 'utf8'));
+  const common = existsSync(resolve(dirPath, 'common.json'))
+    ? JSON.parse(readFileSync(resolve(dirPath, 'common.json'), 'utf8'))
+    : {};
+  const security = existsSync(resolve(dirPath, 'security.json'))
+    ? JSON.parse(readFileSync(resolve(dirPath, 'security.json'), 'utf8'))
+    : {};
+  const extension = existsSync(resolve(dirPath, 'extension.json'))
+    ? JSON.parse(readFileSync(resolve(dirPath, 'extension.json'), 'utf8'))
+    : {};
+  const notes = existsSync(resolve(dirPath, 'notes.json'))
+    ? JSON.parse(readFileSync(resolve(dirPath, 'notes.json'), 'utf8'))
+    : {};
+  const auth = existsSync(resolve(dirPath, 'auth.json'))
+    ? JSON.parse(readFileSync(resolve(dirPath, 'auth.json'), 'utf8'))
+    : {};
+  const shell = existsSync(resolve(dirPath, 'shell.json'))
+    ? JSON.parse(readFileSync(resolve(dirPath, 'shell.json'), 'utf8'))
+    : {};
+
+  const merged = {
+    ...af,
+    ...(af.wrongPinRemaining_one || !af.wrongPinRemaining_other ? {} : { wrongPinRemaining_one: af.wrongPinRemaining_other }),
+    ...(af.wrongPasscodeRemaining_one || !af.wrongPasscodeRemaining_other ? {} : { wrongPasscodeRemaining_one: af.wrongPasscodeRemaining_other }),
+    title: notes.settings?.groupBrand ?? 'PrivacyNotes',
+    cancel: common.actions?.cancel ?? 'Cancel',
+    done: common.actions?.done ?? 'Done',
+    save: common.actions?.save ?? 'Save',
+    fieldName: shell.filesList?.sortName ?? 'Name',
+    websiteLabel: auth.loginForm?.websiteLabel ?? 'Website',
+    usernameLabel: auth.loginForm?.usernameLabel ?? 'Username',
+    passwordLabel: auth.loginForm?.passwordLabel ?? 'Password',
+    usePinInstead: security.protectedGate?.usePinInstead ?? 'Use PIN instead',
+    usePasscodeInstead: security.protectedGate?.usePasscodeInstead ?? 'Use passcode instead',
+    enterPin: extension.logins?.unlockPin ?? 'Enter your PIN',
+    enterPasscode: extension.logins?.unlockPasscode ?? 'Enter your passcode',
+    badgeTotp: security.modal?.tabTwoFactor ?? '2FA',
+    totpCopied: extension.logins?.codeCopied ?? '2FA code copied',
+    createPasskeyButton: security.passkeysTab?.passwordSave ?? 'Save passkey',
+    active_one:
+      security.phoneAutofill?.activeStatus_one ??
+      security.phoneAutofill?.activeStatus_other ??
+      'Active - {{count}} login ready offline',
+    active_other: security.phoneAutofill?.activeStatus_other ?? 'Active - {{count}} logins ready offline',
+  };
+
+  const entries = Object.entries(merged).filter(([, v]) => typeof v === 'string' && v.length > 0);
+  const iosStrings = entries.map(([k, v]) => `"${k}" = ${JSON.stringify(v)};\n`).join('');
+  const iosDir = resolve(
+    root,
+    'packages/desktop/src-tauri/ios-autofill',
+    `${appleLocale(lang)}.lproj`,
+  );
+  const iosStringsPath = resolve(iosDir, 'Localizable.strings');
+  if (writeIfChanged(iosStringsPath, iosStrings)) updated.push(`ios-autofill/${lang} strings`);
+
+  const androidKey = (k) => 'pn_af_' + k.replace(/([A-Z])/g, '_$1').toLowerCase();
+  const androidXml =
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' +
+    entries.map(([k, v]) => `    <string name="${androidKey(k)}">${xmlEscape(v)}</string>\n`).join('') +
+    '</resources>\n';
+  const androidResDir = resolve(
+    root,
+    'packages/desktop/src-tauri/plugins/phone-autofill/android/src/main/res',
+    androidValuesFolder(lang),
+  );
+  const androidXmlPath = resolve(androidResDir, 'strings.xml');
+  if (writeIfChanged(androidXmlPath, androidXml)) updated.push(`android-autofill/${lang} strings`);
+}
+
+// Android Health Connect rationale activity strings (`src/enabled/res/values*/strings.xml`),
+// generated from `trackers.json` + borrowed `landing.json` / `common.json` keys so
+// `/translate` reaches the Play-required rationale screen automatically.
+// Spec: docs/internal/plans/health-sync.md (section 5.4)
+const xmlTextEscape = (s) => xmlEscape(s).replace(/\n/g, '\\n');
+for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
+  const dirPath = resolve(root, 'packages/web/src/locales', lang);
+  const trackersPath = resolve(dirPath, 'trackers.json');
+  if (!existsSync(trackersPath)) continue;
+  const trackers = JSON.parse(readFileSync(trackersPath, 'utf8'));
+  const hs = trackers.healthSync;
+  if (!hs?.rationaleTitle || !hs?.rationaleBody) continue;
+  const common = existsSync(resolve(dirPath, 'common.json'))
+    ? JSON.parse(readFileSync(resolve(dirPath, 'common.json'), 'utf8'))
+    : {};
+  const landing = existsSync(resolve(dirPath, 'landing.json'))
+    ? JSON.parse(readFileSync(resolve(dirPath, 'landing.json'), 'utf8'))
+    : {};
+  const hsStrings = [
+    ['pn_hs_rationale_title', hs.rationaleTitle],
+    ['pn_hs_rationale_body', hs.rationaleBody],
+    ['pn_hs_rationale_policy', landing.about?.privacyPolicy ?? 'Privacy Policy'],
+    ['pn_hs_rationale_close', common.actions?.close ?? 'Close'],
+  ];
+  const hsXml =
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' +
+    hsStrings.map(([k, v]) => `    <string name="${k}">${xmlTextEscape(v)}</string>\n`).join('') +
+    '</resources>\n';
+  const hsResDir = resolve(
+    root,
+    'packages/desktop/src-tauri/plugins/health-sync/android/src/enabled/res',
+    androidValuesFolder(lang),
+  );
+  const hsXmlPath = resolve(hsResDir, 'strings.xml');
+  if (writeIfChanged(hsXmlPath, hsXml)) updated.push(`android-health-sync/${lang} strings`);
 }
 
 console.log(

@@ -27,8 +27,8 @@ import { isImeComposing } from './imeComposing';
 import { toLocalIso } from './notesViewUtils';
 import { formatDay } from './intlFormat';
 import { Switch } from './Switch';
-import { EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_BTN, SETTINGS_BTN_PRIMARY, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_SELECT, SectionEyebrow, SettingsSegmented, SettingsTabStrip, settingsTabClass, settingsChipClass, ResetDefaultsButton } from './settingsUI';
-import { Badge, Button, Callout, DeleteButton, EditRow, FeedbackButton, GlyphTile, IconButton, IconUpgrade, ItemSwitcher, SubViewHeader, TextField, type SwitcherItem } from './ui';
+import { EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_BTN, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_SELECT, SectionEyebrow, SettingsSegmented, SettingsTabStrip, settingsTabClass, settingsChipClass, ResetDefaultsButton } from './settingsUI';
+import { Badge, Button, Callout, DeleteButton, EditRow, FeedbackButton, GlyphTile, IconButton, IconUpgrade, ItemSwitcher, ProTip, SubViewHeader, TextField, type SwitcherItem } from './ui';
 import { TimeInput } from './CalendarSettings';
 import { setCheckInCardShown, setMedicationCardShown, useMedicationCardShown } from './checkInCardSwitch';
 import { DEFAULT_CHECK_IN_TIME, setCheckInReminder, useCheckInReminder } from './checkIn';
@@ -39,7 +39,7 @@ import { addMedication, removeMedication, saveMedication } from './medicationTem
 import { MedicationEditor, describeMedication, type MedicationEdit } from './trackers/MedicationEditor';
 import { MedicationGlyph } from './trackers/icons';
 import { setMedicationReminder, useMedicationReminders } from './medicationReminders';
-import { runsOutOn, supplyLeft } from './medicationDoses';
+import { MAIN_DOSE, afterTakenStateOn, isAfterTaken, runsOutOn, supplyLeft } from './medicationDoses';
 import { useTrackerHistory } from './trackerLastLogged';
 import {
   type BuiltinTrackerId,
@@ -67,9 +67,13 @@ import {
   enableBuiltinTracker,
 } from './trackerTypes';
 import { usePaneTab } from './settingsPaneTab';
+import { canUseHealthSync } from './healthSyncRelease';
+import { readHealthSyncPrefs } from './healthSyncPrefs';
+import type { HealthMetricId } from './healthSyncTypes';
+import type { HealthSyncActions } from './HealthSyncSection';
 
-/** The pane's tabs, and the two doors that land on a part of the first one. */
-export type TrackerSetupTab = 'trackers' | 'questions' | 'custom' | 'factors' | 'medications' | 'checkIn';
+/** The pane's tabs, and the doors that land on a part of the first one. */
+export type TrackerSetupTab = 'trackers' | 'questions' | 'custom' | 'factors' | 'medications' | 'checkIn' | 'health';
 type Tab = 'general' | 'factors' | 'medications' | 'custom';
 
 /** The most custom trackers one account can have. They cost nothing to
@@ -93,6 +97,8 @@ const TYPE_GLYPHS: Record<CustomTrackerType, Icon> = {
 
 // The icon picker is a chunk of its own, as in the sidebar: it loads on the first open.
 const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ default: m.LookPicker })));
+// Health Sync loads lazily on phones only, keeping healthSyncBridge off the boot path.
+const HealthSyncSection = lazy(() => import('./HealthSyncSection').then((m) => ({ default: m.HealthSyncSection })));
 
 interface TrackerMeta { id: BuiltinTrackerId }
 
@@ -100,12 +106,16 @@ const CATEGORIES: { titleKey: string; icon: Icon; trackers: TrackerMeta[] }[] = 
   {
     titleKey: 'config.categoryMoodMind',
     icon: Smiley,
-    trackers: [{ id: 'mood' }, { id: 'emotions' }, { id: 'factors' }, { id: 'focus' }, { id: 'pain' }, { id: 'social' }],
+    trackers: [{ id: 'mood' }, { id: 'emotions' }, { id: 'factors' }, { id: 'mindfulness' }, { id: 'focus' }, { id: 'pain' }, { id: 'social' }],
   },
   {
     titleKey: 'config.categoryBodyHealth',
     icon: Heartbeat,
-    trackers: [{ id: 'sleep' }, { id: 'sleepScore' }, { id: 'heartRate' }, { id: 'bloodPressure' }, { id: 'activity' }, { id: 'medication' }, { id: 'weight' }],
+    trackers: [
+      { id: 'sleep' }, { id: 'sleepScore' }, { id: 'heartRate' }, { id: 'hrv' },
+      { id: 'bloodPressure' }, { id: 'bloodOxygen' }, { id: 'respiratoryRate' }, { id: 'bloodGlucose' },
+      { id: 'activity' }, { id: 'medication' }, { id: 'weight' }, { id: 'bodyFat' },
+    ],
   },
   {
     titleKey: 'config.categoryLifestyle',
@@ -134,7 +144,11 @@ export interface TrackerSettingsPaneProps {
   onMedicationsChange: (next: MedicationTemplate[]) => void;
   isPro: boolean;
   onOpenUpgrade: () => void;
+  onOpenReminderTitles?: () => void;
   initialTab?: string;
+  preselectHealthMetric?: HealthMetricId;
+  onConsumePreselectHealthMetric?: () => void;
+  healthSyncActions?: HealthSyncActions;
 }
 
 export function TrackerSettingsPane(p: TrackerSettingsPaneProps) {
@@ -155,31 +169,48 @@ export function TrackerSettingsPane(p: TrackerSettingsPaneProps) {
     <div className="flex-1 min-h-0 flex flex-col">
       <SettingsTabStrip role="tablist" aria-label={t('notes:settings.trackersLabel')} className="shrink-0 px-4 sm:px-6">
         {tabs.map((tb) => (
-          <button key={tb.id} type="button" data-setting={`trackers.tab.${tb.id}`} role="tab" aria-selected={tab === tb.id}
-            onClick={() => setTab(tb.id)} className={settingsTabClass(tab === tb.id)}>
-            {tb.icon}
-            {/* Custom trackers are Pro: the rocket says so on the tab, as on every
-                Pro row. It shares the label's line: the tab stacks its children,
-                and a rocket of its own would take a third line on a phone. */}
-            <span className="inline-flex items-center gap-1">
-              {tb.label}
-              {tb.pro && !p.isPro && <IconUpgrade size={12} />}
-            </span>
-          </button>
+          <ProTip key={tb.id} pro={!!(tb.pro && !p.isPro)} position="below">
+            <button type="button" data-setting={`trackers.tab.${tb.id}`} role="tab" aria-selected={tab === tb.id}
+              onClick={() => setTab(tb.id)} className={settingsTabClass(tab === tb.id)}>
+              {tb.icon}
+              {/* Custom trackers are Pro: the rocket says so on the tab, as on every
+                  Pro row. It shares the label's line: the tab stacks its children,
+                  and a rocket of its own would take a third line on a phone. */}
+              <span className="inline-flex items-center gap-1">
+                {tb.label}
+                {tb.pro && !p.isPro && <IconUpgrade size={12} />}
+              </span>
+            </button>
+          </ProTip>
         ))}
       </SettingsTabStrip>
       <div className="flex-1 min-h-0 overflow-y-auto text-pn px-6 pb-6">
         {tab === 'general' && (
           <>
             <CheckInSection />
+            {canUseHealthSync() && (
+              <Suspense fallback={null}>
+                <HealthSyncSection
+                  settings={p.settings}
+                  onSettingsChange={p.onChange}
+                  scrollIntoViewOnMount={door === 'health'}
+                  preselectMetric={p.preselectHealthMetric}
+                  onConsumePreselect={p.onConsumePreselectHealthMetric}
+                  actions={p.healthSyncActions}
+                />
+              </Suspense>
+            )}
             <TrackersSection settings={p.settings} onChange={p.onChange} door={door} customHabits={p.customHabits} onCustomHabitsChange={p.onCustomHabitsChange} isPro={p.isPro} onOpenUpgrade={p.onOpenUpgrade} />
             {/* Which trackers and habit questions are on, and the card. Custom
-                trackers, factors, medications and units are the person's own
-                lists and stay as they are. */}
+                trackers, factors, medications, units and Health Sync stay intact. */}
             <ResetDefaultsButton
               onReset={() => {
                 const d = defaultTrackerSettings();
-                p.onChange({ ...p.settings, activeBuiltins: d.activeBuiltins, habits: d.habits });
+                const hs = readHealthSyncPrefs();
+                const builtins = hs.enabled
+                  ? [...new Set([...d.activeBuiltins, ...hs.metrics])]
+                  : d.activeBuiltins;
+                p.onChange({ ...p.settings, activeBuiltins: builtins, habits: d.habits });
                 // The card's switch is this device's (checkInCardSwitch.ts).
                 setCheckInCardShown(true);
               }}
@@ -202,6 +233,7 @@ export function TrackerSettingsPane(p: TrackerSettingsPaneProps) {
             onEnableMedication={() => enableBuiltin('medication')}
             isPro={p.isPro}
             onOpenUpgrade={p.onOpenUpgrade}
+            onOpenReminderTitles={p.onOpenReminderTitles}
           />
         )}
         {tab === 'custom' && <CustomTab {...p} />}
@@ -374,15 +406,16 @@ function OwnHabits({ list, locked, showPro, onOpenUpgrade, onChange, onAdded }: 
             className="w-full"
           />
           <SettingsSegmented label={t('config.habitKind')} value={kind} onChange={setKind} options={kinds} className="flex-nowrap whitespace-nowrap" />
-          <Button
-            type="submit"
-            disabled={!cleanHabitName(draft) && !locked}
-            icon={<Plus aria-hidden="true" />}
-            pro={showPro}
-            className={HABIT_ACTIONS}
-          >
-            {t('config.addHabit')}
-          </Button>
+          <div className={`${HABIT_ACTIONS} flex justify-end`}>
+            <Button
+              type="submit"
+              disabled={!cleanHabitName(draft) && !locked}
+              icon={<Plus aria-hidden="true" />}
+              pro={showPro}
+            >
+              {t('config.addHabit')}
+            </Button>
+          </div>
         </form>
       ) : (
         <p className={`${SETTINGS_HELP} col-span-full`}>{t('config.ownHabitsFull', { max: CUSTOM_HABITS_MAX })}</p>
@@ -668,6 +701,7 @@ function MedicationsTab({
   onEnableMedication,
   isPro,
   onOpenUpgrade,
+  onOpenReminderTitles,
 }: {
   medications: MedicationTemplate[];
   onChange: (next: MedicationTemplate[]) => void;
@@ -675,6 +709,7 @@ function MedicationsTab({
   onEnableMedication: () => void;
   isPro: boolean;
   onOpenUpgrade: () => void;
+  onOpenReminderTitles?: () => void;
 }) {
   const { t } = useTranslation('trackers');
   // Reminders and the supply are Pro; the demo unlocks them and still shows the rocket.
@@ -688,7 +723,15 @@ function MedicationsTab({
   const history = useTrackerHistory();
   const days = history.map((d) => ({ date: typeof d.journalDate === 'string' ? d.journalDate : '', logs: d.medications }));
   const today = toLocalIso(new Date());
-  const draft: MedicationTemplate = { id: '', name: '', dosage: '', timing: 'morning', startedAt: today, dosageHistory: [] };
+  const draft: MedicationTemplate = {
+    id: '',
+    name: '',
+    dosage: '',
+    timing: 'morning',
+    startedAt: today,
+    dosageHistory: [],
+    doses: [{ id: MAIN_DOSE, time: '09:00', amount: 1 }],
+  };
   const add = (edit: MedicationEdit) => {
     if (!edit.name.trim()) return;
     const created = addMedication(medications, edit.name, edit.dosage);
@@ -746,7 +789,7 @@ function MedicationsTab({
       )}
       newTitle={t('common:ninja.new.medication')}
       newHelp={live.length > 0 ? t('config.newMedicationHelp') : t('config.medicationsHelp')}
-      form={<MedicationEditor key={formKey} initial={draft} remind={false} supply={null} {...pro} onSave={add} />}
+      form={<MedicationEditor key={formKey} initial={draft} remind={false} supply={null} {...pro} onOpenReminderTitles={onOpenReminderTitles} onSave={add} />}
       listIcon={Pill}
       listTitle={t('config.medicationsTitle')}
       listHelp={t('config.medicationsHelp')}
@@ -771,6 +814,7 @@ function MedicationsTab({
             supply={supplyLeft(editing, days)}
             runsOut={runsOutOn(editing, supplyLeft(editing, days), today)}
             {...pro}
+            onOpenReminderTitles={onOpenReminderTitles}
             onSave={(e) => save(editing.id, e)}
             onCancel={() => setEditingId(null)}
           />
@@ -782,6 +826,7 @@ function MedicationsTab({
         const meta = describeMedication(m, t);
         // Not yet started, or already ended: said first, the row muted.
         const state = ended ? t('medication.ended') : m.startedAt > today ? t('medication.starts', { date: formatDay(m.startedAt, 'date') }) : '';
+        const after = !state && isAfterTaken(m) ? afterTakenStateOn(m, today, days, undefined, today) : null;
         return (
           <ListRow
             key={m.id}
@@ -802,6 +847,9 @@ function MedicationsTab({
             )}
             actions={(
               <>
+                {after && after.overdueDays > 0 && <Badge tone="warning">{t('medication.overdueShort', { count: after.overdueDays })}</Badge>}
+                {after && after.overdueDays === 0 && after.daysUntil > 0 && after.nextDay && <Badge tone="info">{t('medication.daysLeftShort', { count: after.daysUntil })}</Badge>}
+                {after && after.overdueDays === 0 && !after.takenOnDay && after.dueNow && <Badge tone="info">{t('medication.dueToday')}</Badge>}
                 {unlocked && left !== null && <Badge>{t('medication.leftShort', { count: left })}</Badge>}
                 <IconButton position="start" label={t('medication.editMedication')} onClick={() => setEditingId(m.id)}>
                   <PencilSimple aria-hidden="true" />
@@ -1256,14 +1304,9 @@ function AddCustomView({
             </div>
           </div>
           {!initial && (
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className={`${SETTINGS_BTN_PRIMARY} ms-auto`}
-            >
-              {t('common:actions.create')}
-              {showPro && <IconUpgrade size={14} />}
-            </button>
+            <div className="ms-auto">
+              <Button action="create" variant="primary" pro={showPro} onClick={handleSubmit} />
+            </div>
           )}
         </div>
         {initial && onCancel && <EditRow onSave={handleSubmit} onCancel={onCancel} />}

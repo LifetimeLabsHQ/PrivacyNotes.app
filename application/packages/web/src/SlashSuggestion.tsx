@@ -22,8 +22,9 @@ import { Fragment, forwardRef, useEffect, useImperativeHandle, useRef, useState 
 import { useTranslation } from 'react-i18next';
 import i18n from './i18n';
 import {
-  BellSimple,
+  CalendarBlank,
   CalendarDot,
+  Flag,
   MathOperations,
   TextHFive,
   TextHFour,
@@ -37,6 +38,7 @@ import {
 import { CALLOUT_PICKER_TYPES, type CalloutType } from './calloutTypes';
 import { smartToggleHeading } from './editorToolbarParts';
 import { hasTaskReminderInItem } from './editorTaskReminder';
+import { hasTaskPriorityInItem } from './editorTaskPriority';
 import { formatBarItem } from './formatBar';
 import { formatInstant, toLocalIso } from './intlFormat';
 import { noteRecentId, readRecentIds } from './recentIds';
@@ -120,7 +122,7 @@ const EXTRA_KEYWORDS: Record<string, string> = {
   date: 'today calendar',
   dateTime: 'now timestamp clock',
   icon: 'emoji logo glyph symbol',
-  location: 'map place pin address',
+  location: 'map place pin address gpx kml kmz geojson track route hike',
   doodle: 'draw sketch pen scribble',
   image: 'photo picture upload',
   fromFiles: 'gallery files vault picture',
@@ -251,6 +253,7 @@ export function resolveSlashSmartDate(query: string, now = new Date()): { iso: s
 export interface SlashSuggestionOptions {
   getActions: () => readonly SlashAction[];
   openReminder: (anchor: HTMLElement, taskPos: number) => void;
+  openPriority?: (anchor: HTMLElement, taskPos: number) => void;
   isPro: () => boolean;
   proUnlocked: () => boolean;
   onUpgrade: () => void;
@@ -340,9 +343,9 @@ export function buildSlashEntries(
       id: 'remind',
       group: 'insert',
       label: i18n.t(hasReminder ? 'shell:taskReminder.edit' : 'shell:taskReminder.set'),
-      icon: BellSimple,
+      icon: CalendarBlank,
       inline: true,
-      keywords: 'remind reminder alarm due alert notification task',
+      keywords: 'date due schedule remind reminder alarm alert notification task',
       recordRecent: false,
       run: () => {
         const currentPos = enclosingTaskItemPos(editor.state, editor.state.selection.from);
@@ -352,6 +355,25 @@ export function buildSlashEntries(
         opts.openReminder(anchor, currentPos);
       },
     });
+    if (opts.openPriority) {
+      const hasPriority = taskNode ? hasTaskPriorityInItem(taskNode) : false;
+      base.push({
+        id: 'priority',
+        group: 'insert',
+        label: i18n.t(hasPriority ? 'shell:taskPriority.edit' : 'shell:taskPriority.set'),
+        icon: Flag,
+        inline: true,
+        keywords: 'priority p1 p2 p3 high medium low urgent flag task',
+        recordRecent: false,
+        run: () => {
+          const currentPos = enclosingTaskItemPos(editor.state, editor.state.selection.from);
+          if (currentPos === null) return;
+          const dom = editor.view.nodeDOM(currentPos);
+          const anchor = dom instanceof HTMLElement ? dom : (editor.view.dom as HTMLElement);
+          opts.openPriority?.(anchor, currentPos);
+        },
+      });
+    }
   }
 
   if (inCell) {
@@ -702,6 +724,7 @@ export const SlashSuggestion = Extension.create<SlashSuggestionOptions>({
     return {
       getActions: () => [],
       openReminder: () => {},
+      openPriority: undefined,
       isPro: () => false,
       proUnlocked: () => false,
       onUpgrade: () => {},

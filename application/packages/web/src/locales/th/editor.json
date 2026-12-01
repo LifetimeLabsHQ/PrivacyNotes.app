@@ -292,6 +292,9 @@
     "collapse": "ยุบส่วน",
     "expand": "ขยายส่วน"
   },
+  "completedTasks": {
+    "title": "เสร็จแล้ว"
+  },
   "math": {
     "sourceLabel": "ซอร์ส LaTeX"
   },
@@ -373,6 +376,8 @@
     "columnCount_other": "{{count}} คอลัมน์",
     "cardCount_other": "{{count}} การ์ด",
     "addColumn": "เพิ่มคอลัมน์",
+    "syncDone": "ย้ายรายการที่ทำเครื่องหมายไปที่เสร็จแล้ว",
+    "doneColumn": "คอลัมน์เสร็จแล้ว",
     "removeBoard": "นำบอร์ดออก",
     "moveTo": "ย้ายไปที่"
   },

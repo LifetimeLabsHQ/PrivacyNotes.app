@@ -27,11 +27,14 @@ import { useTranslation } from 'react-i18next';
 import i18n from './i18n';
 import type { Editor, Range } from '@tiptap/core';
 import { PluginKey, type EditorState } from '@tiptap/pm/state';
+import type { LocalNote } from './db';
 import { textMatcher } from './textMatch';
 import { noteLinkKey, noteLinkTarget, parseNoteLinkTarget, resolveNoteLinkMatches } from './noteLinks';
 import { headingsFromDoc, uniqueHeadings, type NoteHeadingsAnswer } from './noteHeadings';
 import { placeAtCaret } from './usePopoverPosition';
 import { OverflowTip } from './OverflowTip';
+import { typeGlyph } from './NoteRow';
+import { traitsOf } from './noteTypes';
 import { Divider, SuggestionItem, SuggestionPopup } from './ui';
 
 /* ------------------------------------------------------------------ */
@@ -45,6 +48,8 @@ const LISTENERS_KEY = '__wikiLinkListeners';
 export type NoteTitleEntry = {
   id: string;
   title: string;
+  /** Item kind (note, link, task, ...), for its icon and label in the `[[` menu. */
+  type?: LocalNote['type'];
   /** Target note is archived (muted styling on note-links). */
   archived?: boolean;
 };
@@ -219,7 +224,7 @@ interface SuggestionListRef {
  * headings and inserts nothing of its own.
  */
 type LinkSuggestionEntry =
-  | { kind: 'note'; id: string; title: string }
+  | { kind: 'note'; id: string; title: string; type?: LocalNote['type'] }
   | { kind: 'heading'; id: string; title: string; level: number; target: string; note: string }
   | { kind: 'info'; id: string; title: string; note: string };
 
@@ -231,7 +236,7 @@ interface SuggestionListProps {
 
 const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
   ({ items, query, command }, ref) => {
-    const { t } = useTranslation('editor');
+    const { t } = useTranslation(['editor', 'notes', 'shell']);
     const [selectedIndex, setSelectedIndex] = useState(0);
     const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -299,7 +304,7 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
       return (
         <SuggestionPopup
           ref={listRef}
-          className="z-50 min-w-[min(18rem,calc(100vw-16px))] w-max max-w-[min(32rem,calc(100vw-16px))]"
+          className="z-50 min-w-[min(22rem,calc(100vw-16px))] w-max max-w-[min(38rem,calc(100vw-16px))]"
         >
           <OverflowTip text={headingsLabel} className="block">
             <div className="px-3 pt-1 pb-1 text-small text-pn-muted truncate" dir="auto">
@@ -327,22 +332,41 @@ const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>(
       );
     }
 
+    // Count visible rows sharing a note-link key so a plain note colliding
+    // with a bookmark (or another item) also shows its type label.
+    const keyCounts = new Map<string, number>();
+    for (const item of items) {
+      if (item.kind !== 'note') continue;
+      const k = noteLinkKey(item.title);
+      if (k) keyCounts.set(k, (keyCounts.get(k) ?? 0) + 1);
+    }
+
     return (
       <SuggestionPopup
         ref={listRef}
-        className="z-50 min-w-[min(18rem,calc(100vw-16px))] w-max max-w-[min(32rem,calc(100vw-16px))]"
+        className="z-50 min-w-[min(22rem,calc(100vw-16px))] w-max max-w-[min(38rem,calc(100vw-16px))]"
       >
-        {items.map((item, index) => (
-          <OverflowTip key={item.id} text={item.title} className="block">
-            <SuggestionItem
-              active={index === selectedIndex}
-              onSelect={() => pick(item)}
-              onMouseEnter={() => setSelectedIndex(index)}
-              className="py-2"
-              label={highlightMatch(item.title, query)}
-            />
-          </OverflowTip>
-        ))}
+        {items.map((item, index) => {
+          const type = item.kind === 'note' ? item.type : undefined;
+          const glyph = type ? typeGlyph(type) : null;
+          const showType = Boolean(
+            type && (type !== 'note' || (keyCounts.get(noteLinkKey(item.title)) ?? 0) > 1),
+          );
+          return (
+            <OverflowTip key={item.id} text={item.title} className="block">
+              <SuggestionItem
+                active={index === selectedIndex}
+                icon={glyph ? <glyph.Icon className={glyph.color} /> : undefined}
+                onSelect={() => pick(item)}
+                onMouseEnter={() => setSelectedIndex(index)}
+                className="py-2"
+                label={highlightMatch(item.title, query)}
+                shortcut={showType ? t(traitsOf(type).labelKey as never) : undefined}
+                shortcutClassName="hidden sm:inline"
+              />
+            </OverflowTip>
+          );
+        })}
         {showCreate && (
           <>
             {items.length > 0 && <Divider />}
@@ -408,7 +432,7 @@ export function wikiLinkSuggestion(editor: Editor): ReturnType<typeof Suggestion
       const headings = headingItems(editor, query);
       if (headings) return headings;
       const titles = getNoteTitles(editor);
-      const asItem = (e: NoteTitleEntry): LinkSuggestionEntry => ({ kind: 'note', id: e.id, title: e.title });
+      const asItem = (e: NoteTitleEntry): LinkSuggestionEntry => ({ kind: 'note', id: e.id, title: e.title, type: e.type });
       if (!query) return titles.slice(0, 20).map(asItem);
       return ranked(titles, query, (e) => e.title).slice(0, 20).map(asItem);
     },

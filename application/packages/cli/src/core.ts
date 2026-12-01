@@ -31,8 +31,8 @@ const bytesToBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString
 const bytesToHex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex');
 const hexToBytes = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, 'hex'));
 
-/** Exit codes. Spec: docs/internal/plans/agent-cli.md (section 3.5) */
-export const EXIT = { ok: 0, refused: 1, input: 2, notConnected: 3, network: 4 } as const;
+/** Exit codes. Spec: docs/internal/plans/agent-cli.md (section 3.5); docs/internal/plans/cli-local-access.md (section 3.3) */
+export const EXIT = { ok: 0, refused: 1, input: 2, notConnected: 3, network: 4, conflict: 5 } as const;
 
 /** A refusal `privacynotes` can explain: an exit code, a stable id for `--json`, the
  *  badge, one line of detail and, where there is one, the fix. */
@@ -43,6 +43,7 @@ export class CliError extends Error {
     readonly title: string,
     readonly detail: string,
     readonly fix?: string,
+    readonly extra?: Record<string, unknown>,
   ) {
     super(detail);
   }
@@ -102,28 +103,81 @@ export interface Args {
   positional: string[];
   title?: string;
   tags: string[];
+  folder?: string;
+  type?: string;
+  archived: boolean;
+  trashed: boolean;
+  limit?: number;
+  cursor?: string;
+  to?: string;
+  add: string[];
+  remove: string[];
+  base?: string;
+  append: boolean;
   json: boolean;
   help: boolean;
   version: boolean;
 }
 
+const splitList = (raw: string): string[] => raw.split(',').map((t) => t.trim()).filter(Boolean);
+
 export function parseArgs(argv: string[]): Args {
-  const out: Args = { command: null, positional: [], tags: [], json: false, help: false, version: false };
+  const out: Args = {
+    command: null,
+    positional: [],
+    tags: [],
+    archived: false,
+    trashed: false,
+    add: [],
+    remove: [],
+    append: false,
+    json: false,
+    help: false,
+    version: false,
+  };
+  let literal = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
+    if (literal) {
+      if (out.command === null) out.command = a;
+      else out.positional.push(a);
+      continue;
+    }
+    if (a === '--') {
+      literal = true;
+      continue;
+    }
     const value = (name: string): string => {
       const eq = a.indexOf('=');
       if (eq > 0) return a.slice(eq + 1);
       const next = argv[++i];
-      if (next === undefined) throw new CliError(EXIT.input, 'bad_option', 'MISSING VALUE', `${name} needs a value.`, `privacynotes save ${name} ...`);
+      if (next === undefined) throw new CliError(EXIT.input, 'bad_option', 'MISSING VALUE', `${name} needs a value.`, `privacynotes ${out.command ?? 'save'} ${name} ...`);
       return next;
     };
     if (a === '--json') out.json = true;
     else if (a === '--help' || a === '-h') out.help = true;
     else if (a === '--version' || a === '-v') out.version = true;
+    else if (a === '--archived') out.archived = true;
+    else if (a === '--trashed') out.trashed = true;
+    else if (a === '--append') out.append = true;
     else if (a === '--title' || a.startsWith('--title=')) out.title = value('--title');
-    else if (a === '--tag' || a.startsWith('--tag=') || a === '--tags' || a.startsWith('--tags=')) {
-      out.tags.push(...value('--tag').split(',').map((t) => t.trim()).filter(Boolean));
+    else if (a === '--folder' || a.startsWith('--folder=')) out.folder = value('--folder');
+    else if (a === '--type' || a.startsWith('--type=')) out.type = value('--type');
+    else if (a === '--cursor' || a.startsWith('--cursor=')) out.cursor = value('--cursor');
+    else if (a === '--to' || a.startsWith('--to=')) out.to = value('--to');
+    else if (a === '--base' || a.startsWith('--base=')) out.base = value('--base');
+    else if (a === '--limit' || a.startsWith('--limit=')) {
+      const raw = value('--limit');
+      if (!/^\d+$/.test(raw) || Number(raw) < 1) {
+        throw new CliError(EXIT.input, 'bad_option', 'BAD LIMIT', `--limit must be a positive whole number (got "${raw}").`);
+      }
+      out.limit = Number(raw);
+    } else if (a === '--tag' || a.startsWith('--tag=') || a === '--tags' || a.startsWith('--tags=')) {
+      out.tags.push(...splitList(value('--tag')));
+    } else if (a === '--add' || a.startsWith('--add=')) {
+      out.add.push(...splitList(value('--add')));
+    } else if (a === '--remove' || a.startsWith('--remove=')) {
+      out.remove.push(...splitList(value('--remove')));
     } else if (a.startsWith('--')) throw new CliError(EXIT.input, 'bad_option', 'UNKNOWN OPTION', `privacynotes does not know ${a}.`, 'privacynotes --help');
     else if (out.command === null) out.command = a;
     else out.positional.push(a);
@@ -316,38 +370,58 @@ export async function forget(fetchFn: Fetch, base: string, connection: Connectio
   }
 }
 
-export const HELP = `privacynotes - add notes to PrivacyNotes from a terminal or an AI agent
+export const HELP = `privacynotes - work with PrivacyNotes from a terminal or an AI agent
 
 Usage:
-  privacynotes login        Connect this computer. Make a code in
-                            Settings > CLI, then paste it here (or pipe
-                            it in: privacynotes login < code.txt).
+  privacynotes login        Connect this computer for cloud inbox saves.
+                            Make a code in Settings > CLI, then paste it
+                            here (or pipe it in: privacynotes login < code.txt).
   privacynotes save [FILE] [options]
                             Add a note from FILE, or from stdin.
       --title TEXT          The title. Default: the first # heading,
                             else the first line.
       --tag a,b             Tags (repeat or comma-separate).
+      --folder F            Folder id or path (requires local access on).
                             On Windows, pipe the note in (type note.md |
                             privacynotes save): cmd can change % signs
                             and quotes in words typed on the line.
-  privacynotes mcp          Run as an MCP server, so an AI app with no
-                            terminal can save notes. In the app's MCP
-                            settings:
+  privacynotes ls [options] List notes in local access scope.
+      --folder F            Filter by folder id or path (/ for outside folders).
+      --tag T               Filter by tag (stored or inline #tag).
+      --type T              Filter by type: note, task or journal.
+      --archived            Include archived notes.
+      --trashed             List trashed notes instead of active ones.
+      --limit N             Page size (default 50, max 200).
+      --cursor C            Next page cursor from a prior ls.
+  privacynotes search QUERY [--limit N] [--archived]
+                            Search notes in local access scope.
+  privacynotes cat ID       Print one note's Markdown (--json adds metadata).
+  privacynotes folders      List folders in local access scope.
+  privacynotes tags         List tags on notes in local access scope.
+  privacynotes mv ID... --to F
+                            Move up to 100 notes into folder F (/ for unfiled).
+  privacynotes tag ID... [--add a,b] [--remove c]
+                            Add or remove stored tags on up to 100 notes.
+  privacynotes edit ID --base REV [FILE]
+                            Replace a note's body if rev still matches.
+  privacynotes edit ID --append [FILE]
+                            Append Markdown to the end of a note.
+  privacynotes rm ID...     Move up to 100 notes to the trash.
+  privacynotes restore ID...
+                            Restore up to 100 trashed notes in scope.
+  privacynotes mcp          Run as an MCP server over stdio. In your AI app's
+                            MCP settings:
                             "command": "privacynotes", "args": ["mcp"]
-  privacynotes status       Show the connection saved on this computer.
-                            It does not ask the server: a computer
-                            removed in Settings > CLI shows as connected
-                            until a save is refused.
-  privacynotes logout       Disconnect this computer.
+  privacynotes status       Show cloud connection and local access status.
+  privacynotes logout       Disconnect this computer's cloud inbox token.
 
 Options for every command:
   --json                    Print the result as JSON.
   --help, --version
 
-Each note goes to your Agent folder. It shows in your apps after one of
-them opens and syncs. A note that no app picks up within 90 days is
-deleted from the server. privacynotes can only add notes: it cannot open, change
-or delete the notes you have.
+Local commands talk to the running, unlocked PrivacyNotes desktop app when
+local access is turned on in Settings > CLI. Cloud saves work even when the
+app is closed and show after the next sync.
 
-Exit codes: 0 done, 1 refused by the server, 2 bad input,
-3 not connected, 4 no network.`;
+Exit codes: 0 done, 1 refused, 2 bad input, 3 not connected or unreachable,
+4 timeout or no network, 5 conflict or note open in the app.`;

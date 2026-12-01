@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react';
+import { MAC_DRAG_PROPS } from '../macTitlebar';
 
 /**
  * @catalog ListPaneHeader
@@ -18,8 +19,9 @@ export function ListPaneHeader({
 }) {
   return (
     <div
+      {...MAC_DRAG_PROPS}
       {...rest}
-      className={`shrink-0 h-11 md:h-14 px-3 border-b border-divider flex items-center justify-between gap-2${className ? ` ${className}` : ''}`}
+      className={`pn-mac-edge-head shrink-0 h-11 md:h-14 px-3 border-b border-divider flex items-center justify-between gap-2${className ? ` ${className}` : ''}`}
     >
       {children ?? (
         <>

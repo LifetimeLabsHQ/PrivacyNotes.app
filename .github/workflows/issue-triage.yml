@@ -1,0 +1,47 @@
+# Checks newly opened public issues against the live Help center, Changelog,
+# Roadmap, and existing issues using Gemini Flash. Answers disguised support
+# questions (routing follow-ups to r/PrivacyNotes), catches already-built or
+# planned features, flags duplicates, surfaces directly relevant Help pages,
+# and nudges thin bug reports for repro steps. Stays silent otherwise and never
+# closes issues automatically.
+#
+# Requires repository secret GEMINI_API_KEY (Settings > Secrets and variables >
+# Actions > Secrets). Optional repository variable GEMINI_MODEL overrides the
+# default model (gemini-flash-lite-latest). When GEMINI_API_KEY is unset the
+# script exits cleanly without commenting.
+
+name: Issue triage
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Issue number to triage (e.g. 1062)'
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-triage-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    if: ${{ github.event_name == 'workflow_dispatch' || (!github.event.issue.pull_request && !endsWith(github.event.issue.user.login, '[bot]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check docs and roadmap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+        run: node .github/scripts/issue-triage.mjs

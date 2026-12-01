@@ -113,8 +113,15 @@ export default function NinjaWindow() {
     const apply = (frame: NinjaFrame) => {
       if (frame.locked || !frame.html) {
         root.replaceChildren();
+        input.value = '';
+        seq = 0;
+        shown = '';
         setLocked(true);
         setQueue(!!frame.queue);
+        if (frame.wipe) {
+          setDraft(EMPTY_DRAFT);
+          setNoteMode(false);
+        }
         return;
       }
       setLocked(false);

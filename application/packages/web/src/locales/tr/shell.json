@@ -59,9 +59,14 @@
     "copied": "Kopyalandı!",
     "copyField": "{{label}} alanını kopyala",
     "reveal": "Göster",
+    "largeType": "Büyük yazıyla göster",
+    "largeTypeLower": "Küçük harf",
+    "largeTypeUpper": "Büyük harf",
+    "largeTypeDigit": "Rakam",
+    "largeTypeSymbol": "Simge",
     "fieldUrl": "URL",
     "fieldUser": "Kullanıcı",
-    "fieldPass": "Parola",
+    "dropFilesHint": "Seçmek için tıklayın veya dosyaları buraya bırakın",
     "fieldName": "Ad",
     "fieldNumber": "Numara",
     "fieldExpires": "Son kullanma",
@@ -79,7 +84,17 @@
     "expiryNeedsBoth": "Son kullanma için hem ay hem yıl gerekir; ya da ikisini de boş bırakın.",
     "customField": "Özel alan",
     "fieldNeedsName": "Her özel alana bir ad verin.",
-    "saveFailed": "Kaydedilemedi. Değişiklikleriniz hâlâ burada."
+    "saveFailed": "Kaydedilemedi. Değişiklikleriniz hâlâ burada.",
+    "expired": "Süresi doldu",
+    "expiresToday": "Bugün süresi doluyor",
+    "expiresIn_other": "{{count}} gün içinde süresi doluyor",
+    "expiredHint": "Bu öğenin süresi doldu.",
+    "expiryOptional": "İsteğe bağlı son kullanma tarihi",
+    "expiryReminder": "Son kullanma hatırlatıcısı",
+    "expiryReminderDefault": "Varsayılan ({{alert}})",
+    "expiryReminderNone": "Hatırlatıcı yok",
+    "clearExpiry": "Son kullanma tarihini temizle",
+    "expiresIn_one": "{{count}} gün içinde süresi doluyor"
   },
   "fileTypes": {
     "audio": "Ses",
@@ -159,6 +174,9 @@
     "bookmarks": "Yer imleri",
     "contacts": "Kişiler",
     "calendar": "Takvim"
+  },
+  "helpMenu": {
+    "learn": "Öğren"
   },
   "browseToggle": {
     "label": "Şuna göre göz at",
@@ -241,8 +259,7 @@
     "endsAt": "Bitiş saati",
     "noEnd": "Yok",
     "removeFromCalendar": "Takvimden kaldır",
-    "makeEvent": "Tekrarlamak için <b>Etkinlik</b> türüne dönüştürün",
-    "repeatRemoved": "Tekrar kaldırılır"
+    "repeatRemoved": "Günlüğe dönüştürmek tekrarı kaldırır"
   },
   "selectionToolbar": {
     "exitSelection": "Seçimden çık",
@@ -294,7 +311,7 @@
     "groupsByLetter": "İlk harfe göre gruplandı",
     "groupsNoneForSize": "Boyuta göre sıralamada kullanılamaz",
     "compactRows": "Kompakt satırlar",
-    "compactRowsHint": "Simge yok, daha az boşluk",
+    "compactRowsHint": "Simge yok, kısa tarih, daha az boşluk",
     "moodCalendar": "Ruh hallerini takvimde göster"
   },
   "backfillPopover": {
@@ -481,7 +498,7 @@
     "quickAddPlaceholder": "Bağlantı yapıştırın veya yazın…",
     "urlLabel": "Yer imi (URL)",
     "urlInvalid": "example.com veya https://example.com/page gibi bir web adresi girin.",
-    "urlDuplicate": "Bu URL zaten başka bir yer iminde, bu yüzden değişiklik kaydedilmedi.",
+    "urlDuplicate": "Başka bir yer imi zaten bu URL'yi kullanıyor.",
     "copiedUrl": "Bağlantı kopyalandı",
     "emptyNone": "Henüz yer imi yok.",
     "emptyTitle": "Saklamaya değer siteleri kaydedin",
@@ -620,7 +637,13 @@
   "tabStrip": {
     "label": "Açık sekmeler",
     "close": "Kapat: {{title}}",
-    "moreTabs": "Daha fazla sekme"
+    "moreTabs": "Daha fazla sekme",
+    "buttonLabel_other": "{{count}} açık sekme",
+    "newTab": "Yeni sekme",
+    "findNote": "Not bul",
+    "openInTabPrompt": "Yeni sekmede bir not aç...",
+    "empty": "Açık sekme yok",
+    "buttonLabel_one": "{{count}} açık sekme"
   },
   "shareInbox": {
     "saved": "PrivacyNotes'a kaydedildi",
@@ -657,6 +680,7 @@
   "spaces": {
     "label": "Alan",
     "all": "Tümü",
+    "allSpaces": "Tüm alanlar",
     "personal": "Kişisel",
     "work": "İş",
     "moveToWork": "<b>İş</b> alanına taşı",
@@ -682,6 +706,7 @@
     "moveToNextWeek": "Gelecek haftaya taşı",
     "deleteEvent": "Etkinliği sil",
     "openContact": "Kişiyi aç",
+    "openVaultItem": "Kasa öğesini aç",
     "newOnDay": "Bu güne yeni etkinlik",
     "showDay": "Bu günü göster",
     "countFrom": "Günleri buradan say",
@@ -720,9 +745,11 @@
       "note": "Notlar",
       "task": "Görev listeleri",
       "journal": "Günlük kayıtları",
-      "contact": "Doğum günleri ve tarihler"
+      "contact": "Doğum günleri ve tarihler",
+      "vault": "Kasa son kullanma tarihleri"
     },
     "birthdays": "Doğum günleri",
+    "vaultExpiry": "{{name}} süresi doluyor",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} {{count}} yaşına giriyor",
     "birthdayAge_other": "{{name}} {{count}} yaşına giriyor",
@@ -761,11 +788,16 @@
     "allOccurrences": "Tüm tekrarlar",
     "label": "Tekrar",
     "never": "Tekrarlanmaz",
+    "dailySingle": "Her gün",
     "daily_other": "{{count}} günde bir",
     "weekdays": "Hafta içi her gün (pazartesiden cumaya)",
+    "weeklySingle": "Her hafta {{days}}",
     "weekly_other": "{{count}} haftada bir, {{days}}",
+    "monthlyDaySingle": "Her ayın {{day}}. günü",
     "monthlyDay_other": "{{count}} ayda bir, ayın {{day}}. günü",
+    "monthlyNthSingle": "Her ay {{nth}} {{weekday}}",
     "monthlyNth_other": "{{count}} ayda bir, {{nth}} {{weekday}}",
+    "yearlySingle": "Her yıl {{date}}",
     "yearly_other": "{{count}} yılda bir, {{date}}",
     "withUntil": "{{rule}}, {{date}} tarihine kadar",
     "withCount_other": "{{rule}}, {{count}} kez",
@@ -799,11 +831,11 @@
     "apply": "Uygula",
     "times_one": "{{count}} kez",
     "withCount_one": "{{rule}}, {{count}} kez",
-    "yearly_one": "Her yıl {{date}}",
-    "monthlyNth_one": "Her ay {{nth}} {{weekday}}",
-    "monthlyDay_one": "Her ayın {{day}}. günü",
-    "weekly_one": "Her hafta {{days}}",
-    "daily_one": "Her gün"
+    "yearly_one": "{{count}} yılda bir, {{date}}",
+    "monthlyNth_one": "{{count}} ayda bir, {{nth}} {{weekday}}",
+    "monthlyDay_one": "{{count}} ayda bir, ayın {{day}}. günü",
+    "weekly_one": "{{count}} haftada bir, {{days}}",
+    "daily_one": "{{count}} günde bir"
   },
   "alerts": {
     "label": "Uyarı",
@@ -817,6 +849,7 @@
     "onDayAt": "O gün saat {{time}}",
     "daysBeforeAt_other": "{{count}} gün önce saat {{time}}",
     "custom": "Özel",
+    "specificDate": "Belirli bir tarih",
     "max": "En fazla beş uyarı.",
     "units": {
       "minutes": "dakika",
@@ -828,6 +861,8 @@
     "remove": "{{alert}} uyarısını kaldır",
     "reminder": "Hatırlatıcı",
     "medication": "İlaç hatırlatıcısı",
+    "vaultExpiry": "Kasa öğesinin süresi yakında doluyor",
+    "expiresOn": "Son kullanma: {{date}}",
     "snooze": "10 dk ertele",
     "offOnPhone": "Bu telefonda hatırlatıcılar kapalı",
     "turnOn": "Etkinleştir",
@@ -838,23 +873,47 @@
     "minutesBefore_one": "{{count}} dakika önce"
   },
   "taskReminder": {
-    "set": "Hatırlatıcı ayarla",
-    "edit": "Hatırlatıcıyı düzenle",
+    "set": "Tarih ayarla",
+    "edit": "Tarihi düzenle",
     "laterToday": "Bugün daha sonra",
-    "pickDateTime": "Tarih ve saat seç",
+    "startDate": "Başlangıç tarihi",
+    "dueDate": "Bitiş tarihi",
+    "onDueDate": "Bitiş tarihinde",
+    "pickDateTime": "Tarih seç",
     "dateTime": "Tarih ve saat",
-    "remove": "Hatırlatıcıyı kaldır",
+    "remove": "Tarihi kaldır",
+    "filterLabel": "Tarihe göre filtrele",
+    "filterUpcoming": "Yaklaşan",
+    "noTasksToday": "Bugüne ait görev yok",
+    "noTasksUpcoming": "Yaklaşan görev yok",
     "onSchedule": "Zamanlamaya göre",
     "afterCompletion": "Tamamlandıktan sonra",
     "afterDone": "Tamamlandıktan {{count}} {{unit}} sonra",
     "afterDoneHint": "Bu görevi işaretlediğiniz günden itibaren sayar.",
     "weekdaysShort": "Hafta içi",
+    "everyWeek": "Her hafta",
     "everyWeeks_other": "{{count}} haftada bir",
+    "everyMonth": "Her ay",
     "everyMonths_other": "{{count}} ayda bir",
+    "everyYear": "Her yıl",
     "everyYears_other": "{{count}} yılda bir",
-    "everyYears_one": "Her yıl",
-    "everyMonths_one": "Her ay",
-    "everyWeeks_one": "Her hafta"
+    "everyYears_one": "{{count}} yılda bir",
+    "everyMonths_one": "{{count}} ayda bir",
+    "everyWeeks_one": "{{count}} haftada bir"
+  },
+  "taskPriority": {
+    "set": "Öncelik belirle",
+    "edit": "Önceliği değiştir",
+    "clear": "Önceliği temizle",
+    "filterLabel": "Önceliğe göre filtrele",
+    "level": {
+      "1": "Yüksek",
+      "2": "Orta",
+      "3": "Düşük"
+    }
+  },
+  "taskDone": {
+    "label": "Tamamlandı: {{when}}"
   },
   "quickAdd": {
     "group": "Oluştur",
@@ -901,6 +960,13 @@
       "writeNote": "Not yaz"
     },
     "keepAsText": "Bunu metin olarak bırak",
+    "plainHint": "Sembol gerekmez: {{words}}",
+    "plainHintApply": "Günlük kelimeleri kullanmak için tıklayın",
+    "appsHint": {
+      "label": "Başka bir uygulamadan mı geliyorsunuz?",
+      "detail": "Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian ve todo.txt söz dizimlerini de anlar",
+      "sample": "Anna ile kahve iç #arkadaşlar @13:00 t60m p1"
+    },
     "placeholder": "Başlık, gün, saat, tekrar...",
     "example": "Deneyin: {{example}}",
     "examples": {
@@ -939,6 +1005,11 @@
         "examples": "1 saat önce · hatırlat 10 dk",
         "insert": "1 saat önce"
       },
+      "priority": {
+        "label": "Öncelik",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Klasör ve etiket",
         "examples": "/Seyahat · #okul",
@@ -956,7 +1027,7 @@
       },
       "append": {
         "label": "Mevcut bir listeye veya nota ekleyin",
-        "examples": "süt, yumurta >> Market · bankayı ara >> İşler",
+        "examples": "süt, yumurta >> Market · yarın 09:00 p1 dişçiyi ara >> İşler",
         "insert": "süt, yumurta >>"
       }
     },
@@ -1110,6 +1181,32 @@
     "turnOffTitle": "CLI kapatılsın mı?",
     "turnOffHint": "Bağlı her bilgisayarın bağlantısı kesilir. Agent klasörü, notlarıyla birlikte normal bir klasör olarak kalır.",
     "demoSignUp": "privacynotes'u bağlamak için kaydolun",
+    "localTitle": "Bu bilgisayardaki notları okuyun ve yönetin",
+    "localSub": "PrivacyNotes açık ve kilidi açıkken privacynotes'un ve yapay zekâ uygulamalarının notlarınızla çalışmasına izin verin.",
+    "localStatusError": "Başlatılamadı",
+    "localErrorTitle": "Bu bilgisayarda yerel erişim başlatılamadı",
+    "localStoppedHint": "Yinelenen zaman aşımlarından sonra yerel erişim durduruldu. Yeniden başlatmak için kapatıp açın.",
+    "localSeeHeading": "Ajanların görebilecekleri",
+    "localAgentLocked": "Her zaman dahil",
+    "localUnfiled": "Klasör dışındaki notlar",
+    "localAddFolder": "Bir klasör ekle...",
+    "localRemoveFolder": "{{name}} klasörünü yerel erişimden kaldır",
+    "localSeeHelp": "Kasa öğeleri, PIN arkasındaki notlar ve korumalı bölümler hiçbir zaman paylaşılmaz. Paylaşılan bir klasör, üstündeki klasörlerin adlarıyla birlikte görünür.",
+    "localDoHeading": "Ajanların yapabilecekleri",
+    "localActRead": "Oku",
+    "localActReadHelp": "Yukarıdaki klasörlerdeki notları listeler, arar ve okur. Yerel erişim açıkken her zaman açıktır.",
+    "localActAdd": "Not ekle",
+    "localActOrganize": "Taşı ve etiketle",
+    "localActEdit": "Notları düzenle",
+    "localActEditHelp": "Bir ajan, açık olan notunuzu düzenleyemez. Bir ajanın düzenlemelerinden önceki metin, notun Geçmiş bölümünde saklanır.",
+    "localActTrash": "Çöp kutusuna taşı",
+    "localActTrashHelp": "Çöp kutusu, çöp kutusu ayarınızda belirlenen süreden sonra kendiliğinden boşalır.",
+    "localNoticeAi": "Bir notu okuyan yapay zekâ uygulaması, metnini kendisini çalıştıran şirkete gönderebilir.",
+    "localNoticeUser": "Bu açıkken, bu bilgisayarda hesabınız altında çalışan herhangi bir program bunu kullanabilir.",
+    "localNoticeTray": "Sistem tepsisinde PrivacyNotes kilidi açık kalır, bu yüzden siz uygulamayı kilitleyene veya çıkana kadar kullanılabilir kalır.",
+    "localTrayHint": "PrivacyNotes açık ve kilidi açıkken çalışır. Pencereyi kapattıktan sonra da kullanılabilir kalması için Sistem tepsisinde çalışmaya devam et seçeneğini açın.",
+    "localOpenSystem": "Sistem ayarlarını aç",
+    "localActivityEmpty": "Henüz yerel etkinlik yok.",
     "statusConnected_one": "{{count}} bilgisayar bağlı"
   },
   "extensionConnect": {

@@ -5,12 +5,12 @@ import { ArrowsOutSimple, ClockCounterClockwise, CreditCard, CurrencyBtc, Column
 import { isPaddleConfigured, isBetaPricing } from './paddle';
 import { startProCheckout, startCryptoProCheckout, cryptoCheckoutOffered, PRO_PRODUCT_ID, isNativeStoreBuild } from './billing';
 import { CRYPTO_TICKERS } from './cryptoCheckout';
-import { PRO_PRICE, EARLY_PRICE } from './pricing';
+import { PRO_PRICE, EARLY_PRICE, earlyPriceDaysLeft } from './pricing';
 import { useStorePrices } from './storePrices';
 import { useLocalOnly } from './localOnly';
 import { isDemoMode, DEMO_APP_URL } from './demo';
 import { withSource } from './campaignSource';
-import { Callout } from './ui';
+import { Badge, Callout } from './ui';
 import { CloseButton } from './ui/Button';
 
 type Props = {
@@ -75,6 +75,7 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
   // The price the person pays today: the store's own figure on a store build,
   // else the Paddle price. No "was" price: the window names one number.
   const price = storePro ?? (nativeStore ? '…' : `$${isBetaPricing() ? EARLY_PRICE : PRO_PRICE}`);
+  const earlyDaysLeft = (isBetaPricing() || nativeStore) ? earlyPriceDaysLeft() : null;
   // A second way to pay only where it exists: never in the demo or a store build.
   // Spec: docs/internal/plans/crypto-payments.md (11b)
   const showCrypto = !demo && cryptoCheckoutOffered();
@@ -194,6 +195,21 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
             <span className="block">{t('upgrade.headlineLife')}</span>
           </h2>
 
+          {earlyDaysLeft !== null && (
+            <div className="flex flex-col items-start gap-2 text-compact font-medium text-pn">
+              <Badge tone="warning" size="md" solid>
+                <span className="tabular-nums">
+                  {t('upgrade.earlyPriceLimited')} · {t('upgrade.earlyPriceDaysLeft', { count: earlyDaysLeft })}
+                </span>
+              </Badge>
+              <p className="m-0 leading-snug">
+                {nativeStore
+                  ? t('upgrade.earlyPriceEndsStore')
+                  : t('upgrade.earlyPriceEndsPrice', { early: EARLY_PRICE, price: PRO_PRICE })}
+              </p>
+            </div>
+          )}
+
           <ul className="grid grid-cols-2 gap-x-3 gap-y-2">
             {FEATURES.map((f) => (
               <li key={f.labelKey} className="flex items-center gap-2 text-compact">
@@ -267,7 +283,7 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
  *  zen preview behind the window and the theme builder's return after it. */
 export type UpgradeTrigger =
   | 'lock' | 'protect' | 'history' | 'devices' | 'graph' | 'zen' | 'theme' | 'storage'
-  | 'fileSize' | 'folders' | 'looks' | 'noteIcon' | 'spaces' | 'formatBar' | 'totp' | 'replace' | 'passphrase' | 'alerts' | 'vaultFiles' | 'cli' | 'browsers' | 'smartConnections' | 'ocr' | 'translate' | 'cleanup' | null;
+  | 'fileSize' | 'folders' | 'looks' | 'noteIcon' | 'spaces' | 'formatBar' | 'totp' | 'replace' | 'passphrase' | 'alerts' | 'vaultFiles' | 'cli' | 'browsers' | 'smartConnections' | 'ocr' | 'translate' | 'cleanup' | 'pdfEdit' | null;
 
 // The Pro mark lives in proMark.tsx, a leaf the UI parts import without this
 // window and its billing code.

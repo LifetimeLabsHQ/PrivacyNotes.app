@@ -11,12 +11,22 @@ import { reportIfPhraseReplaced } from './identity';
 import { logAuthEvent } from './authDiag';
 import { verifyExpiredSession } from './sessionCheck';
 import { ensureLevel2, isMfaRefusal, MfaUnavailableError } from './mfaStep';
-import { deviceRegistered, fetchQuotaUsage } from './devices';
-import { hasSettingsPulled, hasUnpushedSettings, loadLocalSettings, settingsKeyEpoch, syncUserSettings, updateLocalSettings, type UserSettings } from './userSettings';
-import { syncPinCache } from './pin';
+import {
+  consumeLastSyncTick,
+  deviceRegistered,
+  emitCustodialTick,
+  emitProTick,
+  emitQuotaTick,
+  fetchQuotaUsage,
+  quotaFromSyncTick,
+  type QuotaUsage,
+} from './devices';
+import { hasSettingsPulled, hasUnpushedSettings, isPinWrapWithheld, loadLocalSettings, setPendingSettingsTick, settingsKeyEpoch, syncUserSettings, updateLocalSettings, type UserSettings } from './userSettings';
+import { ensureNamedFolder } from './folders';
+import { cachedPinCredential, clearDuressPin, isOwnPinUpgrade, syncPinCache } from './pin';
 import { saveHeldPinRehash, syncPinWrap } from './pinRecovery';
 import { hasLiveSignIn, isLivePhrase, signInStamp, signedOutSince } from './liveSignIn';
-import { currentKeyEpoch } from './keyRing';
+import { accountKeyEpoch, currentKeyEpoch, epochOf } from './keyRing';
 import { seedOnboardingNotes } from './welcomeNote';
 import { isDemoMode, proUnlocked } from './demo';
 import { clearNeverSynced, isLocalOnly, isLocalTruthOnly } from './localOnly';
@@ -38,6 +48,19 @@ import type { AttachmentStore } from './attachmentStore';
 // A quota-failed blob retry re-uploads the full blob then deletes it
 // server-side on repeat failure - don't hammer that on every sync pass.
 const PENDING_BLOB_RETRY_MS = 30 * 60_000;
+// Fallback-only throttles used when sync_tick is unavailable (cooldown / pre-0192 server).
+const FALLBACK_QUOTA_THROTTLE_MS = 10 * 60_000;
+const FALLBACK_SUB_THROTTLE_MS = 15 * 60_000;
+/**
+ * The same retry for an account whose files are in its own storage: no quota
+ * refusal is involved there, only a storage that did not answer, so it runs
+ * much sooner (docs/contrib/own-storage.md, section 5).
+ */
+export const OWN_STORAGE_RETRY_MS = 2 * 60_000;
+/** How long the post-sync retry of waiting files waits after the last one. */
+export function pendingBlobRetryMs(inOwnStorage: boolean): number {
+  return inOwnStorage ? OWN_STORAGE_RETRY_MS : PENDING_BLOB_RETRY_MS;
+}
 
 type Authed = Extract<AuthState, { status: 'authenticated' }>;
 
@@ -104,6 +127,7 @@ export function useSyncOrchestrator({
   keepFocusOnRemount,
   isNoteLocked,
   gateCopy,
+  onNotesLoaded,
 }: {
   auth: Authed;
   supabase: SupabaseClient;
@@ -124,10 +148,14 @@ export function useSyncOrchestrator({
   isNoteLocked: (n: LocalNote) => boolean;
   /** Keep a new copy gated until the next unlock, as a duplicate is. */
   gateCopy: (id: string) => void;
+  /** Optional listener receiving the raw array each `refresh()` loads from IndexedDB. */
+  onNotesLoaded?: (all: LocalNote[]) => void;
 }) {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   /** ISO timestamp of when the user first exceeded quota (from server). */
   const [quotaExceededSince, setQuotaExceededSince] = useState<string | null>(null);
+  const quotaExceededRef = useRef(false);
+  quotaExceededRef.current = quotaExceeded;
   const [sessionExpired, setSessionExpired] = useState(false);
   const sessionExpiredRef = useRef(false);
   sessionExpiredRef.current = sessionExpired;
@@ -158,7 +186,11 @@ export function useSyncOrchestrator({
   /** Set when any storage subscription is past_due (card failed).
    *  Surfaces a "your card needs updating" banner. See gap #38. */
   const [storagePastDue, setStoragePastDue] = useState(false);
+  const storagePastDueRef = useRef(false);
+  storagePastDueRef.current = storagePastDue;
   const [storagePastDueDismissed, setStoragePastDueDismissed] = useState(false);
+  const lastFallbackQuotaRef = useRef<{ pubkey: string; at: number } | null>(null);
+  const lastFallbackSubRef = useRef<{ pubkey: string; at: number } | null>(null);
   // "New vault created" notice for the sign-in-with-existing-phrase
   // path when the server has no data for the derived pubkey.
   const [freshVaultNotice, setFreshVaultNotice] = useState(false);
@@ -172,6 +204,17 @@ export function useSyncOrchestrator({
   const quotaRef = useRef<{ usedBytes: number; maxBytes: number } | null>(null);
   // Cooldown gate for the post-sync pending-blob retry - see PENDING_BLOB_RETRY_MS.
   const lastPendingBlobRetryRef = useRef(0);
+  /** Trailing-edge queue so an edit, focus, or extension adoption that lands
+   *  mid-pass runs one follow-up pass right away instead of waiting 30s. */
+  const syncInFlightRef = useRef(false);
+  const syncQueuedRef = useRef(false);
+  const lastSyncAtRef = useRef(0);
+  const runSyncRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   /** Note ids whose conflict decision is in flight - see resolveConflict. */
   const resolvingConflictsRef = useRef<Set<string>>(new Set());
   // Mirror of the selectedId prop for runSync, whose deps deliberately
@@ -181,9 +224,13 @@ export function useSyncOrchestrator({
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
 
+  const onNotesLoadedRef = useRef(onNotesLoaded);
+  onNotesLoadedRef.current = onNotesLoaded;
+
   const refresh = useCallback(async () => {
     const end = perfSpan('refresh');
     const all = await listNotes();
+    onNotesLoadedRef.current?.(all);
     // The search index follows the notes STATE (useSearchIndexSync in
     // NotesView), not this refresh: local mutations (create, rename,
     // per-keystroke saves) update state without any refresh, and an
@@ -250,7 +297,15 @@ export function useSyncOrchestrator({
     // flush, does not start, and `signedInAt` lets one already running stop
     // before it writes a PIN or the phrase back (liveSignIn.ts).
     if (!hasLiveSignIn()) return;
+    if (syncInFlightRef.current) {
+      syncQueuedRef.current = true;
+      return;
+    }
+    syncInFlightRef.current = true;
+    syncQueuedRef.current = false;
     const signedInAt = signInStamp();
+    const tickPhrase = auth.phrase;
+    const liveNow = () => hasLiveSignIn() && !signedOutSince(signedInAt) && isLivePhrase(tickPhrase);
     // Defense-in-depth: if a registered never-synced vault (e.g. Pro without
     // Sync) reaches an active sync pass, flush any 24h-queued local-only blob
     // deletions and clear neverSynced before pushing anything to our servers.
@@ -315,7 +370,9 @@ export function useSyncOrchestrator({
       // Captured before the pass: a wipe that lands while it runs makes its
       // pull stale, and the mark below is then refused (pullState.ts).
       const wipeGen = wipeGenerationNow();
-      const syncResult = await sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, onBatch, onPushError, enqueueConflict);
+      const syncResult = await sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, onBatch, onPushError, enqueueConflict, { wantCustodial: auth.isCustodial === true });
+      const tick = syncResult.ran ? consumeLastSyncTick(auth.pubkey) : null;
+      if (!liveNow()) return;
       passRan = syncResult.ran;
       passHalt = syncResult.halted ?? null;
       // A note the server refused on the storage limit shows the banner and
@@ -323,6 +380,20 @@ export function useSyncOrchestrator({
       // Storage, and the quota read is what lifts the banner (beta #204 item 1).
       const refusedOnQuota = syncResult.quotaRefused === true;
       if (refusedOnQuota) setQuotaExceeded(true);
+      if (tick) {
+        emitProTick({
+          pubkey: auth.pubkey,
+          isPro: tick.data.is_pro,
+          amountCents: tick.data.pro_amount_cents,
+        });
+        if (tick.wantCustodial) {
+          emitCustodialTick({
+            pubkey: auth.pubkey,
+            id: tick.data.custodial_release_id,
+            until: tick.data.custodial_release_wait_until,
+          });
+        }
+      }
       // Feed the sync activity log (syncLog.ts). Skipped passes (demo,
       // floor, pause, mutex) report ran: false and are non-events.
       if (syncResult.ran) {
@@ -356,13 +427,63 @@ export function useSyncOrchestrator({
       // settings sync could write the cache back; one during the settings
       // sync is caught by the stamp it is handed.
       if (signedOutSince(signedInAt)) return;
+      if (!liveNow()) return;
+      const beforePin = cachedPinCredential();
+      setPendingSettingsTick(
+        tick
+          ? { pubkey: auth.pubkey, nonce: tick.data.settings_nonce, keyEpoch: tick.data.settings_key_epoch }
+          : null,
+      );
       let merged = await syncUserSettings(supabase, auth.pubkey, auth.encryptionKey, settingsPass, signedInAt);
       // A sign-out that began during this pass, here or in another tab, has
       // wiped the PIN cache, the PIN wrap and the phrase. Everything below
       // would read the emptied device as one with no door and write those
       // credentials back, so a pass that outlives its session stops here.
       if (signedOutSince(signedInAt)) return;
+      if (!liveNow()) return;
       syncPinCache(merged);
+
+      // D3: Remote PIN change drops secret.wrap immediately while keeping
+      // bio.wrap and app.wrap intact; remote PIN removal drains and clears
+      // Phone autofill. Strictly guarded on a verified server settings read at
+      // the current key epoch, ignoring cold-cache fills and local rehashes.
+      // Spec: docs/internal/plans/mobile-password-manager.md (decision D3)
+      if (
+        settingsPass.readServer &&
+        hasSettingsPulled() &&
+        !isPinWrapWithheld() &&
+        epochOf(settingsKeyEpoch()) >= accountKeyEpoch() &&
+        beforePin.pinHash !== null &&
+        !isOwnPinUpgrade(merged)
+      ) {
+        const pinRemovedRemotely = !merged.pinHash;
+        const pinChangedRemotely =
+          Boolean(merged.pinHash) &&
+          (merged.pinHash !== beforePin.pinHash || merged.pinSalt !== beforePin.pinSalt);
+        if (pinRemovedRemotely) {
+          clearDuressPin();
+          void Promise.all([
+            import('./phoneFillCopy'),
+            import('./useFillOutbox'),
+          ])
+            .then(([fill, outbox]) =>
+              fill.clearPhoneAutofill({
+                mode: 'all',
+                drainFirst: async () =>
+                  outbox.drainPhoneFillOutbox({
+                    account: auth.pubkey,
+                    phrase: auth.phrase,
+                    isCurrent: () => !signedOutSince(signedInAt),
+                  }),
+              }),
+            )
+            .catch(() => {});
+        } else if (pinChangedRemotely) {
+          void import('./phoneFillCopy')
+            .then((m) => m.dropPhoneFillSecretWrap(auth.pubkey))
+            .catch(() => {});
+        }
+      }
 
       // Carries the account's PIN wrap onto this device, and off it again
       // when the account no longer has one. The phrase goes with it so a
@@ -532,7 +653,9 @@ export function useSyncOrchestrator({
       // every sync pass. See PENDING_BLOB_RETRY_MS.
       if (syncResult.ran && syncResult.pullOk && !isDemoMode()) {
         const now = Date.now();
-        if (now - lastPendingBlobRetryRef.current > PENDING_BLOB_RETRY_MS) {
+        // An account in its own storage (a developer build) retries sooner: its storage may only have been away.
+        const retryMs = pendingBlobRetryMs(imageStoreRef.current?.inOwnStorageNow() ?? false);
+        if (now - lastPendingBlobRetryRef.current > retryMs) {
           const pendingImages = await db.imageDedup.filter((r) => r.pendingUpload === 1).count();
           const pendingAttachments = await db.attachmentDedup.filter((r) => r.pendingUpload === 1).count();
           if (pendingImages > 0 || pendingAttachments > 0) {
@@ -553,9 +676,35 @@ export function useSyncOrchestrator({
         );
         // The browser extension: adopt its inbox, keep its logins copy. Only
         // after a pull that completed, so a partial view deletes nothing.
+        // Awaited so Sync now covers extension adoption and copy updates, and
+        // any newly adopted items immediately queue one push pass to reach
+        // other devices and settle the inbox without waiting 30 seconds.
         // Spec: docs/internal/plans/browser-extension-build.md (sections 3.3 and 3.4)
-        void import('./extensionSync')
+        await import('./extensionSync')
           .then(async (ext) => {
+            if (!liveNow()) return;
+            const orgDeps = {
+              foldersUnlocked: () => proUnlocked(auth.isPro),
+              folders: () => loadLocalSettings().folders,
+              protectedViews: () => loadLocalSettings().protectedViews,
+              usernameAlias: () => {
+                const pg = loadLocalSettings().pwGen;
+                return { email: pg.aliasEmail, domain: pg.aliasDomain };
+              },
+            };
+            const extWm = tick
+              ? {
+                  inboxCount: tick.data.inbox_count,
+                  inboxMaxAt: tick.data.inbox_max_at,
+                  extKeyTag: tick.data.ext_key_tag,
+                  extSig: tick.data.ext_sig,
+                  copyCount: tick.data.ext_copy_count,
+                  copyMaxAt: tick.data.ext_copy_max_at,
+                }
+              : null;
+            if (extWm && ext.canSkipExtensionTick(auth.pubkey, extWm, orgDeps, loadLocalSettings().extensionKeys)) {
+              return;
+            }
             const result = await ext.runExtensionSync({
               store: ext.supabaseExtensionStore(supabase, auth.pubkey),
               pubkey: auth.pubkey,
@@ -568,9 +717,23 @@ export function useSyncOrchestrator({
                 return agentFolder && folders.some((f) => f.id === agentFolder) ? agentFolder : null;
               },
               hasFolder: (id) => loadLocalSettings().folders.some((f) => f.id === id),
-              foldersUnlocked: () => proUnlocked(auth.isPro),
-              folders: () => loadLocalSettings().folders,
-              protectedViews: () => loadLocalSettings().protectedViews,
+              ensureFolder: (name, parentId) => {
+                if (signedOutSince(signedInAt) || !proUnlocked(auth.isPro)) return null;
+                let out: { id: string; created: boolean } | null = null;
+                const next = updateLocalSettings((prev) => {
+                  const res = ensureNamedFolder(prev.folders, name, parentId);
+                  if (!res) return prev;
+                  out = { id: res.folder.id, created: res.created };
+                  return res.created ? { ...prev, folders: res.folders } : prev;
+                });
+                if (out && (out as { id: string; created: boolean }).created) {
+                  settingsGenRef.current += 1;
+                  setUserSettings(next);
+                }
+                return out;
+              },
+              ...orgDeps,
+              ...(extWm ? { serverCopyWatermark: { count: extWm.copyCount, maxAt: extWm.copyMaxAt } } : {}),
               // This pass read the server's settings: a sender that a stale
               // copy does not know yet is never refused (code review 2).
               settingsPulled: () => settingsPass.readServer && hasSettingsPulled(),
@@ -592,7 +755,19 @@ export function useSyncOrchestrator({
                 setUserSettings(next);
               },
             });
-            if (result.adopted > 0) await refresh();
+            if (!liveNow()) return;
+            if (extWm) {
+              if (result.adopted === 0 && result.settled === 0 && result.copied === 0 && !result.rekeyed) {
+                ext.recordExtensionTick(auth.pubkey, extWm, orgDeps, loadLocalSettings().extensionKeys);
+              } else {
+                ext.clearExtensionTick();
+              }
+            }
+            if (result.adopted > 0) {
+              await refresh();
+              if (!liveNow()) return;
+              if (!refusedOnQuota && !passHalt) syncQueuedRef.current = true;
+            }
           })
           .catch((err) => console.warn('[extension] pass failed:', err));
         // Sweep the deferred blob GC queue (#125). Cheap when the queue is
@@ -601,6 +776,23 @@ export function useSyncOrchestrator({
         if (imageStoreRef.current) {
           void sweepBlobGC(imageStoreRef.current, attachmentStoreRef.current, {
             supabase, pubkey: auth.pubkey, encryptionKey: auth.encryptionKey,
+          }).then((mutated) => {
+            if (mutated <= 0 || !liveNow()) return;
+            void fetchQuotaUsage(supabase, Boolean(auth.isPro))
+              .then((q) => {
+                if (!liveNow()) return;
+                quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
+                emitQuotaTick({ pubkey: auth.pubkey, quota: q, at: Date.now() });
+                publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
+                if (q.quotaExceededSince) {
+                  setQuotaExceeded(true);
+                  setQuotaExceededSince(q.quotaExceededSince);
+                } else if (!refusedOnQuota) {
+                  setQuotaExceeded(false);
+                  setQuotaExceededSince(null);
+                }
+              })
+              .catch(() => { /* unknown is not under quota */ });
           }).catch((err) =>
             console.warn('[imageGC] sweepBlobGC failed:', err),
           );
@@ -639,45 +831,88 @@ export function useSyncOrchestrator({
       // device whose claim gate is refused would re-ask on every 30-second
       // tick, and the server would answer every one with a refusal.
       if (syncResult.ran && syncResult.pullOk) {
-        fetchQuotaUsage(supabase, auth.isPro)
-          .then((q) => {
-            if (!hasLiveSignIn() || signedOutSince(signedInAt) || !isLivePhrase(auth.phrase)) return;
-            quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
-            publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
-            if (q.quotaExceededSince) {
-              setQuotaExceeded(true);
-              setQuotaExceededSince(q.quotaExceededSince);
-            } else if (!refusedOnQuota) {
-              // Storage back under quota - clear the banner. Fixes #69. Not
-              // after a pass the server refused a note on: that refusal is
-              // newer news than an unset stamp.
-              setQuotaExceeded(false);
-              setQuotaExceededSince(null);
-            }
-          })
-          // A failed read leaves the banner as it stands: a refusal read as
-          // zero usage and a null exceeded timestamp would look exactly like
-          // an account that got back under its cap, and clear it.
-          .catch(() => { /* unknown is not under quota */ });
+        const now = Date.now();
+        const applyQuota = (q: QuotaUsage) => {
+          quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
+          emitQuotaTick({ pubkey: auth.pubkey, quota: q, at: Date.now() });
+          publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
+          if (q.quotaExceededSince) {
+            setQuotaExceeded(true);
+            setQuotaExceededSince(q.quotaExceededSince);
+          } else if (!refusedOnQuota) {
+            setQuotaExceeded(false);
+            setQuotaExceededSince(null);
+          }
+        };
+        const lastQuotaAt = lastFallbackQuotaRef.current?.pubkey === auth.pubkey ? lastFallbackQuotaRef.current.at : 0;
+        const fallbackQuotaDue =
+          !tick &&
+          (
+            (syncResult.pushed ?? 0) > 0 ||
+            (syncResult.pulled ?? 0) > 0 ||
+            quotaExceededRef.current ||
+            refusedOnQuota ||
+            now - lastQuotaAt >= FALLBACK_QUOTA_THROTTLE_MS
+          );
+        if (tick && (syncResult.pushed ?? 0) === 0 && !refusedOnQuota) {
+          if (liveNow()) applyQuota(quotaFromSyncTick(tick.data.quota));
+        } else if ((tick && ((syncResult.pushed ?? 0) > 0 || refusedOnQuota)) || fallbackQuotaDue) {
+          if (!tick) lastFallbackQuotaRef.current = { pubkey: auth.pubkey, at: now };
+          fetchQuotaUsage(supabase, auth.isPro)
+            .then((q) => {
+              if (!hasLiveSignIn() || signedOutSince(signedInAt) || !isLivePhrase(auth.phrase)) return;
+              quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
+              emitQuotaTick({ pubkey: auth.pubkey, quota: q, at: Date.now() });
+              publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
+              if (q.quotaExceededSince) {
+                setQuotaExceeded(true);
+                setQuotaExceededSince(q.quotaExceededSince);
+              } else if (!refusedOnQuota) {
+                // Storage back under quota - clear the banner. Fixes #69. Not
+                // after a pass the server refused a note on: that refusal is
+                // newer news than an unset stamp.
+                setQuotaExceeded(false);
+                setQuotaExceededSince(null);
+              }
+            })
+            // A failed read leaves the banner as it stands: a refusal read as
+            // zero usage and a null exceeded timestamp would look exactly like
+            // an account that got back under its cap, and clear it.
+            .catch(() => { /* unknown is not under quota */ });
+        }
         // Check for past_due storage subs alongside quota. See gap #38.
-        supabase.rpc('get_storage_sub_status')
-          .then(({ data, error }) => {
-            // A refused call carries an `error` and a null `data`; read
-            // without the error, the null would fall through to the else below
-            // and tell the user their payment problem is resolved.
-            if (error) return;
-            if (!hasLiveSignIn() || signedOutSince(signedInAt) || !isLivePhrase(auth.phrase)) return;
-            if (data && Array.isArray(data) && data.length > 0 && data[0].has_past_due) {
-              setStoragePastDue(true);
-            } else if (data && !Array.isArray(data) && (data as { has_past_due?: boolean })?.has_past_due) {
+        const lastSubAt = lastFallbackSubRef.current?.pubkey === auth.pubkey ? lastFallbackSubRef.current.at : 0;
+        if (tick) {
+          if (liveNow()) {
+            if (tick.data.storage_past_due) {
               setStoragePastDue(true);
             } else {
               setStoragePastDue(false);
               setStoragePastDueDismissed(false);
             }
-          }, () => { /* best-effort */ });
+          }
+        } else if (storagePastDueRef.current || now - lastSubAt >= FALLBACK_SUB_THROTTLE_MS) {
+          lastFallbackSubRef.current = { pubkey: auth.pubkey, at: now };
+          supabase.rpc('get_storage_sub_status')
+            .then(({ data, error }) => {
+              // A refused call carries an `error` and a null `data`; read
+              // without the error, the null would fall through to the else below
+              // and tell the user their payment problem is resolved.
+              if (error) return;
+              if (!hasLiveSignIn() || signedOutSince(signedInAt) || !isLivePhrase(auth.phrase)) return;
+              if (data && Array.isArray(data) && data.length > 0 && data[0].has_past_due) {
+                setStoragePastDue(true);
+              } else if (data && !Array.isArray(data) && (data as { has_past_due?: boolean })?.has_past_due) {
+                setStoragePastDue(true);
+              } else {
+                setStoragePastDue(false);
+                setStoragePastDueDismissed(false);
+              }
+            }, () => { /* best-effort */ });
+        }
       }
     } catch (err) {
+      if (!liveNow()) return;
       // A pass that threw still gets a log entry - the activity list is
       // where "why is nothing syncing" gets answered.
       recordSyncPass({ at: Date.now(), ms: 0, ok: false, up: 0, down: 0 });
@@ -689,7 +924,7 @@ export function useSyncOrchestrator({
       // at its refresh. Neither refusal names the change, so the server is
       // asked about the phrase before either one is answered as itself.
       // Spec: docs/internal/plans/phrase-change.md (section 7)
-      const replacedHere = () => reportIfPhraseReplaced(auth.phrase, 'sign-in');
+      const replacedHere = async () => (await reportIfPhraseReplaced(tickPhrase, 'sign-in')) || !liveNow();
       // The server refuses the session of a removed device at the same gate
       // as a missing factor, and a pass can meet that refusal (the dead man's
       // switch question, a flush) before its heartbeat. So the removal is
@@ -697,12 +932,14 @@ export function useSyncOrchestrator({
       // error reads as "still registered", as for the heartbeat.
       // Spec: docs/internal/plans/r2-migration-spec.md (section 3.5)
       const removed = isMfaRefusal(err) && !(await deviceRegistered(supabase, auth.deviceId));
+      if (!liveNow()) return;
       if (isMfaRefusal(err) && !removed) {
         if (await replacedHere()) return;
+        if (!liveNow()) return;
         // A missing factor pauses server access, never the local vault.
         // Dismissal preserves notes and suppresses repeated background prompts.
         void ensureLevel2(supabase, { allowLocalUse: true, background: true }).then(
-          () => { void runSync(); },
+          () => { if (liveNow()) void runSync(); },
           () => { /* dismissed or unreachable: the next sync retries the check */ },
         );
         return;
@@ -715,6 +952,7 @@ export function useSyncOrchestrator({
       // Spec: docs/internal/plans/phrase-change.md (section 7)
       if (err instanceof PhraseReplacedError) return;
       if (removed || err instanceof DeviceRevokedError) {
+        if (!liveNow()) return;
         await forceSignOut('device revoked');
         return;
       }
@@ -725,25 +963,9 @@ export function useSyncOrchestrator({
           setSessionExpired(true);
           return;
         }
-        // Verify before the hard-block modal. SessionExpiredError is
-        // thrown from ten shape-matched classification sites in sync.ts
-        // with no grace and no retry, and a review
-        // confirmed transients can wear the right shape (an expired
-        // access token seconds before its refresh, clock skew, a
-        // proxy-mangled 401 body). One getUser round trip settles it:
-        // it refreshes an expired access token as a side effect, so the
-        // self-healing cases heal right here. The modal shows only for
-        // a dead session (definitive 401/403 or no session at all) or a
-        // live session whose pubkey claim is genuinely wrong (the claim
-        // gate's escalation case - waiting cannot fix it, because
-        // background revalidation already failed to repair the link).
-        // An unreachable server is no verdict: skip the modal, the next
-        // pass re-checks.
-        // A token the server refuses gets one forced refresh first: on a
-        // device whose clock runs behind, getUser cannot see that the
-        // token expired (sessionCheck.ts).
         try {
           const verdict = await verifyExpiredSession(supabase, auth.pubkey);
+          if (!liveNow()) return;
           if ((verdict === 'dead' || verdict === 'claim-mismatch') && !(await replacedHere())) setSessionExpired(true);
           return;
         } catch {
@@ -757,6 +979,8 @@ export function useSyncOrchestrator({
       }
       console.error('[sync]', err);
     } finally {
+      lastSyncAtRef.current = Date.now();
+      syncInFlightRef.current = false;
       endPass();
       endSyncing();
       // If this pass surfaced push errors, banner them. If it was clean,
@@ -772,9 +996,21 @@ export function useSyncOrchestrator({
         prev && pe && prev.count === pe.count && prev.lastMessage === pe.lastMessage ? prev : passErrors,
       );
       if (passRan) recordPassPushFailures(passFailures, Date.now(), passHalt);
+      if (
+        syncQueuedRef.current &&
+        mountedRef.current &&
+        hasLiveSignIn() &&
+        !signedOutSince(signedInAt) &&
+        navigator.onLine &&
+        !sessionExpiredRef.current
+      ) {
+        syncQueuedRef.current = false;
+        void runSyncRef.current();
+      }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, auth.isPro, refresh, forceSignOut, enqueueConflict]);
+  }, [supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, auth.isPro, auth.isCustodial, refresh, forceSignOut, enqueueConflict]);
+  runSyncRef.current = runSync;
 
   /** Resolve a queued note conflict. Called from ConflictModal. */
   const resolveConflict = useCallback(async (conflict: NoteConflict, resolution: 'local' | 'server' | 'both') => {
@@ -916,11 +1152,24 @@ export function useSyncOrchestrator({
     const onVisibility = () => { if (!document.hidden) void runSync(); };
     document.addEventListener('visibilitychange', onVisibility);
 
+    // Desktop apps and side-by-side browser windows stay `document.hidden === false`
+    // while the user works in another window (e.g. saving clips/tabs in the browser
+    // extension), so `visibilitychange` never fires when switching back. A throttled
+    // `focus` pass picks up inbox items right away without double-firing on quick toggles.
+    const FOCUS_SYNC_MIN_GAP_MS = 5_000;
+    const onFocus = () => {
+      if (document.hidden || sessionExpiredRef.current) return;
+      if (Date.now() - lastSyncAtRef.current < FOCUS_SYNC_MIN_GAP_MS) return;
+      void runSync();
+    };
+    window.addEventListener('focus', onFocus);
+
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('privacynotes:wifi-restored', onWifiRestored);
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
     };
   }, [runSync]);
 

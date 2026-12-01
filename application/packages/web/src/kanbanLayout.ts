@@ -6,7 +6,7 @@
  */
 
 import { readKanbanPref } from './editorPrefs';
-import { isColumnColor } from './calloutKeywords';
+import { formatKanbanMeta, isColumnColor } from './calloutKeywords';
 
 type Translate = (key: string) => string;
 
@@ -40,25 +40,39 @@ export function slotIcon(count: number, slot: number): string {
   return SLOT_ICONS[slotKey(count, slot)]!;
 }
 
-/** A new board: the count and colors of the last board on this device, the
- *  default names in the reader's language. */
-export function startLayout(t: Translate): { names: string[]; colors: string[]; icons: string[] } {
+/** A new board: the count, colors and options of the last board on this device,
+ *  the default names in the reader's language. */
+export function startLayout(t: Translate): {
+  names: string[];
+  colors: string[];
+  icons: string[];
+  checkboxes: boolean;
+  syncDone: boolean;
+} {
   const pref = readKanbanPref();
   const count = pref?.count ?? 3;
   const colors = DEFAULT_COLORS[count].map((c, i) => (isColumnColor(pref?.colors[i]) ? pref!.colors[i]! : c));
   const slots = Array.from({ length: count }, (_, i) => i);
-  return { names: slots.map((i) => slotName(t, count, i)), colors, icons: slots.map((i) => slotIcon(count, i)) };
+  return {
+    names: slots.map((i) => slotName(t, count, i)),
+    colors,
+    icons: slots.map((i) => slotIcon(count, i)),
+    checkboxes: pref?.checkboxes ?? false,
+    syncDone: pref?.syncDone ?? true,
+  };
 }
 
 /** The body a new Kanban task starts with, in the form the editor saves an
  *  untouched board, so the draft check below can tell it from content. */
 export function kanbanEmptyBody(t: Translate): string {
-  const { names, colors, icons } = startLayout(t);
+  const { names, colors, icons, checkboxes, syncDone } = startLayout(t);
+  const meta = formatKanbanMeta({ checkboxes, syncDone });
+  const header = meta ? `> [!kanban|${meta}]+` : '> [!kanban]+';
   const columns = names.map((name, i) => `> > [!column|${colors[i]}]+ :icon[${icons[i]}] ${name}\n> > - [ ] &nbsp;`).join('\n>\n');
-  return `> [!kanban]+\n${columns}\n\n&nbsp;`;
+  return `${header}\n${columns}\n\n&nbsp;`;
 }
 
-const UNTOUCHED_KANBAN = /^> \[!kanban\]\+\n(?:> > \[!column(?:\|[\w-]+)?\]\+[^\n]*\n> > - \[ \] &nbsp;(?:\n>\n|\n\n))+&nbsp;$/;
+const UNTOUCHED_KANBAN = /^> \[!kanban(?:\|[\w-]+)?\]\+\n(?:> > \[!column(?:\|[\w-]+)?\]\+[^\n]*\n> > - \[ \] &nbsp;(?:\n>\n|\n\n))+&nbsp;$/;
 
 /** A board with only its column titles and one empty card line each: the
  *  body of a Kanban task nobody wrote in yet. */

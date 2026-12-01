@@ -19,6 +19,9 @@
     "add": "Aggiungi",
     "clearSearch": "Cancella la ricerca"
   },
+  "pro": {
+    "feature": "Funzione Pro"
+  },
   "state": {
     "loading": "Caricamento...",
     "saving": "Salvataggio...",
@@ -53,7 +56,58 @@
   "hotkeys": {
     "heading": "Guida alle scorciatoie",
     "typingNote": "La maggior parte delle scorciatoie viene ignorata mentre scrivi in un campo di testo, quindi tasti come J e K scrivono comunque J e K.",
-    "cheatSheet": "Prontuario da stampare"
+    "cheatSheet": "Prontuario da stampare",
+    "desktopMore": "L'app desktop ha altre scorciatoie: schede, sezioni e nuovi elementi.",
+    "groups": {
+      "navigation": "Navigazione",
+      "drawTools": "Strumenti",
+      "drawEditing": "Modifica"
+    },
+    "actions": {
+      "quickSwitcher": "Apri Ninja: trova, aggiungi o esegui qualsiasi cosa",
+      "focusSearch": "Vai alla ricerca",
+      "commandMode": "Comandi (oppure scrivi > nella ricerca)",
+      "moveInList": "Spostati giù / su nell'elenco",
+      "listStep": "Precedente / successivo nell'elenco",
+      "history": "Indietro / avanti nella cronologia",
+      "goToSection": "Sezione della barra laterale da 1 a 9",
+      "switchSpace": "Cambia spazio: Personale / Lavoro (Pro)",
+      "movePanes": "Riquadro successivo / precedente",
+      "clearSearch": "Cancella ricerca / filtri / chiudi nota",
+      "newMenu": "Nuovo elemento, poi la sua lettera",
+      "quickAdd": "Aggiunta rapida: un titolo con giorno e ora",
+      "calendarKeys": "Calendario: oggi / giorno / settimana / mese / nuovo",
+      "vaultKeys": "Cassaforte: utente/password/2FA/URL/apri/grande/modifica",
+      "moveToTrash": "Elimina / chiedi",
+      "selectSeveral": "Seleziona più elementi",
+      "selectRange": "Seleziona un intervallo (durante la selezione)",
+      "openInTab": "Apri in una scheda (o clic centrale)",
+      "closeTab": "Chiudi la scheda",
+      "nextTab": "Scheda successiva / precedente",
+      "findInNote": "Trova nella nota (premi di nuovo per chiudere)",
+      "toggleOutline": "Mostra/nascondi struttura",
+      "toggleConnections": "Mostra/nascondi collegamenti",
+      "insertLink": "Inserisci link (durante la modifica)",
+      "markdownView": "Vista Markdown attiva / disattiva",
+      "invisibles": "Caratteri invisibili attivi / disattivi",
+      "insertDate": "Inserisci data / data e ora",
+      "undoRedo": "Annulla / ripeti",
+      "headings": "Titoli",
+      "indentOutdent": "Aumenta / riduci rientro di un elenco",
+      "insertCallout": "Riquadro ([! su una riga vuota)",
+      "openSettings": "Impostazioni / guida alla tastiera",
+      "toggleSidebar": "Mostra/nascondi barra laterale",
+      "toggleTheme": "Alterna modalità chiara / scura",
+      "appZoom": "App più grande / più piccola",
+      "zenMode": "Zen (Pro) / Schermo intero",
+      "drawHand": "Sposta la tela (mano)",
+      "drawEditText": "Modifica testo / termina la modifica",
+      "drawGroup": "Raggruppa / separa",
+      "drawZoom": "Ingrandisci / riduci",
+      "drawZoomReset": "Ripristina zoom / adatta alla finestra",
+      "drawSearch": "Cerca nel disegno",
+      "drawHelp": "Mostra questo elenco"
+    }
   },
   "palette": {
     "label": "Comandi",
@@ -176,8 +230,13 @@
   "sshKeyForm": {
     "label": "Etichetta",
     "labelPlaceholder": "es. chiave di deploy GitHub",
+    "host": "Utente / host",
+    "hostPlaceholder": "es. ubuntu@192.168.1.100",
+    "copyHost": "Copia utente / host",
     "publicKey": "Public key",
     "copyPublicKey": "Copia chiave pubblica",
+    "fingerprint": "Impronta chiave",
+    "copyFingerprint": "Copia impronta",
     "privateKey": "Private key",
     "copyPrivateKey": "Copia chiave privata",
     "downloadPublicKey": "Scarica chiave pubblica",

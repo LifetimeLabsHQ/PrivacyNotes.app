@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">ヘルスコネクトと PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes は、あなたが明示的にオンにした健康指標(歩数、睡眠、安静時心拍数、血圧、体重、水分、カフェイン、運動など)だけを読み取り、毎日のジャーナルのトラッカーに記録します。\n\n健康データはお使いのデバイス上で読み取られ、暗号化されます。PrivacyNotes がヘルスコネクトに書き込んだり、健康データを販売・共有したり、広告に利用したりすることは一切ありません。</string>
+    <string name="pn_hs_rationale_policy">プライバシーポリシー</string>
+    <string name="pn_hs_rationale_close">閉じる</string>
+</resources>

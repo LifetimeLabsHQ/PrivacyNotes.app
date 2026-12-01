@@ -1,0 +1,34 @@
+  # The AutoFill Credential Provider extension (iOS passwords, 2FA, passkeys).
+  # Appended by scripts/apply-ios-appearance-icons.sh when PN_ENABLE_PHONE_AUTOFILL=1.
+  # Compiles Core/Sources/PhoneAutofillCore directly so FillCrypto stays single-source
+  # without adding a packages: section after targets: in project.yml.
+  # Spec: docs/internal/plans/mobile-password-manager.md (section 4.2)
+  privacynotes_AutoFill:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../../ios-autofill
+        excludes:
+          - Core
+          - Info.plist
+          - AutoFillExtension.entitlements
+          - target.yml
+      - path: ../../ios-autofill/Core/Sources/PhoneAutofillCore
+    settings:
+      base:
+        PRODUCT_NAME: PrivacyNotesAutoFill
+        PRODUCT_BUNDLE_IDENTIFIER: app.privacynotes.autofill
+        DEVELOPMENT_TEAM: PV88JJL329
+        INFOPLIST_FILE: ../../ios-autofill/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ../../ios-autofill/AutoFillExtension.entitlements
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.4"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: [arm64]
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+        SKIP_INSTALL: true
+    dependencies:
+      - sdk: AuthenticationServices.framework
+      - sdk: LocalAuthentication.framework
+      - sdk: Security.framework
+      - sdk: SwiftUI.framework

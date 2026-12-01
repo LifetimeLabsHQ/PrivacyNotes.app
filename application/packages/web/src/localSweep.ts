@@ -227,6 +227,8 @@ async function resealOlderEpochs(): Promise<void> {
   }
   resealStashSlots();
   resealSealedSettings();
+  const { resealBridgeStore } = await import('./bridge/bridgeStore');
+  await resealBridgeStore();
 }
 
 async function sweepOnce(): Promise<void> {

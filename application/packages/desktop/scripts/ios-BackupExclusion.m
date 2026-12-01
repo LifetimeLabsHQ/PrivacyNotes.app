@@ -40,6 +40,8 @@
   if (group) {
     [folders addObject:[group URLByAppendingPathComponent:@"ShareInbox" isDirectory:YES]];
     [folders addObject:[group URLByAppendingPathComponent:@"ShareMeta" isDirectory:YES]];
+    [folders addObject:[group URLByAppendingPathComponent:@"VaultFill" isDirectory:YES]];
+    [folders addObject:[group URLByAppendingPathComponent:@"VaultInbox" isDirectory:YES]];
   }
 
   for (NSURL *folder in folders) {

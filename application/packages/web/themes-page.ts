@@ -11,6 +11,7 @@ import { THEME_LOGOS, type ThemeLogoProps } from './src/themeLogos.tsx';
 import { POP_THEME_LOGOS } from './src/themeLogosPop.tsx';
 import { CRAFT_THEME_LOGOS } from './src/themeLogosCraft.tsx';
 import { STUDIO_THEME_LOGOS } from './src/themeLogosStudio.tsx';
+import { FREE_SEASONAL_THEME_IDS } from './src/seasonalThemes.ts';
 // Type-only, so they erase at build time and leave the import-free modules
 // that loadThemes() transpiles and imports as data URLs.
 import type * as ThemeCode from './src/themeCode.ts';
@@ -62,14 +63,18 @@ interface ThemeCard {
   code: string;
   /** The GitHub username of a community theme; absent on a team theme. */
   author?: string;
-  /** A community theme's day of adding (YYYY-MM-DD). */
+  /** Who made it, for the Made by filter. */
+  by?: 'community' | 'team';
+  /** True when Free accounts can save this theme without Pro. */
+  free?: boolean;
+  /** Day of adding (YYYY-MM-DD), required for community themes and optional for team drops. */
   added?: string;
   /** A community theme's thread in the Themes discussions, and its upvotes there. */
   discussion?: number;
   votes?: number;
-  /** Its place when the page lists the community themes newest first. */
+  /** Its place when the page lists themes newest first. */
   newestRank?: number;
-  /** Its place when the page lists them by votes. */
+  /** Its place when the page lists themes by votes (community first, then team). */
   votesRank?: number;
   /** The card's description: a community author's words in the house
    *  pattern, or the team's own for a palette or team theme. */
@@ -169,38 +174,71 @@ async function loadThemes(): Promise<ThemeLists> {
     return { ...read(code, where, credited), id };
   };
   const palettes = (['light', 'dark'] as const).flatMap((mode) =>
-    Object.entries(builtin.BUILTIN_THEME_CODES[mode]).map(([id, code]) => ({ code, description: BUILTIN_DESCRIPTIONS[mode][id], where: `the ${mode} palette ${id}` })),
+    Object.entries(builtin.BUILTIN_THEME_CODES[mode]).map(([id, code]) => ({
+      code,
+      free: id === 'default',
+      description: BUILTIN_DESCRIPTIONS[mode][id],
+      where: `the ${mode} palette ${id}`,
+    })),
   );
-  // Newest first; a malformed date stops the build.
-  const newest = [...COMMUNITY_THEMES]
-      .map((t, i) => {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(t.added) || Number.isNaN(Date.parse(t.added))) {
-          throw new Error(`themes-page: community entry ${i + 1} needs added: 'YYYY-MM-DD'`);
-        }
-        if (t.discussion !== undefined && !(Number.isInteger(t.discussion) && t.discussion > 0)) {
-          throw new Error(`themes-page: community entry ${i + 1} needs discussion: <a discussion number>`);
-        }
-        const votes = t.discussion ? (COMMUNITY_VOTES[t.discussion] ?? 0) : 0;
-        if (!Number.isInteger(votes) || votes < 0) throw new Error(`themes-page: community entry ${i + 1} has a bad vote count`);
-        const description = checkDescription(t.description, `community entry ${i + 1}`, false);
-        return {
-          ...listed(t, `community entry ${i + 1}`, true),
-          added: t.added,
-          votes,
-          ...(t.discussion ? { discussion: t.discussion } : {}),
-          ...(description ? { description } : {}),
-        };
-      })
-      .sort((a, b) => b.added!.localeCompare(a.added!))
-      .map((t, i) => ({ ...t, newestRank: i }));
+  // Validate community entries; a malformed date stops the build.
+  const communityRaw: ThemeCard[] = COMMUNITY_THEMES.map((t, i) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.added) || Number.isNaN(Date.parse(t.added))) {
+      throw new Error(`themes-page: community entry ${i + 1} needs added: 'YYYY-MM-DD'`);
+    }
+    if (t.discussion !== undefined && !(Number.isInteger(t.discussion) && t.discussion > 0)) {
+      throw new Error(`themes-page: community entry ${i + 1} needs discussion: <a discussion number>`);
+    }
+    const votes = t.discussion ? (COMMUNITY_VOTES[t.discussion] ?? 0) : 0;
+    if (!Number.isInteger(votes) || votes < 0) throw new Error(`themes-page: community entry ${i + 1} has a bad vote count`);
+    const description = checkDescription(t.description, `community entry ${i + 1}`, false);
+    return {
+      ...listed(t, `community entry ${i + 1}`, true),
+      by: 'community' as const,
+      added: t.added,
+      votes,
+      ...(t.discussion ? { discussion: t.discussion } : {}),
+      ...(description ? { description } : {}),
+    };
+  });
+  const teamRaw: ThemeCard[] = [
+    ...palettes.map((p) => ({
+      ...read(p.code, p.where, false),
+      by: 'team' as const,
+      ...(p.free ? { free: true } : {}),
+      description: checkDescription(p.description, p.where, true),
+    })),
+    ...TEAM_THEMES.map((t, i) => {
+      if (t.added !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(t.added) || Number.isNaN(Date.parse(t.added)))) {
+        throw new Error(`themes-page: team entry ${i + 1} has a bad added date (use YYYY-MM-DD)`);
+      }
+      return {
+        ...listed(t, `team entry ${i + 1}`, false),
+        by: 'team' as const,
+        ...(FREE_SEASONAL_THEME_IDS.has(t.id) ? { free: true } : {}),
+        ...(t.added ? { added: t.added } : {}),
+        description: checkDescription(t.description, `team entry ${i + 1}`, true),
+      };
+    }),
+  ];
+  // Newest first across both community and team themes; dated entries come before undated built-ins.
+  const byNewest = [...communityRaw, ...teamRaw].sort((a, b) => {
+    if (a.added && b.added) return b.added.localeCompare(a.added);
+    if (a.added) return -1;
+    if (b.added) return 1;
+    return 0;
+  });
+  byNewest.forEach((t, i) => { t.newestRank = i; });
+  // Most votes first for community themes (ties go to newer); team follows after (offset 1000 so
+  // Worker live vote rewrites 0..N-1 never collide with team cards).
+  const community = [...communityRaw]
+    .sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0) || a.newestRank! - b.newestRank!)
+    .map((t, i) => { t.votesRank = i; return t; });
+  const team = teamRaw.map((t, i) => { t.votesRank = 1000 + i; return t; });
   const lists = {
-    // Most votes first, the app's order under Community; a tie goes to the newer.
-    community: [...newest].sort((a, b) => b.votes - a.votes).map((t, i) => ({ ...t, votesRank: i })),
+    community,
     discussionsUrl: THEME_DISCUSSIONS_URL,
-    team: [
-      ...palettes.map((p) => ({ ...read(p.code, p.where, false), description: checkDescription(p.description, p.where, true) })),
-      ...TEAM_THEMES.map((t, i) => ({ ...listed(t, `team entry ${i + 1}`, false), description: checkDescription(t.description, `team entry ${i + 1}`, true) })),
-    ],
+    team,
   };
   const all = [...lists.community, ...lists.team];
   const base = (t: ThemeCard) => t.name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'theme';
@@ -300,7 +338,7 @@ function card(t: ThemeCard, i: number, discussionsUrl: string): string {
     : '';
   const by = t.author
     ? `<span>by <a href="${creditHref}" target="_blank" rel="noopener noreferrer nofollow">@${t.author}</a>${added}</span>`
-    : 'Made by the team, already in the app';
+    : `<span>Made by the team, already in the app${added}</span>`;
   const id = `theme-code-${i + 1}`;
   const dots = SWATCHES.map(
     ([k, label]) => `<li style="background:${t.colors[k]}" title="${label} ${t.colors[k]}"><span class="vh">${label} ${t.colors[k]}</span></li>`,
@@ -309,8 +347,10 @@ function card(t: ThemeCard, i: number, discussionsUrl: string): string {
   const rank = t.newestRank !== undefined && t.discussion
     ? ` data-thread="${t.discussion}" style="--ov:${t.votesRank};--on:${t.newestRank}"`
     : t.newestRank !== undefined ? ` style="--ov:${t.votesRank};--on:${t.newestRank}"` : '';
-  return `<article class="tc" id="${t.slug}" data-mode="${t.mode}"${rank}>
-<figure class="shot"><a href="${shotPath(t)}" data-shot data-alt="${esc(t.name)}" aria-label="Show the ${esc(t.name)} screenshot full size"><img src="${shotPath(t)}" width="2560" height="1600" alt="The app in the ${esc(t.name)} theme" loading="${i < 4 ? 'eager' : 'lazy'}" decoding="async" draggable="false"><span class="zoom" aria-hidden="true">${glyph(P_EXPAND, 18)}View full size</span></a><span class="mode">${t.mode === 'dark' ? 'Dark' : 'Light'}</span></figure>
+  const byAttr = t.by ? ` data-by="${t.by}"` : '';
+  const badges = `${t.free ? '<span class="free-pill">Free</span>' : ''}<span class="mode">${t.mode === 'dark' ? 'Dark' : 'Light'}</span>`;
+  return `<article class="tc" id="${t.slug}" data-mode="${t.mode}"${byAttr}${rank}>
+<figure class="shot"><a href="${shotPath(t)}" data-shot data-alt="${esc(t.name)}" aria-label="Show the ${esc(t.name)} screenshot full size"><img src="${shotPath(t)}" width="2560" height="1600" alt="The app in the ${esc(t.name)} theme" loading="${i < 4 ? 'eager' : 'lazy'}" decoding="async" draggable="false"><span class="zoom" aria-hidden="true">${glyph(P_EXPAND, 18)}View full size</span></a><span class="badges">${badges}</span></figure>
 <div class="tc-body">
 <div class="tc-head"><div class="tc-title">${iconChip(t, i < 4)}<h2 dir="auto">${esc(t.name)}</h2></div><ul class="sw" aria-label="Colors">${dots}</ul></div>
 ${t.description ? `<p class="desc" dir="auto">${esc(t.description)}</p>\n` : ''}<p class="by">${by}</p>
@@ -347,7 +387,7 @@ const PAGE_CSS = `.hero{display:flex;align-items:flex-end;justify-content:space-
 #so-votes:checked~.filters label[for=so-votes],#so-new:checked~.filters label[for=so-new],#tf-all:checked~.filters label[for=tf-all],#tf-light:checked~.filters label[for=tf-light],#tf-dark:checked~.filters label[for=tf-dark],#mb-all:checked~.filters label[for=mb-all],#mb-community:checked~.filters label[for=mb-community],#mb-team:checked~.filters label[for=mb-team]{background:var(--bg);color:var(--fg);box-shadow:0 0 0 1px var(--line),0 1px 2px rgb(0 0 0/.08)}
 #so-votes:focus-visible~.filters label[for=so-votes],#so-new:focus-visible~.filters label[for=so-new],#tf-all:focus-visible~.filters label[for=tf-all],#tf-light:focus-visible~.filters label[for=tf-light],#tf-dark:focus-visible~.filters label[for=tf-dark],#mb-all:focus-visible~.filters label[for=mb-all],#mb-community:focus-visible~.filters label[for=mb-community],#mb-team:focus-visible~.filters label[for=mb-team]{outline:2px solid var(--accent);outline-offset:2px}
 #tf-light:checked~.tgrid .tc[data-mode=dark],#tf-dark:checked~.tgrid .tc[data-mode=light]{display:none}
-#mb-community:checked~.by-team,#mb-team:checked~.by-community{display:none}
+#mb-community:checked~.tgrid .tc[data-by=team],#mb-team:checked~.tgrid .tc[data-by=community]{display:none}
 .sec-empty{display:none;margin:0;padding:16px 18px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:var(--fs-body)}
 .sec-empty a{font-weight:600}
 #tf-light:checked~.sec-empty[data-empty=light],#tf-dark:checked~.sec-empty[data-empty=dark]{display:block}
@@ -369,7 +409,10 @@ const PAGE_CSS = `.hero{display:flex;align-items:flex-end;justify-content:space-
 .shot a:hover .zoom,.shot a:focus-visible .zoom{opacity:1;transform:translate(-50%,-50%) scale(1)}
 @media(hover:none){.shot .zoom{opacity:1;top:auto;bottom:10px;left:10px;transform:none;padding:5px 9px;font-size:var(--fs-small)}}
 .shot img{display:block;width:100%;height:100%;object-fit:cover}
-.shot .mode{position:absolute;top:10px;right:10px;font-size:var(--fs-meta);font-weight:600;padding:2px 9px;border-radius:999px;background:rgb(0 0 0/.62);color:#fff;pointer-events:none}
+.shot .badges{position:absolute;top:10px;right:10px;display:inline-flex;gap:6px;pointer-events:none}
+.shot .mode,.shot .free-pill{font-size:var(--fs-meta);font-weight:600;padding:2px 9px;border-radius:999px;color:#fff}
+.shot .mode{background:rgb(0 0 0/.62)}
+.shot .free-pill{background:var(--ok)}
 .tc-body{display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px}
 .tc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
 .tc-title{display:flex;align-items:center;gap:10px;min-width:0}
@@ -386,9 +429,8 @@ const PAGE_CSS = `.hero{display:flex;align-items:flex-end;justify-content:space-
 .vote:hover{background:var(--card)}
 .vote:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vote .vc{padding-left:8px;margin-left:2px;border-left:1px solid currentColor;font-variant-numeric:tabular-nums}
-.tgrid.by-community .tc{order:var(--ov)}
-#so-new:checked~.tgrid.by-community .tc{order:var(--on)}
-#mb-team:checked~.filters .by-order{display:none}
+.tgrid .tc{order:var(--ov)}
+#so-new:checked~.tgrid .tc{order:var(--on)}
 .cd summary{font-size:var(--fs-small);color:var(--muted);cursor:pointer;width:max-content}
 .cd summary:hover{color:var(--fg)}
 .cd[open] summary{margin-bottom:6px}
@@ -453,7 +495,7 @@ ${siteNav({ active: 'themes' })}
 <ol class="steps" role="list">
 <li class="lead-step"><div class="st-top"><span class="st-ic">${glyph(P_EXPAND)}</span><span class="st-n">Step 1</span></div><span class="st-t">Find one you like</span><span class="st-d">Press a screenshot to see it full size.</span></li>
 <li><div class="st-top"><span class="st-ic">${glyph(P_SEARCH)}</span><span class="st-n">Step 2</span></div><span class="st-t">Search for it in the app</span><span class="st-d">Settings &rsaquo; Design, then type its name.</span></li>
-<li><div class="st-top"><span class="st-ic">${glyph(P_DISK)}</span><span class="st-n">Step 3</span></div><span class="st-t">Save it</span><span class="st-d">It shows at once. Saving needs Pro.</span></li>
+<li><div class="st-top"><span class="st-ic">${glyph(P_DISK)}</span><span class="st-n">Step 3</span></div><span class="st-t">Save it</span><span class="st-d">Default and holiday themes are free; others need Pro.</span></li>
 ${community.length > 0 ? `<li class="vote-step"><div class="st-top"><span class="st-ic">${glyph(P_ARROW_UP)}</span><span class="st-n">Step 4</span></div><span class="st-t">Upvote the ones you like</span><span class="st-d">Press Upvote, then the arrow on GitHub. The top themes come first.</span></li>
 ` : ''}</ol>
 <input class="tfi" type="radio" name="tf" id="tf-all" checked>
@@ -469,22 +511,18 @@ ${community.length > 0 ? `<input class="tfi" type="radio" name="mb" id="mb-all" 
 <div class="filter" role="group" aria-label="Mode"><span class="flbl" aria-hidden="true">Mode</span><span class="seg"><label for="tf-all">All</label><label for="tf-light">${glyph(P_SUN, 14)}Light</label><label for="tf-dark">${glyph(P_MOON, 14)}Dark</label></span></div>
 <div class="filter by-order" role="group" aria-label="Order"><span class="flbl" aria-hidden="true">Order</span><span class="seg"><label for="so-votes">Most votes</label><label for="so-new">Newest</label></span></div>
 </div>
-<h2 class="sec by-community">Community themes</h2>
-<p class="sec-d by-community">Made by people who use the app. Upvote the ones you like on their GitHub thread; the counts update once a day.</p>
-<div class="tgrid by-community" data-page="${PAGE_SIZE}">
-${community.map((t, i) => card(t, i, discussionsUrl)).join('\n')}
+<div class="tgrid" data-page="${PAGE_SIZE}">
+${[...community, ...team].map((t, i) => card(t, i, discussionsUrl)).join('\n')}
 </div>
-${MORE_BUTTON('by-community')}
+${MORE_BUTTON('by-all')}
 ${(['light', 'dark'] as const)
   .filter((m) => !community.some((t) => t.mode === m))
   .map((m) => `<p class="sec-empty by-community" data-empty="${m}">No ${m} themes from the community yet. <a href="${SUBMIT_URL}" target="_blank" rel="noopener noreferrer">Be the first</a>.</p>`)
-  .join('\n')}` : `<div class="filters"><div class="filter" role="group" aria-label="Show"><span class="seg"><label for="tf-all">All</label><label for="tf-light">${glyph(P_SUN, 14)}Light</label><label for="tf-dark">${glyph(P_MOON, 14)}Dark</label></span></div></div>`}
-<h2 class="sec by-team">Made by the team</h2>
-<p class="sec-d by-team">Already in the app. Each code lists the colors, so you can change any of them and paste your own version.</p>
-<div class="tgrid by-team" data-page="${PAGE_SIZE}">
-${team.map((t, i) => card(t, community.length + i, discussionsUrl)).join('\n')}
+  .join('\n')}` : `<div class="filters"><div class="filter" role="group" aria-label="Show"><span class="seg"><label for="tf-all">All</label><label for="tf-light">${glyph(P_SUN, 14)}Light</label><label for="tf-dark">${glyph(P_MOON, 14)}Dark</label></span></div></div>
+<div class="tgrid" data-page="${PAGE_SIZE}">
+${team.map((t, i) => card(t, i, discussionsUrl)).join('\n')}
 </div>
-${MORE_BUTTON('by-team')}
+${MORE_BUTTON('by-all')}`}
 <section class="submit">
 <div>
 <h2>${community.length > 0 ? 'Made a theme you like?' : 'Be the first community theme'}</h2>

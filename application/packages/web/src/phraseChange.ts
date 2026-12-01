@@ -7,13 +7,15 @@
  * 1. `readChangeState`: the account as the server holds it right now: the
  *    connected logins and 2FA factors the person may keep, the browsers and
  *    the CLI that will disconnect, and the settings row, opened (this
- *    device's unsynced settings go up first).
+ *    device's unsynced settings go up first); and the key record of the
+ *    person's own storage when the account has one (ownStorageRecord.ts).
  * 2. `newChangePhrase`: the new phrase, 12 or 24 words, which the wizard
  *    shows and checks before anything else happens.
  * 3. `prepareChange`: every value the server needs, built in memory: the new
  *    keys, the key ring (every earlier epoch's sync, local and inbox key,
  *    sealed under the new sync key), the whole new settings blob built from
- *    the server row (the new PIN wrap in it, no browser keys), the new
+ *    the server row (the new PIN wrap in it, no browser keys), the key
+ *    record sealed again under the new key, the new
  *    sign-in password; and every door of this device for the new phrase,
  *    proven to open (the PIN wrap with the PIN typed fresh, the biometric
  *    record). Nothing is stored.
@@ -58,10 +60,12 @@ import { deriveInboxKeyPair } from '@notes/shared/extension';
 import type { PinWrapBlob, PreparedBiometric } from './biometric';
 import type { FnError } from './devices';
 import { sealKeyRing, zeroKeyRing } from './keyRingStore';
+import { guardRecordCalls, openRecordPlain, readRecordRow, RecordReadError, sealRecordPlain, type RecordRow } from './ownStorageRecord';
 import { LEGACY_PIN_WRAP_ITERATIONS } from './secretKind';
 import { sha256Hex } from './sha256Hex';
 import type { SignInStamp } from './liveSignIn';
 import type { ChangeEnv } from './phraseChangeEnv';
+import type { ChangeSettingsState } from './userSettings';
 import { isUuid } from './uuid';
 
 // The boot modules this one uses, registered by auth.tsx before any call
@@ -72,6 +76,9 @@ type Env = ChangeEnv & { writeIdentityBinding?: typeof import('./identity').writ
 let env: Env | null = null;
 export function registerChangeEnv(next: Env): void {
   env = next;
+  // The record module imports no boot module either: its check comes from here,
+  // the same as the tab's, since the last module to hand one in sets it.
+  guardRecordCalls(() => next.isDemoMode() || next.isUnsyncedLocalVault?.() === true);
 }
 function E(): Env {
   if (!env) throw new PhraseChangeError('not_ready');
@@ -111,7 +118,11 @@ export type ChangeState = {
   signInPasskeys: number;
   /** `fromCache`: the row did not open, and `plain` is this device's cache
    *  (readSettingsRowForChange); the change then replaces the row. */
-  settings: { nonce: string | null; keyEpoch: number; plain: Record<string, unknown> | null; localRev: number; fromCache?: true };
+  settings: ChangeSettingsState;
+  /** The key record of the person's own storage as the server holds it, or
+   *  null when the account has none: the change seals it again under the new
+   *  key in its own transaction (own-storage.md, 4.4; migration 0185). */
+  storage: RecordRow | null;
 };
 
 /** What the server needs, and this device's doors for the new phrase. */
@@ -130,6 +141,11 @@ export type PreparedChange = {
   /** The person's retry after `phrase_change_settings_moved`: the server
    *  replaces the settings row whatever its nonce (signed, #181 item 1). */
   replaceSettings: boolean;
+  /** The key record sealed under the new key, and the nonce of the row read;
+   *  null for an account without one, which then sends nothing of it. */
+  storage: { ciphertext: string; nonce: string; observedNonce: string } | null;
+  /** Step 3: s/<hex> settings object sealed under the new sync key, uploaded before rotate-phrase. */
+  settingsObject?: { ciphertext: Uint8Array; nonce: string; observedNonce: string | null };
   custodial: boolean;
   /** The account's new PIN wrap, in the settings blob; null when it has none. */
   pinWrap: PinWrapBlob | null;
@@ -178,6 +194,19 @@ export function changeNeedsPin(state: ChangeState): boolean {
 
 // ── 1. The account as it is now ──────────────────────────────────────
 
+/**
+ * The key record as the change reads it (0185): none before the owner applies
+ * the migration, since none can exist then; no answer stops the change.
+ */
+export async function readStorageForChange(supabase: SupabaseClient, account: string): Promise<RecordRow | null> {
+  try {
+    return await readRecordRow(supabase, account);
+  } catch (err) {
+    if (err instanceof RecordReadError && err.code === 'no-table') return null;
+    throw new PhraseChangeError('storage_unavailable');
+  }
+}
+
 /** Read what the wizard shows before step 1. Throws PhraseChangeError
  *  `account_management_required` for an account that is not managed yet. */
 export async function readChangeState(actor: ChangeActor): Promise<ChangeState> {
@@ -198,6 +227,7 @@ export async function readChangeState(actor: ChangeActor): Promise<ChangeState> 
   if (factors.error) throw new PhraseChangeError('account_unavailable');
   const tokens = await supabase.from('extension_tokens').select('id, label, client').eq('user_pubkey', actor.accountId);
   if (tokens.error) throw new PhraseChangeError('account_unavailable');
+  const storage = await readStorageForChange(supabase, actor.accountId);
   let settings: ChangeState['settings'];
   try {
     settings = await E().readSettingsRowForChange(supabase, actor.accountId, actor.encryptionKey);
@@ -221,6 +251,7 @@ export async function readChangeState(actor: ChangeActor): Promise<ChangeState> 
       .map((t) => ({ id: t.id, label: t.label, client: t.client === 'cli' ? 'cli' as const : 'browser' as const })),
     signInPasskeys,
     settings,
+    storage,
   };
 }
 
@@ -233,6 +264,7 @@ export function newChangePhrase(words: 12 | 24): string {
 // ── 3. Prepare ───────────────────────────────────────────────────────
 
 const PIN_WRAP_FIELDS = ['pinWrapSalt', 'pinWrapIV', 'pinWrapCiphertext', 'pinWrapIterations'] as const;
+const PIN_GROUP_FIELDS = ['pinSalt', 'pinHash', 'pinIterations', ...PIN_WRAP_FIELDS] as const;
 
 /** The account's PIN wrap as the settings row holds it, or null. */
 function wrapOf(plain: Record<string, unknown> | null): PinWrapBlob | null {
@@ -297,6 +329,7 @@ export async function prepareChange(
   // An epoch missing here would be lost to every device for good.
   const entries = E().ringKeyCopies();
   let keyRing: string;
+  let storage: PreparedChange['storage'] = null;
   try {
     for (let e = 1; e < actor.epoch; e++) if (!entries.has(e)) throw new PhraseChangeError('key_ring_incomplete');
     entries.set(actor.epoch, {
@@ -304,6 +337,20 @@ export async function prepareChange(
       local: deriveLocalDataKey(oldSeed),
       inbox: deriveInboxKeyPair(oldSeed).secretKey,
     });
+    // The key record, whole (unknown fields of newer apps too), from the key
+    // of its own epoch to the new one. One that does not open stops the
+    // change: sealed again unread, no device could use it afterwards.
+    if (state.storage) {
+      const key = entries.get(state.storage.keyEpoch)?.sync;
+      let plain: Record<string, unknown>;
+      try {
+        if (!key) throw new Error('no key');
+        plain = openRecordPlain(state.storage, key, actor.accountId);
+      } catch {
+        throw new PhraseChangeError('storage_unreadable');
+      }
+      storage = { ...sealRecordPlain(plain, newSyncKey, actor.accountId), observedNonce: state.storage.nonce };
+    }
     keyRing = sealKeyRing(entries, newSyncKey, actor.accountId, toEpoch);
   } finally {
     zeroKeyRing(entries);
@@ -312,12 +359,48 @@ export async function prepareChange(
   // The whole blob, from the server row as stored: unknown fields of newer
   // clients ride along. The new wrap, no browser keys (the logins key P may
   // be the thief's), and a counter above the server's and this device's.
-  const plain: Record<string, unknown> = { ...(state.settings.plain ?? {}) };
-  const serverRev = typeof plain.settingsRev === 'number' && Number.isFinite(plain.settingsRev) ? Math.floor(plain.settingsRev) : 0;
-  if (pinWrap) for (const field of PIN_WRAP_FIELDS) plain[field] = pinWrap[field];
-  plain.extensionKeys = {};
-  plain.settingsRev = Math.max(serverRev, state.settings.localRev) + 1;
-  const sealed = encryptJson(plain, newSyncKey);
+  let sealed: { ciphertext: Uint8Array; nonce: Uint8Array };
+  let settingsObject: PreparedChange['settingsObject'];
+  if (state.settings.storageObject) {
+    const so = state.settings.storageObject;
+    const rowPlain: Record<string, unknown> = {};
+    for (const field of PIN_GROUP_FIELDS) rowPlain[field] = state.settings.plain?.[field] ?? null;
+    if (pinWrap) for (const field of PIN_WRAP_FIELDS) rowPlain[field] = pinWrap[field];
+    rowPlain.extensionKeys = {};
+    const serverRev = typeof state.settings.plain?.settingsRev === 'number' && Number.isFinite(state.settings.plain.settingsRev)
+      ? Math.floor(state.settings.plain.settingsRev)
+      : 0;
+    rowPlain.settingsRev = Math.max(serverRev, state.settings.localRev) + 1;
+    if (so.preserveOnly) {
+      if (!so.nonce) {
+        newSyncKey.fill(0);
+        throw new PhraseChangeError('storage_unavailable');
+      }
+      rowPlain['#settingsObject'] = { nonce: so.nonce, epoch: so.epoch };
+      sealed = encryptJson(rowPlain, newSyncKey);
+    } else {
+      const objPlain: Record<string, unknown> = { ...(so.plain ?? {}) };
+      for (const field of PIN_GROUP_FIELDS) delete objPlain[field];
+      delete objPlain['#settingsObject'];
+      objPlain.extensionKeys = {};
+      const serverObjRev = typeof objPlain.settingsRev === 'number' && Number.isFinite(objPlain.settingsRev)
+        ? Math.floor(objPlain.settingsRev)
+        : 0;
+      objPlain.settingsRev = Math.max(serverObjRev, so.localObjRev) + 1;
+      const objSealed = encryptJson(objPlain, newSyncKey);
+      const objNonce = bytesToBase64(objSealed.nonce);
+      rowPlain['#settingsObject'] = { nonce: objNonce, epoch: toEpoch };
+      sealed = encryptJson(rowPlain, newSyncKey);
+      settingsObject = { ciphertext: objSealed.ciphertext, nonce: objNonce, observedNonce: so.nonce };
+    }
+  } else {
+    const plain: Record<string, unknown> = { ...(state.settings.plain ?? {}) };
+    const serverRev = typeof plain.settingsRev === 'number' && Number.isFinite(plain.settingsRev) ? Math.floor(plain.settingsRev) : 0;
+    if (pinWrap) for (const field of PIN_WRAP_FIELDS) plain[field] = pinWrap[field];
+    plain.extensionKeys = {};
+    plain.settingsRev = Math.max(serverRev, state.settings.localRev) + 1;
+    sealed = encryptJson(plain, newSyncKey);
+  }
   newSyncKey.fill(0);
 
   // The biometric record. With a PIN as well, a declined prompt only means
@@ -356,6 +439,8 @@ export async function prepareChange(
     // device's cache: guarding on its nonce would only meet a session that
     // writes it again (beta #201 item 4).
     replaceSettings: input.replaceSettings === true || state.settings.fromCache === true,
+    storage,
+    ...(settingsObject ? { settingsObject } : {}),
     custodial: state.custodial,
     pinWrap,
     localPinWrap: E().hasPinWrappedPhrase(),
@@ -371,7 +456,25 @@ export function discardPreparedChange(prepared: PreparedChange): void {
 
 // ── 4. Send ──────────────────────────────────────────────────────────
 
-/** The rotate-phrase payload. Field names are the edge function's. */
+/** The rotate-phrase payload. Field names are the edge function's. The key
+ *  record's three are there only for an account with one (the v3 digest). */
+type RotatePayload = {
+  epoch: number;
+  newSigningPubkey: string;
+  keyRing: string;
+  authPassword: string;
+  settingsCiphertext: string;
+  settingsNonce: string;
+  observedSettingsNonce: string | null;
+  keepConnections: string[];
+  keepFactors: string[];
+  phrase: string | null;
+  replaceSettings: boolean;
+  storageCiphertext?: string;
+  storageNonce?: string;
+  observedStorageNonce?: string;
+};
+
 function payloadOf(prepared: PreparedChange, keep: KeepList) {
   const ids = (list: string[]) => [...new Set(list.map((id) => id.toLowerCase()))].sort();
   return {
@@ -386,6 +489,9 @@ function payloadOf(prepared: PreparedChange, keep: KeepList) {
     keepFactors: ids(keep.factors),
     phrase: prepared.custodial ? prepared.newPhrase : null,
     replaceSettings: prepared.replaceSettings,
+    ...(prepared.storage
+      ? { storageCiphertext: prepared.storage.ciphertext, storageNonce: prepared.storage.nonce, observedStorageNonce: prepared.storage.observedNonce }
+      : {}),
   };
 }
 
@@ -394,16 +500,19 @@ function payloadOf(prepared: PreparedChange, keep: KeepList) {
  * the same order, as `bodyDigest` in the edge function. An array has no key
  * order to drift. Pinned by tests/rotatePhraseEdge.test.ts.
  */
-export async function rotateBodyDigest(p: Omit<ReturnType<typeof payloadOf>, 'replaceSettings'> & { replaceSettings?: boolean }): Promise<string> {
+export async function rotateBodyDigest(p: Omit<RotatePayload, 'replaceSettings'> & { replaceSettings?: boolean }): Promise<string> {
   const fields = [
     p.epoch, p.newSigningPubkey, p.keyRing, p.authPassword,
     p.settingsCiphertext, p.settingsNonce, p.observedSettingsNonce,
     p.keepConnections, p.keepFactors, p.phrase,
   ];
-  // v2 signs the retry flag; v1 (no flag) is what apps before it sent.
+  // v2 signs the retry flag; v1 (no flag) is what apps before it sent. v3
+  // signs the key record after it, for an account with one (0185).
   const text = JSON.stringify(p.replaceSettings === undefined
     ? ['rotate-phrase-v1', ...fields]
-    : ['rotate-phrase-v2', ...fields, p.replaceSettings]);
+    : p.storageCiphertext === undefined
+      ? ['rotate-phrase-v2', ...fields, p.replaceSettings]
+      : ['rotate-phrase-v3', ...fields, p.replaceSettings, p.storageCiphertext, p.storageNonce, p.observedStorageNonce]);
   return sha256Hex(new TextEncoder().encode(text));
 }
 
@@ -461,13 +570,45 @@ export async function sendChange(
   const payload = payloadOf(prepared, keep);
   const bodyDigest = await rotateBodyDigest(payload);
 
-  const issued = await supabase.functions.invoke('rotate-phrase', { body: { action: 'nonce', bodyDigest }, headers });
+  let step3: typeof import('./ownStorageNotes') | null = null;
+  if (prepared.settingsObject) {
+    const [{ notesStore }, mod] = await Promise.all([import('./ownStorageUse'), import('./ownStorageNotes')]);
+    step3 = mod;
+    const notesAt = await notesStore(actor.accountId, { supabase, key: () => actor.encryptionKey });
+    if (notesAt.where !== 'storage') throw new PhraseChangeError('storage_unavailable');
+    const obj = step3.settingsObject(prepared.settingsObject.nonce);
+    if (!obj) throw new PhraseChangeError('storage_unavailable');
+    let putRes: 'created' | 'exists';
+    try {
+      putRes = await notesAt.objects.put(obj, prepared.settingsObject.ciphertext);
+    } catch {
+      throw new PhraseChangeError('storage_unavailable');
+    }
+    if (putRes !== 'created') throw new PhraseChangeError('storage_unavailable');
+  }
+  const queueAbortedSettingsObj = async (): Promise<void> => {
+    if (!prepared.settingsObject || !step3) return;
+    const name = step3.settingsName(actor.accountId, prepared.settingsObject.nonce);
+    if (name) await step3.queueNames(supabase, actor.accountId, [name], 'settings').catch(() => {});
+  };
+
+  let issued: Awaited<ReturnType<typeof supabase.functions.invoke>>;
+  try {
+    issued = await supabase.functions.invoke('rotate-phrase', { body: { action: 'nonce', bodyDigest }, headers });
+  } catch {
+    await queueAbortedSettingsObj();
+    throw new PhraseChangeError('phrase_change_unavailable_now');
+  }
   if (issued.error) {
+    await queueAbortedSettingsObj();
     const r = await refusalOf(issued.error);
     throw new PhraseChangeError(r.code ?? 'phrase_change_unavailable_now');
   }
   const nonceId = (issued.data as { nonceId?: unknown } | null)?.nonceId;
-  if (typeof nonceId !== 'string' || !isUuid(nonceId)) throw new PhraseChangeError('phrase_change_unavailable_now');
+  if (typeof nonceId !== 'string' || !isUuid(nonceId)) {
+    await queueAbortedSettingsObj();
+    throw new PhraseChangeError('phrase_change_unavailable_now');
+  }
   const challenge = {
     nonceId, authUid: actor.authUid, sessionId: session.sessionId, account: actor.accountId,
     epoch: prepared.fromEpoch, newSigningPubkey: prepared.newSigningPubkey, bodyDigest,
@@ -500,6 +641,11 @@ export async function sendChange(
       E().forgetResolveAnswers();
       const check = await E().resolveSigningKey(supabase, prepared.newSigningPubkey, prepared.newSigningPrivateKey);
       if (check?.status === 'current' && check.accountId === prepared.accountId) return { status: 'landed', epoch: check.epoch };
+      // Only when resolveSigningKey positively answers 'unknown' is the new key
+      // proven never to have been registered (rotate never landed); on 'retired'
+      // (a later rotation superseded our landed change), 'deleted', or null
+      // (transient failure), queue nothing so a landed pointer is never removed.
+      if (check?.status === 'unknown') await queueAbortedSettingsObj();
       dropHandover();
       discardPreparedChange(prepared);
       throw new PhraseChangeError(r.code!);

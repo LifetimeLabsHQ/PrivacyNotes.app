@@ -14,6 +14,8 @@ import type { EncryptedPayload, NoteType } from '@notes/shared';
 import type { LocalNote } from './db';
 import { canonical, isMergedTrackerKey, mergeTrackers, trackersEqual } from './trackerTypes';
 import { sameContent } from './editStamp';
+import { isRecord } from './isRecord';
+import { HEALTH_METRIC_IDS, HEALTH_METRIC_SET, type HealthMetricId } from './healthSyncTypes';
 
 /** A note's encrypted payload with every field present, flags as booleans. */
 export interface NoteFields {
@@ -110,6 +112,11 @@ function fingerprint(value: unknown): string {
   return typeof value === 'string' ? hash53(1, value) : hash53(2, canonical(value));
 }
 
+/** True when a local row's title differs from the last synced generation's base. */
+export function titleChangedSinceBase(title: string, base: SyncBase | undefined): boolean {
+  return base !== undefined && fingerprint(title) !== base.f.title;
+}
+
 /** A missing tracker payload and an empty one are the same payload. */
 function comparable(fields: NoteFields, name: FieldName): unknown {
   return name === 'trackers' ? (fields.trackers ?? {}) : fields[name];
@@ -141,14 +148,65 @@ export function buildSyncBase(fields: NoteFields, nonce: string, at?: string): S
   };
 }
 
-/** A fingerprint of each tracker value, the day pair aside. */
+/** A fingerprint of each tracker value, the day pair aside. Also records
+ *  sub-key fingerprints for `sleep.hours`, `sleep.quality`, and
+ *  `healthSync.<metric>` alongside their top-level hashes so 3-way merge can
+ *  reconcile sub-fields without breaking pre-upgrade SyncBase rows. */
 function perKey(trackers: Record<string, unknown> | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(trackers ?? {})) {
     if (key === 'journalDate' || key === 'backfilled' || value === undefined) continue;
     out[key] = fingerprint(value);
   }
+  const sleep = trackers?.sleep;
+  if (isRecord(sleep)) {
+    if (sleep.hours !== undefined) out['sleep.hours'] = fingerprint(sleep.hours);
+    if (sleep.quality !== undefined) out['sleep.quality'] = fingerprint(sleep.quality);
+  }
+  const hs = trackers?.healthSync;
+  if (isRecord(hs)) {
+    for (const [m, entry] of Object.entries(hs)) {
+      if (entry !== undefined) out[`healthSync.${m}`] = fingerprint(entry);
+    }
+  }
   return out;
+}
+
+/** True when `trackers[metric]` currently equals its Health Sync provenance value. */
+function isHealthAutoOwned(trackers: Record<string, unknown> | undefined, metric: HealthMetricId): boolean {
+  const hs = isRecord(trackers?.healthSync) ? trackers.healthSync[metric] : undefined;
+  if (!isRecord(hs)) return false;
+  const val = metric === 'sleep'
+    ? (isRecord(trackers?.sleep) ? trackers.sleep.hours : undefined)
+    : trackers?.[metric];
+  return val !== undefined && canonical(val) === canonical(hs.v);
+}
+
+/** True when a side holds a manual edit or a deliberate user clear (absent
+ *  value while Health Sync provenance remembers a prior synced write). */
+function isManualOrCleared(trackers: Record<string, unknown> | undefined, metric: HealthMetricId): boolean {
+  const hs = isRecord(trackers?.healthSync) ? trackers.healthSync[metric] : undefined;
+  const val = metric === 'sleep'
+    ? (isRecord(trackers?.sleep) ? trackers.sleep.hours : undefined)
+    : trackers?.[metric];
+  if (val !== undefined) return !isRecord(hs) || canonical(val) !== canonical(hs.v);
+  return isRecord(hs);
+}
+
+/** True when a side automatically retracted a synced metric along with its
+ *  `healthSync` provenance (distinct from a manual clear, which keeps the
+ *  provenance entry to block re-sync). */
+function isHealthAutoRetracted(
+  trackers: Record<string, unknown> | undefined,
+  metric: HealthMetricId,
+  hadBaseHealthSync: boolean,
+): boolean {
+  if (!hadBaseHealthSync) return false;
+  const hs = isRecord(trackers?.healthSync) ? trackers.healthSync[metric] : undefined;
+  const val = metric === 'sleep'
+    ? (isRecord(trackers?.sleep) ? trackers.sleep.hours : undefined)
+    : trackers?.[metric];
+  return val === undefined && !isRecord(hs);
 }
 
 /**
@@ -449,13 +507,85 @@ export function mergeNoteFields(
     // side's, a removal included; a key both changed keeps mergeTrackers'
     // answer. A side with no trackers at all is taken whole by mergeTrackers
     // and gives no key here.
+    const metricWinner = new Map<HealthMetricId, 'local' | 'server'>();
+    const pickTie = (metric: HealthMetricId): 'local' | 'server' => {
+      const hadBaseHs = Object.hasOwn(base.k!, `healthSync.${metric}`);
+      const lManual = isManualOrCleared(lt, metric);
+      const sManual = isManualOrCleared(st, metric);
+      const lAuto = isHealthAutoOwned(lt, metric) || isHealthAutoRetracted(lt, metric, hadBaseHs);
+      const sAuto = isHealthAutoOwned(st, metric) || isHealthAutoRetracted(st, metric, hadBaseHs);
+      if (lManual && sAuto) return 'local';
+      if (sManual && lAuto) return 'server';
+      return localLater ? 'local' : 'server';
+    };
+
     const keys = new Set([...Object.keys(lt ?? {}), ...Object.keys(st ?? {})]);
     for (const key of keys) {
-      if (key === 'journalDate' || key === 'backfilled') continue;
+      if (key === 'journalDate' || key === 'backfilled' || key === 'healthSync') continue;
+      if (key === 'sleep') {
+        const lSleep = isRecord(lt?.sleep) ? lt.sleep : undefined;
+        const sSleep = isRecord(st?.sleep) ? st.sleep : undefined;
+        const lf = lSleep === undefined ? undefined : fingerprint(lSleep);
+        const sf = sSleep === undefined ? undefined : fingerprint(sSleep);
+        if (lf === sf) continue;
+        const preUpgradeSleep = Object.hasOwn(base.k, 'sleep')
+          && !Object.hasOwn(base.k, 'sleep.hours')
+          && !Object.hasOwn(base.k, 'sleep.quality');
+        if (preUpgradeSleep) {
+          const was = base.k.sleep;
+          const side: 'local' | 'server' = lf !== was && sf === was ? 'local'
+            : sf !== was && lf === was ? 'server'
+              : pickTie('sleep');
+          metricWinner.set('sleep', side);
+          const chosen = side === 'local' ? lSleep : sSleep;
+          if (chosen === undefined) delete merged.sleep;
+          else merged.sleep = chosen;
+          continue;
+        }
+        const lhf = lSleep?.hours === undefined ? undefined : fingerprint(lSleep.hours);
+        const shf = sSleep?.hours === undefined ? undefined : fingerprint(sSleep.hours);
+        const wasH = Object.hasOwn(base.k, 'sleep.hours') ? base.k['sleep.hours'] : undefined;
+        let nextHours = isRecord(merged.sleep) ? merged.sleep.hours : undefined;
+        if (lhf !== shf) {
+          const side: 'local' | 'server' = lhf !== wasH && shf === wasH ? 'local'
+            : shf !== wasH && lhf === wasH ? 'server'
+              : pickTie('sleep');
+          metricWinner.set('sleep', side);
+          nextHours = side === 'local' ? lSleep?.hours : sSleep?.hours;
+        }
+        const lqf = lSleep?.quality === undefined ? undefined : fingerprint(lSleep.quality);
+        const sqf = sSleep?.quality === undefined ? undefined : fingerprint(sSleep.quality);
+        const wasQ = Object.hasOwn(base.k, 'sleep.quality') ? base.k['sleep.quality'] : undefined;
+        let nextQuality = isRecord(merged.sleep) ? merged.sleep.quality : undefined;
+        if (lqf !== sqf) {
+          const side: 'local' | 'server' = lqf !== wasQ && sqf === wasQ ? 'local'
+            : sqf !== wasQ && lqf === wasQ ? 'server'
+              : localLater ? 'local' : 'server';
+          nextQuality = side === 'local' ? lSleep?.quality : sSleep?.quality;
+        }
+        const rebuilt: Record<string, unknown> = {};
+        if (nextQuality !== undefined) rebuilt.quality = nextQuality;
+        if (nextHours !== undefined) rebuilt.hours = nextHours;
+        if (Object.keys(rebuilt).length > 0) merged.sleep = rebuilt;
+        else delete merged.sleep;
+        continue;
+      }
+
       const lf = lt?.[key] === undefined ? undefined : fingerprint(lt[key]);
       const sf = st?.[key] === undefined ? undefined : fingerprint(st[key]);
       if (lf === sf) continue;
       const was = Object.hasOwn(base.k, key) ? base.k[key] : undefined;
+      if (HEALTH_METRIC_SET.has(key)) {
+        const m = key as HealthMetricId;
+        const side: 'local' | 'server' = lf !== was && sf === was ? 'local'
+          : sf !== was && lf === was ? 'server'
+            : pickTie(m);
+        metricWinner.set(m, side);
+        const from = side === 'local' ? lt : st;
+        if (!from || from[key] === undefined) delete merged[key];
+        else merged[key] = from[key];
+        continue;
+      }
       // Both changed the key. A value mergeTrackers merges keeps its answer;
       // a plain value (an event's time or repeat rule, a mood, an alert)
       // comes from the device that edited the note last, the rule every
@@ -467,6 +597,51 @@ export function mergeNoteFields(
       if (from[key] === undefined) delete merged[key];
       else merged[key] = from[key];
     }
+
+    // Reconcile `healthSync` paired with each metric's winner so value and
+    // provenance never split across sides, and retracted keys stay deleted.
+    const lHs = isRecord(lt?.healthSync) ? (lt.healthSync as Record<string, unknown>) : undefined;
+    const sHs = isRecord(st?.healthSync) ? (st.healthSync as Record<string, unknown>) : undefined;
+    if (lHs || sHs || Object.hasOwn(base.k, 'healthSync')) {
+      const hasSubHs = Object.keys(base.k).some((k) => k.startsWith('healthSync.'));
+      const preUpgradeHs = Object.hasOwn(base.k, 'healthSync') && !hasSubHs;
+      const hsKeys = new Set<string>([
+        ...HEALTH_METRIC_IDS,
+        ...Object.keys(lHs ?? {}),
+        ...Object.keys(sHs ?? {}),
+      ]);
+      const hsOut: Record<string, unknown> = {};
+      for (const mk of hsKeys) {
+        if (HEALTH_METRIC_SET.has(mk) && metricWinner.has(mk as HealthMetricId)) {
+          const winner = metricWinner.get(mk as HealthMetricId)!;
+          const entry = winner === 'local' ? lHs?.[mk] : sHs?.[mk];
+          if (entry !== undefined) hsOut[mk] = entry;
+          continue;
+        }
+        const lv = lHs?.[mk];
+        const sv = sHs?.[mk];
+        const lhf = lv === undefined ? undefined : fingerprint(lv);
+        const shf = sv === undefined ? undefined : fingerprint(sv);
+        if (lhf === shf) {
+          if (lv !== undefined) hsOut[mk] = lv;
+          continue;
+        }
+        let chosen: unknown;
+        if (preUpgradeHs) {
+          chosen = localLater ? lv : sv;
+        } else {
+          const subKey = `healthSync.${mk}`;
+          const was = Object.hasOwn(base.k, subKey) ? base.k[subKey] : undefined;
+          chosen = lhf !== was && shf === was ? lv
+            : shf !== was && lhf === was ? sv
+              : localLater ? lv : sv;
+        }
+        if (chosen !== undefined) hsOut[mk] = chosen;
+      }
+      if (Object.keys(hsOut).length > 0) merged.healthSync = hsOut;
+      else delete merged.healthSync;
+    }
+
     return merged;
   }
 

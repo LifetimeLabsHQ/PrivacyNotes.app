@@ -93,12 +93,14 @@ export function readReopenLastOpen(): boolean {
   try { return store().getItem(REOPEN_KEY) !== '0'; } catch { return true; }
 }
 
+export function setReopenLastOpen(next: boolean): void {
+  try { store().setItem(REOPEN_KEY, next ? '1' : '0'); } catch { /* storage unavailable */ }
+  reopenListeners.notify();
+}
+
 export function useReopenLastOpen(): [boolean, (on: boolean) => void] {
   const on = useSyncExternalStore(reopenListeners.subscribe, readReopenLastOpen, () => true);
-  const set = useCallback((next: boolean) => {
-    try { store().setItem(REOPEN_KEY, next ? '1' : '0'); } catch { /* storage unavailable */ }
-    reopenListeners.notify();
-  }, []);
+  const set = useCallback((next: boolean) => setReopenLastOpen(next), []);
   return [on, set];
 }
 

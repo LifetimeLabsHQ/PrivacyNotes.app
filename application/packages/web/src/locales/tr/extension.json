@@ -7,6 +7,7 @@
     "commandLock": "Kasayı kilitle",
     "commandGenerate": "Parola oluştur ve kopyala",
     "commandSaveBookmark": "Sayfayı yer imi olarak kaydet",
+    "commandSaveTabs": "Açık sekmeleri yer imi olarak kaydet",
     "commandNewNote": "Yeni bir not yaz"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Seçimden yeni not",
     "saveLinkBookmark": "Bağlantıyı yer imi olarak kaydet",
     "saveLinkedPage": "Bağlantı verilen sayfayı not olarak kaydet",
-    "fillLogin": "Bu sitenin giriş bilgisini doldur",
-    "copyLogin": "Bu sitenin giriş bilgisini kopyala",
-    "addLogin": "Bu site için giriş bilgisi ekle",
-    "generatePassword": "Parola oluştur"
+    "fillLogin": "Giriş bilgisini doldur",
+    "copyLogin": "Giriş bilgisini kopyala",
+    "addLogin": "Giriş bilgisi ekle",
+    "saveTabBookmark": "Sekmeyi yer imi olarak kaydet",
+    "saveTabNote": "Sekmeyi not olarak kaydet",
+    "saveOpenTabs": "Açık sekmeleri kaydet",
+    "saveSelectedTabs": "Seçili sekmeleri kaydet",
+    "saveTabsInBrand": "Sekmeleri PrivacyNotes'a kaydet"
   },
   "note": {
     "tagsHelp": "Etiketler arasında boşluk veya virgül kullanın. # isteğe bağlıdır.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Bu tarayıcıyı bağlayın",
     "step1": "Bu bilgisayarda PrivacyNotes'u veya use.privacynotes.app adresini açın.",
-    "step2": "Ayarlar > Uzantı bölümünü açın ve Kod oluştur'u seçin.",
+    "step2": "Ayarlar > İndirmeler > Tarayıcı uzantısı bölümünü açın ve Kod oluştur'u seçin.",
     "step3": "Kodu buraya yapıştırın.",
     "codeLabel": "Uygulamadan alınan kod",
     "paste": "Yapıştır",
     "connect": "Bağlan",
     "badCode": "Bu kod eksik. Uygulamadan tekrar kopyalayın.",
-    "usedCode": "Bu kod kullanılmış veya 10 dakikadan eski. Uygulamada yeni bir kod oluşturun. Bağlı tarayıcılarınız Ayarlar > Uzantı bölümünde.",
+    "usedCode": "Bu kod kullanılmış veya 10 dakikadan eski. Uygulamada yeni bir kod oluşturun. Bağlı tarayıcılarınız Ayarlar > İndirmeler > Tarayıcı uzantısı bölümünde.",
     "offline": "PrivacyNotes'a ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.",
     "connected": "Bağlandı",
     "connectedClips": "Kırpmalar hazır.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Genel anahtar kopyalandı",
     "autoLock": "Otomatik kilit",
     "lockHeader": "Kasayı şu süreden sonra kilitle",
+    "clearClipboard": "Panoyu temizle",
     "unlockToCopy": "Kopyalamak için kilidi açın",
     "omniboxDefault": "PrivacyNotes kasanızda %s için arayın",
     "omniboxUnlock": "Aramak için PrivacyNotes'un kilidini açın",
     "moreOptions": "Diğer seçenekler",
-    "editNotSaved": "{{name}} üzerinde yaptığınız değişiklik Kasanıza hiç ulaşmadı, bu yüzden giriş bilgisi eski değerlerini koruyor. Değişikliği kaydetmek için onu yeniden düzenleyin."
+    "editNotSaved": "{{name}} üzerinde yaptığınız değişiklik Kasanıza hiç ulaşmadı, bu yüzden giriş bilgisi eski değerlerini koruyor. Değişikliği kaydetmek için onu yeniden düzenleyin.",
+    "editCustomFieldsHelp": "Yeni alanlar bir sonraki eşitlemede eklenir. Mevcut alanlar PrivacyNotes'ta kalır.",
+    "customFieldTooLong": "Özel alan adı (en fazla 200) veya değeri (en fazla 4.000) çok uzun."
+  },
+  "cards": {
+    "addTitle": "Kart ekle",
+    "editTitle": "Kartı düzenle"
+  },
+  "ssh": {
+    "addTitle": "SSH anahtarı ekle",
+    "editTitle": "SSH anahtarını düzenle",
+    "generateEd25519": "Ed25519 anahtar çifti oluştur",
+    "generating": "Oluşturuluyor...",
+    "generateUnsupported": "Ed25519 bu tarayıcıda desteklenmiyor. Anahtarlarınızı elle yapıştırın.",
+    "privateKeyReplacePlaceholder": "PrivacyNotes Kasasında saklanır - değiştirmek için yapıştırın veya oluşturun",
+    "passphraseReplacePlaceholder": "PrivacyNotes Kasasında saklanır - değiştirmek için yazın",
+    "privateKeyEditHelp": "Yenisini yapıştırmadığınız veya oluşturmadığınız sürece mevcut özel anahtarınız PrivacyNotes'ta kalır.",
+    "privateKeyRevealHint": "Özel anahtarı girmek veya göstermek için tıklayın",
+    "hidePrivateKey": "Özel anahtarı gizle",
+    "showPrivateKey": "Özel anahtarı göster",
+    "fingerprintCopied": "Parmak izi kopyalandı",
+    "privateKeyCopied": "Özel anahtar kopyalandı",
+    "passphraseCopied": "Parola ifadesi kopyalandı"
   },
   "shortcuts": {
     "notSet": "Ayarlanmadı",
@@ -171,6 +199,8 @@
     "clearsIn": "{{seconds}} sn içinde temizlenir",
     "copyFailed": "Kopyalanamadı",
     "loginSaved": "Giriş bilgisi kaydedildi",
+    "cardSaved": "Kart kaydedildi",
+    "sshSaved": "SSH anahtarı kaydedildi",
     "vaultNextSync": "Bir sonraki eşitlemede Kasanızda görünür",
     "noteSaved": "Not kaydedildi",
     "notesNextSync": "Bir sonraki eşitlemede Notlar'da görünür",
@@ -219,6 +249,30 @@
     "title": "Klasör ve etiketler",
     "unlockToPick": "Seçmek için Kasa kilidini açın",
     "addTag": "Etiket ekle...",
-    "proFolders": "Klasörler Pro özelliğidir. Yükseltmek için PrivacyNotes'u açın."
+    "proFolders": "Klasörler Pro özelliğidir. Yükseltmek için PrivacyNotes'u açın.",
+    "createInFolder": "{{parent}} içinde"
+  },
+  "saveTabs": {
+    "title": "Sekmeleri kaydet",
+    "bookmarkAgain": "Yeniden yer imi ekle",
+    "emptyTitle": "Kaydedilecek web sekmesi yok",
+    "emptyBody": "Önce bu pencerede bir veya daha fazla web sitesi sekmesi açın.",
+    "collapsed_other": "Yinelenen {{count}} açık sekme birleştirildi",
+    "pinnedUnchecked": "Sabitlenmiş sekmeler başlangıçta işaretsizdir",
+    "groupFolders": "Sekme gruplarını klasör olarak kaydet",
+    "groupFoldersHelp": "Eşitlemede alt klasörler oluşturur: {{groups}}",
+    "groupFoldersPro": "Sekme grubu klasörleri Pro özelliğidir. Yükseltmek için PrivacyNotes'u açın.",
+    "groupFoldersUnlock": "Sekme gruplarını klasör olarak kaydetmek için Kasa kilidini açın",
+    "closeTabs": "Kaydedilen sekmeleri kapat",
+    "closeTabsHelp": "Kaydedildikten sonra işaretli sekmeleri kapatır; sabitlenmiş sekmeler açık kalır.",
+    "saveButton_other": "{{count}} sekmeyi kaydet",
+    "savedButton_other": "{{count}} sekme kaydedildi",
+    "noticeSaved_other": "{{count}} sekme kaydedildi",
+    "bookmarksNextSync": "Bir sonraki eşitlemede Yer imleri'nde görünür",
+    "failed": "Bu sekmeler kaydedilemedi. Tekrar deneyin.",
+    "noticeSaved_one": "{{count}} sekme kaydedildi",
+    "savedButton_one": "{{count}} sekme kaydedildi",
+    "saveButton_one": "{{count}} sekmeyi kaydet",
+    "collapsed_one": "Yinelenen {{count}} açık sekme birleştirildi"
   }
 }

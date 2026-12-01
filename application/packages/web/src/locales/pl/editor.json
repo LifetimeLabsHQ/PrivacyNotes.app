@@ -309,6 +309,9 @@
     "collapse": "Zwiń sekcję",
     "expand": "Rozwiń sekcję"
   },
+  "completedTasks": {
+    "title": "Ukończone"
+  },
   "math": {
     "sourceLabel": "Kod LaTeX"
   },
@@ -390,6 +393,8 @@
     "columnCount_one": "{{count}} kolumna",
     "cardCount_one": "{{count}} karta",
     "addColumn": "Dodaj kolumnę",
+    "syncDone": "Przenieś zaznaczone do Gotowe",
+    "doneColumn": "Kolumna Gotowe",
     "removeBoard": "Usuń tablicę",
     "moveTo": "Przenieś do",
     "cardCount_few": "{{count}} karty",

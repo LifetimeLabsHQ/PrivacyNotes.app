@@ -1,25 +1,28 @@
 import { VaultFieldAction } from './ui/VaultFieldAction';
-import { Button, PinProtectToggle } from './ui';
+import { Button, DashedAddButton, PinProtectToggle } from './ui';
 import { VaultFormActions } from './ui/VaultFormActions';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Key, Lock, Shield, Tag } from './icons';
+import { Fingerprint, Key, Lock, Shield, Tag, Terminal } from './icons';
 import { hasPin } from './pin';
 import { useCopyToClipboard } from './clipboard';
 import { PasswordField } from './PasswordText';
 import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
 import { NotesField } from './NotesField';
+import { PasswordGeneratorModal } from './PasswordGenerator';
 import { saveFailureText } from './saveFile';
 import { detectPlatform } from './devices';
+import { CustomFieldEditor } from './CustomFieldEditor';
+import { newLoginField, type LoginField } from './loginExtras';
+import type { UpgradeTrigger } from './UpgradeModal';
+import { VaultExpiryFields } from './VaultExpiryFields';
+import type { VaultDayAlert } from './vaultExpiry';
 
 export { parseSshKeyBody, serializeSshKeyBody, type SshKeyData } from './sshKeyBody';
-import { parseSshKeyBody, serializeSshKeyBody, type SshKeyData } from './sshKeyBody';
+import { extractKeyComment, parseSshKeyBody, serializeSshKeyBody, sshKeyFingerprint, type SshKeyData } from './sshKeyBody';
 
-/** Extract comment from an SSH public key (the trailing part after the base64). */
-function extractKeyComment(pubKey: string): string {
-  const parts = pubKey.trim().split(/\s+/);
-  return parts.length >= 3 ? parts.slice(2).join(' ') : '';
-}
+const SSH_FIELD_TYPES = ['text', 'hidden'] as const;
+const NO_SSH_FIELDS: LoginField[] = [];
 
 /* ────────────────────────────────────────────────────────────────
  * Ed25519 key pair generation via Web Crypto (or fallback message)
@@ -30,41 +33,11 @@ function extractKeyComment(pubKey: string): string {
  * ──────────────────────────────────────────────────────────────── */
 
 /** The key comment runs to the end of the line, so the label is folded onto one line. An
- *  empty label writes no comment, which is still a valid public key. */
+ *  empty label writes no comment, which is still a valid public key. Loaded on use so
+ *  vaultFields never pulls the OpenSSH encoder onto the boot path. */
 export async function generateEd25519Pair(label: string): Promise<{ privateKey: string; publicKey: string } | null> {
-  try {
-    const kp = await crypto.subtle.generateKey(
-      'Ed25519' as unknown as AlgorithmIdentifier, true, ['sign', 'verify']
-    ) as CryptoKeyPair;
-    const privRaw = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
-    const pubRaw = await crypto.subtle.exportKey('raw', kp.publicKey);
-
-    // OpenSSH public key format: ssh-ed25519 <base64(len+type + len+pubkey)> [comment]
-    const pubBytes = new Uint8Array(pubRaw);
-    const typeStr = 'ssh-ed25519';
-    const typeBytes = new TextEncoder().encode(typeStr);
-    // Build the wire format: uint32 len + bytes
-    const buf = new ArrayBuffer(4 + typeBytes.length + 4 + pubBytes.length);
-    const view = new DataView(buf);
-    let offset = 0;
-    view.setUint32(offset, typeBytes.length); offset += 4;
-    new Uint8Array(buf, offset, typeBytes.length).set(typeBytes); offset += typeBytes.length;
-    view.setUint32(offset, pubBytes.length); offset += 4;
-    new Uint8Array(buf, offset, pubBytes.length).set(pubBytes);
-    const pubB64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
-    const comment = label.trim().replace(/\s+/g, ' ');
-    const publicKey = comment ? `ssh-ed25519 ${pubB64} ${comment}` : `ssh-ed25519 ${pubB64}`;
-
-    // Loaded on use: vaultFields pulls this file onto the boot path.
-    const { ed25519SeedFromPkcs8, openSshEd25519PrivateKey } = await import('./sshKeyFile');
-    const seed = ed25519SeedFromPkcs8(new Uint8Array(privRaw));
-    if (!seed) return null;
-    const privateKey = openSshEd25519PrivateKey(seed, pubBytes, comment).trimEnd();
-
-    return { privateKey, publicKey };
-  } catch {
-    return null;
-  }
+  const { generateEd25519Pair: generate } = await import('./sshKeyGen');
+  return generate(label);
 }
 
 
@@ -84,6 +57,19 @@ interface SshKeyFormProps {
   onCancel: () => void;
   isNew: boolean;
   saveError?: string;
+  /** Custom fields, buffered with the body draft in trackers.ssh. */
+  fields?: LoginField[];
+  onFieldsChange?: (fields: LoginField[]) => void;
+  /** Optional expiration date & reminder override, buffered with the draft. */
+  expiryDay?: string | null;
+  expiryAlerts?: VaultDayAlert[];
+  defaultVaultAlert?: VaultDayAlert | null;
+  isPro?: boolean | null;
+  onOpenUpgrade?: (trigger: UpgradeTrigger) => void;
+  onExpiryDayChange?: (day: string | null) => void;
+  onExpiryAlertsChange?: (alerts: VaultDayAlert[] | undefined) => void;
+  /** Optional Files section so attachments can be managed while editing too. */
+  files?: ReactNode;
 }
 
 /** A browser download lands wherever the browser puts it; the desktop app
@@ -106,6 +92,16 @@ export function SshKeyForm({
   onCancel,
   isNew,
   saveError,
+  fields = NO_SSH_FIELDS,
+  onFieldsChange,
+  expiryDay = null,
+  expiryAlerts,
+  defaultVaultAlert = null,
+  isPro = null,
+  onOpenUpgrade,
+  onExpiryDayChange,
+  onExpiryAlertsChange,
+  files,
 }: SshKeyFormProps) {
   const { t } = useTranslation('common');
   const data = parseSshKeyBody(body);
@@ -119,6 +115,17 @@ export function SshKeyForm({
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState('');
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [fingerprint, setFingerprint] = useState('');
+  const [genFieldId, setGenFieldId] = useState<string | null>(null);
+  const [fieldRevealSignals, setFieldRevealSignals] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    void sshKeyFingerprint(data.publicKey).then((fp) => {
+      if (!cancelled) setFingerprint(fp);
+    });
+    return () => { cancelled = true; };
+  }, [data.publicKey]);
 
   const updateBody = useCallback(
     (patch: Partial<SshKeyData>) => {
@@ -135,6 +142,13 @@ export function SshKeyForm({
     }
   }, [noteId, title, data.label, onTitleChange]);
 
+  /** Auto-derive title from user@host on blur. */
+  const handleHostBlur = useCallback(() => {
+    if (!title.trim() && data.host.trim()) {
+      onTitleChange(noteId, data.host.trim());
+    }
+  }, [noteId, title, data.host, onTitleChange]);
+
   /** Auto-derive title from public key comment on blur. */
   const handlePublicKeyBlur = useCallback(() => {
     if (!title.trim() && data.publicKey.trim()) {
@@ -146,7 +160,7 @@ export function SshKeyForm({
   const handleGenerate = useCallback(async () => {
     setGenerating(true);
     setGenError('');
-    const result = await generateEd25519Pair(data.label);
+    const result = await generateEd25519Pair(data.label || data.host);
     if (result) {
       updateBody({ privateKey: result.privateKey, publicKey: result.publicKey });
       if (!title.trim()) {
@@ -157,7 +171,7 @@ export function SshKeyForm({
       setGenError('Ed25519 not supported in this browser. Paste your keys manually.');
     }
     setGenerating(false);
-  }, [noteId, title, data.label, onTitleChange, updateBody]);
+  }, [noteId, title, data.label, data.host, onTitleChange, updateBody]);
 
   const downloadKey = useCallback(async (which: 'private' | 'public') => {
     setDownloadError(null);
@@ -223,6 +237,24 @@ export function SshKeyForm({
           </div>
         </div>
 
+        {/* Live SHA256 fingerprint preview */}
+        {fingerprint && (
+          <div>
+            <FieldLabel icon={<Fingerprint />}>{t('sshKeyForm.fingerprint')}</FieldLabel>
+            <div className="flex gap-1.5">
+              <div dir="ltr" className={`${fieldClass} font-mono text-small text-pn-muted truncate`} /* rtl-ok: fingerprint digest */>
+                {fingerprint}
+              </div>
+              <VaultFieldAction
+                kind="copy"
+                onClick={() => copy(fingerprint, 'fingerprint')}
+                active={copied === 'fingerprint'}
+                title={t('sshKeyForm.copyFingerprint')}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Private Key */}
         <div>
           <FieldLabel icon={<Lock />}>{t('sshKeyForm.privateKey')}</FieldLabel>
@@ -250,7 +282,7 @@ export function SshKeyForm({
               <VaultFieldAction kind="reveal" active={showPrivate} title={showPrivate ? 'Hide private key' : 'Show private key'} onClick={() => setShowPrivate(!showPrivate)} />
             )}
             <VaultFieldAction kind="copy"
-              onClick={() => copy(data.privateKey, 'privateKey')}
+              onClick={() => copy(data.privateKey, 'privateKey', { secret: true })}
               active={copied === 'privateKey'}
               title={t('sshKeyForm.copyPrivateKey')}
             />
@@ -280,12 +312,86 @@ export function SshKeyForm({
             />
             <VaultFieldAction kind="reveal" active={showPassphrase} title={showPassphrase ? t('sshKeyForm.hide') : t('sshKeyForm.show')} onClick={() => setShowPassphrase(!showPassphrase)} />
             <VaultFieldAction kind="copy"
-              onClick={() => copy(data.passphrase, 'passphrase')}
+              onClick={() => copy(data.passphrase, 'passphrase', { secret: true })}
               active={copied === 'passphrase'}
               title={t('sshKeyForm.copyPassphrase')}
             />
           </div>
         </div>
+
+        {/* User / host */}
+        <div>
+          <FieldLabel icon={<Terminal />}>{t('sshKeyForm.host')}</FieldLabel>
+          <div className="flex gap-1.5">
+            <input
+              type="text"
+              dir="ltr"
+              value={data.host}
+              onChange={(e) => updateBody({ host: e.target.value })}
+              onBlur={handleHostBlur}
+              placeholder={t('sshKeyForm.hostPlaceholder')}
+              disabled={locked}
+              autoComplete="off"
+              {...NO_TEXT_ASSIST}
+              className={`${fieldClass} font-mono`} /* rtl-ok: user@host target, never reordered */
+            />
+            <VaultFieldAction
+              kind="copy"
+              onClick={() => copy(data.host, 'host')}
+              active={copied === 'host'}
+              title={t('sshKeyForm.copyHost')}
+            />
+          </div>
+        </div>
+
+        {/* Custom fields */}
+        {onFieldsChange && (fields.length > 0 || !locked) && (
+          <div>
+            <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
+            <div className="space-y-2">
+              {fields.map((f) => (
+                <CustomFieldEditor
+                  key={f.id}
+                  field={f}
+                  types={SSH_FIELD_TYPES}
+                  locked={locked}
+                  noTextAssist
+                  onChange={(patch) => onFieldsChange(fields.map((x) => (x.id === f.id ? { ...x, ...patch } : x)))}
+                  onRemove={() => onFieldsChange(fields.filter((x) => x.id !== f.id))}
+                  onGenerate={() => setGenFieldId(f.id)}
+                  revealSignal={fieldRevealSignals[f.id]}
+                  copy={copy}
+                  copied={copied}
+                />
+              ))}
+            </div>
+            {genFieldId && onOpenUpgrade && (
+              <PasswordGeneratorModal
+                isPro={isPro}
+                initialMode="password"
+                onOpenUpgrade={() => onOpenUpgrade('passphrase')}
+                onGenerate={(value) => {
+                  onFieldsChange(fields.map((x) => (x.id === genFieldId ? { ...x, value } : x)));
+                  setFieldRevealSignals((prev) => ({ ...prev, [genFieldId]: (prev[genFieldId] ?? 0) + 1 }));
+                  setGenFieldId(null);
+                }}
+                onClose={() => setGenFieldId(null)}
+              />
+            )}
+            {!locked && (
+              <DashedAddButton
+                fullWidth
+                className="mt-2"
+                onClick={() => onFieldsChange([...fields, newLoginField('text')])}
+              >
+                {t('shell:contacts.addField')}
+              </DashedAddButton>
+            )}
+            {fields.some((f) => f.type === 'text') && (
+              <p className="mt-1 text-meta text-pn-muted">{t('auth:loginForm.textFieldSearchable')}</p>
+            )}
+          </div>
+        )}
 
         {/* Notes */}
         <NotesField
@@ -295,6 +401,22 @@ export function SshKeyForm({
           placeholder={t('common:cardForm.notesPlaceholder')}
           disabled={locked}
         />
+
+        {files}
+
+        {/* Optional expiration date and reminder */}
+        {onExpiryDayChange && onExpiryAlertsChange && onOpenUpgrade && (expiryDay || !locked) && (
+          <VaultExpiryFields
+            day={expiryDay}
+            alerts={expiryAlerts}
+            defaultAlert={defaultVaultAlert}
+            locked={locked}
+            isPro={isPro}
+            onOpenUpgrade={onOpenUpgrade}
+            onDayChange={onExpiryDayChange}
+            onAlertsChange={onExpiryAlertsChange}
+          />
+        )}
 
         {/* PIN-protect toggle */}
         <PinProtectToggle

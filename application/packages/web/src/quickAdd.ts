@@ -1,21 +1,34 @@
 import { foldForMatch } from './textMatch';
 import { shiftDay, weekdayOf, dayNumber, parseTimeText, minutesOf, timeFromMinutes, nextOccurrence, scheduleOf, MAX_ALERTS, type Alert, type Repeat } from './schedule';
+import type { TaskPriority } from './taskPrioritySyntax';
 
 /**
  * Quick add: a title with a day, a span, a time, a range, a duration, a
- * repeat, an end, alerts, a folder, a tag, a space and a type read out of the
- * typed words. Two sources of words, both folded the same way: the engine's
- * own (weekday and month names, today, tomorrow, next week, in N days, from
- * `Intl`, in every language) and one small catalog per language
- * (`quickAdd.json`). Text in quotes is never read; a bare number is never a
- * day; a month name alone is never a date; everything read leaves the title,
- * and the rest is the title. Pure: the caller hands in the words, the locale
- * and today.
+ * repeat, an end, alerts, a priority, a folder, a tag, a space and a type read
+ * out of the typed words. Two sources of words, both folded the same way: the
+ * engine's own (weekday and month names, today, tomorrow, next week, in N days,
+ * from `Intl`, in every language) and one small catalog per language
+ * (`quickAdd.json`). Also understands quick-add shorthands from popular task
+ * and notes apps (`@13:00`, `t60m`, `=30m`, `~30m`, `+Folder`, `!fri`, `^fri`,
+ * `{fri}`, `due:fri`, `p1`, `!high`, `(A)`, `ev fri`, `tom`) and records their
+ * plain-words equivalent so Ninja can gently teach its no-syntax language.
+ * Text in quotes is never read; a bare number is never a day; a month name
+ * alone is never a date; everything read leaves the title, and the rest is the
+ * title. Pure: the caller hands in the words, the locale and today.
  * Spec: docs/internal/specs/calendar-pillar-spec.md (step 8)
  */
 
 export type QuickAddType = 'event' | 'note' | 'task' | 'journal';
-type QuickAddPartKind = 'date' | 'span' | 'time' | 'duration' | 'repeat' | 'alert' | 'tag' | 'folder' | 'space' | 'type';
+export type QuickAddPartKind = 'date' | 'span' | 'time' | 'duration' | 'repeat' | 'alert' | 'priority' | 'tag' | 'folder' | 'space' | 'type';
+
+export type QuickAddPart = {
+  kind: QuickAddPartKind;
+  text: string;
+  /** True when the token used external app shorthand (`@13:00`, `t60m`, `!high`, etc.). */
+  shorthand?: boolean;
+  /** Plain-words Ninja equivalent shown as a gentle hint when `shorthand` is true. */
+  plain?: string;
+};
 
 export type QuickAdd = {
   title: string;
@@ -26,15 +39,45 @@ export type QuickAdd = {
   timeEnd?: string;
   repeat?: Repeat;
   alerts: Alert[];
+  priority?: TaskPriority;
   tags: string[];
   folderId: string | null;
   space: 'work' | 'personal' | null;
   /** What was read, in the order typed, with the text it came from. */
-  parts: { kind: QuickAddPartKind; text: string }[];
+  parts: QuickAddPart[];
   /** The day is a date typed with no year ("oct 1", "10/1"), read as the next
    *  time it comes; a jump to that day may want the nearer, past one. */
   guessedYear?: boolean;
 };
+
+/**
+ * Plain-words translation for any external shorthand tokens in a parsed query
+ * (e.g. `@13:00 t60m` -> `13:00 for 60m`). Null when no shorthand was typed,
+ * so plain-words users never see extra hints.
+ */
+export function plainWordsHint(parsed: QuickAdd): string | null {
+  const translated = parsed.parts.filter((p) => p.shorthand && p.plain).map((p) => p.plain!);
+  return translated.length ? translated.join(' ') : null;
+}
+
+/**
+ * Swap recognized shorthand tokens inside `query` for their plain-words
+ * equivalents, preserving everything else (including a leading `+`).
+ */
+export function replaceShorthandWithPlain(query: string, parsed: QuickAdd): string {
+  let out = query;
+  for (const part of parsed.parts) {
+    if (!part.shorthand || !part.plain) continue;
+    const escaped = part.text.trim().split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
+    const re = new RegExp(`(^|[\\s+])(${escaped})(?=$|[\\s,;.!?])`, 'u');
+    const m = re.exec(out);
+    if (m) {
+      const at = m.index + m[1]!.length;
+      out = `${out.slice(0, at)}${part.plain}${out.slice(at + m[2]!.length)}`;
+    }
+  }
+  return out;
+}
 
 /** The catalog words, each a list of folded alternatives. */
 export type QuickAddWords = Record<
@@ -61,13 +104,23 @@ export type QuickAddWords = Record<
   string[]
 >;
 
+/** First raw (unfolded) catalog word per key, for localized plain-words hints. */
+const rawWordsCache = new WeakMap<QuickAddWords, Partial<Record<keyof QuickAddWords, string>>>();
+/** Raw (unfolded) localized relative-day words ("today", "tomorrow") from Intl. */
+const rawRelCache = new WeakMap<EngineWords, { today?: string; tomorrow?: string }>();
+
 /** The catalog's comma lists, split and folded. English fills a missing word. */
 export function readWords(catalog: Record<string, string> | undefined, english: Record<string, string>): QuickAddWords {
   const out = {} as QuickAddWords;
+  const rawFirst: Partial<Record<keyof QuickAddWords, string>> = {};
   for (const key of Object.keys(english) as (keyof QuickAddWords)[]) {
     const raw = catalog?.[key] || english[key] || '';
-    out[key] = raw.split(',').map((w) => foldForMatch(apos(w)).trim()).filter(Boolean);
+    const parts = raw.split(',');
+    const first = parts[0]?.trim();
+    if (first) rawFirst[key] = first;
+    out[key] = parts.map((w) => foldForMatch(apos(w)).trim()).filter(Boolean);
   }
+  rawWordsCache.set(out, rawFirst);
   return out;
 }
 
@@ -181,10 +234,16 @@ function buildEngineWords(locale: string, order: 'dmy' | 'mdy' | 'ymd'): EngineW
   const dayPeriod = (h: number) => strip(new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true, timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(2026, 0, 1, h))).find((p) => p.type === 'dayPeriod')?.value ?? ''); // date-ok: words to read, never shown
   const relative = new Map<string, number>();
   const rtf = (loc: string) => new Intl.RelativeTimeFormat(loc, { numeric: 'auto' });
+  const rawRel: { today?: string; tomorrow?: string } = {};
   for (const loc of [locale, 'en']) {
     for (const n of [-1, 0, 1, 2]) {
-      const phrase = strip(rtf(loc).format(n, 'day'));
-      if (!/\d/.test(phrase) && !relative.has(phrase)) relative.set(phrase, n);
+      const formatted = rtf(loc).format(n, 'day').trim();
+      const phrase = strip(formatted);
+      if (!/\d/.test(phrase) && !relative.has(phrase)) {
+        relative.set(phrase, n);
+        if (n === 0 && !rawRel.today) rawRel.today = formatted;
+        if (n === 1 && !rawRel.tomorrow) rawRel.tomorrow = formatted;
+      }
     }
   }
   // One pattern per plural form: Czech writes "za 2 dny" and "za 5 dní".
@@ -198,7 +257,7 @@ function buildEngineWords(locale: string, order: 'dmy' | 'mdy' | 'ymd'): EngineW
     return [...out.values()];
   };
   const inDays = patterns('day');
-  return {
+  const engine: EngineWords = {
     weekdays,
     weekdaysExact,
     months,
@@ -213,6 +272,8 @@ function buildEngineWords(locale: string, order: 'dmy' | 'mdy' | 'ymd'): EngineW
     postposed: !!inDays[0]?.[0]?.startsWith('#'),
     order,
   };
+  rawRelCache.set(engine, rawRel);
+  return engine;
 }
 
 // ── Tokens ────────────────────────────────────────────────────────
@@ -382,6 +443,8 @@ type QuickAddCtx = {
   now?: string;
   /** The type the caller makes the item as when no type word is typed. */
   as?: QuickAddType;
+  /** Keep only these part kinds; all other recognized parts stay literal in `title`. */
+  only?: readonly QuickAddPartKind[];
 };
 
 /**
@@ -404,6 +467,9 @@ export function parseQuickAdd(input: string, ctx: QuickAddCtx): QuickAdd {
  *  and the tokens of what the schedule cannot keep, to read again as text. */
 function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>): { res: QuickAdd; drop: number[] } {
   const { words: W, engine: E, today } = ctx;
+  const plainWord = (key: keyof QuickAddWords, fallback: string) => rawWordsCache.get(W)?.[key] || W[key]?.[0] || fallback;
+  const plainToday = rawRelCache.get(E)?.today ?? 'today';
+  const plainTomorrow = rawRelCache.get(E)?.tomorrow ?? 'tomorrow';
   const t = prepare(tokenize(input), W, E);
   for (const k of literal) if (k < t.length) t[k]!.quoted = true;
   const res: QuickAdd = { title: '', type: null, alerts: [], tags: [], folderId: null, space: null, parts: [] };
@@ -413,10 +479,15 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   const is = (i: number, list: string[]) => free(i) && list.includes(t[i]!.f);
   /** The words typed from `from`, the pieces of one word with no space between them. */
   const textOf = (from: number, len: number): string => joinTokens(t.slice(from, from + len));
-  const take = (from: number, len: number, kind: QuickAddPartKind): number => {
+  const take = (from: number, len: number, kind: QuickAddPartKind, meta?: { shorthand?: boolean; plain?: string }): number => {
     for (let k = from; k < from + len; k++) t[k]!.used = true;
     spans.push([from, len]);
-    return res.parts.push({ kind, text: textOf(from, len) }) - 1;
+    return res.parts.push({
+      kind,
+      text: textOf(from, len),
+      ...(meta?.shorthand ? { shorthand: true } : {}),
+      ...(meta?.plain ? { plain: meta.plain } : {}),
+    }) - 1;
   };
   /** How many a unit word alone means: one, or two for an Arabic dual
    *  ("ساعتين", two hours), which is the singular with "ين" after it. */
@@ -589,8 +660,30 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     if (day) guessed.add(day);
     return day;
   };
+  /** Nth upcoming occurrence (1..5) of a weekday counting from today (`2mon` = Monday after next). */
+  const nthUpcomingWeekday = (n: number, wd: number): string => {
+    const ahead = (wd - weekdayOf(today) + 7) % 7;
+    return shiftDay(today, ahead + (n - 1) * 7);
+  };
+  /** `2mon`, `2monday`, `4tue` (Super Productivity nth-weekday shorthand).
+   *  Requires a 2+ letter non-CJK weekday name so Korean "3일" ("3 days") or
+   *  Japanese "3月" never collide with short 1-character weekday names. */
+  const gluedNthWeekday = (rawWord: string): { day: string; plain: string } | null => {
+    const m = /^([1-5])([^\d\s.,;:!?]{2,})$/.exec(foldForMatch(apos(rawWord)).replace(/[.,]+$/, ''));
+    if (!m || NO_SPACE.test(m[2]!)) return null;
+    const n = Number(m[1]);
+    const name = m[2]!;
+    let wd = E.weekdays.findIndex((l) => l.includes(name));
+    if (wd === -1 && name.length >= 4) {
+      const plural = name.replace(/s(?=-|$)/g, '');
+      if (plural !== name) wd = E.weekdaysLong.findIndex((l) => l.includes(plural));
+    }
+    if (wd === -1) return null;
+    const day = nthUpcomingWeekday(n, wd);
+    return { day, plain: n === 1 ? name : day };
+  };
   /** A date phrase at `i`: its day and length, or null. */
-  const dateAt = (i: number): { len: number; day: string; kind?: 'weekday' | 'month' } | null => {
+  const dateAt = (i: number): { len: number; day: string; kind?: 'weekday' | 'month'; shorthand?: boolean; plain?: string } | null => {
     if (!free(i)) return null;
     let lead = 0;
     while (is(i + lead, W.on)) lead++;
@@ -599,6 +692,9 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
     // A relative day of several words ("pasado mañana") is one token by now.
     const rel = E.relative.get(t[j]!.f);
     if (rel !== undefined) return { len: lead + 1, day: shiftDay(today, rel) };
+    // Todoist / Things shorthand day words: "tod", "tom", "tmrw".
+    if (t[j]!.f === 'tod') return { len: lead + 1, day: today, shorthand: true, plain: plainToday };
+    if (t[j]!.f === 'tom' || t[j]!.f === 'tmrw') return { len: lead + 1, day: shiftDay(today, 1), shorthand: true, plain: plainTomorrow };
     // "day after tomorrow": a catalog phrase, for a language whose engine writes "in 2 days".
     if (is(j, W.dayAfter)) return { len: lead + 1, day: shiftDay(today, 2) };
     // "next week" is its Monday.
@@ -654,6 +750,9 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       if (nextWord) return { len, day: shiftDay(nextMonday(), (w + 6) % 7), kind: 'weekday' };
       return { len, day: shiftDay(today, ahead + (postNext ? 7 : 0)), kind: 'weekday' };
     }
+    // Super Productivity nth weekday: "2mon", "4tue" (after weekday/in-N-days).
+    const nthW = gluedNthWeekday(t[j]!.raw);
+    if (nthW) return { len: lead + 1, day: nthW.day, kind: 'weekday', shorthand: true, plain: nthW.plain };
     const num = numericDate(t[j]!.raw.replace(/,$/, ''));
     if (num) return { len: lead + 1, day: num };
     // "31. 10.": a Czech or Slovak date in digits with a space after the day.
@@ -873,6 +972,261 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   let weekdayDay = false;
   /** Where the date read last ends: a part of the day may follow it. */
   let dateEnd = -1;
+  /** Temporarily swap token `idx` with an unprefixed view, always restoring `raw` and `f`. */
+  const withToken = <T>(idx: number, nextRaw: string, fn: () => T): T => {
+    const prevRaw = t[idx]!.raw;
+    const prevF = t[idx]!.f;
+    t[idx]!.raw = nextRaw;
+    t[idx]!.f = strip(nextRaw);
+    try { return fn(); }
+    finally { t[idx]!.raw = prevRaw; t[idx]!.f = prevF; }
+  };
+
+  /** Match a folder by folded name (or space-collapsed name for `+ImportantProject`). */
+  const matchFolder = (name: string) => {
+    if (!ctx.folders || !name) return undefined;
+    const want = foldForMatch(name);
+    const compact = want.replace(/\s+/g, '');
+    return ctx.folders.find((x) => foldForMatch(x.name) === want)
+      ?? ctx.folders.find((x) => foldForMatch(x.name).replace(/\s+/g, '') === compact);
+  };
+
+  /** Parse a compact duration token: `1h30m`, `1.5h`, `60m`, `2h`. */
+  const parseCompactDuration = (word: string): { minutes: number; canonical: string } | null => {
+    const w = word.toLowerCase();
+    const hm = /^(\d{1,2})h(\d{1,2})m$/.exec(w);
+    if (hm) {
+      const minutes = Number(hm[1]) * 60 + Number(hm[2]);
+      return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${hm[1]}h${hm[2]}m` } : null;
+    }
+    const dec = /^(\d{1,2}\.\d{1,2})h$/.exec(w);
+    if (dec) {
+      const minutes = Math.round(Number(dec[1]) * 60);
+      return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${dec[1]}h` } : null;
+    }
+    const simple = /^(\d{1,4})(m|h)$/.exec(w);
+    if (simple) {
+      const n = Number(simple[1]);
+      const minutes = simple[2] === 'h' ? n * 60 : n;
+      return minutes >= 1 && minutes <= 1440 ? { minutes, canonical: `${n}${simple[2]}` } : null;
+    }
+    return null;
+  };
+
+  /** Parse an explicit shorthand duration: `t60m`, `t60m/t25m`, `30m/1h`, `=30m`, `~30m`, `1h30m`, `1.5h`.
+   *  Bare `15h` / `60m` is handled AFTER `timeAt` (or when `allowBare` is true), so French/Portuguese
+   *  clock times like `15h` always win as times before being considered a bare duration. */
+  const parseShorthandDuration = (rawWord: string, allowBare: boolean): { minutes: number; canonical: string } | null => {
+    // Super Productivity spent/estimate pair: `t60m/t25m`, `30m/1h`, `30m/`.
+    if (rawWord.includes('/')) {
+      const parts = rawWord.split('/');
+      if (parts.length !== 2) return null;
+      const stripT = (s: string) => s.replace(/^t(?=\d)/i, '');
+      const left = parts[0] ? parseCompactDuration(stripT(parts[0])) : null;
+      const right = parts[1] ? parseCompactDuration(stripT(parts[1])) : null;
+      // Reject non-duration slashes like `3/1` or `12/24`.
+      if ((parts[0] && !left) || (parts[1] && !right)) return null;
+      return right ?? left;
+    }
+    const prefixed = /^[t=~](.+)$/i.exec(rawWord);
+    if (prefixed) {
+      const hit = parseCompactDuration(prefixed[1]!);
+      if (hit) return hit;
+    }
+    // Compound `1h30m` and decimal `1.5h` are never clock times.
+    if (/^\d{1,2}h\d{1,2}m$/i.test(rawWord) || /^\d{1,2}\.\d{1,2}h$/i.test(rawWord)) {
+      return parseCompactDuration(rawWord);
+    }
+    return allowBare ? parseCompactDuration(rawWord) : null;
+  };
+
+  /** `@14h`, `@09h`, `@14h30`, `!09h`: Super Productivity / French clock hour right after `@` or `!`. */
+  const parseClockH = (word: string): string | null => {
+    const m = /^(\d{1,2})h(\d{2})?$/i.exec(word);
+    if (!m) return null;
+    const h = Number(m[1]);
+    const min = m[2] ? Number(m[2]) : 0;
+    if (h > 23 || min > 59) return null;
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+  };
+
+  const PRIORITY_PLAIN: Record<TaskPriority, string> = {
+    1: 'high priority',
+    2: 'medium priority',
+    3: 'low priority',
+  };
+
+  /** Read a frequency word (`daily`, `weekly`, `monthly`, `yearly`, `biweekly`, `quarterly`) at `idx`. */
+  const matchFreqWord = (idx: number): { len: number; repeat: Repeat; day?: string } | null => {
+    if (!(is(idx, W.daily) || is(idx, W.weekly) || is(idx, W.monthly) || is(idx, W.yearly) || is(idx, W.biweekly) || is(idx, W.quarterly))) return null;
+    const every: Repeat['every'] = is(idx, W.daily) ? 'day' : is(idx, W.weekly) || is(idx, W.biweekly) ? 'week' : is(idx, W.monthly) || is(idx, W.quarterly) ? 'month' : 'year';
+    const repeat: Repeat = { every, interval: is(idx, W.biweekly) ? 2 : is(idx, W.quarterly) ? 3 : 1 };
+    let len = 1;
+    let day: string | undefined;
+    const rule = every === 'month' ? monthRule(idx + 1) : null;
+    if (rule) {
+      repeat.monthly = rule.monthly;
+      if (rule.nth !== undefined) repeat.nth = rule.nth;
+      day = rule.day;
+      len = rule.end - idx;
+    }
+    return { len, repeat, day };
+  };
+
+  /** Read an `every ...` (or Todoist `ev ...`) repeat phrase starting at `idx`. */
+  const matchEveryRepeat = (idx: number, allowEv = false): { len: number; repeat: Repeat; day?: string; usedEv: boolean } | null => {
+    const usedEv = allowEv && free(idx) && t[idx]!.f === 'ev';
+    if (!usedEv && !is(idx, W.every)) return null;
+    const self = !usedEv && W.other.includes(t[idx]!.f);
+    const nth = self ? null : /^(\d{1,2})(\D+)$/.exec(free(idx + 1) ? t[idx + 1]!.f : '');
+    const ordinal = nth && nth[2] !== '.' && W.ordinal.includes(nth[2]!) && Number(nth[1]) >= 2 ? Number(nth[1]) - 1 : 0;
+    const other = self || is(idx + 1, W.other) ? 1 : ordinal;
+    const step = self ? 0 : other && 1;
+    if (!other && is(idx + 1, W.last)) {
+      const wd = weekdayAt(idx + 2);
+      if (wd !== null) {
+        return {
+          len: 3 + ofMonth(idx + 3),
+          repeat: { every: 'month', interval: 1, monthly: 'weekday', nth: -1 },
+          day: nextNthWeekday(today, -1, wd),
+          usedEv,
+        };
+      }
+    }
+    if (!other && is(idx + 1, W.weekday)) {
+      return { len: 2, repeat: { every: 'week', interval: 1, weekdays: [1, 2, 3, 4, 5] }, usedEv };
+    }
+    const days: number[] = [];
+    let k = idx + 1 + step;
+    while (free(k)) {
+      const w = weekdayAt(k);
+      if (w !== null) { days.push(w); k++; continue; }
+      if (days.length && (is(k, W.and) || t[k]!.f === ',') && weekdayAt(k + 1) !== null) { k++; continue; }
+      break;
+    }
+    if (days.length) {
+      return { len: k - idx, repeat: { every: 'week', interval: 1 + other, weekdays: [...new Set(days)].sort((a, b) => a - b) }, usedEv };
+    }
+    // "@every 15th" (Super Productivity monthly day-of-month shorthand).
+    if (!other) {
+      const ordOnly = free(idx + 1) ? /^(\d{1,2})(\D+)$/.exec(t[idx + 1]!.f) : null;
+      if (ordOnly && ordOnly[2] !== '.' && W.ordinal.includes(ordOnly[2]!) && weekdayAt(idx + 2) === null) {
+        const d = Number(ordOnly[1]);
+        if (d >= 1 && d <= 31) {
+          return {
+            len: 2,
+            repeat: { every: 'month', interval: 1, monthly: 'day' },
+            day: nextMonthDay(today, d),
+            usedEv,
+          };
+        }
+      }
+    }
+    const a = other ? null : amountAt(idx + 1);
+    const unitWord = (j: number): Repeat['every'] | null =>
+      is(j, W.day) ? 'day' : is(j, W.week) ? 'week' : is(j, W.month) ? 'month' : is(j, W.year) ? 'year' : null;
+    const single = unitWord(idx + 1 + step);
+    const every = a ? (a.unit === 'minute' || a.unit === 'hour' ? null : a.unit) : single;
+    if (!every) return null;
+    let len = 1 + step + (a ? a.len : 1);
+    const word = a ? null : t[idx + 1 + step]!.f;
+    const repeat: Repeat = { every, interval: a ? Math.max(1, a.n) : word && unitCount(word, W[every]) === 2 && !other ? 2 : 1 + other };
+    let day: string | undefined;
+    const rule = every === 'month' ? monthRule(idx + len) : null;
+    if (rule) {
+      repeat.monthly = rule.monthly;
+      if (rule.nth !== undefined) repeat.nth = rule.nth;
+      day = rule.day;
+      len = rule.end - idx;
+    }
+    return { len, repeat, day, usedEv };
+  };
+
+  /** Apply an unprefixed repeat/time/date match at `idx` (for `@`, `!`, `^`, `<`, `due:`, `t:`, Obsidian emojis). */
+  const tryPrefixedAt = (idx: number, inner: string, allowClockH: boolean): boolean => {
+    if (!inner) return false;
+    // Clock time with "h": `@14h`, `@09h`, `@14h30`, `!09h`.
+    if (allowClockH && !out.time) {
+      const ch = parseClockH(inner);
+      if (ch) {
+        out.time = ch;
+        timeText = ch;
+        take(idx, 1, 'time', { shorthand: true, plain: ch });
+        return true;
+      }
+    }
+    // Spaced nth weekday after `@` or `!`: `@2 monday`, `!2 mon`.
+    if (allowClockH && !out.day && /^[1-5]$/.test(inner) && free(idx + 1)) {
+      const wd = weekdayAt(idx + 1);
+      if (wd !== null) {
+        const n = Number(inner);
+        out.day = nthUpcomingWeekday(n, wd);
+        weekdayDay = true;
+        dateEnd = idx + 2;
+        take(idx, 2, 'date', { shorthand: true, plain: n === 1 ? t[idx + 1]!.raw : out.day });
+        return true;
+      }
+    }
+    const found = withToken(idx, inner, () => {
+      const freq = matchFreqWord(idx);
+      if (freq) return { kind: 'repeat' as const, len: freq.len, repeat: freq.repeat, day: freq.day, plain: textOf(idx, freq.len) };
+      // English frequency shorthand (`@daily`, `@weekly`, `@monthly`, `@yearly`) also works in non-English locales.
+      const enFreq: Record<string, { every: Repeat['every']; key: 'daily' | 'weekly' | 'monthly' | 'yearly' }> = {
+        daily: { every: 'day', key: 'daily' },
+        weekly: { every: 'week', key: 'weekly' },
+        monthly: { every: 'month', key: 'monthly' },
+        yearly: { every: 'year', key: 'yearly' },
+      };
+      const enHit = enFreq[t[idx]!.f];
+      if (enHit) {
+        return { kind: 'repeat' as const, len: 1, repeat: { every: enHit.every, interval: 1 }, plain: plainWord(enHit.key, enHit.key) };
+      }
+      const ev = matchEveryRepeat(idx, true);
+      if (ev) {
+        const tail = ev.len > 1 ? ` ${textOf(idx + 1, ev.len - 1)}` : '';
+        return { kind: 'repeat' as const, len: ev.len, repeat: ev.repeat, day: ev.day, plain: ev.usedEv ? `${plainWord('every', 'every')}${tail}` : textOf(idx, ev.len) };
+      }
+      if (!out.time) {
+        const r = rangeAt(idx);
+        if (r) return { kind: 'range' as const, len: r.len, time: r.time, end: r.end, plain: textOf(idx, r.len) };
+        const tm = timeAt(idx);
+        if (tm) return { kind: 'time' as const, len: tm.len, time: tm.time, plain: textOf(idx, tm.len) };
+      }
+      if (!out.day) {
+        const d = dateAt(idx);
+        if (d) return { kind: 'date' as const, len: d.len, day: d.day, dayKind: d.kind, plain: d.plain ?? textOf(idx, d.len) };
+      }
+      return null;
+    });
+    if (!found) return false;
+    if (found.kind === 'repeat') {
+      res.repeat = found.repeat;
+      if (found.day) out.day ??= found.day;
+      take(idx, found.len, 'repeat', { shorthand: true, plain: found.plain });
+      return true;
+    }
+    if (found.kind === 'range') {
+      out.time = found.time;
+      out.timeEnd = found.end;
+      timeText = found.plain;
+      take(idx, found.len, 'time', { shorthand: true, plain: found.plain });
+      return true;
+    }
+    if (found.kind === 'time') {
+      out.time = found.time;
+      timeText = found.plain;
+      midnight = found.time === '00:00' && !/\d/.test(found.plain);
+      take(idx, found.len, 'time', { shorthand: true, plain: found.plain });
+      return true;
+    }
+    out.day = found.day;
+    if (guessed.has(found.day)) res.guessedYear = true;
+    weekdayDay = found.dayKind === 'weekday';
+    dateEnd = idx + found.len;
+    take(idx, found.len, 'date', { shorthand: true, plain: found.plain });
+    return true;
+  };
+
   for (let i = 0; i < t.length; i++) {
     if (!free(i)) continue;
     const raw = t[i]!.raw;
@@ -882,9 +1236,8 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       take(i, 1, 'tag');
       continue;
     }
-    if (/^\/\S+$/.test(raw) && ctx.folders) {
-      const want = foldForMatch(raw.slice(1));
-      const f = ctx.folders.find((x) => foldForMatch(x.name) === want);
+    if (/^\/\S+$/.test(raw)) {
+      const f = matchFolder(raw.slice(1));
       if (f) {
         res.folderId = f.id;
         take(i, 1, 'folder');
@@ -897,6 +1250,113 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       if (space) {
         res.space = space;
         take(i, 1, 'space');
+        continue;
+      }
+      // Super Productivity / Sunsama / Notion `@date`, `@time`, `@every ...`, `@daily`.
+      if (tryPrefixedAt(i, raw.slice(1), true)) continue;
+    }
+    // Priority: p1-p3 (Todoist / Super Productivity), !1-!3 (RTM / Akiflow),
+    // !high/!med/!low (TickTick), leading (A)-(C) (todo.txt), Obsidian emojis,
+    // and plain English "high/medium/low priority". Last token wins.
+    {
+      let p: TaskPriority | null = null;
+      let len = 1;
+      let shorthand = true;
+      if (raw === 'p1') p = 1;
+      else if (raw === 'p2') p = 2;
+      else if (raw === 'p3') p = 3;
+      else if (raw === '!1') p = 1;
+      else if (raw === '!2') p = 2;
+      else if (raw === '!3') p = 3;
+      else if (/^!high$/i.test(raw)) p = 1;
+      else if (/^!med(?:ium)?$/i.test(raw)) p = 2;
+      else if (/^!low$/i.test(raw)) p = 3;
+      else if (i === 0 && raw === '(A)') p = 1;
+      else if (i === 0 && raw === '(B)') p = 2;
+      else if (i === 0 && raw === '(C)') p = 3;
+      else if (raw === '🔺' || raw === '⏫') p = 1;
+      else if (raw === '🔼') p = 2;
+      else if (raw === '🔽' || raw === '⏬') p = 3;
+      else if (free(i + 1) && t[i + 1]!.f === 'priority') {
+        const level = t[i]!.f;
+        if (level === 'high') { p = 1; len = 2; shorthand = false; }
+        else if (level === 'medium' || level === 'med') { p = 2; len = 2; shorthand = false; }
+        else if (level === 'low') { p = 3; len = 2; shorthand = false; }
+      }
+      if (p !== null) {
+        res.priority = p;
+        take(i, len, 'priority', shorthand ? { shorthand: true, plain: PRIORITY_PLAIN[p] } : undefined);
+        continue;
+      }
+    }
+    // Prefixed date aliases from other apps:
+    // Super Productivity `!date`, RTM `^date`, Akiflow `<date`, todo.txt `due:date` / `t:date`,
+    // Todoist `{date}`, and Obsidian `📅` / `🛫` / `⏳` / `🔁`.
+    if (/^!\S+$/.test(raw) && tryPrefixedAt(i, raw.slice(1), true)) continue;
+    if (/^\^\S+$/.test(raw) && tryPrefixedAt(i, raw.slice(1), false)) continue;
+    if (/^<\S+$/.test(raw) && tryPrefixedAt(i, raw.slice(1), false)) continue;
+    {
+      const kv = /^(?:due|t):(\S+)$/i.exec(raw);
+      if (kv && tryPrefixedAt(i, kv[1]!, false)) continue;
+    }
+    // Todoist `{date}` deadline syntax (1..4 tokens enclosed in braces).
+    if (!out.day && raw.startsWith('{')) {
+      let close = -1;
+      for (let k = i; k < Math.min(t.length, i + 4); k++) {
+        if (!free(k)) break;
+        if (t[k]!.raw.endsWith('}')) { close = k; break; }
+      }
+      if (close >= i) {
+        const saved: { raw: string; f: string }[] = [];
+        for (let k = i; k <= close; k++) saved.push({ raw: t[k]!.raw, f: t[k]!.f });
+        t[i]!.raw = t[i]!.raw.slice(1);
+        t[close]!.raw = t[close]!.raw.slice(0, -1);
+        t[i]!.f = strip(t[i]!.raw);
+        t[close]!.f = strip(t[close]!.raw);
+        let braceHit: { day: string; kind?: 'weekday' | 'month'; plain: string } | null = null;
+        try {
+          const spanLen = close - i + 1;
+          const d = t[i]!.raw ? dateAt(i) : null;
+          if (d && d.len === spanLen) braceHit = { day: d.day, kind: d.kind, plain: d.plain ?? textOf(i, spanLen) };
+        } finally {
+          for (let k = i; k <= close; k++) { t[k]!.raw = saved[k - i]!.raw; t[k]!.f = saved[k - i]!.f; }
+        }
+        if (braceHit) {
+          out.day = braceHit.day;
+          if (guessed.has(braceHit.day)) res.guessedYear = true;
+          weekdayDay = braceHit.kind === 'weekday';
+          dateEnd = close + 1;
+          take(i, close - i + 1, 'date', { shorthand: true, plain: braceHit.plain });
+          continue;
+        }
+      }
+    }
+    // Obsidian Tasks date/repeat emoji prefixes: `📅 2026-12-01`, `🛫 ...`, `⏳ ...`, `🔁 every week`.
+    if ((raw === '📅' || raw === '🛫' || raw === '⏳') && !out.day && free(i + 1)) {
+      const d = dateAt(i + 1);
+      if (d) {
+        out.day = d.day;
+        if (guessed.has(d.day)) res.guessedYear = true;
+        weekdayDay = d.kind === 'weekday';
+        dateEnd = i + 1 + d.len;
+        take(i, 1 + d.len, 'date', { shorthand: true, plain: d.plain ?? textOf(i + 1, d.len) });
+        continue;
+      }
+    }
+    if (raw === '🔁' && free(i + 1)) {
+      const freq = matchFreqWord(i + 1);
+      if (freq) {
+        res.repeat = freq.repeat;
+        if (freq.day) out.day ??= freq.day;
+        take(i, 1 + freq.len, 'repeat', { shorthand: true, plain: textOf(i + 1, freq.len) });
+        continue;
+      }
+      const ev = matchEveryRepeat(i + 1, true);
+      if (ev) {
+        res.repeat = ev.repeat;
+        if (ev.day) out.day ??= ev.day;
+        const tail = ev.len > 1 ? ` ${textOf(i + 2, ev.len - 1)}` : '';
+        take(i, 1 + ev.len, 'repeat', { shorthand: true, plain: ev.usedEv ? `${plainWord('every', 'every')}${tail}` : textOf(i + 1, ev.len) });
         continue;
       }
     }
@@ -946,9 +1406,24 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
         continue;
       }
     }
-    // Durations: "for 30m", "for 2 hours", "for 3 days", and "30분 동안"
-    // where the language puts the word after.
+    // Durations: "for 30m", "for 1h30m", "for 1.5h", "for 2 hours", "for 3 days",
+    // and "30분 동안" where the language puts the word after.
     {
+      if (is(i, W.for) && free(i + 1)) {
+        const compact = parseCompactDuration(t[i + 1]!.raw);
+        if (compact) {
+          let mins = compact.minutes;
+          let len = 2;
+          // "for 1h 30m" cluster.
+          if (/^\d{1,2}h$/i.test(t[i + 1]!.raw) && free(i + 2) && /^\d{1,2}m$/i.test(t[i + 2]!.raw)) {
+            const extra = parseCompactDuration(t[i + 2]!.raw);
+            if (extra && mins + extra.minutes <= 1440) { mins += extra.minutes; len = 3; }
+          }
+          out.durationMin = mins;
+          durationPart = take(i, len, 'duration');
+          continue;
+        }
+      }
       const pre = is(i, W.for) ? amountAt(i + 1) : null;
       const post = !pre && E.postposed ? amountAt(i) : null;
       const a = pre ?? (post && is(i + post.len, W.for) ? post : null);
@@ -959,22 +1434,48 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
         continue;
       }
     }
+    // Explicit shorthand durations: `t60m`, `t60m/t25m`, `=30m`, `~30m`, `1h30m`, `1.5h`.
+    // Bare `30m` / `2h` runs after `timeAt` below so French/Portuguese `15h` stays a clock time.
+    if (!out.durationMin) {
+      const sd = parseShorthandDuration(raw, false);
+      if (sd) {
+        let mins = sd.minutes;
+        let canonical = sd.canonical;
+        let len = 1;
+        // "t1h 30m" / "=1h 30m" / "~1h 30m" cluster.
+        if (/^[t=~]\d{1,2}h$/i.test(raw) && free(i + 1) && /^\d{1,2}m$/i.test(t[i + 1]!.raw)) {
+          const extra = parseCompactDuration(t[i + 1]!.raw);
+          if (extra && mins + extra.minutes <= 1440) {
+            mins += extra.minutes;
+            canonical = `${canonical}${extra.canonical}`;
+            len = 2;
+          }
+        }
+        out.durationMin = mins;
+        durationPart = take(i, len, 'duration', { shorthand: true, plain: `${plainWord('for', 'for')} ${canonical}` });
+        continue;
+      }
+    }
+    // Folder aliases: `+Folder` (Super Productivity, Vikunja, todo.txt) and `~Folder` (TickTick).
+    // Checked after `~30m` so Sunsama durations win over folder names.
+    if (/^[+~]\S+$/.test(raw) && !res.folderId) {
+      const f = matchFolder(raw.slice(1));
+      if (f) {
+        res.folderId = f.id;
+        take(i, 1, 'folder', { shorthand: true, plain: `/${f.name}` });
+        continue;
+      }
+    }
     // Repeats.
     // "Weekly review": a repeat word that opens the line is its title.
-    if (i > 0 && (is(i, W.daily) || is(i, W.weekly) || is(i, W.monthly) || is(i, W.yearly) || is(i, W.biweekly) || is(i, W.quarterly))) {
-      const every: Repeat['every'] = is(i, W.daily) ? 'day' : is(i, W.weekly) || is(i, W.biweekly) ? 'week' : is(i, W.monthly) || is(i, W.quarterly) ? 'month' : 'year';
-      res.repeat = { every, interval: is(i, W.biweekly) ? 2 : is(i, W.quarterly) ? 3 : 1 };
-      let len = 1;
-      // "monthly on the 1st", as after "every month".
-      const rule = every === 'month' ? monthRule(i + 1) : null;
-      if (rule) {
-        res.repeat.monthly = rule.monthly;
-        if (rule.nth !== undefined) res.repeat.nth = rule.nth;
-        out.day ??= rule.day;
-        len = rule.end - i;
+    if (i > 0) {
+      const freq = matchFreqWord(i);
+      if (freq) {
+        res.repeat = freq.repeat;
+        if (freq.day) out.day ??= freq.day;
+        take(i, freq.len, 'repeat');
+        continue;
       }
-      take(i, len, 'repeat');
-      continue;
     }
     // "금요일마다", "평일마다": the "every" word after the day, where the language puts it there.
     if (E.postposed && is(i + 1, W.every) && !W.other.includes(t[i + 1]!.f)) {
@@ -985,65 +1486,13 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
         continue;
       }
     }
-    if (is(i, W.every)) {
-      // "every other week", "every second friday": twice the step. A word in
-      // both lists says it alone: "varannan", "cada dos", "隔週".
-      const self = W.other.includes(t[i]!.f);
-      // "every 2nd friday", "every 3rd week": an ordinal is the step too.
-      const nth = self ? null : /^(\d{1,2})(\D+)$/.exec(free(i + 1) ? t[i + 1]!.f : '');
-      const ordinal = nth && nth[2] !== '.' && W.ordinal.includes(nth[2]!) && Number(nth[1]) >= 2 ? Number(nth[1]) - 1 : 0;
-      const other = self || is(i + 1, W.other) ? 1 : ordinal;
-      const step = self ? 0 : other && 1;
-      // "every last friday": the last one of each month, and "of the month"
-      // after it ("každý poslední pátek v měsíci").
-      if (!other && is(i + 1, W.last)) {
-        const wd = weekdayAt(i + 2);
-        if (wd !== null) {
-          res.repeat = { every: 'month', interval: 1, monthly: 'weekday', nth: -1 };
-          out.day ??= nextNthWeekday(today, -1, wd);
-          take(i, 3 + ofMonth(i + 3), 'repeat');
-          continue;
-        }
-      }
-      if (!other && is(i + 1, W.weekday)) {
-        res.repeat = { every: 'week', interval: 1, weekdays: [1, 2, 3, 4, 5] };
-        take(i, 2, 'repeat');
-        continue;
-      }
-      // "every monday and wednesday", "every fri".
-      const days: number[] = [];
-      let k = i + 1 + step;
-      while (free(k)) {
-        const w = weekdayAt(k);
-        if (w !== null) { days.push(w); k++; continue; }
-        if (days.length && (is(k, W.and) || t[k]!.f === ',') && weekdayAt(k + 1) !== null) { k++; continue; }
-        break;
-      }
-      if (days.length) {
-        res.repeat = { every: 'week', interval: 1 + other, weekdays: [...new Set(days)].sort((a, b) => a - b) };
-        take(i, k - i, 'repeat');
-        continue;
-      }
-      // "every 2 weeks", "every day", "every month on the 1st".
-      const a = other ? null : amountAt(i + 1);
-      const unitWord = (j: number): Repeat['every'] | null =>
-        is(j, W.day) ? 'day' : is(j, W.week) ? 'week' : is(j, W.month) ? 'month' : is(j, W.year) ? 'year' : null;
-      const single = unitWord(i + 1 + step);
-      const every = a ? (a.unit === 'minute' || a.unit === 'hour' ? null : a.unit) : single;
-      if (every) {
-        let len = 1 + step + (a ? a.len : 1);
-        const word = a ? null : t[i + 1 + step]!.f;
-        const repeat: Repeat = { every, interval: a ? Math.max(1, a.n) : word && unitCount(word, W[every]) === 2 && !other ? 2 : 1 + other };
-        // "every month on the 1st", "on the 2nd tuesday", "on the last friday".
-        const rule = every === 'month' ? monthRule(i + len) : null;
-        if (rule) {
-          repeat.monthly = rule.monthly;
-          if (rule.nth !== undefined) repeat.nth = rule.nth;
-          out.day ??= rule.day;
-          len = rule.end - i;
-        }
-        res.repeat = repeat;
-        take(i, len, 'repeat');
+    {
+      const ev = matchEveryRepeat(i, true);
+      if (ev) {
+        res.repeat = ev.repeat;
+        if (ev.day) out.day ??= ev.day;
+        const tail = ev.len > 1 ? ` ${textOf(i + 1, ev.len - 1)}` : '';
+        take(i, ev.len, 'repeat', ev.usedEv ? { shorthand: true, plain: `${plainWord('every', 'every')}${tail}` } : undefined);
         continue;
       }
     }
@@ -1181,6 +1630,27 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
       take(i, tm.len, 'time');
       continue;
     }
+    // Bare duration (`30m`, `60m`, `2h`, `1h 30m`) after `timeAt`, so French/Portuguese
+    // `15h` is always read as 15:00 first. Dropped back into the title when no start time exists.
+    if (!out.durationMin) {
+      const bare = parseShorthandDuration(raw, true);
+      if (bare) {
+        let mins = bare.minutes;
+        let canonical = bare.canonical;
+        let len = 1;
+        if (/^\d{1,2}h$/i.test(raw) && free(i + 1) && /^\d{1,2}m$/i.test(t[i + 1]!.raw)) {
+          const extra = parseCompactDuration(t[i + 1]!.raw);
+          if (extra && mins + extra.minutes <= 1440) {
+            mins += extra.minutes;
+            canonical = `${canonical}${extra.canonical}`;
+            len = 2;
+          }
+        }
+        out.durationMin = mins;
+        durationPart = take(i, len, 'duration', { shorthand: true, plain: `${plainWord('for', 'for')} ${canonical}` });
+        continue;
+      }
+    }
     // Dates, and a span "16.10. to 18.10.".
     // "from" before a span is part of it: "from oct 20 to oct 25".
     const lead = is(i, W.from) ? 1 : 0;
@@ -1236,7 +1706,7 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
         if (guessed.has(d.day)) res.guessedYear = true;
         weekdayDay = d.kind === 'weekday';
         dateEnd = i + d.len;
-        take(i, d.len, 'date');
+        take(i, d.len, 'date', d.shorthand ? { shorthand: true, plain: d.plain } : undefined);
         continue;
       }
     }
@@ -1302,8 +1772,8 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   const type = res.type ?? ctx.as ?? 'event';
   // "until" with no repeat: the word stays text, its date is the day.
   if (until && !res.repeat) drop.push(until.word);
-  // Only an event repeats: the whole phrase stays, "every friday" with its weekday.
-  else if (type !== 'event') res.parts.forEach((p, k) => p.kind === 'repeat' && dropPart(k));
+  // Journal entries do not repeat: the whole phrase stays, "every friday" with its weekday.
+  else if (type === 'journal') res.parts.forEach((p, k) => p.kind === 'repeat' && dropPart(k));
   // A series that would end before it starts.
   else if (until && res.day && until.day < res.day) dropPart(until.part);
   // "for 30m" after a range, which has its end already, or with no time to
@@ -1313,6 +1783,12 @@ function readOnce(input: string, ctx: QuickAddCtx, literal: ReadonlySet<number>)
   if (out.durationDays && spanEnd) dropPart(durationPart);
   // A journal entry has no end day, and a span ends within a year of its day.
   if (res.end && (type === 'journal' || !scheduleOf({ journalDate: res.day, dateEnd: res.end }, 'event')?.end)) dropPart(spanEnd ? endPart : durationPart);
+  // Caller-restricted fields (e.g. inline checkbox quick-add keeps only date/time/repeat/priority).
+  if (ctx.only) {
+    res.parts.forEach((p, k) => {
+      if (!ctx.only!.includes(p.kind)) dropPart(k);
+    });
+  }
   return { res, drop };
 }
 

@@ -32,7 +32,7 @@ import { DRAWING_BAR, DRAWING_BAR_LOOK, type DrawingPress } from './drawingBar';
 
 /** What the canvas reports (DrawingCanvas's `CanvasToolState`, written out
  *  here: this file is in the NotesView chunk and may not import the lazy one). */
-export type DrawingToolState = { tool: string; locked: boolean; zoom: number; phone: boolean; styled: boolean; styleOpen: boolean };
+export type DrawingToolState = { tool: string; locked: boolean; zoom: number; phone: boolean; styled: boolean; styleOpen: boolean; extraThin: boolean };
 
 /** The keys of a row of the drawing hotkey list, for a tooltip; `alt` picks
  *  one of the row's alternatives ("A / B"). */
@@ -44,9 +44,9 @@ function keysOf(i18nKey: string | undefined, alt?: 0 | 1): string {
 }
 
 /** The buttons a locked or trashed drawing keeps: it can only be looked at. */
-const READ_ONLY_KEYS = new Set(['zoomOut', 'zoomReset', 'zoomIn', 'hotkeys']);
+const READ_ONLY_KEYS = new Set(['zoomOut', 'zoomReset', 'zoomIn', 'resetView', 'hotkeys']);
 
-export function DrawingToolbar({ canvasRef, state, readOnly, onShowKeys, onStyle, onSteps, onReset, slot }: {
+export function DrawingToolbar({ canvasRef, state, readOnly, onShowKeys, onStyle, onSteps, onResetView, onReset, slot }: {
   /** The element around the canvas; the presses go to Excalidraw inside it. */
   canvasRef: RefObject<HTMLElement | null>;
   /** In the pane: the row under the scrolling column that holds the bar at
@@ -56,10 +56,12 @@ export function DrawingToolbar({ canvasRef, state, readOnly, onShowKeys, onStyle
   state: DrawingToolState;
   readOnly: boolean;
   onShowKeys: () => void;
-  /** Opens or closes Excalidraw's shape panel (the phone layout only). */
+  /** Opens or closes Excalidraw's shape panel. */
   onStyle: () => void;
   /** Turns on the Steps tool, which has no Excalidraw key (DrawingCanvas). */
   onSteps: () => void;
+  /** Brings pan and zoom back to the starting viewport (DrawingCanvas). */
+  onResetView: () => void;
   /** Asks the app's confirm, then clears the canvas (DrawingItem). */
   onReset: () => void;
 }) {
@@ -94,6 +96,7 @@ export function DrawingToolbar({ canvasRef, state, readOnly, onShowKeys, onStyle
     const { Icon } = look;
     const label = key === 'zoomReset' ? `${t(look.label)} (${Math.round(state.zoom * 100)}%)` : t(look.label);
     const act = key === 'reset' ? onReset
+      : key === 'resetView' ? onResetView
       : key === 'hotkeys' ? onShowKeys
       : key === 'customize' ? () => onCustomizeDrawing?.()
       : key === 'steps' ? onSteps
@@ -165,11 +168,9 @@ export function DrawingToolbar({ canvasRef, state, readOnly, onShowKeys, onStyle
               </ToolbarBtn>
             )}
             <div className="flex items-center gap-0.5">
-              {/* Excalidraw's phone layout shows the shape panel (colours,
-                  widths, layers) only on demand, from a button of its own
-                  tool row, which the app's toolbar replaces. Like that button,
-                  it shows while a style applies. */}
-              {!readOnly && state.phone && state.styled && (
+              {/* Opens or hides Excalidraw's shape panel (colours, widths,
+                  layers) in both phone and wide layouts while a style applies. */}
+              {!readOnly && state.styled && (
                 <ToolbarBtn label={t('drawing.tools.style')} active={state.styleOpen} onClick={onStyle}>
                   <Palette size={TB_ICON} />
                 </ToolbarBtn>

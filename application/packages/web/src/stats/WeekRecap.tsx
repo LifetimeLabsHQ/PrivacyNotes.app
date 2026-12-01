@@ -101,7 +101,7 @@ export function WeekRecap({ model, notes, reflection, onReflectionChange, bare =
   const pastReflection = back > 0 ? (byDate.get(monday) as { weekReflection?: unknown } | undefined)?.weekReflection : undefined;
 
   return (
-    <div className={bare ? 'space-y-2.5' : 'rounded-lg border border-divider bg-surface-2 p-3 space-y-3'}>
+    <div className={bare ? 'space-y-2' : 'rounded-lg border border-divider bg-surface-2 p-3 space-y-3'}>
       {!hideHeader && (
         <div className="flex items-center justify-between gap-2">
           <IconButton label={t('recap.previous')} onClick={() => setLocalBack((b) => b + 1)} disabled={!canGoBack}>
@@ -116,7 +116,7 @@ export function WeekRecap({ model, notes, reflection, onReflectionChange, bare =
         </div>
       )}
 
-      <div className={`grid grid-cols-7 gap-1.5 text-center ${bare ? 'max-w-lg' : ''}`}>
+      <div className="grid grid-cols-7 gap-1.5 text-center">
         {moods.map(({ day, v }) => (
           <div key={day} className="flex flex-col items-center gap-1">
             {v !== null ? <MoodMark mood={v} size={30} /> : <span className={`w-[30px] h-[30px] rounded-md ${day > today ? '' : 'border border-dashed border-divider'}`} />}

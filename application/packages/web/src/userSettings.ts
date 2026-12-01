@@ -3,16 +3,15 @@ import { latestRevision, withRevision } from './medicationDoses';
 import { isMfaRefusal, MfaRequiredError } from './mfaStep';
 import { encryptJson, decryptJson, bytesToBase64, base64ToBytes, type SupabaseClient } from '@notes/shared';
 import { hydrateScopedListPrefs, hydrateListPrefsStore } from './listPrefs';
-import { CAFFEINE_UNITS, defaultTrackerSettings, readFactors, readHabits, WATER_UNITS, type CaffeineUnit, WEIGHT_UNITS, type WaterUnit, type FactorDef, type TrackerSettings, type WeightUnit, type CustomTrackerTemplate, type MedicationTemplate } from './trackerTypes';
+import { BLOOD_GLUCOSE_UNITS, CAFFEINE_UNITS, defaultTrackerSettings, readFactors, readHabits, WATER_UNITS, type BloodGlucoseUnit, type CaffeineUnit, WEIGHT_UNITS, type WaterUnit, type FactorDef, type TrackerSettings, type WeightUnit, type CustomTrackerTemplate, type MedicationTemplate } from './trackerTypes';
 import { isCheckedTaskStyle, isColorTheme, isLineSpacing, isNestedNumbers } from './theme';
 import { isJournalTitleFormat, JOURNAL_SUFFIX_MAX } from './notesViewUtils';
-import { isClock, isDateOrder, isWeekStart } from './intlFormat';
+import { isClock, isDateOrder, isMeasurementUnits, isWeekStart } from './intlFormat';
 import { credentialKey, isDemoMode } from './demo';
 import { settingsLocalKey } from './settingsLocalKey';
-import { applyPrivacyScreen } from './privacyScreen';
 import { settleStoredSession } from './sessionSeal';
 import { isTrustedDevice, tabSecrets } from './trustStorage';
-import { hasPinWrap, isOwnPinUpgrade, PIN_CHANGE_LOST_KEY } from './pin';
+import { hasHeldPinUpgrade, hasPinWrap, isOwnPinUpgrade, PIN_CHANGE_LOST_KEY } from './pin';
 import type { View } from './views';
 import { isServerWriteBlocked } from './syncPause';
 import { dmsGate, dropForeignDmsHold } from './dms';
@@ -32,14 +31,17 @@ import { dashboardSettingsEqual, mergeDashboardSettings, validateDashboardSettin
 import { mergePinnedTabs, pinnedTabsEqual, validatePinnedTabs } from './pinnedTabs';
 import { CREDENTIAL_FIELDS, defaultCalendarSettings, defaultCheckInSettings, defaultSettings, type CalendarSettings, type CheckInSettings, type UserSettings } from './userSettingsShape';
 import { isTime, type Alert } from './schedule';
+import { isValidVaultAlert } from './vaultExpiry';
 import { fromLockedRead, pickSealed, readableBase, readSealedSettings, removeSealedSettings, settingsSealOn, splitVersionHere, stripSealed, withPlaceholders, writeSealedSettings } from './settingsSeal';
-import { currentKeyEpoch, epochOf, holdsEpoch, keyEpochColumn, noteAccountEpoch, openWithRingAt } from './keyRing';
+import { currentKeyEpoch, epochOf, holdsEpoch, keyEpochColumn, noteAccountEpoch, openWithRingAt, ringKeyCopies } from './keyRing';
 import { isPhraseReplacedRefusal, PhraseReplacedError, phraseReplacedStop, reportPhraseReplaced } from './phraseReplaced';
-import { localDataKeyCopy } from './localKey';
+import { localDataKeyCopy, onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
 import { readPwGen } from './passwordGen';
 import { readPageNumbers } from './pageNumbers';
+import { normalizeCheckboxEffects } from './checkboxEffectsCatalog';
 import { MAX_DISMISSED_SUGGESTIONS, mergeDismissedSuggestions } from './dismissedSuggestions';
 import { jwtClaims } from './jwtClaims';
+import { getDeviceId } from './devices';
 
 
 /**
@@ -74,7 +76,19 @@ import { jwtClaims } from './jwtClaims';
 
 // The settings shape and its defaults live in userSettingsShape.ts; callers
 // keep importing them from here.
-export { defaultSettings, toggleHiddenView, isShownInAll, withCredentialChanges, type CalendarSettings, type CheckInSettings, type ImageSwitch, type SpaceSaverLevel, type UserSettings } from './userSettingsShape';
+export { checkedTaskBehavior, defaultSettings, toggleHiddenView, isShownInAll, withCredentialChanges, type CalendarSettings, type CheckedTaskBehavior, type CheckInSettings, type ImageSwitch, type SpaceSaverLevel, type UserSettings } from './userSettingsShape';
+
+/** Validate only known `UserSettings` keys from untrusted input (e.g. a
+ *  settings backup file), stripping unknown properties before delegating to
+ *  the canonical `hydrate` validators. */
+export function hydrateKnownSettings(raw: Record<string, unknown>): UserSettings {
+  const known = defaultSettings();
+  const picked: Record<string, unknown> = {};
+  for (const key of Object.keys(known)) {
+    if (Object.hasOwn(raw, key)) picked[key] = raw[key];
+  }
+  return hydrate(picked);
+}
 
 /** Merge a partial/legacy blob into a fully-populated settings object. */
 function hydrate(raw: unknown): UserSettings {
@@ -88,6 +102,7 @@ function hydrate(raw: unknown): UserSettings {
   // makes settings round-trip safely across mixed client versions.
   // Known keys are validated field-by-field below as before.
   for (const key of Object.keys(raw)) {
+    if (key === SETTINGS_OBJECT_MARK) continue;
     // The no-base mark belongs to the blob, never to the settings.
     if (!(key in base) && key !== UNBASED_MARK) {
       (base as Record<string, unknown>)[key] = (raw as Record<string, unknown>)[key];
@@ -141,8 +156,14 @@ function hydrate(raw: unknown): UserSettings {
   if (typeof obj.sinkCheckedTasks === 'boolean') {
     base.sinkCheckedTasks = obj.sinkCheckedTasks;
   }
+  if (typeof obj.groupCheckedTasks === 'boolean') {
+    base.groupCheckedTasks = obj.groupCheckedTasks;
+  }
   if (typeof obj.taskConfetti === 'boolean') {
     base.taskConfetti = obj.taskConfetti;
+  }
+  if (Array.isArray(obj.taskCheckboxEffects)) {
+    base.taskCheckboxEffects = normalizeCheckboxEffects(obj.taskCheckboxEffects, true);
   }
   if (isCheckedTaskStyle(obj.checkedTaskStyle)) {
     base.checkedTaskStyle = obj.checkedTaskStyle;
@@ -161,6 +182,10 @@ function hydrate(raw: unknown): UserSettings {
   }
   if (typeof obj.confirmArchive === 'boolean') {
     base.confirmArchive = obj.confirmArchive;
+  }
+  // Own storage step 3, S10 (a developer build only): the dead man's switch armed for the storage.
+  if (typeof obj.dmsWipesStorage === 'boolean') {
+    base.dmsWipesStorage = obj.dmsWipesStorage;
   }
   if (typeof obj.spaces === 'boolean') {
     base.spaces = obj.spaces;
@@ -195,6 +220,7 @@ function hydrate(raw: unknown): UserSettings {
       weightUnit: WEIGHT_UNITS.includes(ts.weightUnit as WeightUnit) ? (ts.weightUnit as WeightUnit) : dts.weightUnit,
       waterUnit: WATER_UNITS.includes(ts.waterUnit as WaterUnit) ? (ts.waterUnit as WaterUnit) : dts.waterUnit,
       caffeineUnit: CAFFEINE_UNITS.includes(ts.caffeineUnit as CaffeineUnit) ? (ts.caffeineUnit as CaffeineUnit) : dts.caffeineUnit,
+      bloodGlucoseUnit: BLOOD_GLUCOSE_UNITS.includes(ts.bloodGlucoseUnit as BloodGlucoseUnit) ? (ts.bloodGlucoseUnit as BloodGlucoseUnit) : dts.bloodGlucoseUnit,
     };
   }
   if (typeof obj.autoDeleteTrashDays === 'number' && Number.isFinite(obj.autoDeleteTrashDays) && obj.autoDeleteTrashDays >= 0) {
@@ -276,6 +302,7 @@ function hydrate(raw: unknown): UserSettings {
   if (isDateOrder(obj.dateOrder)) base.dateOrder = obj.dateOrder;
   if (isClock(obj.clock)) base.clock = obj.clock;
   if (isWeekStart(obj.weekStart)) base.weekStart = obj.weekStart;
+  if (isMeasurementUnits(obj.measurementUnits)) base.measurementUnits = obj.measurementUnits;
   if (typeof obj.journalTitlePattern === 'string') {
     base.journalTitlePattern = obj.journalTitlePattern.slice(0, JOURNAL_SUFFIX_MAX);
   }
@@ -352,6 +379,9 @@ function hydrate(raw: unknown): UserSettings {
   if (obj.imageStripMetadata === 'on' || obj.imageStripMetadata === 'off') {
     base.imageStripMetadata = obj.imageStripMetadata;
   }
+  if (obj.imagePhotoLocation === 'on' || obj.imagePhotoLocation === 'off') {
+    base.imagePhotoLocation = obj.imagePhotoLocation;
+  }
   if (obj.imageContactCeiling === 'on' || obj.imageContactCeiling === 'off') {
     base.imageContactCeiling = obj.imageContactCeiling;
   }
@@ -403,10 +433,25 @@ function readCalendarSettings(c: Record<string, unknown>): CalendarSettings {
   if (allDay !== undefined) out.alertAllDay = allDay;
   const birthday = dayAlert(c.alertBirthday);
   if (birthday !== undefined) out.alertBirthday = birthday;
+  if (c.alertVaultExpiry === null) out.alertVaultExpiry = null;
+  else if (isValidVaultAlert(c.alertVaultExpiry)) out.alertVaultExpiry = { days: c.alertVaultExpiry.days, at: c.alertVaultExpiry.at };
   if (typeof c.weekNumbers === 'boolean') out.weekNumbers = c.weekNumbers;
   if (isTime(c.hourStart)) out.hourStart = c.hourStart;
   if (isTime(c.hourEnd)) out.hourEnd = c.hourEnd;
   if (typeof c.reminderTitles === 'boolean') out.reminderTitles = c.reminderTitles;
+  const rawKinds = c.reminderTitleKinds && typeof c.reminderTitleKinds === 'object' ? (c.reminderTitleKinds as Record<string, unknown>) : null;
+  if (rawKinds) {
+    for (const key of ['notes', 'tasks', 'birthdays', 'vault', 'medications'] as const) {
+      if (typeof rawKinds[key] === 'boolean') out.reminderTitleKinds[key] = rawKinds[key] as boolean;
+    }
+    if (typeof rawKinds.vault !== 'boolean' && typeof c.privateVaultReminders === 'boolean') {
+      out.reminderTitleKinds.vault = !c.privateVaultReminders;
+    }
+    out.privateVaultReminders = !out.reminderTitleKinds.vault;
+  } else if (typeof c.privateVaultReminders === 'boolean') {
+    out.privateVaultReminders = c.privateVaultReminders;
+    out.reminderTitleKinds.vault = !c.privateVaultReminders;
+  }
   return out;
 }
 
@@ -438,7 +483,7 @@ export function alertDefaults(s: Pick<UserSettings, 'calendar'>): { timed: Alert
  * every section lock on each device that pulled.
  * Spec: docs/internal/specs/section-lock.md
  */
-const NEWER_SCALARS = ['tintNotes', 'noteColorStyle', 'archivedInAll', 'includeSubfolders', 'sinkCheckedTasks', 'taskConfetti', 'checkedTaskStyle', 'agentFolder', 'typedSymbols', 'linkSuggestions', 'confirmTrash', 'confirmArchive', 'spaces', 'dateOrder', 'clock', 'weekStart', 'viewOrder', 'journalTitlePattern', 'calendar', 'checkIn', 'nestedNumbers', 'pageNumbers', 'scopedListPrefs', 'dismissedSuggestions', 'protectedViews', 'imageSpaceSaverLevel'] as const;
+const NEWER_SCALARS = ['tintNotes', 'noteColorStyle', 'archivedInAll', 'includeSubfolders', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'agentFolder', 'typedSymbols', 'linkSuggestions', 'confirmTrash', 'confirmArchive', 'spaces', 'dateOrder', 'clock', 'weekStart', 'measurementUnits', 'viewOrder', 'journalTitlePattern', 'calendar', 'checkIn', 'nestedNumbers', 'pageNumbers', 'scopedListPrefs', 'dismissedSuggestions', 'protectedViews', 'imageSpaceSaverLevel', 'imagePhotoLocation'] as const;
 
 /**
  * Whether the blob lacks a newer scalar this device holds at a value of its
@@ -454,6 +499,7 @@ function keptNewerScalar(local: UserSettings, raw: unknown): boolean {
     (lacksWeightUnit(raw) && local.trackerSettings.weightUnit !== defaults.trackerSettings.weightUnit) ||
     (lacksTrackerKey(raw, 'waterUnit') && local.trackerSettings.waterUnit !== defaults.trackerSettings.waterUnit) ||
     (lacksTrackerKey(raw, 'caffeineUnit') && local.trackerSettings.caffeineUnit !== defaults.trackerSettings.caffeineUnit) ||
+    (lacksTrackerKey(raw, 'bloodGlucoseUnit') && local.trackerSettings.bloodGlucoseUnit !== defaults.trackerSettings.bloodGlucoseUnit) ||
     (lacksHabits(raw) && JSON.stringify(local.trackerSettings.habits) !== JSON.stringify(defaults.trackerSettings.habits))
   );
 }
@@ -688,6 +734,9 @@ function hydrateOver(local: UserSettings, raw: unknown): UserSettings {
   if (lacksTrackerKey(raw, 'caffeineUnit')) {
     out.trackerSettings = { ...out.trackerSettings, caffeineUnit: local.trackerSettings.caffeineUnit };
   }
+  if (lacksTrackerKey(raw, 'bloodGlucoseUnit')) {
+    out.trackerSettings = { ...out.trackerSettings, bloodGlucoseUnit: local.trackerSettings.bloodGlucoseUnit };
+  }
   if (lacksHabits(raw)) {
     out.trackerSettings = { ...out.trackerSettings, habits: local.trackerSettings.habits };
   }
@@ -786,6 +835,17 @@ type LocalCache = {
   // cache below the account's epoch: its wrap is one of an earlier phrase.
   // Spec: docs/internal/plans/phrase-change.md (6.5, settings epoch)
   keyEpoch?: number;
+  // Step 3 (own-storage.md 8.8): two independent monotonic freshness counters
+  // (rowRev/syncedRowRev for the server row's PIN group + pointer, and
+  // objRev/syncedObjRev for the s/<hex> object), dirty flags split by target,
+  // and the last synced s/<hex> nonce. Written only in DEV; absent in server mode.
+  rowRev?: number;
+  syncedRowRev?: number;
+  objRev?: number;
+  syncedObjRev?: number;
+  dirtyRow?: boolean;
+  dirtyObj?: boolean;
+  settingsObjNonce?: string;
 };
 
 /** The cache field for a key epoch: none for epoch 1 or an unreadable one. */
@@ -925,6 +985,30 @@ function syncedKeysOf(s: UserSettings, wrapKnown: boolean, unheld: readonly Newe
  * offline device would put an old PIN back; the loss is logged. Fields this
  * tab does not know (an untrusted device) are not a change: the server's.
  */
+function mergePinGroup(
+  local: UserSettings,
+  server: UserSettings,
+  base: Record<string, string> | undefined,
+  wrapWithheld: boolean,
+): PinWrapFields {
+  const pinBase = base?.[PIN_GROUP_KEY];
+  const localPin = !wrapWithheld && pinBase !== undefined && pinGroupChanged(local, pinBase);
+  const serverPin = pinBase === undefined || pinGroupChanged(server, pinBase);
+  if (wrapWithheld || !localPin) return pickWrap(server);
+  if (!serverPin) return pickWrap(local);
+  // An upgrade of the same secret this tab saved (a legacy hash or wrap at
+  // today's count) is no change the person made: it goes without a notice.
+  // Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
+  if (isOwnPinUpgrade(local)) {
+    logAuthEvent('settings:pin-upgrade-dropped');
+  } else {
+    markPinChangeLost();
+    logAuthEvent('settings:credential-change-lost');
+    console.warn('[settings] a PIN change made here lost to one made on another device');
+  }
+  return pickWrap(server);
+}
+
 function perKeyMerge(
   local: UserSettings,
   merged: UserSettings,
@@ -932,41 +1016,29 @@ function perKeyMerge(
   base: Record<string, string> | undefined,
   wrapWithheld: boolean,
   viewsOverMark = false,
+  opts?: { skipPin?: boolean; skipContent?: boolean },
 ): UserSettings {
-  const protectedViews = pushedViews(local.protectedViews, server.protectedViews, viewsBaseOf(base), viewsOverMark);
+  const protectedViews = opts?.skipContent
+    ? merged.protectedViews
+    : pushedViews(local.protectedViews, server.protectedViews, viewsBaseOf(base), viewsOverMark);
   if (!base) return { ...merged, protectedViews };
   const out = { ...merged, protectedViews } as Record<string, unknown>;
-  const localRec = local as unknown as Record<string, unknown>;
-  const serverRec = server as unknown as Record<string, unknown>;
-  for (const key of new Set([...Object.keys(localRec), ...Object.keys(serverRec)])) {
-    if (OWN_RULE_KEYS.has(key)) continue;
-    const was = base[key];
-    // A setting the base does not know (newer than this cache) keeps the
-    // merge's answer.
-    if (was === undefined) continue;
-    if (fingerprint(localRec[key]) !== was) out[key] = localRec[key];
-    else if (key in serverRec) out[key] = serverRec[key];
-  }
-  const pinBase = base[PIN_GROUP_KEY];
-  const localPin = !wrapWithheld && pinBase !== undefined && pinGroupChanged(local, pinBase);
-  const serverPin = pinBase === undefined || pinGroupChanged(server, pinBase);
-  if (wrapWithheld || !localPin) {
-    for (const key of PIN_GROUP) out[key] = server[key];
-  } else if (!serverPin) {
-    // Set whole, not left to the loop above: the group never mixes sides.
-    for (const key of PIN_GROUP) out[key] = local[key];
-  } else {
-    for (const key of PIN_GROUP) out[key] = server[key];
-    // An upgrade of the same secret this tab saved (a legacy hash or wrap at
-    // today's count) is no change the person made: it goes without a notice.
-    // Spec: docs/internal/plans/pin-wrap-hardening.md (section 3)
-    if (isOwnPinUpgrade(local)) {
-      logAuthEvent('settings:pin-upgrade-dropped');
-    } else {
-      markPinChangeLost();
-      logAuthEvent('settings:credential-change-lost');
-      console.warn('[settings] a PIN change made here lost to one made on another device');
+  if (!opts?.skipContent) {
+    const localRec = local as unknown as Record<string, unknown>;
+    const serverRec = server as unknown as Record<string, unknown>;
+    for (const key of new Set([...Object.keys(localRec), ...Object.keys(serverRec)])) {
+      if (OWN_RULE_KEYS.has(key)) continue;
+      const was = base[key];
+      // A setting the base does not know (newer than this cache) keeps the
+      // merge's answer.
+      if (was === undefined) continue;
+      if (fingerprint(localRec[key]) !== was) out[key] = localRec[key];
+      else if (key in serverRec) out[key] = serverRec[key];
     }
+  }
+  if (!opts?.skipPin) {
+    const chosenPin = mergePinGroup(local, server, base, wrapWithheld);
+    for (const key of PIN_GROUP) out[key] = chosenPin[key];
   }
   return out as unknown as UserSettings;
 }
@@ -1163,6 +1235,7 @@ function readLocal(): LocalCache {
       ...(opened.locked ? { sealedLocked: true } : {}),
       ...(opened.wrapUnknown ? { wrapUnknown: true } : {}),
       ...epochField(parsed.keyEpoch),
+      ...(readSplitCacheMeta(parsed, opened.absorbed)),
     };
     const view = viewFor(cache, parsed, trusted);
     // A cache that still holds the sealed settings in the clear, or that
@@ -1334,12 +1407,6 @@ function savedSince(seen: LocalCache): boolean {
 }
 
 function writeLocal(cache: LocalCache): void {
-  // Every source of a change lands here: the toggle in Security, a blob that
-  // arrives from another device, and the recovery paths. Arming on one of
-  // them and disarming on none is the half of this that breaks in silence, so
-  // the cover follows the value from the single place the value is written.
-  // Spec: docs/internal/specs/app-switcher-privacy-screen.md
-  applyPrivacyScreen(cache.settings.appLockEnabled);
   // The stored session follows the lock from the same place (sessionSeal.ts),
   // in a microtask, once the writes below have landed.
   queueMicrotask(settleStoredSession);
@@ -1524,6 +1591,7 @@ export function saveLocalSettings(next: UserSettings, since?: SignInStamp): User
     ...(current.syncedKeys ? { syncedKeys: current.syncedKeys } : {}),
     ...(current.sealedLocked ? { sealedLocked: true } : {}),
     ...epochField(current.keyEpoch),
+    ...(nextSplitCacheMeta(current, stored, next)),
   };
   writeLocal(cache);
   // Asked again once written: another tab's sign-out can fall between the
@@ -1629,15 +1697,42 @@ export function hasSettingsPulled(): boolean {
  *  that secret up to an offline search. They go in the shape an untrusted
  *  device writes (`wrapWithheld`), which every reader takes as unknown, never
  *  as removed, so the next pass takes them from the server row again. */
+/** Module-memory nonce of the last clean server settings read/write for this account. */
+let lastSyncedSettings: { pubkey: string; nonce: string | null } | null = null;
+/** One-shot hint passed from sync_tick into the next syncUserSettings() call. */
+let pendingSettingsTick: { pubkey: string; nonce: string | null; keyEpoch: number | null } | null = null;
+
+function clearSyncedSettingsCache(): void {
+  lastSyncedSettings = null;
+  pendingSettingsTick = null;
+}
+onLocalDataKeyCleared(clearSyncedSettingsCache);
+onLocalDataKeyReplaced(clearSyncedSettingsCache);
+
+/** Provide the latest validated sync_tick settings watermark for the immediately following syncUserSettings() call. */
+export function setPendingSettingsTick(
+  tick: { pubkey: string; nonce: string | null; keyEpoch: number | null } | null,
+): void {
+  pendingSettingsTick = tick;
+}
+
 export function clearLocalSettings(keepUnsent = false): void {
+  clearSyncedSettingsCache();
   const kept = keepUnsent ? readLocal() : null;
   if (kept?.dirty) {
-    // The synced counter readLocal gives: the recorded one, or none on a
-    // dirty envelope that recorded none, so the next pass takes the fields
-    // from the row it reads and an honest row never reads as a rollback.
-    writeLocal({ ...kept, wrapWithheld: true });
-    clearTabPinWrapCopy();
-    return;
+    // When only PIN was dirty and PIN is stripped on forced sign-out, drop the
+    // local cache instead of leaving a hollow dirty envelope that blocks S5.
+    const pinOnlyDirty =
+      (kept.dirtyRow !== undefined || kept.dirtyObj !== undefined) &&
+      !kept.dirtyObj;
+    if (!pinOnlyDirty) {
+      // The synced counter readLocal gives: the recorded one, or none on a
+      // dirty envelope that recorded none, so the next pass takes the fields
+      // from the row it reads and an honest row never reads as a rollback.
+      writeLocal({ ...kept, wrapWithheld: true, ...(clearPinDirtyMeta(kept)) });
+      clearTabPinWrapCopy();
+      return;
+    }
   }
   try {
     localStorage.removeItem(localKey());
@@ -1818,7 +1913,234 @@ function onRowRead<Q extends { eq(column: string, value: string): Q }>(update: Q
  * would give the lock screen the replaced phrase (beta #205 item 3).
  * `ring`: a key of an earlier epoch opened it.
  */
-function openSettingsRowAt(row: { ciphertext: string; nonce: string; key_epoch?: number }, key: Uint8Array): { value: unknown; ring: boolean } {
+const SETTINGS_OBJECT_MARK = '#settingsObject';
+export type SettingsObjectRef = { nonce: string; epoch: number };
+
+const PIN_FIELD_SET: ReadonlySet<string> = new Set(PIN_GROUP);
+const DEVICE_FIELD_SET: ReadonlySet<string> = new Set(DEVICE_SETTINGS);
+
+/** Whether `key` is one of the seven PIN_GROUP fields kept on the server row. */
+export function isPinGroupField(key: string): boolean {
+  return PIN_FIELD_SET.has(key);
+}
+
+/** True when a raw settings row carries the `#settingsObject` key at all (valid or malformed). */
+export function hasSettingsObjectMark(raw: unknown): boolean {
+  return raw !== null && typeof raw === 'object' && !Array.isArray(raw) && Object.prototype.hasOwnProperty.call(raw, SETTINGS_OBJECT_MARK);
+}
+
+/** Parse and validate `#settingsObject: { nonce, epoch }` from an opened server row; null when absent or invalid. */
+export function parseSettingsObjectRef(raw: unknown): SettingsObjectRef | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const ref = (raw as Record<string, unknown>)[SETTINGS_OBJECT_MARK];
+  if (!ref || typeof ref !== 'object' || Array.isArray(ref)) return null;
+  const r = ref as Record<string, unknown>;
+  if (typeof r.nonce !== 'string' || r.nonce.length === 0) return null;
+  let decoded: Uint8Array;
+  try {
+    decoded = base64ToBytes(r.nonce);
+  } catch {
+    return null;
+  }
+  if (decoded.length !== 24) return null;
+  if (typeof r.epoch !== 'number' || !Number.isSafeInteger(r.epoch) || r.epoch < 1) return null;
+  return { nonce: r.nonce, epoch: r.epoch };
+}
+
+/** Open an `s/<hex>` settings object under `ref.epoch`, verifying epoch, object shape, no `bind`, and no nested pointer. */
+export function openSettingsObjectAt(
+  bytes: Uint8Array,
+  ref: SettingsObjectRef,
+  key: Uint8Array,
+): { value: Record<string, unknown>; ring: boolean } {
+  const nonce = base64ToBytes(ref.nonce);
+  if (nonce.length !== 24) throw new Error('settings object: invalid nonce');
+  const opened = openWithRingAt('sync', key, (k) => decryptJson(bytes, nonce, k), ref.epoch);
+  if (opened.epoch !== ref.epoch) throw new Error('settings object: epoch mismatch');
+  const v = opened.value;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('settings object: not an object');
+  if (Object.prototype.hasOwnProperty.call(v, 'bind')) throw new Error('settings object: a note payload');
+  if (Object.prototype.hasOwnProperty.call(v, SETTINGS_OBJECT_MARK)) throw new Error('settings object: nested pointer');
+  return { value: v as Record<string, unknown>, ring: opened.epoch !== currentKeyEpoch() };
+}
+
+/** Build the stripped server-row plaintext for storage mode: PIN_GROUP + empty extensionKeys + row counter + pointer. */
+export function buildSplitRowPlain(
+  pinSource: Partial<UserSettings> | Record<string, unknown>,
+  ref: SettingsObjectRef,
+  rowRev: number,
+): Record<string, unknown> {
+  const src = pinSource as Record<string, unknown>;
+  const row: Record<string, unknown> = {};
+  for (const k of PIN_GROUP) row[k] = src[k] ?? null;
+  row.extensionKeys = {};
+  row.settingsRev = rowRev;
+  row[SETTINGS_OBJECT_MARK] = { nonce: ref.nonce, epoch: ref.epoch };
+  return row;
+}
+
+/** Build and seal both the `s/<hex>` settings object and the stripped server row for storage mode. */
+export function buildSplitBlobs(
+  full: UserSettings,
+  opts: {
+    omitted: readonly string[];
+    marked: readonly MergedList[];
+    prevRaw: unknown;
+    now: number;
+    rowRev: number;
+    objRev: number;
+    passEpoch: number;
+    key: Uint8Array;
+  },
+): {
+  objPlain: Record<string, unknown>;
+  objCiphertext: Uint8Array;
+  objNonce: string;
+  rowPlain: Record<string, unknown>;
+  rowCiphertext: Uint8Array;
+  rowNonce: string;
+} {
+  const objPlain = blobOf({ ...full, settingsRev: opts.objRev }, opts.omitted, opts.marked, opts.prevRaw, opts.now);
+  for (const k of PIN_GROUP) delete objPlain[k];
+  delete objPlain[SETTINGS_OBJECT_MARK];
+  objPlain.settingsRev = opts.objRev;
+  const objEnc = encryptJson(objPlain, opts.key);
+  const objNonce = bytesToBase64(objEnc.nonce);
+  const rowPlain = buildSplitRowPlain(full, { nonce: objNonce, epoch: opts.passEpoch }, opts.rowRev);
+  const rowEnc = encryptJson(rowPlain, opts.key);
+  return {
+    objPlain,
+    objCiphertext: objEnc.ciphertext,
+    objNonce,
+    rowPlain,
+    rowCiphertext: rowEnc.ciphertext,
+    rowNonce: bytesToBase64(rowEnc.nonce),
+  };
+}
+
+export function revOfRaw(raw: unknown): number {
+  if (!raw || typeof raw !== 'object') return 0;
+  const r = (raw as { settingsRev?: unknown }).settingsRev;
+  return typeof r === 'number' && Number.isFinite(r) && r >= 0 ? Math.floor(r) : 0;
+}
+
+export function combineSplitRaw(rowRaw: Record<string, unknown>, objRaw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...objRaw };
+  delete out[SETTINGS_OBJECT_MARK];
+  for (const k of PIN_GROUP) {
+    out[k] = Object.prototype.hasOwnProperty.call(rowRaw, k) ? rowRaw[k] : null;
+  }
+  out.settingsRev = Math.max(revOfRaw(rowRaw), revOfRaw(objRaw));
+  return out;
+}
+
+/**
+ * Restore from my storage (own-storage.md, S6): the settings a storage's `s/`
+ * object holds, as the settings of the vault a restore builds on this
+ * device. The PIN group is not in that object (S3) and is never taken from
+ * one: each of its fields comes out empty, whatever the object carries.
+ */
+export function settingsFromRestoredObject(objRaw: Record<string, unknown>): UserSettings {
+  return hydrate(combineSplitRaw({}, objRaw));
+}
+
+function nonNegInt(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined;
+}
+
+function readSplitCacheMeta(parsed: Partial<LocalCache>, absorbed: boolean): Partial<LocalCache> {
+  const rowRev = nonNegInt(parsed.rowRev);
+  const syncedRowRev = nonNegInt(parsed.syncedRowRev);
+  const objRev = nonNegInt(parsed.objRev);
+  const syncedObjRev = nonNegInt(parsed.syncedObjRev);
+  const dirtyRow = typeof parsed.dirtyRow === 'boolean' ? parsed.dirtyRow : undefined;
+  const dirtyObj = absorbed ? true : typeof parsed.dirtyObj === 'boolean' ? parsed.dirtyObj : undefined;
+  const settingsObjNonce = typeof parsed.settingsObjNonce === 'string' && parsed.settingsObjNonce.length > 0 ? parsed.settingsObjNonce : undefined;
+  return {
+    ...(rowRev !== undefined ? { rowRev } : {}),
+    ...(syncedRowRev !== undefined ? { syncedRowRev } : {}),
+    ...(objRev !== undefined ? { objRev: absorbed ? objRev + 1 : objRev } : {}),
+    ...(syncedObjRev !== undefined ? { syncedObjRev } : {}),
+    ...(dirtyRow !== undefined ? { dirtyRow } : {}),
+    ...(dirtyObj !== undefined ? { dirtyObj } : {}),
+    ...(settingsObjNonce !== undefined ? { settingsObjNonce } : {}),
+  };
+}
+
+function contentFieldsChanged(a: UserSettings, b: UserSettings): boolean {
+  const recA = a as unknown as Record<string, unknown>;
+  const recB = b as unknown as Record<string, unknown>;
+  for (const k of new Set([...Object.keys(recA), ...Object.keys(recB)])) {
+    if (k === 'settingsRev' || PIN_FIELD_SET.has(k) || DEVICE_FIELD_SET.has(k)) continue;
+    if (canonicalJson(recA[k]) !== canonicalJson(recB[k])) return true;
+  }
+  return false;
+}
+
+function nextSplitCacheMeta(current: LocalCache, stored: UserSettings, next: UserSettings): Partial<LocalCache> {
+  const pinChanged = PIN_GROUP.some((k) => next[k] !== stored[k]);
+  const contentChanged = contentFieldsChanged(stored, next);
+  const legacyBoth = current.dirty && current.dirtyRow === undefined && current.dirtyObj === undefined;
+  const dirtyRow = pinChanged || current.dirtyRow === true || legacyBoth;
+  const dirtyObj = contentChanged || current.dirtyObj === true || legacyBoth;
+  const rowRev = pinChanged
+    ? Math.max(current.rowRev ?? current.syncedRowRev ?? stored.settingsRev, current.syncedRowRev ?? 0) + 1
+    : current.rowRev;
+  const objRev = contentChanged
+    ? Math.max(current.objRev ?? current.syncedObjRev ?? stored.settingsRev, current.syncedObjRev ?? 0) + 1
+    : current.objRev;
+  return {
+    ...(rowRev !== undefined ? { rowRev } : {}),
+    ...(current.syncedRowRev !== undefined ? { syncedRowRev: current.syncedRowRev } : {}),
+    ...(objRev !== undefined ? { objRev } : {}),
+    ...(current.syncedObjRev !== undefined ? { syncedObjRev: current.syncedObjRev } : {}),
+    dirtyRow,
+    dirtyObj,
+    ...(current.settingsObjNonce !== undefined ? { settingsObjNonce: current.settingsObjNonce } : {}),
+  };
+}
+
+function clearPinDirtyMeta(kept: LocalCache): Partial<LocalCache> {
+  const dirtyObj = kept.dirtyObj ?? (kept.dirtyRow === undefined ? true : false);
+  return { dirtyRow: false, dirtyObj };
+}
+
+function syncedRowRevOf(c: LocalCache): number {
+  return c.syncedRowRev ?? c.syncedRev;
+}
+
+function syncedObjRevOf(c: LocalCache): number {
+  return c.syncedObjRev ?? c.syncedRev;
+}
+
+function localRowRevOf(c: LocalCache): number {
+  return c.rowRev ?? c.syncedRowRev ?? c.settings.settingsRev;
+}
+
+function localObjRevOf(c: LocalCache): number {
+  return c.objRev ?? c.syncedObjRev ?? c.settings.settingsRev;
+}
+
+function isDirtyRow(c: LocalCache): boolean {
+  return c.dirty && (c.dirtyRow === true || (c.dirtyRow === undefined && c.dirtyObj === undefined));
+}
+
+function isDirtyObj(c: LocalCache): boolean {
+  return c.dirty && (c.dirtyObj === true || (c.dirtyRow === undefined && c.dirtyObj === undefined));
+}
+
+function ptrEpochUnknown(epoch: number): boolean {
+  if (holdsEpoch(epoch)) return false;
+  noteAccountEpoch(epoch);
+  if (epoch > currentKeyEpoch()) reportPhraseReplaced('settings');
+  if (!epochUnknownLogged) {
+    epochUnknownLogged = true;
+    logAuthEvent('settings:epoch-unknown', { epoch: Number.isFinite(epoch) ? epoch : null });
+  }
+  return true;
+}
+
+export function openSettingsRowAt(row: { ciphertext: string; nonce: string; key_epoch?: number }, key: Uint8Array): { value: unknown; ring: boolean } {
   const ct = base64ToBytes(row.ciphertext);
   const nonce = base64ToBytes(row.nonce);
   const declared = epochOf(row.key_epoch);
@@ -1847,18 +2169,61 @@ function openSettingsRow(row: { ciphertext: string; nonce: string; key_epoch?: n
  * included; null when the account has no row yet.
  * Spec: docs/internal/plans/phrase-change.md (section 5, request)
  */
+export type ChangeSettingsState = {
+  nonce: string | null;
+  keyEpoch: number;
+  plain: Record<string, unknown> | null;
+  localRev: number;
+  fromCache?: true;
+  /** Step 3: present when the account is in storage mode (or the row carries #settingsObject). */
+  storageObject?: {
+    /** Nonce (base64) of existing s/<hex>, or null if row has not split yet. */
+    nonce: string | null;
+    /** Epoch of existing s/<hex> (1 if none yet). */
+    epoch: number;
+    /** Opened non-PIN settings JSON from s/<hex> (or from unsplit row / cache), or null when storage is unreachable on S5. */
+    plain: Record<string, unknown> | null;
+    /** Highest local object counter. */
+    localObjRev: number;
+    /** True when storage is unreachable (S5) and the existing pointer must be preserved verbatim for reencryptPass. */
+    preserveOnly?: true;
+  };
+};
+
 export async function readSettingsRowForChange(
   supabase: SupabaseClient,
   pubkey: string,
   encryptionKey: Uint8Array,
-): Promise<{ nonce: string | null; keyEpoch: number; plain: Record<string, unknown> | null; localRev: number; fromCache?: true }> {
+): Promise<ChangeSettingsState> {
   if (isDemoMode()) throw new Error('settings_unavailable');
   if (hasUnpushedSettings()) await syncUserSettings(supabase, pubkey, encryptionKey);
-  if (hasUnpushedSettings()) throw new Error('settings_unsynced');
+  if (hasUnpushedSettings()) {
+    if (isDirtyRow(readLocal())) throw new Error('settings_unsynced');
+  }
+  const notesAt = await (await import('./ownStorageUse')).notesStore(pubkey, { supabase, key: () => encryptionKey });
+  if (hasUnpushedSettings()) {
+    if ((notesAt.where !== 'unreachable') || isDirtyRow(readLocal())) {
+      throw new Error('settings_unsynced');
+    }
+  }
   const { data, error } = await supabase.from('user_settings').select('*').eq('user_pubkey', pubkey).maybeSingle();
   if (error) throw new Error(isPhraseReplacedRefusal(error) ? 'phrase_replaced' : 'settings_unavailable');
-  const localRev = readLocal().settings.settingsRev;
-  if (!data) return { nonce: null, keyEpoch: 1, plain: null, localRev };
+  const cached = readLocal();
+  const localRev = cached.settings.settingsRev;
+  const localObjRev = localObjRevOf(cached);
+  if (!data) {
+    if (notesAt.where === 'unreachable') throw new Error('storage_unavailable');
+    if (notesAt.where === 'storage') {
+      return {
+        nonce: null,
+        keyEpoch: 1,
+        plain: null,
+        localRev,
+        storageObject: { nonce: null, epoch: 1, plain: null, localObjRev },
+      };
+    }
+    return { nonce: null, keyEpoch: 1, plain: null, localRev };
+  }
   const row = data as RemoteRow;
   if (rowEpochUnknown(row)) throw new Error('settings_epoch_unknown');
   let plain: unknown;
@@ -1868,6 +2233,7 @@ export async function readSettingsRowForChange(
     plain = null;
   }
   if (!plain || typeof plain !== 'object' || Array.isArray(plain)) {
+    if (notesAt.where === 'unreachable') throw new Error('storage_unavailable');
     // A row that does not open: a session with no phrase (a connected login's)
     // can write any bytes into it, and the change then stopped on every try.
     // The blob is built from this device's cache instead, and the change
@@ -1877,7 +2243,77 @@ export async function readSettingsRowForChange(
     // it would drop (beta #201 item 4).
     const cache = readLocal();
     if (!cache.everPulled || cache.wrapWithheld || cache.sealedLocked) throw new Error('settings_unreadable');
+    if (notesAt.where === 'storage') {
+      const nonPinPlain: Record<string, unknown> = { ...cache.settings };
+      for (const k of PIN_GROUP) delete nonPinPlain[k];
+      return {
+        nonce: row.nonce,
+        keyEpoch: epochOf(row.key_epoch),
+        plain: { ...cache.settings } as Record<string, unknown>,
+        localRev,
+        fromCache: true,
+        storageObject: { nonce: null, epoch: 1, plain: nonPinPlain, localObjRev },
+      };
+    }
     return { nonce: row.nonce, keyEpoch: epochOf(row.key_epoch), plain: { ...cache.settings } as Record<string, unknown>, localRev, fromCache: true };
+  }
+  const ptr = parseSettingsObjectRef(plain);
+  if (hasSettingsObjectMark(plain) && !ptr) {
+    throw new Error(notesAt.where === 'unreachable' ? 'storage_unavailable' : 'storage_unreadable');
+  }
+  if (notesAt.where !== 'server' || ptr !== null) {
+    if (notesAt.where === 'storage') {
+      if (ptr !== null) {
+        if (ptrEpochUnknown(ptr.epoch)) throw new Error('settings_epoch_unknown');
+        const step3 = await import('./ownStorageNotes');
+        const objTarget = step3.settingsObject(ptr.nonce);
+        if (!objTarget) throw new Error('storage_unreadable');
+        let objBytes: Uint8Array | null;
+        try {
+          objBytes = await notesAt.objects.get(objTarget);
+        } catch {
+          throw new Error('storage_unavailable');
+        }
+        if (objBytes === null) throw new Error('storage_unavailable');
+        let objPlain: Record<string, unknown>;
+        try {
+          objPlain = openSettingsObjectAt(objBytes, ptr, encryptionKey).value;
+        } catch {
+          throw new Error('storage_unreadable');
+        }
+        return {
+          nonce: row.nonce,
+          keyEpoch: epochOf(row.key_epoch),
+          plain: plain as Record<string, unknown>,
+          localRev,
+          storageObject: { nonce: ptr.nonce, epoch: ptr.epoch, plain: objPlain, localObjRev },
+        };
+      }
+      const nonPinPlain: Record<string, unknown> = { ...(plain as Record<string, unknown>) };
+      for (const k of PIN_GROUP) delete nonPinPlain[k];
+      return {
+        nonce: row.nonce,
+        keyEpoch: epochOf(row.key_epoch),
+        plain: plain as Record<string, unknown>,
+        localRev,
+        storageObject: { nonce: null, epoch: 1, plain: nonPinPlain, localObjRev },
+      };
+    }
+    if (notesAt.where === 'unreachable') {
+      // S5 emergency phrase change: ONLY a valid split #settingsObject row at a
+      // held epoch may preserve the pointer; all other unreachable cases MUST fail closed.
+      if (ptr !== null && holdsEpoch(ptr.epoch)) {
+        return {
+          nonce: row.nonce,
+          keyEpoch: epochOf(row.key_epoch),
+          plain: plain as Record<string, unknown>,
+          localRev,
+          storageObject: { nonce: ptr.nonce, epoch: ptr.epoch, plain: null, localObjRev, preserveOnly: true },
+        };
+      }
+      throw new Error('storage_unavailable');
+    }
+    throw new Error('storage_unavailable');
   }
   return { nonce: row.nonce, keyEpoch: epochOf(row.key_epoch), plain: plain as Record<string, unknown>, localRev };
 }
@@ -2160,7 +2596,7 @@ function mergeSettings(
  * the decrypt failure does, where the local copy is what stands.
  */
 class SettingsRollbackError extends Error {
-  constructor() {
+  constructor(readonly which: 'both' | 'row' | 'obj' = 'both') {
     super('settings rollback refused');
     this.name = 'SettingsRollbackError';
   }
@@ -2195,6 +2631,10 @@ export async function syncUserSettings(
    *  pull, so a sign-out during that pull counts too. */
   startedAt?: SignInStamp,
 ): Promise<UserSettings> {
+  // Always consume any one-shot tick hint up front so an early return never
+  // leaves a stale watermark behind for a later call.
+  const tickHint = pendingSettingsTick;
+  pendingSettingsTick = null;
   // Demo mode never syncs settings to the server - return local only.
   if (isDemoMode()) return readLocal().settings;
   // A sign-out clears this cache, and a pass that began before it can
@@ -2215,9 +2655,25 @@ export async function syncUserSettings(
   // save, and still moves its base to the row it wrote: on the old base, a
   // setting changed back during the push read as unchanged here, and the
   // next pass took the server's value over it.
-  const advanceBase = (pushed: UserSettings, unheld: readonly NewerScalar[], unbased: readonly MergedList[]): void => {
+  const advanceBase = (
+    pushed: UserSettings,
+    unheld: readonly NewerScalar[],
+    unbased: readonly MergedList[],
+    splitMeta?: { rowRev: number; objRev: number; objNonce: string },
+  ): void => {
     const now = readLocal();
-    commit({ ...now, syncedRev: pushed.settingsRev, syncedKeys: syncedKeysOf(pushed, !now.wrapWithheld, unheld, unbased) });
+    commit({
+      ...now,
+      syncedRev: pushed.settingsRev,
+      syncedKeys: syncedKeysOf(pushed, !now.wrapWithheld, unheld, unbased),
+      ...(splitMeta ? {
+        rowRev: Math.max(now.rowRev ?? 0, splitMeta.rowRev),
+        syncedRowRev: splitMeta.rowRev,
+        objRev: Math.max(now.objRev ?? 0, splitMeta.objRev),
+        syncedObjRev: splitMeta.objRev,
+        settingsObjNonce: splitMeta.objNonce,
+      } : {}),
+    });
   };
   // Below the release floor server writes pause (see sync.ts). Local settings
   // keep working; the dirty flag survives, so they push after the update.
@@ -2294,14 +2750,195 @@ export async function syncUserSettings(
     adopting(c) ? { ...c, settings: { ...c.settings, extensionKeys: {} }, wrapWithheld: true } : c;
   local = asRead(local);
 
+  const unnamed: string[] = [];
+  let step3: typeof import('./ownStorageNotes') | null = null;
+
   try {
+  const notesAt = await (await import('./ownStorageUse')).notesStore(pubkey, { supabase, key: () => passKey });
+  step3 = notesAt.where === 'storage' ? await import('./ownStorageNotes') : null;
+  // Step 3, S10: the arming for the storage holds only while the notes are in it. A pass that finds them on our
+  // server (a move back, a record removed, a setup that has not switched yet) takes it off, as turning the switch
+  // off does, so an old arming never meets a storage set up later. A wipe that waits never gets here (the gate above).
+  if (notesAt.where === 'server' && local.settings.dmsWipesStorage === true) {
+    updateLocalSettings((s) => ({ ...s, dmsWipesStorage: false }));
+    local = asRead(readLocal());
+  }
+
+  const queueObj =(nonceB64: string | null | undefined): void => {
+    if (!step3 || !nonceB64) return;
+    const name = step3.settingsName(pubkey, nonceB64);
+    if (name) unnamed.push(name);
+  };
+
+  let resolvedServerMode: 'server' | 'other' | null = null;
+  type HealedSplit =
+    | { status: 'defer' }
+    | { status: 'ok'; combinedRaw: Record<string, unknown>; nextRev: number; openedObj: boolean };
+
+  /**
+   * Step 3 (m4): when a 'server'-mode settings pass meets a split `#settingsObject`
+   * row, re-read the record via `resetOwnStorage` + `notesStore`. Only when the
+   * account is confirmed on our server (not `active`/`leaving`/`unreachable` and
+   * not `moving`) build an unsplit blob from `s/<ptr.nonce>` (if `left` and
+   * `bucketFor` opens) or from `cache.everPulled` local non-PIN settings + the
+   * server row's `PIN_GROUP`.
+   */
+  const resolveServerSplitRow = async (
+    rowRaw: Record<string, unknown>,
+    ptr: SettingsObjectRef,
+    remoteRowRev: number,
+    cache: LocalCache,
+  ): Promise<HealedSplit> => {
+    const useMod = await import('./ownStorageUse');
+    if (resolvedServerMode === null) {
+      useMod.resetOwnStorage(pubkey);
+      const real = await useMod.notesStore(pubkey, { supabase, key: () => passKey });
+      resolvedServerMode = real.where === 'server' ? 'server' : 'other';
+    }
+    if (resolvedServerMode !== 'server') return { status: 'defer' };
+    const [recMod, { isUnsyncedLocalVault }, { zeroKeyRing }] = await Promise.all([
+      import('./ownStorageRecord'),
+      import('./localOnly'),
+      import('./keyRingStore'),
+    ]);
+    recMod.guardRecordCalls(() => isDemoMode() || isUnsyncedLocalVault());
+    let loaded: Awaited<ReturnType<typeof recMod.loadRecord>> | 'error' = null;
+    const ring = ringKeyCopies();
+    try {
+      loaded = await recMod.loadRecord(supabase, pubkey, (epoch) =>
+        epoch === currentKeyEpoch() ? passKey : ring.get(epoch)?.sync ?? null,
+      );
+    } catch (err) {
+      loaded = err instanceof recMod.RecordReadError && err.code === 'no-table' ? null : 'error';
+    } finally {
+      zeroKeyRing(ring);
+    }
+    if (loaded === 'unreadable' || loaded === 'error') return { status: 'defer' };
+    if (loaded !== null) {
+      if (loaded.record.state !== 'left' || loaded.record.notes !== 'storage') return { status: 'defer' };
+      const choice = await useMod.bucketFor(pubkey, loaded.record);
+      if (choice.use !== 'bucket' || !choice.objects) return { status: 'defer' };
+      const s3Notes = await import('./ownStorageNotes');
+      const target = s3Notes.settingsObject(ptr.nonce);
+      if (!target) return { status: 'defer' };
+      const bytes = await choice.objects.get(target).catch(() => null);
+      if (!bytes) return { status: 'defer' };
+      try {
+        const openedObj = openSettingsObjectAt(bytes, ptr, passKey);
+        const nextRev = Math.max(remoteRowRev, revOfRaw(openedObj.value)) + 1;
+        const combined = combineSplitRaw(rowRaw, openedObj.value);
+        combined.settingsRev = nextRev;
+        return { status: 'ok', combinedRaw: combined, nextRev, openedObj: true };
+      } catch {
+        return { status: 'defer' };
+      }
+    }
+
+    if (!cache.everPulled || cache.settingsObjNonce !== ptr.nonce) return { status: 'defer' };
+    const nextRev = Math.max(remoteRowRev, localRowRevOf(cache), localObjRevOf(cache), cache.settings.settingsRev) + 1;
+    const baseObj = blobOf(cache.settings, [], [], null, markClock);
+    const combined = combineSplitRaw(rowRaw, baseObj);
+    combined.settingsRev = nextRev;
+    return { status: 'ok', combinedRaw: combined, nextRev, openedObj: false };
+    return { status: 'defer' };
+  };
+
+  // Helper to read + open a server row and (when split) its s/<hex> object in storage mode.
+  type OpenedRowResult =
+    | { status: 'defer' }
+    | { status: 'epoch-unknown' }
+    | {
+        status: 'ok';
+        combinedRaw: unknown;
+        objRaw: unknown;
+        ptr: SettingsObjectRef | null;
+        remoteRowRev: number;
+        remoteObjRev: number;
+        rowOpenedByRing: boolean;
+        objOpenedByRing: boolean;
+      };
+
+  const openMaybeSplitRow = async (row: RemoteRow): Promise<OpenedRowResult> => {
+    const { value: rowRaw, ring: rowOpenedByRing } = openSettingsRowAt(row, passKey);
+    const ptr = parseSettingsObjectRef(rowRaw);
+    if (hasSettingsObjectMark(rowRaw) && !ptr) {
+      throw new Error('settings row: malformed settings object pointer');
+    }
+    const remoteRowRev = revOfRaw(rowRaw);
+    if (ptr !== null) {
+      if (ptrEpochUnknown(ptr.epoch)) return { status: 'epoch-unknown' };
+      if (notesAt.where !== 'storage' || !step3) return { status: 'defer' };
+      const objTarget = step3.settingsObject(ptr.nonce);
+      if (!objTarget) throw new Error('settings row: invalid settings object nonce');
+      let objBytes: Uint8Array | null;
+      try {
+        objBytes = await notesAt.objects.get(objTarget);
+      } catch {
+        recordSyncFault({ step: 'settings', code: 'storage' });
+        return { status: 'defer' };
+      }
+      if (objBytes === null) {
+        recordSyncFault({ step: 'settings', code: 'storage-missing' });
+        return { status: 'defer' };
+      }
+      const { value: objRaw, ring: objOpenedByRing } = openSettingsObjectAt(objBytes, ptr, passKey);
+      const remoteObjRev = revOfRaw(objRaw);
+      return {
+        status: 'ok',
+        combinedRaw: combineSplitRaw(rowRaw as Record<string, unknown>, objRaw),
+        objRaw,
+        ptr,
+        remoteRowRev,
+        remoteObjRev,
+        rowOpenedByRing,
+        objOpenedByRing,
+      };
+    }
+    return {
+      status: 'ok',
+      combinedRaw: rowRaw,
+      objRaw: rowRaw,
+      ptr: null,
+      remoteRowRev,
+      remoteObjRev: remoteRowRev,
+      rowOpenedByRing,
+      objOpenedByRing: rowOpenedByRing,
+    };
+  };
+
   // ── 1. PULL ────────────────────────────────────────────────────
+  // When sync_tick already confirmed the server row's nonce and key_epoch are
+  // identical to our last clean pass, and this device holds no unsent edits,
+  // held PIN upgrades, withheld wrap, epoch adoption, or own-storage split
+  // state, skip the full user_settings row download (zero TOAST egress).
+  if (
+    tickHint &&
+    tickHint.pubkey === pubkey &&
+    lastSyncedSettings &&
+    lastSyncedSettings.pubkey === pubkey &&
+    lastSyncedSettings.nonce === tickHint.nonce &&
+    (tickHint.keyEpoch ?? 1) === settingsKeyEpoch() &&
+    local.everPulled &&
+    !local.wrapUnknown &&
+    !local.sealedLocked &&
+    !adopting(local) &&
+    !hasUnpushedSettings() &&
+    !isPinWrapWithheld() &&
+    !hasHeldPinUpgrade() &&
+    !((local.settingsObjNonce !== undefined)) &&
+    notesAt.where === 'server'
+  ) {
+    if (report) report.readServer = true;
+    return local.settings;
+  }
+
   const { data: remoteRow, error: pullErr, status: pullStatus } = await supabase
     .from('user_settings')
     .select('*')
     .eq('user_pubkey', pubkey)
     .maybeSingle();
 
+  let finalServerNonce: string | null = remoteRow ? (remoteRow as RemoteRow).nonce : null;
   let effective: LocalCache = local;
   let decryptFailed = false;
   // Set when the only reason this pass pushes is a repair the pull made: a
@@ -2319,175 +2956,303 @@ export async function syncUserSettings(
     return local.settings;
   } else if (remoteRow) {
     const row = remoteRow as RemoteRow;
-    // Remote wins iff it is strictly newer than our local copy AND we
-    // don't have a pending local edit (mirrors notes sync behavior:
-    // never clobber dirty local edits).
-    // A cache that does not know the account's wrap is not as fresh as the
-    // row whatever its stamp says: adopting the row is what puts the wrap
-    // back into memory for this tab.
-    // A clean cache holds the stamp of the row it last synced, so any other
-    // stamp is a row written since, read as instants. "Strictly newer" let a
-    // device whose clock runs ahead skip every other device's settings for
-    // as long as its own stamps stayed ahead. An older row is
-    // still refused by the counter check below.
-    const remoteWins =
-      !local.dirty && (Date.parse(row.updated_at) !== Date.parse(local.updatedAt) || local.wrapWithheld);
-    if (remoteWins) {
-      try {
-        const { value: remoteRaw, ring: openedByRing } = openSettingsRowAt(row, passKey);
-        // A device that has pulled keeps its own lock settings.
-        const remoteSettings = local.everPulled
-          ? withDeviceSettings(hydrateOver(local.settings, remoteRaw), local.settings)
-          : hydrateOver(local.settings, remoteRaw);
-        const scalarsKept = keptNewerScalar(local.settings, remoteRaw);
-        // A list written with no base merges with this one instead of
-        // replacing it; a device that held a list puts the merge back.
-        const unbasedCleared = mergeMarkedLists(local, remoteSettings, markedLists(remoteRaw, markClock)).length > 0;
-        // Rollback refusal. `updated_at` is a column the server writes, so a
-        // server that serves an OLD ciphertext with a NEW stamp passes the
-        // freshness test above and this device adopts a settings blob it has
-        // already moved past. That is how a credential can be deleted by a
-        // genuine old copy: the wrap fields are settings like any other. The
-        // counter inside the blob is the answer, because raising it means
-        // encrypting and the server holds no key.
-        //
-        // Strictly lower only. See the settingsRev field doc for why equality
-        // is accepted, and for what that leaves uncovered.
-        // While it adopts, this device's counters belong to the earlier epoch,
-        // and only a holder of the new phrase writes a row of the new one. A
-        // row an earlier epoch's key opened is not one of those, so the check
-        // stays on for it (beta #205 item 3).
-        if (remoteSettings.settingsRev < local.settings.settingsRev && (!adopting(local) || openedByRing)) {
-          logAuthEvent('settings:rollback-refused');
-          console.warn('[settings] refused a remote blob older than this device holds');
-          throw new SettingsRollbackError();
+    // S5 / unreachable mode: when storage cannot be reached and the row holds
+    // a #settingsObject pointer, pull ONLY PIN_GROUP (when !isDirtyRow) without
+    // touching cached content, updatedAt, everPulled, objRev, or settingsObjNonce.
+    if (notesAt.where === 'unreachable') {
+      if (!isDirtyRow(local)) {
+        try {
+          const { value: rowRaw, ring: rowOpenedByRing } = openSettingsRowAt(row, passKey);
+          const ptr = parseSettingsObjectRef(rowRaw);
+          if (hasSettingsObjectMark(rowRaw) && !ptr) {
+            throw new Error('settings row: malformed settings object pointer');
+          }
+          if (ptr !== null) {
+            if (ptrEpochUnknown(ptr.epoch)) {
+              if (report) report.readServer = false;
+              return local.settings;
+            }
+            const remoteRowRev = revOfRaw(rowRaw);
+            const hasRowHistory = local.everPulled || local.syncedRowRev !== undefined;
+            if (hasRowHistory && remoteRowRev < syncedRowRevOf(local) && (!adopting(local) || rowOpenedByRing)) {
+              logAuthEvent('settings:rollback-refused');
+              console.warn('[settings] refused a remote PIN row older than this device holds');
+              throw new SettingsRollbackError('row');
+            }
+            const pinSettings = hydrate(rowRaw);
+            const nextSettings: UserSettings = { ...local.settings, ...pickWrap(pinSettings) };
+            const nextSyncedKeys: Record<string, string> = {
+              ...(local.syncedKeys ?? {}),
+              [PIN_GROUP_KEY]: fingerprint(pinGroupOf(nextSettings)),
+            };
+            const adopted: LocalCache = {
+              ...local,
+              settings: nextSettings,
+              wrapWithheld: false,
+              syncedKeys: nextSyncedKeys,
+              rowRev: Math.max(local.rowRev ?? 0, remoteRowRev),
+              syncedRowRev: remoteRowRev,
+              dirtyRow: false,
+              ...epochField(epochOf(row.key_epoch)),
+            };
+            const current = readLocal();
+            if (savedSince(local)) {
+              console.warn('[settings] local write landed mid-pull - keeping it');
+              effective = asRead(current);
+            } else {
+              effective = adopted;
+              commit(effective);
+            }
+          }
+        } catch (err) {
+          if (err instanceof SettingsRollbackError) {
+            const now = asRead(readLocal());
+            effective = { ...now, dirty: true, dirtyRow: true };
+            commit(effective);
+          } else {
+            decryptFailed = true;
+            console.error('[settings] decrypt failed:', err);
+            recordSyncFault({ step: 'settings', code: 'decrypt' });
+          }
         }
-        // Remote is authoritative for scalars, but medications use
-        // tombstone-based union-merge so no device can ever silently
-        // wipe another's templates. Deletions are represented as
-        // { ...med, deletedAt: timestamp } - not absence from array.
-        // 'remote': this branch runs only when the local cache is CLEAN
-        // and the server row is strictly newer, so a template both sides
-        // hold cannot be carrying a local edit the server has not seen.
-        const pulledTemplates = templatesOf(remoteSettings);
-        remoteSettings.medications = mergeMedications(
-          local.settings.medications,
-          remoteSettings.medications,
-          'remote'
-        );
-        remoteSettings.trackerSettings = mergeTrackerSettings(
-          remoteSettings.trackerSettings,
-          local.settings.trackerSettings,
-          remoteSettings.trackerSettings,
-          'remote'
-        );
+      }
+    } else {
+      // Remote wins iff it is strictly newer than our local copy AND we
+      // don't have a pending local edit (mirrors notes sync behavior:
+      // never clobber dirty local edits).
+      // A cache that does not know the account's wrap is not as fresh as the
+      // row whatever its stamp says: adopting the row is what puts the wrap
+      // back into memory for this tab.
+      // In storage mode, also open the row when clean so a pointer change
+      // (e.g. after an S5 row-only pull/push) ALWAYS pulls s/<ptr.nonce>.
+      const stampOrWrapDiff = Date.parse(row.updated_at) !== Date.parse(local.updatedAt) || local.wrapWithheld;
+      const shouldInspect =
+        !local.dirty &&
+        (stampOrWrapDiff ||
+          ((notesAt.where === 'storage')) ||
+          ((notesAt.where === 'server') && local.settingsObjNonce !== undefined));
+      if (shouldInspect) {
+        try {
+          const { value: rawRowOnly, ring: rowOpenedByRing } = openSettingsRowAt(row, passKey);
+          const ptr = parseSettingsObjectRef(rawRowOnly);
+          if (hasSettingsObjectMark(rawRowOnly) && !ptr) {
+            throw new Error('settings row: malformed settings object pointer');
+          }
+          const remoteWins =
+            stampOrWrapDiff ||
+            ((ptr !== null) && (local.settingsObjNonce !== ptr.nonce || notesAt.where === 'server'));
+          if (remoteWins) {
+            let remoteRaw: unknown = rawRowOnly;
+            let remoteRowRev = revOfRaw(rawRowOnly);
+            let remoteObjRev = remoteRowRev;
+            let objOpenedByRing = rowOpenedByRing;
+            let effectivePtr: SettingsObjectRef | null = ptr;
+            let rowUpdatedAt = row.updated_at;
 
-        // Boolean flags that must never regress true -> false.
-        if (local.settings.welcomeNoteSeeded) {
-          remoteSettings.welcomeNoteSeeded = true;
-        }
-        if (local.settings.importHintDismissed) {
-          remoteSettings.importHintDismissed = true;
-        }
-        if (local.settings.notesCreated > remoteSettings.notesCreated) {
-          remoteSettings.notesCreated = local.settings.notesCreated;
-        }
-        remoteSettings.milestonesSeen = [
-          ...new Set([...remoteSettings.milestonesSeen, ...local.settings.milestonesSeen]),
-        ];
-        remoteSettings.firstSeenAt = olderStamp(
-          local.settings.firstSeenAt,
-          remoteSettings.firstSeenAt
-        );
-        if (local.settings.ratingDone) remoteSettings.ratingDone = true;
-        if (local.settings.importPromptDismissed) remoteSettings.importPromptDismissed = true;
-        if (local.settings.clipperHintDismissed) remoteSettings.clipperHintDismissed = true;
-        // Folders and their looks merge on the way in as well as on the way
-        // out. The server copy is newer, but newer is not the same as
-        // complete: it can have been written by a device that never knew
-        // about a folder this one holds, or by a client too old to merge at
-        // all. Whatever the merge adds back has to be pushed, or this device
-        // alone would hold the repair, so a merge that changed anything
-        // re-arms the dirty flag. 'remote' settles a tie because a clean local cache cannot be
-        // hiding an edit that never left the device.
-        const pulled = mergeAtEverySyncPoint(local.settings, remoteSettings, 'remote');
-        const treeRepaired = !folderTreesEqual(
-          { folders: pulled.folders, deleted: pulled.foldersDeleted },
-          { folders: remoteSettings.folders, deleted: remoteSettings.foldersDeleted },
-        );
-        const looksRepaired =
-          !itemStylesEqual(pulled.itemStyles, remoteSettings.itemStyles) ||
-          !deviceLabelsEqual(pulled.deviceLabels, remoteSettings.deviceLabels) ||
-          !extensionKeysEqual(pulled.extensionKeys, remoteSettings.extensionKeys) ||
-          !customThemesEqual(pulled.customThemes, remoteSettings.customThemes) ||
-          !customIconsEqual(pulled.customIcons, remoteSettings.customIcons) ||
-          !customIconsEqual(pulled.themeIcons, remoteSettings.themeIcons) ||
-          !graphViewsEqual(pulled.graphViews, remoteSettings.graphViews) ||
-          !calendarFeedsEqual(pulled.calendarFeeds, remoteSettings.calendarFeeds) ||
-          !formatBarSettingsEqual(pulled.formatBar, remoteSettings.formatBar) ||
-          !dashboardSettingsEqual(pulled.dashboard, remoteSettings.dashboard) ||
-          !pinnedTabsEqual(pulled.pinnedTabs, remoteSettings.pinnedTabs) ||
-          JSON.stringify(pulled.factors) !== JSON.stringify(remoteSettings.factors) ||
-          JSON.stringify(pulled.customHabits) !== JSON.stringify(remoteSettings.customHabits);
-        Object.assign(remoteSettings, pulled);
-        if (treeRepaired) {
-          logAuthEvent('settings:folders-repaired', {
-            folders: pulled.folders.length,
-          });
-        }
-        // A repair has to carry a NEW stamp, whether it repaired the tree,
-        // the looks or a kept newer setting. Keeping the server row's own
-        // would push the repaired tree back under the timestamp it already
-        // has, so every other device's freshness test would say it had
-        // already seen this row and none of them would ever pull the repair.
-        // A template the row lost, or a dose event it never heard of, is kept
-        // here by the union above and has to go back up like a lost folder.
-        const templatesRepaired = templatesOf(remoteSettings) !== pulledTemplates;
-        const repaired = treeRepaired || looksRepaired || scalarsKept || templatesRepaired || unbasedCleared;
-        effective = {
-          settings: remoteSettings,
-          updatedAt: repaired ? new Date().toISOString() : row.updated_at,
-          dirty: repaired,
-          everPulled: true,
-          // The row is the account's, wrap fields included.
-          wrapWithheld: false,
-          syncedRev: remoteSettings.settingsRev,
-          syncedKeys: syncedKeysOf(remoteSettings, true, unheldAfterPull(local, remoteRaw, remoteSettings), unbasedAfterPull(local, remoteRaw, markClock)),
-          ...epochField(epochOf(row.key_epoch)),
-        };
-        // A settings write that landed while the pull was in flight is newer
-        // than anything this pass read, so it stands and the pass leaves the
-        // cache alone. Without the check the pull silently erased it, dirty
-        // flag included, and the change never reached the server.
-        // Any save counts, whatever its stamp says: the cache can hold the
-        // stamp of a device whose clock runs ahead, and a save here carries
-        // this device's clock.
-        const current = readLocal();
-        if (savedSince(local)) {
-          // The cache is what stands, so it is also what this pass carries
-          // forward: the push below reads `effective`, and the caller sets
-          // React state from what is returned. Handing back the discarded
-          // remote blob here would push its scalars over the write that just
-          // landed and show the user the settings they had just changed away.
-          console.warn('[settings] local write landed mid-pull - keeping it');
-          effective = asRead(current);
-        } else {
-          commit(effective);
-          pushIsRepair = effective.dirty;
-        }
-      } catch (err) {
-        // A refused rollback is not a decrypt failure and must not read as
-        // one: the local copy stands and the pass continues to the push,
-        // which is what puts this device's newer blob back on the server.
-        if (err instanceof SettingsRollbackError) {
-          // The cache as it is now: a save that landed during the pull is
-          // newer than `local`, and the push below has to carry it.
-          effective = { ...asRead(readLocal()), dirty: true };
-          commit(effective);
-        } else {
-          decryptFailed = true;
-          console.error('[settings] decrypt failed:', err);
-          recordSyncFault({ step: 'settings', code: 'decrypt' });
+            if (ptr !== null) {
+              if (ptrEpochUnknown(ptr.epoch)) {
+                if (report) report.readServer = false;
+                return local.settings;
+              }
+              const hasRowHistory = local.everPulled || local.syncedRowRev !== undefined;
+              if (hasRowHistory && remoteRowRev < syncedRowRevOf(local) && (!adopting(local) || rowOpenedByRing)) {
+                logAuthEvent('settings:rollback-refused');
+                console.warn('[settings] refused a remote settings row older than this device holds');
+                throw new SettingsRollbackError('row');
+              }
+              if (notesAt.where !== 'storage' || !step3) {
+                const healed = await resolveServerSplitRow(rawRowOnly as Record<string, unknown>, ptr, remoteRowRev, local);
+                if (healed.status !== 'ok') {
+                  if (report) report.readServer = false;
+                  return local.settings;
+                }
+                const prevUpdatedMs = Date.parse(row.updated_at);
+                const healUpdatedAt = new Date(
+                  Math.max(Date.now(), Number.isFinite(prevUpdatedMs) ? prevUpdatedMs + 1 : 0),
+                ).toISOString();
+                const healEnc = encryptJson(healed.combinedRaw, passKey);
+                const { data: healedRows, error: healErr, status: healStatus } = await onSameEpoch(
+                  onRowRead(
+                    supabase
+                      .from('user_settings')
+                      .update({
+                        ciphertext: bytesToBase64(healEnc.ciphertext),
+                        nonce: bytesToBase64(healEnc.nonce),
+                        updated_at: healUpdatedAt,
+                        ...epochColumn,
+                      })
+                      .eq('user_pubkey', pubkey),
+                    row,
+                  ),
+                  row,
+                ).select('user_pubkey');
+                if (healErr) recordSyncFault({ step: 'settings', status: healStatus, code: healErr.code || undefined });
+                if (isMfaRefusal(healErr)) throw new MfaRequiredError();
+                if (isPhraseReplacedRefusal(healErr)) throw phraseReplacedStop('write');
+                if (healErr || !healedRows || healedRows.length === 0) {
+                  if (report) report.readServer = false;
+                  return local.settings;
+                }
+                finalServerNonce = bytesToBase64(healEnc.nonce);
+                remoteRaw = healed.combinedRaw;
+                remoteRowRev = healed.nextRev;
+                remoteObjRev = healed.nextRev;
+                effectivePtr = null;
+                rowUpdatedAt = healUpdatedAt;
+              } else {
+                const objTarget = step3.settingsObject(ptr.nonce);
+                if (!objTarget) throw new Error('settings row: invalid settings object nonce');
+                let objBytes: Uint8Array | null;
+                try {
+                  objBytes = await notesAt.objects.get(objTarget);
+                } catch {
+                  recordSyncFault({ step: 'settings', code: 'storage' });
+                  if (report) report.readServer = false;
+                  return local.settings;
+                }
+                if (objBytes === null) {
+                  recordSyncFault({ step: 'settings', code: 'storage-missing' });
+                  if (report) report.readServer = false;
+                  return local.settings;
+                }
+                const openedObj = openSettingsObjectAt(objBytes, ptr, passKey);
+                remoteObjRev = revOfRaw(openedObj.value);
+                objOpenedByRing = openedObj.ring;
+                if (local.everPulled && remoteObjRev < syncedObjRevOf(local) && (!adopting(local) || objOpenedByRing)) {
+                  logAuthEvent('settings:rollback-refused');
+                  console.warn('[settings] refused a remote settings object older than this device holds');
+                  throw new SettingsRollbackError('obj');
+                }
+                remoteRaw = combineSplitRaw(rawRowOnly as Record<string, unknown>, openedObj.value);
+              }
+            }
+
+            // A device that has pulled keeps its own lock settings.
+            const remoteSettings = local.everPulled
+              ? withDeviceSettings(hydrateOver(local.settings, remoteRaw), local.settings)
+              : hydrateOver(local.settings, remoteRaw);
+            const scalarsKept = keptNewerScalar(local.settings, remoteRaw);
+            // A list written with no base merges with this one instead of
+            // replacing it; a device that held a list puts the merge back.
+            const unbasedCleared = mergeMarkedLists(local, remoteSettings, markedLists(remoteRaw, markClock)).length > 0;
+            // Rollback refusal for unsplit rows (split rows checked each blob above).
+            if (effectivePtr === null && remoteSettings.settingsRev < local.settings.settingsRev && (!adopting(local) || rowOpenedByRing)) {
+              logAuthEvent('settings:rollback-refused');
+              console.warn('[settings] refused a remote blob older than this device holds');
+              throw new SettingsRollbackError('both');
+            }
+            const pulledTemplates = templatesOf(remoteSettings);
+            remoteSettings.medications = mergeMedications(
+              local.settings.medications,
+              remoteSettings.medications,
+              'remote'
+            );
+            remoteSettings.trackerSettings = mergeTrackerSettings(
+              remoteSettings.trackerSettings,
+              local.settings.trackerSettings,
+              remoteSettings.trackerSettings,
+              'remote'
+            );
+
+            // Boolean flags that must never regress true -> false.
+            if (local.settings.welcomeNoteSeeded) {
+              remoteSettings.welcomeNoteSeeded = true;
+            }
+            if (local.settings.importHintDismissed) {
+              remoteSettings.importHintDismissed = true;
+            }
+            if (local.settings.notesCreated > remoteSettings.notesCreated) {
+              remoteSettings.notesCreated = local.settings.notesCreated;
+            }
+            remoteSettings.milestonesSeen = [
+              ...new Set([...remoteSettings.milestonesSeen, ...local.settings.milestonesSeen]),
+            ];
+            remoteSettings.firstSeenAt = olderStamp(
+              local.settings.firstSeenAt,
+              remoteSettings.firstSeenAt
+            );
+            if (local.settings.ratingDone) remoteSettings.ratingDone = true;
+            if (local.settings.importPromptDismissed) remoteSettings.importPromptDismissed = true;
+            if (local.settings.clipperHintDismissed) remoteSettings.clipperHintDismissed = true;
+            const pulled = mergeAtEverySyncPoint(local.settings, remoteSettings, 'remote');
+            const treeRepaired = !folderTreesEqual(
+              { folders: pulled.folders, deleted: pulled.foldersDeleted },
+              { folders: remoteSettings.folders, deleted: remoteSettings.foldersDeleted },
+            );
+            const looksRepaired =
+              !itemStylesEqual(pulled.itemStyles, remoteSettings.itemStyles) ||
+              !deviceLabelsEqual(pulled.deviceLabels, remoteSettings.deviceLabels) ||
+              !extensionKeysEqual(pulled.extensionKeys, remoteSettings.extensionKeys) ||
+              !customThemesEqual(pulled.customThemes, remoteSettings.customThemes) ||
+              !customIconsEqual(pulled.customIcons, remoteSettings.customIcons) ||
+              !customIconsEqual(pulled.themeIcons, remoteSettings.themeIcons) ||
+              !graphViewsEqual(pulled.graphViews, remoteSettings.graphViews) ||
+              !calendarFeedsEqual(pulled.calendarFeeds, remoteSettings.calendarFeeds) ||
+              !formatBarSettingsEqual(pulled.formatBar, remoteSettings.formatBar) ||
+              !dashboardSettingsEqual(pulled.dashboard, remoteSettings.dashboard) ||
+              !pinnedTabsEqual(pulled.pinnedTabs, remoteSettings.pinnedTabs) ||
+              JSON.stringify(pulled.factors) !== JSON.stringify(remoteSettings.factors) ||
+              JSON.stringify(pulled.customHabits) !== JSON.stringify(remoteSettings.customHabits);
+            Object.assign(remoteSettings, pulled);
+            if (treeRepaired) {
+              logAuthEvent('settings:folders-repaired', {
+                folders: pulled.folders.length,
+              });
+            }
+            const templatesRepaired = templatesOf(remoteSettings) !== pulledTemplates;
+            const repaired = treeRepaired || looksRepaired || scalarsKept || templatesRepaired || unbasedCleared;
+            effective = {
+              settings: remoteSettings,
+              updatedAt: repaired ? new Date().toISOString() : rowUpdatedAt,
+              dirty: repaired,
+              everPulled: true,
+              // The row is the account's, wrap fields included.
+              wrapWithheld: false,
+              syncedRev: remoteSettings.settingsRev,
+              syncedKeys: syncedKeysOf(remoteSettings, true, unheldAfterPull(local, remoteRaw, remoteSettings), unbasedAfterPull(local, remoteRaw, markClock)),
+              ...epochField(epochOf(row.key_epoch)),
+              ...(notesAt.where === 'storage' || effectivePtr !== null ? {
+                rowRev: remoteRowRev,
+                syncedRowRev: remoteRowRev,
+                objRev: remoteObjRev,
+                syncedObjRev: remoteObjRev,
+                dirtyRow: false,
+                dirtyObj: repaired,
+                ...(effectivePtr ? { settingsObjNonce: effectivePtr.nonce } : {}),
+              } : {}),
+            };
+            const current = readLocal();
+            if (savedSince(local)) {
+              console.warn('[settings] local write landed mid-pull - keeping it');
+              effective = asRead(current);
+            } else {
+              commit(effective);
+              pushIsRepair = effective.dirty;
+            }
+            if ((notesAt.where === 'storage') && effectivePtr) {
+              await (await import('./ownStorageVersionList')).recordVersionListSettings({ nonce: effectivePtr.nonce, epoch: effectivePtr.epoch }).catch(() => {});
+            }
+          }
+        } catch (err) {
+          // A refused rollback is not a decrypt failure and must not read as
+          // one: the local copy stands and the pass continues to the push,
+          // which is what puts this device's newer blob back on the server.
+          if (err instanceof SettingsRollbackError) {
+            const now = asRead(readLocal());
+            effective = {
+              ...now,
+              dirty: true,
+              ...({
+                dirtyRow: err.which === 'obj' ? (now.dirtyRow ?? false) : true,
+                dirtyObj: err.which === 'row' ? (now.dirtyObj ?? false) : true,
+              }),
+            };
+            commit(effective);
+          } else {
+            decryptFailed = true;
+            console.error('[settings] decrypt failed:', err);
+            recordSyncFault({ step: 'settings', code: 'decrypt' });
+          }
         }
       }
     }
@@ -2496,11 +3261,14 @@ export async function syncUserSettings(
     // device could destroy, so its first push may safely proceed as an
     // insert. Recording that also unlocks the firstSeenAt stamp (see
     // hasSettingsPulled).
-    if (!local.everPulled) {
-      // No row means the account holds no wrap either, so four nulls are
-      // the truth here rather than an unknown.
-      // From the cache as it is now, so a save during the pull is pushed.
-      effective = { ...readLocal(), everPulled: true, wrapWithheld: false, syncedRev: 0 };
+    if (!local.everPulled && !((notesAt.where === 'unreachable'))) {
+      effective = {
+        ...readLocal(),
+        everPulled: true,
+        wrapWithheld: false,
+        syncedRev: 0,
+        ...(notesAt.where === 'storage' ? { syncedRowRev: 0, syncedObjRev: 0 } : {}),
+      };
       commit(effective);
     }
   }
@@ -2509,18 +3277,136 @@ export async function syncUserSettings(
   if (effective.dirty) {
     const snapshot = effective;
 
-    // Medications (and archived medications) must never be blind-overwritten
-    // by the fast update path below. When local is dirty the PULL above is
-    // skipped, so this device can hold stale templates - e.g. a freshly-
-    // signed-in device that edited settings before its first pull landed.
-    // The fast path's conditional update succeeds whenever this device's
-    // timestamp is newer, which would silently wipe another device's meds.
-    // Re-read the server row and union-merge the array fields first so the
-    // outgoing blob can only ever grow the medication set, never shrink it.
-    // Scalar prefs follow local ONLY on a device that has pulled at least
-    // once (this device is the newest writer of choices it actually made);
-    // a never-pulled device takes the server row as its base instead - see
-    // the everPulled branch below and the field doc on LocalCache.
+    // Step 3 S5 / unreachable mode: ONLY push PIN_GROUP over an already-split
+    // server row (preserving #settingsObject untouched). Never push non-PIN
+    // content or unsplit rows to our server while storage is unreachable (T4).
+    if (notesAt.where === 'unreachable') {
+      if (!isDirtyRow(effective) && !isDirtyObj(effective)) {
+        if (!savedSince(snapshot)) {
+          effective = { ...effective, dirty: false, dirtyRow: false, dirtyObj: false };
+          commit(effective);
+        }
+        if (report) report.readServer = false;
+        return effective.settings;
+      }
+      if (!isDirtyRow(effective) || effective.wrapWithheld || effective.wrapUnknown) {
+        if (report) report.readServer = false;
+        return effective.settings;
+      }
+      const attemptPinOnlyPush = async (rowToMerge: RemoteRow, canRetry: boolean): Promise<void> => {
+        if (rowEpochUnknown(rowToMerge)) return;
+        let rowRaw: unknown;
+        let rowOpenedByRing = false;
+        try {
+          const opened = openSettingsRowAt(rowToMerge, passKey);
+          rowRaw = opened.value;
+          rowOpenedByRing = opened.ring;
+        } catch (err) {
+          decryptFailed = true;
+          console.error('[settings] S5 PIN push decrypt failed:', err);
+          recordSyncFault({ step: 'settings', code: 'decrypt' });
+          return;
+        }
+        const ptr = parseSettingsObjectRef(rowRaw);
+        if (!ptr || ptrEpochUnknown(ptr.epoch)) return;
+        const srvRowRev = revOfRaw(rowRaw);
+        const srvPinSettings = hydrate(rowRaw);
+        const hasRowHistory = effective.everPulled || effective.syncedRowRev !== undefined;
+        const rowRolledBack = hasRowHistory && srvRowRev < syncedRowRevOf(effective) && (!adopting(effective) || rowOpenedByRing);
+        let winningPin: PinWrapFields;
+        if (rowRolledBack) {
+          logAuthEvent('settings:rollback-refused');
+          winningPin = pickWrap(effective.settings);
+        } else if (effective.syncedKeys?.[PIN_GROUP_KEY] !== undefined) {
+          winningPin = mergePinGroup(effective.settings, srvPinSettings, effective.syncedKeys, effective.wrapWithheld);
+        } else {
+          winningPin = pickWrap(srvPinSettings);
+        }
+        const nextRowRev = Math.max(localRowRevOf(effective), srvRowRev + 1);
+        const rowPlain = buildSplitRowPlain(winningPin, ptr, nextRowRev);
+        const rowEnc = encryptJson(rowPlain, passKey);
+        const prevUpdatedMs = Date.parse(rowToMerge.updated_at);
+        const pinUpdatedAt = new Date(
+          Math.max(Date.now(), Number.isFinite(prevUpdatedMs) ? prevUpdatedMs + 1 : 0),
+        ).toISOString();
+        const { data: updatedRows, error: pinErr, status: pinStatus } = await onSameEpoch(
+          onRowRead(
+            supabase
+              .from('user_settings')
+              .update({
+                ciphertext: bytesToBase64(rowEnc.ciphertext),
+                nonce: bytesToBase64(rowEnc.nonce),
+                updated_at: pinUpdatedAt,
+                ...epochColumn,
+              })
+              .eq('user_pubkey', pubkey)
+              .lte('updated_at', rowToMerge.updated_at),
+            rowToMerge,
+          ),
+          rowToMerge,
+        ).select('user_pubkey');
+        if (pinErr) recordSyncFault({ step: 'settings', status: pinStatus, code: pinErr.code || undefined });
+        if (isMfaRefusal(pinErr)) throw new MfaRequiredError();
+        if (isPhraseReplacedRefusal(pinErr)) throw phraseReplacedStop('write');
+        if (pinErr) {
+          console.error('[settings] S5 PIN push failed:', pinErr);
+          return;
+        }
+        if (!updatedRows || updatedRows.length === 0) {
+          if (!canRetry) return;
+          const { data: existing, error: exErr, status: exStatus } = await supabase
+            .from('user_settings')
+            .select('*')
+            .eq('user_pubkey', pubkey)
+            .maybeSingle();
+          if (exErr) recordSyncFault({ step: 'settings', status: exStatus, code: exErr.code || undefined });
+          if (isMfaRefusal(exErr)) throw new MfaRequiredError();
+          if (existing) await attemptPinOnlyPush(existing as RemoteRow, false);
+          return;
+        }
+        const mergedSettings: UserSettings = { ...effective.settings, ...winningPin };
+        const pinFp = fingerprint(pinGroupOf(mergedSettings));
+        if (!savedSince(snapshot)) {
+          const keepObjDirty = isDirtyObj(effective);
+          const cleaned: LocalCache = {
+            ...effective,
+            settings: mergedSettings,
+            dirty: keepObjDirty,
+            dirtyRow: false,
+            dirtyObj: keepObjDirty,
+            wrapWithheld: false,
+            rowRev: nextRowRev,
+            syncedRowRev: nextRowRev,
+            syncedKeys: { ...(effective.syncedKeys ?? {}), [PIN_GROUP_KEY]: pinFp },
+            ...epochField(passEpoch),
+          };
+          commit(cleaned);
+          effective = cleaned;
+        } else {
+          const now = readLocal();
+          commit({
+            ...now,
+            rowRev: Math.max(now.rowRev ?? 0, nextRowRev),
+            syncedRowRev: nextRowRev,
+            syncedKeys: { ...(now.syncedKeys ?? {}), [PIN_GROUP_KEY]: pinFp },
+          });
+        }
+      };
+
+      const { data: preRow, error: preErr, status: preStatus } = await supabase
+        .from('user_settings')
+        .select('*')
+        .eq('user_pubkey', pubkey)
+        .maybeSingle();
+      if (preErr) recordSyncFault({ step: 'settings', status: preStatus, code: preErr.code || undefined });
+      if (isMfaRefusal(preErr)) throw new MfaRequiredError();
+      if (!preErr && preRow) {
+        await attemptPinOnlyPush(preRow as RemoteRow, true);
+      }
+      if (report) report.readServer = false;
+      return effective.settings;
+    }
+
     let outgoing = effective.settings;
     // The row's lock settings, which the push carries instead of this
     // device's (DEVICE_SETTINGS). Null where no row was read.
@@ -2529,81 +3415,93 @@ export async function syncUserSettings(
     let preRowUnopened = false;
     // The row as it opened, so the push can see which keys it lacks.
     let rowRaw: unknown = null;
-    // Every column, so the row's key epoch comes with it once the column
-    // exists, and the read works the same before it does.
+    let prevObjRaw: unknown = null;
+    let oldObjNonce: string | null = null;
+    let firstSplit = false;
+    let remoteRowRev = 0;
+    let remoteObjRev = 0;
+
     const { data: preRow, error: preErr, status: preStatus } = await supabase
       .from('user_settings')
       .select('*')
       .eq('user_pubkey', pubkey)
       .maybeSingle();
-    // A never-pulled device may only push over a row it has actually
-    // READ. On a failed read, preRow is null exactly like "no row
-    // exists", and proceeding would push the near-default blob over the
-    // account's real row - the wipe, back through the error path. Defer:
-    // dirty stays set, everPulled stays false, the next pass retries.
-    // A device that HAS pulled keeps the old behavior (its local-wins
-    // push is legitimate; the med union just misses one pass).
-    // Deferred for EVERY device, not only a never-pulled one. The folder tree
-    // and the template lists are merged against the server row on the way
-    // out, so a push that could not read that row is a push that would write
-    // this device's copy of them wholesale - which is the shape of write that
-    // cost two accounts their folders. Deferring costs one pass; the dirty
-    // flag stays set and the next pass does the whole thing.
     if (preErr) recordSyncFault({ step: 'settings', status: preStatus, code: preErr.code || undefined });
     if (isMfaRefusal(preErr)) throw new MfaRequiredError();
     if (preErr) {
       console.error('[settings] pre-push read failed - push deferred:', preErr);
       return effective.settings;
     }
-    // A device that adopts a new epoch writes over the row of that epoch and
-    // nothing else: with no row read, its push would be an insert built from
-    // this device's own copy, which can still hold the replaced phrase's wrap.
     if (!preRow && adopting(effective)) {
       if (report) report.readServer = false;
       return effective.settings;
     }
-    // The account changed its phrase after the pull: no push over that row.
     if (preRow && rowEpochUnknown(preRow as RemoteRow)) {
       if (report) report.readServer = false;
       return effective.settings;
     }
     if (preRow) {
       try {
-        rowRaw = openSettingsRow(preRow as RemoteRow, passKey);
+        const openedPre = notesAt.where === 'storage'
+          ? await openMaybeSplitRow(preRow as RemoteRow)
+          : await (async (): Promise<OpenedRowResult> => {
+              const { value, ring } = openSettingsRowAt(preRow as RemoteRow, passKey);
+              if (hasSettingsObjectMark(value)) {
+                const ptr = parseSettingsObjectRef(value);
+                if (!ptr) throw new Error('settings row: malformed settings object pointer');
+                if (ptrEpochUnknown(ptr.epoch)) return { status: 'epoch-unknown' };
+                const r = revOfRaw(value);
+                const healed = await resolveServerSplitRow(value as Record<string, unknown>, ptr, r, effective);
+                if (healed.status !== 'ok') return { status: 'defer' };
+                return { status: 'ok', combinedRaw: healed.combinedRaw, objRaw: healed.combinedRaw, ptr: null, remoteRowRev: healed.nextRev, remoteObjRev: healed.nextRev, rowOpenedByRing: ring, objOpenedByRing: ring };
+              }
+              const r = revOfRaw(value);
+              return { status: 'ok', combinedRaw: value, objRaw: value, ptr: null, remoteRowRev: r, remoteObjRev: r, rowOpenedByRing: ring, objOpenedByRing: ring };
+            })();
+        if (openedPre.status === 'epoch-unknown' || openedPre.status === 'defer') {
+          if (report) report.readServer = false;
+          return effective.settings;
+        }
+        rowRaw = openedPre.combinedRaw;
+        prevObjRaw = openedPre.objRaw;
+        oldObjNonce = openedPre.ptr?.nonce ?? null;
+        firstSplit = Boolean((notesAt.where === 'storage') && openedPre.ptr === null);
+        remoteRowRev = openedPre.remoteRowRev;
+        remoteObjRev = openedPre.remoteObjRev;
+
         const serverSettings = hydrateOver(effective.settings, rowRaw);
         account = serverSettings;
+        const hasRowHistory = effective.everPulled || ((effective.syncedRowRev !== undefined));
         if (!effective.everPulled) {
-          // This device has NEVER seen the server blob, and the row it is
-          // about to overwrite is the account's real settings (folders,
-          // favorite tags, PIN, theme, prefs). Server wins via the full
-          // conflict merge; the union fields keep their rules. Deliberate
-          // cost: scalar edits made on this device BEFORE its first pull
-          // (usually seconds of history; hours if it signed in offline)
-          // revert to the account's values, including a locally set PIN.
-          // That is the right bias - the alternative was this device
-          // wiping every other one.
-          // Folders are the exception to that bias, because they are not a
-          // preference: a folder this device made before its first pull is
-          // real work, and the server's tree is the account's. The merge
-          // keeps both, and 'remote' settles a shared id, which matters for
-          // the starter folders, whose ids are fixed rather than fresh.
           outgoing = mergeSettings(effective.settings, serverSettings, 'remote');
+          if (hasRowHistory) {
+            const useSplitRollback = notesAt.where === 'storage';
+            const rowRolledBack = useSplitRollback
+              ? remoteRowRev < syncedRowRevOf(effective) && (!adopting(effective) || openedPre.rowOpenedByRing)
+              : serverSettings.settingsRev < effective.syncedRev && !adopting(effective);
+            if (rowRolledBack) {
+              logAuthEvent('settings:rollback-refused');
+              console.warn('[settings] pre-push row is older than this device holds - keeping ours');
+              if (effective.wrapWithheld) {
+                console.warn('[settings] wrap unknown here and the server row is older - push deferred');
+                return effective.settings;
+              }
+              outgoing = { ...outgoing, ...pickWrap(effective.settings) };
+            } else if (effective.wrapWithheld) {
+              outgoing = { ...outgoing, ...pickWrap(serverSettings) };
+            } else if (effective.wrapUnknown) {
+              outgoing = { ...outgoing, ...pickWrapFields(serverSettings) };
+            } else if (effective.syncedKeys?.[PIN_GROUP_KEY] !== undefined) {
+              outgoing = {
+                ...outgoing,
+                ...mergePinGroup(effective.settings, serverSettings, effective.syncedKeys, effective.wrapWithheld),
+              };
+            }
+          }
         } else if (pushIsRepair) {
-          // A push made only to carry a repair takes the row it just re-read
-          // as its base. This device made no edit, so its scalars are only
-          // what it pulled, and another device can have changed one since,
-          // the PIN and its wrap included: writing this device's copy would
-          // put the old one back under the newer counter. The repairs ride on
-          // the merge, and `hydrateOver` keeps the newer settings the row lacks.
-          // The protected sections take the base too: a union would put back
-          // a section another device unprotected since.
           outgoing = mergeSettings(effective.settings, serverSettings, 'remote');
           outgoing.protectedViews = pushedViews(effective.settings.protectedViews, serverSettings.protectedViews, viewsBaseOf(effective.syncedKeys), holderOverMark(effective.syncedKeys, effective.everPulled, rowRaw, markClock));
         } else {
-          // Same rule as the medication templates below, and the one that
-          // matters most: this device's tree and looks can be stale, and
-          // writing them whole removes every folder and every pick another
-          // device made in the meantime.
           outgoing = {
             ...effective.settings,
             ...mergeAtEverySyncPoint(effective.settings, serverSettings, 'local'),
@@ -2611,10 +3509,6 @@ export async function syncUserSettings(
               effective.settings.medications,
               serverSettings.medications
             ),
-            // Same reason as medications: this device can hold a stale
-            // template list, and a blind overwrite deletes a custom
-            // tracker another device just created - orphaning every value
-            // already logged against it.
             trackerSettings: mergeTrackerSettings(
               effective.settings.trackerSettings,
               effective.settings.trackerSettings,
@@ -2639,40 +3533,38 @@ export async function syncUserSettings(
               effective.settings.importPromptDismissed || serverSettings.importPromptDismissed,
             clipperHintDismissed:
               effective.settings.clipperHintDismissed || serverSettings.clipperHintDismissed,
-            // A pair hidden on another device stays hidden: the highest
-            // version of each pair wins, as in mergeSettings.
             dismissedSuggestions: mergeDismissedSuggestions(
               serverSettings.dismissedSuggestions,
               effective.settings.dismissedSuggestions
             ),
-            // Never lower, as in mergeSettings: a count below the row's reads
-            // as a rollback to the device that wrote it, and that device then
-            // pushes its own settings back over this change.
             settingsRev: Math.max(effective.settings.settingsRev, serverSettings.settingsRev),
           };
-          // The cache withheld the PIN fields and no pass has read them in
-          // this tab, so the nulls in `effective.settings` mean "unknown", and
-          // pushing them would clear the account's PIN and wrap from a device
-          // that never held them. The row this pass just read is the source, under
-          // the same rollback rule as the pull: an older row is not one, and
-          // the push waits for a pass that reads a current row.
+          const useSplitRollback = notesAt.where === 'storage';
+          const rowRolledBack = useSplitRollback
+            ? remoteRowRev < syncedRowRevOf(effective) && (!adopting(effective) || openedPre.rowOpenedByRing)
+            : serverSettings.settingsRev < effective.syncedRev && !adopting(effective);
+          const objRolledBack = useSplitRollback
+            ? remoteObjRev < syncedObjRevOf(effective) && (!adopting(effective) || openedPre.objOpenedByRing)
+            : rowRolledBack;
           if (effective.wrapWithheld) {
-            if (serverSettings.settingsRev < effective.syncedRev && !adopting(effective)) {
+            if (rowRolledBack) {
               console.warn('[settings] wrap unknown here and the server row is older - push deferred');
               return effective.settings;
             }
             outgoing = { ...outgoing, ...pickWrap(serverSettings) };
           } else if (effective.wrapUnknown) {
-            // In the apps the wrap fields alone can be unknown (a sealed part
-            // that did not open): the row's wrap goes out, the hash this
-            // device knows stays. Spec: docs/internal/plans/pin-wrap-hardening.md (section 5.4, C2-2)
             outgoing = { ...outgoing, ...pickWrapFields(serverSettings) };
           }
-          // A row older than the one this device last synced is a rollback, not
-          // a change made elsewhere: its values must not stand in for the
-          // settings this device left alone, and the push puts ours back.
-          if (serverSettings.settingsRev >= effective.syncedRev) {
-            outgoing = perKeyMerge(effective.settings, outgoing, serverSettings, effective.syncedKeys, effective.wrapWithheld, holderOverMark(effective.syncedKeys, effective.everPulled, rowRaw, markClock));
+          if (!rowRolledBack || !objRolledBack) {
+            outgoing = perKeyMerge(
+              effective.settings,
+              outgoing,
+              serverSettings,
+              effective.syncedKeys,
+              effective.wrapWithheld,
+              holderOverMark(effective.syncedKeys, effective.everPulled, rowRaw, markClock),
+              useSplitRollback ? { skipPin: rowRolledBack, skipContent: objRolledBack } : undefined,
+            );
           }
         }
       } catch (err) {
@@ -2680,44 +3572,75 @@ export async function syncUserSettings(
         preRowUnopened = true;
         console.error('[settings] pre-push merge decrypt failed:', err);
         recordSyncFault({ step: 'settings', code: 'decrypt' });
-        // Same rule as the failed read above: a never-pulled device must
-        // not blind-overwrite a row it could not merge with, and neither
-        // may a device whose wrap fields are unknown, because its push
-        // would carry four nulls over a row it could not read. (For a
-        // pulled device that knows its wrap this stays a warning: same key
-        // means same phrase, so an undecryptable row is corrupt and
-        // overwriting it is the recovery.)
         if (!effective.everPulled || effective.wrapWithheld || effective.wrapUnknown) {
           return effective.settings;
         }
       }
     }
 
-    // The merges above take the row's lock settings; this device keeps its
-    // own, and a never-pulled device takes the row's as its first copy.
     if (effective.everPulled) outgoing = withDeviceSettings(outgoing, effective.settings);
-    // A value this device never held stays out until it holds one.
-    const unheld = unheldToOmit(effective.syncedKeys, effective.everPulled, rowRaw, outgoing);
-    const unbased = unbasedToMark(effective.syncedKeys, effective.everPulled, rowRaw, unheld, markClock);
-    const { ciphertext, nonce } = encryptJson(blobOf(account ? withDeviceSettings(outgoing, account) : outgoing, unheld, unbased, rowRaw, markClock), passKey);
-    const payload = {
-      user_pubkey: pubkey,
-      ciphertext: bytesToBase64(ciphertext),
-      nonce: bytesToBase64(nonce),
-      updated_at: effective.updatedAt,
-      ...epochColumn,
-    };
+    const storagePush = (notesAt.where === 'storage') && step3 !== null;
+    const unheld = unheldToOmit(effective.syncedKeys, effective.everPulled, prevObjRaw ?? rowRaw, outgoing);
+    const unbased = unbasedToMark(effective.syncedKeys, effective.everPulled, prevObjRaw ?? rowRaw, unheld, markClock);
 
-    // Try a conditional update: only succeed if server row isn't newer, and
-    // is still the row this push was built from. A row another device wrote
-    // after the read above can carry an older stamp than ours, and the stamp
-    // guard alone let this blob, which never saw it, replace it. A miss takes
-    // the conflict branch below, which merges with that row.
-    // A row read that did not open is guarded on its nonce alone: its stamp
-    // can be any value a session with no key wrote (2999, say), and the stamp
-    // guard then missed on every pass while the conflict branch, which has to
-    // open the row, failed too, so no settings change left this device again
-    // (beta #203 item 4). The nonce still refuses a row written since the read.
+    let payload: { user_pubkey: string; ciphertext: string; nonce: string; updated_at: string; key_epoch?: number };
+    let nextRowRev = outgoing.settingsRev;
+    let nextObjRev = outgoing.settingsRev;
+    let newObjNonce: string | null = null;
+
+    if (storagePush) {
+      const objChanged = isDirtyObj(effective) || pushIsRepair || !preRow;
+      nextRowRev = Math.max(localRowRevOf(effective), remoteRowRev + 1);
+      nextObjRev = Math.max(localObjRevOf(effective), remoteObjRev + (objChanged || firstSplit ? 1 : 0));
+      outgoing = { ...outgoing, settingsRev: Math.max(nextRowRev, nextObjRev) };
+      const split = buildSplitBlobs(account ? withDeviceSettings(outgoing, account) : outgoing, {
+        omitted: unheld,
+        marked: unbased,
+        prevRaw: prevObjRaw,
+        now: markClock,
+        rowRev: nextRowRev,
+        objRev: nextObjRev,
+        passEpoch,
+        key: passKey,
+      });
+      const objTarget = step3!.settingsObject(split.objNonce);
+      if (!objTarget) {
+        recordSyncFault({ step: 'settings', code: 'storage-put' });
+        if (report) report.readServer = false;
+        return effective.settings;
+      }
+      let putRes: 'created' | 'exists';
+      try {
+        putRes = await notesAt.objects.put(objTarget, split.objCiphertext);
+      } catch {
+        recordSyncFault({ step: 'settings', code: 'storage-put' });
+        if (report) report.readServer = false;
+        return effective.settings;
+      }
+      if (putRes !== 'created') {
+        recordSyncFault({ step: 'settings', code: 'storage-put' });
+        if (report) report.readServer = false;
+        return effective.settings;
+      }
+      newObjNonce = split.objNonce;
+      payload = {
+        user_pubkey: pubkey,
+        ciphertext: bytesToBase64(split.rowCiphertext),
+        nonce: split.rowNonce,
+        updated_at: effective.updatedAt,
+        ...epochColumn,
+      };
+    } else {
+      const { ciphertext, nonce } = encryptJson(blobOf(account ? withDeviceSettings(outgoing, account) : outgoing, unheld, unbased, rowRaw, markClock), passKey);
+      payload = {
+        user_pubkey: pubkey,
+        ciphertext: bytesToBase64(ciphertext),
+        nonce: bytesToBase64(nonce),
+        updated_at: effective.updatedAt,
+        ...epochColumn,
+      };
+    }
+
     const settingsUpdate = supabase
       .from('user_settings')
       .update({
@@ -2739,6 +3662,7 @@ export async function syncUserSettings(
     if (isMfaRefusal(updateErr)) throw new MfaRequiredError();
     if (isPhraseReplacedRefusal(updateErr)) throw phraseReplacedStop('write');
     if (updateErr) {
+      if (storagePush && step3!.refusedForSure(updateErr)) queueObj(newObjNonce);
       console.error('[settings] push failed:', updateErr);
     } else if (!updated || updated.length === 0) {
       // Two possibilities: server has a newer row (conflict), or no
@@ -2751,18 +3675,23 @@ export async function syncUserSettings(
       if (existingErr) recordSyncFault({ step: 'settings', status: existingStatus, code: existingErr.code || undefined });
       if (isMfaRefusal(existingErr)) throw new MfaRequiredError();
 
+      if (existingErr) {
+        if (storagePush) queueObj(newObjNonce);
+        if (report) report.readServer = false;
+        return effective.settings;
+      }
       if (existing && rowEpochUnknown(existing as RemoteRow)) {
-        // The account changed its phrase during this pass: no merge over it.
+        if (storagePush) queueObj(newObjNonce);
         if (report) report.readServer = false;
         return effective.settings;
       }
       if (!existing && adopting(effective)) {
-        // The row went between the reads: an adopting device inserts nothing.
+        if (storagePush) queueObj(newObjNonce);
         if (report) report.readServer = false;
         return effective.settings;
       }
       if (!existing) {
-        // No row - first-time insert.
+        // No row - first-time insert, reusing the SAME s/<newObjNonce> uploaded above.
         const { error: insertErr, status: insertStatus } = await supabase
           .from('user_settings')
           .insert(payload);
@@ -2770,77 +3699,190 @@ export async function syncUserSettings(
         if (isMfaRefusal(insertErr)) throw new MfaRequiredError();
         if (isPhraseReplacedRefusal(insertErr)) throw phraseReplacedStop('write');
         if (insertErr) {
+          if (storagePush && step3!.refusedForSure(insertErr)) queueObj(newObjNonce);
           console.error('[settings] insert failed:', insertErr);
         } else {
+          finalServerNonce = payload.nonce;
+          if (storagePush && newObjNonce) {
+            await (await import('./ownStorageVersionList')).recordVersionListSettings({ nonce: newObjNonce, epoch: passEpoch }).catch(() => {});
+          }
           const current = readLocal();
           if (!savedSince(snapshot)) {
-            // The insert proves the server held no row - nothing existed
-            // for this device to have missed.
-            const cleaned: LocalCache = { ...current, dirty: false, everPulled: true, wrapWithheld: false, syncedRev: current.settings.settingsRev, syncedKeys: syncedKeysOf(current.settings, true), ...epochField(passEpoch) };
+            const committedSettings = storagePush ? outgoing : current.settings;
+            const cleaned: LocalCache = {
+              ...current,
+              settings: committedSettings,
+              dirty: false,
+              everPulled: true,
+              wrapWithheld: false,
+              syncedRev: committedSettings.settingsRev,
+              syncedKeys: syncedKeysOf(committedSettings, true),
+              ...epochField(passEpoch),
+              ...(storagePush && newObjNonce ? {
+                rowRev: nextRowRev,
+                syncedRowRev: nextRowRev,
+                objRev: nextObjRev,
+                syncedObjRev: nextObjRev,
+                dirtyRow: false,
+                dirtyObj: false,
+                settingsObjNonce: newObjNonce,
+              } : {}),
+            };
             commit(cleaned);
             effective = cleaned;
           } else {
-            advanceBase(outgoing, [], []);
+            advanceBase(outgoing, [], [], storagePush && newObjNonce ? { rowRev: nextRowRev, objRev: nextObjRev, objNonce: newObjNonce } : undefined);
           }
         }
       } else {
-        // Conflict: server is newer. Merge and re-push. The local side is
-        // `outgoing`, not the raw cache: outgoing already carries the unions
-        // this pass took against the row it read - the folder tree, the
-        // medications and the tracker templates - and re-merging from the
-        // raw cache would throw all of that away and start again from a copy
-        // that has seen less.
+        // Conflict: server is newer. First update definitely matched 0 rows.
+        if (storagePush) queueObj(newObjNonce);
         console.warn('[settings] conflict detected - merging');
         try {
-          const conflictRaw = openSettingsRow(existing as RemoteRow, passKey);
+          const openedConflict = storagePush
+            ? await openMaybeSplitRow(existing as RemoteRow)
+            : await (async (): Promise<OpenedRowResult> => {
+                const { value, ring } = openSettingsRowAt(existing as RemoteRow, passKey);
+                if (hasSettingsObjectMark(value)) {
+                  const ptr = parseSettingsObjectRef(value);
+                  if (!ptr) throw new Error('settings row: malformed settings object pointer');
+                  if (ptrEpochUnknown(ptr.epoch)) return { status: 'epoch-unknown' };
+                  const r = revOfRaw(value);
+                  const healed = await resolveServerSplitRow(value as Record<string, unknown>, ptr, r, effective);
+                  if (healed.status !== 'ok') return { status: 'defer' };
+                  return { status: 'ok', combinedRaw: healed.combinedRaw, objRaw: healed.combinedRaw, ptr: null, remoteRowRev: healed.nextRev, remoteObjRev: healed.nextRev, rowOpenedByRing: ring, objOpenedByRing: ring };
+                }
+                const r = revOfRaw(value);
+                return { status: 'ok', combinedRaw: value, objRaw: value, ptr: null, remoteRowRev: r, remoteObjRev: r, rowOpenedByRing: ring, objOpenedByRing: ring };
+              })();
+          if (openedConflict.status === 'epoch-unknown' || openedConflict.status === 'defer') {
+            if (report) report.readServer = false;
+            return effective.settings;
+          }
+          const conflictRaw = openedConflict.combinedRaw;
           const serverSettings = hydrateOver(outgoing, conflictRaw);
-          // The rollback rule belongs here as well as on the pull, and this is
-          // the door the plan for it did not name. This branch adopts the
-          // server's scalars, so a stale row that beat the conditional update
-          // would come straight back in through the merge - including the
-          // credential fields - after the pull had just refused it. A device
-          // that has never pulled is exempt: it holds no history to be rolled
-          // back to, and taking the server as its base is what stops it wiping
-          // every other device.
-          // Older than the row this device last synced, as the pre-push merge
-          // reads it. Not older than this device's own counter, which also
-          // counts its unsent saves: a newer row read that way kept ours.
-          const rolledBack =
-            effective.everPulled && serverSettings.settingsRev < effective.syncedRev && !adopting(effective);
-          if (rolledBack) {
+          const hasRowHistory = effective.everPulled || ((effective.syncedRowRev !== undefined));
+          const rowRolledBack = storagePush
+            ? hasRowHistory && openedConflict.remoteRowRev < syncedRowRevOf(effective) && (!adopting(effective) || openedConflict.rowOpenedByRing)
+            : hasRowHistory && serverSettings.settingsRev < effective.syncedRev && !adopting(effective);
+          const objRolledBack = storagePush
+            ? effective.everPulled && openedConflict.remoteObjRev < syncedObjRevOf(effective) && (!adopting(effective) || openedConflict.objOpenedByRing)
+            : rowRolledBack;
+          if (rowRolledBack || objRolledBack) {
             logAuthEvent('settings:rollback-refused');
             console.warn('[settings] conflict row is older than this device holds - keeping ours');
           }
-          // A refused rollback keeps this device's blob, and even then the
-          // folders and their looks merge: refusing the server's SCALARS is
-          // not a reason to drop a folder or a pick the server holds and this
-          // device has not seen.
-          // A device that has pulled keeps the settings it changed since its
-          // last sync and takes the server's for the rest; mergeSettings
-          // alone took every plain setting from the server, this device's
-          // own edits included.
-          // The wrap a device does not know (withheld, or the replaced
-          // phrase's) is the row's, even when the row's scalars are refused.
-          const merged = rolledBack
-            ? { ...outgoing, ...mergeAtEverySyncPoint(outgoing, serverSettings, 'local'), ...(effective.wrapWithheld ? pickWrap(serverSettings) : effective.wrapUnknown ? pickWrapFields(serverSettings) : {}) }
-            : effective.everPulled
+          let merged: UserSettings;
+          if (rowRolledBack && objRolledBack) {
+            merged = {
+              ...outgoing,
+              ...mergeAtEverySyncPoint(outgoing, serverSettings, 'local'),
+              ...(effective.wrapWithheld ? pickWrap(serverSettings) : effective.wrapUnknown ? pickWrapFields(serverSettings) : {}),
+            };
+          } else if (storagePush && (rowRolledBack || objRolledBack)) {
+            if (rowRolledBack && effective.wrapWithheld) {
+              console.warn('[settings] wrap unknown here and the server row is older - push deferred');
+              if (report) report.readServer = false;
+              return effective.settings;
+            }
+            if (!effective.everPulled) {
+              merged = {
+                ...mergeSettings(outgoing, serverSettings, 'remote'),
+                ...pickWrap(effective.settings),
+              };
+            } else {
+              const baseMerged = objRolledBack
+                ? { ...outgoing, ...mergeAtEverySyncPoint(outgoing, serverSettings, 'local') }
+                : { ...mergeSettings(outgoing, serverSettings, 'local'), ...pickWrap(outgoing) };
+              merged = perKeyMerge(
+                effective.settings,
+                baseMerged,
+                serverSettings,
+                effective.syncedKeys,
+                effective.wrapWithheld,
+                holderOverMark(effective.syncedKeys, effective.everPulled, conflictRaw, markClock),
+                { skipPin: rowRolledBack, skipContent: objRolledBack },
+              );
+              if (!rowRolledBack && effective.wrapWithheld) merged = { ...merged, ...pickWrap(serverSettings) };
+              else if (!rowRolledBack && effective.wrapUnknown) merged = { ...merged, ...pickWrapFields(serverSettings) };
+            }
+          } else {
+            merged = effective.everPulled
               ? perKeyMerge(effective.settings, mergeSettings(outgoing, serverSettings, 'local'), serverSettings, effective.syncedKeys, effective.wrapWithheld, holderOverMark(effective.syncedKeys, effective.everPulled, conflictRaw, markClock))
               : mergeSettings(outgoing, serverSettings, 'remote');
+            if (!effective.everPulled && hasRowHistory) {
+              if (effective.wrapWithheld) {
+                merged = { ...merged, ...pickWrap(serverSettings) };
+              } else if (effective.wrapUnknown) {
+                merged = { ...merged, ...pickWrapFields(serverSettings) };
+              } else if (effective.syncedKeys?.[PIN_GROUP_KEY] !== undefined) {
+                merged = {
+                  ...merged,
+                  ...mergePinGroup(effective.settings, serverSettings, effective.syncedKeys, effective.wrapWithheld),
+                };
+              }
+            }
+          }
           const mergedAt = new Date().toISOString();
-          const mergedUnheld = unheldToOmit(effective.syncedKeys, effective.everPulled, conflictRaw, merged);
-          const mergedUnbased = unbasedToMark(effective.syncedKeys, effective.everPulled, conflictRaw, mergedUnheld, markClock);
-          const enc = encryptJson(blobOf(withDeviceSettings(merged, serverSettings), mergedUnheld, mergedUnbased, conflictRaw, markClock), passKey);
-          const kept = effective.everPulled ? withDeviceSettings(merged, outgoing) : merged;
-          // Guarded on the row this merge was built from, like the notes
-          // merge in sync.ts: a device that wrote after the conflict read
-          // would otherwise lose that write to a merge that never saw it.
-          // No match leaves the cache dirty, and the next pass merges again.
+          const mergedUnheld = unheldToOmit(effective.syncedKeys, effective.everPulled, openedConflict.objRaw, merged);
+          const mergedUnbased = unbasedToMark(effective.syncedKeys, effective.everPulled, openedConflict.objRaw, mergedUnheld, markClock);
+          let kept = effective.everPulled ? withDeviceSettings(merged, outgoing) : merged;
+
+          let mergeRowCiphertext: string;
+          let mergeRowNonce: string;
+          let mergedRowRev = kept.settingsRev;
+          let mergedObjRev = kept.settingsRev;
+          let mergedObjNonce: string | null = null;
+
+          if (storagePush) {
+            mergedRowRev = Math.max(localRowRevOf(effective), openedConflict.remoteRowRev + 1);
+            mergedObjRev = Math.max(localObjRevOf(effective), openedConflict.remoteObjRev + 1);
+            merged = { ...merged, settingsRev: Math.max(mergedRowRev, mergedObjRev) };
+            kept = { ...kept, settingsRev: Math.max(mergedRowRev, mergedObjRev) };
+            const mSplit = buildSplitBlobs(withDeviceSettings(merged, serverSettings), {
+              omitted: mergedUnheld,
+              marked: mergedUnbased,
+              prevRaw: openedConflict.objRaw,
+              now: markClock,
+              rowRev: mergedRowRev,
+              objRev: mergedObjRev,
+              passEpoch,
+              key: passKey,
+            });
+            const mTarget = step3!.settingsObject(mSplit.objNonce);
+            if (!mTarget) {
+              recordSyncFault({ step: 'settings', code: 'storage-put' });
+              if (report) report.readServer = false;
+              return effective.settings;
+            }
+            let mPut: 'created' | 'exists';
+            try {
+              mPut = await notesAt.objects.put(mTarget, mSplit.objCiphertext);
+            } catch {
+              recordSyncFault({ step: 'settings', code: 'storage-put' });
+              if (report) report.readServer = false;
+              return effective.settings;
+            }
+            if (mPut !== 'created') {
+              recordSyncFault({ step: 'settings', code: 'storage-put' });
+              if (report) report.readServer = false;
+              return effective.settings;
+            }
+            mergedObjNonce = mSplit.objNonce;
+            mergeRowCiphertext = bytesToBase64(mSplit.rowCiphertext);
+            mergeRowNonce = mSplit.rowNonce;
+          } else {
+            const enc = encryptJson(blobOf(withDeviceSettings(merged, serverSettings), mergedUnheld, mergedUnbased, conflictRaw, markClock), passKey);
+            mergeRowCiphertext = bytesToBase64(enc.ciphertext);
+            mergeRowNonce = bytesToBase64(enc.nonce);
+          }
+
           const { data: mergedRows, error: mergeErr, status: mergeStatus } = await onSameEpoch(
             onRowRead(supabase
               .from('user_settings')
               .update({
-                ciphertext: bytesToBase64(enc.ciphertext),
-                nonce: bytesToBase64(enc.nonce),
+                ciphertext: mergeRowCiphertext,
+                nonce: mergeRowNonce,
                 updated_at: mergedAt,
                 ...epochColumn,
               })
@@ -2852,15 +3894,41 @@ export async function syncUserSettings(
           if (isMfaRefusal(mergeErr)) throw new MfaRequiredError();
           if (isPhraseReplacedRefusal(mergeErr)) throw phraseReplacedStop('write');
           if (mergeErr) {
+            if (storagePush && step3!.refusedForSure(mergeErr)) queueObj(mergedObjNonce);
             console.error('[settings] merge push failed:', mergeErr);
           } else if (!mergedRows || mergedRows.length === 0) {
+            if (storagePush) queueObj(mergedObjNonce);
             console.warn('[settings] the row changed again during the merge - the next pass retries');
-          } else if (!savedSince(snapshot)) {
-            // A save that landed during the merge stays in the cache, dirty.
-            effective = { settings: kept, updatedAt: mergedAt, dirty: false, everPulled: true, wrapWithheld: false, syncedRev: kept.settingsRev, syncedKeys: syncedKeysOf(kept, true, mergedUnheld, mergedUnbased), ...epochField(passEpoch) };
-            commit(effective);
           } else {
-            advanceBase(kept, mergedUnheld, mergedUnbased);
+            finalServerNonce = mergeRowNonce;
+            if (storagePush) queueObj(openedConflict.ptr?.nonce);
+            if (storagePush && mergedObjNonce) {
+              await (await import('./ownStorageVersionList')).recordVersionListSettings({ nonce: mergedObjNonce, epoch: passEpoch }).catch(() => {});
+            }
+            if (!savedSince(snapshot)) {
+              effective = {
+                settings: kept,
+                updatedAt: mergedAt,
+                dirty: false,
+                everPulled: true,
+                wrapWithheld: false,
+                syncedRev: kept.settingsRev,
+                syncedKeys: syncedKeysOf(kept, true, mergedUnheld, mergedUnbased),
+                ...epochField(passEpoch),
+                ...(storagePush && mergedObjNonce ? {
+                  rowRev: mergedRowRev,
+                  syncedRowRev: mergedRowRev,
+                  objRev: mergedObjRev,
+                  syncedObjRev: mergedObjRev,
+                  dirtyRow: false,
+                  dirtyObj: false,
+                  settingsObjNonce: mergedObjNonce,
+                } : {}),
+              };
+              commit(effective);
+            } else {
+              advanceBase(kept, mergedUnheld, mergedUnbased, storagePush && mergedObjNonce ? { rowRev: mergedRowRev, objRev: mergedObjRev, objNonce: mergedObjNonce } : undefined);
+            }
           }
         } catch (err) {
           if (err instanceof MfaRequiredError || err instanceof PhraseReplacedError) throw err;
@@ -2870,26 +3938,65 @@ export async function syncUserSettings(
         }
       }
     } else {
-      // Update succeeded - clear dirty and persist the merged blob so this
-      // device's local cache reflects the union (it won't pull again until
-      // the server row is strictly newer). Guarded so a local mutation that
-      // landed mid-push is not clobbered.
+      // Update succeeded - queue superseded s/<oldObjNonce> and clear dirty.
+      finalServerNonce = payload.nonce;
+      if (storagePush) queueObj(oldObjNonce);
+      if (storagePush && newObjNonce) {
+        await (await import('./ownStorageVersionList')).recordVersionListSettings({ nonce: newObjNonce, epoch: passEpoch }).catch(() => {});
+      }
       const current = readLocal();
       if (!savedSince(snapshot)) {
-        // Either the pre-push merge above decrypted the server row, or no
-        // row existed - both count as having seen the server.
-        const cleaned: LocalCache = { settings: outgoing, updatedAt: current.updatedAt, dirty: false, everPulled: true, wrapWithheld: false, syncedRev: outgoing.settingsRev, syncedKeys: syncedKeysOf(outgoing, true, unheld, unbased), ...epochField(passEpoch) };
+        const cleaned: LocalCache = {
+          settings: outgoing,
+          updatedAt: current.updatedAt,
+          dirty: false,
+          everPulled: true,
+          wrapWithheld: false,
+          syncedRev: outgoing.settingsRev,
+          syncedKeys: syncedKeysOf(outgoing, true, unheld, unbased),
+          ...epochField(passEpoch),
+          ...(storagePush && newObjNonce ? {
+            rowRev: nextRowRev,
+            syncedRowRev: nextRowRev,
+            objRev: nextObjRev,
+            syncedObjRev: nextObjRev,
+            dirtyRow: false,
+            dirtyObj: false,
+            settingsObjNonce: newObjNonce,
+          } : {}),
+        };
         commit(cleaned);
         effective = cleaned;
       } else {
-        advanceBase(outgoing, unheld, unbased);
+        advanceBase(outgoing, unheld, unbased, storagePush && newObjNonce ? { rowRev: nextRowRev, objRev: nextObjRev, objNonce: newObjNonce } : undefined);
       }
     }
   }
 
-  if (report) report.readServer = !pullErr && !decryptFailed && !readLocal().dirty;
+  if ((notesAt.where === 'storage') && !signedOutSince(signedInAt)) {
+    const devId = typeof window !== 'undefined' && window.localStorage ? getDeviceId(pubkey) : null;
+    if (devId) {
+      await (await import('./ownStorageVersionList')).publishVersionListIfDue({
+        supabase,
+        pubkey,
+        deviceId: devId,
+        encryptionKey: passKey,
+        objects: notesAt.objects,
+        epoch: currentKeyEpoch(),
+        ringCopies: ringKeyCopies,
+      }).catch(() => {});
+    }
+  }
+  const readServerOk = !pullErr && !decryptFailed && !readLocal().dirty && !((notesAt.where === 'unreachable'));
+  if (readServerOk && !signedOutSince(signedInAt) && hasSettingsPulled()) {
+    lastSyncedSettings = { pubkey, nonce: finalServerNonce };
+  }
+  if (report) report.readServer = readServerOk;
   return effective.settings;
   } finally {
     passKey.fill(0);
+    if (step3 && unnamed.length > 0) {
+      await step3.queueNames(supabase, pubkey, unnamed, 'settings').catch(() => {});
+    }
   }
 }

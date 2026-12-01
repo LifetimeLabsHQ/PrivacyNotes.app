@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import { PRIMARY_BTN_SKIN } from './settingsUI';
 import { NO_TEXT_ASSIST } from './formFields';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +11,6 @@ import { SiteChip, CardGlyph, CompactSiteIcon, itemDragSelection, typeGlyph } fr
 import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
 import { ListNav } from './notesView/ListNav';
 import { ListSearchInput } from './ListSearchInput';
-import { Switch } from './Switch';
 import { ListPrefsPopover } from './ListPrefsPopover';
 import { useListGroups } from './ListGroupHeader';
 import { groupOptionsForView } from './listGroups';
@@ -25,12 +25,13 @@ import { ItemList, useContextTarget, useItemList } from './itemList';
 import { useCompactRows } from './viewMode';
 import { ImportPromptEntry, importPromptFor, type ImportOffer } from './ImportPrompt';
 import { normalizeUrl, linkDomain, linkDedupeKey, duplicateBookmarkId } from './linkBody';
-import { textMatcher } from './textMatch';
+import { queryMatchesFields } from './textMatch';
 import { WEB_LINK, markdownLinks } from './linkScan';
 import { stripToPlainText } from './notesViewUtils';
 import { isImeComposing } from './imeComposing';
-import { Bookmark, Bookmarks, BookmarkSimple, FunnelSimple, Plus, FileArrowDown, PILLAR_GLYPHS, NEW_GLYPHS } from './icons';
+import { ArrowSquareOut, Bookmark, Bookmarks, BookmarkSimple, DotsThreeOutlineVertical, FunnelSimple, Plus, FileArrowDown, PILLAR_GLYPHS, NEW_GLYPHS, iconExternal } from './icons';
 import { NewButton } from './NewButton';
+import { useIsTouchDevice } from './useIsMobile';
 
 /**
  * The Bookmarks pillar list COLUMN - the vault anatomy: a normal-width
@@ -102,9 +103,9 @@ export function BookmarksList({
   activeTag,
   mobileTabIndex,
   onOpen,
+  onOpenBookmark,
   onOpenNote,
   onRequestAdd,
-  onRequestEdit,
   editingNoteId,
   onSaveDerived,
   onTrash,
@@ -180,16 +181,15 @@ export function BookmarksList({
   activeTag: string | null;
   onClearTag: () => void;
   mobileTabIndex: number | undefined;
-  /** Open a URL (owner routes web vs Tauri). */
+  /** Open a raw URL (derived links from notes). */
   onOpen: (url: string) => void;
+  /** Open a saved bookmark URL behind the PIN gate. */
+  onOpenBookmark: (note: LocalNote) => void;
   /** Jump to the source note of a derived row. */
   onOpenNote: (noteId: string) => void;
   /** Enter on the bar: create the bookmark and select it into the
    *  standard editor (title focused), the vault's New Login choreography. */
   onRequestAdd: (url: string) => void;
-  /** The pencil / context menu: select into the standard editor (a plain
-   *  row click opens the URL instead, by design). */
-  onRequestEdit: (note: LocalNote) => void;
   /** Row highlighted while it is the selected note. */
   editingNoteId: string | null;
   /** "Save as bookmark" on a derived row - saved directly, no form. */
@@ -250,19 +250,20 @@ export function BookmarksList({
   }, [focusSignal]);
 
 
-  function submitQuickAdd() {
+  function submitQuickAdd(force = false) {
     const url = normalizeUrl(draft);
     if (!url) {
       setUrlError(draft.trim().length > 0);
       return;
     }
-    // Duplicate guard: the same URL twice creates the trap where the user
-    // later trashes "the copy" and loses the tagged, named original.
-    if (duplicateBookmarkId(bookmarkKeys, url)) {
+    // Soft duplicate warning (#998): users may intentionally file the same URL
+    // in multiple folders or tag sets. First press warns; second press or "Save anyway" saves.
+    if (!force && !dupWarn && duplicateBookmarkId(bookmarkKeys, url)) {
       setDupWarn(true);
       return;
     }
     setUrlError(false);
+    setDupWarn(false);
     setDraft('');
     onRequestAdd(url);
   }
@@ -296,8 +297,8 @@ export function BookmarksList({
 
   const filteredDerived = useMemo(() => {
     if (!q) return derived;
-    const match = textMatcher(q);
-    return derived.filter((d) => match(d.url) || match(d.name));
+    const match = queryMatchesFields(q);
+    return derived.filter((d) => match([d.url, d.name]));
   }, [derived, q]);
 
   const empty = bookmarks.length === 0 && filteredDerived.length === 0 && !q;
@@ -370,7 +371,7 @@ export function BookmarksList({
   const tipPos = viewMode === 'grid' ? 'above-start' as const : 'start' as const;
   const itemActions = (n: LocalNote) =>
     selectionMode ? undefined : (
-      <BookmarkRowActions note={n} onEdit={onRequestEdit} onTrash={onTrash} onMenu={onRowMenu} tipPos={tipPos} />
+      <BookmarkRowActions note={n} onOpen={onOpenBookmark} onTrash={onTrash} onMenu={onRowMenu} tipPos={tipPos} />
     );
 
   /** The whole selection as note-links, in list order, for a drag. */
@@ -398,7 +399,7 @@ export function BookmarksList({
           moreItems={selectionMore}
         />
       ) : (
-      <div className="shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
+      <div {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-4 border-b border-divider flex items-center justify-between gap-3">
         <ListNav
           hiddenViews={hiddenViews}
           view="bookmarks"
@@ -463,17 +464,6 @@ export function BookmarksList({
         )}
       </div>
 
-      {/* ── Links-from-notes toggle - the Files pillar's inline row ── */}
-      <div className="shrink-0 px-4 py-2 border-b border-divider">
-        <Switch
-          label={t('listPrefs.showNoteLinks')}
-          checked={listPrefs.showNoteLinks}
-          onChange={(on) => onListPrefsChange(setPillarPrefs(listPrefsStore, 'bookmarks', { ...listPrefs, showNoteLinks: on }))}
-          className="gap-2 select-none"
-          labelClassName="text-small text-pn-muted"
-        />
-      </div>
-
       {/* ── Quick-add bar (Enter opens the form pane with the URL) ── */}
       <div className="shrink-0 p-3 border-b border-divider">
         {/* The Add button appears once there is something to add. Enter
@@ -508,10 +498,10 @@ export function BookmarksList({
               // bookmark's title, and a blur first would drop a phone's
               // keyboard only to raise it again.
               onMouseDown={(e) => e.preventDefault()}
-              onClick={submitQuickAdd}
+              onClick={() => submitQuickAdd()}
               className={`shrink-0 inline-flex items-center h-7 rounded ${PRIMARY_BTN_SKIN} px-2.5 text-compact font-semibold whitespace-nowrap transition`}
             >
-              {t('common:actions.add')}
+              {dupWarn ? t('clipper.saveAnyway') : t('common:actions.add')}
             </button>
           )}
         </div>
@@ -519,7 +509,17 @@ export function BookmarksList({
           <div className="text-small font-medium text-danger mt-1 px-1">{t('bookmarks.urlInvalid')}</div>
         )}
         {dupWarn && (
-          <div className="text-small font-medium text-warning mt-1 px-1">{t('bookmarks.duplicateHint')}</div>
+          <div className="flex items-center justify-between gap-2 text-small font-medium text-warning mt-1 px-1">
+            <span>{t('bookmarks.duplicateHint')}</span>
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => submitQuickAdd(true)}
+              className="shrink-0 underline underline-offset-2 hover:text-pn transition-colors"
+            >
+              {t('clipper.saveAnyway')}
+            </button>
+          </div>
         )}
       </div>
 
@@ -682,6 +682,7 @@ export function BookmarksList({
                 onOpen={onOpen}
                 onOpenNote={onOpenNote}
                 onSave={onSaveDerived}
+                onOpenMenu={onContextMenu}
               />
             ))}
           </>
@@ -693,12 +694,14 @@ export function BookmarksList({
 
 /**
  * A link found inside a note, drawn as a list item: the site chip, the name
- * (or the domain), the address as its preview, and two actions - open the
- * note it was found in, and save it as a bookmark. It is a link, not a
- * stored item, so it takes no date, no flags, no chips and no color.
+ * (or the domain), the address as its preview, and an always-visible Open
+ * button for 1-click launching. Clicking or tapping the row opens a labeled
+ * menu (Open, Open the note, Save as bookmark) so accidental taps never launch
+ * the browser and phone users never see mystery icons (#981). On desktop,
+ * source-note and save-as-bookmark fade in beside Open on hover with tooltips.
  * Spec: docs/internal/plans/list-grid-parity.md (section 5)
  */
-function DerivedLinkItem({ link: d, grid, showPreview, compact, onOpen, onOpenNote, onSave }: {
+function DerivedLinkItem({ link: d, grid, showPreview, compact, onOpen, onOpenNote, onSave, onOpenMenu }: {
   link: DerivedLink;
   grid: boolean;
   showPreview: boolean;
@@ -706,8 +709,10 @@ function DerivedLinkItem({ link: d, grid, showPreview, compact, onOpen, onOpenNo
   onOpen: (url: string) => void;
   onOpenNote: (noteId: string) => void;
   onSave: (draft: BookmarkDraft) => void;
+  onOpenMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
 }) {
   const { t } = useTranslation('shell');
+  const isTouch = useIsTouchDevice();
   const domain = linkDomain(d.url);
   const item: ListItem = applyCompactRows({
     icon: <SiteChip domain={domain} fallback="globe" />,
@@ -724,37 +729,88 @@ function DerivedLinkItem({ link: d, grid, showPreview, compact, onOpen, onOpenNo
   }, compact);
   const position = grid ? 'above-start' : 'start';
   const button = 'shrink-0 w-7 h-7 rounded-md border border-divider bg-surface-1 inline-flex items-center justify-center transition hover:border-accent';
-  const trailing = (
+  const { Icon: SourceGlyph, color: sourceColor } = typeGlyph(d.noteType);
+  const saveDraft = () => onSave({ url: normalizeUrl(d.url) ?? d.url, name: d.name, tags: [], folderId: null });
+  const menuItems = (): ContextMenuItem[] => [
+    {
+      label: t('shell:contacts.open'),
+      icon: iconExternal(),
+      onSelect: () => onOpen(d.url),
+    },
+    {
+      label: t('bookmarks.openSourceNote'),
+      icon: <SourceGlyph size={14} className={sourceColor} aria-hidden="true" />,
+      onSelect: () => onOpenNote(d.noteId),
+    },
+    {
+      label: t('bookmarks.saveAsBookmark'),
+      icon: <BookmarkSimple size={14} weight="fill" className="text-accent" aria-hidden="true" />,
+      onSelect: saveDraft,
+    },
+  ];
+  const openMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (onOpenMenu) onOpenMenu(e, menuItems());
+    else onOpen(d.url);
+  };
+  const openBtn = (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onOpen(d.url); }}
+      onTouchStart={(e) => e.stopPropagation()}
+      aria-label={t('shell:contacts.open')}
+      className="shrink-0 w-7 h-7 rounded-md border border-divider bg-surface-1 text-accent inline-flex items-center justify-center transition hover:border-accent hover:bg-surface-2 active:scale-95"
+    >
+      <ArrowSquareOut aria-hidden="true" />
+    </button>
+  );
+  const trailing = isTouch ? (
     <>
-      <HoverLabel label={t('bookmarks.openSourceNote')} position={position}>
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onOpenNote(d.noteId); }}
-          aria-label={t('bookmarks.openSourceNote')}
-          className={button}
-        >
-          {(() => {
-            const { Icon: SourceGlyph, color } = typeGlyph(d.noteType);
-            return <SourceGlyph className={color} />;
-          })()}
-        </button>
-      </HoverLabel>
-      <HoverLabel label={t('bookmarks.saveAsBookmark')} position={position}>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSave({ url: normalizeUrl(d.url) ?? d.url, name: d.name, tags: [], folderId: null });
-          }}
-          aria-label={t('bookmarks.saveAsBookmark')}
-          className={button}
-        >
-          {/* Filled accent, the accent blue of a saved bookmark's type mark
-              (`.pn-watermark`): the button says what the row will look like once it is
-              saved, and an outline glyph at 14px read as one more piece of
-              grey chrome. */}
-          <BookmarkSimple weight="fill" className="text-accent" />
-        </button>
+      {openBtn}
+      <button
+        type="button"
+        onClick={openMenu}
+        onTouchStart={(e) => e.stopPropagation()}
+        aria-label={t('shell:selectionToolbar.more')}
+        className="shrink-0 w-7 h-7 rounded-md border border-divider bg-surface-1 text-pn-muted inline-flex items-center justify-center transition active:scale-95"
+      >
+        <DotsThreeOutlineVertical aria-hidden="true" />
+      </button>
+    </>
+  ) : (
+    <>
+      <span className="pn-action-hover">
+        <HoverLabel label={t('bookmarks.openSourceNote')} position={position}>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onOpenNote(d.noteId); }}
+            aria-label={t('bookmarks.openSourceNote')}
+            className={button}
+          >
+            <SourceGlyph className={sourceColor} aria-hidden="true" />
+          </button>
+        </HoverLabel>
+        <HoverLabel label={t('bookmarks.saveAsBookmark')} position={position}>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              saveDraft();
+            }}
+            aria-label={t('bookmarks.saveAsBookmark')}
+            className={button}
+          >
+            {/* Filled accent, the accent blue of a saved bookmark's type mark
+                (`.pn-watermark`): the button says what the row will look like once it is
+                saved, and an outline glyph at 14px read as one more piece of
+                grey chrome. */}
+            <BookmarkSimple weight="fill" className="text-accent" aria-hidden="true" />
+          </button>
+        </HoverLabel>
+      </span>
+      <HoverLabel label={t('shell:contacts.open')} position={position}>
+        {openBtn}
       </HoverLabel>
     </>
   );
@@ -763,7 +819,7 @@ function DerivedLinkItem({ link: d, grid, showPreview, compact, onOpen, onOpenNo
     <Layout
       item={item}
       state={{ selectionMode: false, selected: false, open: false, contextTarget: false }}
-      rootProps={{ onClick: () => onOpen(d.url) }}
+      rootProps={{ onClick: openMenu, onContextMenu: openMenu }}
       trailing={trailing}
     />
   );

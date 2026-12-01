@@ -46,8 +46,14 @@ import {
   deriveInboxKeyPair,
   deriveLoginsIdKey,
   inboxItemId,
+  inboxTabItemId,
   inboxRowVersion,
   inboxVersionKnown,
+  isBoundedString as isStr,
+  INBOX_CARD_LIMITS,
+  INBOX_CUSTOM_FIELD_LIMITS,
+  INBOX_LOGINEDIT_LIMITS,
+  isAndroidAppUrl,
   loginsCopyAad,
   loginsFingerprint,
   loginsRowId,
@@ -57,11 +63,18 @@ import {
   ORGANIZER_LIMITS,
   padOrganizerEntry,
   parseCopyEntry,
+  parseInboxCard,
+  parseInboxCardEdit,
+  parseInboxCustomFields,
   parseInboxFolder,
+  parseInboxNewFolder,
+  parseInboxSshKey,
+  parseInboxSshKeyEdit,
+  parseInboxTabs,
   parseInboxTags,
   parseOrganizerEntry,
   SIGNED_INBOX_VERSION,
-  loginEditProofOk,
+  vaultEditProofOk,
   parseInboxLoginEdit,
   parseInboxNote,
   parseInboxKeyHalf,
@@ -69,27 +82,35 @@ import {
   serverHalf,
   unpackInboxPicture,
   type CopyEntry,
+  type InboxCardEdit,
+  type InboxCustomField,
   type InboxKind,
   type InboxLoginEdit,
+  type InboxNewFolder,
   type InboxNote,
+  type InboxSshKeyEdit,
+  type InboxTabs,
   type OrganizerCopyEntry,
   type OrganizerFolder,
+  type VaultEditKind,
 } from '@notes/shared/extension';
 import { db, notesWriteCount, type LocalNote } from './db';
 import type { FolderDef } from './folders';
 import { inSection } from './sectionLock';
 import type { View } from './views';
 import { holdsEveryEpoch, onKeyEpochChange, openWithRing, ringKeyCopies } from './keyRing';
-import { onLocalDataKeyCleared } from './localKey';
+import { onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
 import { hash53 } from './noteMerge';
 import { createNote, liveNotesOfType, normalizeTag, updateNote, updateNoteFrom } from './notesRepo';
 import { keepCurrentText } from './replacedCopies';
-import { buildLinkBody, buildLinkKeyMap, linkDedupeKey, parseLinkBody } from './linkBody';
+import { buildLinkBody, linkDedupeKey, linkDomain, parseLinkBody } from './linkBody';
 import { buildClipNoteMap, clipTrackers } from './clipLink';
 import { parseLoginBody, serializeLoginBody } from './loginBody';
-import { loginExtrasOf } from './loginExtras';
-import { detectCardNetwork, parseCardBody } from './cardBody';
-import { parseSshKeyBody, sshKeyFingerprint, sshKeyType } from './sshKeyBody';
+import { cardExtrasOf, loginExtrasOf, newLoginField, sshExtrasOf, withCardExtras, withLoginExtras, withSshExtras, type LoginField } from './loginExtras';
+import { isValidExpiryDay, storedVaultExpiryDay, withVaultExpiry } from './vaultExpiry';
+import { detectCardNetwork, parseCardBody, serializeCardBody } from './cardBody';
+import { parseSshKeyBody, serializeSshKeyBody, sshKeyFingerprint, sshKeyType } from './sshKeyBody';
+import { hasPin } from './pin';
 import { isRetiredLoginsKey, withoutEntries, type ExtensionKeys } from './extensionKeys';
 import {
   browserHalves,
@@ -297,6 +318,10 @@ export interface ExtensionSyncDeps {
   /** Whether a folder id is in the tree: a quick note's folder may be gone
    *  by the time the app opens it. Spec: docs/internal/specs/quick-note-694.md (Q3) */
   hasFolder?: (id: string) => boolean;
+  /** Create (or reuse by case-insensitive name under `parentId`) a folder when
+   *  an inbox item names `newFolder` or a browser tab group (GitHub #998).
+   *  Fails closed unless Pro folders are unlocked. Returns `{ id, created }` or null. */
+  ensureFolder?: (name: string, parentId: string | null) => { id: string; created: boolean } | null;
   /** Whether the account has Pro folders unlocked; when false, inbox folder ids
    *  are ignored and no folder names enter the extension's encrypted copy. */
   foldersUnlocked?: () => boolean;
@@ -305,6 +330,8 @@ export interface ExtensionSyncDeps {
   /** Sidebar sections locked behind a PIN: tags from notes inside them (and
    *  folders when Notes is protected) never enter the extension's copy. */
   protectedViews?: () => readonly View[];
+  /** Synced base email and catch-all domain for the username generator. */
+  usernameAlias?: () => { email: string; domain: string };
   now?: () => number;
   /** The tests' stand-in for `LOGINEDIT_QUEUED_AT_REQUIRED_FROM`. */
   queuedAtRequiredFrom?: string | null;
@@ -315,6 +342,12 @@ export interface ExtensionSyncDeps {
   /** Whether this pass read the server's synced settings: without that a
    *  signed row of a sender this device does not know waits. None: false. */
   settingsPulled?: () => boolean;
+  /** Whether the account has a PIN configured (defaults to `hasPin()`).
+   *  An inbox item requesting `pinProtected` is gated only when this is true. */
+  hasPin?: () => boolean;
+  /** Verified server copy watermark from sync_tick, allowing keepLoginsCopy to
+   *  skip listCopy() when both local and server state are unchanged. */
+  serverCopyWatermark?: { count: number; maxAt: string | null };
 }
 
 export interface ExtensionSyncResult {
@@ -326,6 +359,8 @@ export interface ExtensionSyncResult {
   copied: number;
   /** Unsigned (legacy) rows this pass met in the inbox. */
   unsigned?: number;
+  /** True when the pass rekeyed or dropped stale copy rows on the server. */
+  rekeyed?: boolean;
 }
 
 // Most accounts never connect an extension, so the pass asks the server
@@ -359,9 +394,11 @@ export function inboxSecretOf(pubkey: string, phrase: string): Uint8Array {
 
 const forgetInboxKey = () => {
   inboxKey = null;
+  lastExtTick = null;
 };
 onKeyEpochChange(forgetInboxKey);
-onLocalDataKeyCleared(forgetInboxKey);
+onLocalDataKeyCleared(resetExtensionSync);
+onLocalDataKeyReplaced(resetExtensionSync);
 
 /**
  * Open a sealed inbox row with the current inbox secret, then the secret of
@@ -400,7 +437,7 @@ export async function runExtensionSync(deps: ExtensionSyncDeps): Promise<Extensi
 }
 
 /** What adoption needs; the copy's keys stay out. */
-export type AdoptDeps = Pick<ExtensionSyncDeps, 'store' | 'pubkey' | 'inboxSecret' | 'contentKey' | 'readKeys' | 'deviceId' | 'isCurrent' | 'storePicture' | 'agentFolder' | 'hasFolder' | 'foldersUnlocked' | 'now' | 'queuedAtRequiredFrom' | 'unsignedRefusedFrom' | 'settingsPulled'>;
+export type AdoptDeps = Pick<ExtensionSyncDeps, 'store' | 'pubkey' | 'inboxSecret' | 'contentKey' | 'readKeys' | 'deviceId' | 'isCurrent' | 'storePicture' | 'agentFolder' | 'hasFolder' | 'ensureFolder' | 'foldersUnlocked' | 'now' | 'queuedAtRequiredFrom' | 'unsignedRefusedFrom' | 'settingsPulled' | 'hasPin'>;
 
 /**
  * Adopt the inbox now, for Remove in Settings > Extension: removing a
@@ -443,7 +480,21 @@ async function rowsNotTakenIn(deps: AdoptDeps): Promise<number> {
         continue;
       }
       if (got === 'refuse') continue;
-      if (row.kind === 'loginedit' ? await db.appliedInbox.get(row.id) : await db.notes.get(got.itemId)) continue;
+      if (row.kind === 'tabs') {
+        const tabs = parseInboxTabs(decodeJson(got.plain), row.id);
+        if (!tabs) continue;
+        let allPresent = true;
+        for (let i = 0; i < tabs.tabs.length; i++) {
+          if (!(await db.notes.get(inboxTabItemId(deps.inboxSecret, row.id, i)))) {
+            allPresent = false;
+            break;
+          }
+        }
+        if (allPresent) continue;
+        waiting += 1;
+        continue;
+      }
+      if (EDIT_KINDS.has(row.kind) ? await db.appliedInbox.get(row.id) : await db.notes.get(got.itemId)) continue;
       waiting += 1;
     }
     pass.done();
@@ -464,11 +515,23 @@ async function extensionPass(deps: ExtensionSyncDeps): Promise<ExtensionSyncResu
   // The inbox is read on the 10-minute check even with no extension left:
   // clips posted before the last one was removed still become notes.
   if (!active(known.state) && !checked) return { adopted: 0, settled: 0, copied: 0 };
-  const { halves, unsigned, complete, ...inbox } = await adoptInbox(deps);
+  let createdFolder = false;
+  const adoptDeps: ExtensionSyncDeps = deps.ensureFolder
+    ? {
+        ...deps,
+        ensureFolder: (name, parentId) => {
+          const res = deps.ensureFolder!(name, parentId);
+          if (res?.created) createdFolder = true;
+          return res;
+        },
+      }
+    : deps;
+  const { halves, unsigned, complete, ...inbox } = await adoptInbox(adoptDeps);
+  if (createdFolder && deps.isCurrent()) await deps.pushKeys().catch(() => false);
   if (halves.length) inbox.settled += await takeFreshHalves(deps, known.state, halves);
   if (checked && complete && unsigned === 0 && deps.isCurrent()) await closeIfSigned(deps);
-  const copied = active(known.state) ? await keepLoginsCopy(deps, known.state) : 0;
-  return { ...inbox, copied, unsigned };
+  const copyRes = active(known.state) ? await keepLoginsCopy(deps, known.state) : { copied: 0, rekeyed: false };
+  return { ...inbox, copied: copyRes.copied, unsigned, ...(copyRes.rekeyed ? { rekeyed: true } : {}) };
 }
 
 // ── Senders ─────────────────────────────────────────────────────────
@@ -632,6 +695,7 @@ export function resetExtensionSync(): void {
   inboxKey = null;
   lastCopy = null;
   copyFull = null;
+  lastExtTick = null;
 }
 
 // ── Adoption ───────────────────────────────────────────────────────
@@ -672,8 +736,6 @@ const EDIT_REPLAY_MS = 90 * 24 * 60 * 60 * 1000;
  */
 const LOGINEDIT_QUEUED_AT_REQUIRED_FROM: string | null = null;
 
-const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
-
 function webUrl(v: unknown): string | null {
   if (!isStr(v, MAX_URL)) return null;
   try {
@@ -695,6 +757,7 @@ interface ParsedClip {
   pictures: (string | null)[];
   tags: string[];
   folder?: string;
+  newFolder?: InboxNewFolder;
 }
 
 /** The shape check of a clip payload. Null refuses it. A note or selection
@@ -708,9 +771,10 @@ export function parseClip(value: unknown, rowId: string): ParsedClip | null {
   if (!url || !isStr(v.title, MAX_TITLE)) return null;
   const tags = parseInboxTags(v.tags) ?? [];
   const folder = parseInboxFolder(v.folder) ?? undefined;
+  const newFolder = parseInboxNewFolder(v.newFolder) ?? undefined;
   const page = v.mode === 'bookmark' ? null : parseClipPage(v);
-  if (v.mode === 'bookmark' || !page) return { mode: 'bookmark', url, title: v.title, clip: null, pictures: [], tags, ...(folder ? { folder } : {}) };
-  return { mode: v.mode, url, title: v.title, ...page, tags, ...(folder ? { folder } : {}) };
+  if (v.mode === 'bookmark' || !page) return { mode: 'bookmark', url, title: v.title, clip: null, pictures: [], tags, ...(folder ? { folder } : {}), ...(newFolder ? { newFolder } : {}) };
+  return { mode: v.mode, url, title: v.title, ...page, tags, ...(folder ? { folder } : {}), ...(newFolder ? { newFolder } : {}) };
 }
 
 function parseClipPage(v: Record<string, unknown>): Pick<ParsedClip, 'clip' | 'pictures'> | null {
@@ -756,7 +820,22 @@ export function parsePicture(plain: Uint8Array, rowId: string): { clip: string; 
 export function parseLogin(
   value: unknown,
   rowId: string,
-): { name: string; url: string; username: string; password: string; totp: string; notes: string; tags: string[]; folder?: string } | null {
+): {
+  name: string;
+  url: string;
+  extraUrls: string[];
+  username: string;
+  password: string;
+  totp: string;
+  notes: string;
+  fields: InboxCustomField[];
+  expires?: string;
+  pinned: boolean;
+  pinProtected: boolean;
+  tags: string[];
+  folder?: string;
+  newFolder?: InboxNewFolder;
+} | null {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || v.v !== 1 || v.id !== rowId) return null;
   if (!isStr(v.name, MAX_TITLE) || !isStr(v.username, MAX_TITLE) || !isStr(v.password, MAX_TITLE)) return null;
@@ -764,16 +843,67 @@ export function parseLogin(
   const totp = v.totp === undefined ? '' : v.totp;
   const notes = v.notes === undefined ? '' : v.notes;
   if (!isStr(totp, MAX_TITLE) || !isStr(notes, MAX_LOGIN_NOTES)) return null;
+  const fields = parseInboxCustomFields(v.fields);
+  if (!fields) return null;
+  let expires: string | undefined;
+  if (v.expires !== undefined && v.expires !== '') {
+    if (!isValidExpiryDay(v.expires)) return null;
+    expires = v.expires;
+  }
+  if (v.pinned !== undefined && typeof v.pinned !== 'boolean') return null;
+  if (v.pinProtected !== undefined && typeof v.pinProtected !== 'boolean') return null;
   const tags = parseInboxTags(v.tags) ?? [];
   const folder = parseInboxFolder(v.folder) ?? undefined;
+  const newFolder = parseInboxNewFolder(v.newFolder) ?? undefined;
   const url = v.url === '' ? '' : webUrl(v.url);
   if (url === null) return null;
+  const extraUrls: string[] = [];
+  if (v.extraUrls !== undefined) {
+    if (!Array.isArray(v.extraUrls) || v.extraUrls.length > INBOX_LOGINEDIT_LIMITS.extraUrls) return null;
+    const seen = new Set<string>();
+    for (const raw of v.extraUrls) {
+      const normalized = isAndroidAppUrl(raw) ? raw : webUrl(typeof raw === 'string' ? raw.trim() : raw);
+      if (!normalized) return null;
+      if (!seen.has(normalized)) {
+        seen.add(normalized);
+        extraUrls.push(normalized);
+      }
+    }
+  }
   if (!v.username && !v.password) return null;
-  return { name: v.name, url, username: v.username, password: v.password, totp, notes, tags, ...(folder ? { folder } : {}) };
+  return {
+    name: v.name,
+    url,
+    extraUrls,
+    username: v.username,
+    password: v.password,
+    totp,
+    notes,
+    fields,
+    ...(expires ? { expires } : {}),
+    pinned: v.pinned === true,
+    pinProtected: v.pinProtected === true,
+    tags,
+    ...(folder ? { folder } : {}),
+    ...(newFolder ? { newFolder } : {}),
+  };
 }
 
-// Spec: docs/contrib/passkeys.md (section 6, `loginedit`)
-const KNOWN_KINDS = new Set<string>(['clip', 'picture', 'login', 'note', 'loginedit', 'keyhalf']);
+// Spec: docs/contrib/passkeys.md (section 6, `loginedit`);
+// docs/internal/plans/phone-autofill-and-extension-parity.md (Track B2)
+const KNOWN_KINDS = new Set<string>(['clip', 'picture', 'tabs', 'login', 'loginplus', 'note', 'loginedit', 'logineditplus', 'card', 'cardedit', 'ssh', 'sshedit', 'keyhalf']);
+const EDIT_KINDS = new Set<string>(['loginedit', 'logineditplus', 'cardedit', 'sshedit']);
+
+function derivedCardTitle(name: string, cardNumber: string, cardholderName: string): string {
+  if (name.trim()) return name.trim();
+  const digits = cardNumber.replace(/\D/g, '');
+  if (digits.length >= 4) {
+    const network = detectCardNetwork(digits);
+    const last4 = digits.slice(-4);
+    return network ? `${network} ending in ${last4}` : `Card ending in ${last4}`;
+  }
+  return cardholderName.trim();
+}
 
 /** Whether the item of a row is on the server: pushed, or deleted and the
  *  delete pushed. Only then may the row go. */
@@ -856,58 +986,95 @@ async function adoptPage(
     else refuse.push(id);
   }
 
-  // A login edit: what it does to this device's Vault, decided before the
-  // claims, since only an edit that writes needs one.
-  // A login this device has not pulled is gone only when the server holds it
-  // as deleted, or this device deleted it before it reached the server.
-  const parsedEdits = new Map<string, { edit: InboxLoginEdit; itemId: string; trust: EditTrust; createdAt: string }>();
+  // Vault edits (`loginedit`, `cardedit`, `sshedit`): what each does to this
+  // device's Vault, decided before the claims, since only an edit that writes needs one.
+  const parsedEdits = new Map<string, { edit: ParsedVaultEdit; itemId: string; trust: EditTrust; createdAt: string }>();
   // The wait is counted on the server's clock, the one that stamped
-  // `created_at`: an app whose clock runs fast made a second login at once
-  // (beta #132). Asked only for a page with a login edit; no answer, no aging.
-  const serverNow = [...opened.values()].some((o) => o.row.kind === 'loginedit') ? await pass.clock() : null;
+  // `created_at`: an app whose clock runs fast made a second item at once
+  // (beta #132). Asked only for a page with a vault edit; no answer, no aging.
+  const serverNow = [...opened.values()].some((o) => EDIT_KINDS.has(o.row.kind)) ? await pass.clock() : null;
   const aged = (row: InboxRow) => serverNow !== null && serverNow - Date.parse(row.created_at) > EDIT_WAIT_MS;
   const requiredFrom = Date.parse((deps.queuedAtRequiredFrom !== undefined ? deps.queuedAtRequiredFrom : LOGINEDIT_QUEUED_AT_REQUIRED_FROM) ?? '');
+  const canPinProtect = () => (deps.hasPin ? deps.hasPin() : hasPin());
   for (const [id, { row, plain, itemId }] of opened) {
-    if (row.kind !== 'loginedit') continue;
-    const edit = parseInboxLoginEdit(decodeJson(plain), id);
-    const replayed = edit?.queuedAt !== undefined
-      ? Date.parse(row.created_at) - edit.queuedAt > EDIT_REPLAY_MS
+    if (!EDIT_KINDS.has(row.kind)) continue;
+    const raw = decodeJson(plain);
+    const parsed: ParsedVaultEdit | null =
+      row.kind === 'loginedit'
+        ? (() => { const e = parseInboxLoginEdit(raw, id); return e ? { kind: 'loginedit', edit: e } : null; })()
+        : row.kind === 'logineditplus'
+          ? (() => { const e = parseInboxLoginEdit(raw, id); return e ? { kind: 'logineditplus', edit: e } : null; })()
+          : row.kind === 'cardedit'
+            ? (() => { const e = parseInboxCardEdit(raw, id); return e ? { kind: 'cardedit', edit: e } : null; })()
+            : (() => { const e = parseInboxSshKeyEdit(raw, id); return e ? { kind: 'sshedit', edit: e } : null; })();
+    const replayed = parsed?.edit.queuedAt !== undefined
+      ? Date.parse(row.created_at) - parsed.edit.queuedAt > EDIT_REPLAY_MS
       : Number.isFinite(requiredFrom) && !(Date.parse(row.created_at) < requiredFrom);
-    if (!edit || replayed) {
+    if (!parsed || replayed) {
       refuse.push(id);
       continue;
     }
-    const trust = editTrust(edit, deps);
-    parsedEdits.set(id, { edit, itemId, trust: aged(row) && trust === 'wait' ? 'unproven' : trust, createdAt: row.created_at });
+    const trust = vaultEditTrust(parsed, deps);
+    parsedEdits.set(id, { edit: parsed, itemId, trust: aged(row) && trust === 'wait' ? 'unproven' : trust, createdAt: row.created_at });
   }
   const unseen: string[] = [];
   for (const { edit, trust } of parsedEdits.values()) {
-    if (edit.item && trust === 'proven' && !(await db.notes.get(edit.item))) unseen.push(edit.item);
+    if (edit.edit.item && trust === 'proven' && !(await db.notes.get(edit.edit.item))) unseen.push(edit.edit.item);
   }
   const editGone = await deps.store.tombstonedItems(unseen);
   if (unseen.length) for (const id of await unsyncedDeletes(now)) editGone.add(id);
-  // A login that has not arrived in EDIT_WAIT_MS is taken as gone.
+  // A target that has not arrived in EDIT_WAIT_MS is taken as gone.
   for (const [id, { edit }] of parsedEdits) {
     const row = opened.get(id)?.row;
-    if (edit.item && row && aged(row)) editGone.add(edit.item);
+    if (edit.edit.item && row && aged(row)) editGone.add(edit.edit.item);
   }
   const edits = new Map<string, EditPlan>();
-  for (const [id, { edit, itemId, trust, createdAt }] of parsedEdits) edits.set(id, await planEdit(edit, itemId, deps.pubkey, editGone, trust, createdAt));
+  for (const [id, { edit, itemId, trust, createdAt }] of parsedEdits) {
+    edits.set(id, await planEdit(edit, itemId, deps.pubkey, editGone, trust, createdAt, canPinProtect()));
+  }
+
+  // Pre-parse batch `tabs` rows so every tab's deterministic item id joins the
+  // tombstone and claim pass before any write happens.
+  const parsedTabs = new Map<string, { tabs: InboxTabs; itemIds: string[] }>();
+  const missingTabItemIds: string[] = [];
+  for (const [id, { row, plain }] of opened) {
+    if (row.kind !== 'tabs') continue;
+    const tabs = parseInboxTabs(decodeJson(plain), id);
+    if (!tabs) {
+      refuse.push(id);
+      continue;
+    }
+    const itemIds = tabs.tabs.map((_, i) => inboxTabItemId(deps.inboxSecret, id, i));
+    parsedTabs.set(id, { tabs, itemIds });
+    for (const tid of itemIds) {
+      if (!(await db.notes.get(tid))) missingTabItemIds.push(tid);
+    }
+  }
 
   // The rows whose item does not exist here yet. An item the server holds as
   // a tombstone, or one this device deleted before it reached the server,
   // was deleted: its row settles and is never built again. The others are
   // claimed, so one app builds each; another app's claim lasts 10 minutes.
-  // An edit that changes a login here is claimed the same way.
+  // An edit that changes an item here is claimed the same way.
   const missing = new Map<string, string>();
   for (const [id, { row, itemId }] of opened) {
-    if (row.kind === 'picture' || row.kind === 'keyhalf') continue;
-    if (row.kind === 'loginedit' && edits.get(id)?.step !== 'create') continue;
+    if (row.kind === 'picture' || row.kind === 'keyhalf' || row.kind === 'tabs') continue;
+    if (EDIT_KINDS.has(row.kind) && edits.get(id)?.step !== 'create') continue;
     if (!(await db.notes.get(itemId))) missing.set(id, itemId);
   }
-  const gone = await deps.store.tombstonedItems([...missing.values()]);
-  if (missing.size) for (const id of await unsyncedDeletes(now)) gone.add(id);
+  const gone = await deps.store.tombstonedItems([...missing.values(), ...missingTabItemIds]);
+  if (missing.size || missingTabItemIds.length) for (const id of await unsyncedDeletes(now)) gone.add(id);
   const unbuilt = [...missing].filter(([, itemId]) => !gone.has(itemId)).map(([id]) => id);
+  for (const [id, { itemIds }] of parsedTabs) {
+    let needsBuild = false;
+    for (const tid of itemIds) {
+      if (!gone.has(tid) && !(await db.notes.get(tid))) {
+        needsBuild = true;
+        break;
+      }
+    }
+    if (needsBuild) unbuilt.push(id);
+  }
   const applying = [...edits].filter(([, plan]) => plan.step === 'apply').map(([id]) => id);
   const mine = new Set(await deps.store.claimInbox([...unbuilt, ...applying], deps.deviceId));
 
@@ -916,23 +1083,23 @@ async function adoptPage(
   const decode = decodeJson;
   for (const [id, { row, plain, itemId }] of opened) {
     if (row.kind === 'picture' || row.kind === 'keyhalf') continue;
-    if (row.kind === 'loginedit') {
+    if (EDIT_KINDS.has(row.kind)) {
       const parsed = parsedEdits.get(id);
       if (!parsed) continue;
       // Planned again just before it runs, in the inbox's order (oldest
-      // first): an earlier edit of this pass may have changed the login
+      // first): an earlier edit of this pass may have changed the item
       // since the plans above, which only decided the claims. A plan that
       // now writes without a claim waits for the next pass (finding 5).
-      let plan = await planEdit(parsed.edit, itemId, deps.pubkey, editGone, parsed.trust, parsed.createdAt);
-      const login = parsed.edit.item ?? itemId;
-      // "The login already carries these values" proves nothing while an
-      // older edit of the same login is still to come: the newer row would
+      let plan = await planEdit(parsed.edit, itemId, deps.pubkey, editGone, parsed.trust, parsed.createdAt, canPinProtect());
+      const targetKey = parsed.edit.edit.item ?? itemId;
+      // "The item already carries these values" proves nothing while an
+      // older edit of the same item is still to come: the newer row would
       // settle first, and the older one would then stand.
-      if (plan.step === 'settle' && plan.record && unsettled.has(login)) plan = { step: 'wait' };
+      if (plan.step === 'settle' && plan.record && unsettled.has(targetKey)) plan = { step: 'wait' };
       // Nor does a newer edit run past an older one that waits (unclaimed,
       // or held by another app): the older one would run later and write
       // over it (beta #122).
-      if (plan.step === 'apply' && waitingEdits.has(login)) plan = { step: 'wait' };
+      if (plan.step === 'apply' && waitingEdits.has(targetKey)) plan = { step: 'wait' };
       if (plan.step === 'create' && gone.has(itemId)) {
         settled.push(id);
         continue;
@@ -940,15 +1107,62 @@ async function adoptPage(
       const outcome = await runEdit(plan, id, itemId, mine.has(id), deps, parsed.createdAt);
       if (outcome === 'settle') settled.push(id);
       else {
-        unsettled.add(login);
-        // A settled row that waits only for the push is not behind. Nor is
-        // one that waits for a logins key this app has not seen: its proof
-        // is unchecked, and any tag and any mac would hold every later edit
-        // of the login (beta #198 item 2). When its key arrives and a newer
-        // edit ran meanwhile, it settles without writing (planEdit).
-        if (outcome === 'wait' && plan.step !== 'settle' && parsed.trust !== 'wait') waitingEdits.add(login);
+        unsettled.add(targetKey);
+        if (outcome === 'wait' && plan.step !== 'settle' && parsed.trust !== 'wait') waitingEdits.add(targetKey);
         if (outcome === 'created') adopted += 1;
       }
+      continue;
+    }
+    if (row.kind === 'tabs') {
+      const batch = parsedTabs.get(id);
+      if (!batch) continue;
+      const { tabs, itemIds } = batch;
+      const tags = [...new Set((tabs.tags ?? []).map(normalizeTag).filter(Boolean))];
+      let missingAny = false;
+      for (const tid of itemIds) {
+        if (!gone.has(tid) && !(await db.notes.get(tid))) {
+          missingAny = true;
+          break;
+        }
+      }
+      if (missingAny) {
+        if (!mine.has(id) || !deps.isCurrent()) continue;
+        const baseFolderId = resolveInboxFolderTarget(tabs.folder, tabs.newFolder, deps);
+        for (let i = 0; i < tabs.tabs.length; i++) {
+          if (!deps.isCurrent()) {
+            stopped = true;
+            break;
+          }
+          const tid = itemIds[i]!;
+          if (gone.has(tid) || (await db.notes.get(tid))) continue;
+          const tab = tabs.tabs[i]!;
+          let tabFolderId = baseFolderId;
+          if (tabs.groupFolders && tab.group && (deps.foldersUnlocked?.() ?? false) && deps.ensureFolder) {
+            tabFolderId = deps.ensureFolder(tab.group, baseFolderId)?.id ?? baseFolderId;
+          }
+          await createNote(
+            tab.title.trim() || linkDomain(tab.url),
+            buildLinkBody(tab.url),
+            tags,
+            false,
+            'link',
+            tabFolderId,
+            { id: tid, counted: false },
+          );
+          adopted += 1;
+        }
+        if (stopped) break;
+      }
+      let allSettled = true;
+      for (const tid of itemIds) {
+        if (gone.has(tid)) continue;
+        const local = await db.notes.get(tid);
+        if (!local || !onServer(local)) {
+          allSettled = false;
+          break;
+        }
+      }
+      if (allSettled) settled.push(id);
       continue;
     }
     if (gone.has(itemId)) {
@@ -972,7 +1186,7 @@ async function adoptPage(
       else if (made === 'created') adopted += 1;
       continue;
     }
-    if (row.kind === 'login') {
+    if (row.kind === 'login' || row.kind === 'loginplus') {
       const login = parseLogin(decode(plain), id);
       if (!login) {
         refuse.push(id);
@@ -985,7 +1199,79 @@ async function adoptPage(
       if (!mine.has(id) || !deps.isCurrent()) continue;
       const body = serializeLoginBody({ url: login.url, username: login.username, password: login.password, totp: login.totp, notes: login.notes });
       const tags = [...new Set(login.tags.map(normalizeTag).filter(Boolean))];
-      await createNote(login.name || login.url || login.username, body, tags, false, 'login', resolveInboxFolder(login.folder, deps), { id: itemId, counted: false });
+      const baseTrackers = (login.extraUrls.length || login.fields.length)
+        ? withLoginExtras(undefined, { extraUrls: login.extraUrls, fields: toVaultFields(login.fields) })
+        : undefined;
+      const trackers = login.expires ? withVaultExpiry(baseTrackers, { day: login.expires }) : baseTrackers;
+      await createNote(login.name || login.url || login.username, body, tags, login.pinned, 'login', resolveInboxFolderTarget(login.folder, login.newFolder, deps), {
+        id: itemId,
+        counted: false,
+        pinProtected: login.pinProtected && canPinProtect(),
+        trackers,
+      });
+      adopted += 1;
+      continue;
+    }
+    if (row.kind === 'card') {
+      const card = parseInboxCard(decode(plain), id);
+      if (!card) {
+        refuse.push(id);
+        continue;
+      }
+      if (existing) {
+        if (onServer(existing)) settled.push(id);
+        continue;
+      }
+      if (!mine.has(id) || !deps.isCurrent()) continue;
+      const body = serializeCardBody({
+        cardholderName: card.cardholderName,
+        cardNumber: card.cardNumber,
+        expMonth: card.expMonth,
+        expYear: card.expYear,
+        cvv: card.cvv,
+        billingZip: card.billingZip ?? '',
+        notes: card.notes ?? '',
+      });
+      const tags = [...new Set((card.tags ?? []).map(normalizeTag).filter(Boolean))];
+      const title = derivedCardTitle(card.name, card.cardNumber, card.cardholderName);
+      const trackers = card.fields?.length ? withCardExtras(undefined, { fields: toVaultFields(card.fields) }) : undefined;
+      await createNote(title, body, tags, card.pinned === true, 'card', resolveInboxFolderTarget(card.folder, card.newFolder, deps), {
+        id: itemId,
+        counted: false,
+        pinProtected: card.pinProtected === true && canPinProtect(),
+        trackers,
+      });
+      adopted += 1;
+      continue;
+    }
+    if (row.kind === 'ssh') {
+      const ssh = parseInboxSshKey(decode(plain), id);
+      if (!ssh) {
+        refuse.push(id);
+        continue;
+      }
+      if (existing) {
+        if (onServer(existing)) settled.push(id);
+        continue;
+      }
+      if (!mine.has(id) || !deps.isCurrent()) continue;
+      const body = serializeSshKeyBody({
+        label: ssh.label,
+        host: ssh.host ?? '',
+        publicKey: ssh.publicKey,
+        privateKey: ssh.privateKey,
+        passphrase: ssh.passphrase,
+        notes: ssh.notes ?? '',
+      });
+      const tags = [...new Set((ssh.tags ?? []).map(normalizeTag).filter(Boolean))];
+      const baseTrackers = ssh.fields?.length ? withSshExtras(undefined, { fields: toVaultFields(ssh.fields) }) : undefined;
+      const trackers = ssh.expires ? withVaultExpiry(baseTrackers, { day: ssh.expires }) : baseTrackers;
+      await createNote(ssh.name || ssh.label || ssh.host || '', body, tags, ssh.pinned === true, 'ssh-key', resolveInboxFolderTarget(ssh.folder, ssh.newFolder, deps), {
+        id: itemId,
+        counted: false,
+        pinProtected: ssh.pinProtected === true && canPinProtect(),
+        trackers,
+      });
       adopted += 1;
       continue;
     }
@@ -1025,7 +1311,7 @@ async function adoptPage(
   return { adopted, settled: done.length, stopped, halves, unsigned };
 }
 
-function decodeJson(plain: Uint8Array): unknown {
+export function decodeJson(plain: Uint8Array): unknown {
   try {
     return JSON.parse(new TextDecoder().decode(plain));
   } catch {
@@ -1033,65 +1319,128 @@ function decodeJson(plain: Uint8Array): unknown {
   }
 }
 
-// ── Login edits from the extension ─────────────────────────────────
-// Spec: docs/contrib/passkeys.md (section 6, Adoption; P25)
+// ── Vault edits from the extension ─────────────────────────────────
+// Spec: docs/contrib/passkeys.md (section 6, Adoption; P25);
+// docs/internal/plans/phone-autofill-and-extension-parity.md (Track B2)
 
-/**
- * What a `loginedit` row does on this device:
- * - `settle`: applied here before (in `appliedInbox`), or the login already
- *   carries every value it sets (another app applied it); the row goes once
- *   that login is on the server, and only while it still holds every passkey
- *   the row added. A login that lost one (a conflict answer that took the
- *   other device's body) gets it again, under a claim: `apply` with the
- *   missing passkeys only, so no field is written twice.
- * - `wait`: the login is not on this device yet and the server does not hold
- *   it as deleted: it may arrive with the next pull.
- * - `apply`: change the login, under a claim.
- * - `create`: the login is gone, trashed, not a login, behind the PIN or
- *   read-only, the row names none, or its proof of unlock is missing or
- *   wrong (`EditTrust`): a new login under the row's derived id,
- *   as a `login` row makes. A guarded login never takes the edit, and a row
- *   that waited for it could wait until the inbox purge.
- * Spec: docs/contrib/passkeys.md (section 6, Adoption; P25), and the
- * code review of the built code (findings 7, 10, 13), and section 16.
- */
+type ParsedLoginEdit =
+  | { kind: 'loginedit'; edit: InboxLoginEdit }
+  | { kind: 'logineditplus'; edit: InboxLoginEdit };
+type ParsedVaultEdit =
+  | ParsedLoginEdit
+  | { kind: 'cardedit'; edit: InboxCardEdit }
+  | { kind: 'sshedit'; edit: InboxSshKeyEdit };
+
+function toVaultFields(fields: readonly InboxCustomField[]): LoginField[] {
+  return fields.map((f) => newLoginField(f.type, f.label, f.value));
+}
+
+function isInboxFieldType(type: string): type is InboxCustomField['type'] {
+  return type === 'text' || type === 'hidden' || type === 'question';
+}
+
+/** Replace the `text`/`hidden`/`question` fields on a vault item while reusing
+ *  existing field ids where possible and preserving any future field types the
+ *  extension does not model. */
+function mergeSetFields(existing: readonly LoginField[], next: readonly InboxCustomField[]): LoginField[] {
+  const preserved = existing.filter((f) => !isInboxFieldType(f.type));
+  const pool = existing.filter((f) => isInboxFieldType(f.type));
+  const used = new Set<number>();
+  const mapped: LoginField[] = next.map((f) => {
+    let idx = pool.findIndex((e, i) => !used.has(i) && e.label === f.label && e.value === f.value && e.type === f.type);
+    if (idx < 0) {
+      idx = pool.findIndex((e, i) => !used.has(i) && e.label === f.label && e.type === f.type);
+    }
+    if (idx >= 0) {
+      used.add(idx);
+      return { id: pool[idx]!.id, label: f.label, value: f.value, type: f.type };
+    }
+    return newLoginField(f.type, f.label, f.value);
+  });
+  return [...mapped, ...preserved];
+}
+
+function hasExactFields(existing: readonly LoginField[], want: readonly InboxCustomField[] | undefined): boolean {
+  if (want === undefined) return true;
+  const modeled = existing.filter((f) => isInboxFieldType(f.type));
+  if (modeled.length !== want.length) return false;
+  return want.every((w, i) => {
+    const cur = modeled[i]!;
+    return cur.label === w.label && cur.value === w.value && cur.type === w.type;
+  });
+}
+
+function hasAddedFields(existing: readonly LoginField[], added: readonly InboxCustomField[] | undefined): boolean {
+  if (!added?.length) return true;
+  const used = new Set<number>();
+  for (const want of added) {
+    const idx = existing.findIndex(
+      (f, i) => !used.has(i) && f.label === want.label && f.value === want.value && f.type === want.type,
+    );
+    if (idx < 0) return false;
+    used.add(idx);
+  }
+  return true;
+}
+
 type EditPlan =
   | { step: 'settle'; target: string; record: boolean }
+  | { step: 'drop' }
   | { step: 'wait' }
-  | { step: 'apply'; edit: InboxLoginEdit; target: string }
-  | { step: 'create'; edit: InboxLoginEdit };
+  | { step: 'apply'; edit: ParsedVaultEdit; target: string }
+  | { step: 'create'; edit: ParsedLoginEdit; forcePin?: boolean };
 
-/**
- * Whether a row may change the login it names: `proven` when its proof of
- * unlock checks under the logins key it names; `wait` while this app has not
- * seen that key yet; `unproven` for no proof or a wrong one, for a key the
- * apps retired (its entry is a tombstone, so it never comes back; beta #140
- * item 2), and for a row that names no login. An unproven row is a new
- * login, never a change. Once the tombstone itself is purged the tag reads
- * as not seen, and the row waits the 14 days as before.
- * Spec: docs/contrib/passkeys.md (section 16, finding 1)
- */
 type EditTrust = 'proven' | 'wait' | 'unproven';
 
-function editTrust(edit: InboxLoginEdit, deps: Pick<AdoptDeps, 'pubkey' | 'contentKey' | 'readKeys'>): EditTrust {
+function vaultEditTrust(parsed: ParsedVaultEdit, deps: Pick<AdoptDeps, 'pubkey' | 'contentKey' | 'readKeys'>): EditTrust {
+  const { kind, edit } = parsed;
   if (!edit.item || !edit.proof) return 'unproven';
   const keys = deps.readKeys();
   const p = loginsKeyFor(keys, deps.contentKey, edit.proof.tag);
   if (!p) return isRetiredLoginsKey(keys, edit.proof.tag) ? 'unproven' : 'wait';
-  return loginEditProofOk(edit.proof.mac, p, deps.pubkey, edit.id, edit.item) ? 'proven' : 'unproven';
+  return vaultEditProofOk(edit.proof.mac, p, deps.pubkey, kind, edit.id, edit.item) ? 'proven' : 'unproven';
+}
+
+function expectedNoteType(kind: VaultEditKind): 'login' | 'card' | 'ssh-key' {
+  return kind === 'loginedit' || kind === 'logineditplus' ? 'login' : kind === 'cardedit' ? 'card' : 'ssh-key';
+}
+
+/** A live vault item that takes edits: matching type, not deleted, trashed, behind PIN, or read-only. */
+function editableVaultItem(n: LocalNote | undefined, type: 'login' | 'card' | 'ssh-key'): n is LocalNote {
+  return !!n && n.type === type && n.deleted !== 1 && n.trashed !== 1 && n.pinProtected !== 1 && n.locked !== 1;
 }
 
 /** A live login that takes edits: not deleted, trashed, behind the PIN or read-only. */
-const editable = (n: LocalNote | undefined): n is LocalNote =>
-  !!n && n.type === 'login' && n.deleted !== 1 && n.trashed !== 1 && n.pinProtected !== 1 && n.locked !== 1;
+export const editableLogin = (n: LocalNote | undefined): n is LocalNote => editableVaultItem(n, 'login');
 
-/** Settle on this login, or give it back the passkeys of the row it lost. */
-async function settleOn(edit: InboxLoginEdit, target: string, record: boolean): Promise<EditPlan> {
-  const n = await db.notes.get(target);
-  if (editable(n)) {
-    const held = new Set(parseLoginBody(n.body).passkeys.map((p) => p.credentialId));
-    const missing = edit.addPasskeys.filter((p) => !held.has(p.credentialId));
-    if (missing.length) return { step: 'apply', edit: { ...edit, set: {}, addPasskeys: missing }, target };
+/** Settle on this item, or give a login back the passkeys of the row it lost. */
+async function settleOn(parsed: ParsedVaultEdit, target: string, record: boolean): Promise<EditPlan> {
+  if (parsed.kind === 'loginedit' || parsed.kind === 'logineditplus') {
+    const n = await db.notes.get(target);
+    if (editableLogin(n)) {
+      const held = new Set(parseLoginBody(n.body).passkeys.map((p) => p.credentialId));
+      const missing = parsed.edit.addPasskeys.filter((p) => !held.has(p.credentialId));
+      if (missing.length) {
+        return {
+          step: 'apply',
+          edit: {
+            kind: parsed.kind,
+            edit: {
+              ...parsed.edit,
+              set: {},
+              addPasskeys: missing,
+              setExtraUrls: undefined,
+              addExtraUrls: undefined,
+              pinned: undefined,
+              pinProtected: undefined,
+              addFields: undefined,
+              setFields: undefined,
+            },
+          },
+          target,
+        };
+      }
+    }
   }
   return { step: 'settle', target, record };
 }
@@ -1105,27 +1454,68 @@ async function newerEditApplied(account: string, item: string, createdAt: string
   return records.some((r) => r.item === item && typeof r.rowAt === 'string' && Date.parse(r.rowAt) > at);
 }
 
-async function planEdit(edit: InboxLoginEdit, itemId: string, account: string, gone: Set<string>, trust: EditTrust, createdAt: string): Promise<EditPlan> {
-  const applied = await db.appliedInbox.get(edit.id);
-  if (applied && applied.account === account) return settleOn(edit, applied.item, false);
+async function planEdit(
+  parsed: ParsedVaultEdit,
+  itemId: string,
+  account: string,
+  gone: Set<string>,
+  trust: EditTrust,
+  createdAt: string,
+  canPinProtect: boolean,
+): Promise<EditPlan> {
+  const applied = await db.appliedInbox.get(parsed.edit.id);
+  if (applied && applied.account === account) return settleOn(parsed, applied.item, false);
   if (trust === 'wait') return { step: 'wait' };
-  // An unproven row never reads the login it names: it is a new login.
-  const target = trust === 'proven' && edit.item ? await db.notes.get(edit.item) : undefined;
-  if (trust === 'proven' && edit.item && !target && !gone.has(edit.item)) return { step: 'wait' };
-  if (!editable(target)) {
-    // A new login made before (by this app, or another app's and pulled).
-    if (await db.notes.get(itemId)) return settleOn(edit, itemId, true);
-    return { step: 'create', edit };
+  const targetId = parsed.edit.item;
+  // An unproven row never reads the item it names: it creates a new item.
+  const target = trust === 'proven' && targetId ? await db.notes.get(targetId) : undefined;
+  if (trust === 'proven' && targetId && !target && !gone.has(targetId)) return { step: 'wait' };
+  const targetWasPin = target?.pinProtected === 1;
+  if (!editableVaultItem(target, expectedNoteType(parsed.kind))) {
+    // Only login edits fall back to creating a new item (to rescue passkeys,
+    // and login `base` never carries a password). Card and SSH edits carry no
+    // passkeys: when their target is deleted, trashed, behind PIN, or unproven,
+    // settle (drop) the row so a deleted item never resurrects, a PIN-protected
+    // item never gets an open twin, and unproven edits never bypass note quota.
+    if (parsed.kind === 'cardedit' || parsed.kind === 'sshedit') {
+      return { step: 'drop' };
+    }
+    // A new item made before (by this app, or another app's and pulled).
+    if (await db.notes.get(itemId)) return settleOn(parsed, itemId, true);
+    // Preserve PIN protection if the target login turned PIN-protected before adoption.
+    return { step: 'create', edit: parsed, forcePin: targetWasPin };
   }
-  if (carriesEdit(target, edit)) return { step: 'settle', target: target.id, record: true };
-  // A newer edit of this login ran first (this row waited for its logins
-  // key): its values stand, and this row adds only the passkeys it carries.
-  if (await newerEditApplied(account, target.id, createdAt)) return settleOn({ ...edit, set: {} }, target.id, true);
-  return { step: 'apply', edit, target: target.id };
+  if (carriesVaultEdit(target, parsed, canPinProtect)) return { step: 'settle', target: target.id, record: true };
+  // A newer edit of this item ran first (this row waited for its logins key):
+  // its values stand, and a login edit adds only the passkeys it carries.
+  if (await newerEditApplied(account, target.id, createdAt)) {
+    if (parsed.kind === 'loginedit' || parsed.kind === 'logineditplus') {
+      return settleOn({
+        kind: parsed.kind,
+        edit: {
+          ...parsed.edit,
+          set: {},
+          setExtraUrls: undefined,
+          addExtraUrls: undefined,
+          pinned: undefined,
+          pinProtected: undefined,
+          addFields: undefined,
+          setFields: undefined,
+          setExpires: undefined,
+        },
+      }, target.id, true);
+    }
+    return { step: 'settle', target: target.id, record: true };
+  }
+  return { step: 'apply', edit: parsed, target: target.id };
 }
 
 /** Whether a login already holds every value an edit sets. */
-function carriesEdit(n: Pick<LocalNote, 'title' | 'body'>, edit: InboxLoginEdit): boolean {
+export function carriesLoginEdit(
+  n: Pick<LocalNote, 'title' | 'body' | 'trackers'> & Partial<Pick<LocalNote, 'starred' | 'pinProtected'>>,
+  edit: InboxLoginEdit,
+  canPinProtect = false,
+): boolean {
   const l = parseLoginBody(n.body);
   const { name, ...fields } = edit.set;
   if (name !== undefined && n.title !== name) return false;
@@ -1133,12 +1523,67 @@ function carriesEdit(n: Pick<LocalNote, 'title' | 'body'>, edit: InboxLoginEdit)
     if (l[key] !== value) return false;
   }
   const ids = new Set(l.passkeys.map((p) => p.credentialId));
-  return edit.addPasskeys.every((p) => ids.has(p.credentialId));
+  if (!edit.addPasskeys.every((p) => ids.has(p.credentialId))) return false;
+  const loginExtras = loginExtrasOf(n.trackers);
+  const extra = loginExtras.extraUrls;
+  if (edit.setExtraUrls !== undefined) {
+    const existingWeb = extra.filter((u) => webUrl(u) !== null);
+    if (existingWeb.length !== edit.setExtraUrls.length) return false;
+    if (existingWeb.some((u, i) => u !== edit.setExtraUrls![i])) return false;
+  }
+  if (edit.addExtraUrls?.length) {
+    const have = new Set(extra);
+    if (!edit.addExtraUrls.every((u) => have.has(u))) return false;
+  }
+  if (!hasAddedFields(loginExtras.fields, edit.addFields)) return false;
+  if (!hasExactFields(loginExtras.fields, edit.setFields)) return false;
+  if (edit.pinned !== undefined && ((n.starred ?? 0) === 1) !== edit.pinned) return false;
+  if (edit.pinProtected === true && canPinProtect && (n.pinProtected ?? 0) !== 1) return false;
+  if (edit.setExpires !== undefined && storedVaultExpiryDay(n.trackers) !== edit.setExpires) return false;
+  if (editedLoginTrackers(n.trackers, edit, l.url) !== n.trackers) return false;
+  return true;
+}
+
+function carriesCardEdit(n: LocalNote, edit: InboxCardEdit, canPinProtect: boolean): boolean {
+  const c = parseCardBody(n.body);
+  const { name, ...fields } = edit.set;
+  if (name !== undefined && n.title !== name) return false;
+  for (const [key, value] of Object.entries(fields) as [keyof typeof fields, string][]) {
+    if (c[key] !== value) return false;
+  }
+  const cardFields = cardExtrasOf(n.trackers).fields;
+  if (!hasAddedFields(cardFields, edit.addFields)) return false;
+  if (!hasExactFields(cardFields, edit.setFields)) return false;
+  if (edit.pinned !== undefined && (n.starred === 1) !== edit.pinned) return false;
+  if (edit.pinProtected === true && canPinProtect && n.pinProtected !== 1) return false;
+  return true;
+}
+
+function carriesSshEdit(n: LocalNote, edit: InboxSshKeyEdit, canPinProtect: boolean): boolean {
+  const s = parseSshKeyBody(n.body);
+  const { name, ...fields } = edit.set;
+  if (name !== undefined && n.title !== name) return false;
+  for (const [key, value] of Object.entries(fields) as [keyof typeof fields, string][]) {
+    if (s[key] !== value) return false;
+  }
+  const sshFields = sshExtrasOf(n.trackers).fields;
+  if (!hasAddedFields(sshFields, edit.addFields)) return false;
+  if (!hasExactFields(sshFields, edit.setFields)) return false;
+  if (edit.pinned !== undefined && (n.starred === 1) !== edit.pinned) return false;
+  if (edit.pinProtected === true && canPinProtect && n.pinProtected !== 1) return false;
+  if (edit.setExpires !== undefined && storedVaultExpiryDay(n.trackers) !== edit.setExpires) return false;
+  return true;
+}
+
+function carriesVaultEdit(n: LocalNote, parsed: ParsedVaultEdit, canPinProtect: boolean): boolean {
+  if (parsed.kind === 'loginedit' || parsed.kind === 'logineditplus') return carriesLoginEdit(n, parsed.edit, canPinProtect);
+  if (parsed.kind === 'cardedit') return carriesCardEdit(n, parsed.edit, canPinProtect);
+  return carriesSshEdit(n, parsed.edit, canPinProtect);
 }
 
 /** The login body with an edit applied: each set field, and the passkeys
  *  added by credential id, an equal id replaced. Every other key stays. */
-function editedLoginBody(body: string, edit: InboxLoginEdit): string {
+export function editedLoginBody(body: string, edit: InboxLoginEdit): string {
   const l = parseLoginBody(body);
   const { name: _name, ...fields } = edit.set;
   const added = new Set(edit.addPasskeys.map((p) => p.credentialId));
@@ -1148,8 +1593,176 @@ function editedLoginBody(body: string, edit: InboxLoginEdit): string {
   );
 }
 
+function editedCardBody(body: string, edit: InboxCardEdit): string {
+  const c = parseCardBody(body);
+  const { name: _name, ...fields } = edit.set;
+  return serializeCardBody({ ...c, ...fields }, body);
+}
+
+/** Only fields explicitly present in `edit.set` are written: existing privateKey,
+ *  passphrase, and notes remain untouched when absent from `edit.set`. */
+function editedSshBody(body: string, edit: InboxSshKeyEdit): string {
+  const s = parseSshKeyBody(body);
+  const { name: _name, ...fields } = edit.set;
+  return serializeSshKeyBody({ ...s, ...fields }, body);
+}
+
+/** The trackers map with `setExtraUrls` / `addExtraUrls` / `setFields` / `addFields` applied via `withLoginExtras`.
+ *  `setExtraUrls` replaces web URLs while preserving non-web `androidapp://` and
+ *  `android:apk-key-hash:` phone app bindings. When `edit.set.url` replaces a
+ *  non-web primary body URL (e.g. `androidapp://...` from import), that non-web
+ *  URL is moved into `extraUrls` instead of dropped; when the body URL was empty
+ *  or non-web and `edit.base.url` came from `extraUrls`, the replaced web URL is
+ *  removed from `extraUrls` when `setExtraUrls` is not sent. */
+export function editedLoginTrackers(
+  trackers: Record<string, unknown> | undefined,
+  edit: InboxLoginEdit,
+  currentBodyUrl?: string,
+): Record<string, unknown> | undefined {
+  const replacingNonWebPrimary =
+    edit.set.url !== undefined &&
+    !!currentBodyUrl?.trim() &&
+    webUrl(currentBodyUrl) === null &&
+    currentBodyUrl.trim() !== edit.set.url;
+  const replacingExtraPrimary =
+    edit.set.url !== undefined &&
+    edit.setExtraUrls === undefined &&
+    webUrl(currentBodyUrl ?? '') === null &&
+    !!edit.base?.url;
+  const expiryChanging = edit.setExpires !== undefined && storedVaultExpiryDay(trackers) !== edit.setExpires;
+  if (
+    !replacingNonWebPrimary &&
+    !replacingExtraPrimary &&
+    edit.setExtraUrls === undefined &&
+    !edit.addExtraUrls?.length &&
+    !edit.addFields?.length &&
+    edit.setFields === undefined &&
+    !expiryChanging
+  ) {
+    return trackers;
+  }
+  const prev = loginExtrasOf(trackers);
+  let nextUrls: string[];
+  if (edit.setExtraUrls !== undefined) {
+    const preservedNonWeb = prev.extraUrls.filter((u) => webUrl(u) === null);
+    const seen = new Set<string>();
+    nextUrls = [];
+    for (const u of [...edit.setExtraUrls, ...preservedNonWeb]) {
+      if (!seen.has(u)) {
+        seen.add(u);
+        nextUrls.push(u);
+      }
+    }
+  } else {
+    nextUrls = [...prev.extraUrls];
+    if (replacingExtraPrimary && edit.base?.url) {
+      const baseNorm = webUrl(edit.base.url);
+      const dropIdx = nextUrls.findIndex((u) => u === edit.base!.url || (baseNorm !== null && webUrl(u) === baseNorm));
+      if (dropIdx >= 0) nextUrls.splice(dropIdx, 1);
+    }
+  }
+  if (replacingNonWebPrimary && currentBodyUrl) {
+    const trimmed = currentBodyUrl.trim();
+    if (!nextUrls.includes(trimmed)) nextUrls.push(trimmed);
+  }
+  if (edit.addExtraUrls?.length) {
+    const seen = new Set(nextUrls);
+    for (const u of edit.addExtraUrls) {
+      if (!seen.has(u)) {
+        seen.add(u);
+        nextUrls.push(u);
+      }
+    }
+  }
+  const urlsUnchanged = nextUrls.length === prev.extraUrls.length && nextUrls.every((u, i) => u === prev.extraUrls[i]);
+  const fieldsUnchanged = edit.setFields !== undefined
+    ? hasExactFields(prev.fields, edit.setFields)
+    : !edit.addFields?.length;
+  if (urlsUnchanged && fieldsUnchanged && !expiryChanging) return trackers;
+  const nextFields = edit.setFields !== undefined
+    ? mergeSetFields(prev.fields, edit.setFields)
+    : [...prev.fields, ...(edit.addFields?.length ? toVaultFields(edit.addFields) : [])];
+  let out = (!urlsUnchanged || !fieldsUnchanged)
+    ? withLoginExtras(trackers, { extraUrls: nextUrls, fields: nextFields })
+    : trackers;
+  if (expiryChanging) out = withVaultExpiry(out, { day: edit.setExpires });
+  return out;
+}
+
+function editedCardTrackers(
+  trackers: Record<string, unknown> | undefined,
+  edit: InboxCardEdit,
+): Record<string, unknown> | undefined {
+  if (edit.setFields === undefined && !edit.addFields?.length) return trackers;
+  const prev = cardExtrasOf(trackers);
+  if (edit.setFields !== undefined) {
+    if (hasExactFields(prev.fields, edit.setFields)) return trackers;
+    return withCardExtras(trackers, { fields: mergeSetFields(prev.fields, edit.setFields) });
+  }
+  return withCardExtras(trackers, { fields: [...prev.fields, ...toVaultFields(edit.addFields!)] });
+}
+
+function editedSshTrackers(
+  trackers: Record<string, unknown> | undefined,
+  edit: InboxSshKeyEdit,
+): Record<string, unknown> | undefined {
+  const expiryChanging = edit.setExpires !== undefined && storedVaultExpiryDay(trackers) !== edit.setExpires;
+  if (edit.setFields === undefined && !edit.addFields?.length && !expiryChanging) return trackers;
+  let out = trackers;
+  if (edit.setFields !== undefined || edit.addFields?.length) {
+    const prev = sshExtrasOf(out);
+    if (edit.setFields !== undefined) {
+      if (!hasExactFields(prev.fields, edit.setFields)) {
+        out = withSshExtras(out, { fields: mergeSetFields(prev.fields, edit.setFields) });
+      }
+    } else if (edit.addFields?.length) {
+      out = withSshExtras(out, { fields: [...prev.fields, ...toVaultFields(edit.addFields)] });
+    }
+  }
+  if (expiryChanging) out = withVaultExpiry(out, { day: edit.setExpires });
+  return out;
+}
+
 async function recordApplied(id: string, account: string, item: string, now: number, rowAt?: string): Promise<void> {
   await db.appliedInbox.put({ id, account, item, at: new Date(now).toISOString(), ...(rowAt ? { rowAt } : {}) });
+}
+
+function buildEditPatch(
+  current: LocalNote,
+  parsed: ParsedVaultEdit,
+  canPinProtect: boolean,
+): { title?: string; body?: string; trackers?: Record<string, unknown>; starred?: number; pinProtected?: number } | null {
+  if (!editableVaultItem(current, expectedNoteType(parsed.kind))) return null;
+  const body =
+    parsed.kind === 'loginedit' || parsed.kind === 'logineditplus'
+      ? editedLoginBody(current.body, parsed.edit)
+      : parsed.kind === 'cardedit'
+        ? editedCardBody(current.body, parsed.edit)
+        : editedSshBody(current.body, parsed.edit);
+  const title = parsed.edit.set.name ?? current.title;
+  const trackers =
+    parsed.kind === 'loginedit' || parsed.kind === 'logineditplus'
+      ? editedLoginTrackers(current.trackers, parsed.edit, parseLoginBody(current.body).url)
+      : parsed.kind === 'cardedit'
+        ? editedCardTrackers(current.trackers, parsed.edit)
+        : editedSshTrackers(current.trackers, parsed.edit);
+  const nextStarred = parsed.edit.pinned !== undefined ? (parsed.edit.pinned ? 1 : 0) : current.starred;
+  // One-way only: extension edits may enable PIN protection when a PIN exists, never clear it.
+  const nextPin = parsed.edit.pinProtected === true && canPinProtect ? 1 : current.pinProtected;
+  const changed =
+    body !== current.body ||
+    title !== current.title ||
+    trackers !== current.trackers ||
+    nextStarred !== current.starred ||
+    nextPin !== current.pinProtected;
+  if (!changed) return null;
+  return {
+    ...(body !== current.body ? { body } : {}),
+    ...(title !== current.title ? { title } : {}),
+    ...(trackers !== current.trackers ? { trackers } : {}),
+    ...(nextStarred !== current.starred ? { starred: nextStarred } : {}),
+    ...(nextPin !== current.pinProtected ? { pinProtected: nextPin } : {}),
+  };
 }
 
 async function runEdit(
@@ -1161,36 +1774,36 @@ async function runEdit(
   rowAt?: string,
 ): Promise<'settle' | 'created' | 'applied' | 'wait'> {
   const now = deps.now?.() ?? Date.now();
+  const canPinProtect = deps.hasPin ? deps.hasPin() : hasPin();
   if (plan.step === 'wait') return 'wait';
+  if (plan.step === 'drop') return 'settle';
   if (plan.step === 'settle') {
     if (plan.record && deps.isCurrent()) await recordApplied(rowId, deps.pubkey, plan.target, now, rowAt);
     const n = await db.notes.get(plan.target);
-    // A login purged from this device has nothing left to push.
+    // An item purged from this device has nothing left to push.
     return !n || onServer(n) ? 'settle' : 'wait';
   }
   if (!claimed || !deps.isCurrent()) return 'wait';
   if (plan.step === 'apply') {
-    const { edit } = plan;
-    // The login as it is goes into the replaced copies first, so its History
-    // window offers it back: an edit can replace a password or a 2FA key, and
-    // the save path keeps no version of its own (finding 9).
+    const parsed = plan.edit;
+    // The item as it is goes into the replaced copies first, so its History
+    // window offers it back: an edit can replace a password, card, or SSH key.
     const before = await db.notes.get(plan.target);
-    if (editable(before) && (editedLoginBody(before.body, edit) !== before.body || (edit.set.name ?? before.title) !== before.title)) {
+    if (before && buildEditPatch(before, parsed, canPinProtect)) {
       await keepCurrentText(before, now);
     }
     // The patch is built from the row inside the write's own transaction, so
     // an edit landing meanwhile is not written over.
-    const written = await updateNoteFrom(plan.target, (current) => {
-      if (!editable(current)) return null;
-      const body = editedLoginBody(current.body, edit);
-      const title = edit.set.name ?? current.title;
-      return body === current.body && title === current.title ? null : { body, title };
-    });
+    const written = await updateNoteFrom(plan.target, (current) => buildEditPatch(current, parsed, canPinProtect));
     if (!written) return 'wait';
     await recordApplied(rowId, deps.pubkey, plan.target, now, rowAt);
     return 'applied';
   }
-  const { edit } = plan;
+  const { edit } = plan.edit;
+  // When copying pinProtected from a target that is already behind PIN, preserve it
+  // even if PIN settings have not finished syncing to this device yet.
+  const wantPin = plan.forcePin === true || (edit.pinProtected === true && canPinProtect);
+  const wantStar = edit.pinned === true;
   const base = edit.base ?? { name: '', username: '', url: '' };
   const body = editedLoginBody(
     serializeLoginBody({ url: base.url, username: base.username, password: '', totp: '', notes: '' }),
@@ -1198,7 +1811,13 @@ async function runEdit(
   );
   const l = parseLoginBody(body);
   const title = edit.set.name ?? base.name;
-  await createNote(title || l.url || l.username || edit.addPasskeys[0]?.rpId || '', body, [], false, 'login', null, { id: itemId, counted: false });
+  const trackers = editedLoginTrackers(undefined, edit);
+  await createNote(title || l.url || l.username || edit.addPasskeys[0]?.rpId || '', body, [], wantStar, 'login', null, {
+    id: itemId,
+    counted: false,
+    pinProtected: wantPin,
+    trackers,
+  });
   await recordApplied(rowId, deps.pubkey, itemId, now, rowAt);
   return 'created';
 }
@@ -1220,13 +1839,29 @@ function resolveInboxFolder(folder: string | undefined, deps: Pick<AdoptDeps, 'h
   return deps.hasFolder?.(folder) ? folder : null;
 }
 
-function inboxNoteFolder(note: InboxNote, deps: Pick<ExtensionSyncDeps, 'agentFolder' | 'hasFolder' | 'foldersUnlocked'>, client?: string | null): string | null {
+/** Resolve an inbox folder target: creates (or reuses by name) `newFolder` when
+ *  requested and Pro folders are unlocked; otherwise resolves an existing folder id. */
+function resolveInboxFolderTarget(
+  folder: string | undefined,
+  newFolder: InboxNewFolder | undefined,
+  deps: Pick<AdoptDeps, 'hasFolder' | 'ensureFolder' | 'foldersUnlocked'>,
+): string | null {
+  if (!(deps.foldersUnlocked?.() ?? false)) return null;
+  if (newFolder && deps.ensureFolder) {
+    const parentId = newFolder.parentId && deps.hasFolder?.(newFolder.parentId) ? newFolder.parentId : null;
+    const made = deps.ensureFolder(newFolder.name, parentId);
+    if (made) return made.id;
+  }
+  return resolveInboxFolder(folder, deps);
+}
+
+function inboxNoteFolder(note: InboxNote, deps: Pick<ExtensionSyncDeps, 'agentFolder' | 'hasFolder' | 'ensureFolder' | 'foldersUnlocked'>, client?: string | null): string | null {
   if (client === 'cli' || !note.from) return deps.agentFolder?.() ?? null;
   if (note.from === 'quick') {
     if (deps.foldersUnlocked && !deps.foldersUnlocked()) return null;
     return note.folder && deps.hasFolder?.(note.folder) ? note.folder : null;
   }
-  return resolveInboxFolder(note.folder, deps);
+  return resolveInboxFolderTarget(note.folder, note.newFolder, deps);
 }
 
 /**
@@ -1239,7 +1874,7 @@ function inboxNoteFolder(note: InboxNote, deps: Pick<ExtensionSyncDeps, 'agentFo
 export async function createInboxNote(
   note: InboxNote,
   itemId: string,
-  deps: Pick<ExtensionSyncDeps, 'agentFolder' | 'hasFolder' | 'foldersUnlocked' | 'isCurrent'>,
+  deps: Pick<ExtensionSyncDeps, 'agentFolder' | 'hasFolder' | 'ensureFolder' | 'foldersUnlocked' | 'isCurrent'>,
   client?: string | null,
 ): Promise<'created' | 'refused' | 'stopped'> {
   const { inboxNoteBody } = await import('@notes/clipper');
@@ -1255,9 +1890,10 @@ export async function createInboxNote(
  * The clip as the in-app clipper saves it: a bookmark row makes the bookmark,
  * a note row makes only the note, which names its page in `clipSource`
  * (issue 703: a second bookmark item doubled every clip); when the note
- * checks refuse it, the bookmark stands in. `none`: there was nothing to
- * create. `stopped`: the sign-in changed during the build; nothing more is
- * written, nothing settles.
+ * checks refuse it, the bookmark stands in. Duplicate bookmark URLs are never
+ * dropped so the same URL can live in multiple folders or tag sets (#998).
+ * `stopped`: the sign-in changed during the build; nothing more is written,
+ * nothing settles.
  */
 async function adoptClip(
   deps: AdoptDeps,
@@ -1266,11 +1902,9 @@ async function adoptClip(
   held: ({ type: string; bytes: Uint8Array } | undefined)[],
 ): Promise<'created' | 'none' | 'stopped'> {
   const tags = [...new Set(clip.tags.map(normalizeTag).filter(Boolean))];
-  const folderId = resolveInboxFolder(clip.folder, deps);
+  const folderId = resolveInboxFolderTarget(clip.folder, clip.newFolder, deps);
   const saveBookmark = async (): Promise<'created' | 'none' | 'stopped'> => {
-    const bookmarked = buildLinkKeyMap(await liveNotesOfType(['link'])).has(linkDedupeKey(clip.url));
     if (!deps.isCurrent()) return 'stopped';
-    if (bookmarked) return 'none';
     await createNote(clip.title, buildLinkBody(clip.url), tags, false, 'link', folderId, { id: itemId, counted: false });
     return 'created';
   };
@@ -1344,13 +1978,79 @@ function writeMemo(memo: CopyMemo): void {
 /** The vault types the extension shows, and the bookmarks. */
 const COPY_TYPES: LocalNote['type'][] = ['login', 'card', 'ssh-key', 'link'];
 
+/** Bounded copy of notes and custom fields for a vault item copy row.
+ *  Items with oversized notes, oversized fields, or unknown field types set
+ *  `*Omitted` so the extension preserves app values instead of overwriting them.
+ *  `fitCopyEntry` then checks the whole serialized UTF-8 byte budget so
+ *  multi-byte text (CJK/emoji) or large keys/passkeys step down cleanly
+ *  instead of overflowing COPY_ROW_MAX_CHARS (65,536 base64 chars = 49,152 raw bytes). */
+const COPY_FIELDS_MAX_UTF8 = 24_000;
+// Base64 of (49,000 + 16-byte AEAD tag) = 65,356 chars <= COPY_ROW_MAX_CHARS (65,536).
+const COPY_ENTRY_MAX_UTF8 = 49_000;
+const utf8Encoder = new TextEncoder();
+const utf8ByteLength = (s: string): number => utf8Encoder.encode(s).length;
+
+function fitCopyEntry(entry: CopyEntry): CopyEntry {
+  if (entry.kind === 'bookmark') return entry;
+  if (utf8ByteLength(JSON.stringify(entry)) <= COPY_ENTRY_MAX_UTF8) return entry;
+  let cur: CopyEntry = entry;
+  if ('fields' in cur && cur.fields) {
+    const { fields: _f, ...rest } = cur;
+    cur = { ...rest, fieldsOmitted: true } as CopyEntry;
+    if (utf8ByteLength(JSON.stringify(cur)) <= COPY_ENTRY_MAX_UTF8) return cur;
+  }
+  if ('notes' in cur && cur.notes) {
+    const { notes: _n, ...rest } = cur;
+    cur = { ...rest, notesOmitted: true } as CopyEntry;
+  }
+  return cur;
+}
+
+function copyVaultExtras(
+  notes: string,
+  fields: readonly LoginField[],
+): { extrasV: 1; notes?: string; notesOmitted?: true; fields?: InboxCustomField[]; fieldsOmitted?: true } {
+  const out: { extrasV: 1; notes?: string; notesOmitted?: true; fields?: InboxCustomField[]; fieldsOmitted?: true } = { extrasV: 1 };
+  if (notes.length > INBOX_CARD_LIMITS.notes || utf8ByteLength(notes) > COPY_FIELDS_MAX_UTF8) {
+    out.notesOmitted = true;
+  } else if (notes) {
+    out.notes = notes;
+  }
+  if (fields.length > 0) {
+    let fits = fields.length <= INBOX_CUSTOM_FIELD_LIMITS.count;
+    const mapped: InboxCustomField[] = [];
+    if (fits) {
+      for (const f of fields) {
+        if (
+          !isInboxFieldType(f.type) ||
+          f.label.length > INBOX_CUSTOM_FIELD_LIMITS.label ||
+          f.value.length > INBOX_CUSTOM_FIELD_LIMITS.value ||
+          (f.value && !f.label.trim())
+        ) {
+          fits = false;
+          break;
+        }
+        mapped.push({ label: f.label, value: f.value, type: f.type });
+      }
+    }
+    if (fits && utf8ByteLength(JSON.stringify(mapped)) <= COPY_FIELDS_MAX_UTF8) {
+      out.fields = mapped;
+    } else {
+      out.fieldsOmitted = true;
+    }
+  }
+  return out;
+}
+
 /**
  * The items the extension may show, as copy entries: not trashed, not
  * deleted, and not behind the app's PIN, which the extension's own PIN does
- * not replace. Each carries only what the extension shows: never an item's
- * notes, a card's billing address, a private key or its passphrase.
+ * not replace. Each carries what the extension shows and edits (including a
+ * card's billing ZIP, an SSH key's label, and each vault item's notes and
+ * custom fields when they fit the copy bounds): never an SSH key's private
+ * key or its passphrase.
  */
-async function vaultCopy(): Promise<CopyEntry[]> {
+export async function vaultCopy(): Promise<CopyEntry[]> {
   const rows = (await liveNotesOfType(COPY_TYPES)).filter((n) => n.trashed !== 1 && n.pinProtected !== 1);
   // A bookmark names the note its page was clipped into; the notes are read
   // once a pass, and only while there is a bookmark to name one.
@@ -1362,25 +2062,50 @@ async function vaultCopy(): Promise<CopyEntry[]> {
     const base: Pick<CopyEntry, 'v' | 'item' | 'name' | 'pinned'> = { v: COPY_VERSION, item: n.id, name: n.title, pinned: n.starred === 1 };
     if (n.type === 'login') {
       const l = parseLoginBody(n.body);
-      const extra = loginExtrasOf(n.trackers).extraUrls;
+      const extras = loginExtrasOf(n.trackers);
+      const expires = storedVaultExpiryDay(n.trackers);
       // A login's site passkeys go with it, for the extension to sign with.
       // Spec: docs/contrib/passkeys.md (section 5.3)
       out.push({
-        ...base, kind: 'login', username: l.username, password: l.password, totp: l.totp, urls: [l.url, ...extra].filter(Boolean),
+        ...base, ...copyVaultExtras(l.notes, extras.fields),
+        kind: 'login', username: l.username, password: l.password, totp: l.totp, urls: [l.url, ...extras.extraUrls].filter(Boolean),
         ...(l.passkeys.length ? { passkeys: l.passkeys } : {}),
+        ...(expires ? { expires } : {}),
       });
     } else if (n.type === 'card') {
       const c = parseCardBody(n.body);
-      out.push({ ...base, kind: 'card', holder: c.cardholderName, number: c.cardNumber, expMonth: c.expMonth, expYear: c.expYear, cvv: c.cvv, network: detectCardNetwork(c.cardNumber) });
+      out.push({
+        ...base,
+        ...copyVaultExtras(c.notes, cardExtrasOf(n.trackers).fields),
+        kind: 'card',
+        holder: c.cardholderName,
+        number: c.cardNumber,
+        expMonth: c.expMonth,
+        expYear: c.expYear,
+        cvv: c.cvv,
+        network: detectCardNetwork(c.cardNumber),
+        ...(c.billingZip ? { billingZip: c.billingZip } : {}),
+      });
     } else if (n.type === 'ssh-key') {
-      const { publicKey } = parseSshKeyBody(n.body);
-      out.push({ ...base, kind: 'ssh', publicKey, fingerprint: await sshKeyFingerprint(publicKey), keyType: sshKeyType(publicKey) });
+      const { label, host, publicKey, notes } = parseSshKeyBody(n.body);
+      const expires = storedVaultExpiryDay(n.trackers);
+      out.push({
+        ...base,
+        ...copyVaultExtras(notes, sshExtrasOf(n.trackers).fields),
+        kind: 'ssh',
+        ...(label ? { label } : {}),
+        ...(host ? { host } : {}),
+        publicKey,
+        fingerprint: await sshKeyFingerprint(publicKey),
+        keyType: sshKeyType(publicKey),
+        ...(expires ? { expires } : {}),
+      });
     } else {
       const { url } = parseLinkBody(n.body);
       out.push({ ...base, kind: 'bookmark', url, note: (url && clipped.get(linkDedupeKey(url))?.id) || null, savedAt: n.createdAt });
     }
   }
-  return out;
+  return out.map(fitCopyEntry);
 }
 
 /**
@@ -1389,7 +2114,7 @@ async function vaultCopy(): Promise<CopyEntry[]> {
  * Pro folders are unlocked and the Notes section is not behind a PIN; tags
  * skip trashed, deleted, PIN-protected, and locked-section items.
  */
-async function organizerCopy(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews'>): Promise<OrganizerCopyEntry | null> {
+async function organizerCopy(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews' | 'usernameAlias'>): Promise<OrganizerCopyEntry | null> {
   const lockedViews = deps.protectedViews?.() ?? [];
   const rawFolders = (deps.foldersUnlocked?.() ?? false) && !inSection({ type: 'note' }, lockedViews)
     ? (deps.folders?.() ?? [])
@@ -1410,19 +2135,33 @@ async function organizerCopy(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersU
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, ORGANIZER_LIMITS.tags)
     .map(([tag]) => tag);
-  if (!folders.length && !tags.length) return null;
-  return padOrganizerEntry({ v: COPY_VERSION, kind: 'organizer', item: ORGANIZER_ITEM_ID, name: '', pinned: false, folders, tags });
+  const alias = deps.usernameAlias?.();
+  const aliasEmail = alias?.email.trim().slice(0, 254) ?? '';
+  const aliasDomain = alias?.domain.trim().slice(0, 254) ?? '';
+  if (!folders.length && !tags.length && !aliasEmail && !aliasDomain) return null;
+  return padOrganizerEntry({
+    v: COPY_VERSION,
+    kind: 'organizer',
+    item: ORGANIZER_ITEM_ID,
+    name: '',
+    pinned: false,
+    folders,
+    tags,
+    ...(aliasEmail ? { aliasEmail } : {}),
+    ...(aliasDomain ? { aliasDomain } : {}),
+  });
 }
 
 /** Lightweight signature of settings that feed the organizer row, so a folder
  *  rename or Pro/lock change runs the copy pass without waiting 10 minutes. */
-function organizerSettingsSig(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews'>): string {
+function organizerSettingsSig(deps: Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews' | 'usernameAlias'>): string {
   const pro = deps.foldersUnlocked?.() ? '1' : '0';
   const locked = [...(deps.protectedViews?.() ?? [])].sort().join(',');
   const folders = pro === '1'
     ? (deps.folders?.() ?? []).map((f) => `${f.id}:${f.parentId ?? ''}:${f.order}:${f.name}`).join('|')
     : '';
-  return `${pro};${locked};${folders}`;
+  const alias = deps.usernameAlias?.();
+  return `${pro};${locked};${folders};${alias?.email ?? ''};${alias?.domain ?? ''}`;
 }
 
 /**
@@ -1432,8 +2171,98 @@ function organizerSettingsSig(deps: Pick<ExtensionSyncDeps, 'folders' | 'folders
  * grew the desktop app's memory all day (issue #643). A full copy still runs
  * every ten minutes, for writes made in another tab.
  */
-let lastCopy: { pubkey: string; tag: string; writes: number; orgSig: string; at: number } | null = null;
+let lastCopy: {
+  pubkey: string;
+  tag: string;
+  writes: number;
+  orgSig: string;
+  at: number;
+  copyCount?: number;
+  copyMaxAt?: string | null;
+} | null = null;
 const FULL_COPY_MS = 10 * 60_000;
+
+export type ExtensionTickWatermark = {
+  inboxCount: number;
+  inboxMaxAt: string | null;
+  extKeyTag: string | null;
+  extSig: string;
+  copyCount: number;
+  copyMaxAt: string | null;
+};
+
+type OrganizerSigDeps = Pick<ExtensionSyncDeps, 'folders' | 'foldersUnlocked' | 'protectedViews' | 'usernameAlias'>;
+
+let lastExtTick: {
+  pubkey: string;
+  inboxCount: number;
+  inboxMaxAt: string | null;
+  extKeyTag: string | null;
+  extSig: string;
+  copyCount: number;
+  copyMaxAt: string | null;
+  writes: number;
+  orgSig: string;
+  keysSig: string;
+  fullCopyAt: number;
+} | null = null;
+
+function extensionKeysSig(keys: ExtensionKeys): string {
+  return JSON.stringify(Object.keys(keys).sort().map((k) => [k, keys[k]]));
+}
+
+/** True when every server extension watermark from sync_tick AND every local
+ *  vault/organizer/keys signature match the last clean extension pass within
+ *  FULL_COPY_MS, so all four extension REST queries can be skipped. */
+export function canSkipExtensionTick(
+  pubkey: string,
+  tick: ExtensionTickWatermark,
+  orgDeps: OrganizerSigDeps,
+  keys: ExtensionKeys,
+  now = Date.now(),
+): boolean {
+  if (!lastExtTick || lastExtTick.pubkey !== pubkey) return false;
+  if (now - lastExtTick.fullCopyAt >= FULL_COPY_MS) return false;
+  return (
+    lastExtTick.inboxCount === tick.inboxCount &&
+    lastExtTick.inboxMaxAt === tick.inboxMaxAt &&
+    lastExtTick.extKeyTag === tick.extKeyTag &&
+    lastExtTick.extSig === tick.extSig &&
+    lastExtTick.copyCount === tick.copyCount &&
+    lastExtTick.copyMaxAt === tick.copyMaxAt &&
+    lastExtTick.writes === notesWriteCount() &&
+    lastExtTick.orgSig === organizerSettingsSig(orgDeps) &&
+    lastExtTick.keysSig === extensionKeysSig(keys)
+  );
+}
+
+/** Record a clean zero-mutation extension pass against the tick watermark. */
+export function recordExtensionTick(
+  pubkey: string,
+  tick: ExtensionTickWatermark,
+  orgDeps: OrganizerSigDeps,
+  keys: ExtensionKeys,
+  now = Date.now(),
+): void {
+  lastExtTick = {
+    pubkey,
+    inboxCount: tick.inboxCount,
+    inboxMaxAt: tick.inboxMaxAt,
+    extKeyTag: tick.extKeyTag,
+    extSig: tick.extSig,
+    copyCount: tick.copyCount,
+    copyMaxAt: tick.copyMaxAt,
+    writes: notesWriteCount(),
+    orgSig: organizerSettingsSig(orgDeps),
+    keysSig: extensionKeysSig(keys),
+    fullCopyAt: now,
+  };
+}
+
+/** Clear the cached extension tick watermark after a server mutation. */
+export function clearExtensionTick(): void {
+  lastExtTick = null;
+}
 
 /** Whether the last full pass left new rows out because the copy is at its
  *  row cap: Settings > Extension then says so (beta #202 item 1). */
@@ -1445,20 +2274,24 @@ export function loginsCopyFull(pubkey: string): boolean {
   return copyFull?.pubkey === pubkey && copyFull.full;
 }
 
-async function keepLoginsCopy(deps: ExtensionSyncDeps, state: ExtensionState): Promise<number> {
+async function keepLoginsCopy(
+  deps: ExtensionSyncDeps,
+  state: ExtensionState,
+): Promise<{ copied: number; rekeyed: boolean }> {
   let tag = state.keyTag;
-  if (!tag) return 0;
+  if (!tag) return { copied: 0, rekeyed: false };
   const held = loginsKeyFor(deps.readKeys(), deps.contentKey, tag);
   // Another app holds this key and its settings have not arrived yet.
-  if (!held) return 0;
+  if (!held) return { copied: 0, rekeyed: false };
   let p: Uint8Array = held;
+  let rekeyed = false;
   const now = deps.now?.() ?? Date.now();
   // Every browser that shows logins: on this key, or on an earlier one while
   // it has not sent its fresh half yet (beta #205 item 1).
   const live = new Set(state.extensions.filter((e) => e.logins).map((e) => e.id));
   const halves = browserHalves(deps.readKeys(), deps.contentKey);
   const removed = [...halves].filter(([id, h]) => !live.has(id) && now - h.at > PENDING_HALF_MS).map(([id]) => id);
-  if (!deps.isCurrent()) return 0;
+  if (!deps.isCurrent()) return { copied: 0, rekeyed: false };
 
   if (removed.length) {
     if (live.size === 0) {
@@ -1466,7 +2299,7 @@ async function keepLoginsCopy(deps: ExtensionSyncDeps, state: ExtensionState): P
       await deps.store.rekey(tag, null, {});
       deps.saveKeys((k) => withoutEntries(k, [`p:${tag}`, ...[...halves.keys()].map((id) => `k:${id}`)]));
       writeMemo({ pubkey: deps.pubkey, tag: '', fps: {} });
-      return 0;
+      return { copied: 0, rekeyed: true };
     }
     // No server half for any browser that stays: one under its kept half
     // would give P xor P' to whoever holds the removed browser's P and the
@@ -1478,12 +2311,12 @@ async function keepLoginsCopy(deps: ExtensionSyncDeps, state: ExtensionState): P
     // stops after it, on any device, still finds P. A swap that fails leaves
     // everything as it was for the next try.
     deps.saveKeys((k) => withLoginsKey(k, deps.contentKey, nextTag, nextP));
-    if (!(await deps.pushKeys())) return 0;
+    if (!(await deps.pushKeys())) return { copied: 0, rekeyed: false };
     try {
       await deps.store.rekey(tag, nextTag, {});
     } catch (err) {
       // Another app changed the key first; its settings bring the new one.
-      if (err instanceof ExtensionCallError && err.code === 'key_conflict') return 0;
+      if (err instanceof ExtensionCallError && err.code === 'key_conflict') return { copied: 0, rekeyed: false };
       throw err;
     }
     // Every half of an extension that is gone is dead: a removed one, or a
@@ -1493,21 +2326,43 @@ async function keepLoginsCopy(deps: ExtensionSyncDeps, state: ExtensionState): P
     deps.saveKeys((k) => withoutEntries(k, [`p:${oldTag}`, ...dead.map((id) => `k:${id}`)]));
     tag = nextTag;
     p = nextP;
+    rekeyed = true;
+  }
+
+  const writesNow = notesWriteCount();
+  const orgSig = organizerSettingsSig(deps);
+  const wm = deps.serverCopyWatermark;
+  if (
+    !rekeyed &&
+    wm &&
+    lastCopy &&
+    lastCopy.pubkey === deps.pubkey &&
+    lastCopy.tag === tag &&
+    lastCopy.writes === writesNow &&
+    lastCopy.orgSig === orgSig &&
+    lastCopy.copyCount === wm.count &&
+    lastCopy.copyMaxAt === wm.maxAt &&
+    now - lastCopy.at < FULL_COPY_MS
+  ) {
+    return { copied: 0, rekeyed: false };
   }
 
   const idKey = deriveLoginsIdKey(deps.contentKey);
   const memo = readMemo(deps.pubkey, tag);
   const server = await deps.store.listCopy();
   const serverCurrent = new Map(server.filter((r) => r.key_tag === tag).map((r) => [r.id, r]));
-  const writesNow = notesWriteCount();
-  const orgSig = organizerSettingsSig(deps);
   const liveOnServer = [...serverCurrent.values()].filter((r) => !r.deleted);
   if (
     lastCopy && lastCopy.pubkey === deps.pubkey && lastCopy.tag === tag &&
     lastCopy.writes === writesNow && lastCopy.orgSig === orgSig && now - lastCopy.at < FULL_COPY_MS &&
     server.every((r) => r.key_tag === tag) &&
     liveOnServer.length === Object.keys(memo.fps).length && liveOnServer.every((r) => r.id in memo.fps)
-  ) return 0;
+  ) {
+    if (!rekeyed && wm) {
+      lastCopy = { ...lastCopy, copyCount: wm.count, copyMaxAt: wm.maxAt };
+    }
+    return { copied: 0, rekeyed };
+  }
   const writes: CopyWrite[] = [];
   const nextFps: Record<string, string> = {};
   const seal = (id: string, entry: CopyEntry | OrganizerCopyEntry) => {
@@ -1561,23 +2416,45 @@ async function keepLoginsCopy(deps: ExtensionSyncDeps, state: ExtensionState): P
   // that does not fit stays out of the memo and is tried again next pass
   // (beta #202 item 1). A row too long for the column never fits.
   const onServer = new Set(server.map((r) => r.id));
-  const fits = writes.filter((w) => w.ciphertext.length <= COPY_ROW_MAX_CHARS);
-  const fresh = fits.filter((w) => !onServer.has(w.id));
+  // If an existing server row still overflows COPY_ROW_MAX_CHARS even after
+  // `fitCopyEntry` stripped its optional extras, mark it deleted rather than
+  // leaving a stale pre-edit copy live on the server.
+  const normalizedWrites: CopyWrite[] = [];
+  for (const w of writes) {
+    if (w.ciphertext.length <= COPY_ROW_MAX_CHARS) {
+      normalizedWrites.push(w);
+    } else if (onServer.has(w.id) && !serverCurrent.get(w.id)?.deleted) {
+      normalizedWrites.push({ id: w.id, key_tag: tag, ciphertext: '', nonce: '', deleted: true });
+      delete nextFps[w.id];
+    } else {
+      delete nextFps[w.id];
+    }
+  }
+  const fresh = normalizedWrites.filter((w) => !onServer.has(w.id));
   const room = Math.max(0, COPY_ROW_CAP - onServer.size);
-  const sent = [...fits.filter((w) => onServer.has(w.id)), ...fresh.slice(0, room)];
+  const sent = [...normalizedWrites.filter((w) => onServer.has(w.id)), ...fresh.slice(0, room)];
   const sentIds = new Set(sent.map((w) => w.id));
   copyFull = { pubkey: deps.pubkey, full: fresh.length > room };
-  for (const w of writes) if (!sentIds.has(w.id)) delete nextFps[w.id];
+  for (const w of normalizedWrites) if (!sentIds.has(w.id)) delete nextFps[w.id];
   await deps.store.writeCopy(sent);
   // Rows under an older key were rewritten above or are dead: they go, but
   // only while the key is still this one. Another app may have moved it on
   // meanwhile and written rows this pass must not touch.
   // A row's id does not change with the key, so a row rewritten above is not stale.
   const stale = server.filter((r) => r.key_tag !== tag && !sentIds.has(r.id)).map((r) => r.id);
-  if (stale.length && (await deps.store.state()).keyTag === tag) await deps.store.dropCopy(stale);
+  const droppedStale = stale.length > 0 && (await deps.store.state()).keyTag === tag;
+  if (droppedStale) await deps.store.dropCopy(stale);
   writeMemo({ pubkey: deps.pubkey, tag, fps: nextFps });
-  lastCopy = { pubkey: deps.pubkey, tag, writes: writesNow, orgSig, at: now };
-  return sent.length;
+  const mutatedCopy = sent.length > 0 || droppedStale || rekeyed;
+  lastCopy = {
+    pubkey: deps.pubkey,
+    tag,
+    writes: writesNow,
+    orgSig,
+    at: now,
+    ...(!mutatedCopy && wm ? { copyCount: wm.count, copyMaxAt: wm.maxAt } : {}),
+  };
+  return { copied: sent.length, rekeyed: rekeyed || droppedStale };
 }
 
 /** A remaining browser's fresh half, from a `keyhalf` row. */

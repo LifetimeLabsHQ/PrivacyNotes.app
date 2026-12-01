@@ -262,6 +262,14 @@ export async function readCsvTable(file: File): Promise<{ header: string[]; rows
   };
 }
 
+/** Parse any RFC 4180 CSV/TSV string into rows, auto-sniffing `,`, `;`, or `\t` unless `delimiter` is given. */
+export function parseCsvRows(text: string, delimiter?: string): string[][] {
+  const clean = stripBom(text);
+  if (!clean.trim()) return [];
+  const sep = delimiter ?? sniffDelimiterQuoted(firstLine(clean));
+  return parseCsv(clean, sep, false);
+}
+
 /** A CSV document as rows of fields, with the delimiter sniffed from the
  *  header. KeePass 2 writes a quote inside a field as `\"` and a backslash
  *  as `\\` (the KeePass 1.x CSV form), not as a doubled quote, so its header
@@ -327,6 +335,20 @@ function parseCsv(text: string, delimiter: string, backslashEscapes: boolean): s
     rows.push(row);
   }
   return rows;
+}
+
+/** Quote-aware delimiter sniffer for general spreadsheets (so a quoted comma in `"Acme, Inc.";100` does not beat `;`). */
+function sniffDelimiterQuoted(headerLine: string): string {
+  let best = ',';
+  let bestCount = 1;
+  for (const candidate of [',', ';', '\t']) {
+    const count = parseCsv(headerLine, candidate, false)[0]?.length ?? 1;
+    if (count > bestCount) {
+      best = candidate;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 /** Excel rewrites a .csv with the host locale's list separator, so a

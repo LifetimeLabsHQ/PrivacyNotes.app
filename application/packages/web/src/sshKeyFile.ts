@@ -10,40 +10,9 @@
  */
 
 import { saveBlob, type SaveResult } from './saveFile';
-
-// The whole DER of a PKCS#8 v1 Ed25519 key, minus the 32-byte seed at its end.
-const PKCS8_ED25519_PREFIX = [
-  0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
-];
+import { ed25519SeedFromPkcs8, openSshEd25519PrivateKey } from './sshKeyGen';
 
 const enc = new TextEncoder();
-
-function concat(...parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let offset = 0;
-  for (const p of parts) {
-    out.set(p, offset);
-    offset += p.length;
-  }
-  return out;
-}
-
-function uint32(n: number): Uint8Array {
-  const b = new Uint8Array(4);
-  new DataView(b.buffer).setUint32(0, n);
-  return b;
-}
-
-/** The SSH wire `string`: a big-endian length, then the bytes. */
-function sshString(bytes: Uint8Array): Uint8Array {
-  return concat(uint32(bytes.length), bytes);
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let s = '';
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
-}
 
 function fromBase64(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -52,41 +21,6 @@ function fromBase64(b64: string): Uint8Array {
 function fromBase64Url(b64url: string): Uint8Array {
   const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
   return fromBase64(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
-}
-
-/** The 32-byte seed of a PKCS#8 Ed25519 key, or null for any other key. */
-export function ed25519SeedFromPkcs8(der: Uint8Array): Uint8Array | null {
-  if (der.length !== PKCS8_ED25519_PREFIX.length + 32) return null;
-  if (!PKCS8_ED25519_PREFIX.every((b, i) => der[i] === b)) return null;
-  return der.slice(PKCS8_ED25519_PREFIX.length);
-}
-
-/** An unencrypted "openssh-key-v1" private key, the format `ssh-keygen` writes. */
-export function openSshEd25519PrivateKey(seed: Uint8Array, publicKey: Uint8Array, comment: string): string {
-  const type = enc.encode('ssh-ed25519');
-  const none = enc.encode('none');
-  const check = crypto.getRandomValues(new Uint8Array(4));
-  const priv = concat(
-    check,
-    check,
-    sshString(type),
-    sshString(publicKey),
-    sshString(concat(seed, publicKey)),
-    sshString(enc.encode(comment)),
-  );
-  // Padded to the 8-byte block of the "none" cipher with the bytes 1, 2, 3...
-  const pad = Uint8Array.from({ length: (8 - (priv.length % 8)) % 8 }, (_, i) => i + 1);
-  const body = concat(
-    enc.encode('openssh-key-v1\0'),
-    sshString(none),
-    sshString(none),
-    sshString(new Uint8Array(0)),
-    uint32(1),
-    sshString(concat(sshString(type), sshString(publicKey))),
-    sshString(concat(priv, pad)),
-  );
-  const lines = toBase64(body).match(/.{1,70}/g) ?? [];
-  return `-----BEGIN OPENSSH PRIVATE KEY-----\n${lines.join('\n')}\n-----END OPENSSH PRIVATE KEY-----\n`;
 }
 
 /** The 32 public bytes of an "ssh-ed25519 <base64>" line, or null. */

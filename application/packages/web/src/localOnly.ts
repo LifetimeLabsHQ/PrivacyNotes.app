@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { isDemoMode } from './demo';
+import { credentialKey, isDemoMode } from './demo';
 import { createListeners } from './listeners';
 import { readFlag } from './localStore';
 import { isSyncPaused, setSyncPaused, useSyncPaused } from './syncPause';
@@ -75,6 +75,19 @@ export function isLocalOnly(): boolean {
  *  `localOnly`, and stays true after buying Pro with Sync off). */
 export function isLocalTruthOnly(): boolean {
   return !isDemoMode() && (readFlag(LOCAL_ONLY_KEY) || readFlag(NEVER_SYNCED_KEY));
+}
+
+/** True when cloud sync is paused and this device has never completed a sync
+ *  (e.g. web phrase signup with Sync off by default, or OAuth with Sync unchecked). */
+export function isNeverSyncedPausedVault(): boolean {
+  if (isDemoMode() || !(isSyncPaused() || readFlag('privacynotes.syncPaused'))) return false;
+  if (readFlag(credentialKey('privacynotes.pulledBefore'))) return false;
+  try {
+    const last = localStorage.getItem('privacynotes.lastSync');
+    return !last || last <= '1970';
+  } catch {
+    return true;
+  }
 }
 
 /** True when this vault operates strictly as a local-only vault in UI and

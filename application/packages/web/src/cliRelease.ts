@@ -9,3 +9,13 @@ import { DESKTOP_APP } from './shortcutMatch';
 export function commandLineShown(): boolean {
   return DESKTOP_APP;
 }
+
+/**
+ * Whether local desktop access (CLI/MCP read & manage over a local socket)
+ * shows in Settings > CLI and mounts its host. Desktop apps only (Windows,
+ * macOS, Linux); enabled in release builds after all three OS checks passed.
+ * Spec: docs/internal/plans/cli-local-access.md (L16)
+ */
+export function localAccessShown(): boolean {
+  return DESKTOP_APP;
+}

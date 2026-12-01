@@ -25,6 +25,14 @@
     "./passkey-kdf": {
       "types": "./dist/passkeyKdf.d.ts",
       "import": "./dist/passkeyKdf.js"
+    },
+    "./phone-fill": {
+      "types": "./dist/phoneFill.d.ts",
+      "import": "./dist/phoneFill.js"
+    },
+    "./sigv4": {
+      "types": "./dist/sigv4.d.ts",
+      "import": "./dist/sigv4.js"
     }
   },
   "scripts": {

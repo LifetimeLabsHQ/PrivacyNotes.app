@@ -17,6 +17,17 @@ import { SUGGEST_NEIGHBORS, suggestFolder, suggestTags } from './smartSuggest';
  * or a vault item.
  * Spec: docs/internal/plans/plugins.md (section 6.2)
  */
+/** Whether suggestion chips can arrive in tag rows at all on this device:
+ *  Smart connections on, its index built and the switch on. The editor keeps
+ *  the tag row drawn while this holds, so chips that arrive mid-sentence
+ *  never push the text down. */
+export function useSuggestChipsOn(): boolean {
+  const on = useMeaningState().status === 'on';
+  const ready = useMeaningIndexReady();
+  const switchOn = useSuggestionsOn();
+  return pluginsShown() && on && ready && switchOn;
+}
+
 export function SuggestChips({ note, notesById, folders, foldersUnlocked, onAddTag, onMove }: {
   note: LocalNote;
   notesById: ReadonlyMap<string, LocalNote>;
@@ -26,10 +37,7 @@ export function SuggestChips({ note, notesById, folders, foldersUnlocked, onAddT
   onMove: (folderId: string) => void;
 }) {
   const { t } = useTranslation('notes');
-  const on = useMeaningState().status === 'on';
-  const ready = useMeaningIndexReady();
-  const switchOn = useSuggestionsOn();
-  const shown = pluginsShown() && on && ready && switchOn && note.locked !== 1 && isRelatedSource(note);
+  const shown = useSuggestChipsOn() && note.locked !== 1 && isRelatedSource(note);
 
   const { tags, folder } = useMemo(() => {
     if (!shown) return { tags: [] as string[], folder: null };

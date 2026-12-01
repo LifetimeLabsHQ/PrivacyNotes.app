@@ -27,6 +27,7 @@ export interface ClipNotice {
 /** Whether a clip saves the page's pictures. Remembered on this device, the
  *  way the outline panel is; on until the person switches it off. */
 const PICTURES_KEY = 'privacynotes.clip.pictures';
+export const CLIP_PICTURES_EVENT = 'pn-clip-pictures';
 
 export function readClipPictures(): boolean {
   try {
@@ -41,6 +42,9 @@ export function writeClipPictures(on: boolean): void {
     localStorage.setItem(PICTURES_KEY, on ? '1' : '0');
   } catch {
     // The choice is not remembered; this clip still uses it.
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(CLIP_PICTURES_EVENT));
   }
 }
 

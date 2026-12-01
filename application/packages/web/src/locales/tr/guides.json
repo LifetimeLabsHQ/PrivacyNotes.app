@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Craft alanınızı dışa aktarın",
+      "metaTitle": "Craft notlarını dışa aktarma - PrivacyNotes",
+      "lead": "Craft alanınızı Markdown veya TextBundle olarak dışa aktarın; PrivacyNotes klasörlerinizi yeniden kurar, Craft bağlantılarını not bağlantılarına dönüştürür, vurguları, açılır blokları ve bilgi kutularını çevirir, görsellerinizi ve dosyalarınızı içe aktarır.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Craft All Docs üç nokta menüsü sağda açık: Show Daily Notes, Import, Export as Markdown ve Export as TextBundle seçenekleri görünüyor.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Tüm alanınızı Markdown olarak dışa aktarın",
+          "steps": [
+            "Craft'ı web'de veya masaüstünde açın ve sol kenar çubuğunda All Docs'a tıklayın.",
+            "Belge listesinin sağ üstündeki üç nokta menüsüne (...) tıklayın.",
+            "\"Export as Markdown\" seçeneğini seçin. Bu, her Craft planında ücretsizdir ve klasörlerinizi, notlarınızı, görsellerinizi ve ekli dosyalarınızı tek bir arşivde toplar.",
+            "Craft dışa aktarmayı hazırladığında Download'a tıklayın ve .zip dosyasını kaydedin. Craft Web dosyayı uzantısız kaydederse (adı \"zip\" olur), adını .zip ile bitecek şekilde değiştirin.",
+            "O .zip dosyasını açmadan, olduğu gibi PrivacyNotes'a bırakın."
+          ],
+          "p": [
+            "Craft Plus kullanıyorsanız ve zaten TextBundle olarak dışa aktardıysanız, o .zip veya .textpack dosyasını aynı Craft satırına bırakın. Share > Export > Markdown (.md) ile alınan tek bir belge de kendi başına içe aktarılır; ancak tek dosyalı dışa aktarmalarda görseller uzak bağlantı olarak kalır."
+          ]
+        },
+        {
+          "h": "PDF veya Word değil, Markdown ya da TextBundle seçin",
+          "p": [
+            "PDF, Image ve MS Word dışa aktarmaları belgelerinizi düzleştirir ve sayfalar arasındaki bağlantıları atar. Klasör hiyerarşiniz, görselleriniz, PDF'leriniz ve diğer ekleriniz .assets klasörlerinde birlikte paketlensin diye All Docs'tan \"Export as Markdown\" seçeneğini seçin."
+          ]
+        },
+        {
+          "h": "Neler geliyor",
+          "p": [
+            "Klasörler, düzenlediğiniz gibi iç içe yeniden kurulur; Unsorted içindeki belgeler en üst düzeye gelir. Alt sayfaları ve kartları Craft başlıkların altına gömer, bu yüzden metinleri üst notun içinde kalır.",
+            "Başlıklar, kalın, italik, üstü çizili, satır içi kod, Craft vurguları (::metin::), dili belli kod blokları, satır içi ve blok matematik, tablolar, iç içe listeler, ayraçlar ve onay listeleri gelir. Toggle'lar katlanır bilgi kutularına, Block decorations bilgi kutusu bloklarına dönüşür, [Craft'ın iç bağlantıları not bağlantısı olur](/tr/help/note-links), satır içi #etiketler etiket olarak kalır; görseller, PDF'ler, ses ve diğer ekli dosyalar depolamanıza aktarılır.",
+            "Boş olmayan Daily Notes, kendi takvim günlerinde günlük kaydı olarak içe aktarılır; boş olmayan bir Task inbox ya da Task logbook ise görev listesi olarak gelir. Craft, yıldız durumunu ve Recently Deleted içindeki belgeleri dışa aktarmasının dışında bırakır."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Anytype alanınızı dışa aktarın",

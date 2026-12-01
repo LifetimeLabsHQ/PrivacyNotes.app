@@ -8,7 +8,7 @@ import { HIGHLIGHT_COLORS } from '../editorColors';
 import { noteLinkTarget } from '../noteLinks';
 import { withBareLinks } from './bareLinks';
 import i18n from '../i18n';
-import { mapOutsideCode, proseOnly, stripHtmlComments } from './codeSegments';
+import { mapOutsideCode, mapOutsideFences, proseOnly, stripHtmlComments } from './codeSegments';
 import { isBlobReferenced, mimeFromExt } from './blobImport';
 import type { ImportBlob, ImportedNote, ParsedImport } from './types';
 
@@ -120,6 +120,114 @@ export function bearTags(md: string): string[] {
     }
   }
   return [...found];
+}
+
+/** Find inline code ranges `[start, end)` on a single line in O(n). */
+function inlineCodeRanges(line: string): Array<[number, number]> {
+  if (!line.includes('`')) return [];
+  const runs: Array<{ start: number; end: number; len: number }> = [];
+  const byLen = new Map<number, number[]>();
+  for (let i = 0; i < line.length; ) {
+    if (line[i] !== '`') {
+      const next = line.indexOf('`', i);
+      if (next < 0) break;
+      i = next;
+    }
+    let end = i + 1;
+    while (end < line.length && line[end] === '`') end++;
+    const len = end - i;
+    const idx = runs.length;
+    runs.push({ start: i, end, len });
+    let list = byLen.get(len);
+    if (!list) byLen.set(len, (list = []));
+    list.push(idx);
+    i = end;
+  }
+  const ptr = new Map<number, number>();
+  const ranges: Array<[number, number]> = [];
+  for (let r = 0; r < runs.length; r++) {
+    const run = runs[r]!;
+    const list = byLen.get(run.len)!;
+    let p = ptr.get(run.len) ?? 0;
+    while (p < list.length && list[p]! <= r) p++;
+    ptr.set(run.len, p);
+    if (p < list.length) {
+      const closeIdx = list[p]!;
+      ranges.push([run.start, runs[closeIdx]!.end]);
+      ptr.set(run.len, p + 1);
+      r = closeIdx;
+    }
+  }
+  return ranges;
+}
+
+/**
+ * Unwrap Bear's multi-word `#tag with spaces#` syntax in prose so our inline
+ * `#tag` scanner does not turn its first word (`#tag`) into a second partial
+ * tag. The full multi-word tag already arrived in `note.tags` via `bearTags`.
+ * Runs on whole lines (outside fenced code blocks) while skipping inline code
+ * spans so mid-line `#` after code never looks like a heading or line start.
+ * Strictly linear: backtick spans and `#` delimiters advance monotonically.
+ */
+function unwrapBearMultiWordTags(prose: string): string {
+  if (!prose.includes('#')) return prose;
+  return prose
+    .split('\n')
+    .map((line) => {
+      if (!line.includes('#') || /^\s{0,3}#{1,6}(?:\s|$)/.test(line)) return line;
+      const codeRanges = inlineCodeRanges(line);
+      let codeIdx = 0;
+      let out = '';
+      let cursor = 0;
+      let i = 0;
+      while ((i = line.indexOf('#', i)) >= 0) {
+        while (codeIdx < codeRanges.length && codeRanges[codeIdx]![1] <= i) codeIdx++;
+        if (codeIdx < codeRanges.length && i >= codeRanges[codeIdx]![0]) {
+          i = codeRanges[codeIdx]![1];
+          continue;
+        }
+        if (i > 0 && line[i - 1] === '\\') {
+          i++;
+          continue;
+        }
+        const prev = i > 0 ? line[i - 1]! : ' ';
+        const cp = line.codePointAt(i + 1);
+        const next = cp !== undefined ? String.fromCodePoint(cp) : '';
+        const isNoteLinkOpen = prev === '[' && i > 1 && line[i - 2] === '[';
+        const isLinkDestOpen = prev === '(' && i > 1 && line[i - 2] === ']';
+        if (!next || !/[\s([*_=~>]/.test(prev) || isNoteLinkOpen || isLinkDestOpen || !/[\p{L}_]/u.test(next)) {
+          i++;
+          continue;
+        }
+        const close = line.indexOf('#', i + 1);
+        if (close < 0) break;
+        const nextCode = codeIdx < codeRanges.length ? codeRanges[codeIdx]! : null;
+        if (nextCode && nextCode[0] < close) {
+          i = nextCode[1];
+          continue;
+        }
+        const afterClose = line[close + 1];
+        const inner = line.slice(i + 1, close);
+        if (
+          close > i + 1 &&
+          line[close - 1] !== '\\' &&
+          !/\s/.test(line[close - 1]!) &&
+          (!afterClose || /[\s.,;:!?)\]}'"*_=~]/.test(afterClose)) &&
+          inner.length <= 200 &&
+          /\s/.test(inner) &&
+          !/[`[\]<>]/.test(inner) &&
+          !inner.includes('://')
+        ) {
+          out += line.slice(cursor, i) + inner;
+          cursor = close + 1;
+          i = close + 1;
+        } else {
+          i = close;
+        }
+      }
+      return cursor === 0 ? line : out + line.slice(cursor);
+    })
+    .join('\n');
 }
 
 const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/;
@@ -287,6 +395,7 @@ async function readBear(file: File, onProgress?: (msg: string) => void): Promise
       }),
     ];
 
+    body = mapOutsideFences(body, unwrapBearMultiWordTags);
     body = mapOutsideCode(body, (t) =>
       separateBlocks(t)
         .replace(STATE_COMMENT, '')

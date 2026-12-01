@@ -1,7 +1,7 @@
-import { checkKeptPlugin, readPluginFile } from './pluginManager';
-import { pluginState } from './pluginState';
+import { checkKeptPlugins, readPluginFile } from './pluginManager';
+import { pluginState, type PluginKey } from './pluginState';
 import { PLUGIN_FILES } from './files';
-import { pluginEntry, TRANSLATE_MODEL, type PluginFile } from './registry';
+import { pluginEntry, TRANSLATE_MODEL, TRANSLATE_MODELS, type PluginFile } from './registry';
 import { assemble, fromHtml, fromPlain, planTranslation, plainWords, type Plan } from './translateMarkdown';
 import { loadInWorker, runInWorker, unloadInWorker, workerHas } from './workerHost';
 
@@ -14,27 +14,37 @@ import { loadInWorker, runInWorker, unloadInWorker, workerHas } from './workerHo
  */
 
 /** Every language the engine reads and writes, as Firefox model codes: English is the bridge. */
-export const TRANSLATE_LANGUAGES: readonly string[] = ['en', ...new Set(Object.values(TRANSLATE_MODEL))];
+export const TRANSLATE_LANGUAGES: readonly string[] = ['en', ...TRANSLATE_MODELS];
 
 /** The languages switched on on this device, English aside. One whose switch is off is not used (beta #239 item 13). */
 export async function languagesOnDevice(isPro: boolean): Promise<string[]> {
-  const out: string[] = [];
-  for (const m of TRANSLATE_LANGUAGES) {
-    if (m === 'en') continue;
-    await checkKeptPlugin(`translate.${m}`, isPro);
-    if (pluginState(`translate.${m}`).status === 'on') out.push(m);
-  }
-  return out;
+  await checkKeptPlugins(
+    TRANSLATE_MODELS.map((m) => `translate.${m}` as PluginKey),
+    isPro,
+  );
+  return TRANSLATE_MODELS.filter((m) => pluginState(`translate.${m}`).status === 'on');
 }
 
 /** The model code for an app locale ("pt-BR" is "pt"), or null for one with no model. */
 export function modelOfLocale(locale: string): string | null {
-  return locale === 'en' ? 'en' : (TRANSLATE_MODEL[locale as keyof typeof TRANSLATE_MODEL] ?? null);
+  if (locale === 'en') return 'en';
+  const mapped = TRANSLATE_MODEL[locale as keyof typeof TRANSLATE_MODEL];
+  if (mapped) return mapped;
+  return TRANSLATE_MODELS.includes(locale) ? locale : null;
 }
 
-/** The model code for a language eld names: "zh" is Traditional Chinese, the only Chinese model. */
-export function modelOfDetected(code: string): string | null {
-  const m = code === 'zh' ? 'zh-Hant' : code;
+const ZH_HANS_CHARS = /[这为国发时经会说对们个动体来学与开关实进还从无见长问电书车东门马鸟鱼风龙气华汉样让给结线话语认识记读写买]/g;
+const ZH_HANT_CHARS = /[這為國發時經會說對們個動體來學與開關實進還從無見長問電書車東門馬鳥魚風龍氣華漢樣讓給結線話語認識記讀寫買]/g;
+
+function detectChineseScript(sample: string, preferHant: boolean): 'zh-Hans' | 'zh-Hant' {
+  const hans = sample.match(ZH_HANS_CHARS)?.length ?? 0;
+  const hant = sample.match(ZH_HANT_CHARS)?.length ?? 0;
+  return hant > hans || (hant === hans && preferHant) ? 'zh-Hant' : 'zh-Hans';
+}
+
+/** The model code for a language eld names: "no" is "nb", and "zh" splits Simplified vs Traditional from the text. */
+export function modelOfDetected(code: string, sample = '', preferHant = false): string | null {
+  const m = code === 'no' ? 'nb' : code === 'zh' ? detectChineseScript(sample, preferHant) : code;
   return TRANSLATE_LANGUAGES.includes(m) ? m : null;
 }
 

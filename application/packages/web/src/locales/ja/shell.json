@@ -59,9 +59,14 @@
     "copied": "コピーしました!",
     "copyField": "{{label}}をコピー",
     "reveal": "表示",
+    "largeType": "大きな文字で表示",
+    "largeTypeLower": "小文字",
+    "largeTypeUpper": "大文字",
+    "largeTypeDigit": "数字",
+    "largeTypeSymbol": "記号",
     "fieldUrl": "URL",
     "fieldUser": "ユーザー",
-    "fieldPass": "PW",
+    "dropFilesHint": "クリックして選ぶか、ここにファイルをドロップ",
     "fieldName": "名前",
     "fieldNumber": "番号",
     "fieldExpires": "有効期限",
@@ -79,7 +84,16 @@
     "expiryNeedsBoth": "有効期限は月と年の両方を入力するか、両方とも空にしてください。",
     "customField": "カスタム項目",
     "fieldNeedsName": "カスタム項目にはすべて名前を付けてください。",
-    "saveFailed": "保存できませんでした。変更内容はそのまま残っています。"
+    "saveFailed": "保存できませんでした。変更内容はそのまま残っています。",
+    "expired": "期限切れ",
+    "expiresToday": "本日期限",
+    "expiresIn_other": "あと{{count}}日で期限切れ",
+    "expiredHint": "このアイテムは有効期限が切れています。",
+    "expiryOptional": "有効期限(任意)",
+    "expiryReminder": "有効期限のリマインダー",
+    "expiryReminderDefault": "標準({{alert}})",
+    "expiryReminderNone": "リマインダーなし",
+    "clearExpiry": "有効期限をクリア"
   },
   "fileTypes": {
     "audio": "オーディオ",
@@ -158,6 +172,9 @@
     "bookmarks": "ブックマーク",
     "contacts": "連絡先",
     "calendar": "カレンダー"
+  },
+  "helpMenu": {
+    "learn": "学ぶ"
   },
   "browseToggle": {
     "label": "分類",
@@ -238,8 +255,7 @@
     "endsAt": "終了時刻",
     "noEnd": "なし",
     "removeFromCalendar": "カレンダーから削除",
-    "makeEvent": "繰り返すには<b>予定</b>に変換してください",
-    "repeatRemoved": "繰り返しは削除されます"
+    "repeatRemoved": "ジャーナルに変換すると繰り返しは削除されます"
   },
   "selectionToolbar": {
     "exitSelection": "選択を終了",
@@ -291,7 +307,7 @@
     "groupsByLetter": "頭文字でグループ化",
     "groupsNoneForSize": "サイズ順では使用できません",
     "compactRows": "コンパクトな行",
-    "compactRowsHint": "アイコンなし、余白を縮小",
+    "compactRowsHint": "アイコンなし、短い日付、余白を縮小",
     "moodCalendar": "カレンダーに気分を表示"
   },
   "backfillPopover": {
@@ -473,7 +489,7 @@
     "quickAddPlaceholder": "リンクを貼り付けまたは入力…",
     "urlLabel": "ブックマーク（URL）",
     "urlInvalid": "example.com や https://example.com/page のようなウェブアドレスを入力してください。",
-    "urlDuplicate": "このURLは別のブックマークにすでにあるため、変更は保存されませんでした。",
+    "urlDuplicate": "このURLは別のブックマークにすでに登録されています。",
     "copiedUrl": "リンクをコピーしました",
     "emptyNone": "ブックマークはまだありません。",
     "emptyTitle": "残しておきたいサイトを保存",
@@ -609,7 +625,12 @@
   "tabStrip": {
     "label": "開いているタブ",
     "close": "「{{title}}」を閉じる",
-    "moreTabs": "その他のタブ"
+    "moreTabs": "その他のタブ",
+    "buttonLabel_other": "開いているタブ {{count}}件",
+    "newTab": "新しいタブ",
+    "findNote": "ノートを探す",
+    "openInTabPrompt": "新しいタブで開くノートを選択...",
+    "empty": "開いているタブはありません"
   },
   "shareInbox": {
     "saved": "PrivacyNotesに保存しました",
@@ -646,6 +667,7 @@
   "spaces": {
     "label": "スペース",
     "all": "すべて",
+    "allSpaces": "すべてのスペース",
     "personal": "個人",
     "work": "仕事",
     "moveToWork": "「<b>仕事</b>」に移動",
@@ -671,6 +693,7 @@
     "moveToNextWeek": "来週に移動",
     "deleteEvent": "予定を削除",
     "openContact": "連絡先を開く",
+    "openVaultItem": "保管庫のアイテムを開く",
     "newOnDay": "この日に新規予定",
     "showDay": "この日を表示",
     "countFrom": "ここから日数を数える",
@@ -707,9 +730,11 @@
       "note": "ノート",
       "task": "タスクリスト",
       "journal": "ジャーナルの記録",
-      "contact": "誕生日と日付"
+      "contact": "誕生日と日付",
+      "vault": "保管庫の有効期限"
     },
     "birthdays": "誕生日",
+    "vaultExpiry": "{{name}}の有効期限",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_other": "{{name}}の{{count}}歳の誕生日",
     "dragEnd": "ドラッグして終了日を変更",
@@ -745,11 +770,16 @@
     "allOccurrences": "すべての回",
     "label": "繰り返し",
     "never": "繰り返さない",
+    "dailySingle": "毎日",
     "daily_other": "{{count}}日ごと",
     "weekdays": "毎週平日(月曜日〜金曜日)",
+    "weeklySingle": "毎週{{days}}",
     "weekly_other": "{{count}}週間ごと、{{days}}",
+    "monthlyDaySingle": "毎月{{day}}日",
     "monthlyDay_other": "{{count}}か月ごと、{{day}}日",
+    "monthlyNthSingle": "毎月{{nth}}{{weekday}}",
     "monthlyNth_other": "{{count}}か月ごと、{{nth}}{{weekday}}",
+    "yearlySingle": "毎年{{date}}",
     "yearly_other": "{{count}}年ごと、{{date}}",
     "withUntil": "{{rule}}、{{date}}まで",
     "withCount_other": "{{rule}}、{{count}}回",
@@ -790,6 +820,7 @@
     "onDayAt": "当日 {{time}}",
     "daysBeforeAt_other": "{{count}}日前 {{time}}",
     "custom": "カスタム",
+    "specificDate": "日付を指定",
     "max": "通知は5件まで設定できます。",
     "units": {
       "minutes": "分前",
@@ -801,25 +832,51 @@
     "remove": "{{alert}}を削除",
     "reminder": "リマインダー",
     "medication": "服薬リマインダー",
+    "vaultExpiry": "保管庫のアイテムの期限が近づいています",
+    "expiresOn": "有効期限 {{date}}",
     "snooze": "10分後に再通知",
     "offOnPhone": "このスマートフォンではリマインダーがオフです",
     "turnOn": "オンにする"
   },
   "taskReminder": {
-    "set": "リマインダーを設定",
-    "edit": "リマインダーを編集",
+    "set": "日付を設定",
+    "edit": "日付を編集",
     "laterToday": "今日のあとで",
-    "pickDateTime": "日時を選択",
+    "startDate": "開始日",
+    "dueDate": "期限",
+    "onDueDate": "期限日に",
+    "pickDateTime": "日付を選択",
     "dateTime": "日時",
-    "remove": "リマインダーを削除",
+    "remove": "日付を削除",
+    "filterLabel": "日付で絞り込む",
+    "filterUpcoming": "今後",
+    "noTasksToday": "今日が期限のタスクはありません",
+    "noTasksUpcoming": "今後のタスクはありません",
     "onSchedule": "予定どおり",
     "afterCompletion": "完了後",
     "afterDone": "完了から{{count}}{{unit}}",
     "afterDoneHint": "このタスクにチェックを入れた日から数えます。",
     "weekdaysShort": "平日",
+    "everyWeek": "毎週",
     "everyWeeks_other": "{{count}}週間ごと",
+    "everyMonth": "毎月",
     "everyMonths_other": "{{count}}か月ごと",
+    "everyYear": "毎年",
     "everyYears_other": "{{count}}年ごと"
+  },
+  "taskPriority": {
+    "set": "優先度を設定",
+    "edit": "優先度を変更",
+    "clear": "優先度をクリア",
+    "filterLabel": "優先度で絞り込む",
+    "level": {
+      "1": "高",
+      "2": "中",
+      "3": "低"
+    }
+  },
+  "taskDone": {
+    "label": "{{when}}に完了"
   },
   "quickAdd": {
     "group": "作成",
@@ -864,6 +921,13 @@
       "writeNote": "ノートを書く"
     },
     "keepAsText": "テキストのままにする",
+    "plainHint": "記号なしでも入力できます: {{words}}",
+    "plainHintApply": "クリックして普段の言葉を使う",
+    "appsHint": {
+      "label": "ほかのアプリから乗り換えましたか？",
+      "detail": "Super Productivity、Todoist、TickTick、Things、Remember The Milk、Sunsama、Akiflow、Vikunja、Obsidian、todo.txt の記法にも対応しています",
+      "sample": "アンナとコーヒー #friends @13:00 t60m p1"
+    },
     "placeholder": "タイトル、日、時刻、繰り返し...",
     "example": "例: {{example}}",
     "examples": {
@@ -902,6 +966,11 @@
         "examples": "1時間 前 · 通知 10分",
         "insert": "1時間 前"
       },
+      "priority": {
+        "label": "優先度",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "フォルダとタグ",
         "examples": "/旅行 · #学校",
@@ -919,7 +988,7 @@
       },
       "append": {
         "label": "既存のリストやノートに追加",
-        "examples": "牛乳, 卵 >> 買い物 · 銀行に電話 >> 用事",
+        "examples": "牛乳, 卵 >> 買い物 · 歯医者に電話 明日 9時 p1 >> 用事",
         "insert": "牛乳, 卵 >>"
       }
     },
@@ -1068,7 +1137,33 @@
     "turnOff": "オフにする",
     "turnOffTitle": "CLI をオフにしますか?",
     "turnOffHint": "接続中のすべてのコンピューターの接続が解除されます。「Agent」フォルダはノートごと通常のフォルダとして残ります。",
-    "demoSignUp": "privacynotes を接続するにはアカウントを作成してください"
+    "demoSignUp": "privacynotes を接続するにはアカウントを作成してください",
+    "localTitle": "このコンピューター上のノートを読み取って管理",
+    "localSub": "PrivacyNotes が開いていてロック解除されている間、privacynotes や AIアプリがノートを扱えるようにします。",
+    "localStatusError": "開始できませんでした",
+    "localErrorTitle": "このコンピューターでローカルアクセスを開始できませんでした",
+    "localStoppedHint": "タイムアウトが繰り返されたため、ローカルアクセスを停止しました。再開するには一度オフにしてからオンにし直してください。",
+    "localSeeHeading": "エージェントが見られる範囲",
+    "localAgentLocked": "常に含まれる",
+    "localUnfiled": "フォルダに入っていないノート",
+    "localAddFolder": "フォルダを追加...",
+    "localRemoveFolder": "{{name}}をローカルアクセスから外す",
+    "localSeeHelp": "保管庫のアイテム、PINで保護されたノート、保護されたセクションは決して共有されません。共有されたフォルダは、その上位フォルダの名前と一緒に表示されます。",
+    "localDoHeading": "エージェントに許可する操作",
+    "localActRead": "読み取り",
+    "localActReadHelp": "上のフォルダ内のノートを一覧表示、検索、読み取りします。ローカルアクセスがオンの間は常に有効です。",
+    "localActAdd": "ノートを追加",
+    "localActOrganize": "移動とタグ付け",
+    "localActEdit": "ノートを編集",
+    "localActEditHelp": "現在開いているノートはエージェントが編集できません。エージェントによる編集前の本文は、ノートの「履歴」に残ります。",
+    "localActTrash": "ゴミ箱に移動",
+    "localActTrashHelp": "ゴミ箱は、ゴミ箱の設定で指定した期間を過ぎると自動で空になります。",
+    "localNoticeAi": "ノートを読み取ったAIアプリは、その本文を運営会社へ送信する場合があります。",
+    "localNoticeUser": "これがオンの間、このコンピューターであなたのアカウントから実行されるどのプログラムでも利用できます。",
+    "localNoticeTray": "システムトレイにある間も PrivacyNotes はロック解除されたままになるため、アプリをロックまたは終了するまで利用可能な状態が続きます。",
+    "localTrayHint": "PrivacyNotes が開いていてロック解除されている間に動作します。ウィンドウを閉じた後も使えるようにするには、「システムトレイに常駐する」をオンにしてください。",
+    "localOpenSystem": "システム設定を開く",
+    "localActivityEmpty": "ローカルでのアクティビティはまだありません。"
   },
   "extensionConnect": {
     "clips": "ウェブクリッパー",

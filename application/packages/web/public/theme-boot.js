@@ -13,7 +13,13 @@
     try { return localStorage.getItem(key); } catch (e) { return null; }
   };
 
-  var mode = read('privacynotes.theme');
+  var rawSpace = read('privacynotes.theme.space');
+  var space = rawSpace === 'personal' || rawSpace === 'work' ? rawSpace : null;
+  var spaceMode = space ? read('privacynotes.theme.' + space) : null;
+  var mode =
+    spaceMode === 'light' || spaceMode === 'dark' || spaceMode === 'auto'
+      ? spaceMode
+      : read('privacynotes.theme');
   var theme =
     mode === 'light' || mode === 'dark'
       ? mode
@@ -72,8 +78,6 @@
 
   var legacy = read('privacynotes.colorTheme');
   if (legacy === 'cool-white') legacy = 'slate';
-  var rawSpace = read('privacynotes.theme.space');
-  var space = rawSpace === 'personal' || rawSpace === 'work' ? rawSpace : null;
   var rules = [];
   var bg = DEFAULT_BG[theme];
 

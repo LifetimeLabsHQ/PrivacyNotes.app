@@ -272,7 +272,9 @@ export function computeTrackerStats(
   let sleepHoursCount = 0;
   for (const e of entries) {
     if (e.data.sleep) {
-      sleepCounts[e.data.sleep.quality] = (sleepCounts[e.data.sleep.quality] ?? 0) + 1;
+      if (e.data.sleep.quality) {
+        sleepCounts[e.data.sleep.quality] = (sleepCounts[e.data.sleep.quality] ?? 0) + 1;
+      }
       if (e.data.sleep.hours != null) {
         sleepHoursSum += e.data.sleep.hours;
         sleepHoursCount++;
@@ -647,7 +649,10 @@ export function exportTrackerJSON(
           deletedAt: f.deletedAt ?? null,
         })),
       },
-      entries: entries.map((e) => ({ date: e.date, ...e.data })),
+      entries: entries.map((e) => {
+        const { healthSync: _hs, ...clean } = e.data;
+        return { date: e.date, ...clean };
+      }),
     },
     null,
     2,

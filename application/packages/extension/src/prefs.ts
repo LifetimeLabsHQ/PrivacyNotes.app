@@ -17,6 +17,11 @@ export type LockAfter = 60 | 300 | 900 | 1800 | 3600 | 14400 | 'system' | 'resta
 export const LOCK_CHOICES: readonly LockAfter[] = [60, 300, 900, 1800, 3600, 14400, 'system', 'restart'];
 const LOCK_DEFAULT: LockAfter = 900;
 
+/** Seconds before a copied secret is cleared from the clipboard (0 = off). */
+export type ClearClipboardAfter = 0 | 10 | 20 | 30 | 60 | 120 | 300;
+export const CLEAR_CLIPBOARD_CHOICES: readonly ClearClipboardAfter[] = [0, 10, 20, 30, 60, 120, 300];
+const CLEAR_CLIPBOARD_DEFAULT: ClearClipboardAfter = 30;
+
 /** The type pill: every kind, or one of them. */
 export type TypeFilter = 'all' | CopyKind;
 
@@ -28,6 +33,7 @@ export type PopupTab = 'clip' | 'vault';
 export interface Prefs {
   pictures: boolean;
   lockAfter: LockAfter;
+  clearClipboard: ClearClipboardAfter;
   typeFilter: TypeFilter;
   pwGen: PwGen;
   tab: PopupTab;
@@ -54,6 +60,9 @@ export async function readPrefs(): Promise<Prefs> {
     pictures: got?.pictures !== false,
     // The retired "when the popup closes" becomes the shortest time left.
     lockAfter: lock === 'popup' ? 60 : LOCK_CHOICES.includes(lock as LockAfter) ? (lock as LockAfter) : LOCK_DEFAULT,
+    clearClipboard: CLEAR_CLIPBOARD_CHOICES.includes(got?.clearClipboard as ClearClipboardAfter)
+      ? (got!.clearClipboard as ClearClipboardAfter)
+      : CLEAR_CLIPBOARD_DEFAULT,
     typeFilter: (COPY_KINDS as readonly string[]).includes(got?.typeFilter as string) ? (got!.typeFilter as TypeFilter) : 'all',
     pwGen: readPwGen(got?.pwGen),
     tab: got?.tab === 'vault' ? 'vault' : 'clip',

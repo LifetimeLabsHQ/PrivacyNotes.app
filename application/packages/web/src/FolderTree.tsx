@@ -324,8 +324,8 @@ export function FolderTree({
           }`}
         >
           <span className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex shrink-0">
-              <Prohibit size={SIDEBAR_ICON_PX} />
+            <span className={`inline-flex shrink-0 ${selectedFolder === UNFILED_ID ? 'text-accent' : ''}`}>
+              <Prohibit size={SIDEBAR_ICON_PX} weight={selectedFolder === UNFILED_ID ? 'fill' : undefined} />
             </span>
             <span className={`truncate${openNoteFolder === null ? ' font-bold' : ''}`}>
               {t('folders.unfiled')}
@@ -339,7 +339,7 @@ export function FolderTree({
 
       {creatingUnder === null ? (
         <div className="w-full rounded text-row font-medium flex items-center text-pn">
-          <div className="flex-1 min-w-0 flex items-center gap-2 px-2 py-2">
+          <div className="flex-1 min-w-0 flex items-center gap-2 px-2 py-2 lg:py-1.5">
             <span className="inline-flex shrink-0 text-accent">
               <Folder size={SIDEBAR_ICON_PX} />
             </span>
@@ -356,13 +356,14 @@ export function FolderTree({
       ) : (
         /* A dashed button, not another tree row: the rows above are
            places you go, this is a thing you make, and the old plain row
-           read as one more folder. Same FolderPlus mark and amber tint as
-           the folder picker's own "New folder" button, so the two say the
-           same thing in the two places they appear.
+           read as one more folder. Same FolderPlus mark as the folder
+           picker's own "New folder" button, kept quiet until hover so the
+           rail stays calm.
            Spec: docs/internal/design/ui-patterns.md (section 76) */
         <DashedAddButton
           tabIndex={mobileTabIndex}
-          icon={<FolderPlus className="shrink-0 text-label" aria-hidden="true" />}
+          icon={<FolderPlus className="shrink-0 text-pn-muted" aria-hidden="true" />}
+          pro={looksProMark}
           onClick={() => {
             if (locked) {
               onLockedAction?.();
@@ -371,7 +372,7 @@ export function FolderTree({
             setCreateDraft('');
             setCreatingUnder(null);
           }}
-          className="mt-2"
+          className="mt-1 border-transparent text-pn-muted hover:border-divider hover:bg-pn/5"
         >
           {t('folders.new')}
         </DashedAddButton>

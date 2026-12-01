@@ -57,14 +57,14 @@ export function Switch({
         {hint ? (
           <span className="flex items-center gap-1.5">
             <span id={labelId} className={labelClassName}>
-              {icon && <span aria-hidden="true" className="flex shrink-0">{icon}</span>}
+              {icon && <span aria-hidden="true" className="flex shrink-0 self-start h-[calc(1em*var(--lh-body,1.43))] items-center">{icon}</span>}
               {label}
             </span>
             {hint}
           </span>
         ) : (
           <span id={labelId} className={labelClassName}>
-            {icon && <span aria-hidden="true" className="flex shrink-0">{icon}</span>}
+            {icon && <span aria-hidden="true" className="flex shrink-0 self-start h-[calc(1em*var(--lh-body,1.43))] items-center">{icon}</span>}
             {label}
           </span>
         )}
@@ -91,11 +91,11 @@ export function Switch({
         />
         <span
           aria-hidden="true"
-          className="block w-9 h-5 rounded-full transition-colors bg-pn-muted/35 peer-checked:bg-accent-fill peer-disabled:bg-pn-muted/20 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+          className="block w-9 h-5 rounded-full transition-colors duration-100 bg-pn-muted/35 peer-checked:bg-accent-fill peer-disabled:bg-pn-muted/20 peer-disabled:peer-checked:bg-accent-fill/45 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
         />
         <span
           aria-hidden="true"
-          className="absolute start-0.5 top-0.5 w-4 h-4 rounded-full shadow-sm bg-white peer-disabled:bg-white/50 transition-transform peer-checked:translate-x-4 peer-checked:rtl:-translate-x-4"
+          className="absolute start-0.5 top-0.5 w-4 h-4 rounded-full shadow-sm bg-white peer-disabled:bg-white/75 transition-transform duration-100 peer-checked:translate-x-4 peer-checked:rtl:-translate-x-4"
         />
       </span>
     </label>

@@ -19,7 +19,10 @@ const MORE_TOGGLE_W = 38;
  * buttons in order: the width cache is indexed by position, so a new
  * arrangement starts it over, and until it is measured every button is drawn
  * (`measured` is false), so a button that was behind the ••• before the
- * change is still measured and shown.
+ * change is still measured and shown. `rowRef` is a callback ref so unmounting
+ * and remounting the bar under the same `sig` (hiding and showing the bar, or
+ * moving it across a portal) disconnects the old observer and measures the new
+ * row from scratch.
  */
 export function useToolbarFit(strip: boolean, sig: string) {
   // Collapsed (default), the buttons fill row 1 and any that don't fit wait
@@ -27,15 +30,15 @@ export function useToolbarFit(strip: boolean, sig: string) {
   const [expanded, setExpanded] = useState(false);
   const [visibleCount, setVisibleCount] = useState(99);
   const [hasOverflow, setHasOverflow] = useState(false);
-  const rowRef = useRef<HTMLDivElement>(null);
+  const [rowEl, setRowEl] = useState<HTMLDivElement | null>(null);
   const clusterRef = useRef<HTMLDivElement>(null);
   const itemWidthsRef = useRef<number[]>([]);
   const overflowRef = useRef(false);
-  const [measuredSig, setMeasuredSig] = useState<string | null>(null);
+  const [measured, setMeasured] = useState<{ sig: string; el: HTMLDivElement } | null>(null);
   // Bumped to measure every button again (see the broken-layout check).
   const [remeasure, setRemeasure] = useState(0);
   useLayoutEffect(() => {
-    const row = rowRef.current;
+    const row = rowEl;
     const flexRow = row?.parentElement;
     if (!row || !flexRow) return;
     itemWidthsRef.current = [];
@@ -47,6 +50,7 @@ export function useToolbarFit(strip: boolean, sig: string) {
       setVisibleCount(99);
       setHasOverflow(false);
       setExpanded(false);
+      setMeasured(null);
       const fade = () => {
         const max = row.scrollWidth - row.clientWidth;
         const pos = Math.abs(row.scrollLeft);
@@ -62,6 +66,9 @@ export function useToolbarFit(strip: boolean, sig: string) {
     }
     delete row.dataset.fade;
     const recompute = () => {
+      // A detached or display:none row reports 0 width; skip so hiding the bar
+      // cannot collapse visibleCount to 1 before cleanup disconnects the observer.
+      if (!row.isConnected || flexRow.getBoundingClientRect().width <= 0) return;
       const kids = Array.from(row.children) as HTMLElement[];
       // Every button's width, captured while all of them are still in row 1.
       // Later passes see only the ones that fit, so they refresh that prefix
@@ -81,7 +88,7 @@ export function useToolbarFit(strip: boolean, sig: string) {
         // button for good. Start over: draw every button and measure again.
         if (now.some((w, i) => w > 0 && w * 2 <= (itemWidthsRef.current[i] ?? 0))) {
           itemWidthsRef.current = [];
-          setMeasuredSig(null);
+          setMeasured(null);
           setRemeasure((n) => n + 1);
           return;
         }
@@ -122,14 +129,23 @@ export function useToolbarFit(strip: boolean, sig: string) {
       overflowRef.current = overflow;
       setVisibleCount(overflow ? n : total);
       setHasOverflow(overflow);
-      setMeasuredSig(sig);
+      setMeasured((prev) => (prev && prev.sig === sig && prev.el === row ? prev : { sig, el: row }));
     };
     recompute();
     const ro = new ResizeObserver(recompute);
     ro.observe(flexRow);
     if (clusterRef.current) ro.observe(clusterRef.current);
     return () => ro.disconnect();
-  }, [strip, sig, remeasure]);
+  }, [strip, sig, remeasure, rowEl]);
 
-  return { rowRef, clusterRef, visibleCount, hasOverflow, measured: measuredSig === sig, expanded, setExpanded };
+  const isMeasured = !strip && rowEl !== null && measured?.sig === sig && measured.el === rowEl;
+  return {
+    rowRef: setRowEl,
+    clusterRef,
+    visibleCount,
+    hasOverflow: isMeasured && hasOverflow,
+    measured: isMeasured,
+    expanded,
+    setExpanded,
+  };
 }

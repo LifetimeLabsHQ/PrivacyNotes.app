@@ -69,6 +69,7 @@
     "markdown-it-footnote": "^4.0.0",
     "minisearch": "^7.1.1",
     "onnxruntime-web": "1.31.1",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "perfect-freehand": "1.2.3",
     "pmtiles": "^4.5.0",

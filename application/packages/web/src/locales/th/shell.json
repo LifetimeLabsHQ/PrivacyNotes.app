@@ -59,9 +59,14 @@
     "copied": "คัดลอกแล้ว!",
     "copyField": "คัดลอก {{label}}",
     "reveal": "แสดง",
+    "largeType": "แสดงเป็นตัวใหญ่",
+    "largeTypeLower": "ตัวพิมพ์เล็ก",
+    "largeTypeUpper": "ตัวพิมพ์ใหญ่",
+    "largeTypeDigit": "ตัวเลข",
+    "largeTypeSymbol": "สัญลักษณ์",
     "fieldUrl": "URL",
     "fieldUser": "ผู้ใช้",
-    "fieldPass": "รหัสผ่าน",
+    "dropFilesHint": "คลิกเพื่อเลือกหรือลากไฟล์มาวางที่นี่",
     "fieldName": "ชื่อ",
     "fieldNumber": "หมายเลข",
     "fieldExpires": "หมดอายุ",
@@ -79,7 +84,16 @@
     "expiryNeedsBoth": "วันหมดอายุต้องมีทั้งเดือนและปี หรือเว้นว่างทั้งสองช่อง",
     "customField": "ช่องที่กำหนดเอง",
     "fieldNeedsName": "ตั้งชื่อให้ทุกช่องที่กำหนดเอง",
-    "saveFailed": "บันทึกไม่ได้ การแก้ไขของคุณยังอยู่"
+    "saveFailed": "บันทึกไม่ได้ การแก้ไขของคุณยังอยู่",
+    "expired": "หมดอายุแล้ว",
+    "expiresToday": "หมดอายุวันนี้",
+    "expiresIn_other": "หมดอายุใน {{count}} วัน",
+    "expiredHint": "รายการนี้หมดอายุแล้ว",
+    "expiryOptional": "วันหมดอายุ (ไม่บังคับ)",
+    "expiryReminder": "การเตือนวันหมดอายุ",
+    "expiryReminderDefault": "ค่าเริ่มต้น ({{alert}})",
+    "expiryReminderNone": "ไม่มีการเตือน",
+    "clearExpiry": "ล้างวันหมดอายุ"
   },
   "fileTypes": {
     "audio": "เสียง",
@@ -158,6 +172,9 @@
     "bookmarks": "บุ๊กมาร์ก",
     "contacts": "รายชื่อติดต่อ",
     "calendar": "ปฏิทิน"
+  },
+  "helpMenu": {
+    "learn": "เรียนรู้"
   },
   "browseToggle": {
     "label": "เรียกดูตาม",
@@ -238,8 +255,7 @@
     "endsAt": "สิ้นสุดเวลา",
     "noEnd": "ไม่มี",
     "removeFromCalendar": "นำออกจากปฏิทิน",
-    "makeEvent": "แปลงเป็น<b>กิจกรรม</b>เพื่อให้ทำซ้ำได้",
-    "repeatRemoved": "นำการทำซ้ำออกแล้ว"
+    "repeatRemoved": "การแปลงเป็นบันทึกประจำวันจะนำการทำซ้ำออก"
   },
   "selectionToolbar": {
     "exitSelection": "ออกจากการเลือก",
@@ -291,7 +307,7 @@
     "groupsByLetter": "จัดกลุ่มตามอักษรตัวแรก",
     "groupsNoneForSize": "ใช้ไม่ได้เมื่อเรียงตามขนาด",
     "compactRows": "แถวแบบกะทัดรัด",
-    "compactRowsHint": "ไม่มีไอคอน ระยะห่างน้อยลง",
+    "compactRowsHint": "ไม่มีไอคอน วันที่แบบสั้น ระยะห่างน้อยลง",
     "moodCalendar": "แสดงอารมณ์ในปฏิทิน"
   },
   "backfillPopover": {
@@ -473,7 +489,7 @@
     "quickAddPlaceholder": "วางหรือพิมพ์ลิงก์…",
     "urlLabel": "บุ๊กมาร์ก (URL)",
     "urlInvalid": "ใส่ที่อยู่เว็บ เช่น example.com หรือ https://example.com/page",
-    "urlDuplicate": "มีบุ๊กมาร์กอื่นใช้ URL นี้อยู่แล้ว จึงไม่ได้บันทึกการเปลี่ยนแปลง",
+    "urlDuplicate": "มีบุ๊กมาร์กอื่นใช้ URL นี้อยู่แล้ว",
     "copiedUrl": "คัดลอกลิงก์แล้ว",
     "emptyNone": "ยังไม่มีบุ๊กมาร์ก",
     "emptyTitle": "เก็บเว็บไซต์ที่ควรเก็บไว้",
@@ -609,7 +625,12 @@
   "tabStrip": {
     "label": "แท็บที่เปิดอยู่",
     "close": "ปิด {{title}}",
-    "moreTabs": "แท็บเพิ่มเติม"
+    "moreTabs": "แท็บเพิ่มเติม",
+    "buttonLabel_other": "เปิดอยู่ {{count}} แท็บ",
+    "newTab": "แท็บใหม่",
+    "findNote": "ค้นหาโน้ต",
+    "openInTabPrompt": "เปิดโน้ตในแท็บใหม่...",
+    "empty": "ไม่มีแท็บที่เปิดอยู่"
   },
   "shareInbox": {
     "saved": "บันทึกใน PrivacyNotes แล้ว",
@@ -646,6 +667,7 @@
   "spaces": {
     "label": "พื้นที่",
     "all": "ทั้งหมด",
+    "allSpaces": "ทุกพื้นที่",
     "personal": "ส่วนตัว",
     "work": "ที่ทำงาน",
     "moveToWork": "ย้ายไป<b>ที่ทำงาน</b>",
@@ -671,6 +693,7 @@
     "moveToNextWeek": "ย้ายไปสัปดาห์หน้า",
     "deleteEvent": "ลบกิจกรรม",
     "openContact": "เปิดผู้ติดต่อ",
+    "openVaultItem": "เปิดรายการในตู้นิรภัย",
     "newOnDay": "กิจกรรมใหม่ในวันนี้",
     "showDay": "แสดงวันนี้",
     "countFrom": "นับวันจากตรงนี้",
@@ -707,9 +730,11 @@
       "note": "โน้ต",
       "task": "รายการงาน",
       "journal": "บันทึกประจำวัน",
-      "contact": "วันเกิดและวันสำคัญ"
+      "contact": "วันเกิดและวันสำคัญ",
+      "vault": "วันหมดอายุในตู้นิรภัย"
     },
     "birthdays": "วันเกิด",
+    "vaultExpiry": "{{name}} หมดอายุ",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_other": "{{name}} อายุครบ {{count}} ปี",
     "dragEnd": "ลากเพื่อเปลี่ยนวันสิ้นสุด",
@@ -745,11 +770,16 @@
     "allOccurrences": "ทุกครั้ง",
     "label": "ทำซ้ำ",
     "never": "ไม่ทำซ้ำ",
+    "dailySingle": "ทุกวัน",
     "daily_other": "ทุก {{count}} วัน",
     "weekdays": "ทุกวันธรรมดา (จันทร์ถึงศุกร์)",
+    "weeklySingle": "ทุกสัปดาห์ ในวัน {{days}}",
     "weekly_other": "ทุก {{count}} สัปดาห์ ในวัน {{days}}",
+    "monthlyDaySingle": "ทุกเดือน ในวันที่ {{day}}",
     "monthlyDay_other": "ทุก {{count}} เดือน ในวันที่ {{day}}",
+    "monthlyNthSingle": "ทุกเดือน ใน{{weekday}}{{nth}}ของเดือน",
     "monthlyNth_other": "ทุก {{count}} เดือน ใน{{weekday}}{{nth}}ของเดือน",
+    "yearlySingle": "ทุกปี ในวันที่ {{date}}",
     "yearly_other": "ทุก {{count}} ปี ในวันที่ {{date}}",
     "withUntil": "{{rule}} จนถึง {{date}}",
     "withCount_other": "{{rule}} {{count}} ครั้ง",
@@ -790,6 +820,7 @@
     "onDayAt": "ในวันนั้น เวลา {{time}}",
     "daysBeforeAt_other": "ก่อน {{count}} วัน เวลา {{time}}",
     "custom": "กำหนดเอง",
+    "specificDate": "วันที่ที่ระบุ",
     "max": "การแจ้งเตือนได้สูงสุดห้ารายการ",
     "units": {
       "minutes": "นาที",
@@ -801,25 +832,51 @@
     "remove": "นำ {{alert}} ออก",
     "reminder": "การเตือน",
     "medication": "การเตือนทานยา",
+    "vaultExpiry": "รายการในตู้นิรภัยใกล้หมดอายุ",
+    "expiresOn": "หมดอายุ {{date}}",
     "snooze": "เลื่อนเตือน 10 นาที",
     "offOnPhone": "การเตือนปิดอยู่บนโทรศัพท์เครื่องนี้",
     "turnOn": "เปิดใช้"
   },
   "taskReminder": {
-    "set": "ตั้งการเตือน",
-    "edit": "แก้ไขการเตือน",
+    "set": "ตั้งวันที่",
+    "edit": "แก้ไขวันที่",
     "laterToday": "ภายหลังวันนี้",
-    "pickDateTime": "เลือกวันที่และเวลา",
+    "startDate": "วันที่เริ่ม",
+    "dueDate": "วันครบกำหนด",
+    "onDueDate": "ในวันครบกำหนด",
+    "pickDateTime": "เลือกวันที่",
     "dateTime": "วันที่และเวลา",
-    "remove": "นำการเตือนออก",
+    "remove": "นำวันที่ออก",
+    "filterLabel": "กรองตามวันที่",
+    "filterUpcoming": "กำลังจะมาถึง",
+    "noTasksToday": "ไม่มีงานที่ครบกำหนดวันนี้",
+    "noTasksUpcoming": "ไม่มีงานที่กำลังจะมาถึง",
     "onSchedule": "ตามกำหนดการ",
     "afterCompletion": "หลังทำเสร็จ",
     "afterDone": "{{count}} {{unit}} หลังทำเสร็จ",
     "afterDoneHint": "นับจากวันที่คุณทำเครื่องหมายว่างานนี้เสร็จแล้ว",
     "weekdaysShort": "วันธรรมดา",
+    "everyWeek": "ทุกสัปดาห์",
     "everyWeeks_other": "ทุก {{count}} สัปดาห์",
+    "everyMonth": "ทุกเดือน",
     "everyMonths_other": "ทุก {{count}} เดือน",
+    "everyYear": "ทุกปี",
     "everyYears_other": "ทุก {{count}} ปี"
+  },
+  "taskPriority": {
+    "set": "ตั้งความสำคัญ",
+    "edit": "เปลี่ยนความสำคัญ",
+    "clear": "ล้างความสำคัญ",
+    "filterLabel": "กรองตามความสำคัญ",
+    "level": {
+      "1": "สูง",
+      "2": "ปานกลาง",
+      "3": "ต่ำ"
+    }
+  },
+  "taskDone": {
+    "label": "เสร็จเมื่อ {{when}}"
   },
   "quickAdd": {
     "group": "สร้าง",
@@ -864,6 +921,13 @@
       "writeNote": "เขียนโน้ต"
     },
     "keepAsText": "เก็บไว้เป็นข้อความ",
+    "plainHint": "ไม่ต้องใช้สัญลักษณ์: {{words}}",
+    "plainHintApply": "คลิกเพื่อใช้ภาษาธรรมดา",
+    "appsHint": {
+      "label": "ย้ายมาจากแอปอื่นหรือ?",
+      "detail": "เข้าใจคำสั่งของ Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian และ todo.txt ด้วย",
+      "sample": "นัดกาแฟกับแอนนา #เพื่อน @13:00 t60m p1"
+    },
     "placeholder": "ชื่อ วัน เวลา การทำซ้ำ...",
     "example": "ลองพิมพ์: {{example}}",
     "examples": {
@@ -902,6 +966,11 @@
         "examples": "เตือนก่อน 1 ชั่วโมง · เตือน 10 นาที · 1 ชั่วโมง ก่อน",
         "insert": "เตือนก่อน 1 ชั่วโมง"
       },
+      "priority": {
+        "label": "ความสำคัญ",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "โฟลเดอร์และแท็ก",
         "examples": "/ท่องเที่ยว · #โรงเรียน",
@@ -919,7 +988,7 @@
       },
       "append": {
         "label": "เพิ่มไปยังรายการหรือโน้ตที่คุณมี",
-        "examples": "นม, ไข่ >> ของที่ต้องซื้อ · โทรหาธนาคาร >> ธุระ",
+        "examples": "นม, ไข่ >> ของที่ต้องซื้อ · โทรหาหมอฟันพรุ่งนี้ 9:00 น. p1 >> ธุระ",
         "insert": "นม, ไข่ >>"
       }
     },
@@ -1068,7 +1137,33 @@
     "turnOff": "ปิดใช้",
     "turnOffTitle": "ปิดใช้ CLI ไหม?",
     "turnOffHint": "คอมพิวเตอร์ทุกเครื่องที่เชื่อมต่อจะถูกตัดการเชื่อมต่อ โฟลเดอร์ Agent ยังอยู่เป็นโฟลเดอร์ปกติพร้อมโน้ตในนั้น",
-    "demoSignUp": "สมัครเพื่อเชื่อมต่อ privacynotes"
+    "demoSignUp": "สมัครเพื่อเชื่อมต่อ privacynotes",
+    "localTitle": "อ่านและจัดการโน้ตบนคอมพิวเตอร์เครื่องนี้",
+    "localSub": "อนุญาตให้ privacynotes และแอป AI ทำงานกับโน้ตของคุณขณะที่ PrivacyNotes เปิดและปลดล็อกอยู่",
+    "localStatusError": "เริ่มต้นไม่ได้",
+    "localErrorTitle": "เริ่มการเข้าถึงในเครื่องบนคอมพิวเตอร์เครื่องนี้ไม่ได้",
+    "localStoppedHint": "การเข้าถึงในเครื่องหยุดลงหลังจากหมดเวลาซ้ำหลายครั้ง ปิดแล้วเปิดใหม่เพื่อเริ่มอีกครั้ง",
+    "localSeeHeading": "สิ่งที่เอเจนต์มองเห็นได้",
+    "localAgentLocked": "รวมไว้เสมอ",
+    "localUnfiled": "โน้ตที่อยู่นอกโฟลเดอร์",
+    "localAddFolder": "เพิ่มโฟลเดอร์...",
+    "localRemoveFolder": "นำ {{name}} ออกจากการเข้าถึงในเครื่อง",
+    "localSeeHelp": "รายการในตู้นิรภัย โน้ตที่อยู่หลัง PIN และส่วนที่ป้องกันไว้จะไม่ถูกแชร์เลย โฟลเดอร์ที่แชร์จะแสดงพร้อมชื่อโฟลเดอร์ที่อยู่เหนือขึ้นไป",
+    "localDoHeading": "สิ่งที่เอเจนต์ทำได้",
+    "localActRead": "อ่าน",
+    "localActReadHelp": "แสดงรายการ ค้นหา และอ่านโน้ตในโฟลเดอร์ด้านบน เปิดไว้เสมอขณะเปิดการเข้าถึงในเครื่อง",
+    "localActAdd": "เพิ่มโน้ต",
+    "localActOrganize": "ย้ายและติดแท็ก",
+    "localActEdit": "แก้ไขโน้ต",
+    "localActEditHelp": "เอเจนต์แก้ไขโน้ตที่คุณเปิดอยู่ไม่ได้ ข้อความก่อนการแก้ไขของเอเจนต์จะถูกเก็บไว้ในประวัติโน้ต",
+    "localActTrash": "ย้ายไปที่ถังขยะ",
+    "localActTrashHelp": "ถังขยะจะล้างตัวเองหลังจากระยะเวลาที่ตั้งไว้ในการตั้งค่าถังขยะของคุณ",
+    "localNoticeAi": "แอป AI ที่อ่านโน้ตอาจส่งข้อความของโน้ตไปยังบริษัทที่ให้บริการแอปนั้น",
+    "localNoticeUser": "ขณะที่เปิดอยู่ โปรแกรมใดก็ได้ที่ทำงานภายใต้บัญชีของคุณบนคอมพิวเตอร์เครื่องนี้สามารถใช้งานได้",
+    "localNoticeTray": "ในถาดระบบ PrivacyNotes จะยังปลดล็อกอยู่ การเข้าถึงนี้จึงยังใช้งานได้จนกว่าคุณจะล็อกหรือออกจากแอป",
+    "localTrayHint": "ใช้งานได้ขณะที่ PrivacyNotes เปิดและปลดล็อกอยู่ เปิด “ทำงานต่อในถาดระบบ” เพื่อให้ยังใช้งานได้หลังปิดหน้าต่าง",
+    "localOpenSystem": "เปิดการตั้งค่าระบบ",
+    "localActivityEmpty": "ยังไม่มีกิจกรรมในเครื่อง"
   },
   "extensionConnect": {
     "clips": "ตัวตัดเก็บหน้าเว็บ",

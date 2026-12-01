@@ -93,7 +93,7 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
   // The note menu's own label, so the two read the same.
   icon: { Icon: Shapes, label: 'shell:noteOptionsMenu.icon' },
   // A map of a place in the body (PlaceMapNode.tsx); the window is the note's place window.
-  location: { Icon: MapPin, label: 'notes:location.title' },
+  location: { Icon: MapPin, label: 'notes:location.insertTitle' },
   // A pen drawing saved as a picture (doodle/DoodlePad.tsx).
   doodle: { Icon: ScribbleLoop, label: 'doodle.title' },
   quote: { Icon: Quotes, label: 'toolbar.quote' },

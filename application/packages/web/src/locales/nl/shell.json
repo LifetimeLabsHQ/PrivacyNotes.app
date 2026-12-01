@@ -59,9 +59,14 @@
     "copied": "Gekopieerd!",
     "copyField": "{{label}} kopiëren",
     "reveal": "Tonen",
+    "largeType": "In grote letters tonen",
+    "largeTypeLower": "Kleine letter",
+    "largeTypeUpper": "Hoofdletter",
+    "largeTypeDigit": "Cijfer",
+    "largeTypeSymbol": "Symbool",
     "fieldUrl": "URL",
     "fieldUser": "Gebruiker",
-    "fieldPass": "Wachtwoord",
+    "dropFilesHint": "Klik om te kiezen of sleep bestanden hierheen",
     "fieldName": "Naam",
     "fieldNumber": "Nummer",
     "fieldExpires": "Vervalt",
@@ -79,7 +84,17 @@
     "expiryNeedsBoth": "Vul bij de vervaldatum zowel maand als jaar in, of laat beide leeg.",
     "customField": "Eigen veld",
     "fieldNeedsName": "Geef elk eigen veld een naam.",
-    "saveFailed": "Opslaan is mislukt. Je wijzigingen staan er nog."
+    "saveFailed": "Opslaan is mislukt. Je wijzigingen staan er nog.",
+    "expired": "Verlopen",
+    "expiresToday": "Verloopt vandaag",
+    "expiresIn_other": "Verloopt over {{count}} dagen",
+    "expiredHint": "Dit item is verlopen.",
+    "expiryOptional": "Optionele vervaldatum",
+    "expiryReminder": "Vervalherinnering",
+    "expiryReminderDefault": "Standaard ({{alert}})",
+    "expiryReminderNone": "Geen herinnering",
+    "clearExpiry": "Vervaldatum wissen",
+    "expiresIn_one": "Verloopt over {{count}} dag"
   },
   "fileTypes": {
     "audio": "Audio",
@@ -159,6 +174,9 @@
     "bookmarks": "Bladwijzers",
     "contacts": "Contacten",
     "calendar": "Agenda"
+  },
+  "helpMenu": {
+    "learn": "Leren"
   },
   "browseToggle": {
     "label": "Bladeren op",
@@ -241,8 +259,7 @@
     "endsAt": "Eindigt om",
     "noEnd": "Geen",
     "removeFromCalendar": "Uit agenda verwijderen",
-    "makeEvent": "Zet het om naar <b>Afspraak</b> om het te herhalen",
-    "repeatRemoved": "De herhaling wordt verwijderd"
+    "repeatRemoved": "Omzetten naar Dagboek verwijdert de herhaling"
   },
   "selectionToolbar": {
     "exitSelection": "Selectie verlaten",
@@ -294,7 +311,7 @@
     "groupsByLetter": "Gegroepeerd op beginletter",
     "groupsNoneForSize": "Niet beschikbaar bij sorteren op grootte",
     "compactRows": "Compacte rijen",
-    "compactRowsHint": "Geen pictogram, minder ruimte",
+    "compactRowsHint": "Geen pictogram, korte datum, minder ruimte",
     "moodCalendar": "Stemmingen tonen in de agenda"
   },
   "backfillPopover": {
@@ -481,7 +498,7 @@
     "quickAddPlaceholder": "Plak of typ een link…",
     "urlLabel": "Bladwijzer (URL)",
     "urlInvalid": "Voer een webadres in, zoals example.com of https://example.com/page.",
-    "urlDuplicate": "Een andere bladwijzer heeft deze URL al, de wijziging is niet opgeslagen.",
+    "urlDuplicate": "Een andere bladwijzer heeft deze URL al.",
     "copiedUrl": "Link gekopieerd",
     "emptyNone": "Nog geen bladwijzers.",
     "emptyTitle": "Bewaar de sites die het waard zijn",
@@ -620,7 +637,13 @@
   "tabStrip": {
     "label": "Open tabbladen",
     "close": "{{title}} sluiten",
-    "moreTabs": "Meer tabbladen"
+    "moreTabs": "Meer tabbladen",
+    "buttonLabel_other": "{{count}} open tabbladen",
+    "newTab": "Nieuw tabblad",
+    "findNote": "Notitie zoeken",
+    "openInTabPrompt": "Een notitie in een nieuw tabblad openen...",
+    "empty": "Geen open tabbladen",
+    "buttonLabel_one": "{{count}} open tabblad"
   },
   "shareInbox": {
     "saved": "Opgeslagen in PrivacyNotes",
@@ -657,6 +680,7 @@
   "spaces": {
     "label": "Ruimte",
     "all": "Alle",
+    "allSpaces": "Alle ruimtes",
     "personal": "Persoonlijk",
     "work": "Werk",
     "moveToWork": "Naar <b>Werk</b> verplaatsen",
@@ -682,6 +706,7 @@
     "moveToNextWeek": "Naar volgende week verplaatsen",
     "deleteEvent": "Afspraak verwijderen",
     "openContact": "Contact openen",
+    "openVaultItem": "Kluisitem openen",
     "newOnDay": "Nieuwe afspraak op deze dag",
     "showDay": "Deze dag tonen",
     "countFrom": "Dagen tellen vanaf hier",
@@ -720,9 +745,11 @@
       "note": "Notities",
       "task": "Takenlijsten",
       "journal": "Dagboeknotities",
-      "contact": "Verjaardagen en datums"
+      "contact": "Verjaardagen en datums",
+      "vault": "Kluisvervaldatums"
     },
     "birthdays": "Verjaardagen",
+    "vaultExpiry": "{{name}} verloopt",
     "contactDate": "{{name}}: {{label}}",
     "birthdayAge_one": "{{name}} wordt {{count}} jaar",
     "birthdayAge_other": "{{name}} wordt {{count}} jaar",
@@ -761,11 +788,16 @@
     "allOccurrences": "Alle keren",
     "label": "Herhalen",
     "never": "Niet herhalen",
+    "dailySingle": "Elke dag",
     "daily_other": "Om de {{count}} dagen",
     "weekdays": "Elke werkdag (maandag tot en met vrijdag)",
+    "weeklySingle": "Elke week op {{days}}",
     "weekly_other": "Om de {{count}} weken op {{days}}",
+    "monthlyDaySingle": "Elke maand op dag {{day}}",
     "monthlyDay_other": "Om de {{count}} maanden op dag {{day}}",
+    "monthlyNthSingle": "Elke maand op de {{nth}} {{weekday}}",
     "monthlyNth_other": "Om de {{count}} maanden op de {{nth}} {{weekday}}",
+    "yearlySingle": "Elk jaar op {{date}}",
     "yearly_other": "Om de {{count}} jaar op {{date}}",
     "withUntil": "{{rule}}, tot {{date}}",
     "withCount_other": "{{rule}}, {{count}} keer",
@@ -799,11 +831,11 @@
     "apply": "Toepassen",
     "times_one": "{{count}} keer",
     "withCount_one": "{{rule}}, {{count}} keer",
-    "yearly_one": "Elk jaar op {{date}}",
-    "monthlyNth_one": "Elke maand op de {{nth}} {{weekday}}",
-    "monthlyDay_one": "Elke maand op dag {{day}}",
-    "weekly_one": "Elke week op {{days}}",
-    "daily_one": "Elke dag"
+    "yearly_one": "Om de {{count}} jaar op {{date}}",
+    "monthlyNth_one": "Elke {{count}} maand op de {{nth}} {{weekday}}",
+    "monthlyDay_one": "Elke {{count}} maand op dag {{day}}",
+    "weekly_one": "Elke {{count}} week op {{days}}",
+    "daily_one": "Elke {{count}} dag"
   },
   "alerts": {
     "label": "Melding",
@@ -817,6 +849,7 @@
     "onDayAt": "Op de dag zelf om {{time}}",
     "daysBeforeAt_other": "{{count}} dagen van tevoren om {{time}}",
     "custom": "Aangepast",
+    "specificDate": "Specifieke datum",
     "max": "Maximaal vijf meldingen.",
     "units": {
       "minutes": "minuten",
@@ -828,6 +861,8 @@
     "remove": "{{alert}} verwijderen",
     "reminder": "Herinnering",
     "medication": "Medicatieherinnering",
+    "vaultExpiry": "Kluisitem verloopt binnenkort",
+    "expiresOn": "Verloopt op {{date}}",
     "snooze": "10 min sluimeren",
     "offOnPhone": "Herinneringen staan uit op deze telefoon",
     "turnOn": "Inschakelen",
@@ -838,23 +873,47 @@
     "minutesBefore_one": "{{count}} minuut van tevoren"
   },
   "taskReminder": {
-    "set": "Herinnering instellen",
-    "edit": "Herinnering bewerken",
+    "set": "Datum instellen",
+    "edit": "Datum bewerken",
     "laterToday": "Later vandaag",
-    "pickDateTime": "Kies een datum & tijd",
+    "startDate": "Startdatum",
+    "dueDate": "Vervaldatum",
+    "onDueDate": "Op de vervaldatum",
+    "pickDateTime": "Kies een datum",
     "dateTime": "Datum & tijd",
-    "remove": "Herinnering verwijderen",
+    "remove": "Datum verwijderen",
+    "filterLabel": "Filteren op datum",
+    "filterUpcoming": "Binnenkort",
+    "noTasksToday": "Geen taken voor vandaag",
+    "noTasksUpcoming": "Geen aankomende taken",
     "onSchedule": "Volgens schema",
     "afterCompletion": "Na afronding",
     "afterDone": "{{count}} {{unit}} na afronding",
     "afterDoneHint": "Telt vanaf de dag waarop je deze taak afvinkt.",
     "weekdaysShort": "Werkdagen",
+    "everyWeek": "Elke week",
     "everyWeeks_other": "Om de {{count}} weken",
+    "everyMonth": "Elke maand",
     "everyMonths_other": "Om de {{count}} maanden",
+    "everyYear": "Elk jaar",
     "everyYears_other": "Om de {{count}} jaar",
-    "everyYears_one": "Elk jaar",
-    "everyMonths_one": "Elke maand",
-    "everyWeeks_one": "Elke week"
+    "everyYears_one": "Om de {{count}} jaar",
+    "everyMonths_one": "Elke {{count}} maand",
+    "everyWeeks_one": "Elke {{count}} week"
+  },
+  "taskPriority": {
+    "set": "Prioriteit instellen",
+    "edit": "Prioriteit wijzigen",
+    "clear": "Prioriteit wissen",
+    "filterLabel": "Filteren op prioriteit",
+    "level": {
+      "1": "Hoog",
+      "2": "Gemiddeld",
+      "3": "Laag"
+    }
+  },
+  "taskDone": {
+    "label": "Klaar {{when}}"
   },
   "quickAdd": {
     "group": "Aanmaken",
@@ -901,6 +960,13 @@
       "writeNote": "Een notitie schrijven"
     },
     "keepAsText": "Als tekst houden",
+    "plainHint": "Geen symbolen nodig: {{words}}",
+    "plainHintApply": "Klik om gewone woorden te gebruiken",
+    "appsHint": {
+      "label": "Stap je over van een andere app?",
+      "detail": "Begrijpt ook Super Productivity, Todoist, TickTick, Things, Remember The Milk, Sunsama, Akiflow, Vikunja, Obsidian en todo.txt",
+      "sample": "Koffie met Anna #vrienden @13:00 t60m p1"
+    },
     "placeholder": "Titel, dag, tijd, herhaling...",
     "example": "Probeer: {{example}}",
     "examples": {
@@ -939,6 +1005,11 @@
         "examples": "1 uur vooraf · melding 10 min",
         "insert": "1 uur vooraf"
       },
+      "priority": {
+        "label": "Prioriteit",
+        "examples": "p1 · !high · !1 · high priority",
+        "insert": "p1"
+      },
       "place": {
         "label": "Map en tag",
         "examples": "/Reizen · #school",
@@ -956,7 +1027,7 @@
       },
       "append": {
         "label": "Toevoegen aan een bestaande lijst of notitie",
-        "examples": "melk, eieren >> Boodschappen · de bank bellen >> Klusjes",
+        "examples": "melk, eieren >> Boodschappen · tandarts bellen morgen 9:00 p1 >> Klusjes",
         "insert": "melk, eieren >>"
       }
     },
@@ -1110,6 +1181,32 @@
     "turnOffTitle": "De CLI uitzetten?",
     "turnOffHint": "Elke verbonden computer wordt losgekoppeld. De Agent-map blijft een gewone map, met zijn notities.",
     "demoSignUp": "Registreer je om privacynotes te verbinden",
+    "localTitle": "Notities lezen en beheren op deze computer",
+    "localSub": "Laat privacynotes en AI-apps met je notities werken zolang PrivacyNotes open en ontgrendeld is.",
+    "localStatusError": "Kon niet starten",
+    "localErrorTitle": "Kon lokale toegang op deze computer niet starten",
+    "localStoppedHint": "Lokale toegang is gestopt na herhaalde time-outs. Zet het uit en weer aan om opnieuw te starten.",
+    "localSeeHeading": "Wat agents kunnen zien",
+    "localAgentLocked": "Altijd inbegrepen",
+    "localUnfiled": "Notities buiten mappen",
+    "localAddFolder": "Een map toevoegen...",
+    "localRemoveFolder": "{{name}} uit lokale toegang verwijderen",
+    "localSeeHelp": "Kluisitems, notities achter een PIN en beveiligde secties worden nooit gedeeld. Een gedeelde map wordt getoond met de namen van de mappen erboven.",
+    "localDoHeading": "Wat agents kunnen doen",
+    "localActRead": "Lezen",
+    "localActReadHelp": "Notities in de mappen hierboven opsommen, doorzoeken en lezen. Staat altijd aan zolang lokale toegang aanstaat.",
+    "localActAdd": "Notities toevoegen",
+    "localActOrganize": "Verplaatsen en taggen",
+    "localActEdit": "Notities bewerken",
+    "localActEditHelp": "Een agent kan de notitie die je open hebt staan niet bewerken. De tekst van vóór de bewerkingen van een agent blijft bewaard in de Geschiedenis van de notitie.",
+    "localActTrash": "Naar prullenbak",
+    "localActTrashHelp": "De prullenbak leegt zichzelf na de tijd die in je prullenbakinstelling staat.",
+    "localNoticeAi": "Een AI-app die een notitie leest, kan de tekst ervan naar het bedrijf erachter sturen.",
+    "localNoticeUser": "Zolang dit aanstaat, kan elk programma dat onder jouw account op deze computer draait het gebruiken.",
+    "localNoticeTray": "In het systeemvak blijft PrivacyNotes ontgrendeld, dus blijft dit beschikbaar tot je de app vergrendelt of afsluit.",
+    "localTrayHint": "Werkt zolang PrivacyNotes open en ontgrendeld is. Zet Blijven draaien in het systeemvak aan om het beschikbaar te houden nadat je het venster sluit.",
+    "localOpenSystem": "Systeeminstellingen openen",
+    "localActivityEmpty": "Nog geen lokale activiteit.",
     "statusConnected_one": "{{count}} computer verbonden"
   },
   "extensionConnect": {

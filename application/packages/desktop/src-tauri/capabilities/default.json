@@ -1,26 +1,21 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions every platform needs. The Markdown folder pillar's own filesystem and dialog grants moved to desktop.json, because that pillar reports itself unavailable on iOS and Android. The three that stayed are the ones `saveBlob` uses on every native platform, since the webview has no download handler anywhere: a Save As dialog, the write, and the stat that confirms the bytes are really there (Android's create-document flow makes an empty file the moment the user taps Save, so an unverified write hands somebody a backup that will not restore). `opener:allow-open-path` was granted here until 2026-08-14 for the row menu's Reveal in folder / Open in default app; both were removed as dead controls, so the grant went with them. The opener plugin is used for `openUrl` and, on desktop, for `revealItemInDir` (Show in folder after a backup export, on the path the Save As dialog returned); `opener:default` covers both. `opener:default` opens http(s), mailto: and tel:; the one scope added beside it is sms:, which a contact's Message action hands to the messages app (every scheme the app opens must be listed, because the ACL refuses silently). `notification:default` is the calendar reminders: the webview schedules, cancels and lists its own local notifications and asks for the permission once; it carries no network or file access. The two fs grants carry no allow: the Save As dialog widens the runtime scope to the one path the user chose, and the deny list below stays as a second layer. A static $HOME/** allow left the deny list as the only guard, and a deny glob folds ASCII case only, so on APFS a folded spelling of LaunchAgents reached it. The deny list holds only $HOME paths, because this file also reaches the phone builds, where a path that does not resolve fails the whole grant.",
+  "description": "Permissions every platform needs. The Markdown folder pillar's own filesystem and dialog grants moved to desktop.json, because that pillar reports itself unavailable on iOS and Android. The two that stayed are the ones `saveBlob` uses on every native platform, since the webview has no download handler anywhere: the write, and the stat that confirms the bytes are really there; its Save As dialog is the app command save_dialog (app-commands.json, src/shell_gate.rs) (Android's create-document flow makes an empty file the moment the user taps Save, so an unverified write hands somebody a backup that will not restore). `opener:allow-open-path` was granted here until 2026-08-14 for the row menu's Reveal in folder / Open in default app; both were removed as dead controls, so the grant went with them. Links and Show in folder go through the app commands open_url and reveal_item_in_dir, which open what `opener:default` and its sms: grant did (http(s), mailto:, tel:, sms:); no opener or dialog grant is left here. Plugin commands never pass the app's invoke handler, and the app holds every app command while the prompt for a storage secret is open, so a script cannot put a browser or a dialog that hands text back in front of it (own-storage.md, PR 4, rule 13; src/gate.rs). `core:default` is split for the same reason: main keeps its parts but the menu and the tray, which the page does not use and whose popups take the focus. `notification:default` is the calendar reminders: the webview schedules, cancels and lists its own local notifications and asks for the permission once; it carries no network or file access. The two fs grants carry no allow: the Save As dialog widens the runtime scope to the one path the user chose, and the deny list below stays as a second layer. A static $HOME/** allow left the deny list as the only guard, and a deny glob folds ASCII case only, so on APFS a folded spelling of LaunchAgents reached it. The deny list holds only $HOME paths, because this file also reaches the phone builds, where a path that does not resolve fails the whole grant.",
   "windows": [
     "main"
   ],
   "permissions": [
-    "core:default",
+    "core:app:default",
     "core:event:default",
+    "core:image:default",
+    "core:path:default",
+    "core:resources:default",
+    "core:webview:default",
+    "core:window:default",
     "core:window:allow-close",
     "deep-link:default",
     "notification:default",
-    "opener:default",
-    {
-      "identifier": "opener:allow-open-url",
-      "allow": [
-        {
-          "url": "sms:*"
-        }
-      ]
-    },
-    "dialog:allow-save",
     {
       "identifier": "fs:allow-write-file",
       "deny": [

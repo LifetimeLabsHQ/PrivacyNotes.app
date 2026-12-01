@@ -1,3 +1,4 @@
+import { TOUCH_ROW, TOUCH_TARGET } from './touchTarget';
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref, type TouchEvent as ReactTouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { isTouchContextMenu } from './ContextMenu';
@@ -5,7 +6,8 @@ import { HoverLabel } from './HoverLabel';
 import { keyText } from './shortcutMatch';
 import { useEscapeToClose } from './useEscapeToClose';
 import { Kbd } from './ui/misc';
-import { CaretDown, PlusCircle } from './icons';
+import { CaretDown, Plus, PlusCircle } from './icons';
+import { useTranslation } from 'react-i18next';
 
 /** Delay before a touch hold on the docked phone-bar "+" opens the All menu (matches useLongPressContextMenu). */
 const LONG_PRESS_MS = 500;
@@ -28,7 +30,14 @@ export type NewMenuOption = {
  * Where a list's New button lives. On a phone it leaves the list header for
  * the end of the bottom bar, where a thumb reaches it; `slot` is the bar's
  * empty box for it, and null while the bar holds no New (an item is open, the
- * keyboard is up). Wider screens keep the button in the header.
+ * keyboard is up). From lg up it moves into the sidebar instead (`side`),
+ * beside Ninja: `wide` in the open sidebar, `rail` on the collapsed one, and
+ * `slot` is the sidebar's box. In between (a tablet in portrait, zen) the
+ * button stays in the list header. Moved or not, it is the same button, so
+ * it does in each section what that section's list gave it to do.
+ *
+ * `inPlace` draws the button where it is written, in the `side` look: the
+ * sidebar's own stand-in for a view whose list sends no New over.
  *
  * `allOptions` is the full type picker (same array the All view uses). While
  * `docked`, a touch long-press on ANY list's bottom "+" button opens it so a
@@ -39,6 +48,8 @@ export const NewButtonDock = createContext<{
   docked: boolean;
   slot: HTMLElement | null;
   allOptions?: NewMenuOption[];
+  side?: 'wide' | 'rail' | null;
+  inPlace?: boolean;
 }>({ docked: false, slot: null });
 
 // No word in either home, so no locale has to squeeze its "New" into the
@@ -47,17 +58,27 @@ export const NewButtonDock = createContext<{
 // among the bar's plain icons with a little more weight than they have; its
 // 44px box is the smallest touch target either phone platform recommends.
 // The two never show at once.
-const HEADER_LOOK = 'inline-flex h-9 items-center justify-center rounded-lg bg-accent-fill hover:bg-accent-fill-hover active:scale-95 text-white transition cursor-pointer';
+const HEADER_LOOK = `inline-flex h-9 items-center justify-center rounded-lg bg-accent-fill hover:bg-accent-fill-hover active:scale-95 text-white transition cursor-pointer ${TOUCH_TARGET}`;
 const DOCKED_LOOK = 'inline-flex h-11 w-11 items-center justify-center rounded-lg text-accent hover:bg-pn/5 active:bg-pn/10 transition cursor-pointer select-none';
+// In the open sidebar the button takes the room Ninja leaves and says "New":
+// the row is the one place with room for the word. The height and the corner
+// are Ninja's beside it, the fill is the header button's. On the rail it is
+// the rail's 36px square.
+const SIDE_LOOK = `flex h-8 w-full min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-md px-2 bg-accent-fill hover:bg-accent-fill-hover active:scale-[0.98] text-body font-semibold text-white transition cursor-pointer ${TOUCH_ROW}`;
+const RAIL_LOOK = `inline-flex h-9 w-9 items-center justify-center rounded-lg bg-accent-fill hover:bg-accent-fill-hover active:scale-95 text-white transition cursor-pointer ${TOUCH_TARGET}`;
 
 /** Shared menu list drawn by NewDropdown and by NewButton's docked touch long-press. */
 function NewMenuList({
   options,
   docked,
+  side = false,
   onClose,
 }: {
   options: NewMenuOption[];
   docked: boolean;
+  /** In the sidebar the button sits at the window's start edge, so the menu
+   *  hangs from its start and grows over the list. */
+  side?: boolean;
   onClose: () => void;
 }) {
   return (
@@ -77,7 +98,7 @@ function NewMenuList({
     */
     <div
       role="menu"
-      className={`absolute end-0 ${docked ? 'bottom-full mb-2 max-h-[calc(100dvh-5rem)] overflow-y-auto' : 'top-full mt-1'} z-50 w-max max-w-[calc(100vw-1.5rem)] bg-surface-2 border border-divider rounded-lg shadow-lg py-1`}
+      className={`absolute ${side ? 'start-0' : 'end-0'} ${docked ? 'bottom-full mb-2 max-h-[calc(100dvh-5rem)] overflow-y-auto' : 'top-full mt-1'} z-50 w-max max-w-[calc(100vw-1.5rem)] bg-surface-2 border border-divider rounded-lg shadow-lg py-1`}
     >
       {options.map(({ key, label, icon, onSelect, keys }) => (
         <button
@@ -133,7 +154,8 @@ export function NewButton({
   /** A menu or popover hung off the button. */
   children?: ReactNode;
 }) {
-  const { docked, slot, allOptions } = useContext(NewButtonDock);
+  const { docked, slot, allOptions, side, inPlace } = useContext(NewButtonDock);
+  const { t } = useTranslation('notes');
   const [longPressOpen, setLongPressOpen] = useState(false);
   const internalWrapRef = useRef<HTMLDivElement | null>(null);
   const pressRef = useRef<{
@@ -282,10 +304,11 @@ export function NewButton({
       }
     : undefined;
 
-  if (docked && !slot) return null;
+  const moved = !inPlace && (docked || !!side);
+  if (moved && !slot) return null;
   const body = (
-    <div ref={setWrapEl} className="relative shrink-0">
-      <HoverLabel label={label} keys={keys} position={docked ? 'above-end' : 'below-end'}>
+    <div ref={setWrapEl} className={side === 'wide' ? 'relative flex flex-1 min-w-0' : 'relative shrink-0'}>
+      <HoverLabel label={label} keys={keys} position={docked ? 'above-end' : side === 'rail' ? 'end' : side ? 'below' : 'below-end'} className={side === 'wide' ? 'flex flex-1 min-w-0' : undefined}>
         <button
           ref={buttonRef}
           type="button"
@@ -303,13 +326,25 @@ export function NewButton({
           aria-haspopup={popup ?? (longPressOpen ? 'menu' : undefined)}
           aria-expanded={longPressOpen ? true : popup ? expanded : undefined}
           tabIndex={tabIndex}
-          className={docked ? DOCKED_LOOK : `${HEADER_LOOK} ${popup ? 'gap-1 px-2' : 'w-9'}`}
+          className={docked ? DOCKED_LOOK : side === 'wide' ? SIDE_LOOK : side === 'rail' ? RAIL_LOOK : `${HEADER_LOOK} ${popup ? 'gap-1 px-2' : 'w-9'}`}
         >
-          {docked ? <PlusCircle size={32} weight="fill" /> : <PlusCircle size={22} weight="bold" />}
-          {/* In the header a caret marks the buttons that open a menu or a
-              calendar. The bar's button stays a plain square: it is the one
-              action at the end of the bar, and its menu opens on the tap. */}
-          {popup && !docked && <CaretDown weight="bold" />}
+          {docked ? <PlusCircle size={32} weight="fill" /> : side === 'wide' ? <Plus weight="bold" className="shrink-0" /> : <PlusCircle size={22} weight="bold" />}
+          {/* The word shows whole or not at all, in every language and at
+              every sidebar width, with no script measuring it: its box is one
+              line high and wraps, so a word wider than the room left for it
+              drops to a second line that the box cuts off, and the plus
+              stands alone. The empty first item is what lets a single word
+              wrap (a lone item never leaves its line). */}
+          {side === 'wide' && (
+            <span className="flex h-5 min-w-0 flex-wrap overflow-hidden leading-5">
+              <span aria-hidden="true" className="h-5 w-0" />
+              <span className="whitespace-nowrap">{t('footer.newNote')}</span>
+            </span>
+          )}
+          {/* In the header and the open sidebar a caret marks the buttons
+              that open a menu or a calendar. The bar's button and the rail's
+              stay plain squares. */}
+          {popup && !docked && side !== 'rail' && <CaretDown weight="bold" className="shrink-0" />}
         </button>
       </HoverLabel>
       {children}
@@ -318,7 +353,19 @@ export function NewButton({
       )}
     </div>
   );
-  return docked && slot ? createPortal(body, slot) : body;
+  return moved && slot ? createPortal(body, slot) : body;
+}
+
+/**
+ * The sidebar's own New, for a view whose list sends none over: the Trash,
+ * the Archive, a collapsed list. It offers every type, as the All list does.
+ * The sidebar shows it only while its New box is empty (pn-new-slot in
+ * index.css), and it draws nothing where no dock names the types.
+ */
+export function SideNewFallback({ label }: { label: string }) {
+  const { allOptions } = useContext(NewButtonDock);
+  if (!allOptions?.length) return null;
+  return <NewDropdown options={allOptions} label={label} />;
 }
 
 /* ── Shared "New" dropdown ──────────────────────────────────────────
@@ -329,7 +376,7 @@ export function NewButton({
 export function NewDropdown({ options, label }: { options: NewMenuOption[]; label: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { docked, slot, allOptions } = useContext(NewButtonDock);
+  const { docked, slot, allOptions, side } = useContext(NewButtonDock);
   const isAllMenu = !!allOptions && options === allOptions;
   useEscapeToClose(() => setOpen(false), open);
   // The bar's slot comes and goes with an open item; a menu left open would
@@ -358,11 +405,13 @@ export function NewDropdown({ options, label }: { options: NewMenuOption[]; labe
       onLongPress={isAllMenu ? () => setOpen(true) : undefined}
       onLongPressOpen={isAllMenu ? undefined : () => setOpen(false)}
       label={label}
-      keys={keyText('newMenu')}
+      // A browser keeps the menu's key for itself; the tip then names the
+      // key that makes a new item here.
+      keys={keyText('newMenu') || keyText('newNote')}
       popup="menu"
       expanded={open}
     >
-      {open && <NewMenuList options={options} docked={docked} onClose={() => setOpen(false)} />}
+      {open && <NewMenuList options={options} docked={docked} side={!!side} onClose={() => setOpen(false)} />}
     </NewButton>
   );
 }

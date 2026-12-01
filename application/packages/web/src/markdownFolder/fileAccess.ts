@@ -166,11 +166,10 @@ export function isScannableFile(entry: {
 export async function pickFile(): Promise<OpenedFileRef | null> {
   if (detectPlatform() === 'desktop') {
     const [{ open }, fs] = await Promise.all([
-      import('@tauri-apps/plugin-dialog'),
+      import('../nativeShell'),
       import('@tauri-apps/plugin-fs'),
     ]);
     const picked = await open({
-      multiple: false,
       directory: false,
       filters: [{ name: 'Markdown', extensions: SUPPORTED_EXTENSIONS }],
     });
@@ -231,7 +230,7 @@ export async function directoryFromPath(path: string): Promise<OpenedDirectoryRe
     scan: () => scanTauri(fs, path),
     resolveAsset: (rel) => resolveTauriAsset(fs, path, rel),
     createFile: (rel, contents) => createTauriFile(fs, path, rel, contents),
-    trashFile: (rel) => trashTauriFile(fs, path, rel),
+    trashFile: (rel) => trashTauriFile(path, rel),
     writeAsset: (rel, bytes) => writeTauriAsset(fs, path, rel, bytes),
   };
 }
@@ -260,12 +259,12 @@ export function directoryFromHandle(dir: FileSystemDirectoryHandle): OpenedDirec
  */
 export async function pickDirectory(defaultPath?: string): Promise<OpenedDirectoryRef | null> {
   if (detectPlatform() === 'desktop') {
-    const { open } = await import('@tauri-apps/plugin-dialog');
+    const { open } = await import('../nativeShell');
     // `recursive` is what the picker passes to `allow_directory`, and it is the
     // difference between granting `<picked>/*` and `<picked>/**`. Without it a
     // vault scans its top level and then fails on every subfolder, because the
     // static capability grants carry no allow at all.
-    const picked = await open({ multiple: false, directory: true, recursive: true, defaultPath });
+    const picked = await open({ directory: true, recursive: true, defaultPath });
     if (typeof picked !== 'string') return null;
     return { ...await directoryFromPath(picked), remember: { kind: 'path', path: picked } };
   }
@@ -650,21 +649,14 @@ async function createTauriFile(
   return tauriFileRef(fs, full, relPath);
 }
 
-async function trashTauriFile(fs: TauriFs, root: string, relPath: string): Promise<void> {
-  const full = `${root}/${relPath}`;
-  const name = relPath.slice(relPath.lastIndexOf('/') + 1);
-  const trashDir = `${root}/${TRASH_DIR}`;
-  await fs.mkdir(trashDir, { recursive: true }).catch(() => {});
-  let dest = `${trashDir}/${name}`;
-  const dot = name.lastIndexOf('.');
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  const ext = dot > 0 ? name.slice(dot) : '';
-  for (let i = 2; i < 1000 && (await fs.exists(dest).catch(() => false)); i++) {
-    dest = `${trashDir}/${stem} ${i}${ext}`;
-  }
-  // rename is atomic within a filesystem and does not read the file into JS,
-  // which matters for a large attachment.
-  await fs.rename(full, dest);
+async function trashTauriFile(root: string, relPath: string): Promise<void> {
+  // Moving a file into `<root>/.trash/` runs natively (markdown_trash.rs)
+  // rather than through `plugin-fs`: with `requireLiteralLeadingDot` on, the
+  // picked folder's `<root>/**` scope intentionally does not reach any dot-path
+  // inside it (keeping `.obsidian`, `.git`, etc. out of reach), so `fs.mkdir`
+  // and `fs.rename` to `.trash` are refused on Unix.
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('trash_markdown_file', { root, relPath });
 }
 
 async function writeTauriAsset(

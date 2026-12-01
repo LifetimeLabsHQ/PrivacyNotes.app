@@ -153,6 +153,7 @@ export type ImporterId =
   | 'joplin'
   | 'anytype'
   | 'capacities'
+  | 'craft'
   | 'siyuan'
   | 'bear'
   | 'upnote'
@@ -197,7 +198,16 @@ export type ImporterId =
   | 'excalidraw'
   // Obsidian's canvases alone, from the Drawings group: same parser as
   // obsidian, which skips the vault's notes for it.
-  | 'obsidian-canvas';
+  | 'obsidian-canvas'
+  // Places & tracks importers (GPX, Strava, Google Maps, Organic Maps, KML & GeoJSON).
+  | 'gpx'
+  | 'strava'
+  | 'google-maps'
+  | 'organic-maps'
+  | 'kml-geojson'
+  // Office / OpenDocument spreadsheets and documents (Excel, Word, Google Docs/Sheets, LibreOffice, OpenOffice).
+  | 'spreadsheets'
+  | 'documents';
 
 export interface Importer {
   id: ImporterId;
@@ -230,6 +240,7 @@ export type ImporterGroup =
   | 'calendar'
   | 'contacts'
   | 'drawings'
+  | 'places'
   | 'files';
 
 /** The mark on an importer's card: a picture from the /help/import guides
@@ -280,6 +291,8 @@ interface ImporterCard {
   aliases?: readonly ImporterAlias[];
   /** Optional sort key override within its picker section. */
   sortKey?: string;
+  /** Optional extra search terms matched by the Import picker's search field (e.g. brand names for generic formats). */
+  searchKeywords?: string;
   /** Sends an anonymous import count in `admin_events` under its own id. */
   counted?: true;
   /** Our own backup: it waits for the restore gate, keeps the backup's own

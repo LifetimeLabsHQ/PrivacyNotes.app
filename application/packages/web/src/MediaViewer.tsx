@@ -12,20 +12,23 @@
  * Spec: docs/internal/design/ui-patterns.md (section 98, the picture viewer)
  */
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import { lazyPart } from './chunkLoad';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { CaretLeft, CaretRight, Download, MagnifyingGlassMinus, MagnifyingGlassPlus, TextT, X, iconCopy, iconDownload } from './icons';
+import { CaretLeft, CaretRight, Download, MagnifyingGlassMinus, MagnifyingGlassPlus, SlidersHorizontal, TextT, X, iconCopy, iconDownload } from './icons';
 import { pluginsShown } from './onDeviceAi';
 import { openPluginSheet } from './plugins/pluginDoors';
 import { planIsPro } from './plugins/pluginState';
+import { openPdfEditor } from './pdf/pdfEditorBridge';
 import { ContextMenu, isTouchContextMenu, useContextMenu } from './ContextMenu';
 import { copyPictureToClipboard } from './EncryptedImage';
 import { detectPlatform } from './devices';
 import { useEscapeToClose } from './useEscapeToClose';
 import { HoverLabel, type positionClasses } from './HoverLabel';
-import { loadAttachmentData } from './EncryptedAttachment';
-import { canSaveMedia, loadPictureUrl, saveMedia } from './mediaUrls';
+import { loadAttachmentData, ownPictureMiss } from './EncryptedAttachment';
+import { isBlobDamaged } from './blobDamaged';
+import { canSaveMedia, loadPictureUrl, readPictureUrl, saveMedia } from './mediaUrls';
 import { saveFailureText } from './saveFile';
 import { FILE_REF_PREFIX, isDocumentRef, isMailRef, isPdfRef, type MediaRef } from './mediaRefs';
 import { clampPan, fittedBase, toTransform, zoomAround, type Size, type ZoomView } from './viewerZoom';
@@ -230,7 +233,7 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
     >
       <ContextMenu state={menu.state} onClose={menu.close} />
       <div className="shrink-0 pt-[var(--pn-safe-top)]">
-        <div className="h-14 flex items-center gap-1 px-2 sm:px-4">
+        <div {...MAC_DRAG_PROPS} className="pn-mac-full-head h-14 flex items-center gap-1 px-2 sm:px-4">
           <h2 className="flex-1 min-w-0 px-2 text-body font-medium truncate" dir="auto">{title}</h2>
           {/* A mail is text that scrolls; zoom is for pictures and pages. */}
           <div className={`shrink-0 flex items-center${mail ? ' invisible' : ''}`}>
@@ -257,6 +260,30 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
               </span>
               <span className="sm:hidden">{next('below', false)}</span>
             </div>
+          )}
+          {pdf && item.src.startsWith(FILE_REF_PREFIX) && (
+            <StageButton
+              label={t('pdfEdit.title')}
+              onClick={() => {
+                const editFn = item.onEdit;
+                const uuid = item.src.slice(FILE_REF_PREFIX.length);
+                const filename = item.name || 'document.pdf';
+                close();
+                if (editFn) {
+                  editFn();
+                } else {
+                  openPdfEditor({
+                    kind: 'edit',
+                    uuid,
+                    filename,
+                    editable: false,
+                    load: async () => (await loadAttachmentData(uuid))?.data ?? null,
+                  });
+                }
+              }}
+            >
+              <SlidersHorizontal />
+            </StageButton>
           )}
           {canSaveMedia(item) && (
             <StageButton label={t('common:updateToast.download')} disabled={saving} onClick={() => void save()}>
@@ -381,6 +408,10 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
   const { t } = useTranslation('media');
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // The read failed, as against a picture that is not there: in own storage they read differently (fig 9).
+  const [readFailed, setReadFailed] = useState(false);
+  // Bytes that came but do not open: neither a storage that did not answer nor a picture not there.
+  const [damaged, setDamaged] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [box, setBox] = useState<Size>({ w: 0, h: 0 });
@@ -415,10 +446,15 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
 
   useEffect(() => {
     let alive = true;
-    void loadPictureUrl(src).then((u) => {
+    void readPictureUrl(src).then((u) => {
       if (!alive) return;
       if (u) setUrl(u);
       else setFailed(true);
+    }, (err: unknown) => {
+      if (!alive) return;
+      if (isBlobDamaged(err)) setDamaged(true);
+      else setReadFailed(true);
+      setFailed(true);
     });
     return () => { alive = false; };
   }, [src]);
@@ -605,7 +641,7 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
           draggable={false}
         />
       ) : (
-        <Notice text={failed ? t('image.notFound') : t('image.loading')} />
+        <Notice text={failed ? (damaged ? t('attachment.damaged') : ownPictureMiss(readFailed) ?? t('image.notFound')) : t('image.loading')} />
       )}
     </div>
   );

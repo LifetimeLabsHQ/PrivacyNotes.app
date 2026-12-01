@@ -1,6 +1,7 @@
 import type { LocalNote } from './db';
 import { effectiveNoteTags } from './inlineTags';
 import { editedAtOf } from './notesViewUtils';
+import { compareTagNames } from './tagOrder';
 import type { View } from './views';
 
 /**
@@ -45,24 +46,35 @@ export type TagSortDir = 'asc' | 'desc';
 export interface TagCounts { tags: [string, number][]; untagged: number }
 
 /** Tag counts in the user's sort order, plus the Untagged bucket.
- *  Includes inline `#tags` on unlocked markdown notes via `effectiveNoteTags`. */
+ *  Lists only explicit note-level `note.tags` so inline-only `#tags` in note
+ *  bodies never populate the sidebar, while counting every unlocked note that
+ *  carries a listed tag (header or inline) so counts match the filtered list.
+ *  `untagged` counts notes with no note-level tags. */
 export function countTags(
   notes: LocalNote[],
   field: TagSortField,
   dir: TagSortDir,
   isLocked?: (note: LocalNote) => boolean,
 ): TagCounts {
+  const manualTags = new Set<string>();
+  let untagged = 0;
+  for (const n of notes) {
+    if (n.tags.length === 0) untagged++;
+    for (const t of n.tags) manualTags.add(t);
+  }
+  if (manualTags.size === 0) return { tags: [], untagged };
+
   const counts = new Map<string, number>();
   // Numeric ms timestamps: local notes use "...Z" and server-synced notes may
   // use "...+00:00", so comparing the strings orders them wrongly.
   const lastModified = new Map<string, number>();
-  let untagged = 0;
   for (const n of notes) {
     const tags = effectiveNoteTags(n, isLocked ? isLocked(n) : false);
-    if (tags.length === 0) untagged++;
+    if (tags.length === 0) continue;
+    const modTs = Date.parse(editedAtOf(n)) || 0;
     for (const t of tags) {
+      if (!manualTags.has(t)) continue;
       counts.set(t, (counts.get(t) ?? 0) + 1);
-      const modTs = Date.parse(editedAtOf(n)) || 0;
       if (modTs > (lastModified.get(t) ?? 0)) lastModified.set(t, modTs);
     }
   }
@@ -70,12 +82,12 @@ export function countTags(
   entries.sort((a, b) => {
     let cmp: number;
     if (field === 'name') {
-      cmp = a[0].localeCompare(b[0]);
+      cmp = compareTagNames(a[0], b[0]);
     } else {
       cmp = field === 'modified'
         ? (lastModified.get(a[0]) ?? 0) - (lastModified.get(b[0]) ?? 0)
         : a[1] - b[1];
-      if (cmp === 0) cmp = a[0].localeCompare(b[0]);
+      if (cmp === 0) cmp = compareTagNames(a[0], b[0]);
     }
     return dir === 'asc' ? cmp : -cmp;
   });

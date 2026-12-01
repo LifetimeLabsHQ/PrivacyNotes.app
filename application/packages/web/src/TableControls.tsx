@@ -11,14 +11,16 @@ import {
 import { type Editor as TipTapEditor } from '@tiptap/react';
 import { HoverLabel } from './HoverLabel';
 import { clearTableWidths, tableWidths } from './tableColumnResize';
-import { useProGate } from './ui';
+import { ProGlyph, useProGate } from './ui';
 import { caretCell } from './tableFormulaInsert';
 import { caretCellFill } from './editorTables';
 import { useToolbarPopover } from './editorToolbarParts';
 import { CellFillPanel } from './editorToolbarPopovers';
+import { visibleBottom } from './usePopoverPosition';
 
 // ------------------------------------------------------------------
-// Table Controls (floating toolbar glued below the active table)
+// Table Controls (floating toolbar below the active table, pinned to
+// the bottom of the visible editor when a tall table's bottom is off-screen)
 // ------------------------------------------------------------------
 
 /** Document position of the table the caret sits in, or -1 when it is outside one. */
@@ -30,14 +32,180 @@ function activeTablePos(editor: TipTapEditor): number {
   return -1;
 }
 
-export function TableControls({ editor, formulasUnlocked, onUpgrade }: { editor: TipTapEditor; formulasUnlocked: boolean; onUpgrade?: () => void }) {
+/** Document position of the cell the caret sits in, or -1 when it is outside one. */
+function activeCellPos(editor: TipTapEditor): number {
+  const { $anchor } = editor.state.selection;
+  for (let depth = $anchor.depth; depth > 0; depth--) {
+    const name = $anchor.node(depth).type.name;
+    if (name === 'tableCell' || name === 'tableHeader') return $anchor.before(depth);
+  }
+  return -1;
+}
+
+export interface RectBox {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+export interface TableBarPlacement {
+  position: 'absolute' | 'fixed';
+  top: number;
+  left: number;
+  /** True while floating over the table rather than glued flush to its bottom border. */
+  pinned: boolean;
+}
+
+const PIN_MARGIN = 10;
+const MIN_TABLE_VISIBLE = 40;
+const CELL_CLEARANCE = 8;
+
+/**
+ * Compute where the table bar sits:
+ * - Docked (`absolute`, `pinned: false`) flush under the table when the table's
+ *   bottom fits above the visible viewport's bottom pin line.
+ * - Pinned (`fixed`, `pinned: true`) at the bottom of the visible editor while
+ *   scrolling through a tall table whose bottom is off-screen, avoiding 1-frame
+ *   compositor scroll jitter.
+ * - Riding out (`absolute`, `pinned: true`) once only the top row of the table
+ *   remains near the bottom of the viewport, sliding off-screen smoothly with
+ *   the table inside the scroller's clip.
+ */
+export function computeTableBarPlacement(args: {
+  tableRect: RectBox & { height: number };
+  wrapperRect: { top: number; left: number; width: number };
+  viewBox: RectBox;
+  barSize: { width: number; height: number };
+  rtl?: boolean;
+}): TableBarPlacement {
+  const { tableRect, wrapperRect, viewBox, barSize, rtl = false } = args;
+  const naturalY = tableRect.bottom;
+  const pinnedY = viewBox.bottom - barSize.height - PIN_MARGIN;
+  const minY = tableRect.top + Math.min(MIN_TABLE_VISIBLE, tableRect.height);
+
+  const absRawLeft = rtl
+    ? tableRect.right - wrapperRect.left - barSize.width
+    : tableRect.left - wrapperRect.left;
+  const absMaxLeft = Math.max(0, wrapperRect.width - barSize.width);
+  const absLeft = Math.max(0, Math.min(absRawLeft, absMaxLeft));
+
+  if (naturalY <= pinnedY + 0.5 || pinnedY < viewBox.top + 4) {
+    return {
+      position: 'absolute',
+      top: naturalY - wrapperRect.top,
+      left: absLeft,
+      pinned: false,
+    };
+  }
+
+  if (minY <= pinnedY) {
+    const fixedRawLeft = rtl ? tableRect.right - barSize.width : tableRect.left;
+    const minLeft = Math.max(0, viewBox.left);
+    const maxLeft = Math.max(minLeft, viewBox.right - barSize.width);
+    return {
+      position: 'fixed',
+      top: pinnedY,
+      left: Math.max(minLeft, Math.min(fixedRawLeft, maxLeft)),
+      pinned: true,
+    };
+  }
+
+  return {
+    position: 'absolute',
+    top: Math.min(naturalY, minY) - wrapperRect.top,
+    left: absLeft,
+    pinned: true,
+  };
+}
+
+/**
+ * Find the unobstructed visible viewport rect around the editor wrapper
+ * (clipping ancestors, visualViewport for soft keyboards, and sticky top/bottom
+ * bars like the format bar, tag row, and pinned note footer), plus the nearest
+ * vertical scroll container.
+ */
+function editorViewportInfo(
+  wrapper: HTMLElement,
+  toolbar: HTMLElement,
+  tableRect: { left: number; right: number },
+): { box: RectBox; scrollEl: HTMLElement | null } {
+  const vv = window.visualViewport;
+  let left = vv ? vv.offsetLeft : 0;
+  let top = vv ? vv.offsetTop : 0;
+  let right = Math.min(window.innerWidth, vv ? vv.offsetLeft + vv.width : window.innerWidth);
+  let bottom = visibleBottom();
+  let scrollEl: HTMLElement | null = null;
+
+  for (let a = wrapper.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+    const cs = getComputedStyle(a);
+    const clipX = cs.overflowX !== 'visible';
+    const clipY = cs.overflowY !== 'visible';
+    if (clipX || clipY) {
+      const r = a.getBoundingClientRect();
+      const l = r.left + a.clientLeft;
+      const t = r.top + a.clientTop;
+      if (clipX) {
+        left = Math.max(left, l);
+        right = Math.min(right, l + a.clientWidth);
+      }
+      if (clipY) {
+        top = Math.max(top, t);
+        bottom = Math.min(bottom, t + a.clientHeight);
+      }
+    }
+    if (!scrollEl && (cs.overflowY === 'auto' || cs.overflowY === 'scroll' || cs.overflowY === 'overlay')) {
+      scrollEl = a;
+    }
+    if (cs.position === 'fixed') break;
+  }
+
+  const stickyScope = scrollEl ?? document.documentElement;
+
+  // Sticky top bars inside Editor itself (format bar, find/replace, notice row).
+  for (let child = wrapper.firstElementChild; child; child = child.nextElementSibling) {
+    if (child === toolbar) continue;
+    const cs = getComputedStyle(child);
+    if (cs.position !== 'sticky' || cs.pointerEvents === 'none' || cs.top === 'auto') continue;
+    const r = child.getBoundingClientRect();
+    if (r.height > 0 && r.right > tableRect.left && r.left < tableRect.right && r.bottom < bottom) {
+      top = Math.max(top, r.bottom);
+    }
+  }
+
+  // Sticky siblings walking up from wrapper to the scroll container (tag row above, pinned footer below).
+  for (let child: HTMLElement = wrapper, parent = wrapper.parentElement; parent; child = parent, parent = parent.parentElement) {
+    for (let sib = child.previousElementSibling; sib; sib = sib.previousElementSibling) {
+      const cs = getComputedStyle(sib);
+      if (cs.position !== 'sticky' || cs.pointerEvents === 'none' || cs.top === 'auto') continue;
+      const r = sib.getBoundingClientRect();
+      if (r.height > 0 && r.right > tableRect.left && r.left < tableRect.right && r.bottom < bottom) {
+        top = Math.max(top, r.bottom);
+      }
+    }
+    for (let sib = child.nextElementSibling; sib; sib = sib.nextElementSibling) {
+      const cs = getComputedStyle(sib);
+      if (cs.position !== 'sticky' || cs.pointerEvents === 'none' || cs.bottom === 'auto') continue;
+      const r = sib.getBoundingClientRect();
+      if (r.height > 0 && r.right > tableRect.left && r.left < tableRect.right && r.top > top) {
+        bottom = Math.min(bottom, r.top);
+      }
+    }
+    if (parent === stickyScope) break;
+  }
+
+  return { box: { left, top, right, bottom }, scrollEl };
+}
+
+export function TableControls({ editor, isPro, formulasUnlocked, onUpgrade }: { editor: TipTapEditor; isPro?: boolean; formulasUnlocked: boolean; onUpgrade?: () => void }) {
+  const showPro = !(isPro ?? formulasUnlocked);
   const { t } = useTranslation('editor');
   const toolbarRef = useRef<HTMLDivElement>(null);
   const equalRef = useRef<HTMLSpanElement>(null);
   const proGate = useProGate(formulasUnlocked, onUpgrade);
   // The cell color panel (#616). It closes with the bar, so a caret that
   // leaves the table by keyboard does not leave it floating.
-  const fill = useToolbarPopover('wrap');
+  const fill = useToolbarPopover('wrap', { preferAbove: toolbarRef.current?.dataset.pinned === 'true' });
   const closeFill = useRef(fill.setOpen);
   closeFill.current = fill.setOpen;
 
@@ -83,10 +251,19 @@ export function TableControls({ editor, formulasUnlocked, onUpgrade }: { editor:
     const toolbar = toolbarRef.current;
     if (!toolbar) return;
     let frame = 0;
+    let inTable = false;
+    let pendingNudge = false;
 
-    const hide = () => { toolbar.style.display = 'none'; closeFill.current(false); };
+    const hide = () => {
+      inTable = false;
+      pendingNudge = false;
+      toolbar.style.display = 'none';
+      toolbar.style.maxWidth = '';
+      delete toolbar.dataset.pinned;
+      closeFill.current(false);
+    };
 
-    const place = () => {
+    const place = (nudgeActiveCell = false) => {
       frame = 0;
       if (editor.isDestroyed || !(editor.view as any).docView) return hide();
 
@@ -101,21 +278,99 @@ export function TableControls({ editor, formulasUnlocked, onUpgrade }: { editor:
       if (!wrapper) return hide();
       const wrapperRect = wrapper.getBoundingClientRect();
       const tableRect = tableDOM.getBoundingClientRect();
+      const viewInfo = editorViewportInfo(wrapper, toolbar, tableRect);
+      const availWidth = Math.max(0, Math.floor(viewInfo.box.right - viewInfo.box.left - 16));
 
       // "Make columns equal" shows only on a table that has widths to reset.
       const table = editor.state.doc.nodeAt(tablePos);
       if (equalRef.current) equalRef.current.style.display = table && tableWidths(table) ? 'contents' : 'none';
 
       toolbar.style.display = '';
-      toolbar.style.top = `${tableRect.bottom - wrapperRect.top}px`;
-      toolbar.style.left = `${tableRect.left - wrapperRect.left}px`;
+      toolbar.style.maxWidth = availWidth > 0 ? `${availWidth}px` : '';
+      const barSize = { width: toolbar.offsetWidth, height: toolbar.offsetHeight };
+      const rtl = getComputedStyle(tableDOM).direction === 'rtl';
+
+      const placement = computeTableBarPlacement({
+        tableRect,
+        wrapperRect,
+        viewBox: viewInfo.box,
+        barSize,
+        rtl,
+      });
+
+      inTable = true;
+      toolbar.style.position = placement.position;
+      toolbar.style.top = `${placement.top}px`;
+      toolbar.style.left = `${placement.left}px`;
+      if (placement.position !== 'fixed') toolbar.style.maxWidth = '';
+      if (placement.pinned) toolbar.dataset.pinned = 'true';
+      else delete toolbar.dataset.pinned;
+
+      // When the bar is pinned at the bottom of a tall table and the user
+      // moves the caret or edits in the lowest visible row, nudge the scroll
+      // container just enough so the active cell sits cleanly above the bar.
+      if (
+        nudgeActiveCell &&
+        placement.position === 'fixed' &&
+        viewInfo.scrollEl &&
+        editor.isFocused &&
+        editor.state.selection.empty
+      ) {
+        try {
+          const caret = editor.view.coordsAtPos(editor.state.selection.head);
+          const cellPos = activeCellPos(editor);
+          const cellDOM = cellPos >= 0 ? editor.view.nodeDOM(cellPos) : null;
+          const cellRect = cellDOM instanceof HTMLElement ? cellDOM.getBoundingClientRect() : null;
+          const activeBottom = cellRect ? Math.min(cellRect.bottom, caret.bottom + 14) : caret.bottom + 8;
+          const clearanceY = placement.top - CELL_CLEARANCE;
+          if (
+            activeBottom > clearanceY &&
+            caret.top < viewInfo.box.bottom + 24 &&
+            caret.bottom <= viewInfo.box.bottom + 40
+          ) {
+            const delta = Math.ceil(activeBottom - clearanceY);
+            const { scrollEl } = viewInfo;
+            if (
+              delta > 0 &&
+              caret.top - delta >= viewInfo.box.top + 8 &&
+              scrollEl.scrollTop + scrollEl.clientHeight < scrollEl.scrollHeight
+            ) {
+              scrollEl.scrollTop += delta;
+              place(false);
+            }
+          }
+        } catch {
+          // Caret position unavailable mid-transition; skip nudge.
+        }
+      }
+    };
+
+    const runScheduled = () => {
+      const nudge = pendingNudge;
+      pendingNudge = false;
+      place(nudge);
     };
 
     // One measurement per frame, however many transactions land in it.
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(place); };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(runScheduled); };
 
-    place();
-    editor.on('transaction', schedule);
+    const onTransaction = ({ transaction }: { transaction: { selectionSet: boolean; docChanged: boolean } }) => {
+      if (transaction.selectionSet || transaction.docChanged) pendingNudge = true;
+      schedule();
+    };
+
+    const onScroll = (e: Event) => {
+      if (!inTable || e.target === toolbar) return;
+      place(false);
+    };
+
+    place(false);
+    editor.on('transaction', onTransaction);
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    window.addEventListener('resize', schedule);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', schedule);
+    vv?.addEventListener('scroll', schedule);
     // The view can be unmounted here for a moment (React's development
     // double effects, or an editor born inside a boundary that suspends):
     // TipTap's `view` then throws on `dom`, so watch it once it mounts.
@@ -123,13 +378,18 @@ export function TableControls({ editor, formulasUnlocked, onUpgrade }: { editor:
     const observe = () => {
       if (editor.isDestroyed || !(editor.view as any).docView) return;
       observer.observe(editor.view.dom);
+      if (toolbar.parentElement) observer.observe(toolbar.parentElement);
       schedule();
     };
     observe();
     editor.on('mount', observe);
     return () => {
-      editor.off('transaction', schedule);
+      editor.off('transaction', onTransaction);
       editor.off('mount', observe);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', schedule);
+      vv?.removeEventListener('resize', schedule);
+      vv?.removeEventListener('scroll', schedule);
       observer.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
@@ -141,7 +401,7 @@ export function TableControls({ editor, formulasUnlocked, onUpgrade }: { editor:
       className="pn-table-toolbar"
       contentEditable={false}
       suppressContentEditableWarning
-      style={{ position: 'absolute', zIndex: 10, display: 'none' }}
+      style={{ position: 'absolute', zIndex: 9, display: 'none' }}
     >
       {/* + Row above */}
       <HoverLabel label={t('table.addRowAbove')} position="below">
@@ -173,9 +433,11 @@ export function TableControls({ editor, formulasUnlocked, onUpgrade }: { editor:
           clicking opens the upgrade window rather than doing nothing. The
           arithmetic itself is free, so a free account can still type
           `=SUM(B2:B4)` by hand and see the total. */}
-      <HoverLabel label={t('table.insertFormula')} position="below">
+      <HoverLabel label={t('table.insertFormula')} pro={showPro} position="below">
         <button type="button" aria-label={t('table.insertFormula')} className="pn-table-toolbar-btn" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); insertFormula(); }}>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 5H7l6 7-6 7h11"/></svg>
+          <ProGlyph pro={showPro}>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 5H7l6 7-6 7h11"/></svg>
+          </ProGlyph>
         </button>
       </HoverLabel>
       <div className="pn-table-toolbar-divider" />

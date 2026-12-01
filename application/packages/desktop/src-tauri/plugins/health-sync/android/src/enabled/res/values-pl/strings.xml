@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pn_hs_rationale_title">Health Connect i PrivacyNotes</string>
+    <string name="pn_hs_rationale_body">PrivacyNotes odczytuje tylko parametry zdrowotne, które wyraźnie włączysz (takie jak kroki, sen, tętno spoczynkowe, ciśnienie krwi, waga, woda, kofeina lub ćwiczenia), aby uzupełniać Twoje codzienne trackery w dzienniku.\n\nTwoje dane zdrowotne są odczytywane i szyfrowane na Twoim urządzeniu. PrivacyNotes nigdy nie zapisuje danych w Health Connect, nigdy nie sprzedaje ani nie udostępnia danych zdrowotnych i nigdy nie wykorzystuje ich do reklam.</string>
+    <string name="pn_hs_rationale_policy">Polityka prywatności</string>
+    <string name="pn_hs_rationale_close">Zamknij</string>
+</resources>

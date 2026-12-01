@@ -1,8 +1,38 @@
 name: Feature request
-description: Suggest an idea or improvement
+description: Suggest something not already built (check Help center, Changelog and Roadmap first)
 title: "[Feature]: "
 labels: [feature]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        **GitHub Issues is for bugs and new feature requests.** Have a question or general feedback? Post it on [r/PrivacyNotes](https://www.reddit.com/r/PrivacyNotes/) instead.
+
+        Many requested features already exist or are already planned. Check first (takes 10 seconds):
+
+        - **Ask your AI agent with our Help center prompt:** [Copy prompt for Lumo, Mistral Vibe, Duck.ai or Gemini](https://privacynotes.app/help#ask) · [Open in ChatGPT](https://chatgpt.com/?q=Answer%20my%20questions%20about%20PrivacyNotes%20using%20only%20its%20help%20center%2C%20its%20changelog%2C%20its%20roadmap%20and%20its%20security%20documentation.%0A%0AStart%20here%3A%20https%3A%2F%2Fprivacynotes.app%2Fllms-index.txt%0AIt%20lists%20every%20question%20with%20the%20page%20that%20answers%20it.%20Fetch%20the%20one%20or%20two%20that%20match%20mine.%0AIf%20you%20can%20only%20make%20one%20request%2C%20fetch%20https%3A%2F%2Fprivacynotes.app%2Fllms-full.txt%20instead.%0AIf%20you%20cannot%20fetch%20a%20.txt%20or%20.md%20file%2C%20read%20https%3A%2F%2Fprivacynotes.app%2Fhelp%2C%20https%3A%2F%2Fprivacynotes.app%2Fchangelog%2C%20https%3A%2F%2Fprivacynotes.app%2Froadmap%20and%20https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%20instead.%0A%0AFor%20what%20changed%2C%20or%20where%20something%20moved%2C%20fetch%20https%3A%2F%2Fprivacynotes.app%2Fchangelog.md.%0A%0ARules%3A%0A-%20Use%20only%20those%20pages.%20If%20they%20do%20not%20answer%20something%2C%20say%20so%20instead%20of%20guessing.%0A-%20Never%20invent%20a%20feature%2C%20a%20menu%20path%2C%20a%20price%2C%20or%20a%20limit.%0A-%20End%20your%20reply%20with%20the%20%22Source%3A%22%20URL%20from%20the%20page%20you%20used%2C%20exactly%20as%20written.%0A-%20Answer%20in%20the%20same%20language%20as%20my%20question.%0A-%20Never%20ask%20me%20for%20my%20recovery%20phrase%2C%20my%20PIN%2C%20or%20the%20contents%20of%20a%20note.%0A%0AIf%20no%20question%20follows%2C%20ask%20me%20what%20I%20would%20like%20to%20know.%0A%0AMy%20first%20question%3A) · [Open in Claude](https://claude.ai/new?q=Answer%20my%20questions%20about%20PrivacyNotes%20using%20only%20its%20help%20center%2C%20its%20changelog%2C%20its%20roadmap%20and%20its%20security%20documentation.%0A%0AStart%20here%3A%20https%3A%2F%2Fprivacynotes.app%2Fllms-index.txt%0AIt%20lists%20every%20question%20with%20the%20page%20that%20answers%20it.%20Fetch%20the%20one%20or%20two%20that%20match%20mine.%0AIf%20you%20can%20only%20make%20one%20request%2C%20fetch%20https%3A%2F%2Fprivacynotes.app%2Fllms-full.txt%20instead.%0AIf%20you%20cannot%20fetch%20a%20.txt%20or%20.md%20file%2C%20read%20https%3A%2F%2Fprivacynotes.app%2Fhelp%2C%20https%3A%2F%2Fprivacynotes.app%2Fchangelog%2C%20https%3A%2F%2Fprivacynotes.app%2Froadmap%20and%20https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%20instead.%0A%0AFor%20what%20changed%2C%20or%20where%20something%20moved%2C%20fetch%20https%3A%2F%2Fprivacynotes.app%2Fchangelog.md.%0A%0ARules%3A%0A-%20Use%20only%20those%20pages.%20If%20they%20do%20not%20answer%20something%2C%20say%20so%20instead%20of%20guessing.%0A-%20Never%20invent%20a%20feature%2C%20a%20menu%20path%2C%20a%20price%2C%20or%20a%20limit.%0A-%20End%20your%20reply%20with%20the%20%22Source%3A%22%20URL%20from%20the%20page%20you%20used%2C%20exactly%20as%20written.%0A-%20Answer%20in%20the%20same%20language%20as%20my%20question.%0A-%20Never%20ask%20me%20for%20my%20recovery%20phrase%2C%20my%20PIN%2C%20or%20the%20contents%20of%20a%20note.%0A%0AIf%20no%20question%20follows%2C%20ask%20me%20what%20I%20would%20like%20to%20know.%0A%0AMy%20first%20question%3A) · [Open in Grok](https://grok.com/?q=Answer%20my%20questions%20about%20PrivacyNotes%20using%20only%20its%20help%20center%2C%20its%20changelog%2C%20its%20roadmap%20and%20its%20security%20documentation.%0A%0AStart%20here%3A%20https%3A%2F%2Fprivacynotes.app%2Fllms-index.txt%0AIt%20lists%20every%20question%20with%20the%20page%20that%20answers%20it.%20Fetch%20the%20one%20or%20two%20that%20match%20mine.%0AIf%20you%20can%20only%20make%20one%20request%2C%20fetch%20https%3A%2F%2Fprivacynotes.app%2Fllms-full.txt%20instead.%0AIf%20you%20cannot%20fetch%20a%20.txt%20or%20.md%20file%2C%20read%20https%3A%2F%2Fprivacynotes.app%2Fhelp%2C%20https%3A%2F%2Fprivacynotes.app%2Fchangelog%2C%20https%3A%2F%2Fprivacynotes.app%2Froadmap%20and%20https%3A%2F%2Fgithub.com%2FLifetimeLabsHQ%2FPrivacyNotes.app%20instead.%0A%0AFor%20what%20changed%2C%20or%20where%20something%20moved%2C%20fetch%20https%3A%2F%2Fprivacynotes.app%2Fchangelog.md.%0A%0ARules%3A%0A-%20Use%20only%20those%20pages.%20If%20they%20do%20not%20answer%20something%2C%20say%20so%20instead%20of%20guessing.%0A-%20Never%20invent%20a%20feature%2C%20a%20menu%20path%2C%20a%20price%2C%20or%20a%20limit.%0A-%20End%20your%20reply%20with%20the%20%22Source%3A%22%20URL%20from%20the%20page%20you%20used%2C%20exactly%20as%20written.%0A-%20Answer%20in%20the%20same%20language%20as%20my%20question.%0A-%20Never%20ask%20me%20for%20my%20recovery%20phrase%2C%20my%20PIN%2C%20or%20the%20contents%20of%20a%20note.%0A%0AIf%20no%20question%20follows%2C%20ask%20me%20what%20I%20would%20like%20to%20know.%0A%0AMy%20first%20question%3A)
+        - **Read directly:** [Help center](https://privacynotes.app/help) · [Changelog](https://privacynotes.app/changelog) · [Roadmap](https://privacynotes.app/roadmap) · [What fits right now (#1051)](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/1051)
+
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you submit
+      options:
+        - label: I checked the [Help center](https://privacynotes.app/help) or asked my AI agent with the prompt provided in the help center
+          required: true
+        - label: I checked the [Changelog](https://privacynotes.app/changelog), [Roadmap](https://privacynotes.app/roadmap), and [what fits right now (#1051)](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues/1051)
+          required: true
+        - label: I searched [open and closed issues](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues?q=is%3Aissue) so this is not a duplicate
+          required: true
+
+  - type: input
+    id: searched
+    attributes:
+      label: What did you search in the Help center, or ask your AI agent with the prompt provided in the help center?
+      description: A few words on what you checked before opening this request.
+    validations:
+      required: true
+
   - type: textarea
     attributes:
       label: What would you like?

@@ -36,7 +36,11 @@ import { isMfaRefusal } from './mfaStep';
 import { mfaSessionIdentity } from './sessionWriteGuard';
 import { reportPhraseReplaced } from './phraseReplaced';
 import { recordSyncFault } from './syncFaults';
+import { signInStamp, signedOutSince } from './liveSignIn';
+import { onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
+import { isRecord } from './isRecord';
 import { db } from './db';
+import { FREE_BASE_STORAGE_BYTES, PRO_BASE_STORAGE_BYTES } from './pricing';
 import { VERSION } from './version';
 
 const DEVICE_SECRET_KEY = 'privacynotes.deviceSecret';
@@ -55,6 +59,9 @@ export type DeviceRow = {
   device_group: string | null;
   /** App version the device last reported. NULL for builds that send none. */
   app_version?: string | null;
+  /** Which Android build it is (migration 0184): `direct` or `play`; NULL for
+   *  other platforms and apps that send none. Read by the own storage setup (O9). */
+  distribution?: 'direct' | 'play' | null;
 };
 
 export type RegisterResult =
@@ -486,6 +493,9 @@ export async function registerDevice(args: RegisterDeviceArgs): Promise<Register
         device_name: buildDeviceName(),
         platform: detectPlatform(),
         app_version: VERSION,
+        // Which Android build this is, so the own storage setup can name a Play
+        // install that cannot reach the person's storage yet (migration 0184).
+        ...androidDistribution(),
         signature: bytesToHex(signature),
         ...(stamp === null ? {} : { stamp }),
         fingerprint_hashes: fingerprintHashes,
@@ -977,22 +987,43 @@ export async function previewStorageUpgrade(args: {
 // Direct DB helpers
 // ------------------------------------------------------------------
 
-export async function listDevices(supabase: SupabaseClient, pubkey: string): Promise<DeviceRow[]> {
-  // Demo mode has no server-side device rows - never query for them.
-  if (isDemoMode()) return [];
+const DEVICE_COLUMNS = 'device_id, device_name, platform, created_at, last_seen_at, revoked_at, device_group, app_version';
+
+/** The account's device rows with `columns`, newest first: the one read of the table. */
+function readDevices(supabase: SupabaseClient, pubkey: string, columns: string) {
   // RLS already scopes the read to the caller; the explicit owner gives the
   // planner an index condition on `devices(pubkey)` instead of a table scan.
   // Spec: docs/internal/specs/supabase-performance-2026-09.md (Capacity check, 2026-10-19)
-  const { data, error } = await readWithRetry(() => supabase
+  return readWithRetry(() => supabase
     .from('devices')
-    .select('device_id, device_name, platform, created_at, last_seen_at, revoked_at, device_group, app_version')
+    .select(columns)
     .eq('pubkey', pubkey)
     .order('last_seen_at', { ascending: false }));
+}
+
+export async function listDevices(supabase: SupabaseClient, pubkey: string): Promise<DeviceRow[]> {
+  // Demo mode has no server-side device rows - never query for them.
+  if (isDemoMode()) return [];
+  const { data, error } = await readDevices(supabase, pubkey, DEVICE_COLUMNS);
   if (error) {
     console.error('[devices] list failed', error);
     return [];
   }
-  return (data as DeviceRow[]) ?? [];
+  return (data as unknown as DeviceRow[]) ?? [];
+}
+
+/**
+ * listDevices with the Android distribution of migration 0184, for the own
+ * storage setup alone (docs/contrib/own-storage.md, O9). The list every
+ * screen reads leaves the column out, so it never depends on that migration
+ * being applied; until it is, this answers that same list, and the setup
+ * names no Android device it cannot tell about.
+ */
+export async function listDevicesWithDistribution(supabase: SupabaseClient, pubkey: string): Promise<DeviceRow[]> {
+  if (isDemoMode()) return [];
+  const { data, error } = await readDevices(supabase, pubkey, `${DEVICE_COLUMNS}, distribution`);
+  if (error) return listDevices(supabase, pubkey);
+  return (data as unknown as DeviceRow[]) ?? [];
 }
 
 /**
@@ -1041,6 +1072,7 @@ export async function heartbeat(
   if (!force && now - lastHeartbeatAt < HEARTBEAT_INTERVAL_MS) {
     return true; // skip - too soon since last heartbeat
   }
+  const signedInAt = signInStamp();
   lastHeartbeatAt = now;
   const { data, error, status } = await supabase.rpc('device_heartbeat', {
     p_device_id: deviceId,
@@ -1066,10 +1098,282 @@ export async function heartbeat(
   // error branch above and migration 0064's contract. Session audit
   // 2026-08-25.
   if (data === 'phrase_replaced') {
-    reportPhraseReplaced('heartbeat');
+    if (!signedOutSince(signedInAt)) reportPhraseReplaced('heartbeat');
     return 'phrase_replaced';
   }
   return data !== false;
+}
+
+// ------------------------------------------------------------------
+// Unified sync_tick RPC (migration 0192)
+// ------------------------------------------------------------------
+
+export type SyncTickQuota = {
+  max_notes: number;
+  max_total_bytes: number;
+  max_image_bytes: number;
+  note_count: number;
+  total_bytes: number;
+  image_bytes: number;
+  quota_exceeded_since: string | null;
+};
+
+export type SyncTickData = {
+  status: 'ok';
+  notes_changed: boolean;
+  settings_nonce: string | null;
+  settings_key_epoch: number | null;
+  inbox_count: number;
+  inbox_max_at: string | null;
+  ext_key_tag: string | null;
+  ext_sig: string;
+  ext_copy_count: number;
+  ext_copy_max_at: string | null;
+  is_pro: boolean;
+  pro_amount_cents: number | null;
+  storage_past_due: boolean;
+  quota: SyncTickQuota;
+  custodial_release_id: string | null;
+  custodial_release_wait_until: string | null;
+};
+
+export type SyncTickOutcome =
+  | { kind: 'ok'; data: SyncTickData; wantCustodial: boolean }
+  | { kind: 'revoked' }
+  | { kind: 'phrase_replaced' }
+  | { kind: 'mfa_required' }
+  | { kind: 'session_expired' }
+  | { kind: 'fallback' };
+
+const SYNC_TICK_COOLDOWN_MS = 15 * 60_000;
+let syncTickCooldownUntil = 0;
+let tickConsecutiveFailures = 0;
+let lastSyncTickRecord: { pubkey: string; data: SyncTickData; wantCustodial: boolean } | null = null;
+let lastSyncTickStamp: { pubkey: string; at: number } | null = null;
+let lastCustodialTickStamp: { pubkey: string; at: number } | null = null;
+
+type ProTickEvent = { pubkey: string; isPro: boolean; amountCents: number | null };
+type CustodialTickEvent = { pubkey: string; id: string | null; until: string | null };
+type QuotaTickEvent = { pubkey: string; quota: QuotaUsage; at: number };
+
+const proTickListeners = new Set<(ev: ProTickEvent) => void>();
+const custodialTickListeners = new Set<(ev: CustodialTickEvent) => void>();
+const quotaTickListeners = new Set<(ev: QuotaTickEvent) => void>();
+
+export function onProTick(fn: (ev: ProTickEvent) => void): () => void {
+  proTickListeners.add(fn);
+  return () => { proTickListeners.delete(fn); };
+}
+
+export function emitProTick(ev: ProTickEvent): void {
+  for (const fn of proTickListeners) fn(ev);
+}
+
+export function onCustodialTick(fn: (ev: CustodialTickEvent) => void): () => void {
+  custodialTickListeners.add(fn);
+  return () => { custodialTickListeners.delete(fn); };
+}
+
+export function emitCustodialTick(ev: CustodialTickEvent): void {
+  for (const fn of custodialTickListeners) fn(ev);
+}
+
+export function onQuotaTick(fn: (ev: QuotaTickEvent) => void): () => void {
+  quotaTickListeners.add(fn);
+  return () => { quotaTickListeners.delete(fn); };
+}
+
+export function emitQuotaTick(ev: QuotaTickEvent): void {
+  for (const fn of quotaTickListeners) fn(ev);
+}
+
+/** True when sync_tick is outside its 15-minute fallback cooldown. */
+export function isSyncTickAvailable(): boolean {
+  return Date.now() >= syncTickCooldownUntil;
+}
+
+/** Timestamp (ms) of the last validated sync_tick for `pubkey`, or 0. */
+export function lastSyncTickAt(pubkey: string): number {
+  return lastSyncTickStamp?.pubkey === pubkey ? lastSyncTickStamp.at : 0;
+}
+
+/** Timestamp (ms) of the last validated custodial sync_tick for `pubkey`, or 0. */
+export function lastCustodialTickAt(pubkey: string): number {
+  return lastCustodialTickStamp?.pubkey === pubkey ? lastCustodialTickStamp.at : 0;
+}
+
+/** Consume the latest validated sync_tick payload stored by syncInner for `pubkey`. */
+export function consumeLastSyncTick(pubkey: string): { data: SyncTickData; wantCustodial: boolean } | null {
+  const rec = lastSyncTickRecord;
+  lastSyncTickRecord = null;
+  if (!rec || rec.pubkey !== pubkey) return null;
+  return { data: rec.data, wantCustodial: rec.wantCustodial };
+}
+
+/** Clear all module-memory sync_tick and heartbeat state on sign-out or account switch. */
+function resetSyncTickState(): void {
+  lastHeartbeatAt = 0;
+  syncTickCooldownUntil = 0;
+  tickConsecutiveFailures = 0;
+  lastSyncTickRecord = null;
+  lastSyncTickStamp = null;
+  lastCustodialTickStamp = null;
+}
+onLocalDataKeyCleared(resetSyncTickState);
+onLocalDataKeyReplaced(resetSyncTickState);
+
+function isTickAuthError(err: { code?: string; message?: string } | null, status?: number): boolean {
+  if (status === 401) return true;
+  if (!err) return false;
+  const msg = (err.message ?? '').toLowerCase();
+  const code = err.code ?? '';
+  return (
+    code === '401' ||
+    code === 'PGRST301' ||
+    msg.includes('jwt expired') ||
+    msg.includes('invalid jwt') ||
+    msg.includes('jwt claim') ||
+    msg.includes('token is expired') ||
+    msg.includes('not authorized') ||
+    msg.includes('invalid claim')
+  );
+}
+
+function parseSyncTickOk(raw: unknown): SyncTickData | null {
+  if (!isRecord(raw) || raw.status !== 'ok') return null;
+  if (typeof raw.notes_changed !== 'boolean') return null;
+  if (raw.settings_nonce !== null && typeof raw.settings_nonce !== 'string') return null;
+  if (raw.settings_key_epoch !== null && typeof raw.settings_key_epoch !== 'number') return null;
+  if (typeof raw.inbox_count !== 'number' || !Number.isFinite(raw.inbox_count)) return null;
+  if (raw.inbox_max_at !== null && typeof raw.inbox_max_at !== 'string') return null;
+  if (raw.ext_key_tag !== null && typeof raw.ext_key_tag !== 'string') return null;
+  if (typeof raw.ext_sig !== 'string') return null;
+  if (typeof raw.ext_copy_count !== 'number' || !Number.isFinite(raw.ext_copy_count)) return null;
+  if (raw.ext_copy_max_at !== null && typeof raw.ext_copy_max_at !== 'string') return null;
+  if (typeof raw.is_pro !== 'boolean') return null;
+  if (raw.pro_amount_cents !== null && typeof raw.pro_amount_cents !== 'number') return null;
+  if (typeof raw.storage_past_due !== 'boolean') return null;
+  if (!isRecord(raw.quota)) return null;
+  const q = raw.quota;
+  if (
+    typeof q.max_notes !== 'number' ||
+    typeof q.max_total_bytes !== 'number' ||
+    typeof q.max_image_bytes !== 'number' ||
+    typeof q.note_count !== 'number' ||
+    typeof q.total_bytes !== 'number' ||
+    typeof q.image_bytes !== 'number' ||
+    (q.quota_exceeded_since !== null && typeof q.quota_exceeded_since !== 'string')
+  ) {
+    return null;
+  }
+  if (raw.custodial_release_id !== null && typeof raw.custodial_release_id !== 'string') return null;
+  if (raw.custodial_release_wait_until !== null && typeof raw.custodial_release_wait_until !== 'string') return null;
+  return {
+    status: 'ok',
+    notes_changed: raw.notes_changed,
+    settings_nonce: raw.settings_nonce,
+    settings_key_epoch: raw.settings_key_epoch,
+    inbox_count: raw.inbox_count,
+    inbox_max_at: raw.inbox_max_at,
+    ext_key_tag: raw.ext_key_tag,
+    ext_sig: raw.ext_sig,
+    ext_copy_count: raw.ext_copy_count,
+    ext_copy_max_at: raw.ext_copy_max_at,
+    is_pro: raw.is_pro,
+    pro_amount_cents: raw.pro_amount_cents,
+    storage_past_due: raw.storage_past_due,
+    quota: {
+      max_notes: q.max_notes,
+      max_total_bytes: q.max_total_bytes,
+      max_image_bytes: q.max_image_bytes,
+      note_count: q.note_count,
+      total_bytes: q.total_bytes,
+      image_bytes: q.image_bytes,
+      quota_exceeded_since: q.quota_exceeded_since,
+    },
+    custodial_release_id: raw.custodial_release_id,
+    custodial_release_wait_until: raw.custodial_release_wait_until,
+  };
+}
+
+function recordAnsweredTickFailure(): void {
+  tickConsecutiveFailures += 1;
+  if (tickConsecutiveFailures >= 3) {
+    syncTickCooldownUntil = Date.now() + SYNC_TICK_COOLDOWN_MS;
+    tickConsecutiveFailures = 0;
+  }
+}
+
+/**
+ * Call the unified `sync_tick` RPC (migration 0192). Fails open to the legacy
+ * heartbeat + full pull path on any unexpected error or malformed response,
+ * entering a 15-minute cooldown on missing RPC (PGRST202 / 42883) or 3
+ * consecutive answered server errors. Transport/offline failures never trip
+ * the cooldown. Only a literal `status === 'revoked'` returns `{ kind: 'revoked' }`.
+ */
+export async function callSyncTick(
+  supabase: SupabaseClient,
+  pubkey: string,
+  deviceId: string,
+  opts: { notesAt: string | null; notesId: string | null; wantCustodial: boolean },
+): Promise<SyncTickOutcome> {
+  lastSyncTickRecord = null;
+  if (isDemoMode()) return { kind: 'fallback' };
+  const { data, error, status } = await supabase.rpc('sync_tick', {
+    p_device_id: deviceId,
+    p_notes_at: opts.notesAt,
+    p_notes_id: opts.notesId,
+    p_app_version: VERSION,
+    p_want_custodial: opts.wantCustodial,
+  });
+  if (error) {
+    recordSyncFault({ step: 'device', status, code: error.code || undefined });
+    if (isMfaRefusal(error)) return { kind: 'mfa_required' };
+    if (isTickAuthError(error, status)) return { kind: 'session_expired' };
+    if (error.code === 'PGRST202' || error.code === '42883') {
+      syncTickCooldownUntil = Date.now() + SYNC_TICK_COOLDOWN_MS;
+      tickConsecutiveFailures = 0;
+      return { kind: 'fallback' };
+    }
+    const transport =
+      isTransportError(error) ||
+      status === 0 ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+      /timeout|aborted/i.test(error.message ?? '');
+    if (!transport) recordAnsweredTickFailure();
+    console.warn('[devices] sync_tick RPC failed, falling back:', error);
+    return { kind: 'fallback' };
+  }
+  if (isRecord(data)) {
+    if (data.status === 'revoked') return { kind: 'revoked' };
+    if (data.status === 'phrase_replaced') return { kind: 'phrase_replaced' };
+  }
+  const parsed = parseSyncTickOk(data);
+  if (!parsed) {
+    recordAnsweredTickFailure();
+    console.warn('[devices] sync_tick returned unexpected payload, falling back');
+    return { kind: 'fallback' };
+  }
+  tickConsecutiveFailures = 0;
+  const now = Date.now();
+  lastHeartbeatAt = now;
+  lastSyncTickStamp = { pubkey, at: now };
+  if (opts.wantCustodial) lastCustodialTickStamp = { pubkey, at: now };
+  lastSyncTickRecord = { pubkey, data: parsed, wantCustodial: opts.wantCustodial };
+  return { kind: 'ok', data: parsed, wantCustodial: opts.wantCustodial };
+}
+
+/** Convert a validated sync_tick quota payload to QuotaUsage. */
+export function quotaFromSyncTick(q: SyncTickQuota): QuotaUsage {
+  return {
+    noteCount: q.note_count,
+    totalBytes: q.total_bytes,
+    imageBytes: q.image_bytes,
+    maxNotes: q.max_notes,
+    maxTotalBytes: q.max_total_bytes,
+    maxImageBytes: q.max_image_bytes,
+    quotaExceededSince: q.quota_exceeded_since,
+  };
 }
 
 /**
@@ -1115,9 +1419,9 @@ export class QuotaUnavailableError extends Error {
   }
 }
 
-// Spec: docs/internal/pro-features.md (Free: 50 MB combined, 10k notes; Pro: 500 MB combined, 10k notes)
-const FALLBACK_FREE = { maxNotes: 10000, maxTotalBytes: 50 * 1000 * 1000, maxImageBytes: 50 * 1000 * 1000 };
-const FALLBACK_PRO = { maxNotes: 10000, maxTotalBytes: 500 * 1000 * 1000, maxImageBytes: 500 * 1000 * 1000 };
+// Spec: docs/internal/pro-features.md (Free: 50 MB combined, 10k notes; Pro: 1 GB combined, 10k notes)
+const FALLBACK_FREE = { maxNotes: 10000, maxTotalBytes: FREE_BASE_STORAGE_BYTES, maxImageBytes: FREE_BASE_STORAGE_BYTES };
+const FALLBACK_PRO = { maxNotes: 10000, maxTotalBytes: PRO_BASE_STORAGE_BYTES, maxImageBytes: PRO_BASE_STORAGE_BYTES };
 
 /**
  * Fetch quota usage + dynamic limits from the server.
@@ -1156,70 +1460,94 @@ export async function fetchQuotaUsage(
       quotaExceededSince: null,
     };
   }
-  // Fetch usage and limits in parallel.
-  const [usageRes, statusRes] = await Promise.all([
-    readWithRetry(() => supabase
-      .from('pubkey_quotas')
-      .select('note_count, total_bytes, image_bytes')
-      .maybeSingle()),
-    readWithRetry(() => supabase.rpc('get_my_quota_status')),
-  ]);
-
-  if (usageRes.error) {
-    console.error('[devices] quota fetch failed', usageRes.error);
-    throw new QuotaUnavailableError(usageRes.error.message);
-  }
-
-  const usage = usageRes.data as Record<string, number> | null;
-  const noteCount = usage?.note_count ?? 0;
-  const totalBytes = usage?.total_bytes ?? 0;
-  const imageBytes = usage?.image_bytes ?? 0;
-
-  // Parse limits + exceeded timestamp from RPC.
-  let limits: { maxNotes: number; maxTotalBytes: number; maxImageBytes: number };
-  let quotaExceededSince: string | null = null;
-
-  // A refusal is not a missing function, so it never earns a second attempt
-  // at the same wall. Only PostgREST's "no such function" opens the legacy
-  // path. Any other error makes the whole answer unknown, and that is why it
-  // throws rather than falling back to the client-side ceiling: this RPC owns
-  // `quota_exceeded_since`, the over-quota banner reads it, and a refusal
-  // that returned a null there told the banner the account was back under
-  // quota. An unlinked pubkey produced exactly that pair - the table SELECT
-  // matches no row and reads as an empty account, while the RPC raises - so
-  // the usage check above cannot catch it.
-  const statusMissing = statusRes.error?.code === 'PGRST202';
+  // Migration 0192 returns both usage counters and dynamic limits from
+  // get_my_quota_status in a single RPC. A refusal is not a missing function,
+  // so only PGRST202 / 42883 opens the legacy get_my_quota_limits path; a
+  // pre-0192 server returning 4 columns falls back to pubkey_quotas for usage.
+  const statusRes = await readWithRetry(() => supabase.rpc('get_my_quota_status'));
+  const statusMissing = statusRes.error?.code === 'PGRST202' || statusRes.error?.code === '42883';
   if (statusRes.error && !statusMissing) {
     console.warn('[devices] get_my_quota_status refused', statusRes.error.message);
     throw new QuotaUnavailableError(statusRes.error.message);
   }
-  if (statusMissing || !statusRes.data) {
-    // Fallback to old RPC or hardcoded defaults.
-    const fallbackRes = await supabase.rpc('get_my_quota_limits');
-    if (fallbackRes.error || !fallbackRes.data) {
-      limits = isPro ? FALLBACK_PRO : FALLBACK_FREE;
-    } else {
-      const row = Array.isArray(fallbackRes.data) ? fallbackRes.data[0] : fallbackRes.data;
-      limits = {
-        maxNotes: (row as Record<string, number>)?.max_notes ?? FALLBACK_PRO.maxNotes,
-        maxTotalBytes: (row as Record<string, number>)?.max_total_bytes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxTotalBytes,
-        maxImageBytes: (row as Record<string, number>)?.max_image_bytes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxImageBytes,
+
+  if (!statusMissing) {
+    if (!statusRes.data) {
+      throw new QuotaUnavailableError('empty status response');
+    }
+    const row = Array.isArray(statusRes.data) ? statusRes.data[0] : statusRes.data;
+    const r = row as Record<string, unknown> | null | undefined;
+    if (!r || typeof r !== 'object') {
+      throw new QuotaUnavailableError('malformed status response');
+    }
+    const limits = {
+      maxNotes: (r.max_notes as number) ?? FALLBACK_PRO.maxNotes,
+      maxTotalBytes: (r.max_total_bytes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxTotalBytes,
+      maxImageBytes: (r.max_image_bytes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxImageBytes,
+    };
+    const quotaExceededSince = (r.quota_exceeded_since as string) ?? null;
+    if (
+      typeof r.note_count === 'number' &&
+      typeof r.total_bytes === 'number' &&
+      typeof r.image_bytes === 'number'
+    ) {
+      return {
+        noteCount: r.note_count,
+        totalBytes: r.total_bytes,
+        imageBytes: r.image_bytes,
+        ...limits,
+        quotaExceededSince,
       };
     }
-  } else {
-    // RPC returns a single row (TABLE return type -> array with one element,
-    // or the Supabase client may unwrap it as an object).
-    const row = Array.isArray(statusRes.data) ? statusRes.data[0] : statusRes.data;
-    const r = row as Record<string, unknown>;
-    limits = {
-      maxNotes: (r?.max_notes as number) ?? FALLBACK_PRO.maxNotes,
-      maxTotalBytes: (r?.max_total_bytes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxTotalBytes,
-      maxImageBytes: (r?.max_image_bytes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxImageBytes,
+    const usageRes = await readWithRetry(() => supabase
+      .from('pubkey_quotas')
+      .select('note_count, total_bytes, image_bytes')
+      .maybeSingle());
+    if (usageRes.error) {
+      console.error('[devices] quota fetch failed', usageRes.error);
+      throw new QuotaUnavailableError(usageRes.error.message);
+    }
+    const usage = usageRes.data as Record<string, number> | null;
+    return {
+      noteCount: usage?.note_count ?? 0,
+      totalBytes: usage?.total_bytes ?? 0,
+      imageBytes: usage?.image_bytes ?? 0,
+      ...limits,
+      quotaExceededSince,
     };
-    quotaExceededSince = (r?.quota_exceeded_since as string) ?? null;
   }
 
-  return { noteCount, totalBytes, imageBytes, ...limits, quotaExceededSince };
+  // Legacy server without get_my_quota_status: fetch pubkey_quotas + old RPC.
+  const [usageRes, fallbackRes] = await Promise.all([
+    readWithRetry(() => supabase
+      .from('pubkey_quotas')
+      .select('note_count, total_bytes, image_bytes')
+      .maybeSingle()),
+    supabase.rpc('get_my_quota_limits'),
+  ]);
+  if (usageRes.error) {
+    console.error('[devices] quota fetch failed', usageRes.error);
+    throw new QuotaUnavailableError(usageRes.error.message);
+  }
+  const usage = usageRes.data as Record<string, number> | null;
+  let limits: { maxNotes: number; maxTotalBytes: number; maxImageBytes: number };
+  if (fallbackRes.error || !fallbackRes.data) {
+    limits = isPro ? FALLBACK_PRO : FALLBACK_FREE;
+  } else {
+    const row = Array.isArray(fallbackRes.data) ? fallbackRes.data[0] : fallbackRes.data;
+    limits = {
+      maxNotes: (row as Record<string, number>)?.max_notes ?? FALLBACK_PRO.maxNotes,
+      maxTotalBytes: (row as Record<string, number>)?.max_total_bytes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxTotalBytes,
+      maxImageBytes: (row as Record<string, number>)?.max_image_bytes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxImageBytes,
+    };
+  }
+  return {
+    noteCount: usage?.note_count ?? 0,
+    totalBytes: usage?.total_bytes ?? 0,
+    imageBytes: usage?.image_bytes ?? 0,
+    ...limits,
+    quotaExceededSince: null,
+  };
 }
 
 /** Ceiling on how many pending-GC uuids we hand the recalc RPC in one
@@ -1274,6 +1602,17 @@ export function isNativeStoreBuild(): boolean {
   const platform = detectPlatform();
   if (platform === 'ios') return true;
   return platform === 'android' && import.meta.env.VITE_ANDROID_DIST !== 'direct';
+}
+
+/**
+ * The Android build, as `register-device` stores it in `devices.distribution`:
+ * `direct` for the APK from our site, `play` for every other Android build, the
+ * same split as `isNativeStoreBuild`. Nothing on other platforms.
+ * Spec: docs/contrib/own-storage.md (PR 6)
+ */
+export function androidDistribution(): { distribution?: 'direct' | 'play' } {
+  if (detectPlatform() !== 'android') return {};
+  return { distribution: import.meta.env.VITE_ANDROID_DIST === 'direct' ? 'direct' : 'play' };
 }
 
 /** The same test as `isMacPlatform` in notesViewUtils.ts, kept here so a

@@ -4,8 +4,8 @@
  * Files picture picker. Both stores keep their own session cache of decrypted
  * object URLs, so a picture opened from any of them is decrypted once.
  */
-import { fetchLocalPicture, loadEncryptedImageUrl, saveStoredImage } from './EncryptedImage';
-import { loadAttachmentData, loadAttachmentUrl } from './EncryptedAttachment';
+import { fetchLocalPicture, loadEncryptedImageUrl, readEncryptedImageUrl, saveStoredImage } from './EncryptedImage';
+import { loadAttachmentData, loadAttachmentUrl, readAttachmentUrl } from './EncryptedAttachment';
 import { FILE_REF_PREFIX, IMAGE_REF_PREFIX, type MediaRef } from './mediaRefs';
 import { saveBlob, type SaveResult } from './saveFile';
 import { isSameOriginPath } from './sameOriginPath';
@@ -17,6 +17,13 @@ import { isSameOriginPath } from './sameOriginPath';
 export async function loadPictureUrl(src: string): Promise<string | null> {
   if (src.startsWith(IMAGE_REF_PREFIX)) return loadEncryptedImageUrl(src.slice(IMAGE_REF_PREFIX.length));
   if (src.startsWith(FILE_REF_PREFIX)) return loadAttachmentUrl(src.slice(FILE_REF_PREFIX.length));
+  return src;
+}
+
+/** As loadPictureUrl, except that a read that failed throws, so the viewer can say the storage did not answer (fig 9). */
+export async function readPictureUrl(src: string): Promise<string | null> {
+  if (src.startsWith(IMAGE_REF_PREFIX)) return readEncryptedImageUrl(src.slice(IMAGE_REF_PREFIX.length));
+  if (src.startsWith(FILE_REF_PREFIX)) return readAttachmentUrl(src.slice(FILE_REF_PREFIX.length));
   return src;
 }
 

@@ -1018,6 +1018,47 @@
         }
       ]
     },
+    "craft": {
+      "app": "Craft",
+      "title": "Wyeksportuj swoją przestrzeń z Craft",
+      "metaTitle": "Eksport notatek z Craft - PrivacyNotes",
+      "lead": "Wyeksportuj swoją przestrzeń Craft jako Markdown albo TextBundle, a PrivacyNotes odtworzy Twoje foldery, zamieni linki Craft w linki do notatek, przekonwertuje wyróżnienia, przełączniki i ramki oraz zaimportuje Twoje obrazy i pliki.",
+      "sections": [
+        {
+          "img": {
+            "src": "/help/img/craft-export.webp",
+            "alt": "Menu z trzema kropkami w Craft All Docs, otwarte po prawej, z pozycjami Show Daily Notes, Import, Export as Markdown i Export as TextBundle.",
+            "width": 1576,
+            "height": 1082
+          },
+          "h": "Wyeksportuj całą przestrzeń jako Markdown",
+          "steps": [
+            "Otwórz Craft w przeglądarce lub w aplikacji na komputer i kliknij All Docs na lewym pasku bocznym.",
+            "Kliknij menu z trzema kropkami (...) w prawym górnym rogu listy dokumentów.",
+            "Wybierz „Export as Markdown”. Jest to bezpłatne w każdym planie Craft i pakuje Twoje foldery, notatki, obrazy i dołączone pliki w jedno archiwum.",
+            "Gdy Craft skończy budować eksport, kliknij Download i zapisz plik .zip. Jeśli Craft Web zapisze plik bez rozszerzenia (o nazwie „zip”), zmień jego nazwę tak, żeby kończyła się na .zip.",
+            "Upuść ten plik .zip w PrivacyNotes bez zmian, bez rozpakowywania."
+          ],
+          "p": [
+            "Jeśli masz Craft Plus i już wyeksportowano TextBundle, upuść ten plik .zip albo .textpack w tym samym wierszu Craft. Pojedynczy dokument z Share > Export > Markdown (.md) też da się zaimportować osobno, choć w eksportach pojedynczych plików obrazy zostają linkami zdalnymi."
+          ]
+        },
+        {
+          "h": "Wybierz Markdown albo TextBundle, nie PDF ani Word",
+          "p": [
+            "Eksporty PDF, Image i MS Word spłaszczają dokumenty i gubią linki między stronami. Wybierz „Export as Markdown” z All Docs, żeby hierarchia folderów, obrazy, pliki PDF i inne załączniki trafiły razem do folderów .assets."
+          ]
+        },
+        {
+          "h": "Co przechodzi razem z notatkami",
+          "p": [
+            "Foldery odtwarzają się zagnieżdżone tak, jak je ułożono, a dokumenty z Unsorted trafiają na najwyższy poziom. Podstrony i karty Craft wstawia pod nagłówkami, więc ich tekst zostaje wewnątrz notatki nadrzędnej.",
+            "Przechodzą nagłówki, pogrubienie, kursywa, przekreślenie, kod w tekście, wyróżnienia Craft (::tekst::), bloki kodu z językiem, wzory matematyczne w tekście i w bloku, tabele, listy zagnieżdżone, separatory i listy zadań. Przełączniki zamieniają się w zwijane ramki, Block decorations w ramki, [wewnętrzne linki Craft stają się linkami do notatek](/pl/help/note-links), #tagi w tekście zostają tagami, a obrazy, pliki PDF, audio i inne dołączone pliki trafiają do Twojej pamięci.",
+            "Niepuste Daily Notes importują się jako wpisy w dzienniku w swoim dniu w kalendarzu, a niepusty Task inbox albo Task logbook importuje się jako lista zadań. Craft pomija w eksporcie oznaczenia gwiazdką i dokumenty z Recently Deleted."
+          ]
+        }
+      ]
+    },
     "anytype": {
       "app": "Anytype",
       "title": "Wyeksportuj swoją przestrzeń z Anytype",

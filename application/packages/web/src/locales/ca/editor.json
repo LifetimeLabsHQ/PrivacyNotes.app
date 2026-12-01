@@ -303,6 +303,9 @@
     "collapse": "Replega la secció",
     "expand": "Desplega la secció"
   },
+  "completedTasks": {
+    "title": "Completades"
+  },
   "math": {
     "sourceLabel": "Codi LaTeX"
   },
@@ -384,6 +387,8 @@
     "columnCount_other": "{{count}} columnes",
     "cardCount_other": "{{count}} targetes",
     "addColumn": "Afegeix una columna",
+    "syncDone": "Mou les marcades a Fet",
+    "doneColumn": "Columna Fet",
     "removeBoard": "Elimina el tauler",
     "moveTo": "Mou a",
     "cardCount_one": "{{count}} targeta",

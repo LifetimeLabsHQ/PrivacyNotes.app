@@ -14,10 +14,11 @@
 
 import { bytesToBase64, base64ToBytes } from '@notes/shared';
 import type { UserSettings } from './userSettings';
-import { credentialKey } from './demo';
+import { credentialKey, isDemoMode } from './demo';
+import { isLocalTruthOnly, isNeverSyncedPausedVault } from './localOnly';
 import { readStringList } from './localStore';
 import { normalizeSecret, saltBytesFor, saltIsPasscode } from './secretKind';
-import { trustAwareStorage } from './trustStorage';
+import { isTrustedDevice, trustAwareStorage } from './trustStorage';
 
 // Spec: THREAT_MODEL.md (PBKDF2-SHA256 600k iterations per OWASP 2024)
 const ITERATIONS = 600_000;
@@ -35,13 +36,29 @@ const pinCache = trustAwareStorage;
 const CACHE_SALT = credentialKey('privacynotes.pinSalt');
 const CACHE_HASH = credentialKey('privacynotes.pinHash');
 const CACHE_ITERATIONS = credentialKey('privacynotes.pinIterations');
+// Device-local duress secret (never synced). Kept in the same trust-aware store
+// as the PIN cache so an untrusted device never writes a hash to disk, while a
+// trusted device can check it offline on a cold lock screen.
+// Spec: docs/public/THREAT_MODEL.md (Duress PIN)
+const DURESS_SALT = credentialKey('privacynotes.duressSalt');
+const DURESS_HASH = credentialKey('privacynotes.duressHash');
+const DURESS_ITERATIONS = credentialKey('privacynotes.duressIterations');
+/** Exported key name so open Settings tabs stay in sync on storage events. */
+export const DURESS_HASH_KEY = DURESS_HASH;
 /** Set when a PIN change made on this device lost to another device's
  *  (userSettings.ts); one account's notice, so bucketed and cleared with the
  *  PIN cache at every account boundary. */
 export const PIN_CHANGE_LOST_KEY = credentialKey('privacynotes.pinChangeLost');
 /** The cache's keys, for the start purge of what an older version kept in a
  *  tab's sessionStorage (trustStorage.ts). */
-export const PIN_CACHE_KEYS: readonly string[] = [CACHE_SALT, CACHE_HASH, CACHE_ITERATIONS];
+export const PIN_CACHE_KEYS: readonly string[] = [
+  CACHE_SALT,
+  CACHE_HASH,
+  CACHE_ITERATIONS,
+  DURESS_SALT,
+  DURESS_HASH,
+  DURESS_ITERATIONS,
+];
 /** A rehash a check holds until a settings pass saves it (`holdRehash`). */
 let heldRehash: HeldPinRehash | null = null;
 /** Moves at every change of the cached secret and at every account boundary.
@@ -111,6 +128,14 @@ export function syncPinCache(settings: UserSettings): void {
   if (before.pinHash !== null && credentialStamp(before) !== credentialStamp(cachedPinCredential())) {
     clearPinUnlock();
   }
+  // A duress secret must match the account's main secret kind (PIN vs passcode).
+  // Do NOT clear on an empty/unverified settings read (native apps omit sealed
+  // PIN fields when the settings seal is temporarily unreadable); verified
+  // remote PIN removal clears duress in useSyncOrchestrator, and local removal
+  // clears it in clearPinFromSettings.
+  if (settings.pinSalt && settings.pinHash && hasDuressPin() && saltIsPasscode(settings.pinSalt) !== duressPinIsPasscode()) {
+    clearDuressPin();
+  }
 }
 
 /**
@@ -133,6 +158,7 @@ export function clearPinCache(): void {
   heldWrapUpgrade = null;
   ownUpgrades.clear();
   cacheWrite(null, null, null);
+  clearDuressPin();
   clearPinFailures();
   clearPinUnlock();
   try {
@@ -259,6 +285,7 @@ export function clearPinFromSettings(settings: UserSettings): UserSettings {
   heldRehash = null;
   heldWrapUpgrade = null;
   cacheWrite(null, null, null);
+  clearDuressPin();
   clearPinUnlock();
   return { ...settings, pinSalt: null, pinHash: null, pinIterations: null };
 }
@@ -333,6 +360,11 @@ export function takeHeldPinWrapUpgrade(): HeldPinWrapUpgrade | null {
   const held = heldWrapUpgrade;
   heldWrapUpgrade = null;
   return held;
+}
+
+/** True while a legacy PIN hash or wrap upgrade is held in memory waiting for a real settings read. */
+export function hasHeldPinUpgrade(): boolean {
+  return heldRehash !== null || heldWrapUpgrade !== null;
 }
 
 /**
@@ -434,6 +466,185 @@ function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
     diff |= a[i]! ^ b[i]!;
   }
   return diff === 0;
+}
+
+// ── Device-local duress PIN / passcode ───────────────────────────
+
+/** True when this device has a usable duress PIN or passcode stored. */
+export function hasDuressPin(): boolean {
+  if (!isDemoMode() && (isLocalTruthOnly() || isNeverSyncedPausedVault() || !isTrustedDevice())) {
+    return false;
+  }
+  try {
+    return (
+      pinCache.getItem(DURESS_HASH) !== null &&
+      pinCache.getItem(DURESS_SALT) !== null
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** True when this device's stored duress secret is a passcode (24-byte salt). */
+export function duressPinIsPasscode(): boolean {
+  try {
+    return saltIsPasscode(pinCache.getItem(DURESS_SALT));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Hash and store a device-local duress PIN or passcode, read back to confirm
+ * persistence. Restores the prior duress secret if the store refuses the write.
+ * Pass `shouldCommit` to abort cleanly before writing if a sign-out or remote
+ * credential change occurred during PBKDF2 derivation.
+ */
+export async function setDuressPin(secret: string, shouldCommit?: () => boolean): Promise<boolean> {
+  if (!isDemoMode() && (isLocalTruthOnly() || isNeverSyncedPausedVault() || !isTrustedDevice())) {
+    return false;
+  }
+  const hashed = await hashPin(secret);
+  if (shouldCommit && !shouldCommit()) return false;
+  if (!isDemoMode() && (isLocalTruthOnly() || isNeverSyncedPausedVault() || !isTrustedDevice())) {
+    return false;
+  }
+  const keys = [DURESS_SALT, DURESS_HASH, DURESS_ITERATIONS] as const;
+  let previous: (string | null)[];
+  try {
+    previous = keys.map((k) => pinCache.getItem(k));
+  } catch {
+    return false;
+  }
+  const putBack = () => {
+    keys.forEach((k, i) => {
+      try {
+        const v = previous[i];
+        if (v === null || v === undefined) pinCache.removeItem(k);
+        else pinCache.setItem(k, v);
+      } catch { /* ignore */ }
+    });
+  };
+  try {
+    pinCache.setItem(DURESS_SALT, hashed.pinSalt);
+    pinCache.setItem(DURESS_HASH, hashed.pinHash);
+    pinCache.setItem(DURESS_ITERATIONS, String(hashed.pinIterations));
+    if (pinCache.getItem(DURESS_SALT) !== hashed.pinSalt || pinCache.getItem(DURESS_HASH) !== hashed.pinHash) {
+      throw new Error('read-back');
+    }
+    return true;
+  } catch {
+    putBack();
+    return false;
+  }
+}
+
+/** Snapshot of this device's stored duress secret, for rollback on a refused PIN removal. */
+export type DuressPinSnapshot = { salt: string; hash: string; iterations: string | null } | null;
+
+/** Capture this device's stored duress hash before a tentative PIN removal. */
+export function snapshotDuressPin(): DuressPinSnapshot {
+  try {
+    const salt = pinCache.getItem(DURESS_SALT);
+    const hash = pinCache.getItem(DURESS_HASH);
+    if (!salt || !hash) return null;
+    return { salt, hash, iterations: pinCache.getItem(DURESS_ITERATIONS) };
+  } catch {
+    return null;
+  }
+}
+
+/** Restore a previously snapshotted duress secret when a tentative PIN removal failed to save. */
+export function restoreDuressPin(snap: DuressPinSnapshot): void {
+  if (!snap) return;
+  try {
+    pinCache.setItem(DURESS_SALT, snap.salt);
+    pinCache.setItem(DURESS_HASH, snap.hash);
+    if (snap.iterations !== null) pinCache.setItem(DURESS_ITERATIONS, snap.iterations);
+    else pinCache.removeItem(DURESS_ITERATIONS);
+  } catch { /* storage disabled */ }
+}
+
+/** Remove this device's duress PIN or passcode. */
+export function clearDuressPin(): void {
+  try {
+    pinCache.removeItem(DURESS_SALT);
+    pinCache.removeItem(DURESS_HASH);
+    pinCache.removeItem(DURESS_ITERATIONS);
+  } catch { /* storage disabled */ }
+}
+
+/** Verify a candidate secret against this device's stored duress hash. */
+export async function verifyDuressPin(candidate: string): Promise<boolean> {
+  // Runtime enforcement of the design invariants:
+  // - Never wipe an unsynced local-only vault (clear any stale hash on local-truth-only).
+  // - On a never-synced paused vault, refuse without erasing (cursor resets can transiently clear lastSync).
+  // - On an untrusted tab, refuse without touching localStorage keys that may belong to a trusted tab.
+  if (!isDemoMode()) {
+    if (!isTrustedDevice()) return false;
+    if (isLocalTruthOnly()) {
+      clearDuressPin();
+      return false;
+    }
+    if (isNeverSyncedPausedVault()) return false;
+  }
+  let saltB64: string | null;
+  let hashB64: string | null;
+  let iterStr: string | null;
+  try {
+    saltB64 = pinCache.getItem(DURESS_SALT);
+    hashB64 = pinCache.getItem(DURESS_HASH);
+    iterStr = pinCache.getItem(DURESS_ITERATIONS);
+  } catch {
+    return false;
+  }
+  if (!saltB64 || !hashB64) return false;
+  try {
+    const rawIter = iterStr ? Math.floor(Number(iterStr)) : ITERATIONS;
+    const iterations =
+      Number.isFinite(rawIter) && rawIter >= LEGACY_ITERATIONS && rawIter <= 2_000_000
+        ? rawIter
+        : ITERATIONS;
+    const salt = base64ToBytes(saltB64);
+    const expected = base64ToBytes(hashB64);
+    if (salt.length === 0 || expected.length !== 32) return false;
+    const derived = await derive(candidate, salt, iterations);
+    return constantTimeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Evaluate a candidate secret against both the duress hash (when present) and
+ * the main gate check.
+ *
+ * When a duress secret is configured, both checks run in parallel on the
+ * platform WebCrypto pool so wrong guesses do not pay 2x sequential wall-clock
+ * latency, and a duress match fails safe immediately - even if a cross-device
+ * main-PIN rotation collided with this device's duress secret or a settings
+ * sync arrived mid-check. Pass `sequential: true` when `runMain` might open
+ * an interactive OS keyring dialog (Linux desktop) so a duress PIN never waits
+ * on or pops that prompt.
+ */
+export async function verifyWithDuress<T>(
+  candidate: string,
+  runMain: () => Promise<T>,
+  opts?: { sequential?: boolean },
+): Promise<{ duress: true } | { duress: false; main: T }> {
+  if (!hasDuressPin()) {
+    return { duress: false, main: await runMain() };
+  }
+  if (opts?.sequential) {
+    if (await verifyDuressPin(candidate)) return { duress: true };
+    return { duress: false, main: await runMain() };
+  }
+  const duressPromise = verifyDuressPin(candidate);
+  const mainPromise = runMain();
+  // Prevent unhandled rejection if duress wins before main settles.
+  mainPromise.catch(() => {});
+  if (await duressPromise) return { duress: true };
+  return { duress: false, main: await mainPromise };
 }
 
 // Brute-force protection - exponential backoff on failed attempts.

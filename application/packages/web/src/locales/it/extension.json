@@ -7,6 +7,7 @@
     "commandLock": "Blocca la cassaforte",
     "commandGenerate": "Genera una password e copiala",
     "commandSaveBookmark": "Salva la pagina come segnalibro",
+    "commandSaveTabs": "Salva le schede aperte come segnalibri",
     "commandNewNote": "Scrivi una nuova nota"
   },
   "menu": {
@@ -17,10 +18,14 @@
     "newNoteFromSelection": "Nuova nota dalla selezione",
     "saveLinkBookmark": "Salva link come segnalibro",
     "saveLinkedPage": "Salva pagina collegata come nota",
-    "fillLogin": "Compila accesso per questo sito",
-    "copyLogin": "Copia accesso per questo sito",
-    "addLogin": "Aggiungi un accesso per questo sito",
-    "generatePassword": "Genera una password"
+    "fillLogin": "Compila accesso",
+    "copyLogin": "Copia accesso",
+    "addLogin": "Aggiungi accesso",
+    "saveTabBookmark": "Salva scheda come segnalibro",
+    "saveTabNote": "Salva scheda come nota",
+    "saveOpenTabs": "Salva schede aperte",
+    "saveSelectedTabs": "Salva schede selezionate",
+    "saveTabsInBrand": "Salva schede in PrivacyNotes"
   },
   "note": {
     "tagsHelp": "Spazio o virgola tra i tag. Il # è facoltativo.",
@@ -29,13 +34,13 @@
   "connect": {
     "title": "Collega questo browser",
     "step1": "Apri PrivacyNotes su questo computer o use.privacynotes.app.",
-    "step2": "Apri Impostazioni > Estensione e scegli Crea un codice.",
+    "step2": "Apri Impostazioni > Download > Estensione del browser e scegli Crea un codice.",
     "step3": "Incolla qui il codice.",
     "codeLabel": "Codice dall'app",
     "paste": "Incolla",
     "connect": "Collega",
     "badCode": "Questo codice non è completo. Copialo di nuovo dall'app.",
-    "usedCode": "Questo codice è già stato usato o ha più di 10 minuti. Creane uno nuovo nell'app. I tuoi browser collegati sono in Impostazioni > Estensione.",
+    "usedCode": "Questo codice è già stato usato o ha più di 10 minuti. Creane uno nuovo nell'app. I tuoi browser collegati sono in Impostazioni > Download > Estensione del browser.",
     "offline": "Impossibile raggiungere PrivacyNotes. Controlla la connessione e riprova.",
     "connected": "Collegato",
     "connectedClips": "Salvataggio di pagine web pronto.",
@@ -149,11 +154,34 @@
     "publicKeyCopied": "Chiave pubblica copiata",
     "autoLock": "Blocco automatico",
     "lockHeader": "Blocca la cassaforte dopo",
+    "clearClipboard": "Svuota appunti",
     "unlockToCopy": "Sblocca per copiare",
     "omniboxDefault": "Cerca %s nella tua cassaforte PrivacyNotes",
     "omniboxUnlock": "Sblocca PrivacyNotes per cercare",
     "moreOptions": "Altre opzioni",
-    "editNotSaved": "La tua modifica a {{name}} non è mai arrivata nella tua Cassaforte, quindi l'accesso mantiene i valori precedenti. Modificalo di nuovo per salvare la modifica."
+    "editNotSaved": "La tua modifica a {{name}} non è mai arrivata nella tua Cassaforte, quindi l'accesso mantiene i valori precedenti. Modificalo di nuovo per salvare la modifica.",
+    "editCustomFieldsHelp": "I nuovi campi vengono aggiunti alla prossima sincronizzazione. I campi esistenti restano in PrivacyNotes.",
+    "customFieldTooLong": "Il nome (max 200) o il valore (max 4.000) del campo personalizzato è troppo lungo."
+  },
+  "cards": {
+    "addTitle": "Aggiungi carta",
+    "editTitle": "Modifica carta"
+  },
+  "ssh": {
+    "addTitle": "Aggiungi chiave SSH",
+    "editTitle": "Modifica chiave SSH",
+    "generateEd25519": "Genera coppia di chiavi Ed25519",
+    "generating": "Generazione...",
+    "generateUnsupported": "Ed25519 non è supportato in questo browser. Incolla le chiavi manualmente.",
+    "privateKeyReplacePlaceholder": "Conservata nella Cassaforte di PrivacyNotes - incolla o genera per sostituirla",
+    "passphraseReplacePlaceholder": "Conservata nella Cassaforte di PrivacyNotes - digita per sostituirla",
+    "privateKeyEditHelp": "La tua chiave privata esistente resta in PrivacyNotes a meno che tu non ne incolli o generi una nuova.",
+    "privateKeyRevealHint": "Fai clic per inserire o mostrare la chiave privata",
+    "hidePrivateKey": "Nascondi chiave privata",
+    "showPrivateKey": "Mostra chiave privata",
+    "fingerprintCopied": "Impronta copiata",
+    "privateKeyCopied": "Chiave privata copiata",
+    "passphraseCopied": "Passphrase copiata"
   },
   "shortcuts": {
     "notSet": "Non impostata",
@@ -171,6 +199,8 @@
     "clearsIn": "Si cancella tra {{seconds}} s",
     "copyFailed": "Impossibile copiare",
     "loginSaved": "Accesso salvato",
+    "cardSaved": "Carta salvata",
+    "sshSaved": "Chiave SSH salvata",
     "vaultNextSync": "Compare nella tua Cassaforte alla prossima sincronizzazione",
     "noteSaved": "Nota salvata",
     "notesNextSync": "Compare in Note alla prossima sincronizzazione",
@@ -219,6 +249,30 @@
     "title": "Cartella e tag",
     "unlockToPick": "Sblocca la Cassaforte per scegliere",
     "addTag": "Aggiungi tag...",
-    "proFolders": "Le cartelle sono una funzione Pro. Apri PrivacyNotes per passare a Pro."
+    "proFolders": "Le cartelle sono una funzione Pro. Apri PrivacyNotes per passare a Pro.",
+    "createInFolder": "Dentro {{parent}}"
+  },
+  "saveTabs": {
+    "title": "Salva schede",
+    "bookmarkAgain": "Salva di nuovo nei segnalibri",
+    "emptyTitle": "Nessuna scheda web da salvare",
+    "emptyBody": "Apri prima una o più schede di siti web in questa finestra.",
+    "collapsed_other": "{{count}} schede aperte duplicate raggruppate",
+    "pinnedUnchecked": "Le schede fissate partono deselezionate",
+    "groupFolders": "Archivia i gruppi di schede come cartelle",
+    "groupFoldersHelp": "Crea sottocartelle alla sincronizzazione: {{groups}}",
+    "groupFoldersPro": "Le cartelle dei gruppi di schede sono una funzione Pro. Apri PrivacyNotes per passare a Pro.",
+    "groupFoldersUnlock": "Sblocca la Cassaforte per archiviare i gruppi di schede come cartelle",
+    "closeTabs": "Chiudi le schede salvate",
+    "closeTabsHelp": "Chiude le schede selezionate una volta salvate; le schede fissate restano aperte.",
+    "saveButton_other": "Salva {{count}} schede",
+    "savedButton_other": "{{count}} schede salvate",
+    "noticeSaved_other": "{{count}} schede salvate",
+    "bookmarksNextSync": "Compare in Segnalibri alla prossima sincronizzazione",
+    "failed": "Impossibile salvare queste schede. Riprova.",
+    "noticeSaved_one": "{{count}} scheda salvata",
+    "savedButton_one": "{{count}} scheda salvata",
+    "saveButton_one": "Salva {{count}} scheda",
+    "collapsed_one": "{{count}} scheda aperta duplicata raggruppata"
   }
 }

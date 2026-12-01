@@ -292,6 +292,9 @@
     "collapse": "セクションを折りたたむ",
     "expand": "セクションを展開"
   },
+  "completedTasks": {
+    "title": "完了済み"
+  },
   "math": {
     "sourceLabel": "LaTeX ソース"
   },
@@ -373,6 +376,8 @@
     "columnCount_other": "{{count}}列",
     "cardCount_other": "{{count}}枚のカード",
     "addColumn": "列を追加",
+    "syncDone": "チェック済みを「完了」に移動",
+    "doneColumn": "完了の列",
     "removeBoard": "ボードを削除",
     "moveTo": "移動先"
   },

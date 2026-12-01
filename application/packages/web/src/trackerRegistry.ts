@@ -5,6 +5,7 @@ import {
   BUILTIN_TRACKER_COLORS,
   EMOTION_TAGS,
   SLEEP_QUALITIES,
+  bloodGlucoseToDisplay,
   customTrackerColor,
   caffeineToDisplay,
   waterToDisplay,
@@ -28,8 +29,8 @@ import type { TrackerDescriptor, TrackerValue } from './wellnessTypes';
  */
 
 type NumericField =
-  | 'mood' | 'energy' | 'focus' | 'pain' | 'social' | 'sleepScore' | 'heartRate'
-  | 'steps' | 'water' | 'screenTime' | 'caffeine';
+  | 'mood' | 'energy' | 'focus' | 'pain' | 'social' | 'sleepScore' | 'heartRate' | 'hrv'
+  | 'bloodOxygen' | 'respiratoryRate' | 'bodyFat' | 'steps' | 'water' | 'screenTime' | 'caffeine' | 'mindfulness';
 
 function field(key: NumericField) {
   return (d: JournalTrackerData) => asNumber(d[key]);
@@ -86,6 +87,7 @@ function builtins(settings: TrackerSettings, factors: FactorDef[]): Record<strin
   const unit = settings.weightUnit;
   const waterUnit = settings.waterUnit;
   const caffeineUnit = settings.caffeineUnit;
+  const bloodGlucoseUnit = settings.bloodGlucoseUnit ?? 'mgdL';
   return {
     mood: [scale('mood', 1, 10)],
     emotions: [{
@@ -96,6 +98,7 @@ function builtins(settings: TrackerSettings, factors: FactorDef[]): Record<strin
     }],
     factors: [factorsDescriptor(factors)],
     habits: askedHabits(settings.habits, customHabitsNow()).map(habitDescriptor),
+    mindfulness: [measure('mindfulness', 'min')],
     focus: [scale('focus', 0, 10)],
     pain: [scale('pain', 0, 10)],
     social: [scale('social', 0, 5)],
@@ -113,6 +116,7 @@ function builtins(settings: TrackerSettings, factors: FactorDef[]): Record<strin
     ],
     sleepScore: [scale('sleepScore', 0, 100)],
     heartRate: [measure('heartRate', 'bpm')],
+    hrv: [measure('hrv', 'ms')],
     // One reading, two numbers: each is a measure of its own, as sleep's
     // hours and quality are, so the charts and comparisons take either.
     bloodPressure: (['systolic', 'diastolic'] as const).map((side): TrackerDescriptor => ({
@@ -121,6 +125,16 @@ function builtins(settings: TrackerSettings, factors: FactorDef[]): Record<strin
       color: BUILTIN_TRACKER_COLORS.bloodPressure, kind: 'measure', unit: 'mmHg', aggregate: 'avg',
       read: (d) => asNumber(d.bloodPressure?.[side]),
     })),
+    bloodOxygen: [measure('bloodOxygen', '%')],
+    respiratoryRate: [measure('respiratoryRate', 'breathsPerMin')],
+    bloodGlucose: [{
+      id: 'bloodGlucose', source: 'builtin', labelKey: 'trackers:labels.bloodGlucose',
+      color: BUILTIN_TRACKER_COLORS.bloodGlucose, kind: 'measure', unit: bloodGlucoseUnit, aggregate: 'avg',
+      read: (d) => {
+        const mgdL = asNumber(d.bloodGlucose);
+        return mgdL === undefined ? undefined : bloodGlucoseToDisplay(mgdL, bloodGlucoseUnit);
+      },
+    }],
     activity: [{
       id: 'activity', source: 'builtin', labelKey: 'trackers:labels.activity',
       color: BUILTIN_TRACKER_COLORS.activity, kind: 'ordinal', levels: ACTIVITY_LEVELS,
@@ -134,6 +148,7 @@ function builtins(settings: TrackerSettings, factors: FactorDef[]): Record<strin
         return kg === undefined ? undefined : weightToDisplay(kg, unit);
       },
     }],
+    bodyFat: [measure('bodyFat', '%')],
     energy: [scale('energy', 0, 10)],
     steps: [measure('steps', 'steps')],
     water: [{
@@ -158,8 +173,9 @@ function builtins(settings: TrackerSettings, factors: FactorDef[]): Record<strin
 
 /** The built-in order of the tracker settings dialog; medication is listed per template, last. */
 const BUILTIN_ORDER = [
-  'mood', 'emotions', 'factors', 'focus', 'pain', 'social',
-  'sleep', 'sleepScore', 'heartRate', 'bloodPressure', 'activity', 'weight',
+  'mood', 'emotions', 'factors', 'mindfulness', 'focus', 'pain', 'social',
+  'sleep', 'sleepScore', 'heartRate', 'hrv', 'bloodPressure', 'bloodOxygen',
+  'respiratoryRate', 'bloodGlucose', 'activity', 'weight', 'bodyFat',
   'habits', 'energy', 'steps', 'water', 'caffeine', 'screenTime',
 ] as const;
 

@@ -56,7 +56,7 @@ import {
   newCustomIconId,
   saveCustomIcon,
 } from '../customIcons';
-import { emojiChar, isEmojiId, isLogoId, preloadLookEmojis, preloadLookLogos, useLogoIndex, useLogoPaths, useLookEmojis, useLookIcons, useLookLogos, useLookPaths } from './lookIconsLoader';
+import { emojiChar, isEmojiId, isLogoId, preloadLookEmojis, preloadLookLogos, useLogoIndex, useLogoPaths, useLookEmojis, useLookIconPaths, useLookIcons, useLookLogos, useLookPaths } from './lookIconsLoader';
 import { recentLookIcons, searchLookIcons } from './lookIconSearch';
 import i18n, { activeLocale, ensureLooksLoaded } from '../i18n';
 import { isImeComposing } from '../imeComposing';
@@ -391,10 +391,11 @@ export function LookPicker({
   const hits = rawHits && tab === 'emoji' ? rawHits.slice(0, EMOJI_SEARCH_CAP) : rawHits;
   const moreHits = tab === 'logo' && query.trim() ? searchLookIcons(query, moreLogoEntries).slice(0, MORE_LOGO_HITS) : [];
   // The grid of the open tab, and its own recent row.
+  const iconPaths = useLookIconPaths(tab === 'icon' || tab === 'emoji');
   const shown = tab === 'emoji' ? emojiCatalog : tab === 'logo' ? logoCatalog : catalog;
   const recent = shown
     ? recentLookIcons(styles, (id) =>
-        tab === 'emoji' ? isEmojiId(id) : tab === 'logo' ? isLogoId(id) : !!catalog && id in catalog.LOOK_ICONS,
+        tab === 'emoji' ? isEmojiId(id) : tab === 'logo' ? isLogoId(id) : !!catalog && catalog.LOOK_ICON_ID_SET.has(id),
       )
     : [];
   const allLogos = browseAll && tab === 'logo' && !hits ? (logoIndex?.logos ?? []).slice(0, reveal.visible).map(([id]) => id) : [];
@@ -428,7 +429,7 @@ export function LookPicker({
   const pathsOf = (id: string) => {
     const customUrl = customIconDataUrl(customIcons, id);
     if (customUrl) return { img: customUrl };
-    return emojiChar(id) ?? (isLogoId(id) ? logoPaths(id) : catalog?.LOOK_ICONS[id]);
+    return emojiChar(id) ?? (isLogoId(id) ? logoPaths(id) : iconPaths?.[id]);
   };
 
   const previewIcon = hoverIcon ?? look.icon;
@@ -565,8 +566,8 @@ export function LookPicker({
     </div>
   );
 
-  // A folder or tag icon can show on its notes: on the Icon and Logo tabs
-  // only, pinned above the footer so the scrolling grid never hides it.
+  // A folder or tag icon can show on its notes: on the Icon, Logo, Emoji and
+  // Custom tabs, pinned above the footer so the scrolling grid never hides it.
   // Off and greyed while there is no icon to show.
   // Spec: docs/internal/specs/folder-tag-icons.md (section 4.11)
   const onNotesSwitch = !iconOnly && target.kind !== 'calendar' && tab !== 'color' && (
@@ -750,10 +751,10 @@ export function LookPicker({
     );
   }
 
-  const emojiGroupBar = tab === 'emoji' && !hits && emojiCatalog && catalog && (
+  const emojiGroupBar = tab === 'emoji' && !hits && emojiCatalog && iconPaths && (
     <div className="mt-2 flex items-center justify-between gap-0.5 border-b border-divider pb-1.5" role="toolbar" aria-label={t('emoji')}>
       {emojiCatalog.LOOK_EMOJI_GROUPS.map((g) => {
-        const paths = catalog.LOOK_ICONS[EMOJI_GROUP_ICON[g.key] ?? 'smiley'];
+        const paths = iconPaths[EMOJI_GROUP_ICON[g.key] ?? 'smiley'];
         const label = t(`groups.${g.key}`);
         return (
           <button

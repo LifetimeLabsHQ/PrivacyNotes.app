@@ -11,18 +11,19 @@
  */
 import { browser, type Browser } from 'wxt/browser';
 import { clipNoteBody } from '@notes/clipper';
-import { BIP39_WORDS, generateTotpCode, parseTotpInput } from '@notes/shared';
+import { BIP39_WORDS, bip39WordlistLangForLocale, generateTotpCode, loadBip39Wordlist, parseTotpInput } from '@notes/shared';
 import { generateFrom } from '@web/passwordGen';
-import type { CopyEntry, LoginCopyEntry } from '@notes/shared/extension';
+import { isAppBoundLogin, type CopyEntry, type LoginCopyEntry } from '@notes/shared/extension';
 import { capturePage, type CapturedPage } from '../src/capture';
 import { buildClip, clippable, escapeMarkup, type Built, type ClipMode } from '../src/clipping';
 import { CLEAR_ALARM, clearIfStill, clearLater, copySecret, offscreen, writeClipboard } from '../src/clipboard';
 import { PENDING_KEY } from '../src/pending';
 import { FLUSH_ALARM, flashBadge, flush } from '../src/queue';
-import { saveClip, saveLogin, saveLoginEdit, saveNote, type SaveResult } from '../src/save';
+import { saveCard, saveCardEdit, saveClip, saveLogin, saveLoginEdit, saveNote, saveSsh, saveSshEdit, saveTabs, type SaveResult } from '../src/save';
 import { fetchLinkedPage } from '../src/publicFetch';
 import { readPrefs } from '../src/prefs';
 import { startI18n, t } from '../src/i18n';
+import { APP_URL } from '../src/config';
 import { readConnection } from '../src/connection';
 import { allEntries, applyLockTime, copyLoginShortcut, isUnlocked, proHint, KEEP_ALARM, lastPullAt, lockLogins, locksOn, pull, ROWS_KEY, SESSION_KEY, shortcutUrl } from '../src/logins';
 import { byLastFill, readLastFill } from '../src/lastFill';
@@ -83,6 +84,8 @@ async function buildMenus(): Promise<void> {
   menuItem('page-note', withKeys(t('menu.savePageNote'), keys['save-note']), ['page']);
   menuItem('page-bookmark', withKeys(t('menu.savePageBookmark'), keys['save-bookmark']), ['page']);
   menuItem('page-markdown', t('menu.copyPageMarkdown'), ['page']);
+  browser.contextMenus.create({ id: 'tabs-sep', parentId: MENU_ROOT, type: 'separator', contexts: ['page'] as never }, readMenuError);
+  menuItem('page-save-tabs', withKeys(t('menu.saveOpenTabs'), keys['save-tabs']), ['page']);
   // With text selected the page comes first, then the selection.
   menuItem('selection-page-note', t('menu.savePageNote'), ['selection']);
   menuItem('selection-note', t('menu.saveSelection'), ['selection']);
@@ -95,7 +98,26 @@ async function buildMenus(): Promise<void> {
   menuItem(FILL_MENU, withKeys(t('menu.fillLogin'), keys['copy-login']), ALL_CONTEXTS);
   menuItem(COPY_MENU, t('menu.copyLogin'), ALL_CONTEXTS);
   menuItem('login-add', t('menu.addLogin'), ALL_CONTEXTS);
-  menuItem('login-generate', t('menu.generatePassword'), ALL_CONTEXTS);
+  browser.contextMenus.create({ id: 'generate-sep', parentId: MENU_ROOT, type: 'separator', contexts: ALL_CONTEXTS as never }, readMenuError);
+  menuItem('login-generate', t('auth:loginForm.generatePassword'), ALL_CONTEXTS);
+  // Tab-strip right-click menu (#998): registered separately so browsers
+  // without the `'tab'` context (Chrome <150) skip it silently. Firefox gets
+  // a full submenu; Chrome/Edge 150+ gets one flat item to avoid Chromium
+  // bug 514442561 (2+ tab context items crash the browser).
+  try {
+    if (import.meta.env.FIREFOX) {
+      browser.contextMenus.create({ id: 'tab-root', title: t('notes:settings.groupBrand'), contexts: ['tab'] as never }, readMenuError);
+      browser.contextMenus.create({ id: 'tab-bookmark', parentId: 'tab-root', title: t('menu.saveTabBookmark'), contexts: ['tab'] as never }, readMenuError);
+      browser.contextMenus.create({ id: 'tab-note', parentId: 'tab-root', title: t('menu.saveTabNote'), contexts: ['tab'] as never }, readMenuError);
+      browser.contextMenus.create({ id: 'tab-sep', parentId: 'tab-root', type: 'separator', contexts: ['tab'] as never }, readMenuError);
+      browser.contextMenus.create({ id: 'tab-save-all', parentId: 'tab-root', title: withKeys(t('menu.saveOpenTabs'), keys['save-tabs']), contexts: ['tab'] as never }, readMenuError);
+      browser.contextMenus.create({ id: 'tab-save-selected', parentId: 'tab-root', title: t('menu.saveSelectedTabs'), contexts: ['tab'] as never }, readMenuError);
+    } else {
+      browser.contextMenus.create({ id: 'tab-save-all', title: withKeys(t('menu.saveTabsInBrand'), keys['save-tabs']), contexts: ['tab'] as never }, readMenuError);
+    }
+  } catch {
+    // Older Chromium builds throw synchronously on unknown `'tab'` context.
+  }
 
   copyMenuLogins = new Map();
   fillMenuLogins = new Map();
@@ -299,6 +321,42 @@ function openPasskeyPrompt(req: StoredRequest, tab: Browser.tabs.Tab): void {
   })();
 }
 
+/** High-signal background pulls: pull when returning from another OS app
+ *  (e.g. PrivacyNotes desktop, 5 min cap) or immediately after leaving a
+ *  PrivacyNotes web app tab (10s cap). Normal window or tab switching within
+ *  the browser makes zero background requests. */
+const FOCUS_PULL_MIN_MS = 5 * 60_000;
+const APP_LEAVE_PULL_MIN_MS = 10_000;
+const PREV_FOCUS_WINDOW_KEY = 'pn.prevFocusWindowId';
+let lastBgPullAttempt = 0;
+let lastActiveUrl = '';
+let prevWindowId: number = browser.windows.WINDOW_ID_NONE;
+let prevWindowHydrated = false;
+void browser.storage.session?.get(PREV_FOCUS_WINDOW_KEY).then((got) => {
+  if (!prevWindowHydrated && typeof got?.[PREV_FOCUS_WINDOW_KEY] === 'number') {
+    prevWindowId = got[PREV_FOCUS_WINDOW_KEY] as number;
+  }
+  prevWindowHydrated = true;
+}).catch(() => { prevWindowHydrated = true; });
+
+function isAppTabUrl(url: string): boolean {
+  if (!url) return false;
+  if (url.startsWith(APP_URL)) return true;
+  return import.meta.env.DEV === true && (url.startsWith('http://localhost:5173') || url.startsWith('http://localhost:5174'));
+}
+
+function pullIfStale(minGapMs: number): void {
+  const now = Date.now();
+  if (now - lastBgPullAttempt < minGapMs) return;
+  void (async () => {
+    if (!(await isUnlocked())) return;
+    const synced = await lastPullAt();
+    if (synced && Date.now() - synced < minGapMs) return;
+    lastBgPullAttempt = Date.now();
+    await pull().catch(() => undefined);
+  })();
+}
+
 /** A bounded delta pull when an unlocked sign-in finds no cached passkey yet
  *  (e.g. one saved in another browser or device), throttled so rapid retries
  *  never hammer the server and capped so browser fallback keeps user activation. */
@@ -326,7 +384,7 @@ const doorDeps: DoorDeps = {
   passkeys: async () => {
     if (!(await isUnlocked())) return null;
     const found = await allEntries();
-    return found ? loginsOf(found.entries).flatMap((l) => l.passkeys ?? []) : null;
+    return found ? loginsOf(found.entries).flatMap((l) => (isAppBoundLogin(l.urls) ? [] : l.passkeys ?? [])) : null;
   },
   refresh: refreshPasskeys,
   count: async () => Number((await browser.storage.local.get(PASSKEY_COUNT_KEY))[PASSKEY_COUNT_KEY]) || 0,
@@ -376,7 +434,15 @@ async function savePage(page: CapturedPage | null, mode: ClipMode): Promise<void
  *  so a free account gets a password. The icon says how it went. */
 async function generateAndCopy(): Promise<void> {
   const [{ pwGen }, pro] = await Promise.all([readPrefs(), proHint()]);
-  const value = generateFrom(pwGen.mode === 'passphrase' && !pro ? { ...pwGen, mode: 'password' } : pwGen, BIP39_WORDS);
+  const effective = pwGen.mode === 'passphrase' && !pro ? { ...pwGen, mode: 'password' as const } : pwGen;
+  let words: readonly string[] = BIP39_WORDS;
+  if (effective.mode === 'passphrase') {
+    const lang = effective.passphraseLanguage === 'auto'
+      ? (bip39WordlistLangForLocale(browser.i18n?.getUILanguage?.()) ?? 'en')
+      : effective.passphraseLanguage;
+    words = await loadBip39Wordlist(lang);
+  }
+  const value = generateFrom(effective, words);
   await flashBadge((await copySecret(value)) ? 'saved' : 'problem');
 }
 
@@ -415,6 +481,8 @@ async function onMenu(info: Browser.contextMenus.OnClickData, tab?: Browser.tabs
   if (id === 'login-add') return openPopupOn('addLogin', tab?.url ?? '');
   if (id === 'login-generate') return openPopupOn('generator', tab?.url ?? '');
   if (id === 'selection-new-note') return openPopupOn('note', tab?.url ?? '', quoteOf(info.selectionText ?? '', tab?.url ?? ''));
+  if (id === 'tab-save-all' || id === 'page-save-tabs') return openPopupOn('saveTabs', tab?.url ?? '');
+  if (id === 'tab-save-selected') return openPopupOn('saveTabs', tab?.url ?? '', 'selected');
   if (id === FILL_MENU || id.startsWith(`${FILL_MENU}:`)) return fillFromMenu(id, tab);
   if (id === COPY_MENU) return copyLoginShortcut();
   if (await copyFromMenu(id)) return;
@@ -423,10 +491,12 @@ async function onMenu(info: Browser.contextMenus.OnClickData, tab?: Browser.tabs
   switch (id) {
     case 'page-note':
     case 'selection-page-note':
+    case 'tab-note':
       return tabId === undefined ? undefined : savePage(await capture(tabId), 'note');
     case 'selection-note':
       return tabId === undefined ? undefined : savePage(await capture(tabId), 'selection');
     case 'page-bookmark':
+    case 'tab-bookmark':
       return bookmarkTab(tab);
     case 'page-markdown':
       return tabId === undefined ? undefined : copyMarkdown(await capture(tabId));
@@ -450,7 +520,7 @@ function secondLine(e: CopyEntry): string {
     case 'card':
       return [e.network, e.number ? `•••• ${e.number.replace(/\D/g, '').slice(-4)}` : ''].filter(Boolean).join(' ');
     case 'ssh':
-      return e.keyType;
+      return [e.host, e.keyType].filter(Boolean).join(' · ');
     case 'bookmark':
       return e.url.replace(/^https?:\/\/(www\.)?/, '');
   }
@@ -492,10 +562,20 @@ async function onMessage(msg: BackgroundMessage): Promise<unknown> {
   switch (msg.type) {
     case 'save':
       return saveClip(msg.request);
+    case 'saveTabs':
+      return saveTabs(msg.request);
     case 'saveLogin':
       return saveLogin(msg.request);
     case 'saveLoginEdit':
-      return passkeysReleased() ? saveLoginEdit({ ...msg.request, mustSend: false }) : null;
+      return saveLoginEdit({ ...msg.request, mustSend: false });
+    case 'saveCard':
+      return saveCard(msg.request);
+    case 'saveCardEdit':
+      return saveCardEdit(msg.request);
+    case 'saveSsh':
+      return saveSsh(msg.request);
+    case 'saveSshEdit':
+      return saveSshEdit(msg.request);
     case 'savePasskey':
       // The page gets the credential only once the row is on the server (P24).
       return passkeysReleased()
@@ -540,10 +620,23 @@ export default defineBackground(() => {
     refreshMenus();
     void flush();
   });
-  // The page in front changed: its logins go under Copy login.
-  browser.tabs.onActivated.addListener(() => refreshMenus());
+  // The page in front changed: its logins go under Copy login. Only pull if
+  // the person just left a PrivacyNotes web app tab (where they may have edited
+  // a login or folder); normal browsing makes zero background requests.
+  browser.tabs.onActivated.addListener(() => {
+    refreshMenus();
+    const leftApp = isAppTabUrl(lastActiveUrl);
+    void activeTab().then((tab) => {
+      const nextUrl = tab?.url ?? '';
+      lastActiveUrl = nextUrl;
+      if (leftApp && !isAppTabUrl(nextUrl)) pullIfStale(APP_LEAVE_PULL_MIN_MS);
+    });
+  });
   browser.tabs.onUpdated.addListener((id, change, tab) => {
-    if (change.url && tab.active) refreshMenus();
+    if (change.url && tab.active) {
+      lastActiveUrl = change.url;
+      refreshMenus();
+    }
     // A page that went away takes its passkey request with it. Firefox names
     // no document, so a new load of the tab stands in (Chrome: the door).
     if (import.meta.env.FIREFOX && change.status === 'loading' && passkeysReleased()) void dropTabRequests(id);
@@ -581,7 +674,14 @@ export default defineBackground(() => {
     });
   }
   browser.windows.onFocusChanged.addListener((id) => {
-    if (id !== browser.windows.WINDOW_ID_NONE) refreshMenus();
+    const wasNone = prevWindowId === browser.windows.WINDOW_ID_NONE;
+    prevWindowId = id;
+    prevWindowHydrated = true;
+    void browser.storage.session?.set({ [PREV_FOCUS_WINDOW_KEY]: id }).catch(() => {});
+    if (id !== browser.windows.WINDOW_ID_NONE) {
+      refreshMenus();
+      if (wasNone) pullIfStale(FOCUS_PULL_MIN_MS);
+    }
   });
   browser.contextMenus.onClicked.addListener((info, tab) => void onMenu(info, tab));
   browser.runtime.onMessage.addListener((msg: BackgroundMessage & { target?: string }, sender, sendResponse) => {
@@ -623,6 +723,7 @@ export default defineBackground(() => {
   browser.commands.onCommand.addListener((command) => {
     // Before any await: the key press is what lets the popup open.
     if (command === 'new-note') openPopupOn('note', '');
+    else if (command === 'save-tabs') openPopupOn('saveTabs', '');
     else if (command === 'copy-login') void fillLoginShortcut();
     else if (command === 'save-bookmark') void activeTab().then(bookmarkTab);
     else if (command === 'save-note') void activeTab().then(async (tab) => (tab?.id === undefined ? flashBadge('problem') : savePage(await capture(tab.id), 'note')));

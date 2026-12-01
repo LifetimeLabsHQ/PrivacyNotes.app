@@ -3,8 +3,9 @@ import type { Node as ProseMirrorNode, ResolvedPos, Schema } from '@tiptap/pm/mo
 import { NodeSelection, Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { liftTarget } from '@tiptap/pm/transform';
 
-/** Plain text of an inline atom node (note-link -> label/target, inline math -> latex). */
+/** Plain text of an inline atom node (note-link -> label/target, inline math -> latex, footnote marker -> empty). */
 function plainAtomText(node: ProseMirrorNode): string {
+  if (node.type.name === 'footnoteReference') return '';
   const attrs = node.attrs as { label?: string | null; target?: string; latex?: string };
   return (attrs.label || attrs.target || attrs.latex || '').replace(/\u00a0/g, ' ');
 }
@@ -163,6 +164,74 @@ function replaceSpecialBlocks(
   }
 }
 
+/**
+ * Extract any `footnote` definitions intersecting [from, to] (or holding the
+ * caret when `empty`) out of the trailing `footnotes` section and place their
+ * inner blocks at the end of the body. Returns the updated [from, to] range to
+ * continue clearing, or null when no footnote was touched.
+ */
+function unwrapFootnotesInRange(
+  tr: Transaction,
+  from: number,
+  to: number,
+  schema: Schema,
+  minDepth: number,
+  empty: boolean,
+): [number, number] | null {
+  if (minDepth !== 0) return null;
+  const sec = tr.doc.lastChild;
+  if (!sec || sec.type.name !== 'footnotes') return null;
+  const secPos = tr.doc.content.size - sec.nodeSize;
+  const secEnd = tr.doc.content.size;
+  if (empty ? from <= secPos || from >= secEnd : to <= secPos || from >= secEnd) return null;
+
+  const extracted: ProseMirrorNode[] = [];
+  const deleteRanges: { from: number; to: number }[] = [];
+  let keptCount = 0;
+  let extractedSize = 0;
+  let mappedFrom = from < secPos ? from : -1;
+  let mappedTo = -1;
+
+  sec.forEach((def, offset) => {
+    const defPos = secPos + 1 + offset;
+    const defEnd = defPos + def.nodeSize;
+    const hit = empty ? from > defPos && from < defEnd : defPos < to && defEnd > from;
+    if (!hit) {
+      keptCount++;
+      return;
+    }
+    deleteRanges.push({ from: defPos, to: defEnd });
+    if (mappedFrom < 0) {
+      mappedFrom = secPos + extractedSize + Math.max(0, Math.min(def.content.size, from - (defPos + 1)));
+    }
+    mappedTo = secPos + extractedSize + Math.max(0, Math.min(def.content.size, to - (defPos + 1)));
+    def.forEach((child) => {
+      extracted.push(child);
+      extractedSize += child.nodeSize;
+    });
+  });
+
+  if (deleteRanges.length === 0) return null;
+
+  const paragraph = schema.nodes['paragraph']!;
+  const inserted = extracted.length > 0 ? extracted : [paragraph.create()];
+
+  if (keptCount === 0) {
+    tr.replaceWith(secPos, secEnd, inserted);
+  } else {
+    for (let i = deleteRanges.length - 1; i >= 0; i--) {
+      const r = deleteRanges[i]!;
+      tr.delete(r.from, r.to);
+    }
+    tr.insert(secPos, inserted);
+  }
+
+  const size = tr.doc.content.size;
+  const clampedFrom = Math.max(0, Math.min(size, mappedFrom < 0 ? secPos : mappedFrom));
+  const clampedTo = empty ? clampedFrom : Math.max(clampedFrom, Math.min(size, mappedTo < 0 ? clampedFrom : mappedTo));
+  return [clampedFrom, clampedTo];
+}
+
 /** Clear blocks, containers, marks and inline atoms across a range inside `tr`. */
 function clearRangeInTr(
   tr: Transaction,
@@ -173,23 +242,35 @@ function clearRangeInTr(
   wasEmpty: boolean,
 ): [number, number] {
   const paragraph = schema.nodes['paragraph']!;
-  const startMapLen = tr.mapping.maps.length;
+  let rangeFrom = origFrom;
+  let rangeTo = origTo;
+  let rangeMapLen = tr.mapping.maps.length;
   const getRange = (): [number, number] => {
-    const mapping = tr.mapping.slice(startMapLen);
+    const mapping = tr.mapping.slice(rangeMapLen);
     const size = tr.doc.content.size;
     if (wasEmpty) {
-      const a = Math.max(0, Math.min(size, mapping.map(origFrom, -1)));
+      const a = Math.max(0, Math.min(size, mapping.map(rangeFrom, -1)));
       return [a, a];
     }
-    const a = Math.max(0, Math.min(size, mapping.map(origFrom, -1)));
-    const b = Math.max(a, Math.min(size, mapping.map(origTo, 1)));
+    const a = Math.max(0, Math.min(size, mapping.map(rangeFrom, -1)));
+    const b = Math.max(a, Math.min(size, mapping.map(rangeTo, 1)));
     return [a, b];
   };
 
   // 1. Strip marks and inline atoms strictly inside [origFrom, origTo].
   if (!wasEmpty) clearInlineInRange(tr, origFrom, origTo, schema);
 
-  // 2. Unwrap callouts (including Kanban boards/columns) and columns blocks.
+  // 2a. Extract selected footnote definitions out of the trailing footnotes section.
+  {
+    const [from, to] = getRange();
+    const next = unwrapFootnotesInRange(tr, from, to, schema, minDepth, wasEmpty);
+    if (next) {
+      [rangeFrom, rangeTo] = next;
+      rangeMapLen = tr.mapping.maps.length;
+    }
+  }
+
+  // 2b. Unwrap callouts (including Kanban boards/columns) and columns blocks.
   for (let pass = 0; pass < 8; pass++) {
     const [from, to] = getRange();
     const target = findWrapperInRange(tr.doc, from, to, minDepth, wasEmpty);
@@ -267,11 +348,12 @@ function clearRangeInTr(
 /**
  * Strip all formatting from the selection down to plain text in one undoable
  * transaction: marks (including links), inline atoms (note-links and inline
- * math become their plain text), block formatting (headings, quotes, lists,
- * alignment, code blocks, callouts, columns), whole selected tables, and
- * dividers. Media and embedded blocks (images, files, doodles, maps) stay
- * untouched. With only a caret, clears stored marks and resets the current
- * block without wiping unselected text. (#973)
+ * math become their plain text; footnote markers are dropped), block
+ * formatting (headings, quotes, lists, alignment, code blocks, callouts,
+ * columns, footnotes), whole selected tables, and dividers. Media and
+ * embedded blocks (images, files, doodles, maps) stay untouched. With only a
+ * caret, clears stored marks and resets the current block without wiping
+ * unselected text. (#973)
  */
 export function clearFormatting(ed: Editor): boolean {
   if (ed.isDestroyed || !ed.isEditable) return false;
@@ -366,7 +448,23 @@ export function clearFormatting(ed: Editor): boolean {
     selection.$to,
     (n) => n.type.name === 'tableCell' || n.type.name === 'tableHeader',
   );
-  const minDepth = cellDepth >= 1 ? cellDepth : 0;
+  let minDepth = cellDepth >= 1 ? cellDepth : 0;
+  if (minDepth === 0 && !wasEmpty) {
+    const fnDepth = sharedAncestorDepth(
+      selection.$from,
+      selection.$to,
+      (n) => n.type.name === 'footnote',
+    );
+    if (fnDepth >= 1) {
+      const innerSpan = TextSelection.between(
+        state.doc.resolve(selection.$from.start(fnDepth)),
+        state.doc.resolve(selection.$from.end(fnDepth)),
+      );
+      if (selection.from > innerSpan.from || selection.to < innerSpan.to) {
+        minDepth = fnDepth;
+      }
+    }
+  }
 
   const [finalFrom, finalTo] = clearRangeInTr(tr, selection.from, selection.to, schema, minDepth, wasEmpty);
   const $a = tr.doc.resolve(Math.max(0, Math.min(tr.doc.content.size, finalFrom)));

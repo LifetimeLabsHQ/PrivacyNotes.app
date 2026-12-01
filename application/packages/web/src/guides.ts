@@ -62,6 +62,7 @@ export const GUIDE_META: Record<string, { name: string; icon?: string }> = {
   // No icon either: a .vcf comes from every address book, so it wears the
   // AddressBook glyph the importer row uses.
   contacts: { name: 'Contacts (vCard)' },
+  craft: { name: 'Craft', icon: 'craft.svg' },
   dashlane: { name: 'Dashlane', icon: 'dashlane.svg' },
   'day-one': { name: 'Day One', icon: 'day-one.webp' },
   daylio: { name: 'Daylio', icon: 'daylio.webp' },

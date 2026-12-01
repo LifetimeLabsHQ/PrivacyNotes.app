@@ -202,8 +202,10 @@ interface DemoNoteVersion {
   title: string;
   body: string;
   tags: string[];
-  /** A login's extras, as noteVersions.ts records them. Unindexed. */
+  /** A vault item's extras (login, card, ssh), as noteVersions.ts records them. Unindexed. */
   login?: unknown;
+  card?: unknown;
+  ssh?: unknown;
   /** A journal entry's tracker values, as noteVersions.ts records them. Unindexed. */
   trackers?: Record<string, unknown>;
 }
@@ -237,6 +239,8 @@ interface QueuedVersion {
    *  version queued before a phrase change goes out under its own epoch.
    *  Spec: docs/internal/plans/phrase-change.md (6.3) */
   key_epoch?: number;
+  /** Step 3: client-generated version UUID so retries after a lost reply reuse the same id and nonce. */
+  versionId?: string;
 }
 
 /** A quick note the Ninja box saved while the app was locked: sealed to the
@@ -302,6 +306,8 @@ export interface ReplacedCopy {
   /** The note's type, so a copy of a note that is gone comes back as what it
    *  was (the Trash list). Absent on copies kept before the field. */
   type?: NoteType;
+  /** Set when kept before an edit through the local CLI/MCP bridge (cli-local-access.md 5.5). */
+  by?: 'bridge';
 }
 
 interface KvEntry {

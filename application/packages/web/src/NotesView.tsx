@@ -1,5 +1,5 @@
 import { setCustomHabitsStore } from './habitList';
-import { setTaskConfetti } from './checkboxConfetti';
+import { setTaskCheckboxEffects, setTaskConfetti } from './checkboxConfetti';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo, useDeferredValue, useSyncExternalStore, type CSSProperties } from 'react';
 import { useTranslation, Trans } from 'react-i18next';
 import { CaretRight, Folder, Fire, PILLAR_GLYPHS, NEW_GLYPHS, Calendar as CalendarIcon, CalendarPlus, CalendarX, Ruler, ArrowRight as ArrowRightIcon, ArrowCounterClockwise, BoxArrowDown, BoxArrowUp, Copy, DotsThree, Stack, Pause, Play, iconTrash, iconOpenInTab, iconSideBySide, Shield, LockSimple, LockSimpleOpen, Trash } from './icons';
@@ -45,7 +45,8 @@ import { noteHeadingsFor } from './noteHeadings';
 import { parseLinkBody, buildLinkBody, updateLinkBody, buildLinkKeyMap, duplicateBookmarkId, normalizeUrl, linkDomain } from './linkBody';
 import { branchPathLabels, folderCounts as computeFolderCounts, folderPathLabels, folderScope, subtreeIds, UNFILED_ID } from './folders';
 import { countTags, sectionNotes } from './sidebarScope';
-import { noteHasAnyTag, noteHasTag } from './inlineTags';
+import { compareTagNames } from './tagOrder';
+import { noteHasTag } from './inlineTags';
 import { isItemDrag, liveItemIds, readItemDrag } from './itemDrag';
 import { FolderGroupLabelsContext, FolderNamesContext, setFolderGroupLabels } from './folderNames';
 import { ChipFilterContext } from './chipFilter';
@@ -59,22 +60,32 @@ import {
   noteLookKey,
   noteOwnColor,
   resolveItemColorSource,
+  resolveNoteBackgroundColor,
   resolveNoteLook,
   setItemLook,
   type LookAttr,
+  type LookColor,
   type NoteOwnColor,
 } from './itemStyles';
 import { setDeviceLabel } from './deviceLabels';
 import { db, reopenDb, type LocalNote } from './db';
 import { ConflictModal } from './ConflictModal';
-import { detectPlatform, fetchQuotaUsage, heartbeat, recalculateQuota, type QuotaUsage } from './devices';
+import { detectPlatform, fetchQuotaUsage, heartbeat, onQuotaTick, recalculateQuota, type QuotaUsage } from './devices';
+import { storageSecretPromptHere } from './ownStoragePlatform';
+import { refreshOwnStorageOpen, resetOwnStorageOpen, setOwnRecordProbe } from './ownStorageRelease';
+import { PRO_BASE_STORAGE_BYTES } from './pricing';
 import { reportIfPhraseReplaced } from './identity';
 import { type EditorHandle } from './Editor';
 import { readToolbarPref, writeToolbarPref } from './editorPrefs';
 import { DemoBanner } from './DemoBanner';
 import { AnnouncementBanner } from './AnnouncementBanner';
+import { EarlyPriceBanner } from './EarlyPriceBanner';
+import { ProStorageUpgradeBanner } from './ProStorageUpgradeBanner';
+import { EARLY_PRICE_BANNER_ID, PRO_1GB_UPGRADE_BANNER_ID } from './announcements';
 import { MoveBanner } from './MoveBanner';
+import { dropOwnStorageLoader, filesInOwnStorage, notesInStorageNow, notesOutOfReach, notesSyncPaused, onOwnStorageChoice, OWN_STORAGE_CHANGED, ownStorageChoice, ownStorageLoader, ownStorageNow, ownStorageSize, OWN_STORAGE_SEND_WAITING, quotaForFiles, recheckOwnStorage, setOwnStorageLoader, storeOpened, type OwnStorageChoice } from './ownStorageUse';
 import { setWikiLinkNavigator } from './NoteLink';
+import { readSyncFaults } from './syncFaults';
 import {
   resolveWikiLinkStatus,
   setWikiLinkNoteContext,
@@ -82,6 +93,7 @@ import {
   setWikiLinkStatusResolver,
   type WikiLinkStatusResolver,
 } from './NoteLinkSuggestion';
+import { AmbiguousLinkModal } from './AmbiguousLinkModal';
 import { usePushFailures } from './pushFailures';
 import { type TagInputHandle } from './TagInput';
 
@@ -111,15 +123,18 @@ import { canLockNow, clearReopenNote, lockAppNow, rememberOpenNote, reopenNote }
 import { clearLastOpen, readLastList, readLastOpen, rememberSelection, rememberedSelection, useReopenLastOpen, writeLastList, writeLastOpen } from './notesView/listPlace';
 import { createNoteVersion } from './noteVersions';
 import { keepCurrentText } from './replacedCopies';
-import { loginExtrasOf, withLoginExtras } from './loginExtras';
+import { cardExtrasOf, loginExtrasOf, sshExtrasOf, withCardExtras, withLoginExtras, withSshExtras } from './loginExtras';
+import { isVaultItemType } from './vaultExpiry';
 import { withTrackerContent } from './editStamp';
 import { HoverLabel } from './HoverLabel';
 import { useNoteEditing } from './useNoteEditing';
 import { useSyncOrchestrator } from './useSyncOrchestrator';
 import { useShellAppearance, applyLineSpacing, applyNestedNumbers, applyCheckedTaskStyle, isFreeTheme, paintedSlot, setThemeSpace } from './theme';
 import { formatDay, formatInstant, setDatePrefs } from './intlFormat';
-import { searchNotes, searchBodyTerms, searchSeedCandidates, isPhraseQuery, gatedSearchCopy, notesHolding } from './search';
-import { textMatcher } from './textMatch';
+import { searchBodyTerms, searchSeedCandidates, gatedSearchCopy, searchIndexReady } from './search';
+import { localAccessShown } from './cliRelease';
+import type { BridgeController, BridgeRuntimeStatus } from './bridge/bridgeHost';
+import { textTermsMatcher } from './textMatch';
 import { useIndexSync, useSearchIndexSync } from './searchIndexSync';
 import { RELATED_INDEX, isRelatedSource, suggestionPairKey } from './relatedLoader';
 import { setPairHidden } from './dismissedSuggestions';
@@ -142,7 +157,7 @@ import { pendingRatingMilestones } from './ratingPrompt';
 import { DonationModal } from './DonationModal';
 import { MilestoneToast } from './MilestoneToast';
 import { RateModal } from './RateModal';
-import { useThemeBuilder } from './notesView/useThemeBuilder';
+import { SeasonalEffectHost, useThemeBuilder } from './notesView/useThemeBuilder';
 import { useFormatBar } from './notesView/useFormatBar';
 import { FormatBarContext } from './formatBarContext';
 import { UploadProgressModal } from './UploadProgressModal';
@@ -205,11 +220,13 @@ import {
   canSortTasksByStatus,
   sortTasksByStatusInNote,
   setTaskReminderInNote,
+  setTaskPriorityInNote,
   type TaskItem,
 } from './tasks';
 import type { TaskReminder } from './taskReminderSyntax';
+import { withPriority, type TaskPriority } from './taskPrioritySyntax';
 import { noteIdFromTaskReminderId } from './taskReminders';
-import { useIsMobile, useHasPhoneBar } from './useIsMobile';
+import { useIsMobile, useHasPhoneBar, useIsTouchDevice } from './useIsMobile';
 import { startCount } from './dayCount';
 import { useNoteScroll } from './notesView/useNoteScroll';
 import { NewButtonDock, type NewMenuOption } from './NewButton';
@@ -245,6 +262,7 @@ import { useSpaceMoves } from './notesView/useSpaceMoves';
 
 import { setAndroidBackHandler } from './androidBack';
 import { TagsRail } from './TagsRail';
+import type { SidebarBrowseData } from './SidebarBrowse';
 import type { FolderSortDir, FolderSortField } from './folders';
 import { VIEW_NOTE_TYPES, isFilterExclusiveView, isViewShown, viewForFilterPick, type VaultFilter, type View } from './views';
 import { matchesVaultFilter, vaultKindCounts } from './loginBody';
@@ -270,6 +288,9 @@ const loadCalendarAgenda = () => import('./CalendarAgenda');
 const CalendarPaneLazy = lazyPart(() => import('./CalendarPane').then((m) => m.default));
 // Loaded only while a dead man's switch wipe waits for an answer: no boot cost.
 const DmsReturnModalLazy = lazyPart(() => import('./notesView/DmsReturnModal').then((m) => m.DmsReturnModal));
+const OwnStoragePausedBannerLazy = lazyPart(() => import('./OwnStoragePausedBanner').then((m) => m.OwnStoragePausedBanner));
+// Own storage step 3, S5: a developer build only (decision 8), so a release build has no chunk of it.
+const OwnStorageNoReachNoticeLazy = lazyPart(() => import('./OwnStorageNoReachNotice').then((m) => m.OwnStorageNoReachNotice));
 // Loaded only while the mass delete guard holds a pull for an answer.
 const MassDeleteModalLazy = lazyPart(() => import('./notesView/MassDeleteModal').then((m) => m.MassDeleteModal));
 const NoteIconPicker = lazyModal(() => import('./looks/NoteIconPicker').then((m) => m.NoteIconPicker));
@@ -346,7 +367,7 @@ import {
   isPlaceholderTitle,
   noteLinkName,
   deriveExcerpt,
-  noteSaysPhrase,
+  filterNotesByListSearch,
   isWeekJournal,
   getMondayIso,
   journalTitle,
@@ -386,14 +407,15 @@ import { TrackerFocusLinkContext, setTrackerFocus, useTrackerFocus, type Tracker
 import { setCalendarTrackers, useCalendarTrackers } from './calendarLegend';
 import type { FocusEngine } from './trackerFocus';
 import { TrackerIcon } from './trackers/TrackerIcon';
-import { CHECK_IN_REMINDER_ID, CheckInUnitsContext, checkInCardNotes, checkInEntry, checkInLogged, checkInOwnGate, useCheckInReminder, useCheckInSkipped } from './checkIn';
+import { CHECK_IN_REMINDER_ID, CheckInUnitsContext, checkInCardNotes, checkInEntry, checkInLogged, checkInOwnGate, reusableCheckInForDay, useCheckInReminder, useCheckInSkipped } from './checkIn';
 import { MEDICATION_REMINDER_PREFIX, medicationReminderItems, useMedicationReminders } from './medicationReminders';
+import { historyDaysOf } from './medicationDoses';
 import { useToday } from './ListGroupHeader';
 import type { NoteConflict } from './sync';
 import { activeMedications, trackersEqual, type JournalTrackerData, type MedicationLogEntry } from './trackerTypes';
 import { BurnShareModal } from './notesView/BurnShareModal';
 import { useUpdateAvailable } from './updateAvailable';
-import { FullFooter, MiniFooter, type FooterStats, type FooterStorage } from './notesView/AppFooter';
+import { FullFooter, MiniFooter, SidebarFooterRow, type FooterStats, type FooterStorage } from './notesView/AppFooter';
 import { useTagActions } from './notesView/useTagActions';
 import { useFolderActions } from './notesView/useFolderActions';
 import { useFilesUpload } from './notesView/useFilesUpload';
@@ -431,7 +453,9 @@ import { deviceLabelOf } from './deviceLabels';
 import { createContextMenuBuilders } from './notesView/contextMenus';
 import { MobileDrawer } from './notesView/MobileDrawer';
 import { NoteEditorPane } from './notesView/NoteEditorPane';
+import { MAC_DRAG_PROPS } from './macTitlebar';
 import TabStrip from './notesView/TabStrip';
+import { MobileTabsSheet } from './notesView/MobileTabsSheet';
 import { useOpenItemsInTabs, useOpenTabs } from './notesView/useOpenTabs';
 import type { PinnedTabsSetting } from './pinnedTabs';
 import { headerLayoutForWidth, type QuickActionsTier } from './notesView/NoteQuickActions';
@@ -467,15 +491,20 @@ import { markdownDefaultAppSupported } from './markdownFolder/defaultApp';
 import { publishShareCatalog, useShareInbox, type ShareApproval, type SharedItem, type ShareOrg } from './useShareInbox';
 const ShareApprovalModalLazy = lazyModal(() => import('./ShareApprovalModal').then((m) => m.ShareApprovalModal));
 import { clipTrackers } from './clipLink';
-import { clipLabels, readClipPictures, resultText } from './clipMessages';
+import { CLIP_PICTURES_EVENT, clipLabels, readClipPictures, resultText } from './clipMessages';
 import TasksList from './TasksList';
 import { offersDesktopApp, peekPendingShortcut, setShortcutOpener, shortcutNoun, shortcutUrl, takePendingShortcut, type ShortcutTarget } from './noteShortcut';
 import { useShortcutDeepLinks } from './useShortcutDeepLinks';
 import { takeLegacyImportDismissal } from './ImportPrompt';
 import { TRAY_SETTINGS_EVENT, useTrayMode } from './trayMode';
 import { NINJA_TOGGLE_EVENT, QUICK_NOTES_ADDED_EVENT } from './ninjaShortcut';
-import { hasLiveSignIn, isLivePhrase } from './liveSignIn';
+import { hasLiveSignIn, isLivePhrase, signInStamp, signedOutSince } from './liveSignIn';
 import { attachRemoteNinja, openBoxNoteMode, registerNinjaHost, remoteNinjaClosed } from './ninjaHost';
+import { canUseHealthSync } from './healthSyncRelease';
+import { hasPulledClean, useRestoreGate, wipeGenerationNow } from './pullState';
+import { isLocalTruthOnly } from './localOnly';
+import type { HealthMetricId } from './healthSyncTypes';
+import type { HealthSyncActions } from './HealthSyncSection';
 
 /** Does a plain note created from this pillar land somewhere the user can see
  *  it? A pillar that answers `false` renders something other than the notes
@@ -548,6 +577,7 @@ const TRACKER_SETUP_ROW: Record<TrackerSetupTab, string> = {
   factors: 'trackers.factors',
   medications: 'trackers.medications',
   checkIn: 'calendar.checkInReminder',
+  health: 'trackers.healthSync',
 };
 /** The related index's input before the first note opens. */
 const NO_NOTES: LocalNote[] = [];
@@ -562,8 +592,13 @@ const NO_NOTES: LocalNote[] = [];
 function stickyTagRow(): (node: HTMLDivElement | null) => void {
   let observer: ResizeObserver | null = null;
   let column: HTMLElement | null = null;
+  let queries: MediaQueryList[] = [];
+  let onLine: (() => void) | null = null;
   return (node) => {
     observer?.disconnect();
+    if (onLine) for (const mq of queries) mq.removeEventListener('change', onLine);
+    queries = [];
+    onLine = null;
     if (!node) {
       column?.style.removeProperty('--pn-tagrow-h');
       column = null;
@@ -571,10 +606,17 @@ function stickyTagRow(): (node: HTMLDivElement | null) => void {
     }
     const col = node.closest('[data-content-col]') as HTMLElement | null;
     column = col;
-    const apply = () => col?.style.setProperty('--pn-tagrow-h', `${node.offsetHeight}px`);
+    // A row that scrolls with the note (a phone, a short screen) pushes
+    // nothing down: the bars under it stick at the top, so the offset is 0.
+    const apply = () => col?.style.setProperty('--pn-tagrow-h', getComputedStyle(node).position === 'sticky' ? `${node.offsetHeight}px` : '0px');
     apply();
     observer = new ResizeObserver(apply);
     observer.observe(node);
+    // The window crossing the phone line or the short line changes the row's
+    // position without changing its size; these are the row's own two tests.
+    onLine = apply;
+    queries = [window.matchMedia('(max-width: 767px)'), window.matchMedia('(max-height: 500px)')];
+    for (const mq of queries) mq.addEventListener('change', apply);
   };
 }
 
@@ -616,6 +658,7 @@ function AuthenticatedView({
   const { t } = useTranslation('notes');
 
   const isMobile = useIsMobile();
+  const touchScreen = useIsTouchDevice();
   const updateAvailable = useUpdateAvailable();
   const keyboardOpen = useKeyboardOpen();
   const mobileTabIndex = isMobile ? -1 : undefined;
@@ -660,8 +703,11 @@ function AuthenticatedView({
    *  loads from IndexedDB, and the auto-select effect would read the restored
    *  note as a stale selection and clear it before it ever appeared. */
   const linkTargetRef = useRef<string | null>(selectedId);
-  // Items open as tabs above the editor. Spec: docs/internal/specs/note-tabs.md
+  // Items open as tabs above the editor (md+) or in the phone tab switcher (< md).
+  // Spec: docs/internal/specs/note-tabs.md
   const [openItemsInTabs] = useOpenItemsInTabs();
+  const [mobileTabsOpen, setMobileTabsOpen] = useState(false);
+  const [quickSwitcherInTab, setQuickSwitcherInTab] = useState(false);
   /** Set once when an RLS-rejected snapshot insert is detected (Pro
    *  lapsed mid-edit). Banner is dismissible; the flag persists for
    *  the rest of the session so we don't re-prompt on every edit.
@@ -842,12 +888,14 @@ function AuthenticatedView({
   // Set when Protect needs a PIN first: the PIN tab says why. Cleared with
   // the deep-link target below.
   const [settingsSecurityReason, setSettingsSecurityReason] = useState<'protect' | undefined>(undefined);
+  const [preselectHealthMetric, setPreselectHealthMetric] = useState<HealthMetricId | undefined>(undefined);
   useEffect(() => {
     if (!showSettings) {
       setSettingsCategory(undefined);
       setSettingsRow(undefined);
       setSettingsAutoVerify(false);
       setSettingsSecurityReason(undefined);
+      setPreselectHealthMetric(undefined);
     }
   }, [showSettings]);
   /** "Synced" is a claim; this is how the user gets it checked. */
@@ -902,7 +950,7 @@ function AuthenticatedView({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- flashToast only sets state
   }, [t]);
   const [burnTarget, setBurnTarget] = useState<
-    { title: string } & NonNullable<ReturnType<typeof prepareBurnPayload>> | null
+    ({ title: string; color: LookColor | null } & NonNullable<ReturnType<typeof prepareBurnPayload>>) | null
   >(null);
   const [burnError, setBurnError] = useState<string | null>(null);
   /**
@@ -1235,7 +1283,7 @@ function AuthenticatedView({
     tabsShown,
     fileFocusRef,
     toggleCalendarAgenda,
-    sidebarCollapsed, setSidebarCollapsed,
+    sidebarCollapsed, setSidebarCollapsed, chooseSidebarCollapsed,
     notesListCollapsed, setNotesListCollapsed,
     viewsCollapsed, setViewsCollapsed,
     sidebarWidth, setSidebarWidth, notesListWidth, setNotesListWidth, editorDockWidth, setEditorDockWidth,
@@ -1606,6 +1654,11 @@ function AuthenticatedView({
   const mobileEditing = isMobile && editorFocused;
   /** True when any on-screen keyboard is up on mobile - hides footer/header. */
   const mobileKeyboard = isMobile && keyboardOpen;
+  // The soft keyboard is up, on any touch screen: a tablet in landscape is
+  // not "mobile" by width, and kept its footer above the keys. The footers
+  // and the editor's bottom bar read this; the drawer's swipe keeps its own
+  // narrower test.
+  const softKeyboardUp = keyboardOpen && (isMobile || touchScreen);
   // Where the caret lands once a freshly created item has rendered. A note,
   // a journal entry and a task list open in the body: the words come first,
   // and the first line names the note when no title is typed. A bookmark and
@@ -1634,6 +1687,8 @@ function AuthenticatedView({
 
   const imageStoreRef = useRef<ImageStore | null>(null);
   const attachmentStoreRef = useRef<AttachmentStore | null>(null);
+  /** Raw notes array from the latest `refresh()` call, fed to the local desktop bridge (5.2). */
+  const lastRefreshedNotesRef = useRef<LocalNote[]>([]);
 
   const {
     refresh,
@@ -1676,6 +1731,7 @@ function AuthenticatedView({
     },
     isNoteLocked,
     gateCopy,
+    onNotesLoaded: (all) => { lastRefreshedNotesRef.current = all; },
   });
 
   // The announcement banner stays hidden for the whole session that
@@ -1763,9 +1819,27 @@ function AuthenticatedView({
   // Initialize the image store + upload context for the encrypted image
   // editor extension. Runs once on mount (auth is stable for the session).
   useEffect(() => {
+    // Own storage (a developer build only, decision 8): how this account's
+    // files find their store, handed in before any store makes a call
+    // (ownStorageUse.ts; docs/contrib/own-storage.md, PR 2b).
+    const ownLoader = ownStorageLoader(supabase, auth.pubkey, () => auth.encryptionKey);
+    // After each sync pass the record is checked again: another device may have changed it (T3, T4).
+    const recheck = () => { void recheckOwnStorage(auth.pubkey); };
+    if (ownLoader) {
+      setOwnStorageLoader(auth.pubkey, ownLoader);
+      // Looked up now, so the editor's checks below know it before the first file.
+      void ownStorageChoice(auth.pubkey);
+      window.addEventListener('privacynotes:sync-complete', recheck);
+    }
+    // Files of an account in its own storage use none of our room: the
+    // editor's room checks pass, the per-file tier stays (O2;
+    // docs/contrib/own-storage.md, section 5).
+    const getQuota = () => (quotaForFiles(quotaRef.current, auth.pubkey));
     const store = new ImageStore(supabase, auth.encryptionKey, auth.pubkey);
+    // A refusal of the person's own storage comes as its code (EntityTooLarge, say): the toast says it in words (fig 9).
+    const uploadWords = (inOwn: boolean, error: string) => (inOwn ? t('ownStorage:app.uploadRefused') : error);
     store.onBackgroundError = (error) => {
-      setImportToast(t('toast.imageUploadFailed', { error }));
+      setImportToast(t('toast.imageUploadFailed', { error: uploadWords(store.inOwnStorageNow(), error) }));
       window.setTimeout(() => setImportToast(null), 8000);
     };
     imageStoreRef.current = store;
@@ -1785,7 +1859,7 @@ function AuthenticatedView({
         setQuotaExceeded(true);
         setShowSyncOptions(true);
       },
-      getQuota: () => quotaRef.current,
+      getQuota,
       onError: (msg) => {
         setImportToast(t('toast.imageError', { error: msg }));
         window.setTimeout(() => setImportToast(null), 6000);
@@ -1799,7 +1873,7 @@ function AuthenticatedView({
     // Attachment store - same pattern, same bucket, same quota.
     const attachStore = new AttachmentStore(supabase, auth.encryptionKey, auth.pubkey);
     attachStore.onBackgroundError = (filename, error) => {
-      setImportToast(t('toast.uploadFailedFor', { filename, error }));
+      setImportToast(t('toast.uploadFailedFor', { filename, error: uploadWords(attachStore.inOwnStorageNow(), error) }));
       window.setTimeout(() => setImportToast(null), 8000);
     };
     // The day's upload limit holds new uploads of both stores (blobStore.ts).
@@ -1823,10 +1897,14 @@ function AuthenticatedView({
         setQuotaExceeded(true);
         setShowSyncOptions(true);
       },
-      getQuota: () => quotaRef.current,
+      getQuota,
     });
 
     return () => {
+      if (ownLoader) {
+        window.removeEventListener('privacynotes:sync-complete', recheck);
+        dropOwnStorageLoader(auth.pubkey, ownLoader);
+      }
       setImageStore(null);
       setImageUploadContext(null);
       imageStoreRef.current = null;
@@ -1843,9 +1921,10 @@ function AuthenticatedView({
       spaceSaver: userSettings.imageSpaceSaver !== 'off',
       spaceSaverLevel: userSettings.imageSpaceSaverLevel,
       stripMetadata: userSettings.imageStripMetadata !== 'off',
+      suggestPhotoLocation: userSettings.imagePhotoLocation !== 'off',
       contactCeiling: userSettings.imageContactCeiling !== 'off',
     });
-  }, [userSettings.imageSpaceSaver, userSettings.imageSpaceSaverLevel, userSettings.imageStripMetadata, userSettings.imageContactCeiling]);
+  }, [userSettings.imageSpaceSaver, userSettings.imageSpaceSaverLevel, userSettings.imageStripMetadata, userSettings.imagePhotoLocation, userSettings.imageContactCeiling]);
 
   // Periodic revocation check - catches idle devices that aren't syncing.
   // Runs every 30s on a timer + on visibilitychange (tab/app foregrounded).
@@ -1860,14 +1939,17 @@ function AuthenticatedView({
   useEffect(() => {
     if (unsyncedLocal || isUnsyncedLocalVault()) return;
     const check = async (force = false) => {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine || !hasLiveSignIn()) return;
+      const signedInAt = signInStamp();
+      const livePhrase = auth.phrase;
       const ok = await heartbeat(supabase, auth.deviceId, force);
+      if (!hasLiveSignIn() || signedOutSince(signedInAt) || !isLivePhrase(livePhrase)) return;
       if (!ok) await forceSignOut('device revoked');
       // The 2FA gate refused this session: it may be one a phrase change
       // deleted. Asked here too, because the throttle lets only one of this
       // timer and the sync pass send the heartbeat.
       // Spec: docs/internal/plans/phrase-change.md (section 7)
-      else if (ok === 'mfa_required') await reportIfPhraseReplaced(auth.phrase, 'heartbeat');
+      else if (ok === 'mfa_required') await reportIfPhraseReplaced(livePhrase, 'heartbeat');
     };
     const interval = setInterval(() => {
       if (!document.hidden) void check();
@@ -1934,12 +2016,21 @@ function AuthenticatedView({
     setSettingsSolo(true);
     setShowSettings(true);
   }, []);
-  // ?, the help command and the footer open Settings > Hotkeys on its own.
+  // ?, the help command and the footer open Settings > Hotkeys on Typing.
   const openHotkeys = useCallback(() => {
     setShowAppearance(false);
     setSettingsCategory('hotkeys');
-    setSettingsRow(undefined);
+    setSettingsRow({ id: 'hotkeys.typing', tab: 'typing', flash: false });
     setSettingsSolo(true);
+    setShowSettings(true);
+  }, []);
+  // Settings doors from the Help menu: land on the exact section/tab in full Settings.
+  const openSettingsDoor = useCallback((category: string, row?: { id: string; tab?: string; flash?: boolean }) => {
+    setDrawerOpen(false);
+    setShowAppearance(false);
+    setSettingsCategory(category);
+    setSettingsRow(row);
+    setSettingsSolo(false);
     setShowSettings(true);
   }, []);
   // Protect with no PIN yet: Settings > Security on its own, at Set a PIN, at
@@ -1952,6 +2043,59 @@ function AuthenticatedView({
     setSettingsSecurityReason('protect');
     setSettingsSolo(true);
     setShowSettings(true);
+  }, []);
+  // Settings > Storage > Your own storage, from the footer's own storage states (fig 8).
+  const openOwnStorage = useCallback(() => {
+    setSettingsCategory('storage');
+    setSettingsRow({ id: 'storage.own', tab: 'own', flash: false });
+    setShowSettings(true);
+  }, []);
+  const footerOwnStorage = useMemo(() => ({ account: auth.pubkey, onOpen: openOwnStorage }), [auth.pubkey, openOwnStorage]);
+  // The Files view's line for an account whose files are in its own storage (fig 8), with their size once counted.
+  const ownFilesHere = filesInOwnStorage(auth.pubkey);
+  const [ownFilesBytes, setOwnFilesBytes] = useState<number | null>(null);
+  // The choice settles after the view mounts and changes with the setting: the view reads it again then.
+  const [ownSeen, setOwnSeen] = useState(0);
+  useEffect(() => (onOwnStorageChoice(() => setOwnSeen((n) => n + 1))), []);
+  // Step 3, S5: the notes are in the account's own storage and this device cannot reach it, so a notice stands in place of the vault.
+  const notesNoReach = notesOutOfReach(auth.pubkey, storageSecretPromptHere()) !== null;
+  // Step 3, fig 16: the storage does not answer and notes wait here, so all of this account's sync is paused.
+  const notesPaused = notesSyncPaused(auth.pubkey, readSyncFaults());
+  // Step 3, fig 16: the screens that say where the account's content is read it from here.
+  const ownNotesHere = notesInStorageNow(auth.pubkey);
+  // When this device's choice turns to the account's own storage (the secret typed again, a move that switched),
+  // what waits here goes up now, rather than at the next start or the post-sync retry half an hour on
+  // (PENDING_BLOB_RETRY_MS); a sweep still running takes it on once more when it ends.
+  const lastUse = useRef<OwnStorageChoice['use'] | null>(null);
+  useEffect(() => {
+    // The tab of Settings > Storage asks whether this account has a record (ownStorageRelease.ts).
+    setOwnRecordProbe(() => filesInOwnStorage(auth.pubkey));
+    if (ownSeen === 0) return;
+    const use = ownStorageNow(auth.pubkey)?.use ?? null;
+    const opened = storeOpened(lastUse.current, use);
+    lastUse.current = use;
+    if (!opened) return;
+    imageStoreRef.current?.processPendingUploads({ queueIfRunning: true }).catch(() => { /* retried at the next pass */ });
+    attachmentStoreRef.current?.processPendingUploads({ queueIfRunning: true }).catch(() => { /* retried at the next pass */ });
+  }, [ownSeen, auth.pubkey]);
+  // Server launch switch (0197): lights up Settings > Storage > Own storage on all Release A clients without a second store review.
+  useEffect(() => {
+    void refreshOwnStorageOpen(supabase);
+    const onFocus = () => { void refreshOwnStorageOpen(supabase); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      resetOwnStorageOpen();
+    };
+  }, [supabase, auth.pubkey]);
+  // A new secret or key while the choice stays the bucket (the tab asks): the same.
+  useEffect(() => {
+    const send = () => {
+      imageStoreRef.current?.processPendingUploads({ queueIfRunning: true }).catch(() => { /* retried at the next pass */ });
+      attachmentStoreRef.current?.processPendingUploads({ queueIfRunning: true }).catch(() => { /* retried at the next pass */ });
+    };
+    window.addEventListener(OWN_STORAGE_SEND_WAITING, send);
+    return () => window.removeEventListener(OWN_STORAGE_SEND_WAITING, send);
   }, []);
   // Settings > Storage > Images, from the storage dialog and the clipper.
   const openImageSettings = useCallback(() => {
@@ -1982,11 +2126,11 @@ function AuthenticatedView({
     setShowSettings(true);
   }, []);
   // The "Also find notes by meaning" line in the Connections panel: the
-  // Smart connections card in Settings > Plugins, flashed.
+  // Smart connections card in Settings > Downloads > Plugins, flashed.
   const openOnDeviceAiSettings = useCallback(() => {
     setShowAppearance(false);
-    setSettingsCategory('plugins');
-    setSettingsRow({ id: 'plugins.smartConnections' });
+    setSettingsCategory('downloads');
+    setSettingsRow({ id: 'plugins.smartConnections', tab: 'plugins' });
     setShowSettings(true);
   }, []);
   const openGraphWorkspace = useCallback(
@@ -2103,6 +2247,8 @@ function AuthenticatedView({
     exportEncryptedFullBackup,
     decryptFullBackup,
     mergeRestoredSettings,
+    exportSettingsBackup,
+    restoreSettingsBackup,
     exportVault,
     exportBookmarks,
     exportContacts,
@@ -2233,6 +2379,7 @@ function AuthenticatedView({
 
   // Quota for the storage bars (Files view + Trash view).
   const [viewQuota, setViewQuota] = useState<QuotaUsage | null>(null);
+  const lastViewQuotaAtRef = useRef<{ pubkey: string; at: number } | null>(null);
   /** Recompute blob bytes from Storage ground truth, then re-read the
    *  counters into the bar. The recalc is what makes a drifted image_bytes
    *  self-heal on view; it counts every stored file (migration 0136), so a
@@ -2596,8 +2743,9 @@ function AuthenticatedView({
   // (the statistics registry, the check-in line, the exports).
   useEffect(() => { setCustomHabitsStore(userSettings.customHabits); }, [userSettings.customHabits]);
 
-  // The task checkbox confetti switch, for the listener outside React.
+  // The task checkbox special effects switches, for the listener outside React.
   useEffect(() => { setTaskConfetti(userSettings.taskConfetti); }, [userSettings.taskConfetti]);
+  useEffect(() => { setTaskCheckboxEffects(userSettings.taskCheckboxEffects); }, [userSettings.taskCheckboxEffects]);
 
   // The tracker values of the live journal entries, newest day first: what
   // the number panels learn their quick picks from (`trackerLastLogged.ts`).
@@ -2670,6 +2818,12 @@ function AuthenticatedView({
   const [allImageSizes, setAllImageSizes] = useState<Map<string, number>>(() => new Map());
   const [unresolvedImageSizes, setUnresolvedImageSizes] = useState(false);
   const [storageSizeScanTick, setStorageSizeScanTick] = useState(0);
+  // An account whose files are in its own storage (a developer build only):
+  // the listing above walks the person's whole bucket, at their provider's
+  // cost, and the rings do not count those files, so it runs only in the
+  // Files view or once Settings > Storage > Usage or a refresh asks, as it did
+  // for every account before v0.847.
+  const sizeListingNow = !(ownFilesHere) || view === 'files' || storageSizeScanTick > 0;
   const allBlobUuids = useMemo(() => collectAllBlobUuids(allNotes), [allNotes]);
   const allImageUuidsKey = allBlobUuids.imageUuids.join(',');
   const allFileUuidsKey = allBlobUuids.fileUuids.join(',');
@@ -2710,10 +2864,18 @@ function AuthenticatedView({
   // sizes have resolved (drops immediately on delete and matches Settings >
   // Storage > Usage). Falls back to server quota while a fresh sign-in has
   // not pulled yet or while unresolved image sizes are still fetching/offline.
+  // An account whose files are in its own storage (a developer build only,
+  // decision 8): they do not count here (docs/contrib/own-storage.md, section
+  // 5), so the rings and gauges count the notes alone, the trash's included,
+  // as the ring's label then says, and Settings > Storage > Usage the same.
   const displayStorageUsedBytes =
-    viewQuota && ((allNotes.length === 0 && viewQuota.noteCount > 0) || unresolvedImageSizes)
-      ? viewQuota.totalBytes + viewQuota.imageBytes
-      : vaultStorage.totalBytes;
+    ownFilesHere
+      ? viewQuota && allNotes.length === 0 && viewQuota.noteCount > 0
+        ? viewQuota.totalBytes
+        : vaultStorage.notesBytes + vaultStorage.trashNotesBytes
+      : viewQuota && ((allNotes.length === 0 && viewQuota.noteCount > 0) || unresolvedImageSizes)
+        ? viewQuota.totalBytes + viewQuota.imageBytes
+        : vaultStorage.totalBytes;
 
   // The footer's storage ring (#791): the same figure the Files gauge shows.
   const footerStorage = useMemo((): FooterStorage | undefined => (viewQuota && viewQuota.maxTotalBytes > 0
@@ -2728,6 +2890,8 @@ function AuthenticatedView({
 
   /** Blob uuids a full listing did not find, held for this session only. */
   const absentBlobs = useRef<Set<string>>(new Set());
+  /** The choice of store the absent set was read under (a developer build only, own-storage.md). */
+  const absentUnderChoice = useRef(ownSeen);
   /**
    * One count per pillar row, for the two surfaces that draw those rows.
    *
@@ -2751,6 +2915,17 @@ function AuthenticatedView({
     markdown: markdownDir?.entries.length,
   }), [starredCount, archivedNotes.length, plainNotesCount, openTaskCount, vaultCount, fileItems.length,
        journalCount, contactsCount, drawingsCount, bookmarksCount, markdownDir]);
+
+  // The account's store changed since the absent set was read (our storage,
+  // then the person's, say): what one did not find, the other may hold. An
+  // effect of its own, before the listing's, which runs after it in the same
+  // commit (the listing's own effect re-runs on ownSeen too).
+  useEffect(() => {
+    if (absentUnderChoice.current !== ownSeen) {
+      absentUnderChoice.current = ownSeen;
+      absentBlobs.current.clear();
+    }
+  }, [ownSeen]);
 
   useEffect(() => {
     const { imageUuids, fileUuids, unsizedFileUuids } = allBlobUuids;
@@ -2809,7 +2984,7 @@ function AuthenticatedView({
       const missing = remoteCandidates.filter(
         (u) => !sizeMap.has(u) && !absentBlobs.current.has(u),
       );
-      if (missing.length > 0 && !isDemoMode() && !unsyncedLocal && !isUnsyncedLocalVault() && auth.pubkey) {
+      if (missing.length > 0 && sizeListingNow && !isDemoMode() && !unsyncedLocal && !isUnsyncedLocalVault() && auth.pubkey) {
         setUnresolvedImageSizes(true);
         setAllImageSizes(new Map(sizeMap));
         try {
@@ -2833,7 +3008,7 @@ function AuthenticatedView({
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keys track allBlobUuids
-  }, [allImageUuidsKey, allFileUuidsKey, supabase, auth.pubkey, unsyncedLocal, storageSizeScanTick]);
+  }, [allImageUuidsKey, allFileUuidsKey, supabase, auth.pubkey, unsyncedLocal, storageSizeScanTick, sizeListingNow, ownSeen]);
 
   // One quota read at start for the footer's storage ring (#791), which
   // every screen shows: no recount, which the Files and Trash panes run on
@@ -2842,13 +3017,22 @@ function AuthenticatedView({
   useEffect(() => {
     if (unsyncedLocal || isUnsyncedLocalVault()) return;
     let stale = false;
+    const unsub = onQuotaTick((ev) => {
+      if (stale || ev.pubkey !== auth.pubkey) return;
+      lastViewQuotaAtRef.current = { pubkey: ev.pubkey, at: ev.at };
+      setViewQuota((prev) => (JSON.stringify(prev) === JSON.stringify(ev.quota) ? prev : ev.quota));
+    });
     void fetchQuotaUsage(supabase, auth.isPro ?? false).then((q) => {
       if (stale) return;
       quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
+      lastViewQuotaAtRef.current = { pubkey: auth.pubkey, at: Date.now() };
       setViewQuota((prev) => prev ?? q);
     }).catch(() => { /* the ring waits for the next read */ });
-    return () => { stale = true; };
-  }, [supabase, auth.isPro, unsyncedLocal]);
+    return () => {
+      stale = true;
+      unsub();
+    };
+  }, [supabase, auth.isPro, auth.pubkey, unsyncedLocal]);
 
   useEffect(() => {
     if (unsyncedLocal || isUnsyncedLocalVault()) return;
@@ -2858,11 +3042,14 @@ function AuthenticatedView({
     let busy = false;
     const readQuota = () => {
       if (document.hidden || busy || isDemoMode() || unsyncedLocal || isUnsyncedLocalVault()) return;
+      const last = lastViewQuotaAtRef.current;
+      if (viewQuotaRef.current !== null && last?.pubkey === auth.pubkey && Date.now() - last.at < 60_000) return;
       busy = true;
       void fetchQuotaUsage(supabase, auth.isPro ?? false).then((q) => {
         if (stale) return;
         quotaRef.current = { usedBytes: q.totalBytes + q.imageBytes, maxBytes: q.maxTotalBytes };
-        // The same numbers keep the same object, or this minute poll renders
+        lastViewQuotaAtRef.current = { pubkey: auth.pubkey, at: Date.now() };
+        // The same numbers keep the same object, or this poll renders
         // the whole view again (issue #643).
         setViewQuota((prev) => (JSON.stringify(prev) === JSON.stringify(q) ? prev : q));
       }).catch(() => { /* retain the last successful quota */ }).finally(() => { busy = false; });
@@ -2870,7 +3057,7 @@ function AuthenticatedView({
     window.addEventListener('focus', readQuota);
     document.addEventListener('visibilitychange', readQuota);
     // Spec: docs/internal/billing-integration.md (billing panel refresh cadence)
-    const timer = window.setInterval(readQuota, 60_000);
+    const timer = window.setInterval(readQuota, 5 * 60_000);
     return () => {
       stale = true;
       window.clearInterval(timer);
@@ -2940,13 +3127,14 @@ function AuthenticatedView({
   // The same bounce for a real tag the open section does not use: the rail
   // no longer lists it, so a live filter on it would be one nobody can see
   // or click off. Folders need no twin: the tree always shows every folder.
-  // A state view (All, Pinned, Archive, Trash) keeps the global rail of live
-  // items, and a tag chip in Archive or Trash can set a tag only those items
-  // carry; there the filter goes only once no item at all carries the tag.
+  // An inline-only `#tag` clicked from a note body is never in the rail, and
+  // stays active (with its list filter chip) while at least one item in the
+  // open section - or any non-deleted item in a state view - carries it.
   useEffect(() => {
     if (!selectedTag || selectedTag === '__untagged__') return;
     if (railTagCounts.tags.some(([t]) => t === selectedTag)) return;
-    if (railNotes === null && notes.some((n) => n.deleted === 0 && noteHasTag(n, selectedTag, graphIsNoteLocked(n)))) return;
+    const pool = railNotes ?? notes;
+    if (pool.some((n) => n.deleted === 0 && noteHasTag(n, selectedTag, graphIsNoteLocked(n)))) return;
     setSelectedTag(null);
   }, [selectedTag, railTagCounts.tags, railNotes, notes, graphIsNoteLocked, gatedIdsKey]);
 
@@ -2993,7 +3181,7 @@ function AuthenticatedView({
   const inScope = useCallback((n: LocalNote) => {
     const locked = graphIsNoteLocked(n);
     if (selectedTag === '__untagged__') {
-      if (noteHasAnyTag(n, locked)) return false;
+      if (n.tags.length > 0) return false;
     } else if (selectedTag && !noteHasTag(n, selectedTag, locked)) {
       return false;
     }
@@ -3243,46 +3431,17 @@ function AuthenticatedView({
     }
     if (deferredSearch.trim()) {
       // When the user is actively searching, prioritise relevance:
-      // MiniSearch returns hits best-match-first, so we replay that
-      // ordering on the filtered set and skip the user's sort pref
-      // entirely. The pref re-applies as soon as the search box is
-      // cleared.
-      const hitIds = searchNotes(deferredSearch);
-      const byId = new Map(list.map((n) => [n.id, n] as const));
-      const ordered: LocalNote[] = [];
-      for (const id of hitIds) {
-        const hit = byId.get(id);
-        if (hit) ordered.push(hit);
-      }
-      // A note that holds the query inside a word ("wagen" in
-      // "Einkaufswagen"), which the word-prefix index cannot rank, follows
-      // the ranked hits in the list's own order: the rule every other list
-      // follows, so the notes list finds what the Tasks filter finds. The
-      // phrase filter below reads these notes the same way as the hits.
-      const ranked = new Set(hitIds);
-      const holding = notesHolding(deferredSearch);
-      // An item whose day the query names joins them the same way; a
-      // contact behind its PIN keeps its birthday to itself.
+      // shared list search replays MiniSearch hits first, followed by
+      // substring (`notesHolding`) and dated hits in list sort order, then
+      // narrows multi-term queries to exact phrase matches.
       const shut = new Set(gatedIdsKey.split(' '));
-      const dated = itemsDatedAs(deferredSearch, list, (n) => shut.has(n.id));
-      ordered.push(...list
-        .filter((n) => (holding.has(n.id) || dated.has(n.id)) && !ranked.has(n.id))
-        .sort((a, b) => compareNotes(a, b, listPrefs, view === 'journal', (n) => shut.has(n.id))));
-      // Several terms are the exact phrase: the list is the hits that say
-      // them as typed, in relevance order, and nothing else - the same rule
-      // the Tasks, Files and Bookmarks matchers apply to their text. The
-      // index only narrows the candidates (a note that says the phrase holds
-      // every term of it); an inverted index has no word order of its own.
-      // A note the query names by its day stays: "Oct 14" is a date there,
-      // not a phrase its text must say.
-      if (isPhraseQuery(deferredSearch)) {
-        const gated = new Set(gatedIdsKey.split(' '));
-        return ordered.filter((n) => dated.has(n.id) || noteSaysPhrase(
-          gated.has(n.id) ? gatedSearchCopy(n) : n,
-          deferredSearch,
-        ));
-      }
-      return ordered;
+      const isGated = (n: LocalNote) => shut.has(n.id);
+      const dated = itemsDatedAs(deferredSearch, list, isGated);
+      return filterNotesByListSearch(deferredSearch, list, {
+        dated,
+        isGated,
+        compareFallback: (a, b) => compareNotes(a, b, listPrefs, view === 'journal', isGated),
+      });
     }
     // No search active - apply the user's sort pref, then order into the active
     // Group by buckets while keeping that sort intact inside each bucket.
@@ -3346,7 +3505,7 @@ function AuthenticatedView({
   const markdownBridgeCount = useMemo(() => {
     const q = deferredSearch.trim();
     if (view !== 'home' || !q || !markdownDir) return 0;
-    const match = textMatcher(q);
+    const match = textTermsMatcher(q);
     return markdownDir.entries.filter((e) => match(e.relPath)).length;
   }, [view, deferredSearch, markdownDir]);
   const markdownBridge = markdownBridgeCount
@@ -3385,6 +3544,32 @@ function AuthenticatedView({
     displayNotesRef.current =
       view === 'tasks' ? taskContainingNotes : displayNotes;
   }, [displayNotes, view, taskContainingNotes]);
+
+  // The Files view's size of the account's own storage (fig 8), counted when
+  // the view opens and again when its files change (an upload, a delete).
+  const ownRecount = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!ownFilesHere || view !== 'files') { if (!ownFilesHere) setOwnFilesBytes(null); return; }
+    // Counted again once a file stored or removed here has landed, once for a batch
+    // (not a listing of the whole storage for each file); the count asked last is shown.
+    let alive = true;
+    let asked = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const count = () => { const mine = ++asked; void ownStorageSize(auth.pubkey).then((size) => { if (alive && mine === asked) setOwnFilesBytes(size?.bytes ?? null); }); };
+    const soon = () => { clearTimeout(timer); timer = setTimeout(count, 1_500); };
+    ownRecount.current = soon;
+    count();
+    window.addEventListener(OWN_STORAGE_CHANGED, soon);
+    return () => { alive = false; clearTimeout(timer); ownRecount.current = null; window.removeEventListener(OWN_STORAGE_CHANGED, soon); };
+    // And when the choice changes while the files stay in the storage (closed, then open).
+  }, [ownFilesHere, view, auth.pubkey, ownSeen]);
+  // A file another device added or removed: counted once the list settles.
+  const ownListLength = useRef(scopedFileItems.length);
+  useEffect(() => {
+    if (ownListLength.current === scopedFileItems.length) return;
+    ownListLength.current = scopedFileItems.length;
+    ownRecount.current?.();
+  }, [scopedFileItems.length]);
 
   // Global view mode. 'auto' resolves to grid on wide screens (>=1400px)
   // and list otherwise, so a wide window fills the space with tiles instead
@@ -3466,7 +3651,7 @@ function AuthenticatedView({
     const isDesktop =
       typeof window !== 'undefined' &&
       window.matchMedia('(min-width: 768px)').matches;
-    // An item with a tab is a valid selection wherever the strip is drawn,
+    // An item with a tab is a valid selection on both desktop and phone,
     // even when the list's filter hides it. See docs/internal/specs/note-tabs.md
     // (section 5).
     // A check-in the list hides stays open once opened: from the calendar,
@@ -3477,7 +3662,10 @@ function AuthenticatedView({
         (hideCheckIns && checkInIds.has(selectedId)) ||
         // An entry open when a tracker comes into focus stays open.
         (listFocus !== null && listedNotes.some((n) => n.id === selectedId && n.type === 'journal')) ||
-        (tabsShown && spaceTabs.tabIds.has(selectedId)));
+        // A source note opened from Bookmarks ("Links in other items") stays
+        // open in the Bookmarks view so Back on phone returns to Bookmarks (#981).
+        (view === 'bookmarks' && scopedActiveNotes.some((n) => n.id === selectedId)) ||
+        spaceTabs.tabIds.has(selectedId));
     // A note-link jump outranks this effect until the list catches up with
     // it. Any other selection retires the jump, and so does the target
     // arriving in the list. See `linkTargetRef`.
@@ -3490,7 +3678,7 @@ function AuthenticatedView({
     const lastOpen = lastOpenRef.current;
     if (lastOpen !== null && displayNotes.length > 0) {
       lastOpenRef.current = null;
-      if (selectedId === null && (displayNotes.some((n) => n.id === lastOpen) || (tabsShown && spaceTabs.tabIds.has(lastOpen)))) {
+      if (selectedId === null && (displayNotes.some((n) => n.id === lastOpen) || spaceTabs.tabIds.has(lastOpen))) {
         setSelectedId(lastOpen);
         return;
       }
@@ -3526,7 +3714,7 @@ function AuthenticatedView({
       const first = displayNotes[0];
       if (first) setSelectedId(first.id);
     }
-  }, [notes, displayNotes, selectedId, view, gridMode, tabsShown, spaceTabs.tabIds, hideCheckIns, checkInIds, listScope, placeScope, listFocus, listedNotes]);
+  }, [notes, displayNotes, selectedId, view, gridMode, spaceTabs.tabIds, hideCheckIns, checkInIds, listScope, placeScope, listFocus, listedNotes, scopedActiveNotes]);
 
   // What each list had open, read back by the effect above. Only an item the
   // list holds is kept: a space switch renders the new list before the old
@@ -3551,7 +3739,7 @@ function AuthenticatedView({
   useEffect(() => {
     const prev = tabFollowRef.current;
     if (selectedId === prev || selectedId === null) return;
-    if (!openItemsInTabs || !tabsShown || view === 'trash' || view === 'markdown') {
+    if (!openItemsInTabs || view === 'trash' || view === 'markdown') {
       tabFollowRef.current = selectedId;
       return;
     }
@@ -3569,25 +3757,36 @@ function AuthenticatedView({
       })();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, notes, openItemsInTabs, tabsShown, view, openTabs.tabIds, spaceTabs.tabIds, openTabs.pinnedIds]);
+  }, [selectedId, notes, openItemsInTabs, view, openTabs.tabIds, spaceTabs.tabIds, openTabs.pinnedIds]);
   // Showing, stepping and closing tabs (notesView/useTabActions.ts).
   const { showTab, openInTab, stepTab, closeTab, closeAllTabs, closeTabs } = useTabActions({
     view,
     setView,
     selectedId,
-    tabsShown,
     openTabs: spaceTabs,
     selectBookmarkForEdit,
     discardIfEmpty,
     refresh,
     runSync,
     onCloseLast: () => {
+      tabFollowRef.current = null;
       closedScopeRef.current = listScope;
       if (placeScope !== null) rememberSelection(placeScope, null);
       clearLastOpen();
       setSelectedId(null);
     },
+    onClosedTabs: (closedIds) => {
+      if (tabFollowRef.current && closedIds.includes(tabFollowRef.current)) {
+        tabFollowRef.current = null;
+      }
+    },
   });
+
+  // Close the phone tab switcher automatically if the window widens to md+
+  // (where the desktop TabStrip takes over).
+  useEffect(() => {
+    if (tabsShown && mobileTabsOpen) setMobileTabsOpen(false);
+  }, [tabsShown, mobileTabsOpen]);
 
   // The switch acts on the strip at once, so it reads as on or off. Off
   // closes every tab that is not pinned; the open item stays on screen. On
@@ -3601,7 +3800,7 @@ function AuthenticatedView({
       if (ids.length) closeTabs(ids.filter((id) => id !== selectedId), ids);
       return;
     }
-    if (!tabsShown || selectedId === null || view === 'trash' || view === 'markdown' || openTabs.tabIds.has(selectedId)) return;
+    if (selectedId === null || view === 'trash' || view === 'markdown' || openTabs.tabIds.has(selectedId)) return;
     const open = notes.find((n) => n.id === selectedId);
     if (!open || open.trashed === 1) return;
     tabFollowRef.current = selectedId;
@@ -3665,15 +3864,10 @@ function AuthenticatedView({
    * `displayNotes`, so the arrows follow either without knowing which is
    * on screen. The tasks pillar is the one view with a list of its own.
    *
-   * In a mixed list a bookmark row is skipped rather than landed on:
-   * selecting one there opens its URL instead of the editor (see
-   * handleSelectNote), and an arrow that opens a browser tab is not a
-   * navigation control. The Bookmarks list is the exception, because every
-   * row in it is a bookmark: there the arrows step from one bookmark's
-   * editor to the next through selectBookmarkForEdit, the path the pencil
-   * takes. Nothing to step to leaves the arrow disabled, so it never
-   * promises a move it will not make - which is why one helper answers
-   * both questions.
+   * Bookmarks now open their detail pane on selection just like every other
+   * item (#981, #1027), so the prev/next arrows step through them normally.
+   * Nothing to step to leaves the arrow disabled, so it never promises a
+   * move it will not make - which is why one helper answers both questions.
    */
   const neighbourNoteId = useCallback((step: -1 | 1) => {
     // The same list the effect above mirrors into displayNotesRef, read
@@ -3684,7 +3878,6 @@ function AuthenticatedView({
     for (let i = from + step; i >= 0 && i < list.length; i += step) {
       const n = list[i];
       if (!n) continue;
-      if (view !== 'bookmarks' && n.type === 'link' && n.trashed !== 1) continue;
       return n.id;
     }
     return null;
@@ -3692,9 +3885,8 @@ function AuthenticatedView({
   const navigateList = useCallback((direction: 'prev' | 'next') => {
     const id = neighbourNoteId(direction === 'prev' ? -1 : 1);
     if (!id) return;
-    if (view === 'bookmarks') void selectBookmarkForEdit(id);
-    else void handleSelectNote(id);
-  }, [neighbourNoteId, view]);
+    void handleSelectNote(id);
+  }, [neighbourNoteId]);
 
   /**
    * Whether the wide pane currently holds something.
@@ -3712,8 +3904,14 @@ function AuthenticatedView({
   // tabs, so the tab strip stays in reach (#789). Only where the grid keeps
   // room beside it (1400px and up), and never on Home, which is all widgets.
   // Spec: docs/internal/specs/note-tabs.md
+  // The strip shows once there is something to switch between: two tabs, or a
+  // pinned one (which stays when its item is closed). One open item alone
+  // draws no strip, and the note gets the row.
+  // Spec: docs/internal/specs/note-tabs.md (section 3)
+  const tabStripShown = tabsShown
+    && (spaceTabs.tabs.length > 1 || spaceTabs.tabs.some((n) => openTabs.pinnedIds.has(n.id)));
   const tabsPane = gridMode && !paneOccupied && view !== 'dashboard' && view !== 'markdown'
-    && tabsShown && spaceTabs.tabs.length > 0;
+    && tabStripShown;
 
   // Two items side by side ("Open side by side"). The open item is the
   // focused side; the pair's other id is drawn beside it. Every path that
@@ -3826,7 +4024,7 @@ function AuthenticatedView({
    *  footer's divider; without one the column IS the bottom of the screen and
    *  has to clear the home indicator itself. */
   const chromeHidden = zenMode || fullScreenMode;
-  const footerVisible = !mobileKeyboard && !(chromeHidden && selected);
+  const footerVisible = !softKeyboardUp && !(chromeHidden && selected);
   // On a phone the bar steps aside while a note is read: down sends it away,
   // up, the top and the end bring it back. It never leaves a list, where it
   // holds New. Spec: docs/internal/design/ui-patterns.md section 137
@@ -3867,6 +4065,8 @@ function AuthenticatedView({
   );
   // The box in the phone bar a list's New button moves into.
   const [newSlot, setNewSlot] = useState<HTMLDivElement | null>(null);
+  // The box in the sidebar (open or collapsed) it moves into from lg up.
+  const [sideNewSlot, setSideNewSlot] = useState<HTMLDivElement | null>(null);
 
   // The selected note's editor mode: its session override if the user hit
   // "Show markdown" on this note, otherwise the synced default.
@@ -4002,6 +4202,8 @@ function AuthenticatedView({
       isGated: isNoteLocked,
       dateTitle: (name, label) => t('shell:calendar.contactDate', { name, label: t(`shell:contacts.labels.${label}`, { defaultValue: label }) }),
       birthdayTitle: (name, age) => t('shell:calendar.birthdayAge', { name, count: age }),
+      vaultExpiryTitle: (name) => t('shell:calendar.vaultExpiry', { name }),
+      vaultAlertDefault: proUnlocked(auth.isPro) ? userSettings.calendar.alertVaultExpiry : null,
       ...(spacesOn ? {
         // The calendar follows the open space, like the list.
         openOnly: !!filterSpace,
@@ -4019,7 +4221,7 @@ function AuthenticatedView({
     }),
     // gatedIdsKey: the lock predicate is a fresh function each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [notes, calendarFeeds, spacesOn, filterSpace, spaceOfFolder, activeSpace, gatedIdsKey, userSettings.itemStyles, t]
+    [notes, calendarFeeds, spacesOn, filterSpace, spaceOfFolder, activeSpace, gatedIdsKey, userSettings.itemStyles, userSettings.calendar.alertVaultExpiry, auth.isPro, t]
   );
   // The Calendar row counts the items today; zero draws nothing.
   const todayCount = calendarDays.entriesOf(toLocalIso(new Date())).length;
@@ -4117,7 +4319,7 @@ function AuthenticatedView({
     // A draft with its own tab is kept on purpose: a person may open a new
     // note and a new journal entry side by side before typing in either. It
     // goes when its tab closes (closeTabs below). Spec: docs/internal/specs/note-tabs.md
-    if (!evenWithTab && tabsShown && openTabs.tabIds.has(id)) return false;
+    if (!evenWithTab && openTabs.tabIds.has(id)) return false;
     // The open editor may still hold the last typing in its save delay.
     // Writing it now queues that save ahead of the trash write below, which
     // judges the row inside its own transaction, so a draft is always judged
@@ -4138,6 +4340,23 @@ function AuthenticatedView({
   }
 
   /**
+   * Discard an untouched empty draft when leaving the editor for a list
+   * (Back, Escape, Android Back, or switching view/tag/folder in the drawer).
+   * On phones (< md) an unpinned draft's tab closes with it so empty
+   * "Untitled" notes never pile up when "Show the open item in a tab" is on
+   * (#182).
+   */
+  async function discardLeftDraft(previousId: string | null): Promise<boolean> {
+    const discardPhoneDraft = !tabsShown && previousId !== null && !openTabs.pinnedIds.has(previousId);
+    const discarded = await discardIfEmpty(previousId, discardPhoneDraft);
+    if (discarded && discardPhoneDraft) {
+      openTabs.closeTabs([previousId]);
+      if (tabFollowRef.current === previousId) tabFollowRef.current = null;
+    }
+    return discarded;
+  }
+
+  /**
    * Close the editor and drop the draft if it was never touched.
    *
    * The six navigate-away paths (new note, select note/tag/view/folder)
@@ -4151,7 +4370,7 @@ function AuthenticatedView({
     const previousId = selectedId;
     clearLastOpen();
     setSelectedId(null);
-    const discarded = await discardIfEmpty(previousId);
+    const discarded = await discardLeftDraft(previousId);
     if (discarded) {
       await refresh();
       void runSync();
@@ -4257,12 +4476,12 @@ function AuthenticatedView({
   // silently spawn a phantom note. Called from the WikiLink TipTap
   // extension when the user clicks a [[link]].
   const navigateToNoteByTitle = useCallback(
-    async (target: string) => {
+    async (target: string, sourceNoteId?: string) => {
       // `[[Note#Heading]]` opens the note at that heading; `[[#Heading]]`
       // names the heading in the note that holds the link.
       const keys = new Set(liveNotes.map((n) => noteLinkKey(noteLinkName(n, isNoteLocked(n)))));
       const { note, heading } = parseNoteLinkTarget(target, (name) => keys.has(noteLinkKey(name)));
-      const here = note === '' ? liveNotes.find((n) => n.id === selectedId) : undefined;
+      const here = note === '' ? liveNotes.find((n) => n.id === (sourceNoteId ?? selectedId)) : undefined;
       const matches = here ? [here] : resolveNoteLinkMatches(liveNotes, note, noteLinkName);
       if (matches.length === 1) {
         const match = matches[0]!;
@@ -4284,11 +4503,11 @@ function AuthenticatedView({
       }
       const named = note;
       if (matches.length > 1) {
-        // Two live notes carry this title, so the link names both and the
-        // reader is told rather than sent to whichever the list happened to
-        // put first. That order was newest-first, and an import arrives with
-        // whatever timestamp its file declares.
-        setWikiLinkAmbiguous(named);
+        // Two live items carry this title, so the link names both and the
+        // reader picks which one to open rather than being sent to whichever
+        // the list happened to put first (an import arrives with whatever
+        // timestamp its file declares).
+        setWikiLinkAmbiguous({ title: named, heading });
         return;
       }
       // No match - ask before creating so a dangling link doesn't make junk.
@@ -4449,7 +4668,7 @@ function AuthenticatedView({
     // Every space: a link resolves into the other space and switches to it,
     // so the picker offers what a click can open.
     () => liveNotes
-      .map((n) => ({ id: n.id, title: noteLinkName(n, isNoteLocked(n)), archived: n.archived === 1 }))
+      .map((n) => ({ id: n.id, title: noteLinkName(n, isNoteLocked(n)), type: n.type, archived: n.archived === 1 }))
       .filter((e) => e.title),
     // gatedIdsKey: the lock predicate is a fresh function each render, and
     // this is the value that changes when its answer does.
@@ -4517,7 +4736,7 @@ function AuthenticatedView({
     return selectedTag && selectedTag !== '__untagged__' ? [selectedTag] : [];
   }
 
-  async function handleNew(vaultType?: 'login' | 'card' | 'ssh-key', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string) {
+  async function handleNew(vaultType?: 'login' | 'card' | 'ssh-key', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban', titleOverride?: string, loginUrl?: string, skipEmptyReuse = false) {
     // overrideView: when the context menu "New X" fires from a different
     // pillar, the React closure's `view` is stale (re-render hasn't
     // happened yet). The caller passes the intended target so we create
@@ -4543,10 +4762,12 @@ function AuthenticatedView({
     // the All-view "New" type picker or the global menu), fall through and
     // create that type instead; the empty draft is discarded below (#190).
     const reuseEmptyDraft =
+      !skipEmptyReuse &&
+      effectiveView !== 'trash' &&
       effectiveView !== 'vault' && effectiveView !== 'tasks' && effectiveView !== 'journal' && effectiveView !== 'calendar' && effectiveView !== 'drawings';
     if (selectedId && reuseEmptyDraft) {
       const current = await getNote(selectedId);
-      if (current && isNoteEmpty(current) && current.type === 'note') {
+      if (current && current.trashed === 0 && isNoteEmpty(current) && current.type === 'note') {
         // File the reused draft where the user is now looking, so "New
         // note here" on a folder never leaves the draft unfiled.
         if ((current.folderId ?? null) !== inheritFolderId) {
@@ -4556,7 +4777,7 @@ function AuthenticatedView({
         // The draft is already on screen and selectedId does not change, so
         // the focus effect would not run: put the caret there directly.
         focusBody();
-        return;
+        return selectedId;
       }
     }
 
@@ -4660,6 +4881,22 @@ function AuthenticatedView({
       setSelectedTag(null);
     }
     const previousId = selectedId;
+    // Reuse today's existing textless check-in / health-sync entry instead of
+    // creating a second journal note for today (which would split health sync
+    // updates onto the hidden shell while the user writes in the new note).
+    if (isJournal && !skipEmptyReuse && !titleOverride?.trim() && !inheritStarred && inheritTags.length === 0) {
+      const reusable = reusableCheckInForDay(checkInNotesRef.current, toLocalIso(today), isNoteLocked);
+      if (reusable && (reusable.folderId ?? null) === (inheritFolderId ?? null)) {
+        if (previousId && previousId !== reusable.id) {
+          const discarded = await discardIfEmpty(previousId);
+          if (discarded) await refresh();
+        }
+        pendingFocus.current = 'body';
+        setSelectedId(reusable.id);
+        setDrawerOpen(false);
+        return reusable.id;
+      }
+    }
     const note = await createNote(
       inheritTitle, inheritBody, inheritTags, inheritStarred,
       newItemType(effectiveView, vaultType),
@@ -4690,6 +4927,28 @@ function AuthenticatedView({
     pendingFocus.current = effectiveVaultType ? 'title' : 'body';
     setSelectedId(note.id);
     setDrawerOpen(false);
+    return note.id;
+  }
+
+  /** Create a fresh note in its own new tab (phone tab switcher's "New tab").
+   *  Detaches `tabFollowRef` first so the new note opens alongside the active
+   *  tab instead of replacing it, even when "Show the open item in a tab" is on.
+   *  Restores `tabFollowRef` if creation bails out (e.g. a shut section). */
+  async function handleNewTab() {
+    const prevFollow = tabFollowRef.current;
+    tabFollowRef.current = null;
+    try {
+      const id = await handleNew(undefined, undefined, undefined, undefined, undefined, undefined, undefined, true);
+      if (id) {
+        openTabs.addTabs([id]);
+        tabFollowRef.current = id;
+        return;
+      }
+      tabFollowRef.current = prevFollow;
+    } catch (err) {
+      tabFollowRef.current = prevFollow;
+      throw err;
+    }
   }
 
   /**
@@ -4789,10 +5048,17 @@ function AuthenticatedView({
       }
     }
     return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .sort((a, b) => b[1] - a[1] || compareTagNames(a[0], b[0]))
       .slice(0, 100)
       .map(([tag]) => tag);
   }, [allNotes, protectedViews]);
+
+  const [clipPicturesPref, setClipPicturesPref] = useState(readClipPictures);
+  useEffect(() => {
+    const sync = () => setClipPicturesPref(readClipPictures());
+    window.addEventListener(CLIP_PICTURES_EVENT, sync);
+    return () => window.removeEventListener(CLIP_PICTURES_EVENT, sync);
+  }, []);
 
   // Mirror non-PIN organizer metadata to the iOS share extension while App Lock
   // is off. When App Lock is on, clear the catalog immediately so no vault
@@ -4809,6 +5075,7 @@ function AuthenticatedView({
       taskLists: shareTaskListOptions,
       folders: notesProtected ? [] : shareFolderOptions,
       tags: shareCatalogTags,
+      clipPictures: clipPicturesPref,
     });
   }, [
     firstSyncDone,
@@ -4818,7 +5085,122 @@ function AuthenticatedView({
     shareTaskListOptions,
     shareFolderOptions,
     shareCatalogTags,
+    clipPicturesPref,
   ]);
+
+  // Drain the local Phone autofill outbox (new logins/passkeys saved from OS
+  // autofill) and keep the offline Phone autofill copy fresh after clean sync
+  // (or immediately in local-only / sync-paused vaults), on foreground resume,
+  // and whenever Vault logins or Pro status change.
+  // Debounces rapid login changes (1.5 s) while running immediately on
+  // unlock, foreground resume, Pro change, or firstSyncDone.
+  // `phoneFillSessionGenRef` is session/mount-scoped so adopting an outbox row
+  // (which updates `allNotes`) never cancels an in-progress multi-row drain.
+  const phoneFillImmediateSigRef = useRef<string>('');
+  const phoneFillSessionGenRef = useRef(0);
+  const phoneFillLoginsSig = useMemo(() => {
+    const platform = typeof __PN_BUILD_PLATFORM__ === 'string' ? __PN_BUILD_PLATFORM__ : '';
+    if (platform !== 'ios' && platform !== 'android') return '';
+    const parts: string[] = [];
+    for (const n of allNotes) {
+      if (n.type === 'login') {
+        parts.push(`${n.id}:${n.updatedAt}:${n.trashed ? 1 : 0}:${n.deleted ? 1 : 0}:${n.archived ? 1 : 0}:${n.pinProtected ? 1 : 0}:${n.locked ? 1 : 0}:${n.starred ? 1 : 0}`);
+      }
+    }
+    return parts.join('|');
+  }, [allNotes]);
+  useEffect(() => {
+    phoneFillSessionGenRef.current += 1;
+    return () => {
+      phoneFillSessionGenRef.current += 1;
+    };
+  }, [auth.pubkey]);
+  useEffect(() => {
+    const platform = typeof __PN_BUILD_PLATFORM__ === 'string' ? __PN_BUILD_PLATFORM__ : '';
+    if (platform !== 'ios' && platform !== 'android') return;
+    let effectCancelled = false;
+    const sessionGen = phoneFillSessionGenRef.current;
+    const sessionActive = () => phoneFillSessionGenRef.current === sessionGen;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const runPass = () => {
+      void Promise.all([
+        import('./phoneFillCopy'),
+        import('./useFillOutbox'),
+        import('./localOnly'),
+        import('./syncPause'),
+        import('./pin'),
+      ])
+        .then(async ([fill, outbox, localOnlyMod, pauseMod, pinMod]) => {
+          if (effectCancelled || !sessionActive()) return;
+          const drain = async () =>
+            outbox.drainPhoneFillOutbox({
+              account: auth.pubkey,
+              phrase: auth.phrase,
+              isCurrent: sessionActive,
+              onAdopted: async () => {
+                await refresh();
+                if (sessionActive()) void runSync();
+              },
+            });
+
+          // Drain local outbox immediately on unlock (even before firstSyncDone) so
+          // offline saves enter Dexie promptly and survive PIN recovery / sign-out.
+          const drained = await drain().catch(() => ({ adopted: 0, removed: 0, kept: 1 }));
+          if (!sessionActive()) return;
+
+          // If PIN was cleared via LockScreen recovery (including local-only vaults),
+          // drain-and-clear Phone autofill so stale copies never linger without a PIN.
+          if (!pinMod.hasPin()) {
+            const st = await fill.getPhoneFillStatus(auth.pubkey);
+            // Another account's leftovers read as all-false flags (the native
+            // status hides them), so an account mismatch clears too, without a
+            // drain: this account cannot open that account's outbox.
+            const otherAccount = Boolean(st?.account && st.account.toLowerCase() !== auth.pubkey.toLowerCase());
+            if (sessionActive() && st && otherAccount) {
+              await fill.clearPhoneAutofill({ mode: 'all' });
+            } else if (sessionActive() && st && (st.enabled || st.hasSecretWrap || st.hasBiometricWrap || st.suspendedByPhraseChange || st.wipedByLockout)) {
+              await fill.clearPhoneAutofill({ mode: 'all', drainFirst: drain });
+            }
+            return;
+          }
+
+          if (!firstSyncDone && !localOnlyMod.isLocalTruthOnly() && !pauseMod.isSyncPaused()) return;
+          await fill.syncPhoneFillCopy({
+            account: auth.pubkey,
+            phrase: auth.phrase,
+            isPro: auth.isPro,
+            clearPending: drained.kept === 0,
+            secretKind: pinMod.pinIsPasscode() ? 'passcode' : 'pin',
+            onDrainOutbox: drain,
+          });
+        })
+        .catch(() => {});
+    };
+
+    const immediateSig = `${firstSyncDone}|${auth.pubkey}|${auth.isPro}`;
+    if (phoneFillImmediateSigRef.current !== immediateSig) {
+      phoneFillImmediateSigRef.current = immediateSig;
+      runPass();
+    } else {
+      timer = setTimeout(runPass, 1500);
+    }
+
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        runPass();
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      effectCancelled = true;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [firstSyncDone, phoneFillLoginsSig, auth.pubkey, auth.phrase, auth.isPro]);
 
   const resolveShareFolder = (folderId?: string): string | null => {
     if (folderId && foldersUnlocked && userSettings.folders.some((f) => f.id === folderId)) {
@@ -4928,7 +5310,8 @@ function AuthenticatedView({
           if (!canWrite()) return null;
           const found = await clip.clipOf(source, 'main');
           if (!found || !(await clip.clipFitsNote(found))) throw new Error('clip_unavailable');
-          const draft = await clip.downloadPictures(found, source, clipper.token, undefined, readClipPictures());
+          const includePictures = org?.clipPictures ?? readClipPictures();
+          const draft = await clip.downloadPictures(found, source, clipper.token, undefined, includePictures);
           if (!canWrite()) return null;
           const saved = await clip.finishClip(draft, clipLabels());
           if (!canWrite()) return null;
@@ -5135,7 +5518,7 @@ function AuthenticatedView({
         const handled: typeof files = [];
         const lines: string[] = [];
         const names: string[] = [];
-        const hasStorageSub = (viewQuota?.maxTotalBytes ?? 0) > 500 * 1000 * 1000;
+        const hasStorageSub = (viewQuota?.maxTotalBytes ?? 0) > PRO_BASE_STORAGE_BYTES;
         const serverUploads: Promise<void>[] = [];
         for (const source of files) {
           if (!canWrite()) return { noteId: null, handled: [] };
@@ -5307,6 +5690,17 @@ function AuthenticatedView({
       const key = `${activeSpace}\u0000${day}`;
       const created = checkInCreated.current.get(key);
       let id = existing?.id ?? created;
+      if (id) {
+        // O(1) guard against a row tombstoned or trashed since the last render
+        // (e.g. Health Sync rollover cleanup) so the tap never drops silently.
+        const live = await db.notes.get(id);
+        if (!live || live.deleted === 1 || live.trashed === 1) {
+          if (created === id) checkInCreated.current.delete(key);
+          id = undefined;
+        } else if (live.locked === 1 || checkInOwnGate(isNoteLocked)(live)) {
+          return;
+        }
+      }
       if (!id) {
         const date = new Date(day + 'T12:00:00');
         const note = await createNote(
@@ -5357,10 +5751,12 @@ function AuthenticatedView({
    *  or a part of one. There is no second setup dialog. */
   /** Settings › Trackers at a tab, in the full window with its sidebar, not
    *  the single pane: the check-in card's menu and a journal's tracker rows. */
-  function openTrackerSettings(tab: TrackerSetupTab) {
+  function openTrackerSettings(tab: TrackerSetupTab, metric?: HealthMetricId) {
+    setPreselectHealthMetric(metric);
     setSettingsCategory('trackers');
     setSettingsRow({ id: TRACKER_SETUP_ROW[tab], tab, flash: false });
     setSettingsSolo(false);
+    setSettingsLanding((n) => n + 1);
     setShowSettings(true);
   }
 
@@ -5370,6 +5766,14 @@ function AuthenticatedView({
   }
 
   async function handleBackfillDate(isoDate: string) {
+    const targetFolderId = spaceFolderForNew();
+    const reusable = reusableCheckInForDay(checkInNotesRef.current, isoDate, isNoteLocked);
+    if (reusable && (reusable.folderId ?? null) === (targetFolderId ?? null)) {
+      pendingFocus.current = 'body';
+      setSelectedId(reusable.id);
+      setDrawerOpen(false);
+      return;
+    }
     // Noon avoids the DST edge where midnight local does not exist.
     const date = new Date(isoDate + 'T12:00:00');
     const title = journalTitle(
@@ -5379,7 +5783,7 @@ function AuthenticatedView({
       activeLocale(),
       userSettings.journalTitlePattern,
     );
-    const note = await createNote(title, '', undefined, undefined, 'journal', spaceFolderForNew());
+    const note = await createNote(title, '', undefined, undefined, 'journal', targetFolderId);
     const todayLocal = toLocalIso(new Date());
     // Birth timestamp again, same reason as handleNew: the stamp is ours,
     // not the user's, so it must not read as an edit. Leaving it to bump
@@ -5440,6 +5844,18 @@ function AuthenticatedView({
    *  Bookkeeping like a journal entry's day: "last edited" stays. */
   async function setNoteDate(id: string, day: string | null) {
     const written = await updateNoteFrom(id, (current) => schedulePatch(current, day), { edit: false });
+    if (!written) return;
+    patchLocal(id, written, new Date().toISOString(), { edit: false });
+    scheduleSync();
+  }
+
+  /** Set or clear whole-item priority (`trackers.priority`) without bumping "last edited". */
+  async function setNotePriority(id: string, priority: TaskPriority | null) {
+    const written = await updateNoteFrom(
+      id,
+      (current) => ({ trackers: withPriority(current.trackers as Record<string, unknown> | undefined, priority) }),
+      { edit: false },
+    );
     if (!written) return;
     patchLocal(id, written, new Date().toISOString(), { edit: false });
     scheduleSync();
@@ -5516,13 +5932,14 @@ function AuthenticatedView({
       ? journalTitle(dayAtNoon(day), userSettings.journalTitleFormat, userSettings.journalTitleSuffix, activeLocale(), userSettings.journalTitlePattern)
       : q.title;
     const note = await createNote(title, body, tags, false, type, folderId);
-    const trackers = !dated ? undefined : withSchedule({ journalDate: day }, type, {
+    const scheduledTrackers = !dated ? undefined : withSchedule({ journalDate: day }, type, {
       ...(q.end ? { end: q.end } : {}),
       ...(q.time ? { time: q.time } : {}),
       ...(q.timeEnd ? { timeEnd: q.timeEnd } : {}),
       ...(q.repeat ? { repeat: q.repeat } : {}),
       ...(alerts.length ? { alerts } : {}),
     });
+    const trackers = q.priority ? withPriority(scheduledTrackers, q.priority) : scheduledTrackers;
     // Written as an edit, not at the birth stamp: the item was asked for by
     // name, so leaving it is never the untouched draft isNoteEmpty discards
     // (a task list or a journal entry has a title the stamp would ignore).
@@ -5546,6 +5963,12 @@ function AuthenticatedView({
     setQuickSwitcherMount((n) => n + 1);
   }
 
+  /** Parse priority & reminder syntax on a single quick-task line (lazy-loads `quickAdd.ts`). */
+  async function formatQuickTask(line: string): Promise<string> {
+    const { formatQuickTaskInput } = await import('./quickTaskLine');
+    return formatQuickTaskInput(line, proUnlocked(auth.isPro));
+  }
+
   /**
    * The quick add's "text >> name": add the text to an item that exists, as
    * tasks to a task list and as a paragraph to anything else, and stay where
@@ -5555,9 +5978,10 @@ function AuthenticatedView({
   async function handleAppendFromQuickAdd(n: LocalNote, lines: string[], asTasks: boolean) {
     editorRef.current?.flushPendingSave();
     const title = deriveDisplayTitle(n, isNoteLocked(n));
+    const formatted = asTasks ? await Promise.all(lines.map((l) => formatQuickTask(l))) : lines;
     let written = false;
     await applyTaskRewrite(n, async (id, body, isGated) => {
-      const next = await appendToNote(id, body, lines, asTasks, isGated);
+      const next = await appendToNote(id, body, formatted, asTasks, isGated, asTasks ? { rawMarkdown: true } : undefined);
       written = next != null;
       return next;
     });
@@ -5569,7 +5993,8 @@ function AuthenticatedView({
    *  and the user stays where they are. */
   async function handleNewListFromQuickAdd(title: string, lines: string[]) {
     const empty = userSettings.editorMode === 'formatted' ? TASK_LIST_EMPTY_BODY : '';
-    await createNote(title, appendLinesToBody(empty, lines, true), inheritedTags(), false, 'task', inheritedFolderId());
+    const formatted = await Promise.all(lines.map((l) => formatQuickTask(l)));
+    await createNote(title, appendLinesToBody(empty, formatted, true, { rawMarkdown: true }), inheritedTags(), false, 'task', inheritedFolderId());
     await refresh();
     scheduleSync();
     flashToast(t('shell:quickAdd.added', { title }));
@@ -5584,22 +6009,11 @@ function AuthenticatedView({
     const q = search.trim();
     if (q) {
       const note = notes.find((n) => n.id === id);
-      const match = textMatcher(q);
+      const match = textTermsMatcher(q);
       const hit = note
         ? extractFileItems([note]).find((f) => f.kind === 'attachment' && match(f.name))
         : undefined;
       if (hit) setPendingFileScroll({ noteId: id, uuid: hit.uuid });
-    }
-    // Bookmarks open their URL instead of becoming an editor selection -
-    // everywhere except Trash, where selecting is how you inspect and
-    // restore, and except behind the PIN, where the address is the content
-    // the gate keeps: a guarded bookmark is selected, and its pane asks.
-    // Spec: docs/internal/specs/bookmarks-pillar.md (row click opens).
-    const clicked = notes.find((n) => n.id === id);
-    if (clicked && opensBookmarkOnClick(clicked, isNoteLocked(clicked))) {
-      openExternal(parseLinkBody(clicked.body).url, { browser: true });
-      setDrawerOpen(false);
-      return;
     }
     // A click on a result re-runs the search-follow effect below, so the
     // open result comes back highlighted after its bar was closed. For a
@@ -5643,7 +6057,7 @@ function AuthenticatedView({
     // The open item stays open on a wide screen (#823).
     if (keepsOpenItem(nextView)) return;
     setSelectedId(null);
-    const discarded = await discardIfEmpty(previousId);
+    const discarded = await discardLeftDraft(previousId);
     if (discarded) {
       await refresh();
       void runSync();
@@ -5672,7 +6086,7 @@ function AuthenticatedView({
     // The open item stays open on a wide screen (#823).
     if (keepsOpenItem(next)) return;
     setSelectedId(null);
-    const discarded = await discardIfEmpty(previousId);
+    const discarded = await discardLeftDraft(previousId);
     if (discarded) {
       await refresh();
       void runSync();
@@ -5873,7 +6287,7 @@ function AuthenticatedView({
     foldersUnlocked,
     isPro: auth.isPro,
     setShowUpgrade,
-    discardIfEmpty,
+    discardIfEmpty: discardLeftDraft,
     selectedId,
     setSelectedId,
     setDrawerOpen,
@@ -6003,7 +6417,8 @@ function AuthenticatedView({
     // With an item open the swipe goes back, also in zen (#837) and with
     // the keyboard up (#840). With no item open it only opens the drawer,
     // which zen hides and which must not open while typing in the list.
-    isMobile && !drawerOpen && (!!selectedId || (!chromeHidden && !mobileKeyboard)),
+    // Never under the Settings window: the same swipe goes back or closes there.
+    isMobile && !drawerOpen && !showSettings && (!!selectedId || (!chromeHidden && !mobileKeyboard)),
     (t) => {
       // Closing an open swiped row with a rightward swipe must never open the drawer.
       if (hasOpenSwipeRow()) return false;
@@ -6029,9 +6444,9 @@ function AuthenticatedView({
   // (e.g. left dangling after its target was renamed) prompts before
   // spawning a phantom note. null = no prompt open.
   const [wikiLinkCreatePending, setWikiLinkCreatePending] = useState<string | null>(null);
-  // A link whose title two live notes carry. Held as the title, because that
-  // is all the reader needs to go and rename one of them.
-  const [wikiLinkAmbiguous, setWikiLinkAmbiguous] = useState<string | null>(null);
+  // A clicked note-link whose title more than one live item carries; opens a
+  // picker so the reader chooses which one to open (and keeps any `#heading`).
+  const [wikiLinkAmbiguous, setWikiLinkAmbiguous] = useState<{ title: string; heading: string | null } | null>(null);
 
   function handleEmptyTrash() {
     if (trashedNotes.length === 0) return;
@@ -6075,7 +6490,14 @@ function AuthenticatedView({
     // The write starts from the open editor's pending keystrokes.
     const openEditor = editorRef.current;
     openEditor?.flushPendingSave();
-    const nextBody = await toggleTaskInNote(task, checked, isNoteLocked, userSettings.sinkCheckedTasks);
+    const nextBody = await toggleTaskInNote(
+      task,
+      checked,
+      isNoteLocked,
+      userSettings.sinkCheckedTasks,
+      userSettings.groupCheckedTasks,
+      t('editor:completedTasks.title', { defaultValue: 'Completed' }),
+    );
     if (nextBody == null) {
       // Nothing written: the line shifted out from under us (parallel
       // edit), or the note takes no edits. Rebuild and bail.
@@ -6177,9 +6599,34 @@ function AuthenticatedView({
    * Tasks note that is read-only or behind the PIN is passed over
    * (appendQuickTask).
    */
+  /**
+   * Set, change, or clear a per-checkbox priority from the Tasks list.
+   * Mirrors `handleSetTaskReminder`.
+   */
+  async function handleSetTaskPriority(task: TaskItem, priority: TaskPriority | null) {
+    const openEditor = editorRef.current;
+    openEditor?.flushPendingSave();
+    const nextBody = await setTaskPriorityInNote(task, priority, isNoteLocked);
+    if (nextBody == null) {
+      await refresh();
+      return;
+    }
+    patchLocal(task.noteId, { body: nextBody }, new Date().toISOString());
+    if (latestSelectedIdRef.current === task.noteId) {
+      if (editorRef.current === openEditor && !isEditorStale(task.noteId) && openEditor?.replaceBody(nextBody)) {
+        resetEditorBody(task.noteId, nextBody);
+      } else {
+        editingBodyRef.current.delete(task.noteId);
+        setEditorRevision((r) => r + 1);
+      }
+    }
+    scheduleSync();
+  }
+
   async function handleAddQuickTask(text: string) {
     editorRef.current?.flushPendingSave();
-    const id = await appendQuickTask(text, listedNotes, isNoteLocked, spaceFolderForNew);
+    const formatted = await formatQuickTask(text);
+    const id = await appendQuickTask(formatted, listedNotes, isNoteLocked, spaceFolderForNew);
     if (!id) return;
     await refresh();
     setSelectedId(id);
@@ -6291,6 +6738,22 @@ function AuthenticatedView({
     signOutUploadAbort.current?.abort();
     const ctrl = new AbortController();
     signOutUploadAbort.current = ctrl;
+    // Adopt any sealed Phone autofill outbox items (new logins/passkeys saved
+    // while offline) into Dexie BEFORE counting unsent notes so an offline
+    // sign-out sees them as dirty rows instead of returning 'done' and wiping.
+    const platform = typeof __PN_BUILD_PLATFORM__ === 'string' ? __PN_BUILD_PLATFORM__ : '';
+    if (platform === 'ios' || platform === 'android') {
+      await import('./useFillOutbox')
+        .then((m) =>
+          m.drainPhoneFillOutbox({
+            account: auth.pubkey,
+            phrase: auth.phrase,
+            isCurrent: () => !ctrl.signal.aborted,
+          }),
+        )
+        .catch(() => {});
+      if (ctrl.signal.aborted) return;
+    }
     const result = await uploadBeforeSignOut(liveSignOutUploadDeps(supabase, auth), ctrl.signal, () => setSignOutUpload('uploading'));
     if (ctrl.signal.aborted) return;
     signOutUploadAbort.current = null;
@@ -6497,16 +6960,16 @@ function AuthenticatedView({
       setTimeout(() => setBurnError(null), 5000);
       return;
     }
-    setBurnTarget({ title: n.title, ...payload });
+    const color = resolveNoteBackgroundColor(n, userSettings.itemStyles, userSettings.tintNotes, userSettings.noteColorStyle);
+    setBurnTarget({ title: n.title, color, ...payload });
   }
 
   // Back and forward through the opened items (GitHub #331, #968). A step lands
   // the way a note-link does, through revealNote, so a filter that hides the
-  // item cannot bounce it back. A trashed item and a bookmark (which opens
-  // its address rather than a pane) are skipped.
+  // item cannot bounce it back. A trashed item is skipped.
   const canOpenHistoryItem = (id: string) => {
     const n = notes.find((x) => x.id === id);
-    return Boolean(n && n.trashed !== 1 && !opensBookmarkOnClick(n, isNoteLocked(n)));
+    return Boolean(n && n.trashed !== 1);
   };
   const {
     step: historyStep,
@@ -6517,8 +6980,8 @@ function AuthenticatedView({
     selectedId,
     (id) => {
       const n = notes.find((x) => x.id === id);
-      if (!n || n.trashed === 1 || opensBookmarkOnClick(n, isNoteLocked(n))) return false;
-      revealNote(n);
+      if (!n || n.trashed === 1) return false;
+      revealNote(n, { openBookmark: false });
       return true;
     },
     canOpenHistoryItem,
@@ -6541,12 +7004,14 @@ function AuthenticatedView({
   useEffect(() => registerNinjaHost({
     open: () => {
       setQuickAddAt(null);
+      setQuickSwitcherInTab(false);
       setQuickSwitcherRemote(true);
       setQuickSwitcherQuery('');
       setQuickSwitcherMount((n) => n + 1);
     },
     close: () => {
       setQuickSwitcherRemote(false);
+      setQuickSwitcherInTab(false);
       setQuickSwitcherQuery(null);
       setQuickSwitcherMount((n) => n + 1);
     },
@@ -6572,12 +7037,17 @@ function AuthenticatedView({
   useEffect(() => {
     const toggle = () => {
       setQuickSwitcherRemote(false);
+      setQuickSwitcherInTab(false);
       setQuickSwitcherQuery((q) => (q === null ? '' : null));
       setQuickSwitcherMount((n) => n + 1);
     };
     window.addEventListener(NINJA_TOGGLE_EVENT, toggle);
     return () => window.removeEventListener(NINJA_TOGGLE_EVENT, toggle);
   }, []);
+  // Ensure "open in new tab" mode never persists once QuickSwitcher closes.
+  useEffect(() => {
+    if (quickSwitcherQuery === null && quickSwitcherInTab) setQuickSwitcherInTab(false);
+  }, [quickSwitcherQuery, quickSwitcherInTab]);
   useEffect(() => {
     // A failed load leaves the lazy path, which retries on the first open.
     const id = setTimeout(() => {
@@ -6601,9 +7071,9 @@ function AuthenticatedView({
       return true;
     },
     // An open switcher starts over in command mode, as the quick add's doors do.
-    openCommands: () => { setQuickSwitcherQuery(COMMAND_PREFIX); setQuickSwitcherMount((n) => n + 1); },
-    openQuickSwitcher: () => setQuickSwitcherQuery(''),
-    tabCount: tabsShown ? spaceTabs.tabs.length : 0,
+    openCommands: () => { setQuickSwitcherInTab(false); setQuickSwitcherQuery(COMMAND_PREFIX); setQuickSwitcherMount((n) => n + 1); },
+    openQuickSwitcher: () => { setQuickSwitcherInTab(false); setQuickSwitcherQuery(''); },
+    tabCount: spaceTabs.tabs.length,
     zenMode,
     setZenMode,
     zenUnlocked,
@@ -6636,13 +7106,13 @@ function AuthenticatedView({
       ctxMenu.open({ clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} }, items, true);
     },
     closeActiveTab: () => {
-      if (!tabsShown || !selectedId || !spaceTabs.tabIds.has(selectedId)) return false;
+      if (!selectedId || !spaceTabs.tabIds.has(selectedId)) return false;
       closeTab(selectedId);
       return true;
     },
     stepTab,
     searchInputRef,
-    setSidebarCollapsed,
+    setSidebarCollapsed: chooseSidebarCollapsed,
     // The sections in the order the sidebar shows them: All, then each row
     // it draws.
     goToSection: (n) => {
@@ -6663,6 +7133,9 @@ function AuthenticatedView({
     toggleTheme,
     toggleInvisibles: () => setInvisibles(!invisibles),
     setShowSettings,
+    syncNow: () => {
+      if (auth.status === 'authenticated' && !isDemoMode() && !auth.localOnly && !syncPaused) void runSync();
+    },
     selectedId,
     view,
     handleTrash,
@@ -6753,7 +7226,7 @@ function AuthenticatedView({
     // Tasks picks from its items with tasks, the list the J and K keys walk.
     // The agenda is a window of days, so Calendar picks from every item on
     // the calendar, by the agenda's search on the title.
-    const calendarMatch = view === 'calendar' && search.trim() ? textMatcher(search.trim()) : null;
+    const calendarMatch = view === 'calendar' && search.trim() ? textTermsMatcher(search.trim()) : null;
     const randomShown =
       view === 'dashboard' ? homePool.filter((n) => !hiddenTypesInAll.has(n.type))
       : view === 'tasks' ? taskContainingNotes
@@ -6966,6 +7439,10 @@ function AuthenticatedView({
     setEditorDockWidth(EDITOR_DOCK_DEFAULT);
   };
 
+  // Single PIN-gated opener for bookmark rows and menus (#981, #1027).
+  const openBookmark = (n: LocalNote) =>
+    behindGate(n, () => openExternal(parseLinkBody(n.body).url, { browser: true }));
+
   // Context-menu builders (Global / Text / per-Note) live in
   // ./notesView/contextMenus. Re-derive on every render so the closures
   // see fresh state - same behaviour as the inline versions they replaced.
@@ -6974,7 +7451,7 @@ function AuthenticatedView({
       view,
       handleSelectView,
       onQuickAdd: () => openQuickAdd(view === 'calendar' ? { defaultDay: calendar.focus } : {}),
-      onOpenInTab: tabsShown ? openInTab : undefined,
+      onOpenInTab: openInTab,
       sideBySide: sideRoom ? { offers: (n) => offersSideBySide(n.id), open: (n) => openSideBySide(n.id) } : undefined,
       onHome: fromLockedRead(userSettings) ? undefined : {
         has: (id) => homeTargets('note').has(id),
@@ -6988,7 +7465,7 @@ function AuthenticatedView({
       zenMode,
       setZenMode,
       sidebarCollapsed,
-      setSidebarCollapsed,
+      setSidebarCollapsed: chooseSidebarCollapsed,
       notesListCollapsed,
       setNotesListCollapsed,
       onResetPaneWidths: resetPaneWidths,
@@ -7000,7 +7477,7 @@ function AuthenticatedView({
       onNewBookmark: handleNewBookmark,
       onNewContact: () => handleNewContact(),
       onOpenGenerator: () => setShowGenerator(true),
-      onOpenBookmark: (n) => behindGate(n, () => openExternal(parseLinkBody(n.body).url, { browser: true })),
+      onOpenBookmark: openBookmark,
       onCopyBookmarkUrl: (n) => behindGate(n, () => {
         void navigator.clipboard.writeText(parseLinkBody(n.body).url).then(() => {
           flashToast(t('shell:bookmarks.copiedUrl'));
@@ -7244,6 +7721,7 @@ function AuthenticatedView({
     handleTrackersPatch,
     handleVaultSave,
     scheduleSync,
+    recordEdit,
     patchLocal,
     contentHash,
     lastVersionHashRef,
@@ -7279,6 +7757,252 @@ function AuthenticatedView({
     },
   });
   flushBeforeFullScreenRef.current = flushEditingBody;
+
+  // Phone Health Sync (Apple Health / Health Connect): shares `checkInQueue`
+  // and `checkInCreated` so auto-sync never races with manual check-in taps.
+  const healthMountedRef = useRef(true);
+  useEffect(() => {
+    healthMountedRef.current = true;
+    return () => { healthMountedRef.current = false; };
+  }, []);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+  const userSettingsRef = useRef(userSettings);
+  userSettingsRef.current = userSettings;
+  const spaceOfFolderRef = useRef(spaceOfFolder);
+  spaceOfFolderRef.current = spaceOfFolder;
+
+  // Desktop local CLI/MCP bridge host (GitHub #1035). Mounted only while
+  // NotesView is live; any unmount stops the listener (L15).
+  // Spec: docs/internal/plans/cli-local-access.md (section 5.2)
+  const [bridgeStatus, setBridgeStatus] = useState<BridgeRuntimeStatus>('off');
+  const [bridgeError, setBridgeError] = useState<string | null>(null);
+  const [bridgeActivityTick, setBridgeActivityTick] = useState(0);
+  const bridgeControllerRef = useRef<BridgeController | null>(null);
+  const sideNoteIdRef = useRef<string | null>(null);
+  sideNoteIdRef.current = sideNoteId;
+  const bridgeIsProRef = useRef(proUnlocked(auth.isPro));
+  bridgeIsProRef.current = proUnlocked(auth.isPro);
+  const bridgeLocalReadDoneRef = useRef(localReadDone);
+  bridgeLocalReadDoneRef.current = localReadDone;
+  const bridgeScheduleSyncRef = useRef(scheduleSync);
+  bridgeScheduleSyncRef.current = scheduleSync;
+  const bridgeRecordEditRef = useRef(recordEdit);
+  bridgeRecordEditRef.current = recordEdit;
+  const bridgeAllNotesRef = useRef(allNotes);
+  bridgeAllNotesRef.current = allNotes;
+  useEffect(() => {
+    if (!localAccessShown() || isDemoMode()) return;
+    let cancelled = false;
+    let ctrl: BridgeController | null = null;
+    void import('./bridge/bridgeHost').then(({ mountBridgeHost }) => {
+      if (cancelled) return;
+      ctrl = mountBridgeHost(
+        {
+          account: auth.pubkey,
+          isPro: () => bridgeIsProRef.current,
+          isReady: () => bridgeLocalReadDoneRef.current && (searchIndexReady() || bridgeAllNotesRef.current.length === 0),
+          candidateNotes: () => (bridgeAllNotesRef.current.length > 0 ? bridgeAllNotesRef.current : lastRefreshedNotesRef.current),
+          searchCandidates: (q, list) => filterNotesByListSearch(q, list).map((n) => n.id),
+          refresh,
+          scheduleSync: () => bridgeScheduleSyncRef.current(),
+          openNoteIds: () => {
+            const ids = new Set<string>();
+            if (latestSelectedIdRef.current) ids.add(latestSelectedIdRef.current);
+            if (sideNoteIdRef.current) ids.add(sideNoteIdRef.current);
+            return ids;
+          },
+          hasBufferedTyping: (id) => editingBodyRef.current.has(id),
+          flushEditingBody: () => flushEditingBodyRef.current(),
+          recordEdit: (id, before, bodyAfter) => bridgeRecordEditRef.current(id, before, bodyAfter),
+          onActivity: () => setBridgeActivityTick((n) => n + 1),
+        },
+        (nextStatus, nextError) => {
+          setBridgeStatus(nextStatus);
+          setBridgeError(nextError);
+        },
+      );
+      bridgeControllerRef.current = ctrl;
+      void ctrl.syncListener();
+    });
+    return () => {
+      cancelled = true;
+      ctrl?.dispose();
+      if (bridgeControllerRef.current === ctrl) bridgeControllerRef.current = null;
+      setBridgeStatus('off');
+      setBridgeError(null);
+    };
+  }, [auth.pubkey, refresh, editingBodyRef]);
+  // Keep listener state aligned whenever Pro status or the folder list changes (5.1, 5.2).
+  useEffect(() => {
+    void bridgeControllerRef.current?.syncListener();
+  }, [auth.isPro, userSettings.folders]);
+
+  const viewQuotaRef = useRef(viewQuota);
+  viewQuotaRef.current = viewQuota;
+  const healthCallbacksRef = useRef({ refresh, patchLocal, scheduleSync });
+  healthCallbacksRef.current = { refresh, patchLocal, scheduleSync };
+  const nextAutoHealthRetryAtRef = useRef(0);
+  const lastTodayHealthRefreshRef = useRef(0);
+  const autoHealthRunningRef = useRef(false);
+  const healthRestoreGate = useRestoreGate();
+
+  const executeHealthSync = useCallback(async (params: {
+    metrics: HealthMetricId[];
+    fromDay: string;
+    toDay: string;
+    isBackfill: boolean;
+    updateCursor?: boolean;
+    signal?: AbortSignal;
+    onProgress?: (p: import('./healthSyncEngine').HealthSyncProgress) => void;
+  }) => {
+    if (!canUseHealthSync() || !auth.encryptionKey || !hasLiveSignIn() || !isLivePhrase(auth.phrase)) {
+      return { status: 'disabled' as const, daysUpdated: 0, daysCreated: 0, quotaStopped: false };
+    }
+    const { runHealthSync } = await import('./healthSyncEngine');
+    const gen = wipeGenerationNow();
+    const keyCopy = new Uint8Array(auth.encryptionKey);
+    const isStillActive = () =>
+      healthMountedRef.current
+      && hasLiveSignIn()
+      && isLivePhrase(auth.phrase)
+      && wipeGenerationNow() === gen;
+    const enqueueWrite = <T,>(fn: () => Promise<T>): Promise<T> => {
+      const next = checkInQueue.current.then(fn, fn);
+      checkInQueue.current = next.catch(() => {});
+      return next;
+    };
+    try {
+      const res = await runHealthSync({
+        encryptionKey: keyCopy,
+        metrics: params.metrics,
+        fromDay: params.fromDay,
+        toDay: params.toDay,
+        locale: activeLocale(),
+        titleFormat: userSettingsRef.current.journalTitleFormat,
+        titleSuffix: userSettingsRef.current.journalTitleSuffix,
+        titlePattern: userSettingsRef.current.journalTitlePattern,
+        maxNotes: viewQuotaRef.current?.maxNotes,
+        selectedId: () => selectedIdRef.current,
+        isPersonal: (n) => inSpace(n, 'personal', spaceOfFolderRef.current),
+        isStillActive,
+        enqueueWrite,
+        onCreated: (day, id) => { checkInCreated.current.set(`personal\u0000${day}`, id); },
+        onTombstoned: (day, id) => {
+          const k = `personal\u0000${day}`;
+          if (checkInCreated.current.get(k) === id) checkInCreated.current.delete(k);
+        },
+        onChunkCommitted: async (batch) => {
+          if (batch.created.length > 0 || batch.tombstoned.length > 0) {
+            await healthCallbacksRef.current.refresh();
+          } else {
+            for (const u of batch.updated) {
+              healthCallbacksRef.current.patchLocal(u.id, { trackers: u.trackers }, u.updatedAt, { edit: false });
+            }
+          }
+        },
+        onProgress: params.onProgress,
+        signal: params.signal,
+        isBackfill: params.isBackfill,
+        updateCursor: params.updateCursor,
+      });
+      if (res.daysUpdated > 0 && isStillActive()) healthCallbacksRef.current.scheduleSync();
+      return res;
+    } finally {
+      keyCopy.fill(0);
+    }
+  }, [auth.encryptionKey, auth.phrase]);
+
+  const healthSyncActions = useMemo<HealthSyncActions | undefined>(
+    () => (canUseHealthSync() ? { runManualSync: executeHealthSync } : undefined),
+    [executeHealthSync],
+  );
+
+  // Automatic catch-up on app open, foreground resume (`visibilitychange` +
+  // `focus`), periodic foreground ticks (15 min), and fast today-only refreshes
+  // when resuming or opening today's journal entry (2-min cooldown). Transient
+  // errors (locked screen, busy, IO) back off 30s instead of locking out 15 min.
+  const maybeRunAutoHealthSync = useCallback(async (mode: 'catchup' | 'today') => {
+    if (!canUseHealthSync() || healthRestoreGate !== 'open') return;
+    if (document.hidden || autoHealthRunningRef.current) return;
+    if (!hasPulledClean() && !isLocalTruthOnly()) return;
+    if (!auth.encryptionKey || !hasLiveSignIn() || !isLivePhrase(auth.phrase)) return;
+    const now = Date.now();
+    if (now < nextAutoHealthRetryAtRef.current) return;
+    const [
+      { computeAutoSyncWindow, isAutoHealthSyncDue, isTodayHealthRefreshDue, nextHealthRetryAt },
+      { readHealthSyncPrefs },
+    ] = await Promise.all([
+      import('./healthSyncEngine'),
+      import('./healthSyncPrefs'),
+    ]);
+    if (document.hidden || autoHealthRunningRef.current) return;
+    const prefs = readHealthSyncPrefs();
+    if (!prefs.enabled || prefs.metrics.length === 0) return;
+
+    const runFull = mode === 'catchup' && isAutoHealthSyncDue(now);
+    const runToday = !runFull && isTodayHealthRefreshDue(now, lastTodayHealthRefreshRef.current);
+    if (!runFull && !runToday) return;
+
+    autoHealthRunningRef.current = true;
+    try {
+      const today = toLocalIso(new Date());
+      if (runFull) {
+        const { fromDay, toDay } = computeAutoSyncWindow(today, prefs.lastSyncDay);
+        const res = await executeHealthSync({ metrics: prefs.metrics, fromDay, toDay, isBackfill: false });
+        const finished = Date.now();
+        if (res.status === 'ok') {
+          lastTodayHealthRefreshRef.current = finished;
+          nextAutoHealthRetryAtRef.current = 0;
+        } else {
+          nextAutoHealthRetryAtRef.current = nextHealthRetryAt(res.status, finished);
+        }
+      } else {
+        const res = await executeHealthSync({
+          metrics: prefs.metrics,
+          fromDay: today,
+          toDay: today,
+          isBackfill: false,
+          updateCursor: false,
+        });
+        const finished = Date.now();
+        if (res.status === 'ok') {
+          lastTodayHealthRefreshRef.current = finished;
+          nextAutoHealthRetryAtRef.current = 0;
+        } else {
+          nextAutoHealthRetryAtRef.current = nextHealthRetryAt(res.status, finished);
+        }
+      }
+    } finally {
+      autoHealthRunningRef.current = false;
+    }
+  }, [auth.encryptionKey, auth.phrase, executeHealthSync, healthRestoreGate]);
+
+  useEffect(() => {
+    if (!canUseHealthSync() || healthRestoreGate !== 'open') return;
+    const trigger = () => { if (!document.hidden) void maybeRunAutoHealthSync('catchup').catch(() => {}); };
+    const timer = window.setTimeout(trigger, 1500);
+    const interval = window.setInterval(trigger, 15 * 60 * 1000);
+    document.addEventListener('visibilitychange', trigger);
+    window.addEventListener('focus', trigger);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', trigger);
+      window.removeEventListener('focus', trigger);
+    };
+  }, [healthRestoreGate, maybeRunAutoHealthSync]);
+
+  // Opening today's journal entry triggers a fast today-only health refresh
+  // (2-min cooldown) so daytime step/activity totals stay current without
+  // waiting for an app restart.
+  useEffect(() => {
+    if (!canUseHealthSync() || healthRestoreGate !== 'open' || !selectedId) return;
+    const open = checkInNotesRef.current.find((n) => n.id === selectedId);
+    if (!open || open.type !== 'journal') return;
+    if (journalDateOf(open) !== toLocalIso(new Date())) return;
+    void maybeRunAutoHealthSync('today').catch(() => {});
+  }, [selectedId, healthRestoreGate, maybeRunAutoHealthSync]);
 
   // The tag and folder suggestions of Smart connections in a note's tag row.
   // Spec: docs/internal/plans/plugins.md (section 6.2)
@@ -7332,19 +8056,22 @@ function AuthenticatedView({
   // beside another come first, where the other lists' menus have them.
   // Spec: docs/internal/specs/side-by-side-notes.md (section 2)
   const [scheduleAsk, setScheduleAsk] = useState<{ id: string; n: number } | null>(null);
-  const calendarOpenRows = (id: string): ContextMenuItem[] => {
-    const rows: ContextMenuItem[] = [
-      ...(tabsShown ? [{ label: tShell('contextMenu.openInTab'), icon: iconOpenInTab(), onSelect: () => openInTab([id]) }] : []),
-      ...(offersSideBySide(id) ? [{ label: tShell('contextMenu.openSideBySide'), icon: iconSideBySide(), onSelect: () => openSideBySide(id) }] : []),
-    ];
-    return rows.length ? [...rows, { type: 'separator' }] : [];
-  };
+  const calendarOpenRows = (id: string): ContextMenuItem[] => [
+    { label: tShell('contextMenu.openInTab'), icon: iconOpenInTab(), onSelect: () => openInTab([id]) },
+    ...(offersSideBySide(id) ? [{ label: tShell('contextMenu.openSideBySide'), icon: iconSideBySide(), onSelect: () => openSideBySide(id) }] : []),
+    { type: 'separator' },
+  ];
   const calendarItemMenu = (e: React.MouseEvent, entry: DayEntry) => {
     const n = liveNotes.find((x) => x.id === entry.id);
     if (!n) return;
     // A birthday's date lives on the contact card.
     if (n.type === 'contact') {
       ctxMenu.open(e, [...calendarOpenRows(n.id), { label: tShell('calendar.openContact'), icon: <PILLAR_GLYPHS.contacts size={14} />, onSelect: () => openCalendarItem(n.id) }]);
+      return;
+    }
+    // A vault item's expiration date lives on the vault item.
+    if (isVaultItemType(n.type)) {
+      ctxMenu.open(e, [...calendarOpenRows(n.id), { label: tShell('calendar.openVaultItem'), icon: <PILLAR_GLYPHS.vault size={14} />, onSelect: () => openCalendarItem(n.id) }]);
       return;
     }
     const occurrence = entry.repeating ? entry.occurrence : undefined;
@@ -7467,9 +8194,16 @@ function AuthenticatedView({
   const checkInYesterday = shiftDay(checkInToday, -1);
   const todayMedLogs = medLogsOn(checkInToday);
   const yesterdayMedLogs = medLogsOn(checkInYesterday);
+  const medHistoryDays = useMemo(
+    () => historyDaysOf(trackerHistoryOf(checkInStore, checkInGate)),
+    // checkInGate is recreated when gatedIdsKey changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [checkInStore, gatedIdsKey],
+  );
+  const showMedicationNames = userSettings.calendar.reminderTitles && userSettings.calendar.reminderTitleKinds.medications;
   const medicationReminders = useMemo(
-    () => medicationReminderItems(userSettings.medications, medicationRinging, checkInToday, { [checkInYesterday]: yesterdayMedLogs, [checkInToday]: todayMedLogs }),
-    [userSettings.medications, medicationRinging, checkInToday, checkInYesterday, todayMedLogs, yesterdayMedLogs],
+    () => medicationReminderItems(userSettings.medications, medicationRinging, checkInToday, { [checkInYesterday]: yesterdayMedLogs, [checkInToday]: todayMedLogs }, medHistoryDays, showMedicationNames),
+    [userSettings.medications, medicationRinging, checkInToday, checkInYesterday, todayMedLogs, yesterdayMedLogs, medHistoryDays, showMedicationNames],
   );
   // Reminders: this device plans and fires the alerts of the items it holds.
   // Spec: docs/internal/specs/calendar-pillar-spec.md (step 7)
@@ -7490,8 +8224,10 @@ function AuthenticatedView({
     folderName: (id) => (id ? userSettings.folders.find((f) => f.id === id)?.name : undefined),
     alertsUnlocked: proUnlocked(auth.isPro),
     titles: userSettings.calendar.reminderTitles,
+    titleKinds: userSettings.calendar.reminderTitleKinds,
     appLock: userSettings.appLockEnabled,
     birthday: userSettings.calendar.alertBirthday,
+    vaultExpiry: userSettings.calendar.alertVaultExpiry,
     checkIn: checkInReminderTime ? { time: checkInReminderTime, done: checkInIsDone } : null,
     medications: medicationReminders,
     // A phone says so when a backup is overdue, and a computer too while the
@@ -7584,8 +8320,8 @@ function AuthenticatedView({
   // here and one that arrives with the settings blob take the same path, and
   // the dates on screen follow without a remount (useDateFormatKey).
   useEffect(() => {
-    setDatePrefs(userSettings.dateOrder, userSettings.clock, userSettings.weekStart);
-  }, [userSettings.dateOrder, userSettings.clock, userSettings.weekStart]);
+    setDatePrefs(userSettings.dateOrder, userSettings.clock, userSettings.weekStart, userSettings.measurementUnits);
+  }, [userSettings.dateOrder, userSettings.clock, userSettings.weekStart, userSettings.measurementUnits]);
 
   // The global editor-mode setting swaps the open note's editors exactly
   // like the per-note "Show markdown" link, so it needs the same pre-swap
@@ -7652,11 +8388,115 @@ function AuthenticatedView({
     ? resolveStartView('dashboard', userSettings.hiddenViews)
     : resolveStartView(userSettings.startView, userSettings.hiddenViews);
 
+  // One set of Help menu actions shared by SidebarFooterRow, FullFooter, and MiniFooter.
+  const helpMenuActions = {
+    onHotkeys: () => { setDrawerOpen(false); openHotkeys(); },
+    onNinja: () => openSettingsDoor('hotkeys', { id: 'hotkeys.ninja', tab: 'ninja', flash: false }),
+    onQuickTasks: () => openSettingsDoor('tasks', { id: 'tasks.ninja', tab: 'ninja', flash: false }),
+    onQuickEvents: () => openSettingsDoor('date', { id: 'date.ninja', tab: 'ninja', flash: false }),
+    onExtension: () => openSettingsDoor('downloads', { id: 'browser.install', tab: 'extension', flash: false }),
+    onPlugins: () => openSettingsDoor('downloads', { id: 'plugins.smartConnections', tab: 'plugins', flash: false }),
+    onDownloads: () => openSettingsDoor('downloads', { id: 'downloads.apps', tab: 'apps', flash: false }),
+    onCommandLine: () => openSettingsDoor('commandLine'),
+    onImport: () => { setDrawerOpen(false); setImportExportModal({ open: true, tab: 'import' }); },
+    onFeedback: () => setShowFeedback(true),
+    onRate: () => setShowRate(true),
+  };
+
+  // The sidebar's footer row, drawn by the desktop footer under the open
+  // sidebar and by the phone drawer at its foot (44px targets there).
+  // Spec: docs/internal/design/ui-patterns.md section 46
+  const sidebarFooterRow = (touch: boolean) => (
+    <SidebarFooterRow
+      touch={touch}
+      tabIndex={touch ? mobileTabIndex : undefined}
+      onOpenSettings={() => { setDrawerOpen(false); setShowSettings(true); }}
+      // The drawer's copy: the bar under it starts with Menu and Ninja, so
+      // Design sits here, one tap from the menu. The drawer closes first,
+      // or the sheet would open under it.
+      {...(touch ? { onOpenDesign: () => { setDrawerOpen(false); setShowAppearance(true); } } : {})}
+      ready={localReadDone}
+      onOpenSync={openSyncVerify}
+      storage={footerStorage}
+      ownStorage={footerOwnStorage}
+      lockReady={lockReady}
+      onLock={handleLockClick}
+      help={helpMenuActions}
+    />
+  );
+
+  const sidebarBrowse: SidebarBrowseData = {
+    home: fromLockedRead(userSettings) ? undefined : { has: (kind, target) => homeTargets(kind).has(target), toggle: toggleOnHome },
+    spaces: spacesRail,
+    selectedTag,
+    handleSelectTag,
+    tagCounts: railTagCounts,
+    favoriteTagsList,
+    nonFavoriteTagsList,
+    isPro: auth.isPro ?? false,
+    folders: spaceFolderList,
+    folderCounts: railFolderCounts,
+    folderCountsScoped: railNotes !== null,
+    unfiledCount,
+    selectedFolder,
+    openNoteFolder: selected ? selected.folderId : undefined,
+    onSelectFolder: (id) => void handleSelectFolder(id),
+    onCreateFolder: (name, parentId) => void handleCreateFolder(name, parentId),
+    onRenameFolder: handleRenameFolder,
+    onReorderFolders: (id, parentId, orderedIds) => {
+      handleReorderFolders(id, parentId, orderedIds);
+      // The drop only survives if this device stops overruling it.
+      setFolderSortField('custom');
+    },
+    onRequestMoveFolder: (id) => {
+      if (!foldersUnlocked) { openFoldersUpsell(); return; }
+      setFolderPicker({ mode: 'folder', folderId: id });
+    },
+    onRequestDeleteFolder: (id) => {
+      const f = userSettings.folders.find((x) => x.id === id);
+      if (f) setFolderDeleteConfirm({ id, name: f.name });
+    },
+    foldersLocked: !foldersUnlocked,
+    onFoldersLockedAction: openFoldersUpsell,
+    onDropOnFolder: handleDropOnFolder,
+    onDropOnTag: dropOnTag,
+    folderSortField,
+    setFolderSortField,
+    folderSortDir,
+    setFolderSortDir,
+    tagSortField,
+    setTagSortField,
+    tagSortDir,
+    setTagSortDir,
+    creatingTag,
+    setCreatingTag,
+    newTagDraft,
+    setNewTagDraft,
+    handleCreateTag,
+    renamingTag,
+    setRenamingTag,
+    renameBuffer,
+    setRenameBuffer,
+    commitRenameTag,
+    openTagMenu,
+    setOpenTagMenu,
+    openTagActionMenu,
+    toggleFavoriteTag,
+    handleDeleteTag,
+    handleDeleteTagAndNotes,
+    userSettings,
+    liveItems: liveNotes,
+    mutateSettings,
+    onLooksLocked: () => setShowUpgrade({ trigger: 'looks' }),
+    onLooksSaved: () => void runSync(),
+  };
+
   const tagsRail = (
     <TagsRail
-      home={fromLockedRead(userSettings) ? undefined : { has: (kind, target) => homeTargets(kind).has(target), toggle: toggleOnHome }}
       logoTargetView={logoTargetView}
       onJump={() => setQuickSwitcherQuery('')}
+      newSlotRef={setSideNewSlot}
+      footer={sidebarFooterRow(true)}
       spaces={spacesRail}
       markdownRail={view === 'markdown' && markdownDir ? (
         <MarkdownRail
@@ -7669,81 +8509,19 @@ function AuthenticatedView({
         />
       ) : undefined}
       view={view}
-      selectedTag={selectedTag}
       handleSelectView={handleSelectView}
-      handleSelectTag={handleSelectTag}
       setDrawerOpen={setDrawerOpen}
       setShowAbout={setShowAbout}
-      onFeedback={() => setShowFeedback(true)}
-      onRate={() => setShowRate(true)}
-      onOpenSettings={() => { setDrawerOpen(false); setShowSettings(true); }}
       viewsCollapsed={viewsCollapsed}
       setViewsCollapsed={setViewsCollapsed}
       viewCounts={railCounts}
       trashedCount={trashedNotes.length}
-      tagCounts={railTagCounts}
-      favoriteTagsList={favoriteTagsList}
-      nonFavoriteTagsList={nonFavoriteTagsList}
       browseMode={effectiveBrowseMode}
       onBrowseChange={handleBrowseChange}
-      isPro={auth.isPro ?? false}
-      folders={spaceFolderList}
-      folderCounts={railFolderCounts}
-      folderCountsScoped={railNotes !== null}
-      unfiledCount={unfiledCount}
-      selectedFolder={selectedFolder}
-      openNoteFolder={selected ? selected.folderId : undefined}
-      onSelectFolder={(id) => void handleSelectFolder(id)}
-      onCreateFolder={(name, parentId) => void handleCreateFolder(name, parentId)}
-      onRenameFolder={handleRenameFolder}
-      onReorderFolders={(id, parentId, orderedIds) => {
-        handleReorderFolders(id, parentId, orderedIds);
-        // The drop only survives if this device stops overruling it.
-        setFolderSortField('custom');
-      }}
-      onRequestMoveFolder={(id) => {
-        if (!foldersUnlocked) { openFoldersUpsell(); return; }
-        setFolderPicker({ mode: 'folder', folderId: id });
-      }}
-      onRequestDeleteFolder={(id) => {
-        const f = userSettings.folders.find((x) => x.id === id);
-        if (f) setFolderDeleteConfirm({ id, name: f.name });
-      }}
-      foldersLocked={!foldersUnlocked}
-      onFoldersLockedAction={openFoldersUpsell}
-      onDropOnFolder={handleDropOnFolder}
-      onDropOnTag={dropOnTag}
-      folderSortField={folderSortField}
-      setFolderSortField={setFolderSortField}
-      folderSortDir={folderSortDir}
-      setFolderSortDir={setFolderSortDir}
-      tagSortField={tagSortField}
-      setTagSortField={setTagSortField}
-      tagSortDir={tagSortDir}
-      setTagSortDir={setTagSortDir}
-      creatingTag={creatingTag}
-      setCreatingTag={setCreatingTag}
-      newTagDraft={newTagDraft}
-      setNewTagDraft={setNewTagDraft}
-      handleCreateTag={handleCreateTag}
-      renamingTag={renamingTag}
-      setRenamingTag={setRenamingTag}
-      renameBuffer={renameBuffer}
-      setRenameBuffer={setRenameBuffer}
-      commitRenameTag={commitRenameTag}
-      openTagMenu={openTagMenu}
-      setOpenTagMenu={setOpenTagMenu}
-      openTagActionMenu={openTagActionMenu}
-      toggleFavoriteTag={toggleFavoriteTag}
-      handleDeleteTag={handleDeleteTag}
-      handleDeleteTagAndNotes={handleDeleteTagAndNotes}
+      browse={sidebarBrowse}
       userSettings={userSettings}
-      mutateSettings={mutateSettings}
-      onLooksLocked={() => setShowUpgrade({ trigger: 'looks' })}
-      onLooksSaved={() => void runSync()}
       onToggleHidden={handleToggleHiddenView}
       sectionLock={sectionLockControls}
-      setImportExportModal={setImportExportModal}
       mobileTabIndex={mobileTabIndex}
     />
   );
@@ -7767,8 +8545,8 @@ function AuthenticatedView({
   }), []);
   // The units a check-in row prints its numbers in, with a stable identity
   // so the memoized rows re-render only when a unit changes.
-  const { weightUnit, waterUnit, caffeineUnit } = userSettings.trackerSettings;
-  const checkInUnits = useMemo(() => ({ weightUnit, waterUnit, caffeineUnit }), [weightUnit, waterUnit, caffeineUnit]);
+  const { weightUnit, waterUnit, caffeineUnit, bloodGlucoseUnit } = userSettings.trackerSettings;
+  const checkInUnits = useMemo(() => ({ weightUnit, waterUnit, caffeineUnit, bloodGlucoseUnit }), [weightUnit, waterUnit, caffeineUnit, bloodGlucoseUnit]);
   // The Subfolders switch beside the folder chip, offered only while the open
   // folder has a subfolder to include. Spec: docs/internal/specs/folder-subfolders.md (D3)
   const subfoldersSwitch = useMemo(
@@ -7933,10 +8711,12 @@ function AuthenticatedView({
       onSetTaskDraft={setTaskDraft}
       onToggleTask={handleToggleTask}
       onSetTaskReminder={handleSetTaskReminder}
+      onSetTaskPriority={handleSetTaskPriority}
       alertsUnlocked={proUnlocked(auth.isPro)}
       showPro={!auth.isPro}
       onUpgradeAlerts={() => setShowUpgrade({ trigger: 'alerts' })}
       onOpenTaskSource={handleOpenTaskSource}
+      onOpenNoteLink={navigateToNoteByTitle}
       onAddQuickTask={handleAddQuickTask}
       onNew={() => void handleNew()}
       onNewKanban={() => void handleNew(undefined, 'tasks', undefined, undefined, 'kanban')}
@@ -8010,8 +8790,9 @@ function AuthenticatedView({
       searchInputRef={searchInputRef as React.RefObject<HTMLInputElement>}
       isPro={auth.isPro ?? false}
       onOpenUpgrade={() => setShowUpgrade({ trigger: 'storage' })}
-      hasStorageSub={(viewQuota?.maxTotalBytes ?? 0) > 500 * 1000 * 1000}
+      hasStorageSub={(viewQuota?.maxTotalBytes ?? 0) > PRO_BASE_STORAGE_BYTES}
       onManageStorage={openStorageUsage}
+      ownStorage={ownFilesHere ? { bytes: ownFilesBytes, onOpen: openOwnStorage } : undefined}
       listPrefs={listPrefs}
       viewMode={effectiveViewMode}
       listPrefsStore={userSettings.listPrefs}
@@ -8093,21 +8874,14 @@ function AuthenticatedView({
     const folderId = inheritedFolderId();
     await handleSelectView('bookmarks');
     const existing = duplicateBookmarkId(bookmarkKeys, url);
-    if (existing) {
-      flashToast(t('shell:bookmarks.duplicateHint'));
-      await selectBookmarkForEdit(existing);
-      return;
-    }
     const created = await createNote('', buildLinkBody(url), tags, false, 'link', folderId);
+    if (existing) flashToast(t('shell:bookmarks.duplicateHint'));
     await refresh();
     pendingFocus.current = 'title';
     await selectBookmarkForEdit(created.id);
     void runSync();
   }
 
-  /** Select a bookmark INTO the standard editor (pencil, context-menu
-   *  Edit, quick-add create). handleSelectNote cannot do it - a plain
-   *  click there opens the URL by design. */
   /** The tint a side wears while two items are side by side, each its own. */
   function tintOf(n: LocalNote): string {
     const look = resolveNoteLook(n.id, n.tags, n.folderId, userSettings.itemStyles, userSettings.tintNotes, userSettings.noteColorStyle, colorFilter);
@@ -8257,7 +9031,7 @@ function AuthenticatedView({
           void runSync();
         })();
       }}
-      onRequestEdit={(note) => void selectBookmarkForEdit(note.id)}
+      onOpenBookmark={openBookmark}
       editingNoteId={view === 'bookmarks' ? selectedId : null}
       onSaveDerived={(d: BookmarkDraft) => {
         void (async () => {
@@ -8286,7 +9060,6 @@ function AuthenticatedView({
       onBulkTrash={requestBulkTrash}
       onOpen={(url) => openExternal(url, { browser: true })}
       onOpenNote={(noteId) => {
-        setView('home');
         void handleSelectNote(noteId);
       }}
       onTrash={(note) => void handleTrash(note.id)}
@@ -8449,7 +9222,8 @@ function AuthenticatedView({
   /** Append a task to Quick Tasks from Home without navigating away from Home. */
   async function handleHomeQuickTask(text: string): Promise<boolean> {
     editorRef.current?.flushPendingSave();
-    const id = await appendQuickTask(text, listedNotes, isNoteLocked, spaceFolderForNew);
+    const formatted = await formatQuickTask(text);
+    const id = await appendQuickTask(formatted, listedNotes, isNoteLocked, spaceFolderForNew);
     if (!id) return false;
     await refresh();
     if (id === selectedId) setEditorRevision((r) => r + 1);
@@ -8486,7 +9260,8 @@ function AuthenticatedView({
     if (!clean) return null;
     editorRef.current?.flushPendingSave();
     if (mode === 'task') {
-      const id = await appendQuickTask(clean, listedNotes, isNoteLocked, spaceFolderForNew);
+      const formatted = await formatQuickTask(clean);
+      const id = await appendQuickTask(formatted, listedNotes, isNoteLocked, spaceFolderForNew);
       if (!id) return null;
       await refresh();
       if (id === selectedId) setEditorRevision((r) => r + 1);
@@ -8517,7 +9292,7 @@ function AuthenticatedView({
   async function handleHomeQuickVoice(file: File, mode: 'journal' | 'task' | 'note'): Promise<{ id: string; title: string } | null> {
     const store = attachmentStoreRef.current;
     if (!store) return null;
-    const v = validateAttachment(file, proUnlocked(auth.isPro), (quotaRef.current?.maxBytes ?? 0) > 500 * 1000 * 1000);
+    const v = validateAttachment(file, proUnlocked(auth.isPro), (quotaRef.current?.maxBytes ?? 0) > PRO_BASE_STORAGE_BYTES);
     if (!v.ok) {
       flashToast(v.error);
       return null;
@@ -8554,8 +9329,8 @@ function AuthenticatedView({
   }
 
   // Demo makes zero server calls so viewQuota is null; show the local vault
-  // sum against the 500 MB Pro cap so the Storage widget ring is live in demo.
-  const homeStorageMaxBytes = viewQuota?.maxTotalBytes ?? (isDemoMode() ? 500 * 1000 * 1000 : 0);
+  // sum against the 1 GB Pro cap so the Storage widget ring is live in demo.
+  const homeStorageMaxBytes = viewQuota?.maxTotalBytes ?? (isDemoMode() ? PRO_BASE_STORAGE_BYTES : 0);
 
   const dashboardEnv: DashboardEnv = {
     pool: homePool,
@@ -8578,7 +9353,7 @@ function AuthenticatedView({
         setZenMode((z) => !z);
       },
       sidebarCollapsed,
-      onToggleSidebar: () => setSidebarCollapsed((v) => !v),
+      onToggleSidebar: () => chooseSidebarCollapsed((v) => !v),
       onResetPaneWidths: resetPaneWidths,
       onOpenSettings: () => setShowSettings(true),
     },
@@ -8596,7 +9371,7 @@ function AuthenticatedView({
       }
       // The widget's lines come from the notes array, which lags the editor:
       // find the line again in the body the editor holds.
-      void handleToggleTask(relocateTask(task, withFreshestBody(n)) ?? task, checked);
+      return handleToggleTask(relocateTask(task, withFreshestBody(n)) ?? task, checked);
     },
     openTaskSource: (task) => void handleOpenTaskSource(task),
     addQuickTask: handleHomeQuickTask,
@@ -8617,6 +9392,8 @@ function AuthenticatedView({
     storageMaxBytes: homeStorageMaxBytes,
     storageNoteCount: allNotes.length,
     storageFileCount: fileItems.length,
+    storageFilesElsewhere: ownFilesHere,
+    storageNotesElsewhere: ownNotesHere,
     linkIndex,
     itemStyles: userSettings.itemStyles,
     folders: userSettings.folders,
@@ -8776,7 +9553,7 @@ function AuthenticatedView({
   const allNewOptions: NewMenuOption[] = [
     // Quick add heads the menu: one line that reads a day and a time.
     { key: 'quickAdd', label: t('shell:quickAdd.label'), icon: <CalendarPlus />, onSelect: openQuickAddHere, keys: keyText('quickAdd') },
-    { key: 'note', label: t('newMenu.note'), icon: <NEW_GLYPHS.note />, onSelect: () => createFromAllMenu('all') },
+    { key: 'note', label: t('newMenu.note'), icon: <NEW_GLYPHS.note />, onSelect: () => createFromAllMenu('all'), keys: keyText('newNote') },
     { key: 'task', label: t('newMenu.task'), icon: <NEW_GLYPHS.task />, onSelect: () => createFromAllMenu('tasks') },
     { key: 'kanban', label: t('newMenu.kanban'), icon: <NEW_GLYPHS.kanban />, onSelect: () => createFromAllMenu('tasks', undefined, 'kanban') },
     { key: 'drawing', label: t('newMenu.drawing'), icon: <NEW_GLYPHS.drawing />, onSelect: () => createFromAllMenu('drawings') },
@@ -8796,8 +9573,15 @@ function AuthenticatedView({
     { key: 'contact', label: t('newMenu.contact'), icon: <NEW_GLYPHS.contact />, onSelect: () => handleNewContact() },
     { key: 'bookmark', label: t('newMenu.bookmark'), icon: <NEW_GLYPHS.bookmark />, onSelect: handleNewBookmark },
     { key: 'clipPage', label: t('newMenu.clipPage'), icon: <NEW_GLYPHS.clip />, onSelect: () => clipper.openClipWindow() },
+    { key: 'generator', label: t('vaultNew.generator'), icon: <NEW_GLYPHS.generator />, onSelect: () => setShowGenerator(true) },
   ];
-  const newButtonDock = { docked: hasPhoneBar, slot: newSlot, allOptions: allNewOptions };
+  // New lives in the sidebar wherever a sidebar is on screen: from lg up,
+  // outside zen. On a phone it lives in the bottom bar; in between it stays
+  // in the list header. Spec: docs/internal/design/ui-patterns.md section 215
+  const sideNew = !hasPhoneBar && !isMobile && !chromeHidden ? (sidebarCollapsed ? 'rail' as const : 'wide' as const) : null;
+  const newButtonDock = { docked: hasPhoneBar, slot: hasPhoneBar ? newSlot : sideNew ? sideNewSlot : null, side: sideNew, allOptions: allNewOptions };
+  // The sidebar's own New, drawn in place while the open view sends none over.
+  const sideNewDock = { docked: false, slot: null, side: sideNew, inPlace: true, allOptions: allNewOptions };
 
   const notesList = (
     <NotesList
@@ -8805,6 +9589,7 @@ function AuthenticatedView({
       place={placeScope}
       dashboard={dashboardPane}
       checkInCard={<>{checkInCard}{medicationCard}</>}
+      today={{ checkIn: !!checkInCard, medication: !!medicationCard, notes: checkInCardList, isGated: isNoteLocked, medications: userSettings.medications }}
       onRestoredCopy={(id) => {
         void (async () => {
           const fresh = (await refresh()).find((n) => n.id === id);
@@ -8845,10 +9630,8 @@ function AuthenticatedView({
       onScopedListPrefsChange={handleScopedListPrefsChange}
       onClearFolder={() => setSelectedFolder(null)}
       onClearTag={() => setSelectedTag(null)}
-      /* The same two actions the row menu offers, and the same landing:
-         editing a bookmark happens in the Bookmarks pillar, so the edit
-         button goes there and selects it. */
-      onEditBookmark={(n) => { void handleSelectView('bookmarks').then(() => selectBookmarkForEdit(n.id)); }}
+      /* Always-visible Open button (PIN-gated) + hover Delete on desktop / ... on phone. */
+      onOpenBookmark={openBookmark}
       onTrashBookmark={(n) => void handleTrash(n.id)}
       listHeaderLabel={listHeaderLabel}
       search={search}
@@ -8952,7 +9735,8 @@ function AuthenticatedView({
       // Dropping the override costs desktop nothing, because var(--pn-safe-top)
       // already resolves to 0 there. Found on an iPad Pro 13" simulator 2026-08-16,
       // during App Store submission.
-      className="h-[var(--pn-app-h,100dvh)] flex flex-col bg-surface-0 text-pn overflow-hidden pt-[var(--pn-safe-top)]"
+      className="pn-shell-root h-[var(--pn-app-h,100dvh)] flex flex-col bg-surface-0 text-pn overflow-hidden pt-[var(--pn-safe-top)]"
+      data-pn-chrome-hidden={chromeHidden ? 'on' : undefined}
       // Single source of truth for the pane widths. The raw --pn-*-w vars
       // carry the stored preferences; the --pn-*-render vars carry the
       // declarative clamp formulas (viewport caps, the docked-grid closed
@@ -8966,10 +9750,10 @@ function AuthenticatedView({
         '--pn-list-w': `${notesListWidth}px`,
         '--pn-editor-w': `${editorDockWidth}px`,
         '--pn-sidebar-render': sidebarCollapsed
-          ? '52px'
+          ? 'var(--pn-rail-w, 52px)'
           : `min(var(--pn-sidebar-w), ${SIDEBAR_WIDTH_MAX}px, ${SIDEBAR_VIEWPORT_CAP * 100}vw)`,
         '--pn-sidebar-render-dock': sidebarCollapsed
-          ? '52px'
+          ? 'var(--pn-rail-w, 52px)'
           : `clamp(${SIDEBAR_WIDTH_MIN}px, var(--pn-sidebar-w), min(${SIDEBAR_WIDTH_MAX}px, calc(100vw - ${DOCK_SIDEBAR_RESERVE}px)))`,
         '--pn-list-render': `min(var(--pn-list-w), ${LIST_WIDTH_MAX}px, ${LIST_VIEWPORT_CAP * 100}vw)`,
         '--pn-grid-min': `min(${GRID_DOCK_MIN}px, calc(100vw - ${DOCK_GRID_RESERVE}px))`,
@@ -8985,7 +9769,7 @@ function AuthenticatedView({
         // Rename edits the tag on its rail row. Issue #537.
         const chip = (e.target as HTMLElement).closest?.('[data-tag-chip]');
         const chipTag = chip?.getAttribute('data-tag-chip');
-        if (chipTag && !chromeHidden && !isTouchContextMenu(e)) {
+        if (chipTag && !chromeHidden && !isTouchContextMenu(e) && notes.some((n) => n.deleted === 0 && n.tags.includes(chipTag))) {
           e.preventDefault();
           if (isMobile) setDrawerOpen(true);
           else if (sidebarCollapsed) setSidebarCollapsed(false);
@@ -9005,6 +9789,11 @@ function AuthenticatedView({
         ctxMenu.open(e, buildGlobalMenu());
       }}
     >
+      {/* Top-of-shell banners ONLY. Keep hidden <input> elements and fixed
+          overlays outside this wrapper: macOS overlay title bar CSS uses
+          :has(.pn-mac-banners > *) to move traffic-light spacing onto the first
+          active banner. Spec: docs/internal/design/patterns/221-230.md (section 222) */}
+      <div className="pn-mac-banners shrink-0 flex flex-col" {...MAC_DRAG_PROPS}>
       <MoveBanner onConflict={enqueueConflict} />
       {showDemoBanner && !fullScreenMode && <DemoBanner onDismiss={() => setDemoBannerDismissed(true)} />}
       {desktopOffer && !fullScreenMode && (
@@ -9028,40 +9817,32 @@ function AuthenticatedView({
           }
         />
       )}
-      {/* Fallback when the local database is unreachable (iOS standalone
-          resume bug, #112). Without this the content area is silently
-          blank with no way to recover short of force-quitting the app. */}
-      {/* With no IndexedDB at all (Apple Lockdown Mode removes it from the
-          page) a reopen cannot help: say why, and reload the whole page so
-          an exclusion the user just made takes effect. */}
-      {loadError && (
-        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-surface-0 text-pn px-6 text-center">
-          <p className="text-row max-w-sm opacity-80">
-            {t(typeof indexedDB === 'undefined' ? 'loadError.storageOff' : 'loadError.message')}
-          </p>
-          <button
-            type="button"
-            onClick={() => (typeof indexedDB === 'undefined' ? window.location.reload() : void handleDbReload())}
-            className="bg-accent-fill text-white text-row font-medium px-5 py-2 rounded-full shadow-lg"
-          >
-            {t('loadError.reload')}
-          </button>
-        </div>
+      {!fullScreenMode && !isDemoMode() && !auth.isPro && !freshVaultSessionRef.current && !fromLockedRead(userSettings) && !userSettings.dismissedAnnouncements.includes(EARLY_PRICE_BANNER_ID) && (
+        <EarlyPriceBanner
+          onUpgrade={() => setShowUpgrade({ trigger: 'storage' })}
+          onDismiss={() =>
+            mutateSettings((prev) =>
+              prev.dismissedAnnouncements.includes(EARLY_PRICE_BANNER_ID)
+                ? prev
+                : { ...prev, dismissedAnnouncements: [...prev.dismissedAnnouncements, EARLY_PRICE_BANNER_ID] }
+            )
+          }
+        />
       )}
-      {/* Hidden file input for the Files view upload button. Carries no
-          `accept` attribute, which is the only portable way to say "every
-          type": the vault takes any file, and WebKit turns a wildcard MIME
-          accept into a dynamic UTI that no file on disk conforms to, so the
-          picker greys out everything and offers folders alone.
-          Spec: docs/contrib/gotchas.md (a wildcard MIME accept is a dead filter
-          in WebKit) */}
-      <input
-        ref={filesUploadRef}
-        type="file"
-        multiple
-        className="hidden"
-        onChange={handleFilesSelected}
-      />
+      {!fullScreenMode && !isDemoMode() && auth.isPro && !auth.localOnly && !freshVaultSessionRef.current && !fromLockedRead(userSettings) && !userSettings.dismissedAnnouncements.includes(PRO_1GB_UPGRADE_BANNER_ID) && (
+        <ProStorageUpgradeBanner
+          supabase={supabase}
+          pubkey={auth.pubkey}
+          onOpenStorage={() => openSettingsDoor('storage')}
+          onDismiss={() =>
+            mutateSettings((prev) =>
+              prev.dismissedAnnouncements.includes(PRO_1GB_UPGRADE_BANNER_ID)
+                ? prev
+                : { ...prev, dismissedAnnouncements: [...prev.dismissedAnnouncements, PRO_1GB_UPGRADE_BANNER_ID] }
+            )
+          }
+        />
+      )}
 
       {quotaExceeded && (
         <QuotaExceededBanner
@@ -9071,6 +9852,8 @@ function AuthenticatedView({
           onDismiss={() => { setQuotaExceeded(false); setQuotaExceededSince(null); }}
         />
       )}
+
+      {notesPaused && OwnStoragePausedBannerLazy && <OwnStoragePausedBannerLazy onTryNow={() => void runSync()} />}
 
       {pushErrors && pushErrors.count > 0 && pushErrorsDismissedKey.current !== `${pushErrors.count}:${pushErrors.lastMessage}` && (
         <SyncErrorBanner
@@ -9121,6 +9904,41 @@ function AuthenticatedView({
           onDismiss={() => setStoragePastDueDismissed(true)}
         />
       )}
+      </div>
+      {/* Fallback when the local database is unreachable (iOS standalone
+          resume bug, #112). Without this the content area is silently
+          blank with no way to recover short of force-quitting the app. */}
+      {/* With no IndexedDB at all (Apple Lockdown Mode removes it from the
+          page) a reopen cannot help: say why, and reload the whole page so
+          an exclusion the user just made takes effect. */}
+      {loadError && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-surface-0 text-pn px-6 text-center">
+          <p className="text-row max-w-sm opacity-80">
+            {t(typeof indexedDB === 'undefined' ? 'loadError.storageOff' : 'loadError.message')}
+          </p>
+          <button
+            type="button"
+            onClick={() => (typeof indexedDB === 'undefined' ? window.location.reload() : void handleDbReload())}
+            className="bg-accent-fill text-white text-row font-medium px-5 py-2 rounded-full shadow-lg"
+          >
+            {t('loadError.reload')}
+          </button>
+        </div>
+      )}
+      {/* Hidden file input for the Files view upload button. Carries no
+          `accept` attribute, which is the only portable way to say "every
+          type": the vault takes any file, and WebKit turns a wildcard MIME
+          accept into a dynamic UTI that no file on disk conforms to, so the
+          picker greys out everything and offers folders alone.
+          Spec: docs/contrib/gotchas.md (a wildcard MIME accept is a dead filter
+          in WebKit) */}
+      <input
+        ref={filesUploadRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={handleFilesSelected}
+      />
 
       <div className="flex flex-1 min-h-0">
         {/* Tags rail - visible lg+ only. Hidden in zen mode or when
@@ -9136,7 +9954,7 @@ function AuthenticatedView({
           // div; the dock variant tightens the cap in docked-grid so the
           // grid keeps its floor. Spec: docs/internal/design-decisions.md (pane resize clamps)
           <aside data-pane="sidebar" className={`pn-sidebar hidden lg:flex w-[var(--pn-sidebar-render)] ${gridMode && selected ? 'min-[1400px]:w-[var(--pn-sidebar-render-dock)] ' : ''}flex-col shrink-0 bg-surface-0 select-none`}>
-            {tagsRail}
+            <NewButtonDock.Provider value={sideNewDock}>{tagsRail}</NewButtonDock.Provider>
           </aside>
         )}
         {!chromeHidden && !sidebarCollapsed && (
@@ -9157,32 +9975,46 @@ function AuthenticatedView({
           </HoverLabel>
         )}
         {!chromeHidden && sidebarCollapsed && (
-          <aside className="hidden lg:flex w-[52px] flex-col shrink-0 bg-surface-0 border-e border-divider select-none">
+          <aside className="hidden lg:flex w-[var(--pn-rail-w,52px)] flex-col shrink-0 bg-surface-0 border-e border-divider select-none">
+            <NewButtonDock.Provider value={sideNewDock}>
             <CollapsedSidebar
               sectionLock={sectionLockControls}
               spaces={spacesRail}
               view={view}
               logoTargetView={logoTargetView}
-              selectedTag={selectedTag}
               handleSelectView={handleSelectView}
-              handleSelectTag={handleSelectTag}
-              onNew={() => void handleNew()}
+              newSlotRef={setSideNewSlot}
               onJump={() => setQuickSwitcherQuery('')}
-              onExpand={() => setSidebarCollapsed(false)}
+              onExpand={() => chooseSidebarCollapsed(false)}
               onExpandToTags={() => {
-                setSidebarCollapsed(false);
+                chooseSidebarCollapsed(false);
                 if (effectiveBrowseMode !== 'tags') handleBrowseChange('tags');
               }}
               onExpandToFolders={() => {
-                setSidebarCollapsed(false);
+                chooseSidebarCollapsed(false);
                 if (effectiveBrowseMode !== 'folders') handleBrowseChange('folders');
               }}
-              isPro={auth.isPro ?? false}
-              selectedFolder={selectedFolder}
+              browse={sidebarBrowse}
+              markdownFlyout={view === 'markdown' && markdownDir ? {
+                hasSelectedDir: markdownDirFilter !== null,
+                hasSelectedTag: markdownTagFilter !== null,
+                render: (section, onPick) => (
+                  <MarkdownRail
+                    section={section}
+                    entries={markdownDir.entries}
+                    tags={markdownTags.counts}
+                    selectedDir={markdownDirFilter}
+                    onSelectDir={(dir) => { setMarkdownDirFilter(dir); onPick(); }}
+                    selectedTag={markdownTagFilter}
+                    onSelectTag={(tag) => { setMarkdownTagFilter(tag); onPick(); }}
+                  />
+                ),
+              } : undefined}
               viewCounts={railCounts}
               trashedCount={trashedNotes.length}
               hiddenViews={userSettings.hiddenViews}
             />
+            </NewButtonDock.Provider>
           </aside>
         )}
         {!chromeHidden && sidebarCollapsed && (
@@ -9215,7 +10047,7 @@ function AuthenticatedView({
             // Cmd-click stays the multi-select gesture it already is.
             // Spec: docs/internal/specs/note-tabs.md (section 2)
             onClickCapture={(e) => {
-              if (!tabsShown || !e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+              if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
               const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
               if (!id || view === 'trash') return;
               e.preventDefault();
@@ -9223,10 +10055,10 @@ function AuthenticatedView({
               openInTab([id]);
             }}
             onMouseDown={(e) => {
-              if (tabsShown && e.button === 1 && (e.target as HTMLElement).closest('[data-item-id]')) e.preventDefault();
+              if (e.button === 1 && (e.target as HTMLElement).closest('[data-item-id]')) e.preventDefault();
             }}
             onAuxClick={(e) => {
-              if (!tabsShown || e.button !== 1) return;
+              if (e.button !== 1) return;
               const id = (e.target as HTMLElement).closest<HTMLElement>('[data-item-id]')?.dataset.itemId;
               if (!id || view === 'trash') return;
               e.preventDefault();
@@ -9341,6 +10173,8 @@ function AuthenticatedView({
         <main
           ref={setEditorAreaEl}
           data-pane="editor"
+          data-pn-has-tabs={!fullScreenMode && tabStripShown ? 'on' : undefined}
+          data-pn-list-hidden={chromeHidden || notesListCollapsed || listHidden || gridMode ? 'on' : undefined}
           className={
             // The entry state is the only thing on screen, at every width and
             // in both modes, so it takes the pane whole: no `hidden` below md
@@ -9361,7 +10195,7 @@ function AuthenticatedView({
               the list's edge reads as a pane that does not line up.
               Spec: docs/internal/specs/note-color-style.md (decision N6) */}
           {!fullScreenMode && noteLook?.style === 'accent' &&
-            !(tabsShown && spaceTabs.tabs.length > 0) &&
+            !tabStripShown &&
             !(tabsShown && !zenMode && !gridMode && !notesListCollapsed && !listHidden) && (
             <span
               aria-hidden="true"
@@ -9369,7 +10203,7 @@ function AuthenticatedView({
               style={{ background: `var(--pn-label-${noteLook.color}-ink)` }}
             />
           )}
-          {!fullScreenMode && tabsShown && spaceTabs.tabs.length > 0 && (
+          {!fullScreenMode && tabStripShown && (
             <TabStrip
               zen={zenMode}
               tabs={spaceTabs.tabs}
@@ -9585,7 +10419,7 @@ function AuthenticatedView({
                     mobileTabIndex,
                     mobileEditing,
                     footerVisible: footerVisible && !barAway,
-                    keyboardUp: mobileKeyboard,
+                    keyboardUp: softKeyboardUp,
                     noteJump: focused ? noteJump : undefined,
                   }}
                   zen={{
@@ -9642,6 +10476,7 @@ function AuthenticatedView({
                     handleToggleArchive,
                     setJournalDate,
                     setNoteDate,
+                    setNotePriority,
                     journalDays: journalEntries,
                     // A repeating event opened on one occurrence asks which
                     // part goes before anything moves to the trash.
@@ -9660,8 +10495,21 @@ function AuthenticatedView({
                     handleUncheckAllTasks,
                     canDeleteCheckedTasks: (n) => canDeleteCheckedTasks(editingBodyRef.current.get(n.id) ?? n.body),
                     handleDeleteCheckedTasks,
-                    canSortTasksByStatus: (n) => canSortTasksByStatus(editingBodyRef.current.get(n.id) ?? n.body),
-                    handleSortTasksByStatus: (n) => applyTaskRewrite(n, sortTasksByStatusInNote),
+                    canSortTasksByStatus: (n) =>
+                      canSortTasksByStatus(
+                        editingBodyRef.current.get(n.id) ?? n.body,
+                        userSettings.sinkCheckedTasks && userSettings.groupCheckedTasks,
+                      ),
+                    handleSortTasksByStatus: (n) =>
+                      applyTaskRewrite(n, (noteId, body, isGated) =>
+                        sortTasksByStatusInNote(
+                          noteId,
+                          body,
+                          isGated,
+                          userSettings.sinkCheckedTasks && userSettings.groupCheckedTasks,
+                          t('editor:completedTasks.title', { defaultValue: 'Completed' }),
+                        ),
+                      ),
                     handleSetLocked,
                     handleSetPinProtected,
                     onCopyShortcut: (n) => copyShortcut(n),
@@ -9688,7 +10536,7 @@ function AuthenticatedView({
           (lg+ only - the sidebar doesn't exist below lg, so the md band
           shows Settings + Sync inline instead), hotkey hint + stats +
           controls on the right. The left zone matches the sidebar width
-          (the --pn-sidebar-w clamp expanded, w-[52px] collapsed) so the
+          (the --pn-sidebar-w clamp expanded, var(--pn-rail-w) collapsed) so the
           vertical border aligns with the sidebar edge even after a resize. Visible at md+ AND above the short tier
           (>500px height) - short viewports swap to the mini footer below,
           crushed (<=320px) hides both.
@@ -9712,6 +10560,7 @@ function AuthenticatedView({
           selected={selected}
           openSyncVerify={openSyncVerify}
           storage={footerStorage}
+          ownStorage={footerOwnStorage}
           localReadDone={localReadDone}
           footerStats={footerStats}
           calendar={{
@@ -9725,11 +10574,14 @@ function AuthenticatedView({
           auth={auth}
           setShowSettings={setShowSettings}
           setShowStats={setShowStats}
-          openHotkeys={openHotkeys}
           setShowAppearance={setShowAppearance}
           setShowUpgrade={setShowUpgrade}
           lockReady={lockReady}
           handleLockClick={handleLockClick}
+          help={helpMenuActions}
+          sidebarFooter={sidebarFooterRow(false)}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onJump={() => setQuickSwitcherQuery('')}
         />
       )}
 
@@ -9766,9 +10618,12 @@ function AuthenticatedView({
           setZenMode={setZenMode}
           zenUnlocked={zenUnlocked}
           onOpenGraph={() => openGraphWorkspace({ lens: 'graph' })}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onJump={() => setQuickSwitcherQuery('')}
           selected={selected}
           openSyncVerify={openSyncVerify}
           storage={footerStorage}
+          ownStorage={footerOwnStorage}
           localReadDone={localReadDone}
           footerStats={footerStats}
           calendar={{
@@ -9786,12 +10641,43 @@ function AuthenticatedView({
           setShowUpgrade={setShowUpgrade}
           lockReady={lockReady}
           handleLockClick={handleLockClick}
+          help={helpMenuActions}
           newSlotRef={setNewSlot}
           noteJump={noteJump}
+          mobileTabs={{
+            count: spaceTabs.tabs.length,
+            open: mobileTabsOpen,
+            onToggle: () => setMobileTabsOpen((o) => !o),
+          }}
         />
         </div>
         </div>
       )}
+
+      {/* Phone tab switcher (< md): reuses ItemList + NoteCard inside a
+          full-screen tile grid. Spec: docs/internal/specs/note-tabs.md (section 9) */}
+      <FolderNamesContext.Provider value={folderNames}>
+        <CheckInUnitsContext.Provider value={checkInUnits}>
+          <MobileTabsSheet
+            open={mobileTabsOpen && !tabsShown}
+            tabs={spaceTabs.tabs}
+            activeId={selectedId}
+            pinnedIds={openTabs.pinnedIds}
+            listPrefs={listPrefs}
+            isNoteLocked={isNoteLocked}
+            onActivate={showTab}
+            onCloseTab={closeTab}
+            onCloseAll={closeAllTabs}
+            onTogglePin={(id) => openTabs.setPinned(id, !openTabs.pinnedIds.has(id))}
+            onNewTab={() => void handleNewTab()}
+            onFindNote={() => {
+              setQuickSwitcherInTab(true);
+              setQuickSwitcherQuery('');
+            }}
+            onClose={() => setMobileTabsOpen(false)}
+          />
+        </CheckInUnitsContext.Provider>
+      </FolderNamesContext.Provider>
 
       {/* Mobile drawer - contains tags rail only (notes list is native md+).
           MobileDrawer owns the slide animation, Escape, backdrop tap, and
@@ -9825,8 +10711,8 @@ function AuthenticatedView({
           categories={buildSettingsCategories({
             t,
             notes,
-            // Find duplicates' Open both: both as tabs where tabs show, else the first.
-            openNotesFromSettings: (ids) => (tabsShown ? openInTab(ids) : ids[0] && showTab(ids[0])),
+            // Find duplicates' Open both: open both as tabs on every width.
+            openNotesFromSettings: (ids) => openInTab(ids),
             allNotes,
             isNoteLocked,
             userSettings,
@@ -9848,6 +10734,8 @@ function AuthenticatedView({
             createImportFolder,
             undoImportedFolders,
             mergeRestoredSettings,
+            exportSettingsBackup,
+            restoreSettingsBackup,
             applyImportedTagColors,
             ...gatedExportAll,
             exportEncryptedBackup: freshEncryptedBackup,
@@ -9868,6 +10756,8 @@ function AuthenticatedView({
             storageLimitBytes: viewQuota?.maxTotalBytes,
             vaultStorage,
             displayStorageUsedBytes,
+            ownFilesHere,
+            ownNotesHere,
             storageReport: viewQuota
               ? { serverNotesBytes: viewQuota.totalBytes, serverFilesBytes: viewQuota.imageBytes, localBytes: vaultStorage.totalBytes }
               : undefined,
@@ -9878,11 +10768,50 @@ function AuthenticatedView({
             onRefreshStorage: () => { void refreshStorage(); },
             updateAvailable,
             unsyncedLocal,
+            preselectHealthMetric,
+            onConsumePreselectHealthMetric: () => setPreselectHealthMetric(undefined),
+            healthSyncActions,
+            bridgeState: {
+              status: bridgeStatus,
+              error: bridgeError,
+              activityTick: bridgeActivityTick,
+              syncListener: (opts) => bridgeControllerRef.current?.syncListener(opts) ?? Promise.resolve(),
+            },
           })}
         />
       )}
 
-      <MediaOverlays getPickerItems={picturesInFiles} />
+      <MediaOverlays
+        getPickerItems={picturesInFiles}
+        isPro={auth.isPro}
+        onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })}
+        onNotify={(message) => {
+          setImportToast(message);
+          window.setTimeout(() => setImportToast(null), 4000);
+        }}
+        onSaveNewFile={async (file) => {
+          const store = attachmentStoreRef.current;
+          if (!store) return { ok: false, error: t('media:pdfEdit.saveFailed') };
+          const v = validateAttachment(
+            file,
+            proUnlocked(auth.isPro),
+            (viewQuota?.maxTotalBytes ?? 0) > PRO_BASE_STORAGE_BYTES,
+          );
+          if (!v.ok) return { ok: false, error: v.error };
+          try {
+            const { uuid, meta, uploaded } = await store.uploadAttachment(file);
+            const line = `[${meta.name}|${formatFileSize(meta.size)}|${meta.mime}](pn:file/${uuid})`;
+            const note = await createNote(meta.name, line, [], undefined, 'file', spaceFolderForNew());
+            await refresh();
+            void runSync();
+            setSelectedId(note.id);
+            void uploaded.then(() => refreshStorage()).catch(() => {});
+            return { ok: true };
+          } catch (err) {
+            return { ok: false, error: err instanceof Error ? err.message : t('media:pdfEdit.saveFailed') };
+          }
+        }}
+      />
       {/* The sheets of Text in pictures, Translate notes and Voice to text,
           opened from a note's doors. Spec: docs/internal/plans/plugins.md (section 6) */}
       {pluginsShown() && (
@@ -9891,8 +10820,8 @@ function AuthenticatedView({
           isPro={auth.isPro}
           onUpgrade={(trigger) => setShowUpgrade({ trigger })}
           onOpenCard={(setting) => {
-            setSettingsCategory('plugins');
-            setSettingsRow({ id: setting });
+            setSettingsCategory('downloads');
+            setSettingsRow({ id: setting, tab: 'plugins' });
             setShowSettings(true);
           }}
         />
@@ -9919,6 +10848,7 @@ function AuthenticatedView({
         />
       )}
       {showGraph && (
+        <CheckInUnitsContext.Provider value={checkInUnits}>
         <GraphModal
           notes={graphNotes}
           linkIndex={linkIndex}
@@ -9941,14 +10871,14 @@ function AuthenticatedView({
           spacesEnabled={spacesOn}
           activeSpace={spacesOn ? storedSpace : 'all'}
           isPro={auth.isPro}
-          canNewTab={tabsShown}
+          canNewTab
           canSideBySide={sideRoom ? offersSideBySide : undefined}
           onOpenPlacesUpgrade={() => setShowUpgrade({ trigger: 'graph' })}
           onAddTag={(noteId) => setTagPickerFor([noteId])}
           onOpenNote={(noteId, opts) => {
             if (!opts?.keepOpen) setShowGraph(null);
             if (opts?.sideBySide && sideRoom && offersSideBySide(noteId)) { openSideBySide(noteId); return; }
-            if (opts?.newTab && tabsShown) { openInTab([noteId]); return; }
+            if (opts?.newTab) { openInTab([noteId]); return; }
             openNoteById(noteId);
           }}
           onLinkNotes={async (sourceId, targetId, suggested) => {
@@ -10067,7 +10997,7 @@ function AuthenticatedView({
               return;
             }
             if (matches.length > 1) {
-              setWikiLinkAmbiguous(named);
+              setWikiLinkAmbiguous({ title: named, heading: null });
               return;
             }
             const behind = shutViews.size
@@ -10094,6 +11024,7 @@ function AuthenticatedView({
           onSetItemLocation={(noteId, location) => handleTrackersPatch(noteId, { [LOCATION_KEY]: location } as JournalTrackerData)}
           onClose={() => setShowGraph(null)}
         />
+        </CheckInUnitsContext.Provider>
       )}
       {showAbout && (
         <AboutModal onClose={() => setShowAbout(false)} initialTab={showAbout.tab} />
@@ -10125,7 +11056,7 @@ function AuthenticatedView({
         <UploadProgressModal
           entries={uploadEntries}
           isPro={auth.isPro ?? false}
-          hasStorageSub={(viewQuota?.maxTotalBytes ?? 0) > 500 * 1000 * 1000}
+          hasStorageSub={(viewQuota?.maxTotalBytes ?? 0) > PRO_BASE_STORAGE_BYTES}
           onOpenUpgrade={() => { setUploadEntries(null); setShowUpgrade({ trigger: 'fileSize' }); }}
           onManageStorage={() => { setUploadEntries(null); setSettingsCategory('storage'); setShowSettings(true); }}
           onClose={() => setUploadEntries(null)}
@@ -10266,6 +11197,7 @@ function AuthenticatedView({
           themeIcons={userSettings.themeIcons}
         />
       )}
+      <SeasonalEffectHost />
       {themeBuilder}
       {showSecurity && (
         <SecurityModal
@@ -10336,9 +11268,13 @@ function AuthenticatedView({
             const patchFor = (n: LocalNote) => {
               const trackers = n.type === 'login' && v.login !== undefined
                 ? withLoginExtras(n.trackers, loginExtrasOf({ login: v.login }))
-                : n.type === 'journal' && v.trackers !== undefined
-                  ? withTrackerContent(n.trackers, v.trackers)
-                  : undefined;
+                : n.type === 'card' && v.card !== undefined
+                  ? withCardExtras(n.trackers, cardExtrasOf({ card: v.card }))
+                  : n.type === 'ssh-key' && v.ssh !== undefined
+                    ? withSshExtras(n.trackers, sshExtrasOf({ ssh: v.ssh }))
+                    : n.type === 'journal' && v.trackers !== undefined
+                      ? withTrackerContent(n.trackers, v.trackers)
+                      : undefined;
               return { title: v.title, body: v.body, tags: v.tags, ...(trackers ? { trackers } : {}) };
             };
             const restored = { ...current, ...patchFor(current) };
@@ -10365,7 +11301,18 @@ function AuthenticatedView({
             // version a pull stored while the snapshot was on its way is in no
             // version yet, so the restore stops rather than replace it, and the
             // dialog says it did not happen.
-            const replaced = (n: LocalNote) => JSON.stringify([n.title, n.body, n.tags, n.type === 'login' ? (n.trackers?.login ?? null) : null]);
+            const replaced = (n: LocalNote) => JSON.stringify([
+              n.title,
+              n.body,
+              n.tags,
+              n.type === 'login'
+                ? (n.trackers?.login ?? null)
+                : n.type === 'card'
+                  ? (n.trackers?.card ?? null)
+                  : n.type === 'ssh-key'
+                    ? (n.trackers?.ssh ?? null)
+                    : null,
+            ]);
             const journalValues = (n: LocalNote) => withTrackerContent(undefined, n.trackers ?? {});
             const patch = await updateNoteFrom(id, (row) =>
               replaced(row) === replaced(current)
@@ -10740,23 +11687,25 @@ function AuthenticatedView({
         </ConfirmModal>
         );
       })()}
-      {wikiLinkAmbiguous !== null && (
-        <ConfirmModal
-          title={t('ambiguousLink.title')}
-          confirmLabel={t('common:actions.close')}
-          // Nothing to decline: the modal reports a state, it does not ask.
-          cancelLabel={null}
-          variant="info"
-          onConfirm={() => setWikiLinkAmbiguous(null)}
-          onClose={() => setWikiLinkAmbiguous(null)}
-        >
-          <Trans
-            i18nKey="notes:ambiguousLink.body"
-            values={{ title: wikiLinkAmbiguous }}
-            components={{ highlight: <span className="font-medium text-pn" /> }}
+      {wikiLinkAmbiguous !== null && (() => {
+        const matches = resolveNoteLinkMatches(liveNotes, wikiLinkAmbiguous.title, noteLinkName);
+        if (matches.length === 0) return null;
+        return (
+          <AmbiguousLinkModal
+            title={wikiLinkAmbiguous.title}
+            matches={matches}
+            isNoteLocked={isNoteLocked}
+            folderNames={folderNames}
+            onSelect={(match) => {
+              const heading = wikiLinkAmbiguous.heading;
+              setWikiLinkAmbiguous(null);
+              if (match.id !== selectedId) revealNote(match);
+              if (heading !== null) setPendingHeading({ noteId: match.id, heading });
+            }}
+            onClose={() => setWikiLinkAmbiguous(null)}
           />
-        </ConfirmModal>
-      )}
+        );
+      })()}
       {wikiLinkCreatePending !== null && (
         <ConfirmModal
           title={t('createNote.title')}
@@ -10816,6 +11765,7 @@ function AuthenticatedView({
           section={importExportModal.tab === 'restore' ? 'backup' : 'transfer'}
           initialTab={importExportModal.tab}
           initialRestoreFile={importExportModal.file}
+          onOpenHealthSync={() => openTrackerSettings('health')}
           notes={allNotes}
           calendarFeeds={feedsControl}
           onImportFolders={mergeImportedFolders}
@@ -10914,7 +11864,8 @@ function AuthenticatedView({
             onDismiss: () => mutateSettings((prev) => (prev.clipperHintDismissed ? prev : { ...prev, clipperHintDismissed: true })),
             onSetUp: () => {
               clipper.closeClipWindow();
-              setSettingsCategory('browser');
+              setSettingsCategory('downloads');
+              setSettingsRow({ id: 'browser.install', tab: 'extension', flash: false });
               setShowSettings(true);
             },
           }}
@@ -10932,11 +11883,21 @@ function AuthenticatedView({
           title={burnTarget.title}
           body={burnTarget.body}
           fields={burnTarget.fields}
+          color={burnTarget.color}
           imagesStripped={burnTarget.stripped}
           isMobile={isMobile}
           onCreated={() => recordAdminEvent(supabase, 'export', 'burn')}
           onOpenSync={() => { setBurnTarget(null); setSettingsCategory('me'); setShowSettings(true); }}
           onClose={() => setBurnTarget(null)}
+        />
+      )}
+      {notesNoReach && OwnStorageNoReachNoticeLazy && (
+        <OwnStorageNoReachNoticeLazy
+          hidden={exportProgress !== null || showSettings || showSyncOptions}
+          onBackup={() => void freshEncryptedFullBackup(allNotes)}
+          onOpenDevices={() => { setSettingsCategory('me'); setShowSettings(true); }}
+          onOpenPlan={() => { setSettingsCategory('plan'); setShowSettings(true); }}
+          onOpenStorage={openOwnStorage}
         />
       )}
       {dmsWipe && (
@@ -11056,7 +12017,8 @@ function AuthenticatedView({
               const view = (Object.keys(VIEW_NOTE_TYPES) as View[]).find((v) => VIEW_NOTE_TYPES[v]?.includes(n.type));
               return view ? sidebarViewRows(tShell).find((r) => r.key === view) : undefined;
             }}
-            canOpenInTab={tabsShown}
+            canOpenInTab
+            forceNewTab={quickSwitcherInTab}
             onOpen={(n, inTab) => (inTab ? openInTab([n.id]) : revealNote(n))}
             linkOf={(n) => (opensBookmarkOnClick(n, isNoteLocked(n)) ? parseLinkBody(n.body).url || null : null)}
             onEditLink={(n) => { void handleSelectView('bookmarks').then(() => selectBookmarkForEdit(n.id)); }}
@@ -11136,6 +12098,8 @@ function AuthenticatedView({
               ...(quickAddAt ?? {}),
               folders: userSettings.folders.map((f) => ({ id: f.id, name: f.name })),
               spaces: spacesOn,
+              alertsUnlocked: proUnlocked(auth.isPro),
+              onUpgradeAlerts: () => setShowUpgrade({ trigger: 'alerts' }),
               onCreate: (q, type) => void createFromQuickAdd(q, type),
               onAppend: (n, lines, asTasks) => void handleAppendFromQuickAdd(n, lines, asTasks),
               onAppendNew: (title, lines) => void handleNewListFromQuickAdd(title, lines),
@@ -11188,8 +12152,14 @@ function AuthenticatedView({
               },
             }}
             remote={quickSwitcherRemote ? attachRemoteNinja : undefined}
+            learn={{
+              onOverview: helpMenuActions.onNinja,
+              onQuickTasks: helpMenuActions.onQuickTasks,
+              onQuickEvents: helpMenuActions.onQuickEvents,
+            }}
             onClose={() => {
               setQuickSwitcherQuery(null);
+              setQuickSwitcherInTab(false);
               setQuickAddAt(null);
               setQuickSwitcherMount((n) => n + 1);
               if (quickSwitcherRemote) {
