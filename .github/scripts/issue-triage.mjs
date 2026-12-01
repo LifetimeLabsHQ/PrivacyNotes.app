@@ -132,7 +132,7 @@ export function extractIndexTitles(indexText) {
   return titles;
 }
 
-/** Extracts release headings and Source: anchors from changelog.md. */
+/** Extracts release headings and Source: anchors from changelog.md (only anchored URLs take a release title). */
 export function extractChangelogSources(changelogText) {
   const sources = new Map();
   let currentHeading = '';
@@ -142,7 +142,7 @@ export function extractChangelogSources(changelogText) {
       currentHeading = h[1].trim();
       continue;
     }
-    const s = /^Source:\s*(https:\/\/privacynotes\.app\/changelog\S*)/.exec(line.trim());
+    const s = /^Source:\s*(https:\/\/privacynotes\.app\/changelog#\S+)/.exec(line.trim());
     if (s) {
       const url = s[1].trim();
       sources.set(url, currentHeading ? `Changelog: ${currentHeading}` : 'Changelog');
