@@ -19,21 +19,19 @@ export function getViewOrder(): readonly View[] {
   return viewOrder;
 }
 
-/** Rows that keep their place at the top, in this order, whatever the stored
- *  order says: Home, then All. Spec: docs/internal/specs/dashboard.md (section 2) */
-const PINNED_TOP: readonly View[] = ['dashboard', 'home'];
-
 /**
- * Rows in the person's order. Home and All stay first. A view
- * the stored order does not name (a pillar added later, or one this platform
- * lacked when the order was saved) keeps its place after the row it follows
- * by default, so a new pillar never lands at the end of somebody's list.
+ * Rows in the person's order. Home and All sit first by default and can both
+ * be moved freely in Settings > Lists > Sidebar and All (#1088). A view
+ * the stored order does not name (a pillar added later, an older order that
+ * omitted Home/All, or one this platform lacked when the order was saved)
+ * keeps its place after the row it follows by default, so a new pillar never
+ * lands at the end of somebody's list.
  */
 export function orderViews<T extends { key: View }>(rows: T[], order: readonly View[]): T[] {
   const byKey = new Map(rows.map((r) => [r.key, r]));
-  const placed = [...new Set(order)].filter((k) => !PINNED_TOP.includes(k) && byKey.has(k));
+  const placed = [...new Set(order)].filter((k) => byKey.has(k));
   rows.forEach((r, i) => {
-    if (PINNED_TOP.includes(r.key) || placed.includes(r.key)) return;
+    if (placed.includes(r.key)) return;
     let at = 0;
     for (let j = i - 1; j >= 0; j--) {
       const p = placed.indexOf(rows[j]!.key);
@@ -44,8 +42,7 @@ export function orderViews<T extends { key: View }>(rows: T[], order: readonly V
     }
     placed.splice(at, 0, r.key);
   });
-  const top = PINNED_TOP.filter((k) => byKey.has(k)).map((k) => byKey.get(k)!);
-  return [...top, ...placed.map((k) => byKey.get(k)!)];
+  return placed.map((k) => byKey.get(k)!);
 }
 
 /** The stored order after moving `key` to `to`, an index in the sidebar rows. */

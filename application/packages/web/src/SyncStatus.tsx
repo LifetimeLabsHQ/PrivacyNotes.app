@@ -183,6 +183,7 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
   const { t } = useTranslation('settings');
   const online = useOnlineStatus();
   const pendingUploads = usePendingUploads();
+  const refusedUploads = pendingUploads.refused ?? 0;
   // Subscribed here, at the leaf, so a sync-pass status flip renders only
   // this pill instead of the whole NotesView tree (backlog #141).
   const syncing = useSyncing();
@@ -358,6 +359,12 @@ export function SyncStatus({ size = 20, onOpen, tipPosition = 'above-start', tip
             body: <ArrowsClockwise size={size} className="text-pn-muted opacity-60 motion-safe:animate-spin [animation-duration:2s]" />,
             tip: t('syncStatus.uploading'),
             aria: t('syncStatus.pendingBlobs', { count: pendingUploads.count }),
+          }
+      : refusedUploads > 0
+        ? {
+            body: <SyncArrowsIcon mark="warning" size={size} className="text-warning" />,
+            tip: t('syncStatus.notBackedUp'),
+            aria: t('syncStatus.refusedFilesAria', { count: refusedUploads }),
           }
         : {
             body: <ArrowsClockwise size={size} className="text-success" />,

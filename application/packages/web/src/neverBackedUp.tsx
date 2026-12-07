@@ -6,6 +6,7 @@ import { Callout } from './ui';
 import { countUnsyncedNotes } from './notesRepo';
 import { countUnopenedCopiesHere } from './unopenedNotes';
 import { deriveDisplayTitle } from './notesViewUtils';
+import { attachmentLinks, unescapeMarkdownText } from './fileNames';
 import { isDemoMode } from './demo';
 import { getPushFailures } from './pushFailures';
 
@@ -92,6 +93,159 @@ export function describeOnlyHere(t: (...args: [key: string] | [key: string, opts
  *  bytes are the only copy. The dedup tables are never sealed, so a value
  *  filter reads them without the key. */
 const blobOnlyHere = (r: { pendingUpload?: number }) => r.pendingUpload === 1 || r.pendingUpload === 2;
+
+type UnsyncedFileStatus = 'refused' | 'quota' | 'uploading';
+
+interface UnsyncedFileItem {
+  uuid: string;
+  kind: 'image' | 'attachment';
+  status: UnsyncedFileStatus;
+  /** Filename when available and safe to show (never read from a PIN-protected note). */
+  filename: string | null;
+  /** Live note that references this file, if any. */
+  noteId: string | null;
+  /** Display title of the owning note (stored title only when PIN-protected). */
+  noteTitle: string | null;
+  /** True when the owning note is a standalone Files entry (type === 'file'). */
+  standalone: boolean;
+}
+
+const FILE_STATUS_RANK: Record<UnsyncedFileStatus, number> = {
+  refused: 0,
+  quota: 1,
+  uploading: 2,
+};
+
+const NO_UNSYNCED_FILES: UnsyncedFileItem[] = [];
+
+/**
+ * Every picture and attachment that exists on this device only (waiting to
+ * upload, blocked by storage quota, or permanently refused by the server),
+ * with its filename and owning note resolved from local IndexedDB. Ordered
+ * most-urgent first (refused, quota-blocked, uploading). Never reveals
+ * filenames or body text from PIN-protected notes.
+ */
+export async function listUnsyncedFiles(): Promise<UnsyncedFileItem[]> {
+  if (isDemoMode()) return [];
+  const [imgRows, attRows] = await Promise.all([
+    db.imageDedup.filter(blobOnlyHere).toArray(),
+    db.attachmentDedup.filter(blobOnlyHere).toArray(),
+  ]);
+  if (imgRows.length === 0 && attRows.length === 0) return [];
+
+  const byUuid = new Map<string, { uuid: string; kind: 'image' | 'attachment'; status: UnsyncedFileStatus }>();
+  const addRow = (kind: 'image' | 'attachment', r: { uuid: string; pendingUpload?: number; quotaBlocked?: number }) => {
+    const status: UnsyncedFileStatus =
+      r.pendingUpload === 2 ? 'refused' : r.quotaBlocked === 1 ? 'quota' : 'uploading';
+    const prev = byUuid.get(r.uuid);
+    if (!prev || FILE_STATUS_RANK[status] < FILE_STATUS_RANK[prev.status]) {
+      byUuid.set(r.uuid, { uuid: r.uuid, kind, status });
+    }
+  };
+  for (const r of imgRows) addRow('image', r);
+  for (const r of attRows) addRow('attachment', r);
+
+  const entries = [...byUuid.values()];
+  const attUuids = entries.filter((e) => e.kind === 'attachment').map((e) => e.uuid);
+  const cachedAtts = attUuids.length > 0 ? await db.attachmentCache.bulkGet(attUuids) : [];
+  const cachedNameByUuid = new Map<string, string>();
+  for (let i = 0; i < attUuids.length; i++) {
+    const name = cachedAtts[i]?.meta?.name?.trim();
+    if (name) cachedNameByUuid.set(attUuids[i]!, name);
+  }
+
+  const wanted = new Set(byUuid.keys());
+  const ownerByUuid = new Map<string, { note: LocalNote; linkName: string | null }>();
+  await db.notes
+    .where('deleted')
+    .equals(0)
+    .each((note) => {
+      if (!note.body) return;
+      let links: ReturnType<typeof attachmentLinks> | null = null;
+      for (const uuid of wanted) {
+        if (!note.body.includes(uuid)) continue;
+        const existing = ownerByUuid.get(uuid);
+        if (existing) {
+          const existingGated = existing.note.pinProtected === 1;
+          const nextGated = note.pinProtected === 1;
+          // Prefer a non-PIN note over a PIN-protected one, and a standalone
+          // Files entry over an embedded copy so Open lands on the file itself.
+          if (!existingGated && (nextGated || existing.note.type === 'file')) continue;
+        }
+        let linkName: string | null = null;
+        if (note.pinProtected !== 1) {
+          if (links === null) links = attachmentLinks(note.body);
+          const match = links.find((l) => l.uuid === uuid);
+          const cleaned = match ? unescapeMarkdownText(match.name).trim() : '';
+          if (cleaned) linkName = cleaned;
+        }
+        ownerByUuid.set(uuid, { note, linkName });
+      }
+    });
+
+  return entries
+    .map((e): UnsyncedFileItem => {
+      const owner = ownerByUuid.get(e.uuid);
+      if (owner) {
+        const gated = owner.note.pinProtected === 1;
+        const standalone = owner.note.type === 'file';
+        return {
+          uuid: e.uuid,
+          kind: e.kind,
+          status: e.status,
+          filename: gated ? null : (owner.linkName ?? cachedNameByUuid.get(e.uuid) ?? null),
+          noteId: owner.note.id,
+          noteTitle: deriveDisplayTitle(owner.note, gated),
+          standalone,
+        };
+      }
+      return {
+        uuid: e.uuid,
+        kind: e.kind,
+        status: e.status,
+        filename: cachedNameByUuid.get(e.uuid) ?? null,
+        noteId: null,
+        noteTitle: null,
+        standalone: false,
+      };
+    })
+    .sort((a, b) => FILE_STATUS_RANK[a.status] - FILE_STATUS_RANK[b.status]);
+}
+
+/** Reactive list of files on this device only, while `active`. */
+export function useUnsyncedFiles(active: boolean): UnsyncedFileItem[] {
+  const [files, setFiles] = useState<UnsyncedFileItem[]>(NO_UNSYNCED_FILES);
+  useEffect(() => {
+    if (!active) {
+      setFiles(NO_UNSYNCED_FILES);
+      return;
+    }
+    const sub = liveQuery(listUnsyncedFiles).subscribe({
+      next: setFiles,
+      error: () => setFiles(NO_UNSYNCED_FILES),
+    });
+    return () => sub.unsubscribe();
+  }, [active]);
+  return files;
+}
+
+/** Human-readable label for an unsynced file in sign-out and ID & Sync. */
+export function formatUnsyncedFileLabel(
+  item: UnsyncedFileItem,
+  t: (...args: [key: string] | [key: string, opts: Record<string, unknown>]) => string,
+): string {
+  const fallback = item.kind === 'image'
+    ? t('media:attachment.imageAlt')
+    : t('media:attachment.fallbackName');
+  if (item.standalone) {
+    return item.filename || item.noteTitle || fallback;
+  }
+  const base = item.filename || fallback;
+  if (item.noteTitle) {
+    return t('settings:syncPanel.fileInNote', { name: base, note: item.noteTitle });
+  }
+  return base;
+}
 
 /**
  * The notes and blobs a full wipe of this device destroys. The two wipes a

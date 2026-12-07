@@ -191,7 +191,14 @@ function toImportedNote(
 function finalizePlacesImport(
   source: ImporterId,
   notes: ImportedNote[],
-  stats: { tracks: number; places: number; skippedNoCoords: number; skippedInvalid: number; warnings: string[] },
+  stats: {
+    tracks: number;
+    places: number;
+    leftOut: string[];
+    skippedNoCoords: number;
+    skippedInvalid: number;
+    warnings: string[];
+  },
 ): ParsedImport {
   const transforms: string[] = [];
   if (stats.tracks > 0) transforms.push(msg('importedTracks', { count: stats.tracks }));
@@ -224,6 +231,7 @@ function finalizePlacesImport(
   const warnings = [...stats.warnings];
   if (stats.skippedNoCoords > 0) warnings.push(msg('skippedNoCoords', { count: stats.skippedNoCoords }));
   if (stats.skippedInvalid > 0) warnings.push(msg('skippedInvalid', { count: stats.skippedInvalid }));
+  for (const file of stats.leftOut) warnings.push(sharedMsg('partLeftOut', { file }));
 
   return {
     notes,
@@ -248,13 +256,16 @@ function isZipFile(file: File): boolean {
   return lower.endsWith('.zip') || lower.endsWith('.kmz') || file.type === 'application/zip' || file.type === 'application/vnd.google-earth.kmz';
 }
 
+/** `file` names the file in the import log when the items cap left part of it out. */
 function appendItems(
-  items: readonly ParsedGeoItem[],
+  { items, truncated }: { items: readonly ParsedGeoItem[]; truncated?: true },
+  file: string,
   notes: ImportedNote[],
-  counters: { tracks: number; places: number },
+  counters: { tracks: number; places: number; leftOut: string[] },
   nowIso: string,
   fallbackFolder?: string[],
 ): void {
+  if (truncated) counters.leftOut.push(file);
   for (const raw of items) {
     const item: ParsedGeoItem =
       fallbackFolder && fallbackFolder.length > 0 && (!raw.folderPath || raw.folderPath.length === 0)
@@ -277,7 +288,7 @@ async function readFileText(file: File): Promise<string> {
 async function parseGpxRaw(file: File, onProgress?: (s: string) => void): Promise<ParsedImport> {
   const nowIso = new Date().toISOString();
   const notes: ImportedNote[] = [];
-  const counters = { tracks: 0, places: 0 };
+  const counters = { tracks: 0, places: 0, leftOut: [] as string[] };
   let skippedNoCoords = 0;
   let skippedInvalid = 0;
   const warnings: string[] = [];
@@ -300,7 +311,7 @@ async function parseGpxRaw(file: File, onProgress?: (s: string) => void): Promis
         const parsed = parseGpxXml(text, fileStem(rel) + '.gpx');
         skippedNoCoords += parsed.skippedNoCoords;
         skippedInvalid += parsed.skippedInvalid;
-        appendItems(parsed.items, notes, counters, nowIso, dirFolderPath(rel));
+        appendItems(parsed, rel, notes, counters, nowIso, dirFolderPath(rel));
       } catch {
         skippedInvalid++;
       }
@@ -312,7 +323,7 @@ async function parseGpxRaw(file: File, onProgress?: (s: string) => void): Promis
       const parsed = parseGpxXml(text, file.name);
       skippedNoCoords += parsed.skippedNoCoords;
       skippedInvalid += parsed.skippedInvalid;
-      appendItems(parsed.items, notes, counters, nowIso);
+      appendItems(parsed, file.name, notes, counters, nowIso);
     } catch (err) {
       throw translateGeoError(err, 'notGpx');
     }
@@ -349,11 +360,11 @@ function formatStravaActivityLines(row: {
   if (row.activityType) summary.push(`**Activity:** ${escapeTypedTags(row.activityType)}`);
   if (row.distanceRaw) {
     const km = Number(row.distanceRaw);
-    if (Number.isFinite(km) && km > 0) summary.push(`**Distance:** ${km.toFixed(1)} km`);
+    if (Number.isFinite(km) && km > 0) summary.push(`**Distance:** ${formatTrackDistance(km * 1000)}`);
   }
   if (row.elevationRaw) {
     const m = Number(row.elevationRaw);
-    if (Number.isFinite(m) && m > 0) summary.push(`**Elevation gain:** +${Math.round(m)} m`);
+    if (Number.isFinite(m) && m > 0) summary.push(`**Elevation gain:** +${formatTrackElevation(m)}`);
   }
   if (row.movingTimeRaw) {
     const sec = Number(row.movingTimeRaw);
@@ -367,7 +378,7 @@ function formatStravaActivityLines(row: {
 async function parseStravaRaw(file: File, onProgress?: (s: string) => void): Promise<ParsedImport> {
   const nowIso = new Date().toISOString();
   const notes: ImportedNote[] = [];
-  const counters = { tracks: 0, places: 0 };
+  const counters = { tracks: 0, places: 0, leftOut: [] as string[] };
   let skippedNoCoords = 0;
   let skippedInvalid = 0;
   const warnings: string[] = [];
@@ -380,7 +391,7 @@ async function parseStravaRaw(file: File, onProgress?: (s: string) => void): Pro
       const parsed = parseGpxXml(text, file.name);
       skippedNoCoords += parsed.skippedNoCoords;
       skippedInvalid += parsed.skippedInvalid;
-      appendItems(parsed.items, notes, counters, nowIso);
+      appendItems(parsed, file.name, notes, counters, nowIso);
     } catch (err) {
       throw translateGeoError(err, 'notStrava');
     }
@@ -447,6 +458,7 @@ async function parseStravaRaw(file: File, onProgress?: (s: string) => void): Pro
               ? await gunzipText(await zipEntryBytes(zip.files[zipKey]!), zipKey)
               : await zipEntryText(zip.files[zipKey]!);
             const gpx = parseGpxXml(gpxText, fileStem(relFile) + '.gpx');
+            if (gpx.truncated) counters.leftOut.push(relFile);
             const first = gpx.items.find((it): it is ParsedGeoTrackItem => it.kind === 'track');
             if (first) {
               const track = csvCalories !== undefined && first.track.calories === undefined
@@ -508,7 +520,7 @@ async function parseStravaRaw(file: File, onProgress?: (s: string) => void): Pro
         ? await gunzipText(await zipEntryBytes(zip.files[key]!), key)
         : await zipEntryText(zip.files[key]!);
       const parsed = parseGpxXml(gpxText, fileStem(key) + '.gpx');
-      appendItems(parsed.items, notes, counters, nowIso, ['Strava']);
+      appendItems(parsed, key, notes, counters, nowIso, ['Strava']);
     } catch {
       skippedInvalid++;
     }
@@ -531,7 +543,7 @@ export const parseStrava = withBareLinks(parseStravaRaw);
 async function parseGoogleMapsRaw(file: File, onProgress?: (s: string) => void): Promise<ParsedImport> {
   const nowIso = new Date().toISOString();
   const notes: ImportedNote[] = [];
-  const counters = { tracks: 0, places: 0 };
+  const counters = { tracks: 0, places: 0, leftOut: [] as string[] };
   let skippedNoCoords = 0;
   let skippedInvalid = 0;
   let unlocatedCsvCount = 0;
@@ -539,9 +551,9 @@ async function parseGoogleMapsRaw(file: File, onProgress?: (s: string) => void):
 
   const lower = file.name.toLowerCase();
 
-  const handleCsv = async (csvText: string, listName: string) => {
+  const handleCsv = async (csvText: string, listName: string, fileName: string) => {
     const parsed = await parseGoogleMapsCsv(csvText, listName);
-    appendItems(parsed.items, notes, counters, nowIso);
+    appendItems(parsed, fileName, notes, counters, nowIso);
     for (const u of parsed.unlocated) {
       unlocatedCsvCount++;
       const lines: string[] = [];
@@ -576,16 +588,16 @@ async function parseGoogleMapsRaw(file: File, onProgress?: (s: string) => void):
         if (lp.endsWith('.kml')) {
           const parsed = parseKmlXml(text, stem + '.kml');
           skippedNoCoords += parsed.skippedNoCoords;
-          appendItems(parsed.items, notes, counters, nowIso, [stem]);
+          appendItems(parsed, path, notes, counters, nowIso, [stem]);
         } else if (lp.endsWith('.csv')) {
-          await handleCsv(text, stem);
+          await handleCsv(text, stem, path);
         } else if (lp.endsWith('.json') || lp.endsWith('.geojson')) {
           // Skip non-geo Takeout metadata files silently when inside a Takeout zip.
           if (!text.includes('"FeatureCollection"') && !text.includes('"Feature"')) continue;
           const parsed = parseGeoJson(text, stem + '.json', [stem]);
           skippedNoCoords += parsed.skippedNoCoords;
           skippedInvalid += parsed.skippedInvalid;
-          appendItems(parsed.items, notes, counters, nowIso);
+          appendItems(parsed, path, notes, counters, nowIso);
         }
       } catch {
         skippedInvalid++;
@@ -599,14 +611,14 @@ async function parseGoogleMapsRaw(file: File, onProgress?: (s: string) => void):
       if (lower.endsWith('.kml')) {
         const parsed = parseKmlXml(text, file.name);
         skippedNoCoords += parsed.skippedNoCoords;
-        appendItems(parsed.items, notes, counters, nowIso, [stem]);
+        appendItems(parsed, file.name, notes, counters, nowIso, [stem]);
       } else if (lower.endsWith('.csv')) {
-        await handleCsv(text, stem);
+        await handleCsv(text, stem, file.name);
       } else {
         const parsed = parseGeoJson(text, file.name, [stem]);
         skippedNoCoords += parsed.skippedNoCoords;
         skippedInvalid += parsed.skippedInvalid;
-        appendItems(parsed.items, notes, counters, nowIso);
+        appendItems(parsed, file.name, notes, counters, nowIso);
       }
     } catch (err) {
       throw translateGeoError(err, 'notGoogleMaps');
@@ -635,7 +647,7 @@ async function parseKmlOrGpxArchive(
 ): Promise<ParsedImport> {
   const nowIso = new Date().toISOString();
   const notes: ImportedNote[] = [];
-  const counters = { tracks: 0, places: 0 };
+  const counters = { tracks: 0, places: 0, leftOut: [] as string[] };
   let skippedNoCoords = 0;
   let skippedInvalid = 0;
   const warnings: string[] = [];
@@ -662,17 +674,17 @@ async function parseKmlOrGpxArchive(
         if (lp.endsWith('.kml')) {
           const parsed = parseKmlXml(text, fileStem(rel) + '.kml');
           skippedNoCoords += parsed.skippedNoCoords;
-          appendItems(parsed.items, notes, counters, nowIso, fallback);
+          appendItems(parsed, rel, notes, counters, nowIso, fallback);
         } else if (lp.endsWith('.gpx')) {
           const parsed = parseGpxXml(text, fileStem(rel) + '.gpx');
           skippedNoCoords += parsed.skippedNoCoords;
           skippedInvalid += parsed.skippedInvalid;
-          appendItems(parsed.items, notes, counters, nowIso, fallback);
+          appendItems(parsed, rel, notes, counters, nowIso, fallback);
         } else if (lp.endsWith('.geojson') || lp.endsWith('.json')) {
           const parsed = parseGeoJson(text, fileStem(rel) + '.geojson', fallback);
           skippedNoCoords += parsed.skippedNoCoords;
           skippedInvalid += parsed.skippedInvalid;
-          appendItems(parsed.items, notes, counters, nowIso);
+          appendItems(parsed, rel, notes, counters, nowIso);
         }
       } catch {
         skippedInvalid++;
@@ -686,16 +698,16 @@ async function parseKmlOrGpxArchive(
         const parsed = parseGpxXml(text, file.name);
         skippedNoCoords += parsed.skippedNoCoords;
         skippedInvalid += parsed.skippedInvalid;
-        appendItems(parsed.items, notes, counters, nowIso);
+        appendItems(parsed, file.name, notes, counters, nowIso);
       } else if (lower.endsWith('.geojson') || lower.endsWith('.json')) {
         const parsed = parseGeoJson(text, file.name);
         skippedNoCoords += parsed.skippedNoCoords;
         skippedInvalid += parsed.skippedInvalid;
-        appendItems(parsed.items, notes, counters, nowIso);
+        appendItems(parsed, file.name, notes, counters, nowIso);
       } else {
         const parsed = parseKmlXml(text, file.name);
         skippedNoCoords += parsed.skippedNoCoords;
-        appendItems(parsed.items, notes, counters, nowIso);
+        appendItems(parsed, file.name, notes, counters, nowIso);
       }
     } catch (err) {
       throw translateGeoError(err, wrongTypeKey);

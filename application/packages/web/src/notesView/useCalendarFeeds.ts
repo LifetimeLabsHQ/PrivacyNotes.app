@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { LocalNote } from '../db';
 import type { TokenSource } from '../sessionToken';
 import type { FeedState } from '../calendarFeedStore';
-import { liveCalendarFeeds, type CalendarFeeds } from '../calendarFeeds';
+import { feedPaused, liveCalendarFeeds, type CalendarFeeds } from '../calendarFeeds';
+import type { ItemStyles } from '../itemStyles';
 
 type Store = Pick<typeof import('../calendarFeedStore'), 'watchFeeds' | 'subscribeFeeds' | 'feedStates' | 'clearFeedStore'>;
 
@@ -12,19 +13,29 @@ const noStates = () => NO_STATES;
 
 /**
  * The calendars' side of the subscribed feeds (GitHub #619): the events of
- * every subscribed calendar, with the name of the calendar each comes from,
- * for `calendarIndex`. The store that downloads them (`calendarFeedStore.ts`)
- * loads only once the account has a feed, so an account without one carries
- * none of it on the boot path. The events live only while the vault is open.
+ * every active subscribed calendar, with the name of the calendar each comes
+ * from, for `calendarIndex`. Paused feeds (#1106) are hidden and skipped by
+ * background fetches. The store that downloads them (`calendarFeedStore.ts`)
+ * loads only once the account has an active feed, so an account without one
+ * carries none of it on the boot path. The events live only while the vault
+ * is open.
  * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
  */
-export function useCalendarFeeds(feeds: CalendarFeeds, token: TokenSource): { items: readonly LocalNote[]; feedOf: (n: LocalNote) => string | null } {
-  const live = useMemo(() => liveCalendarFeeds(feeds), [feeds]);
-  const key = live.map((f) => `${f.id}=${f.url}`).join('\n');
+export function useCalendarFeeds(
+  feeds: CalendarFeeds,
+  token: TokenSource,
+  styles: ItemStyles = {},
+): { items: readonly LocalNote[]; feedOf: (n: LocalNote) => string | null } {
+  const entries = useMemo(
+    () => liveCalendarFeeds(feeds).map((f) => ({ ...f, paused: feedPaused(styles, f.id) })),
+    [feeds, styles],
+  );
+  const activeCount = entries.reduce((n, f) => n + (f.paused ? 0 : 1), 0);
+  const key = entries.map((f) => `${f.id}=${f.paused ? '0' : '1'}=${f.url}`).join('\n');
   const [store, setStore] = useState<Store | null>(null);
 
   useEffect(() => {
-    if (store || live.length === 0) return;
+    if (store || activeCount === 0) return;
     let on = true;
     import('../calendarFeedStore').then(
       ({ watchFeeds, subscribeFeeds, feedStates, clearFeedStore }) => on && setStore({ watchFeeds, subscribeFeeds, feedStates, clearFeedStore }),
@@ -36,11 +47,11 @@ export function useCalendarFeeds(feeds: CalendarFeeds, token: TokenSource): { it
     return () => {
       on = false;
     };
-  }, [store, live.length]);
+  }, [store, activeCount]);
 
-  // `key` stands for `live`; the token reads the session when it runs.
+  // `key` stands for `entries`; the token reads the session when it runs.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => (store ? store.watchFeeds(live, token) : undefined), [store, key]);
+  useEffect(() => (store ? store.watchFeeds(entries, token) : undefined), [store, key]);
   useEffect(() => (store ? store.clearFeedStore : undefined), [store]);
 
   const all = useSyncExternalStore(store ? store.subscribeFeeds : noSubscribe, store ? store.feedStates : noStates, noStates);
@@ -48,7 +59,8 @@ export function useCalendarFeeds(feeds: CalendarFeeds, token: TokenSource): { it
   return useMemo(() => {
     const names = new Map<string, string>();
     const items: LocalNote[] = [];
-    for (const f of live) {
+    for (const f of entries) {
+      if (f.paused) continue;
       const s = all.get(f.id);
       if (!s) continue;
       for (const item of s.items) {
@@ -57,5 +69,5 @@ export function useCalendarFeeds(feeds: CalendarFeeds, token: TokenSource): { it
       }
     }
     return { items, feedOf: (n: LocalNote) => names.get(n.id) ?? null };
-  }, [live, all]);
+  }, [entries, all]);
 }

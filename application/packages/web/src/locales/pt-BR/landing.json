@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Open source, auditável",
     "headline": "<rotate /><br />Um app.<stroke>Criptografado.</stroke>",
-    "headlineSr": "Suas notas, tarefas, senhas, chaves SSH, cartões de crédito, diário, humor, medicação, arquivos, calendário, contatos, marcadores, recortes web e Markdown. Um app. Criptografado.",
+    "headlineSr": "Suas notas, tarefas, telas, senhas, chaves SSH, cartões de crédito, diário, humor, medicação, arquivos, calendário, contatos, marcadores, recortes web e Markdown. Um app. Criptografado.",
     "rotate": {
       "notes": "Suas <w>notas</w>.",
       "tasks": "Suas <w>tarefas</w>.",
+      "canvas": "Sua <w>tela</w>.",
       "vault": "Suas <w>senhas</w>.",
       "sshKeys": "Suas <w>chaves SSH</w>.",
       "cards": "Seus <w>cartões de crédito</w>.",
@@ -40,7 +41,7 @@
       "clipper": "Seus <w>recortes web</w>.",
       "markdown": "Seu <w>Markdown</w>."
     },
-    "subhead": "Notas, tarefas, senhas, diário, arquivos, calendário, contatos e marcadores, com controle de humor e medicação. Um só app privado.",
+    "subhead": "Notas, tarefas, telas, senhas, diário, arquivos, calendário, contatos e marcadores, com controle de humor e medicação. Um só app privado.",
     "tryDemo": "Testar a demonstração",
     "microcopy": "Grátis para sempre. Sem cartão de crédito. Entre com Google, Apple, GitHub ou só uma frase de recuperação.",
     "alreadyHaveVault": "Já tem um cofre? Entre",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "Os melhores dias vêm depois de 7 h de sono"
+    },
+    "canvas": {
+      "meta": "Mapa mental · 5 nós",
+      "root": "Viagem a Lisboa",
+      "b1": "Roteiros",
+      "b2": "Comida",
+      "b3": "Bagagem",
+      "b4": "Mapas",
+      "step1": "Escolher datas",
+      "step2": "Reservar hospedagem",
+      "step3": "Fazer as malas"
+    },
+    "spaces": {
+      "label": "Espaço ativo"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Mapas mentais, fluxogramas, quadros, moodboards, desenhos do Excalidraw e rabiscos à mão livre. Criptografados no seu dispositivo, pesquisáveis e grátis em todos os planos.",
+    "modesLabel": "Modos de prévia da tela",
+    "freeBadge": "Grátis em todos os planos",
+    "mindRoot": "Plano de lançamento",
+    "mindBranch1": "UX",
+    "mindBranch2": "Docs",
+    "mindBranch3": "QA",
+    "mindBranch4": "Lançamento",
+    "flowStart": "Nova ideia",
+    "flowCheck": "Escopo claro?",
+    "flowYes": "Construir",
+    "flowNo": "Esboçar antes",
+    "moodNoteTitle": "Papel quente",
+    "moodNoteBody": "Tinta suave, bordas nítidas, contraste calmo.",
+    "moodTask1": "Escolher paleta",
+    "moodTask2": "Testar o modo escuro",
+    "moodDoodleLabel": "Mão livre"
+  },
+  "spaces": {
+    "tileName": "Vários espaços",
+    "tileBlurb": "Divida sua biblioteca em até 6 espaços personalizáveis, cada um com nome, ícone, calendários filtrados e tema de cores próprios. Uma biblioteca criptografada, mostrada uma visão de cada vez.",
+    "switcherLabel": "Prévia de um espaço",
+    "chipSix": "Até 6 espaços",
+    "chipIcons": "Ícones personalizados",
+    "chipThemes": "Temas por espaço",
+    "chipCalendars": "Calendários filtrados",
+    "chipHide": "Ocultar sem excluir",
+    "chipOneKey": "Uma biblioteca criptografada",
+    "study": "Estudos",
+    "sideProject": "Projeto paralelo",
+    "foldersLabel": "Pastas visíveis",
+    "calendarLabel": "Filtro do calendário",
+    "themeLabel": "Tema do espaço",
+    "footerNote": "Mesma biblioteca criptografada · filtro de visualização no Pro",
+    "allFolders": "Casa, Receitas, Lançamento Q4, Clientes, Leitura, Lisboa",
+    "allEvent": "Todos os calendários assinados + pontos dos espaços",
+    "allTheme": "Tema padrão",
+    "personalFolders": "Casa, Receitas, Sem pasta",
+    "personalEvent": "Dentista · 09:30",
+    "personalTheme": "Creme Quente",
+    "workFolders": "Lançamento Q4, Clientes, Faturas",
+    "workEvent": "Reunião da equipe · 14:00",
+    "workTheme": "Azul Ardósia",
+    "studyFolders": "Biologia, Flashcards, Artigos",
+    "studyEvent": "Seminário do laboratório · 11:00",
+    "studyTheme": "Verde Floresta",
+    "sideProjectFolders": "Roadmap, Esboços, Versões",
+    "sideProjectEvent": "Corte da beta · sex",
+    "sideProjectTheme": "Papel Âmbar",
+    "travelFolders": "Lisboa, Voos, Bagagem",
+    "travelEvent": "Voo · sex 08:40",
+    "travelTheme": "Azul-petróleo Oceano"
   },
   "announcement": {
     "ossText": "Agora open source: o código completo do cliente. Web, desktop e mobile.",
@@ -136,6 +205,24 @@
     "sampleTask2": "Escrever o post do blog",
     "sampleTag": "#mãonamassa",
     "saving": "Salvando"
+  },
+  "sweep": {
+    "kicker": "Antes e depois",
+    "heading": "20 apps das Big Techs. Ou UM.",
+    "sub": "Continue rolando para varrê-los para a Lixeira.",
+    "countApps_one": "{{count}} app",
+    "countApps_other": "{{count}} apps",
+    "trashCount": "Lixeira ({{count}})",
+    "afterBody": "Um app no lugar de vinte, criptografado no seu dispositivo. Grátis para sempre, ou Pro uma vez só.",
+    "afterBadge": "20 apps das Big Techs movidos para a Lixeira",
+    "running_one": "{{count}} app aberto",
+    "running_other": "{{count}} apps abertos",
+    "trashAria": "Alternar a prévia de antes e depois",
+    "catBackups": "Backups",
+    "catPdf": "Editor de PDF",
+    "catPageScan": "Digitalização de páginas",
+    "catVoice": "Notas de voz",
+    "catGpx": "Rotas GPX"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI, para agentes de IA",
@@ -353,7 +440,7 @@
   },
   "pricing": {
     "freeSubLabel": "Sem cartão de crédito, sem prazo.",
-    "freeAllPillars": "Notas, tarefas, senhas, diário, arquivos, calendário, contatos e marcadores, com controle de humor e medicação",
+    "freeAllPillars": "Notas, tarefas, telas, senhas, diário, arquivos, calendário, contatos e marcadores, com controle de humor e medicação",
     "freeSync": "Sincronização entre 2 dispositivos",
     "freeVault": "50 MB de armazenamento, até 5 MB por arquivo",
     "freeImport": "Importação e exportação, incluindo Keep e Obsidian",
@@ -444,10 +531,13 @@
     "usKicker": "Tudo isso em um só app, criptografado no seu dispositivo.",
     "usFreeBig": "grátis para sempre",
     "usProOnce": "uma vez, seu para sempre",
-    "usProLine": "Todos os dispositivos, 50 versões de cada nota, notas bloqueadas com PIN, análises de bem-estar e 1 GB de armazenamento (20x o gratuito). Mais espaço a partir de US$ {{price}} por ano, a única coisa que cobramos anualmente."
+    "usProLine": "Todos os dispositivos, até 6 espaços personalizáveis, 50 versões de cada nota, notas bloqueadas com PIN, análises de bem-estar e 1 GB de armazenamento (20x o gratuito). Mais espaço a partir de US$ {{price}} por ano, a única coisa que cobramos anualmente."
   },
   "extras": {
     "kicker": "E também",
+    "canvasBoards": "Mapas mentais, fluxogramas e quadros",
+    "freehandDoodles": "Desenhos e rabiscos à mão livre",
+    "multipleSpaces": "Até 6 espaços personalizáveis",
     "fileVault": "Cofre de arquivos criptografado",
     "passwordVault": "Cofre de senhas",
     "cardStorage": "Armazenamento de cartões de crédito",

@@ -26,4 +26,8 @@ DST="$SCRIPT_DIR/../src-tauri/gen/android/app/src/main/res"
 [ -d "$DST" ] || { echo "skip: gen/android not initialized yet (pnpm android:init)"; exit 0; }
 
 cp -R "$SRC/." "$DST/"
+ALT_SRC="$SCRIPT_DIR/../src-tauri/icons/alt/android"
+if [ -d "$ALT_SRC" ]; then
+  cp -R "$ALT_SRC/." "$DST/"
+fi
 echo "Applied Android launcher icons to gen/android: $(ls "$SRC" | tr '\n' ' ')"

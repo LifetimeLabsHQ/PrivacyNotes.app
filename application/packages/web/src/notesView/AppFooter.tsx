@@ -115,7 +115,7 @@ function FooterUtilityGroup({
   return (
     <span className="inline-flex items-center gap-1">
       <FooterStatus ready={ready} onOpenSync={onOpenSync} storage={storage} ownStorage={ownStorage} tipPosition="above" />
-      <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} position="above" onClick={onLock} className={TOUCH_TARGET}>
+      <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} keys={lockReady ? keyText('lockApp') : undefined} position="above" onClick={onLock} className={TOUCH_TARGET}>
         <LockKey size={20} />
       </IconButton>
       <HelpMenuButton {...help} align="start" tipPosition="above" className={TOUCH_TARGET} />
@@ -177,7 +177,7 @@ export function SidebarFooterRow({ onOpenSettings, onOpenDesign, ready, onOpenSy
           )}
           {storage && <span className="flex [@media(hover:none)]:@max-[230px]/pn-sidebar:hidden"><QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={size} tipHostClassName="flex" /></span>}
           <SyncStatus ready={ready} onOpen={onOpenSync} ownStorage={ownStorage} size={size} tipPosition="above" tipHostClassName="flex" />
-          <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
+          <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} keys={lockReady ? keyText('lockApp') : undefined} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
             <LockKey size={size} />
           </IconButton>
           <HelpMenuButton {...help} iconSize={size} className={TOUCH_TARGET} tabIndex={tabIndex} />
@@ -200,7 +200,7 @@ export function SidebarFooterRow({ onOpenSettings, onOpenDesign, ready, onOpenSy
           mouse the icons are 32 px and all of them fit. */}
       {storage && <span className="flex [@media(hover:none)]:@max-[230px]/pn-sidebar:hidden"><QuotaRingButton usedBytes={storage.usedBytes} maxBytes={storage.maxBytes} onOpen={storage.onOpen} size={size} tipHostClassName="flex" /></span>}
       <SyncStatus ready={ready} onOpen={onOpenSync} ownStorage={ownStorage} size={size} tipPosition="above" tipHostClassName="flex" />
-      <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
+      <IconButton label={lockReady ? t('footer.lockApp') : t('footer.lockAppSetUp')} keys={lockReady ? keyText('lockApp') : undefined} onClick={onLock} className={TOUCH_TARGET} tabIndex={tabIndex}>
         <LockKey size={size} />
       </IconButton>
       <HelpMenuButton {...help} iconSize={size} className={TOUCH_TARGET} tabIndex={tabIndex} />

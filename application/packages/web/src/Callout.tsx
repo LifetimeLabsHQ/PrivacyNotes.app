@@ -32,7 +32,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { Node, mergeAttributes, InputRule } from '@tiptap/core';
+import { Node, mergeAttributes, InputRule, type Editor } from '@tiptap/core';
 import { ReactNodeViewRenderer, NodeViewWrapper, NodeViewContent, type NodeViewProps } from '@tiptap/react';
 import { Fragment, Slice, type Node as ProseMirrorNode, type NodeType } from '@tiptap/pm/model';
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from '@tiptap/pm/state';
@@ -41,7 +41,8 @@ import { GapCursor } from '@tiptap/pm/gapcursor';
 import { useTranslation } from 'react-i18next';
 import { CaretDown, CaretRight } from './icons';
 import { CALLOUT_BY_TYPE, canonicalCalloutType, type CalloutType } from './calloutTypes';
-import { COMPLETED_FOLD_META } from './calloutKeywords';
+import { shouldFocusEditorOnAction } from './softKeyboard';
+import { isCompletedFoldCallout } from './calloutKeywords';
 import { KanbanBoardView, KanbanColumnView, type KanbanOptions } from './KanbanBoard';
 import { BlockGrip } from './BlockGrip';
 import { isBoard, isColumn, kanbanNormalizePlugin } from './kanban';
@@ -233,7 +234,7 @@ function CalloutView(props: NodeViewProps) {
   // shows the type as the default title). The title is the first child.
   const titleEmpty =
     node.firstChild?.type.name === 'calloutTitle' && node.firstChild.content.size === 0;
-  const isCompletedFold = type === 'fold' && String(node.attrs.meta ?? '').toLowerCase() === COMPLETED_FOLD_META;
+  const isCompletedFold = isCompletedFoldCallout(type, node.attrs.meta);
   let completedCount = 0;
   if (isCompletedFold) {
     node.forEach((child) => {
@@ -573,8 +574,9 @@ export const Callout = Node.create<KanbanOptions>({
           // A first line that looks like a title becomes the title (#740).
           // Grabbed from `state` because the transaction below deletes the
           // selection before we can use it.
-          const split = state.selection.empty ? null : splitSelectionTitle(state.selection.content(), titleType);
-          const wrapped = split ? split.body : state.selection.empty ? null : state.selection.content();
+          const selected = state.selection.empty ? null : unwrapUntitledCallout(state.selection.content());
+          const split = selected ? splitSelectionTitle(selected, titleType) : null;
+          const wrapped = split ? split.body : selected;
           const title = split ? titleType.create(null, split.title) : titleType.createAndFill();
           const body = paragraph.createAndFill();
           if (!title || !body) return false;
@@ -809,6 +811,34 @@ export const Callout = Node.create<KanbanOptions>({
 });
 
 /**
+ * Toolbar picker action (#1084): on a callout's title line (or a selection
+ * starting in a title and staying inside that callout), change its type;
+ * anywhere else (outside a callout, or inside its body), insert a new callout
+ * so the toolbar nests callouts just like `[!` and `/callout`.
+ * Spec: docs/contrib/callouts.md (toolbar picker nesting)
+ */
+export function applyToolbarCallout(editor: Editor, type: CalloutType): boolean {
+  const { $from, $to } = editor.state.selection;
+  const focus = shouldFocusEditorOnAction(editor.view?.dom);
+  if ($from.parent.type.name === 'calloutTitle') {
+    const calloutDepth = $from.depth - 1;
+    const box = calloutDepth > 0 ? $from.node(calloutDepth) : null;
+    if (box?.type.name === 'callout') {
+      const sameCallout =
+        $from.sameParent($to) ||
+        ($to.depth >= calloutDepth && $to.before(calloutDepth) === $from.before(calloutDepth));
+      if (sameCallout) {
+        if (isBoard(box) || isColumn(box)) return false;
+        const chain = editor.chain();
+        return (focus ? chain.focus() : chain).setCalloutType(type).run();
+      }
+    }
+  }
+  const chain = editor.chain();
+  return (focus ? chain.focus() : chain).insertCallout(type).run();
+}
+
+/**
  * A copy keeps every parent of the selection, so lines copied from a callout's
  * body arrive inside a callout. When the title is not in the copy, the reader
  * selected text and not the box: the copy is the body blocks alone, in both
@@ -817,17 +847,20 @@ export const Callout = Node.create<KanbanOptions>({
  * walked.
  */
 function unwrapUntitledCallout(slice: Slice): Slice {
-  const walk = (content: Fragment, depth: number, onEnd: boolean): { content: Fragment; onEnd: boolean } | null => {
-    const first = content.firstChild;
-    if (!first || depth >= slice.openStart) return null;
-    const alsoEnd = onEnd && content.childCount === 1 && depth < slice.openEnd;
-    if (first.type.name === 'callout' && first.firstChild?.type.name !== 'calloutTitle') {
-      return { content: first.content.append(content.cut(first.nodeSize)), onEnd: alsoEnd };
-    }
-    const inner = walk(first.content, depth + 1, alsoEnd);
-    return inner && { content: content.replaceChild(0, first.copy(inner.content)), onEnd: inner.onEnd };
-  };
-  const out = walk(slice.content, 0, true);
-  if (!out) return slice;
-  return new Slice(out.content, slice.openStart - 1, out.onEnd ? slice.openEnd - 1 : slice.openEnd);
+  let cur = slice;
+  while (true) {
+    const walk = (content: Fragment, depth: number, onEnd: boolean): { content: Fragment; onEnd: boolean } | null => {
+      const first = content.firstChild;
+      if (!first || depth >= cur.openStart) return null;
+      const alsoEnd = onEnd && content.childCount === 1 && depth < cur.openEnd;
+      if (first.type.name === 'callout' && first.firstChild?.type.name !== 'calloutTitle') {
+        return { content: first.content.append(content.cut(first.nodeSize)), onEnd: alsoEnd };
+      }
+      const inner = walk(first.content, depth + 1, alsoEnd);
+      return inner && { content: content.replaceChild(0, first.copy(inner.content)), onEnd: inner.onEnd };
+    };
+    const out = walk(cur.content, 0, true);
+    if (!out) return cur;
+    cur = new Slice(out.content, cur.openStart - 1, out.onEnd ? cur.openEnd - 1 : cur.openEnd);
+  }
 }

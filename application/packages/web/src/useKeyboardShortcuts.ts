@@ -84,6 +84,7 @@ export interface KeyboardShortcutHandlers {
   // Settings & sync
   setShowSettings: (v: boolean) => void;
   syncNow?: () => void;
+  lockApp?: () => void;
 
   // Settings > Hotkeys, and whether ? opened it on its own (open now)
   openHotkeys: () => void;
@@ -307,7 +308,7 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
   // it does not use must not step the list or start a command while the
   // focus is in it. Keys it does use never arrive: it cancels them.
   // Spec: docs/internal/specs/drawing.md (section 3)
-  const typing = isEditableTarget(e.target) || (e.target instanceof Element && !!e.target.closest('.excalidraw'));
+  const typing = isEditableTarget(e.target) || (e.target instanceof Element && !!e.target.closest('.excalidraw, .pn-canvas-host, .react-flow, .pn-doodle-item'));
   const is = (id: keyof typeof APP_KEYS) => matchesKey(e, APP_KEYS[id], typing);
 
   // ── Commands that run anywhere, including in a text field ──
@@ -438,6 +439,10 @@ function runShortcut(e: KeyboardEvent, h: KeyboardShortcutHandlers): boolean | t
   }
   if (is('syncNow')) {
     if (!behind) h.syncNow?.();
+    return true;
+  }
+  if (is('lockApp')) {
+    if (!behind) h.lockApp?.();
     return true;
   }
   if (is('toggleTheme')) {

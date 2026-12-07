@@ -45,7 +45,7 @@ export function PicturePicker({ items, onPick, onClose }: {
       title={t('picker.title')}
       onClose={onClose}
       maxWidth="max-w-lg"
-      maxHeight="max-h-[calc(100dvh-2rem)]"
+      maxHeight="max-h-full"
       bodyClassName={`flex-1 min-h-0 overflow-y-auto px-5 pb-3${items.length === 0 ? ' pt-3' : ''}`}
       search={
         items.length > 0

@@ -16,6 +16,7 @@ import { Shapes } from './icons';
 import { atomDeleteKeys } from './editorAtomKeys';
 import { PathGlyph } from './looks/LookGlyph';
 import { emojiChar, useLookPaths } from './looks/lookIconsLoader';
+import { shouldFocusEditorOnAction } from './softKeyboard';
 import { INLINE_ICON_ID, inlineIconId, inlineIconMarkdown } from './editorIconSyntax';
 
 /** Minimal typing for the markdown-it inline state the rule touches. */
@@ -119,9 +120,11 @@ export function insertInlineIcon(editor: Editor, id: string): void {
   const { storedMarks, selection } = editor.state;
   const marks = (storedMarks ?? selection.$from.marks()).map((m) => m.toJSON());
   const emoji = emojiChar(id);
+  const chain = editor.chain();
+  const runChain = shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain;
   if (emoji) {
-    editor.chain().focus().insertContent({ type: 'text', text: emoji, marks }).run();
+    runChain.insertContent({ type: 'text', text: emoji, marks }).run();
     return;
   }
-  editor.chain().focus().insertContent({ type: 'inlineIcon', attrs: { id }, marks }).run();
+  runChain.insertContent({ type: 'inlineIcon', attrs: { id }, marks }).run();
 }

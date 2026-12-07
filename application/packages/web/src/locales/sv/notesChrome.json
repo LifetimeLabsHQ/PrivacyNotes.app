@@ -28,6 +28,10 @@
       "configured": "Lagringen är full. Vissa anteckningar kunde inte synkas. Frigör utrymme eller lägg till mer lagring.",
       "unconfigured": "Lagringen är full. Vissa anteckningar kunde inte synkas. Frigör utrymme genom att rensa anteckningar."
     },
+    "itemLimit": {
+      "free": "Gränsen för antal objekt är nådd ({{freeLimit}} objekt). Vissa nya objekt kunde inte synkas. Töm papperskorgen, radera objekt eller uppgradera till Pro för upp till {{proLimit}} objekt.",
+      "pro": "Gränsen för antal objekt är nådd ({{proLimit}} objekt). Vissa nya objekt kunde inte synkas. Töm papperskorgen eller radera objekt för alltid för att frigöra platser."
+    },
     "deletedSpace": "Utrymmet från raderade filer kommer tillbaka ungefär ett dygn efter att du har raderat dem.",
     "manageStorage": "Hantera lagring",
     "viewUsage": "Visa användning"

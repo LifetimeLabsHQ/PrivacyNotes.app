@@ -20,6 +20,7 @@ import { ContextMenu, useContextMenu, type ContextMenuItem } from './ContextMenu
 import { COLOR_MENU_WIDTH, ColorSwatchRow, IconButton } from './ui';
 import { BackRow } from './ui/BackRow';
 import { ActionItem, Group, OptionsMenu, ToggleItem } from './OptionsMenu';
+import { loadLocalSettings } from './userSettings';
 import type { LookColor } from './itemStyles';
 import {
   ArrowLeft,
@@ -42,6 +43,7 @@ import { useLookPaths } from './looks/lookIconsLoader';
 import { columnColorOf } from './calloutKeywords';
 import { BlockGrip } from './BlockGrip';
 import { activeColumnsAt } from './columns';
+import { shouldFocusEditorOnAction } from './softKeyboard';
 import { readKanbanPref, writeKanbanPref } from './editorPrefs';
 import { DEFAULT_COLORS, slotName, startLayout } from './kanbanLayout';
 import {
@@ -85,9 +87,8 @@ export function insertKanbanBoard(editor: TipTapEditor, t: TFunction) {
   if (activeColumnsAt(editor.state)) return;
   const { names, colors, icons, checkboxes, syncDone } = startLayout(t);
   const count = names.length as 3 | 4;
-  editor
-    .chain()
-    .focus()
+  const chain = editor.chain();
+  (shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain)
     .command(({ tr, state, dispatch }) => {
       const board = makeBoard(state.schema, names, colors, icons, { checkboxes, syncDone });
       if (dispatch) {
@@ -186,7 +187,7 @@ export function KanbanBoardView({ node, editor, getPos, extension }: NodeViewPro
           onSelect: () => {
             if (i === column || !editor.isEditable) return;
             const tr = editor.state.tr;
-            if (moveCard(tr, pos, i)) editor.view.dispatch(tr);
+            if (moveCard(tr, pos, i, undefined, { stampDone: loadLocalSettings().taskDoneStamp })) editor.view.dispatch(tr);
           },
         })),
       ];

@@ -123,6 +123,7 @@
     "subtitle": "Až 50 verzií na položku. Najstaršie sa odstraňujú automaticky.",
     "replacedSubtitle": "Text, ktorý synchronizácia nahradila na tomto zariadení, uchovaný tu {{days}} dní.",
     "replacedBySync": "Nahradené synchronizáciou",
+    "replacedTotp": "Uložené pred zmenou 2FA",
     "empty": "Zatiaľ žiadna história. Verzie pribudnú po ďalšej úprave. Vráť sa neskôr.",
     "loadFailed": "Históriu sa nepodarilo načítať. Skontroluj pripojenie a skús to znova.",
     "selectPrompt": "Vyber verziu na náhľad.",

@@ -27,7 +27,7 @@ import { isImeComposing } from './imeComposing';
 import { toLocalIso } from './notesViewUtils';
 import { formatDay } from './intlFormat';
 import { Switch } from './Switch';
-import { EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_BTN, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_SELECT, SectionEyebrow, SettingsSegmented, SettingsTabStrip, settingsTabClass, settingsChipClass, ResetDefaultsButton } from './settingsUI';
+import { EYEBROW_ICON_ROW, EyebrowGlyph, ROW_TITLE, RowTitle, SETTINGS_BTN, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_ROW, SETTINGS_SELECT, SectionEyebrow, SettingsSegmented, SettingsTabStrip, settingsTabClass, settingsChipClass, ResetDefaultsButton, ToggleChip } from './settingsUI';
 import { Badge, Button, Callout, DeleteButton, EditRow, FeedbackButton, GlyphTile, IconButton, IconUpgrade, ItemSwitcher, ProTip, SubViewHeader, TextField, type SwitcherItem } from './ui';
 import { TimeInput } from './CalendarSettings';
 import { setCheckInCardShown, setMedicationCardShown, useMedicationCardShown } from './checkInCardSwitch';
@@ -841,8 +841,8 @@ function MedicationsTab({
             muted={!!state}
             meta={(
               <>
-                {unlocked && ringing.includes(m.id) && !m.asNeeded && <BellSimple className="shrink-0" aria-label={t('medication.remind')} />}
-                <span className="truncate">{state ? `${state} · ${meta}` : meta}</span>
+                {unlocked && ringing.includes(m.id) && !m.asNeeded && <BellSimple className="shrink-0 mt-0.5" aria-label={t('medication.remind')} />}
+                <span className="break-words">{state ? `${state} · ${meta}` : meta}</span>
               </>
             )}
             actions={(
@@ -945,16 +945,20 @@ function ListRow({ mark, title, aside, meta, muted, actions }: {
   actions: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-divider bg-surface-2 ps-3 pe-1.5 py-1.5">
-      {mark}
-      <div className={`min-w-0 flex-1 ${muted ? 'opacity-60' : ''}`}>
-        <span className="flex items-center gap-1.5 min-w-0">
-          <span className="truncate text-body font-medium text-pn">{title}</span>
-          {aside && <span className="shrink-0 text-meta text-pn-muted">{aside}</span>}
-        </span>
-        <span className="flex items-center gap-1.5 min-w-0 text-meta text-pn-muted">{meta}</span>
+    <div className="flex flex-wrap sm:flex-nowrap items-start sm:items-center gap-2 rounded-md border border-divider bg-surface-2 ps-3 pe-1.5 py-2">
+      <div className="flex items-start gap-2 min-w-0 flex-1">
+        {mark}
+        <div className={`min-w-0 flex-1 ${muted ? 'opacity-60' : ''}`}>
+          <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
+            <span className="break-words leading-snug text-body font-medium text-pn">{title}</span>
+            {aside && <span className="break-words text-meta text-pn-muted">{aside}</span>}
+          </span>
+          <span className="flex items-start gap-1.5 min-w-0 text-meta text-pn-muted leading-snug mt-0.5">{meta}</span>
+        </div>
       </div>
-      {actions}
+      <div className="flex items-center gap-1 shrink-0 ms-auto">
+        {actions}
+      </div>
     </div>
   );
 }
@@ -1001,22 +1005,6 @@ function CheckInSection() {
       </div>
     </div>
     </>
-  );
-}
-
-/**
- * One switch of the pane, a toggle chip in the look of the emotion and factor
- * chips: a check and a soft tint when on, one text weight either way, and
- * chips wrap without orphan rows. A tracker's chip carries its icon in its
- * chart color, so the pane doubles as the legend of the charts.
- */
-function ToggleChip({ on, label, color, icon, onToggle }: { on: boolean; label: string; color?: string; icon?: ReactNode; onToggle: () => void }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onToggle} className={`${settingsChipClass(on)} gap-1.5`}>
-      {on && <Check size={12} aria-hidden="true" />}
-      {icon && <span aria-hidden="true" className="inline-flex shrink-0" style={color ? { color } : undefined}>{icon}</span>}
-      {label}
-    </button>
   );
 }
 

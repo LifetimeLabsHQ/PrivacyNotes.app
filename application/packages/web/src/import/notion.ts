@@ -191,8 +191,11 @@ function extractDbRowTags(body: string): string[] {
   return normalizeTagList(rawTags);
 }
 
-/** Collect all cleaned non-junk file entries from a zip (expanding one level of nested Notion export zips). */
-async function collectZipEntries(file: File): Promise<Map<string, JSZip.JSZipObject>> {
+/**
+ * Collect all cleaned non-junk file entries from a zip (expanding one level of nested Notion export zips).
+ * `truncated` says `MAX_INNER_ZIPS` left part zips out, so the import can say so.
+ */
+async function collectZipEntries(file: File): Promise<{ entries: Map<string, JSZip.JSZipObject>; truncated: boolean }> {
   const budget = new ImportBudget();
   const outer = await openZip(file, budget);
   await refusePrivacyNotesBackupZip(outer);
@@ -211,7 +214,10 @@ async function collectZipEntries(file: File): Promise<Map<string, JSZip.JSZipObj
 
   const hasDoc = [...entries.keys()].some((p) => /\.(?:md|html?)$/i.test(p));
   if (!hasDoc) {
-    const innerZips = [...entries.entries()].filter(([p]) => /\.zip$/i.test(p)).slice(0, MAX_INNER_ZIPS);
+    const zips = [...entries.entries()].filter(([p]) => /\.zip$/i.test(p));
+    let truncated = false;
+    if (zips.length > MAX_INNER_ZIPS) truncated = true;
+    const innerZips = zips.slice(0, MAX_INNER_ZIPS);
     if (innerZips.length > 0) {
       const merged = new Map<string, JSZip.JSZipObject>();
       for (const [, entry] of innerZips) {
@@ -220,10 +226,10 @@ async function collectZipEntries(file: File): Promise<Map<string, JSZip.JSZipObj
         await refusePrivacyNotesBackupZip(inner);
         readInto(inner, merged);
       }
-      if (merged.size > 0) return merged;
+      if (merged.size > 0) return { entries: merged, truncated };
     }
   }
-  return entries;
+  return { entries, truncated: false };
 }
 
 interface NotionDoc {
@@ -243,7 +249,7 @@ export const parseNotion = withBareLinks(readNotion);
 
 async function readNotion(file: File, onProgress?: (msg: string) => void): Promise<ParsedImport> {
   onProgress?.(i18n.t('importLog:shared.readingZip'));
-  const entries = await collectZipEntries(file);
+  const { entries, truncated } = await collectZipEntries(file);
 
   const mdPaths = [...entries.keys()].filter((p) => /\.md$/i.test(p)).sort();
   const htmlPaths = [...entries.keys()].filter((p) => /\.html?$/i.test(p)).sort();
@@ -548,6 +554,7 @@ async function readNotion(file: File, onProgress?: (msg: string) => void): Promi
   if (counts.deadLinks) warnings.push(msg('deadLinks', { count: counts.deadLinks }));
   if (counts.untitled) warnings.push(i18n.t('importLog:shared.missingTitle', { count: counts.untitled }));
   if (tooLarge) warnings.push(mediaTooLargeWarning(tooLarge));
+  if (truncated) warnings.push(i18n.t('importLog:shared.partLeftOut', { file: file.name }));
 
   const parsed: ParsedImport = {
     notes,

@@ -31,6 +31,14 @@
     <string name="pn_af_save_subtitle">Encrypted on this device and added to your Vault next time you open PrivacyNotes.</string>
     <string name="pn_af_save_button">Save login</string>
     <string name="pn_af_create_new_login">Create a new login</string>
+    <string name="pn_af_save_and_fill">Save &amp; fill</string>
+    <string name="pn_af_use_password">Use password</string>
+    <string name="pn_af_password_rules_note">Adjusted to match this site\'s password rules</string>
+    <string name="pn_af_password_too_long">Passwords can be at most 1,000 characters.</string>
+    <string name="pn_af_update_existing_login">Update an existing login</string>
+    <string name="pn_af_uppercase_label">Uppercase letters</string>
+    <string name="pn_af_lowercase_label">Lowercase letters</string>
+    <string name="pn_af_open_privacy_notes_action">Search or add in PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Save passkey in PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Link app to this login?</string>
     <string name="pn_af_pin_app_confirm_body">Pin {{package}}\'s signing certificate to \"{{name}}\" so it matches automatically next time.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA code copied</string>
     <string name="pn_af_create_passkey_button">Save passkey</string>
+    <string name="pn_af_add_login">Add login</string>
+    <string name="pn_af_regenerate">Regenerate</string>
+    <string name="pn_af_show_password">Show password</string>
+    <string name="pn_af_hide_password">Hide password</string>
+    <string name="pn_af_generate_password">Generate password</string>
+    <string name="pn_af_length_label">Length</string>
+    <string name="pn_af_digits_label">Digits</string>
+    <string name="pn_af_symbols_label">Symbols</string>
+    <string name="pn_af_password_placeholder">Enter password</string>
+    <string name="pn_af_update_title">Update saved password?</string>
+    <string name="pn_af_update_button">Update password</string>
     <string name="pn_af_active_one">Active - {{count}} login ready offline</string>
     <string name="pn_af_active_other">Active - {{count}} logins ready offline</string>
 </resources>

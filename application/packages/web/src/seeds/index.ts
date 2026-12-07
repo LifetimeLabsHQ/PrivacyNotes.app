@@ -66,6 +66,15 @@ export function seedDayIso(name: string | undefined, now = new Date()): string |
   return toLocalIso(new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() - back, 12));
 }
 
+/**
+ * A seed body's `{{day+N}}` and `{{day-N}}` become the local ISO day N days
+ * from now, so a dated task in a starter note never ages into an overdue one.
+ */
+export function seedBodyDays(body: string, now = new Date()): string {
+  return body.replace(/\{\{day([+-]\d+)\}\}/g, (_, n: string) =>
+    toLocalIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + Number(n), 12)));
+}
+
 export interface SeedDoc {
   /** File stem, e.g. `welcome`. The same stem names the file in every locale. */
   stem: string;

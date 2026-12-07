@@ -8,7 +8,8 @@
     "commandGenerate": "Wygeneruj hasło i skopiuj je",
     "commandSaveBookmark": "Zapisz stronę jako zakładkę",
     "commandSaveTabs": "Zapisz otwarte karty jako zakładki",
-    "commandNewNote": "Napisz nową notatkę"
+    "commandNewNote": "Napisz nową notatkę",
+    "commandAddLogin": "Dodaj login dla tej strony"
   },
   "menu": {
     "savePageNote": "Zapisz stronę jako notatkę",
@@ -97,7 +98,7 @@
     "none": "Brak loginów dla tej strony.",
     "off": "Loginy są wyłączone w tej przeglądarce. Włącz Sejf przy jej łączeniu.",
     "copyCode": "Kopiuj kod 2FA",
-    "fill": "Wypełnij",
+    "fill": "Autouzupełnij",
     "usernameCopied": "Skopiowano nazwę użytkownika",
     "passwordCopied": "Skopiowano hasło",
     "codeCopied": "Skopiowano kod 2FA",
@@ -107,9 +108,13 @@
     "search": "Szukaj we wszystkich loginach",
     "noMatch": "Żaden login nie pasuje.",
     "openSite": "Otwórz stronę",
+    "savedFor": "Zapisane dla {{site}}",
     "duplicate": "Masz już login dla tej strony z tą nazwą użytkownika.",
     "editTitle": "Edytuj login",
     "saved": "Zmiany zapisane.",
+    "scanQrTab": "Skanuj QR na stronie",
+    "qrDropPasteHint": "Możesz też upuścić lub wkleić zrzut ekranu z kodem QR.",
+    "qrReadFailed": "Nie znaleziono czytelnego kodu QR 2FA. Upewnij się, że kod QR jest widoczny na stronie, albo wklej zrzut ekranu.",
     "wrong_few": "Błędnie. W tym miesiącu zostały {{count}} próby, zanim ta przeglądarka zostanie odłączona.",
     "wrong_many": "Błędnie. W tym miesiącu zostało {{count}} prób, zanim ta przeglądarka zostanie odłączona."
   },
@@ -155,13 +160,21 @@
     "expiryCopied": "Skopiowano datę ważności",
     "cvvCopied": "Skopiowano kod zabezpieczający",
     "publicKeyCopied": "Skopiowano klucz publiczny",
+    "nameCopied": "Skopiowano imię i nazwisko",
+    "emailCopied": "Skopiowano e-mail",
+    "phoneCopied": "Skopiowano telefon",
+    "addressCopied": "Skopiowano adres",
     "autoLock": "Automatyczna blokada",
-    "lockHeader": "Zablokuj sejf po",
     "clearClipboard": "Wyczyść schowek",
     "unlockToCopy": "Odblokuj, aby skopiować",
     "omniboxDefault": "Szukaj %s w sejfie PrivacyNotes",
     "omniboxUnlock": "Odblokuj PrivacyNotes, aby szukać",
     "moreOptions": "Więcej opcji",
+    "waitingForApp": "Czeka na aplikację",
+    "waitingForAppTitle_many": "{{count}} zmian czeka na PrivacyNotes",
+    "waitingForAppTitle_one": "1 zmiana czeka na PrivacyNotes",
+    "waitingForAppBody": "Otwórz PrivacyNotes na dowolnym urządzeniu, aby dokończyć synchronizację z Sejfem i innymi przeglądarkami.",
+    "waitingForAppTitle_few": "{{count}} zmiany czekają na PrivacyNotes",
     "editNotSaved": "Twoja zmiana w {{name}} nie dotarła do Sejfu, więc login zachowuje stare wartości. Edytuj go ponownie, aby zapisać zmianę.",
     "editCustomFieldsHelp": "Nowe pola zostaną dodane przy następnej synchronizacji. Istniejące pola zostają w PrivacyNotes.",
     "customFieldTooLong": "Nazwa pola własnego (maks. 200) lub wartość (maks. 4000) jest za długa."
@@ -169,6 +182,10 @@
   "cards": {
     "addTitle": "Dodaj kartę",
     "editTitle": "Edytuj kartę"
+  },
+  "identities": {
+    "addTitle": "Dodaj tożsamość",
+    "editTitle": "Edytuj tożsamość"
   },
   "ssh": {
     "addTitle": "Dodaj klucz SSH",
@@ -190,7 +207,8 @@
     "notSet": "Nie ustawiono",
     "addressBar": "Szukaj w sejfie z paska adresu",
     "change": "Zmień skróty",
-    "changeHint": "Skróty klawiszowe przechowuje twoja przeglądarka. Zmień skrót tam albo przypisz klawisz akcji, która go nie ma.",
+    "changeHint": "Zarządzaj skrótami lub ustaw je w przeglądarce.",
+    "macOptionHint": "Na Macu skróty z Option wpisują symbole, gdy aktywne jest pole tekstowe. Zamiast tego przełącz na Control+Shift.",
     "loginHint": "<key/> wypełnia ten login. Na stronie bez pola logowania kopiuje nazwę użytkownika, a potem hasło.",
     "loginHintMany": "<key/> wypełnia login na górze listy.<br/>Naciśnij ponownie w ciągu 3 sekund, aby wypełnić następny."
   },
@@ -203,6 +221,7 @@
     "copyFailed": "Nie udało się skopiować",
     "loginSaved": "Zapisano login",
     "cardSaved": "Zapisano kartę",
+    "identitySaved": "Zapisano tożsamość",
     "sshSaved": "Zapisano klucz SSH",
     "vaultNextSync": "Pojawi się w Sejfie przy następnej synchronizacji",
     "noteSaved": "Zapisano notatkę",
@@ -214,13 +233,20 @@
     "notFilled": "Nie wypełniono",
     "couldNot": "Nie udało się wypełnić",
     "nothing": "Brak pola logowania na tej stronie",
+    "nothingIdentity": "Brak pasujących pól formularza na tej stronie",
     "signup": "Ten formularz prosi o nowe hasło",
     "insecure": "Ta strona nie jest bezpieczna (http)",
     "otherAccount": "Strona prosi o inne konto",
     "tooLong": "Pole na stronie jest za krótkie",
     "copyInstead": "Zamiast tego skopiuj wartości",
     "usernameOnly": "Wypełniono nazwę użytkownika",
-    "usernameOnlyNext": "Wybierz ponownie Wypełnij, aby wpisać hasło"
+    "usernameOnlyNext": "Wybierz ponownie Wypełnij, aby wpisać hasło",
+    "pageChanged": "Strona się zmieniła. Otwórz okno ponownie.",
+    "nowShowing": "Teraz wyświetlane: {{site}}",
+    "mismatchTitle": "Wypełnić na {{site}}?",
+    "mismatchBody": "Ten login jest zapisany dla {{saved}}. Wypełnij tylko wtedy, gdy ufasz {{site}}.",
+    "mismatchBodyNoUrl": "Ten login nie ma zapisanej strony. Wypełnij tylko wtedy, gdy ufasz {{site}}.",
+    "fillAnyway": "Wypełnij mimo to"
   },
   "settings": {
     "codes": "Kody 2FA",
@@ -230,9 +256,45 @@
     "iconsHelp": "Przez nasze proxy: widzi domenę, nigdy ciebie.",
     "disconnect": "Odłącz rozszerzenie",
     "biometric": "Odblokowanie biometryczne",
+    "biometricAuto": "Pytaj przy otwarciu",
+    "biometricAutoHelp": "Uruchamiaj odblokowanie biometryczne, gdy otwiera się zablokowane okienko.",
     "biometricPin": "Wpisz swój PIN, aby je skonfigurować.",
     "biometricPasscode": "Wpisz swój kod dostępu, aby je skonfigurować.",
-    "biometricOff": "Odblokowanie biometryczne jest wyłączone"
+    "biometricOff": "Odblokowanie biometryczne jest wyłączone",
+    "biometricRedo": "Odblokowanie biometryczne wymaga ponownej konfiguracji. Włącz je ponownie w Ustawieniach.",
+    "inlineMenu": "Menu autouzupełniania w polach",
+    "inlineMenuFocus": "Gdy pole jest zaznaczone",
+    "inlineMenuClick": "Po kliknięciu ikony",
+    "autofillOnPageLoad": "Autouzupełnianie po wczytaniu strony",
+    "autofillOnPageLoadDesc": "Automatycznie wypełniaj pasujące loginy, gdy strona się otworzy.",
+    "askToSaveLogins": "Pytaj o zapisanie loginów",
+    "askToSaveLoginsDesc": "Proponuj zapisanie nowych loginów, gdy się logujesz lub rejestrujesz.",
+    "askToUpdatePasswords": "Pytaj o aktualizację haseł",
+    "askToUpdatePasswordsDesc": "Proponuj aktualizację loginu, gdy zmieniasz jego hasło.",
+    "copyTotpOnFill": "Kopiuj kod 2FA po autouzupełnieniu",
+    "copyTotpOnFillDesc": "Kopiuje bieżący kod 2FA do schowka przy wypełnianiu loginu.",
+    "neverSaveDomains": "Nigdy nie zapisuj na tych stronach"
+  },
+  "inline": {
+    "listLabel": "Sugestie autouzupełniania PrivacyNotes",
+    "viewItem": "Pokaż element",
+    "suggestedPassword": "Sugerowane hasło",
+    "fillPassword": "Wypełnij hasło",
+    "saveGenerated": "Zapisz login w PrivacyNotes",
+    "httpWarning": "Niezaszyfrowana strona HTTP"
+  },
+  "notify": {
+    "saveTitle": "Zapisać ten login?",
+    "updateTitle": "Zaktualizować zapisane hasło?",
+    "unlockTitle": "Odblokować PrivacyNotes, aby zapisać ten login?",
+    "updateButton": "Zaktualizuj hasło",
+    "saveAsNew": "Zapisz jako nowy",
+    "neverHere": "Nigdy nie zapisuj tutaj",
+    "unlockButton": "Odblokuj, aby zapisać",
+    "updated": "Zaktualizowano login",
+    "updateFailed": "Nie udało się zaktualizować tego loginu.",
+    "editTip": "Edytuj dane przed zapisaniem",
+    "neverTip": "Nigdy nie proponuj zapisywania na tej stronie"
   },
   "passkey": {
     "saveTitle": "Zapisać passkey dla {{site}}?",

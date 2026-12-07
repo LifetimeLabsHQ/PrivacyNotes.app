@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">Cifrado en este dispositivo y añadido a tu Bóveda la próxima vez que abras PrivacyNotes.</string>
     <string name="pn_af_save_button">Guardar inicio de sesión</string>
     <string name="pn_af_create_new_login">Crear un nuevo inicio de sesión</string>
+    <string name="pn_af_save_and_fill">Guardar y rellenar</string>
+    <string name="pn_af_use_password">Usar contraseña</string>
+    <string name="pn_af_password_rules_note">Ajustada a las reglas de contraseña de este sitio</string>
+    <string name="pn_af_password_too_long">Las contraseñas pueden tener como máximo 1000 caracteres.</string>
+    <string name="pn_af_update_existing_login">Actualizar un inicio de sesión existente</string>
+    <string name="pn_af_uppercase_label">Letras mayúsculas</string>
+    <string name="pn_af_lowercase_label">Letras minúsculas</string>
+    <string name="pn_af_open_privacy_notes_action">Buscar o añadir en PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">¿Guardar passkey en PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">¿Vincular esta app a este inicio de sesión?</string>
     <string name="pn_af_pin_app_confirm_body">Asocia el certificado de firma de {{package}} a \"{{name}}\" para que coincida automáticamente la próxima vez.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Código 2FA copiado</string>
     <string name="pn_af_create_passkey_button">Guardar passkey</string>
+    <string name="pn_af_add_login">Añadir inicio de sesión</string>
+    <string name="pn_af_regenerate">Regenerar</string>
+    <string name="pn_af_show_password">Mostrar contraseña</string>
+    <string name="pn_af_hide_password">Ocultar contraseña</string>
+    <string name="pn_af_generate_password">Generar contraseña</string>
+    <string name="pn_af_length_label">Longitud</string>
+    <string name="pn_af_digits_label">Dígitos</string>
+    <string name="pn_af_symbols_label">Símbolos</string>
+    <string name="pn_af_password_placeholder">Introduce la contraseña</string>
+    <string name="pn_af_update_title">¿Actualizar la contraseña guardada?</string>
+    <string name="pn_af_update_button">Actualizar contraseña</string>
     <string name="pn_af_active_one">Activo - {{count}} inicio de sesión listo sin conexión</string>
     <string name="pn_af_active_other">Activo - {{count}} inicios de sesión listos sin conexión</string>
 </resources>

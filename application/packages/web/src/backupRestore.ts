@@ -9,8 +9,10 @@ import {
   WATER_UNITS, WEIGHT_UNITS, type CustomTrackerTemplate, type FactorDef, type MedicationTemplate, type TrackerSettings,
 } from './trackerTypes';
 import { CALENDAR_FEED_MAX, liveCalendarFeeds, mergeCalendarFeeds, validateCalendarFeeds, type CalendarFeeds } from './calendarFeeds';
-import { clampFutureStamps } from './registers';
+import { clampFutureStamps, type RegisterMap } from './registers';
+import { mergeSpaceSlotsRestore, validateSpaceSlots } from './spaces';
 import { hasAnyOwnHome, mergeDashboardSettings, readDashboardSetting, validateDashboardSetting, type DashboardSetting } from './dashboard/dashboardLayout';
+import { defaultTemplatesEqual, mergeDefaultTemplates, validateDefaultTemplates, type DefaultTemplatesSetting } from './templates/defaultTemplates';
 import type { ItemStyles } from './itemStyles';
 import type { CustomThemes } from './customThemes';
 import type { CustomHabitDef } from './habitList';
@@ -23,6 +25,7 @@ type TrackerSetup = Pick<TrackerSettings, 'activeBuiltins' | 'habits' | 'archive
  *  key to this list or to a written reason for staying out. */
 export interface CarriedSettings {
   itemStyles?: ItemStyles;
+  spaceSlots?: RegisterMap;
   customThemes?: CustomThemes;
   customIcons?: CustomIcons;
   themeIcons?: CustomIcons;
@@ -33,9 +36,12 @@ export interface CarriedSettings {
   favoriteTags?: string[];
   calendarFeeds?: CalendarFeeds;
   dashboard?: DashboardSetting;
+  defaultTemplates?: DefaultTemplatesSetting;
   agentFolder?: string | null;
   trackerSetup?: TrackerSetup;
 }
+
+export type RawCarriedSettings = { [K in keyof CarriedSettings]?: unknown };
 
 /** What a backup made now carries, from the settings as they stand. One
  *  function, so the manual export and the automatic backup write the same. */
@@ -47,6 +53,7 @@ export function carriedSettings(s: UserSettings): CarriedSettings {
   const t = s.trackerSettings as UserSettings['trackerSettings'] | undefined;
   return {
     itemStyles: s.itemStyles,
+    spaceSlots: s.spaceSlots,
     customThemes: s.customThemes,
     customIcons: s.customIcons,
     themeIcons: s.themeIcons,
@@ -57,6 +64,7 @@ export function carriedSettings(s: UserSettings): CarriedSettings {
     favoriteTags: s.favoriteTags,
     calendarFeeds: s.calendarFeeds,
     dashboard: s.dashboard,
+    defaultTemplates: s.defaultTemplates,
     agentFolder: s.agentFolder,
     ...(t ? {
       trackerSetup: {
@@ -79,7 +87,7 @@ export function backupSettingsKey(s: UserSettings): string {
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A group of settings the restore preview names (`preview.backupSetting.*`). */
-export type BackupSettingName = 'calendarFeeds' | 'dashboard' | 'itemStyles' | 'customThemes' | 'favoriteTags' | 'medications' | 'trackers' | 'agentFolder';
+export type BackupSettingName = 'calendarFeeds' | 'dashboard' | 'itemStyles' | 'spaces' | 'customThemes' | 'favoriteTags' | 'medications' | 'trackers' | 'agentFolder';
 
 /**
  * The settings a backup file brings, in the order the restore preview names
@@ -88,15 +96,19 @@ export type BackupSettingName = 'calendarFeeds' | 'dashboard' | 'itemStyles' | '
  * or a stock Home layout is not named, and the tracker setup only when it is
  * not the setup of a new account.
  */
-export function backupSettingsNames(raw: { itemStyles?: unknown; customThemes?: unknown; customIcons?: unknown; themeIcons?: unknown; factors?: unknown; customHabits?: unknown; medications?: unknown; customTrackers?: unknown; favoriteTags?: unknown; calendarFeeds?: unknown; dashboard?: unknown; agentFolder?: unknown; trackerSetup?: unknown }): BackupSettingName[] {
+export function backupSettingsNames(raw: RawCarriedSettings): BackupSettingName[] {
   const filled = (v: unknown) => Array.isArray(v) && v.length > 0;
   const fresh = defaultTrackerSettings();
   const setup = raw.trackerSetup && typeof raw.trackerSetup === 'object' ? (raw.trackerSetup as Record<string, unknown>) : null;
   const setupChanged = !!setup && ((['activeBuiltins', 'habits', 'weightUnit', 'waterUnit', 'caffeineUnit', 'bloodGlucoseUnit'] as const).some((k) => k in setup && !same(setup[k], fresh[k])) || filled(setup.archivedMedications));
+  const takeableSpaces = Object.entries(validateSpaceSlots(raw.spaceSlots)).some(
+    ([key, reg]) => reg.v !== null && !(key.endsWith('.on') && reg.v === '0'),
+  );
   const has: Record<BackupSettingName, boolean> = {
     calendarFeeds: liveCalendarFeeds(validateCalendarFeeds(raw.calendarFeeds)).length > 0,
     dashboard: ((d) => readDashboardSetting(d) !== null || hasAnyOwnHome(d))(validateDashboardSetting(raw.dashboard)),
     itemStyles: Object.keys(validateItemStyles(raw.itemStyles)).length > 0 || Object.keys(validateCustomIcons(raw.customIcons)).length > 0,
+    spaces: takeableSpaces,
     customThemes: Object.keys(validateCustomThemes(raw.customThemes)).length > 0 || Object.keys(validateCustomIcons(raw.themeIcons)).length > 0,
     favoriteTags: filled(raw.favoriteTags),
     medications: filled(raw.medications),
@@ -120,11 +132,15 @@ export function backupSettingsNames(raw: { itemStyles?: unknown; customThemes?: 
  */
 function restoredSetup(
   prev: UserSettings,
-  backup: { favoriteTags?: unknown; calendarFeeds?: unknown; dashboard?: unknown; agentFolder?: unknown; trackerSetup?: unknown },
+  backup: RawCarriedSettings,
   /** The folder tree as this restore leaves it. */
   folders: readonly { id: string }[],
 ): Partial<UserSettings> {
   const out: Partial<UserSettings> = {};
+  if (backup.spaceSlots !== undefined) {
+    const { next, changed } = mergeSpaceSlotsRestore(prev.spaceSlots, validateSpaceSlots(backup.spaceSlots));
+    if (changed) out.spaceSlots = next;
+  }
   if (Array.isArray(backup.favoriteTags)) {
     const have = new Set(prev.favoriteTags);
     const add = backup.favoriteTags.filter((t): t is string => typeof t === 'string' && t.length <= 200 && !have.has(t));
@@ -144,6 +160,10 @@ function restoredSetup(
   if (backup.dashboard !== undefined) {
     const merged = mergeDashboardSettings(prev.dashboard, validateDashboardSetting(backup.dashboard));
     if (!same(merged, prev.dashboard)) out.dashboard = merged;
+  }
+  if (backup.defaultTemplates !== undefined) {
+    const merged = mergeDefaultTemplates(prev.defaultTemplates, validateDefaultTemplates(backup.defaultTemplates));
+    if (!defaultTemplatesEqual(merged, prev.defaultTemplates)) out.defaultTemplates = merged;
   }
   if (prev.agentFolder === null && typeof backup.agentFolder === 'string' && folders.some((f) => f.id === backup.agentFolder)) {
     out.agentFolder = backup.agentFolder;
@@ -180,7 +200,7 @@ function restoredSetup(
  */
 export function settingsAfterRestore(
   prev: UserSettings,
-  raw: { folders?: unknown; itemStyles?: unknown; customThemes?: unknown; customIcons?: unknown; themeIcons?: unknown; factors?: unknown; customHabits?: unknown; medications?: unknown; customTrackers?: unknown; favoriteTags?: unknown; calendarFeeds?: unknown; dashboard?: unknown; agentFolder?: unknown; trackerSetup?: unknown },
+  raw: RawCarriedSettings & { folders?: unknown },
 ): UserSettings {
   // A file's stamps are never later than now, or its entries would win
   // every later merge and the person could no longer change them.

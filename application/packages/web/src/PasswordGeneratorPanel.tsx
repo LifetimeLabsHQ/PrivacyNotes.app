@@ -9,7 +9,7 @@ import {
   loadBip39Wordlist,
   type Bip39WordlistLang,
 } from '@notes/shared';
-import { ArrowsClockwise, At, EnvelopeSimple, GlobeSimple, MinusCircle, Password, PlusCircle, Quotes, Shuffle, User, type Icon } from './icons';
+import { ArrowsClockwise, At, CaretDown, CaretUp, EnvelopeSimple, GlobeSimple, MinusCircle, Password, PlusCircle, Quotes, User, type Icon } from './icons';
 import { HoverLabel, ProTip } from './HoverLabel';
 import { useCopyToClipboard } from './clipboard';
 import { proUnlocked } from './demo';
@@ -17,15 +17,15 @@ import { PasswordText } from './PasswordText';
 import { isImeComposing } from './imeComposing';
 // Leaf imports rather than the ./ui barrel: the browser extension imports this
 // panel and packs only the modules it reaches into its Firefox source archive.
-import { Button } from './ui/Button';
-import { Checkbox } from './ui/Checkbox';
+import { Button, ButtonRow } from './ui/Button';
 import { Callout } from './ui/feedback';
-import { Select } from './ui/fields';
+import { Select, TextField } from './ui/fields';
 import { RangeSlider } from './ui/RangeSlider';
-import { FIELD_CLASS } from './formFields';
+import { Switch } from './Switch';
 import { IconUpgrade } from './proMark';
-import { SETTINGS_TRACK, settingsChipClass, settingsSegClass } from './settingsUI';
+import { ROW_TITLE, SETTINGS_GROUP, SETTINGS_HELP, SETTINGS_TRACK, settingsChipClass, settingsSegClass } from './settingsUI';
 import {
+  CHAR_SETS,
   EXACT_COUNT_MAX,
   PASSPHRASE_CAPITALIZE_MODES,
   PASSPHRASE_WORDS,
@@ -34,6 +34,7 @@ import {
   USERNAME_ALIAS_MAX,
   USERNAME_SEPARATORS,
   USERNAME_WORDS,
+  extractSiteTag,
   generateFrom,
   generateUsername,
   passphraseBits,
@@ -51,44 +52,54 @@ import {
 import { NO_TEXT_ASSIST } from './formFields';
 
 /* ────────────────────────────────────────────────────────────────
- * The password & username generator: one modal, three modes.
+ * The password, passphrase, username & email-alias generator: one panel,
+ * four tabs, one fixed-height layout shared as the single source of truth
+ * by the app modal and the browser extension popup.
  *
  * The password mode builds from letters, exact counts of digits and
  * symbols; the passphrase mode draws words from the BIP-39 list the
  * recovery phrase already ships with (plus lazy-loaded BIP-39 lists for
- * other supported languages); the username mode builds either random
- * words or an email alias (+ plus address or catch-all domain) using
- * the synced base email/domain.
+ * other supported languages); the username mode builds random words; the
+ * alias mode builds a + plus address or catch-all domain alias using the
+ * synced base email/domain.
  *
- * The passphrase mode is Pro. The toggle stays visible to a free account
- * with the rocket on it, and a tap shows the teaser: a real passphrase
- * that regenerates, the controls dimmed behind one Pro door, and no Copy
- * or Apply. Password and Username are free on every account. The stored
- * password-gen mode stays password until Pro. The demo unlocks it
- * through `proUnlocked` like every other client-side gate.
+ * The passphrase mode is Pro. The tab stays visible to a free account
+ * with the rocket on it, and a tap (or direct entry from Vault > New)
+ * shows the teaser: a real passphrase that regenerates, the controls
+ * dimmed behind one Pro door, and no Copy or Apply. Password, Username,
+ * and Email alias are free on every account. The stored password-gen
+ * mode stays password until Pro. The demo unlocks it through
+ * `proUnlocked` like every other client-side gate.
  * Spec: docs/internal/pro-features.md (passphrase generator)
  * ──────────────────────────────────────────────────────────────── */
 
 const generateSecret = (g: PwGen, list: readonly string[]) => generateFrom(g, list);
-const generateUser = (g: PwGen, siteHint?: string) => generateUsername(usernameOptions(g), BIP39_WORDS, siteHint);
+const generateUser = (g: PwGen, kind: 'words' | 'alias', siteHint?: string) =>
+  generateUsername({ ...usernameOptions(g), kind }, BIP39_WORDS, siteHint);
 
-/** Shared glyphs for the three generator modes (tabs + modal/sheet header). */
+/** Shared glyphs for the four generator modes (tabs + modal/sheet header). */
 export const GENERATOR_TAB_ICONS: Record<GeneratorTab, Icon> = {
   password: Password,
   passphrase: Quotes,
   username: User,
+  alias: EnvelopeSimple,
 };
 
 /** Translation key for the modal/sheet header title of each generator mode. */
-export const GENERATOR_TAB_TITLES: Record<GeneratorTab, 'auth:loginForm.generatePassword' | 'auth:loginForm.generatePassphrase' | 'auth:loginForm.generateUsername'> = {
+export const GENERATOR_TAB_TITLES: Record<
+  GeneratorTab,
+  'auth:loginForm.generatePassword' | 'auth:loginForm.generatePassphrase' | 'auth:loginForm.generateUsername' | 'auth:loginForm.generateAlias'
+> = {
   password: 'auth:loginForm.generatePassword',
   passphrase: 'auth:loginForm.generatePassphrase',
   username: 'auth:loginForm.generateUsername',
+  alias: 'auth:loginForm.generateAlias',
 };
 
 export function initialGeneratorTab(initialMode: GeneratorTab | undefined, initial: PwGen, unlocked: boolean): GeneratorTab {
+  if (initialMode === 'alias') return 'alias';
   if (initialMode === 'username') return 'username';
-  if (initialMode === 'passphrase') return unlocked ? 'passphrase' : 'password';
+  if (initialMode === 'passphrase') return 'passphrase';
   if (initialMode === 'password') return 'password';
   return unlocked ? initial.mode : 'password';
 }
@@ -97,75 +108,147 @@ const LENGTH_PRESETS = [12, 16, 20, 32, 64, 128];
 const WORD_PRESETS = [4, 8, 12, 16, 20];
 const USERNAME_WORD_PRESETS = [1, 2, 3, 4];
 
-/** A small round chip under a slider that jumps it to one value. */
+/** A quick-jump chip under a slider, stretching evenly across the full row width. */
 function Preset({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`${settingsChipClass(active)} !rounded-full !px-2 !py-0.5 !text-meta tabular-nums`}
+      className={`${settingsChipClass(active)} w-full justify-center !h-6 !px-1 !text-meta tabular-nums`}
     >
       {children}
     </button>
   );
 }
 
-const ICON_BTN = 'rounded p-1 text-pn-muted hover:text-accent disabled:opacity-30 disabled:hover:text-pn-muted transition';
-const LABEL = 'text-small text-pn-muted';
+const ROW_PAD = 'px-2.5 py-1.5';
+const STEPPER_BTN = 'w-6 h-6 inline-flex items-center justify-center rounded text-pn-soft hover:text-accent hover:bg-surface-2 disabled:opacity-30 disabled:pointer-events-none transition';
 
 /**
- * A slider with a typed twin. The field keeps its own text while it is
- * being edited, so a value that passes through an out-of-range number on
- * the way to a valid one (typing 12 starts at 1) is not thrown out on the
- * first keystroke; the commit happens for every in-range value as it is
- * typed, and the blur snaps whatever is left to the nearest bound.
+ * A slider with a typed twin and full-width quick-jump preset chips. The numeric
+ * field keeps its own text while it is being edited, so a value that passes
+ * through an out-of-range number on the way to a valid one (typing 12 starts
+ * at 1) is not thrown out on the first keystroke; the commit happens for every
+ * in-range value as it is typed, and the blur snaps whatever is left to the
+ * nearest bound.
  */
-function CountSlider({ label, value, min, max, onChange }: {
+function CountSlider({ id, label, value, min, max, presets, decreaseLabel, increaseLabel, onChange }: {
+  id?: string;
   label: string;
   value: number;
   min: number;
   max: number;
+  presets: readonly number[];
+  decreaseLabel: string;
+  increaseLabel: string;
   onChange: (v: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const parsedDraft = draft !== null ? Number.parseInt(draft, 10) : Number.NaN;
+  const effective = Number.isFinite(parsedDraft) ? parsedDraft : value;
   const commitDraft = () => {
     if (draft === null) return;
-    const n = Number.parseInt(draft, 10);
-    onChange(Number.isFinite(n) ? clamp(n) : value);
+    onChange(Number.isFinite(parsedDraft) ? clamp(parsedDraft) : value);
     setDraft(null);
   };
+  const step = (delta: number) => {
+    setDraft(null);
+    const next = clamp(effective + delta);
+    if (next !== value) onChange(next);
+  };
   return (
-    <div className="flex items-center gap-2">
-      <label className={`${LABEL} w-14 shrink-0`}>{label}</label>
-      <RangeSlider
-        min={min}
-        max={max}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        aria-label={label}
-        className="flex-1 min-w-0"
-      />
-      {/* A text field with a numeric keyboard, the same as the PIN and card
-          fields: a number input draws the platform's spin buttons, which
-          look foreign in the app's field style, and the presets and the
-          slider already do that job. */}
-      <input
-        type="text"
-        inputMode="numeric"
-        pattern="[0-9]*"
-        value={draft ?? value}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          const n = Number.parseInt(e.target.value, 10);
-          if (n >= min && n <= max) onChange(n);
-        }}
-        onBlur={commitDraft}
-        onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e)) commitDraft(); }}
-        aria-label={label}
-        className={`${FIELD_CLASS} !w-14 shrink-0 !text-small text-center tabular-nums !px-1.5 !py-1 !bg-surface-0`}
-      />
+    <div className={`${ROW_PAD} space-y-1.5`}>
+      <div className="flex items-center gap-2.5">
+        <label htmlFor={id} className={`${ROW_TITLE} shrink-0`}>{label}</label>
+        <RangeSlider
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => {
+            setDraft(null);
+            onChange(Number(e.target.value));
+          }}
+          aria-label={label}
+          className="flex-1 min-w-0"
+        />
+        {/* Themed numeric spinner: keeps a text+numeric field so partial typing
+            never drops an in-progress value while giving every browser and
+            touch screen visible up/down arrows plus ArrowUp/ArrowDown keys. */}
+        <div className="flex items-stretch shrink-0 min-h-7 rounded-md bg-track border border-divider focus-within:border-accent overflow-hidden">
+          <TextField
+            id={id}
+            size="sm"
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            role="spinbutton"
+            aria-valuemin={min}
+            aria-valuemax={max}
+            aria-valuenow={value}
+            value={draft ?? value}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              const n = Number.parseInt(e.target.value, 10);
+              if (n >= min && n <= max) onChange(n);
+            }}
+            onBlur={commitDraft}
+            onKeyDown={(e) => {
+              if (isImeComposing(e)) return;
+              if (e.key === 'Enter') {
+                commitDraft();
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                step(1);
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                step(-1);
+              }
+            }}
+            aria-label={label}
+            className="w-10 !border-0 !rounded-none !bg-transparent !text-small text-center tabular-nums !px-1 !py-0"
+          />
+          <div className="flex flex-col border-s border-divider shrink-0 w-5">
+            <button
+              type="button"
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => step(1)}
+              disabled={effective >= max}
+              aria-label={increaseLabel}
+              className="flex-1 flex items-center justify-center text-pn-soft hover:text-accent hover:bg-surface-2 disabled:opacity-30 disabled:pointer-events-none transition"
+            >
+              <CaretUp size={9} weight="fill" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => step(-1)}
+              disabled={effective <= min}
+              aria-label={decreaseLabel}
+              className="flex-1 flex items-center justify-center border-t border-divider/60 text-pn-soft hover:text-accent hover:bg-surface-2 disabled:opacity-30 disabled:pointer-events-none transition"
+            >
+              <CaretDown size={9} weight="fill" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-flow-col auto-cols-fr gap-1.5">
+        {presets.map((n) => (
+          <Preset
+            key={n}
+            active={value === n}
+            onClick={() => {
+              setDraft(null);
+              onChange(n);
+            }}
+          >
+            {n}
+          </Preset>
+        ))}
+      </div>
     </div>
   );
 }
@@ -179,15 +262,56 @@ function Stepper({ value, max, onChange, decreaseLabel, increaseLabel }: {
   increaseLabel: string;
 }) {
   return (
-    <div className="flex items-center justify-between rounded-md border border-divider px-1.5 py-0.5">
-      <button type="button" onClick={() => onChange(value - 1)} disabled={value <= 0} aria-label={decreaseLabel} className={ICON_BTN}>
+    <div className="flex items-center justify-between rounded-md border border-divider bg-track px-1 py-0.5">
+      <button type="button" onClick={() => onChange(value - 1)} disabled={value <= 0} aria-label={decreaseLabel} className={STEPPER_BTN}>
         <MinusCircle />
       </button>
-      <span className="text-body tabular-nums" aria-live="polite">{value}</span>
-      <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={increaseLabel} className={ICON_BTN}>
+      <span className="text-body font-medium tabular-nums text-pn" aria-live="polite">{value}</span>
+      <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={increaseLabel} className={STEPPER_BTN}>
         <PlusCircle />
       </button>
     </div>
+  );
+}
+
+const AMBIGUOUS_RE = /[(（]0[,،、]\s*O[,،、]\s*o[,،、]\s*l[,،、]\s*1[,،、]\s*I[)）]/;
+const CHAR_PILL_CLS = 'mx-0.5 inline-block rounded border border-divider/80 bg-track px-1.5 py-px font-mono text-meta text-pn tracking-wider';
+const SAFE_SYMBOLS_DISPLAY = Array.from(CHAR_SETS.symbols).join(' ');
+const SYMBOL_TOKEN = '__PN_SYMBOLS__';
+
+function CharPill({ children }: { children: string }) {
+  return (
+    <code
+      dir="ltr"
+      className={CHAR_PILL_CLS}
+      /* rtl-ok: literal ASCII characters */
+    >
+      {children}
+    </code>
+  );
+}
+
+function AmbiguousHint({ text }: { text: string }) {
+  const match = AMBIGUOUS_RE.exec(text);
+  if (!match) return <p className={`${SETTINGS_HELP} px-0.5`}>{text}</p>;
+  return (
+    <p className={`${SETTINGS_HELP} px-0.5 leading-relaxed`}>
+      {text.slice(0, match.index)}
+      <CharPill>0 O o l 1 I</CharPill>
+      {text.slice(match.index + match[0].length)}
+    </p>
+  );
+}
+
+function SafeSymbolsHint({ text }: { text: string }) {
+  const idx = text.indexOf(SYMBOL_TOKEN);
+  if (idx === -1) return <p className={`${SETTINGS_HELP} px-0.5`}>{text}</p>;
+  return (
+    <p className={`${SETTINGS_HELP} px-0.5 leading-relaxed`}>
+      {text.slice(0, idx)}
+      <CharPill>{SAFE_SYMBOLS_DISPLAY}</CharPill>
+      {text.slice(idx + SYMBOL_TOKEN.length)}
+    </p>
   );
 }
 
@@ -205,7 +329,7 @@ const TIER_TEXT: Record<Strength, string> = {
   veryStrong: 'text-success',
 };
 
-function StrengthMeter({ bits }: { bits: number }) {
+function StrengthMeter({ bits, charCount, locale }: { bits: number; charCount?: number; locale?: string }) {
   const { t } = useTranslation('auth');
   const tier = strengthOf(bits);
   const names: Record<Strength, string> = {
@@ -215,14 +339,23 @@ function StrengthMeter({ bits }: { bits: number }) {
     veryStrong: t('loginForm.strengthVeryStrong'),
   };
   return (
-    <div className="mt-1.5 flex items-center gap-2.5">
-      <div className="flex-1 flex gap-1" aria-hidden="true">
+    <div className="mt-1.5 pt-1.5 border-t border-divider/60 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <div className="flex-1 min-w-[3rem] flex gap-1" aria-hidden="true">
         {[1, 2, 3, 4].map((n) => (
-          <span key={n} className={`flex-1 h-1 rounded-full ${n <= TIER_SEGMENTS[tier] ? TIER_FILL[tier] : 'bg-pn/10'}`} />
+          <span key={n} className={`flex-1 h-1.5 rounded-full transition-colors ${n <= TIER_SEGMENTS[tier] ? TIER_FILL[tier] : 'bg-pn/10'}`} />
         ))}
       </div>
-      <span className={`text-meta tabular-nums whitespace-nowrap ${TIER_TEXT[tier]}`}>
+      <span className={`text-meta font-medium tabular-nums whitespace-nowrap ${TIER_TEXT[tier]}`}>
         {names[tier]} · {t('loginForm.strengthBits', { count: Math.round(bits) })}
+        {charCount !== undefined && (
+          <>
+            {' · '}
+            {t('editor:wordCount.characters', {
+              count: charCount,
+              formatted: charCount.toLocaleString(locale || undefined),
+            })}
+          </>
+        )}
       </span>
     </div>
   );
@@ -240,7 +373,7 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
   /** Copies another way (the extension clears its clipboard after the chosen timeout).
    *  It answers whether the copy worked, so Copy can say Copied. */
   onCopy?: (value: string, opts: { secret: boolean }) => Promise<boolean>;
-  /** Start on a specific tab (e.g. 'username' when opened from Username / email). */
+  /** Start on a specific tab (e.g. 'username' from a login form, or any of the 4 from Vault > New). */
   initialMode?: GeneratorTab;
   /** Website URL or domain from the login form or active tab, used as the alias tag. */
   siteHint?: string;
@@ -251,15 +384,18 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
 }) {
   const { t } = useTranslation('auth');
   const unlocked = proUnlocked(isPro);
-  // A stored passphrase mode belongs to a Pro device; a free account opens
-  // on the password tab unless asked for username, and stores nothing until it changes something.
+  // A stored passphrase mode belongs to a Pro device; a free account keeps its
+  // stored mode as password and never persists passphrase until unlocked.
   const [gen, setGen] = useState<PwGen>(() => (unlocked ? initial : { ...initial, mode: 'password' }));
   const [tab, setTab] = useState<GeneratorTab>(() => initialGeneratorTab(initialMode, initial, unlocked));
   useEffect(() => {
     onTabChange?.(tab);
   }, [tab]);
   // A free account's look at the passphrase mode: shown, never stored.
-  const [teasing, setTeasing] = useState(false);
+  const [teasing, setTeasing] = useState(() => tab === 'passphrase' && !unlocked);
+  useEffect(() => {
+    if (unlocked && teasing) setTeasing(false);
+  }, [unlocked, teasing]);
   // What the preview is built from: the stored options, or the teaser's
   // passphrase over the same options.
   const shown: PwGen = teasing ? { ...gen, mode: 'passphrase' } : gen;
@@ -270,13 +406,13 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
   const [wordList, setWordList] = useState<readonly string[]>(() => cachedBip39Wordlist(resolvedLang) ?? BIP39_WORDS);
   const wordListRef = useRef<readonly string[]>(wordList);
   wordListRef.current = wordList;
-  const makeFor = (nextTab: GeneratorTab, nextGen: PwGen, list: readonly string[] = wordListRef.current) =>
-    nextTab === 'username'
-      ? generateUser(nextGen, siteHint)
-      : generateSecret(nextTab === 'passphrase' ? { ...nextGen, mode: 'passphrase' } : { ...nextGen, mode: 'password' }, list);
+  const makeFor = (nextTab: GeneratorTab, nextGen: PwGen, list: readonly string[] = wordListRef.current) => {
+    if (nextTab === 'username') return generateUser(nextGen, 'words', siteHint);
+    if (nextTab === 'alias') return generateUser(nextGen, 'alias', siteHint);
+    return generateSecret(nextTab === 'passphrase' ? { ...nextGen, mode: 'passphrase' } : { ...nextGen, mode: 'password' }, list);
+  };
   const [preview, setPreview] = useState(() => makeFor(tab, gen));
-  // Counts the regenerates: a new key on the arrows and the preview text
-  // restarts their turn and pop.
+  // Counts the regenerates: spins the arrows smoothly and runs a focus-in on the preview text.
   const [turnKey, setTurnKey] = useState(0);
   const { copy, copied: copiedHere } = useCopyToClipboard();
   // A copy through onCopy says Copied for the same two seconds.
@@ -334,11 +470,13 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
     setTurnKey((k) => k + 1);
   };
 
-  const username = !teasing && tab === 'username';
   const passphrase = teasing || tab === 'passphrase';
+  const username = !teasing && tab === 'username';
+  const alias = !teasing && tab === 'alias';
+  const isIdentity = username || alias;
   const bits = useMemo(
-    () => (passphrase ? passphraseBits(passphraseOptions(shown), wordList.length) : passwordBits(passwordOptions(shown))),
-    [shown, passphrase, wordList.length],
+    () => (passphrase ? passphraseBits(passphraseOptions(shown), wordList) : passwordBits(passwordOptions(shown))),
+    [shown, passphrase, wordList],
   );
   const digits = gen.numbers ? gen.exactNumbers : 0;
   const symbols = gen.symbols ? gen.exactSymbols : 0;
@@ -366,40 +504,55 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
     setTeasing(false);
     setTab('username');
     onTabChange?.('username');
-    setPreview(generateUser(gen, siteHint));
+    update({ usernameKind: 'words' }, 'username');
   };
-  const turnClass = turnKey > 0 ? ' pn-turn' : '';
-  const hasPreview = preview.length > 0;
-  const segBtn = (on: boolean) =>
-    `${settingsSegClass(on, true)} !px-2 min-w-0 leading-tight text-center inline-flex items-center justify-center gap-1`;
+  const selectAlias = () => {
+    setTeasing(false);
+    setTab('alias');
+    onTabChange?.('alias');
+    update({ usernameKind: 'alias' }, 'alias');
+  };
 
+  const spinStyle = { transform: `rotate(${turnKey * 360}deg)` };
+  const spinClass = 'transition-transform duration-300 ease-out motion-reduce:transition-none';
+  const hasPreview = preview.length > 0;
+  const selectCls = 'w-40 max-w-[56%] !py-1 !text-small';
+  const segBtn = (on: boolean) =>
+    `${settingsSegClass(on, true)} !px-1.5 !py-1 min-w-0 leading-tight text-center inline-flex items-center justify-center gap-1`;
+  // Stacked icon + short label fits all 4 tabs cleanly without clipping at 380px (extension) and 416px (modal).
+  const modeBtn = (on: boolean) =>
+    `${settingsSegClass(on, true)} !px-1 !py-1 min-w-0 leading-tight text-center flex flex-col items-center justify-center gap-0.5`;
+
+  const siteTag = extractSiteTag(siteHint);
   const capLabel: Record<PassphraseCapitalize, string> = {
     none: t('shell:alerts.none'),
     one: t('loginForm.capitalizeOne'),
     all: t('loginForm.capitalizeAll'),
+    upper: t('loginForm.capitalizeUpper'),
+    random: t('loginForm.capitalizeRandom'),
   };
 
-  // The passphrase controls, live for Pro and dimmed behind the door for the teaser.
-  const passphraseControls = (
-    <>
-      <div className="space-y-1">
-        <CountSlider
-          label={t('loginForm.wordsLabel')}
-          value={gen.words}
-          min={PASSPHRASE_WORDS.min}
-          max={PASSPHRASE_WORDS.max}
-          onChange={(words) => update({ words })}
-        />
-        <div className="flex gap-1.5 ps-16">
-          {WORD_PRESETS.map((n) => (
-            <Preset key={n} active={gen.words === n} onClick={() => update({ words: n })}>{n}</Preset>
-          ))}
-        </div>
-      </div>
+  // Build each tab's controls with real element IDs only while active, so the
+  // inactive tabs can sit invisibly in the same CSS grid cell to lock all four
+  // tabs to the exact height of the tallest one across every theme, locale,
+  // text size, and viewport, with no magic min-height and no window jump.
+  const renderPassphraseControls = (active: boolean) => (
+    <div className={`${SETTINGS_GROUP} bg-surface-2`}>
+      <CountSlider
+        id={active ? 'pn-phrase-words' : undefined}
+        label={t('loginForm.wordsLabel')}
+        value={gen.words}
+        min={PASSPHRASE_WORDS.min}
+        max={PASSPHRASE_WORDS.max}
+        presets={WORD_PRESETS}
+        decreaseLabel={t('loginForm.decrease')}
+        increaseLabel={t('loginForm.increase')}
+        onChange={(words) => update({ words })}
+      />
 
-      <div>
-        <p className={`${LABEL} mb-1`}>{t('loginForm.separatorLabel')}</p>
-        <div role="group" aria-label={t('loginForm.separatorLabel')} className={SETTINGS_TRACK}>
+      <div className={`${ROW_PAD} flex items-center justify-between gap-2.5`}>
+        <p className={`${ROW_TITLE} shrink-0`}>{t('loginForm.separatorLabel')}</p>
+        <div role="group" aria-label={t('loginForm.separatorLabel')} className={`${SETTINGS_TRACK} flex-1 max-w-[14.5rem]`}>
           {SEPARATORS.map((sep) => (
             <button
               key={sep}
@@ -407,7 +560,7 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
               aria-pressed={gen.separator === sep}
               aria-label={sep === ' ' ? t('loginForm.separatorSpace') : undefined}
               onClick={() => update({ separator: sep })}
-              className={`${settingsSegClass(gen.separator === sep, true)} inline-flex items-center justify-center`}
+              className={`${settingsSegClass(gen.separator === sep, true)} !px-1.5 !py-1 inline-flex items-center justify-center`}
             >
               {sep === ' ' ? t('loginForm.separatorSpace') : <span className="font-mono">{sep}</span>}
             </button>
@@ -415,26 +568,27 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
         </div>
       </div>
 
-      <div>
-        <p className={`${LABEL} mb-1`}>{t('loginForm.capitalizeLabel')}</p>
-        <div role="group" aria-label={t('loginForm.capitalizeLabel')} className={`${SETTINGS_TRACK} items-stretch`}>
+      <div className={`${ROW_PAD} flex items-center justify-between gap-3`}>
+        <label htmlFor={active ? 'pn-passphrase-cap' : undefined} className={`${ROW_TITLE} shrink-0`}>{t('loginForm.capitalizeLabel')}</label>
+        <Select
+          id={active ? 'pn-passphrase-cap' : undefined}
+          size="sm"
+          value={gen.passphraseCapitalize}
+          onChange={(e) => {
+            const mode = e.target.value as PassphraseCapitalize;
+            update({ passphraseCapitalize: mode, capitalize: mode !== 'none' });
+          }}
+          className={selectCls}
+        >
           {PASSPHRASE_CAPITALIZE_MODES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={gen.passphraseCapitalize === mode}
-              onClick={() => update({ passphraseCapitalize: mode, capitalize: mode !== 'none' })}
-              className={segBtn(gen.passphraseCapitalize === mode)}
-            >
-              {capLabel[mode]}
-            </button>
+            <option key={mode} value={mode}>{capLabel[mode]}</option>
           ))}
-        </div>
+        </Select>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <p className={`${LABEL} mb-1`}>{t('loginForm.digitsLabel')}</p>
+      <div className="grid grid-cols-2 divide-x divide-divider">
+        <div className={`${ROW_PAD} space-y-1`}>
+          <p className={ROW_TITLE}>{t('loginForm.digitsLabel')}</p>
           <Stepper
             value={gen.passphraseNumbers}
             max={EXACT_COUNT_MAX}
@@ -443,8 +597,8 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
             increaseLabel={t('loginForm.increase')}
           />
         </div>
-        <div>
-          <p className={`${LABEL} mb-1`}>{t('loginForm.symbolsLabel')}</p>
+        <div className={`${ROW_PAD} space-y-1`}>
+          <p className={ROW_TITLE}>{t('loginForm.symbolsLabel')}</p>
           <Stepper
             value={gen.passphraseSymbols}
             max={EXACT_COUNT_MAX}
@@ -455,14 +609,14 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 items-center">
-        <label htmlFor="pn-passphrase-lang" className={LABEL}>{t('loginForm.wordLanguageLabel')}</label>
+      <div className={`${ROW_PAD} flex items-center justify-between gap-3`}>
+        <label htmlFor={active ? 'pn-passphrase-lang' : undefined} className={`${ROW_TITLE} shrink-0`}>{t('loginForm.wordLanguageLabel')}</label>
         <Select
-          id="pn-passphrase-lang"
+          id={active ? 'pn-passphrase-lang' : undefined}
           size="sm"
           value={gen.passphraseLanguage}
           onChange={(e) => update({ passphraseLanguage: e.target.value as PassphraseWordlistLang })}
-          className="w-full"
+          className={selectCls}
         >
           <option value="auto">
             {t('loginForm.wordLanguageApp', { language: BIP39_WORDLIST_LABELS[appWordlistLang ?? 'en'] })}
@@ -472,161 +626,292 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
           ))}
         </Select>
       </div>
-    </>
-  );
-
-  const previewBox = (
-    <div className="bg-surface-0 rounded px-3 py-2">
-      <div className="flex items-center gap-2">
-        {hasPreview ? (
-          <div className={`flex-1 min-w-0 ${username ? '' : 'h-[3.25rem] overflow-y-auto'}`}>
-            <div key={turnKey} dir="ltr" className={`min-h-full flex items-center font-mono text-title leading-snug select-all ${passphrase ? 'break-words' : 'break-all'}${turnKey > 0 ? ' pn-pop' : ''}`} /* rtl-ok: a secret is a code, never reordered */>
-              <span className="min-w-0">{username ? preview : <PasswordText value={preview} />}</span>
-            </div>
-          </div>
-        ) : (
-          <div className={`flex-1 min-w-0 text-small text-pn-muted ${username ? '' : 'h-[3.25rem] flex items-center'}`}>
-            {gen.aliasStyle === 'plus' ? t('loginForm.aliasEnterEmail') : t('loginForm.aliasEnterDomain')}
-          </div>
-        )}
-        {/* End-aligned: the icon sits at the end of the row inside a
-            scroll container, and a centred tip hangs past its edge, which
-            gives the modal a horizontal scrollbar. */}
-        <HoverLabel label={t('loginForm.regenerate')} position="above-end">
-          <button
-            type="button"
-            onClick={regenerate}
-            disabled={!hasPreview}
-            aria-label={t('loginForm.regenerate')}
-            className="group shrink-0 -me-1 inline-flex items-center justify-center w-8 h-8 rounded-md border border-divider bg-surface-2 text-pn-muted hover:text-accent hover:border-accent disabled:opacity-40 disabled:pointer-events-none transition"
-          >
-            {/* A half turn on hover like the storage refresh; a click adds
-                one full turn, and the animation wins over the hover
-                transform while it runs. */}
-            <ArrowsClockwise key={turnKey} className={`transition-transform duration-300 group-hover:rotate-180${turnClass}`} />
-          </button>
-        </HoverLabel>
-      </div>
-      {!username && <StrengthMeter bits={bits} />}
     </div>
   );
 
+  const renderHero = (forTab: GeneratorTab, active: boolean) => {
+    const heroIsIdentity = forTab === 'username' || forTab === 'alias';
+    const heroIsPhrase = forTab === 'passphrase';
+    const lockedTeaser = heroIsPhrase && !unlocked;
+    return (
+      <div className="rounded-lg border border-divider bg-track px-3 py-2">
+        <div className="flex items-center gap-2.5">
+          {active ? (
+            <>
+              {hasPreview ? (
+                <div className="flex-1 min-w-0 min-h-[3.25rem] flex items-center">
+                  <div
+                    key={turnKey}
+                    dir="ltr"
+                    onCopy={lockedTeaser ? (e) => e.preventDefault() : undefined}
+                    className={`w-full font-mono text-title leading-snug ${lockedTeaser ? 'select-none' : 'select-all'} origin-center ${passphrase ? 'break-words' : 'break-all'}${turnKey > 0 ? ' pn-gen-fresh' : ''}`}
+                    /* rtl-ok: a generated code or address is never reordered */
+                  >
+                    <span className="min-w-0">{isIdentity ? <span className="text-pn font-medium">{preview}</span> : <PasswordText value={preview} />}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex-1 min-w-0 min-h-[3.25rem] flex items-center text-small text-pn-muted">
+                  {gen.aliasStyle === 'plus' ? t('loginForm.aliasEnterEmail') : t('loginForm.aliasEnterDomain')}
+                </div>
+              )}
+              {/* End-aligned: the icon sits at the end of the row inside a
+                  scroll container, and a centred tip hangs past its edge, which
+                  gives the modal a horizontal scrollbar. */}
+              <HoverLabel label={t('loginForm.regenerate')} position="above-end">
+                <button
+                  type="button"
+                  onClick={regenerate}
+                  disabled={!hasPreview}
+                  aria-label={t('loginForm.regenerate')}
+                  className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg border border-divider bg-surface-2 text-pn-soft hover:text-accent hover:border-accent/50 shadow-xs disabled:opacity-40 disabled:pointer-events-none transition"
+                >
+                  <ArrowsClockwise style={spinStyle} className={spinClass} />
+                </button>
+              </HoverLabel>
+            </>
+          ) : (
+            <>
+              <div className="flex-1 min-w-0 h-[3.25rem]" />
+              <div className="shrink-0 w-8 h-8" />
+            </>
+          )}
+        </div>
+        {!heroIsIdentity && (
+          <StrengthMeter
+            bits={active ? bits : 0}
+            charCount={heroIsPhrase ? (active ? Array.from(preview).length : 0) : undefined}
+            locale={locale}
+          />
+        )}
+      </div>
+    );
+  };
+
+  const renderTabPane = (forTab: GeneratorTab, active: boolean, body: ReactNode) => (
+    <div
+      key={forTab}
+      aria-hidden={active ? undefined : true}
+      inert={active ? undefined : true}
+      className={`col-start-1 row-start-1 min-w-0 flex flex-col gap-2${active ? '' : ' invisible pointer-events-none select-none'}`}
+    >
+      {renderHero(forTab, active)}
+      {body}
+    </div>
+  );
+
+  const activeTab: GeneratorTab = username ? 'username' : alias ? 'alias' : passphrase ? 'passphrase' : 'password';
+  const phraseIsTeaser = !unlocked;
+
   return (
-    <div className="p-3 flex flex-col gap-2.5 min-h-[28.5rem]">
+    <div className="p-2.5 flex flex-col gap-2">
       <div role="group" aria-label={t('auth:loginForm.generatePassword')} className={`${SETTINGS_TRACK} items-stretch`}>
         <button
           type="button"
-          aria-pressed={!passphrase && !username}
+          aria-pressed={activeTab === 'password'}
           onClick={selectPassword}
-          className={segBtn(!passphrase && !username)}
+          className={modeBtn(activeTab === 'password')}
         >
-          <Password aria-hidden="true" className="shrink-0" />
-          <span className="truncate">{t('auth:loginForm.passwordLabel')}</span>
+          <Password aria-hidden="true" className={`shrink-0 ${activeTab === 'password' ? 'text-accent' : 'text-pn-muted'}`} />
+          <span className="truncate max-w-full text-meta">{t('auth:loginForm.passwordLabel')}</span>
         </button>
         <ProTip pro={!isPro} position="below" className="flex flex-1 min-w-0">
           <button
             type="button"
-            aria-pressed={passphrase}
+            aria-pressed={activeTab === 'passphrase'}
             onClick={selectPassphrase}
-            className={segBtn(passphrase)}
+            className={modeBtn(activeTab === 'passphrase')}
           >
-            <Quotes aria-hidden="true" className="shrink-0" />
-            <span className="truncate">{t('security:modal.tabPhraseShort')}</span>
-            {!isPro && <IconUpgrade size={12} />}
+            <Quotes aria-hidden="true" className={`shrink-0 ${activeTab === 'passphrase' ? 'text-accent' : 'text-pn-muted'}`} />
+            <span className="inline-flex items-center justify-center gap-0.5 max-w-full text-meta">
+              <span className="truncate">{t('security:modal.tabPhraseShort')}</span>
+              {!isPro && <span className="shrink-0 inline-flex"><IconUpgrade size={11} /></span>}
+            </span>
           </button>
         </ProTip>
         <button
           type="button"
-          aria-pressed={username}
+          aria-pressed={activeTab === 'username'}
           onClick={selectUsername}
-          className={segBtn(username)}
+          className={modeBtn(activeTab === 'username')}
         >
-          <User aria-hidden="true" className="shrink-0" />
-          <span className="truncate">{t('loginForm.modeUsername')}</span>
+          <User aria-hidden="true" className={`shrink-0 ${activeTab === 'username' ? 'text-accent' : 'text-pn-muted'}`} />
+          <span className="truncate max-w-full text-meta">{t('loginForm.modeUsername')}</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeTab === 'alias'}
+          onClick={selectAlias}
+          className={modeBtn(activeTab === 'alias')}
+        >
+          <EnvelopeSimple aria-hidden="true" className={`shrink-0 ${activeTab === 'alias' ? 'text-accent' : 'text-pn-muted'}`} />
+          <span className="truncate max-w-full text-meta">{t('loginForm.modeAlias')}</span>
         </button>
       </div>
 
-      {!username && previewBox}
+      {/* All 4 tab panes share one CSS grid cell so the panel always takes the
+          exact natural height of the tallest tab and switching tabs never jumps. */}
+      <div className="grid grid-cols-1 min-w-0">
+        {renderTabPane(
+          'password',
+          activeTab === 'password',
+          <>
+            <div className={`${SETTINGS_GROUP} bg-surface-2`}>
+              <CountSlider
+                id={activeTab === 'password' ? 'pn-pw-len' : undefined}
+                label={t('loginForm.lengthLabel')}
+                value={gen.length}
+                min={PASSWORD_LENGTH.min}
+                max={PASSWORD_LENGTH.max}
+                presets={LENGTH_PRESETS}
+                decreaseLabel={t('loginForm.decrease')}
+                increaseLabel={t('loginForm.increase')}
+                onChange={(length) => update({ length })}
+              />
 
-      {username ? (
-        <>
-          <div role="group" aria-label={t('loginForm.modeUsername')} className={`${SETTINGS_TRACK} items-stretch`}>
-            <button
-              type="button"
-              aria-pressed={gen.usernameKind === 'words'}
-              onClick={() => update({ usernameKind: 'words' })}
-              className={segBtn(gen.usernameKind === 'words')}
-            >
-              <Shuffle aria-hidden="true" className="shrink-0" />
-              <span className="truncate">{t('loginForm.usernameWords')}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={gen.usernameKind === 'alias'}
-              onClick={() => update({ usernameKind: 'alias' })}
-              className={segBtn(gen.usernameKind === 'alias')}
-            >
-              <EnvelopeSimple aria-hidden="true" className="shrink-0" />
-              <span className="truncate">{t('loginForm.usernameAlias')}</span>
-            </button>
-          </div>
-
-          {gen.usernameKind === 'words' ? (
-            <>
-              {previewBox}
-              <div className="space-y-1.5">
-                <CountSlider
-                  label={t('loginForm.wordsLabel')}
-                  value={gen.usernameWords}
-                  min={USERNAME_WORDS.min}
-                  max={USERNAME_WORDS.max}
-                  onChange={(usernameWords) => update({ usernameWords })}
-                />
-                <div className="flex gap-1.5 ps-16">
-                  {USERNAME_WORD_PRESETS.map((n) => (
-                    <Preset key={n} active={gen.usernameWords === n} onClick={() => update({ usernameWords: n })}>{n}</Preset>
-                  ))}
+              <div className={`${ROW_PAD} flex items-center justify-between gap-3`}>
+                <div className="min-w-0">
+                  <p className={ROW_TITLE}>{t('loginForm.lettersLabel')}</p>
+                  <p className={`${SETTINGS_HELP} mt-0.5`}>{t('loginForm.lettersHint')}</p>
+                </div>
+                <div className="flex gap-1.5 shrink-0">
+                  {/* One letter set always stays on: the fill pool is letters,
+                      and a pool with nothing in it has nothing to draw. */}
+                  <button
+                    type="button"
+                    aria-pressed={gen.lowercase}
+                    onClick={() => { if (gen.uppercase) update({ lowercase: !gen.lowercase }); }}
+                    className={`${settingsChipClass(gen.lowercase)} !px-3 justify-center font-mono`}
+                  >
+                    a-z
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={gen.uppercase}
+                    onClick={() => { if (gen.lowercase) update({ uppercase: !gen.uppercase }); }}
+                    className={`${settingsChipClass(gen.uppercase)} !px-3 justify-center font-mono`}
+                  >
+                    A-Z
+                  </button>
                 </div>
               </div>
 
-              <div>
-                <p className={`${LABEL} mb-1`}>{t('loginForm.separatorLabel')}</p>
-                <div role="group" aria-label={t('loginForm.separatorLabel')} className={`${SETTINGS_TRACK} items-stretch`}>
-                  {USERNAME_SEPARATORS.map((sep) => (
-                    <button
-                      key={sep === '' ? 'none' : sep === ' ' ? 'space' : sep}
-                      type="button"
-                      aria-pressed={gen.usernameSeparator === sep}
-                      aria-label={sep === '' ? t('shell:alerts.none') : sep === ' ' ? t('loginForm.separatorSpace') : undefined}
-                      onClick={() => update({ usernameSeparator: sep })}
-                      className={segBtn(gen.usernameSeparator === sep)}
-                    >
-                      {sep === '' ? t('shell:alerts.none') : sep === ' ' ? t('loginForm.separatorSpace') : <span className="font-mono">{sep}</span>}
-                    </button>
-                  ))}
+              <div className="grid grid-cols-2 divide-x divide-divider">
+                <div className={`${ROW_PAD} space-y-1`}>
+                  <p className={ROW_TITLE}>{t('loginForm.digitsLabel')}</p>
+                  <Stepper
+                    value={digits}
+                    max={EXACT_COUNT_MAX}
+                    onChange={(n) => update({ numbers: n > 0, exactNumbers: n })}
+                    decreaseLabel={t('loginForm.decrease')}
+                    increaseLabel={t('loginForm.increase')}
+                  />
+                </div>
+                <div className={`${ROW_PAD} space-y-1`}>
+                  <p className={ROW_TITLE}>{t('loginForm.symbolsLabel')}</p>
+                  <Stepper
+                    value={symbols}
+                    max={EXACT_COUNT_MAX}
+                    onChange={(n) => update({ symbols: n > 0, exactSymbols: n })}
+                    decreaseLabel={t('loginForm.decrease')}
+                    increaseLabel={t('loginForm.increase')}
+                  />
                 </div>
               </div>
+            </div>
+            <div className="space-y-1 -mt-0.5">
+              <AmbiguousHint text={t('loginForm.ambiguousHint')} />
+              <SafeSymbolsHint text={t('loginForm.safeSymbolsHint', { symbols: SYMBOL_TOKEN })} />
+            </div>
+          </>,
+        )}
 
-              <div>
-                <p className={`${LABEL} mb-1`}>{t('loginForm.optionsLabel')}</p>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-                  {([
-                    ['usernameCapitalize', t('loginForm.capitalizeWords')],
-                    ['usernameNumber', t('loginForm.addNumber')],
-                    ['usernameSymbol', t('loginForm.addSymbol')],
-                  ] as const).map(([key, label]) => (
-                    <Checkbox
-                      key={key}
-                      checked={gen[key]}
-                      onChange={(e) => update({ [key]: e.target.checked })}
-                      label={label}
-                    />
-                  ))}
+        {renderTabPane(
+          'passphrase',
+          activeTab === 'passphrase',
+          <>
+            {/* Teasing: the controls stay in view, dimmed and inert, under one
+                door that opens the upgrade (UI card rule 4: a Pro control is
+                never disabled, it opens the door). */}
+            {phraseIsTeaser ? (
+              <div className="relative">
+                <div className="opacity-50" aria-hidden="true" inert>
+                  {renderPassphraseControls(false)}
                 </div>
+                <button type="button" onClick={onOpenUpgrade} aria-label={t('loginForm.unlockPro')} className="absolute inset-0 rounded-lg cursor-pointer" />
               </div>
-            </>
-          ) : (
-            <>
+            ) : (
+              renderPassphraseControls(activeTab === 'passphrase')
+            )}
+            {phraseIsTeaser && (
+              <Callout tone="info" title={t('loginForm.passphraseProTitle')}>{t('loginForm.passphraseProBody')}</Callout>
+            )}
+          </>,
+        )}
+
+        {renderTabPane(
+          'username',
+          activeTab === 'username',
+          <div className={`${SETTINGS_GROUP} bg-surface-2`}>
+            <CountSlider
+              id={activeTab === 'username' ? 'pn-user-words' : undefined}
+              label={t('loginForm.wordsLabel')}
+              value={gen.usernameWords}
+              min={USERNAME_WORDS.min}
+              max={USERNAME_WORDS.max}
+              presets={USERNAME_WORD_PRESETS}
+              decreaseLabel={t('loginForm.decrease')}
+              increaseLabel={t('loginForm.increase')}
+              onChange={(usernameWords) => update({ usernameWords })}
+            />
+
+            <div className={`${ROW_PAD} space-y-1`}>
+              <p className={ROW_TITLE}>{t('loginForm.separatorLabel')}</p>
+              <div role="group" aria-label={t('loginForm.separatorLabel')} className={`${SETTINGS_TRACK} items-stretch`}>
+                {USERNAME_SEPARATORS.map((sep) => (
+                  <button
+                    key={sep === '' ? 'none' : sep === ' ' ? 'space' : sep}
+                    type="button"
+                    aria-pressed={gen.usernameSeparator === sep}
+                    aria-label={sep === '' ? t('shell:alerts.none') : sep === ' ' ? t('loginForm.separatorSpace') : undefined}
+                    onClick={() => update({ usernameSeparator: sep })}
+                    className={segBtn(gen.usernameSeparator === sep)}
+                  >
+                    {sep === '' ? t('shell:alerts.none') : sep === ' ' ? t('loginForm.separatorSpace') : <span className="font-mono">{sep}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Switch
+              className={ROW_PAD}
+              labelClassName={ROW_TITLE}
+              label={t('loginForm.capitalizeWords')}
+              checked={gen.usernameCapitalize}
+              onChange={(usernameCapitalize) => update({ usernameCapitalize })}
+            />
+            <Switch
+              className={ROW_PAD}
+              labelClassName={ROW_TITLE}
+              label={t('loginForm.addNumber')}
+              checked={gen.usernameNumber}
+              onChange={(usernameNumber) => update({ usernameNumber })}
+            />
+            <Switch
+              className={ROW_PAD}
+              labelClassName={ROW_TITLE}
+              label={t('loginForm.addSymbol')}
+              checked={gen.usernameSymbol}
+              onChange={(usernameSymbol) => update({ usernameSymbol })}
+            />
+          </div>,
+        )}
+
+        {renderTabPane(
+          'alias',
+          activeTab === 'alias',
+          <div className={`${SETTINGS_GROUP} bg-surface-2`}>
+            <div className={ROW_PAD}>
               <div role="group" aria-label={t('loginForm.usernameAlias')} className={`${SETTINGS_TRACK} items-stretch`}>
                 <button
                   type="button"
@@ -647,141 +932,65 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
                   <span className="truncate">{t('loginForm.aliasCatchAll')}</span>
                 </button>
               </div>
+            </div>
 
+            <div className={ROW_PAD}>
               {gen.aliasStyle === 'plus' ? (
-                <div>
-                  <label htmlFor="pn-alias-email" className={`${LABEL} block mb-1`}>{t('loginForm.aliasEmailLabel')}</label>
-                  <input
-                    id="pn-alias-email"
-                    type="email"
-                    inputMode="email"
-                    dir="ltr"
-                    autoComplete="off"
-                    {...NO_TEXT_ASSIST}
-                    maxLength={USERNAME_ALIAS_MAX}
-                    value={gen.aliasEmail}
-                    onChange={(e) => update({ aliasEmail: e.target.value })}
-                    placeholder={t('loginForm.aliasEmailPlaceholder')}
-                    className={`${FIELD_CLASS} !bg-surface-0`}
-                  />
-                  <p className="mt-1 text-meta text-pn-muted">{t('loginForm.aliasEmailHint')}</p>
-                </div>
+                <TextField
+                  id={activeTab === 'alias' ? 'pn-alias-email' : undefined}
+                  size="sm"
+                  type="email"
+                  inputMode="email"
+                  dir="ltr"
+                  autoComplete="off"
+                  {...NO_TEXT_ASSIST}
+                  maxLength={USERNAME_ALIAS_MAX}
+                  label={t('loginForm.aliasEmailLabel')}
+                  icon={<At />}
+                  hint={t('loginForm.aliasEmailHint')}
+                  value={gen.aliasEmail}
+                  onChange={(e) => update({ aliasEmail: e.target.value })}
+                  placeholder={t('loginForm.aliasEmailPlaceholder')}
+                />
               ) : (
-                <div>
-                  <label htmlFor="pn-alias-domain" className={`${LABEL} block mb-1`}>{t('loginForm.aliasDomainLabel')}</label>
-                  <input
-                    id="pn-alias-domain"
-                    type="text"
-                    inputMode="url"
-                    dir="ltr"
-                    autoComplete="off"
-                    {...NO_TEXT_ASSIST}
-                    maxLength={USERNAME_ALIAS_MAX}
-                    value={gen.aliasDomain}
-                    onChange={(e) => update({ aliasDomain: e.target.value })}
-                    placeholder={t('loginForm.aliasDomainPlaceholder')}
-                    className={`${FIELD_CLASS} !bg-surface-0`}
-                  />
-                  <p className="mt-1 text-meta text-pn-muted">{t('loginForm.aliasDomainHint')}</p>
-                </div>
+                <TextField
+                  id={activeTab === 'alias' ? 'pn-alias-domain' : undefined}
+                  size="sm"
+                  type="text"
+                  inputMode="url"
+                  dir="ltr"
+                  autoComplete="off"
+                  {...NO_TEXT_ASSIST}
+                  maxLength={USERNAME_ALIAS_MAX}
+                  label={t('loginForm.aliasDomainLabel')}
+                  icon={<GlobeSimple />}
+                  hint={t('loginForm.aliasDomainHint')}
+                  value={gen.aliasDomain}
+                  onChange={(e) => update({ aliasDomain: e.target.value })}
+                  placeholder={t('loginForm.aliasDomainPlaceholder')}
+                />
               )}
-
-              <Checkbox
-                checked={gen.aliasRandom}
-                onChange={(e) => update({ aliasRandom: e.target.checked })}
-                label={t('loginForm.aliasRandom')}
-              />
-
-              {previewBox}
-            </>
-          )}
-        </>
-      ) : passphrase ? (
-        <>
-          {/* Teasing: the controls stay in view, dimmed and inert, under one
-              door that opens the upgrade (UI card rule 4: a Pro control is
-              never disabled, it opens the door). */}
-          {teasing ? (
-            <div className="relative">
-              <div className="space-y-3 opacity-50" aria-hidden="true" inert>
-                {passphraseControls}
-              </div>
-              <button type="button" onClick={onOpenUpgrade} aria-label={t('loginForm.unlockPro')} className="absolute inset-0 rounded-md cursor-pointer" />
             </div>
-          ) : (
-            passphraseControls
-          )}
-          {teasing && (
-            <Callout tone="info" title={t('loginForm.passphraseProTitle')}>{t('loginForm.passphraseProBody')}</Callout>
-          )}
-        </>
-      ) : (
-        <>
-          <div className="space-y-1.5">
-            <CountSlider
-              label={t('loginForm.lengthLabel')}
-              value={gen.length}
-              min={PASSWORD_LENGTH.min}
-              max={PASSWORD_LENGTH.max}
-              onChange={(length) => update({ length })}
+
+            {siteTag && (
+              <Switch
+                className={ROW_PAD}
+                labelClassName={ROW_TITLE}
+                label={t('loginForm.aliasUseSite', { site: siteTag })}
+                checked={gen.aliasUseSite}
+                onChange={(aliasUseSite) => update({ aliasUseSite })}
+              />
+            )}
+            <Switch
+              className={ROW_PAD}
+              labelClassName={ROW_TITLE}
+              label={t('loginForm.aliasRandom')}
+              checked={gen.aliasRandom}
+              onChange={(aliasRandom) => update({ aliasRandom })}
             />
-            <div className="flex gap-1.5 ps-16">
-              {LENGTH_PRESETS.map((n) => (
-                <Preset key={n} active={gen.length === n} onClick={() => update({ length: n })}>{n}</Preset>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className={`${LABEL} mb-1`}>{t('loginForm.lettersLabel')}</p>
-            <div className="flex gap-1.5">
-              {/* One letter set always stays on: the fill pool is letters,
-                  and a pool with nothing in it has nothing to draw. */}
-              <button
-                type="button"
-                aria-pressed={gen.lowercase}
-                onClick={() => { if (gen.uppercase) update({ lowercase: !gen.lowercase }); }}
-                className={`${settingsChipClass(gen.lowercase)} flex-1 min-w-0 justify-center font-mono`}
-              >
-                a-z
-              </button>
-              <button
-                type="button"
-                aria-pressed={gen.uppercase}
-                onClick={() => { if (gen.lowercase) update({ uppercase: !gen.uppercase }); }}
-                className={`${settingsChipClass(gen.uppercase)} flex-1 min-w-0 justify-center font-mono`}
-              >
-                A-Z
-              </button>
-            </div>
-            <p className="mt-1 text-meta text-pn-muted">{t('loginForm.lettersHint')}</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className={`${LABEL} mb-1`}>{t('loginForm.digitsLabel')}</p>
-              <Stepper
-                value={digits}
-                max={EXACT_COUNT_MAX}
-                onChange={(n) => update({ numbers: n > 0, exactNumbers: n })}
-                decreaseLabel={t('loginForm.decrease')}
-                increaseLabel={t('loginForm.increase')}
-              />
-            </div>
-            <div>
-              <p className={`${LABEL} mb-1`}>{t('loginForm.symbolsLabel')}</p>
-              <Stepper
-                value={symbols}
-                max={EXACT_COUNT_MAX}
-                onChange={(n) => update({ symbols: n > 0, exactSymbols: n })}
-                decreaseLabel={t('loginForm.decrease')}
-                increaseLabel={t('loginForm.increase')}
-              />
-            </div>
-          </div>
-          <p className="text-meta text-pn-muted -mt-1.5">{t('loginForm.ambiguousHint')}</p>
-        </>
-      )}
+          </div>,
+        )}
+      </div>
 
       {/* One row of two: Copy and Apply inside a form, Regenerate and Copy
           standalone; the primary is the one that takes the value away. Back
@@ -792,13 +1001,11 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
           {t('loginForm.unlockPro')}
         </Button>
       ) : (
-        <div className="mt-auto grid grid-cols-2 gap-2">
+        <ButtonRow className="mt-auto">
           {!onGenerate && (
-            /* The glyph is the regenerate action's own, passed by hand so a
-               new key can restart its turn. */
             <Button
               disabled={!hasPreview}
-              icon={<ArrowsClockwise key={turnKey} aria-hidden="true" className={`shrink-0${turnClass}`} />}
+              icon={<ArrowsClockwise aria-hidden="true" style={spinStyle} className={`shrink-0 ${spinClass}`} />}
               onClick={regenerate}
             >
               {t('loginForm.regenerate')}
@@ -809,18 +1016,18 @@ export function PasswordGenerator({ isPro, onOpenUpgrade, onGenerate, initial, o
             variant={onGenerate ? 'secondary' : 'primary'}
             disabled={!hasPreview}
             onClick={() => (onCopy
-              ? void onCopy(preview, { secret: !username }).then((ok) => setCopiedThere(ok))
-              : copy(preview, 'generated', { secret: !username }))}
+              ? void onCopy(preview, { secret: !isIdentity }).then((ok) => setCopiedThere(ok))
+              : copy(preview, 'generated', { secret: !isIdentity }))}
             className={copied ? '[&_svg]:text-success' : undefined}
           >
             {copied ? t('shell:vaultItem.copied') : t('common:actions.copy')}
           </Button>
           {onGenerate && (
-            <Button action="apply" disabled={!hasPreview} onClick={() => onGenerate(preview, username ? 'username' : 'password')}>
+            <Button action="apply" disabled={!hasPreview} onClick={() => onGenerate(preview, isIdentity ? 'username' : 'password')}>
               {t('shell:repeat.apply')}
             </Button>
           )}
-        </div>
+        </ButtonRow>
       )}
     </div>
   );

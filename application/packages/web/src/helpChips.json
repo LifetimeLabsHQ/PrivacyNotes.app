@@ -1,9 +1,9 @@
 {
   "export": [
-    "backup-strategy"
+    "export"
   ],
   "exportEnd": [
-    "leaving"
+    "backup-strategy"
   ],
   "restore": [
     "restore-backup",
@@ -43,7 +43,7 @@
   ],
   "phrase": [
     "phrase-vs-password",
-    "guess-phrase"
+    "post-quantum"
   ],
   "wellness": [
     "journal"
@@ -78,5 +78,8 @@
   ],
   "noteFont": [
     "note-font"
+  ],
+  "favicons": [
+    "website-icons"
   ]
 }

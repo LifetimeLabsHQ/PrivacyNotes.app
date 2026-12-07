@@ -70,7 +70,27 @@ function fitRow(row: Row, room: number): Row {
 
 const plainSeg = ([text, tone]: Seg): string => (tone === 'tag' ? `#${text.trim()}` : text);
 
-export function renderCard(card: Card, style: Style): string {
+// C0 (U+0000 to U+001F), DEL and C1 (U+0080 to U+009F): a terminal reads these as commands, not text.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/**
+ * Text from a note with every terminal control character removed, so a title
+ * from a clipped page cannot recolor, move or rewrite what the terminal shows.
+ * A card row is one line, so tab and newline become one space unless
+ * `keepLines` is set (a note body).
+ */
+export function noControl(s: string, keepLines = false): string {
+  return s.replace(CONTROL, (c) => (c === '\t' || c === '\n' ? (keepLines ? c : ' ') : ''));
+}
+
+/** The body `cat` writes: cleaned for a terminal, byte for byte for a pipe or a file, so `cat id > note.md` and a later `edit` round-trip. */
+export const catBody = (markdown: string, isTTY: boolean | undefined): string => (isTTY ? noControl(markdown, true) : markdown);
+
+const cleanRow = (row: Row): Row => row.map(([text, tone]): Seg => [noControl(text), tone]);
+
+export function renderCard(raw: Card, style: Style): string {
+  // Cleaned here, before any width is measured or text is cut, so no command can forget it and the frame lines up.
+  const card: Card = { ...raw, badge: noControl(raw.badge), rows: raw.rows.map(cleanRow), ...(raw.footer ? { footer: cleanRow(raw.footer) } : {}) };
   if (!style.color) {
     const lines = [card.badge, ...card.rows.map((r) => `  ${r.map(plainSeg).join('')}`.trimEnd())];
     if (card.footer) lines.push(`  ${card.footer.map(plainSeg).join('')}`);
@@ -110,8 +130,31 @@ export function sizeBar(bytes: number, limit: number): Seg[] {
   return [['▰'.repeat(filled), 'bar'], ['▱'.repeat(10 - filled), 'barEmpty']];
 }
 
-export function kilobytes(bytes: number): string {
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+export function formatBytes(bytes: number): string {
+  const b = Math.max(0, Math.round(bytes));
+  if (b < 1024) return `${b} B`;
+  if (b < 10 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  if (b < 1024 * 1024) return `${Math.round(b / 1024)} KB`;
+  return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export interface NoteRowItem {
+  id: string;
+  title: string;
+  folder: { path: string };
+  editedAt: string;
+}
+
+export function formatNoteRows(notes: readonly NoteRowItem[], now = new Date()): Row[] {
+  if (notes.length === 0) return [[['No notes matched.', 'dim']]];
+  const rows: Row[] = [];
+  for (const n of notes) {
+    const title = n.title || 'Untitled';
+    const where = n.folder.path || 'Outside folders';
+    const meta = `${n.id} · ${where} · ${ago(n.editedAt, now)}`;
+    rows.push([[title, 'bold']], [[meta, 'dim']]);
+  }
+  return rows;
 }
 
 /** "2 min ago", "3 h ago", "4 days ago". */

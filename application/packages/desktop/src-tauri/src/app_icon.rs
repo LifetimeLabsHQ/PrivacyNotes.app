@@ -1,4 +1,4 @@
-//! Alternative desktop app icons (Settings > System, GitHub #977).
+//! Alternative app icons (Settings > System, GitHub #977, #1154).
 //!
 //! Signed desktop binaries cannot be patched in place (modifying a macOS `.app`
 //! breaks notarization; modifying a Windows `.exe` breaks Authenticode), so
@@ -19,14 +19,30 @@
 //!     `~/.local/share/icons/hicolor/256x256/apps/` and a per-user `.desktop`
 //!     override in `~/.local/share/applications/` points `Icon=` at it (for
 //!     both `.deb` and AppImage installs) so Wayland docks and app menus match.
+//!   - **iOS**: `UIApplication.shared.setAlternateIconName(_:completionHandler:)`
+//!     switches among pre-bundled `AppIcon-<slug>.appiconset` assets declared in
+//!     `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`. `get_app_icon` reads
+//!     `UIApplication.shared.alternateIconName` directly.
+//!   - **Android**: handled directly in `MainActivity.kt` (`window.__pnAppIcon`)
+//!     via `<activity-alias>` switching.
 //!
-//! Only a fixed allowlist of bundled preset IDs is accepted; no caller-supplied
-//! path or image bytes cross IPC. Only the `main` window may invoke the command.
+//! Bundled presets use a fixed allowlist; desktop shipped theme icons
+//! (`theme:<12char>`) accept base64 PNGs rendered from the web bundle's own SVGs,
+//! decode and check exact dimensions, re-encode clean RGBA PNGs with zero
+//! ancillary chunks, and write only to fixed managed paths. Only the `main`
+//! window may invoke the commands.
 
+#[cfg(any(desktop, test))]
+use base64::Engine as _;
+#[cfg(any(desktop, test))]
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU8, Ordering};
+#[cfg(any(desktop, test))]
+use std::sync::Mutex;
+#[cfg(any(desktop, test))]
 use tauri::image::Image;
-use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, WebviewWindow};
+#[cfg(any(desktop, test))]
+use tauri::{Manager, Runtime};
 
 /// Preset IDs shared with `packages/web/src/appIcon.ts` and
 /// `packages/desktop/scripts/make-alt-icons.py`.
@@ -34,96 +50,121 @@ use tauri::{AppHandle, Manager, Runtime, WebviewWindow};
 #[repr(u8)]
 pub enum IconId {
     Default = 0,
-    Dark = 1,
-    Tinted = 2,
-    Liquid = 3,
-    NoteBoy = 4,
-    PlainPage = 5,
-    Calculator = 6,
-    Journal = 7,
-    Archive = 8,
-    MinimalFold = 9,
+    BrandBlue = 1,
+    Dark = 2,
+    Tinted = 3,
+    Liquid = 4,
+    NoteBoy = 5,
+    PlainPage = 6,
+    MinimalFold = 7,
+    Journal = 8,
+    Weather = 9,
+    Utilities = 10,
+    Camera = 11,
 }
 
 impl IconId {
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "default" => Some(Self::Default),
+            "brand-blue" => Some(Self::BrandBlue),
             "dark" => Some(Self::Dark),
             "tinted" => Some(Self::Tinted),
             "liquid" => Some(Self::Liquid),
             "note-boy" => Some(Self::NoteBoy),
             "plain-page" => Some(Self::PlainPage),
-            "calculator" => Some(Self::Calculator),
-            "journal" => Some(Self::Journal),
-            "archive" => Some(Self::Archive),
             "minimal-fold" => Some(Self::MinimalFold),
+            "journal" => Some(Self::Journal),
+            "weather" => Some(Self::Weather),
+            "utilities" => Some(Self::Utilities),
+            "camera" => Some(Self::Camera),
             _ => None,
         }
     }
 
-    #[cfg(any(desktop, test))]
     pub fn slug(self) -> &'static str {
         match self {
             Self::Default => "default",
+            Self::BrandBlue => "brand-blue",
             Self::Dark => "dark",
             Self::Tinted => "tinted",
             Self::Liquid => "liquid",
             Self::NoteBoy => "note-boy",
             Self::PlainPage => "plain-page",
-            Self::Calculator => "calculator",
-            Self::Journal => "journal",
-            Self::Archive => "archive",
             Self::MinimalFold => "minimal-fold",
+            Self::Journal => "journal",
+            Self::Weather => "weather",
+            Self::Utilities => "utilities",
+            Self::Camera => "camera",
         }
     }
 
-    fn from_u8(v: u8) -> Self {
-        match v {
-            1 => Self::Dark,
-            2 => Self::Tinted,
-            3 => Self::Liquid,
-            4 => Self::NoteBoy,
-            5 => Self::PlainPage,
-            6 => Self::Calculator,
-            7 => Self::Journal,
-            8 => Self::Archive,
-            9 => Self::MinimalFold,
-            _ => Self::Default,
+    /// Alternate app icon asset name in `gen/apple/Assets.xcassets` for iOS
+    /// `UIApplication.setAlternateIconName(_:)`. `None` restores `AppIcon`.
+    #[cfg(any(target_os = "ios", test))]
+    pub fn ios_asset_name(self) -> Option<&'static str> {
+        match self {
+            Self::Default => None,
+            Self::BrandBlue => Some("AppIcon-brand-blue"),
+            Self::Dark => Some("AppIcon-dark"),
+            Self::Tinted => Some("AppIcon-tinted"),
+            Self::Liquid => Some("AppIcon-liquid"),
+            Self::NoteBoy => Some("AppIcon-note-boy"),
+            Self::PlainPage => Some("AppIcon-plain-page"),
+            Self::MinimalFold => Some("AppIcon-minimal-fold"),
+            Self::Journal => Some("AppIcon-journal"),
+            Self::Weather => Some("AppIcon-weather"),
+            Self::Utilities => Some("AppIcon-utilities"),
+            Self::Camera => Some("AppIcon-camera"),
         }
+    }
+
+    /// Map `UIApplication.shared.alternateIconName` back to its preset ID.
+    #[cfg(any(target_os = "ios", test))]
+    pub fn from_ios_asset_name(name: &str) -> Option<Self> {
+        let slug = name.strip_prefix("AppIcon-")?;
+        Self::parse(slug).filter(|id| *id != Self::Default)
     }
 
     /// 256x256 rounded tile PNG bytes for tray icons, Windows/Linux windows,
-    /// and Linux `.desktop` icons. None for `Default` (restores bundle icon).
+    /// and Linux `.desktop` icons. None for `Default` and `BrandBlue` (both
+    /// use the bundle's built-in Brand Blue icon on non-macOS surfaces).
+    #[cfg(desktop)]
     fn tile_png(self) -> Option<&'static [u8]> {
         match self {
-            Self::Default => None,
+            Self::Default | Self::BrandBlue => None,
             Self::Dark => Some(include_bytes!("../icons/alt/tile/dark.png")),
             Self::Tinted => Some(include_bytes!("../icons/alt/tile/tinted.png")),
             Self::Liquid => Some(include_bytes!("../icons/alt/tile/liquid.png")),
             Self::NoteBoy => Some(include_bytes!("../icons/alt/tile/note-boy.png")),
             Self::PlainPage => Some(include_bytes!("../icons/alt/tile/plain-page.png")),
-            Self::Calculator => Some(include_bytes!("../icons/alt/tile/calculator.png")),
-            Self::Journal => Some(include_bytes!("../icons/alt/tile/journal.png")),
-            Self::Archive => Some(include_bytes!("../icons/alt/tile/archive.png")),
             Self::MinimalFold => Some(include_bytes!("../icons/alt/tile/minimal-fold.png")),
+            Self::Journal => Some(include_bytes!("../icons/alt/tile/journal.png")),
+            Self::Weather => Some(include_bytes!("../icons/alt/tile/weather.png")),
+            Self::Utilities => Some(include_bytes!("../icons/alt/tile/utilities.png")),
+            Self::Camera => Some(include_bytes!("../icons/alt/tile/camera.png")),
         }
     }
 
     /// 512x512 macOS squircle PNG bytes (Apple 824px grid + soft shadow).
+    /// None for `Default` so macOS renders the bundle's adaptive `Assets.car`;
+    /// `BrandBlue` supplies the explicit Brand Blue squircle so it stays blue
+    /// even when macOS Dark/Tinted/Clear icons are active.
     #[cfg(target_os = "macos")]
     fn mac_png(self) -> Option<&'static [u8]> {
         match self {
             Self::Default => None,
+            Self::BrandBlue => Some(include_bytes!("../icons/alt/mac/brand-blue.png")),
             Self::Dark => Some(include_bytes!("../icons/alt/mac/dark.png")),
             Self::Tinted => Some(include_bytes!("../icons/alt/mac/tinted.png")),
             Self::Liquid => Some(include_bytes!("../icons/alt/mac/liquid.png")),
             Self::NoteBoy => Some(include_bytes!("../icons/alt/mac/note-boy.png")),
             Self::PlainPage => Some(include_bytes!("../icons/alt/mac/plain-page.png")),
-            Self::Calculator => Some(include_bytes!("../icons/alt/mac/calculator.png")),
-            Self::Journal => Some(include_bytes!("../icons/alt/mac/journal.png")),
-            Self::Archive => Some(include_bytes!("../icons/alt/mac/archive.png")),
             Self::MinimalFold => Some(include_bytes!("../icons/alt/mac/minimal-fold.png")),
+            Self::Journal => Some(include_bytes!("../icons/alt/mac/journal.png")),
+            Self::Weather => Some(include_bytes!("../icons/alt/mac/weather.png")),
+            Self::Utilities => Some(include_bytes!("../icons/alt/mac/utilities.png")),
+            Self::Camera => Some(include_bytes!("../icons/alt/mac/camera.png")),
         }
     }
 
@@ -131,21 +172,222 @@ impl IconId {
     #[cfg(target_os = "windows")]
     fn win_ico(self) -> Option<&'static [u8]> {
         match self {
-            Self::Default => None,
+            Self::Default | Self::BrandBlue => None,
             Self::Dark => Some(include_bytes!("../icons/alt/win/dark.ico")),
             Self::Tinted => Some(include_bytes!("../icons/alt/win/tinted.ico")),
             Self::Liquid => Some(include_bytes!("../icons/alt/win/liquid.ico")),
             Self::NoteBoy => Some(include_bytes!("../icons/alt/win/note-boy.ico")),
             Self::PlainPage => Some(include_bytes!("../icons/alt/win/plain-page.ico")),
-            Self::Calculator => Some(include_bytes!("../icons/alt/win/calculator.ico")),
-            Self::Journal => Some(include_bytes!("../icons/alt/win/journal.ico")),
-            Self::Archive => Some(include_bytes!("../icons/alt/win/archive.ico")),
             Self::MinimalFold => Some(include_bytes!("../icons/alt/win/minimal-fold.ico")),
+            Self::Journal => Some(include_bytes!("../icons/alt/win/journal.ico")),
+            Self::Weather => Some(include_bytes!("../icons/alt/win/weather.ico")),
+            Self::Utilities => Some(include_bytes!("../icons/alt/win/utilities.ico")),
+            Self::Camera => Some(include_bytes!("../icons/alt/win/camera.ico")),
         }
     }
 }
 
-static CURRENT: AtomicU8 = AtomicU8::new(IconId::Default as u8);
+/// Strict parser for shipped theme icon IDs (`theme:<12 lowercase ASCII alnum>`).
+/// Matches the permanent 12-char IDs in `communityThemes.ts` / `teamThemes.ts`,
+/// preventing path separators, dots, or arbitrary filenames from reaching disk.
+fn parse_theme_icon_id(raw: &str) -> Option<&str> {
+    let slug = raw.strip_prefix("theme:")?;
+    if slug.len() == 12
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+    {
+        Some(slug)
+    } else {
+        None
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum IconSelection {
+    Preset(IconId),
+    Theme(String),
+}
+
+impl IconSelection {
+    fn parse(raw: &str) -> Option<Self> {
+        if let Some(preset) = IconId::parse(raw) {
+            return Some(Self::Preset(preset));
+        }
+        parse_theme_icon_id(raw).map(|slug| Self::Theme(slug.to_owned()))
+    }
+
+    #[cfg(any(desktop, test))]
+    fn persisted_value(&self) -> String {
+        match self {
+            Self::Preset(id) => id.slug().to_owned(),
+            Self::Theme(slug) => format!("theme:{slug}"),
+        }
+    }
+}
+
+#[cfg(any(desktop, test))]
+enum ActiveIcon {
+    Preset(IconId),
+    ThemePng(Vec<u8>),
+}
+
+#[cfg(any(desktop, test))]
+static CURRENT: Mutex<ActiveIcon> = Mutex::new(ActiveIcon::Preset(IconId::Default));
+
+#[cfg(any(desktop, test))]
+const MAX_TILE_PNG_BYTES: usize = 512 * 1024;
+#[cfg(any(target_os = "macos", test))]
+const MAX_MAC_PNG_BYTES: usize = 1024 * 1024;
+#[cfg(any(desktop, test))]
+const MISSING_CACHE_ERR: &str = "missing_cache";
+
+#[cfg(any(desktop, test))]
+fn encode_rgba_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|px| px.checked_mul(4))
+        .ok_or_else(|| "Invalid icon dimensions.".to_owned())?;
+    if rgba.len() != expected {
+        return Err("Invalid icon pixel buffer.".to_owned());
+    }
+    let mut out = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut out, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder
+            .write_header()
+            .map_err(|_| "Could not encode icon image.".to_owned())?;
+        writer
+            .write_image_data(rgba)
+            .map_err(|_| "Could not encode icon image.".to_owned())?;
+    }
+    Ok(out)
+}
+
+#[cfg(any(desktop, test))]
+fn validate_and_reencode_png_bytes(raw: &[u8], expected_side: u32) -> Result<Vec<u8>, String> {
+    let img = Image::from_bytes(raw).map_err(|_| "Invalid icon image.".to_owned())?;
+    if img.width() != expected_side || img.height() != expected_side {
+        return Err("Icon image has unexpected dimensions.".to_owned());
+    }
+    encode_rgba_png(img.rgba(), expected_side, expected_side)
+}
+
+#[cfg(any(desktop, test))]
+fn decode_and_reencode_png(
+    b64: &str,
+    expected_side: u32,
+    max_bytes: usize,
+) -> Result<Vec<u8>, String> {
+    let b64_cap = max_bytes / 3 * 4 + 16;
+    if b64.len() > b64_cap {
+        return Err("Icon image is too large.".to_owned());
+    }
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(b64)
+        .map_err(|_| "Invalid icon image encoding.".to_owned())?;
+    if raw.len() > max_bytes {
+        return Err("Icon image is too large.".to_owned());
+    }
+    validate_and_reencode_png_bytes(&raw, expected_side)
+}
+
+/// Box-filter downsample a square RGBA image (`src_side` >= `dst_side`) for
+/// multi-size Windows ICO generation.
+#[cfg(any(target_os = "windows", test))]
+fn downsample_rgba_square(src: &[u8], src_side: u32, dst_side: u32) -> Vec<u8> {
+    if src_side == dst_side {
+        return src.to_vec();
+    }
+    let s = src_side as usize;
+    let d = dst_side as usize;
+    let mut out = vec![0u8; d * d * 4];
+    for dy in 0..d {
+        let y0 = dy * s / d;
+        let y1 = ((dy + 1) * s / d).max(y0 + 1).min(s);
+        for dx in 0..d {
+            let x0 = dx * s / d;
+            let x1 = ((dx + 1) * s / d).max(x0 + 1).min(s);
+            let mut r = 0u64;
+            let mut g = 0u64;
+            let mut b = 0u64;
+            let mut a = 0u64;
+            let mut count = 0u64;
+            for sy in y0..y1 {
+                for sx in x0..x1 {
+                    let i = (sy * s + sx) * 4;
+                    let alpha = u64::from(src[i + 3]);
+                    // Premultiplied average prevents dark fringes around transparent corners.
+                    r += u64::from(src[i]) * alpha;
+                    g += u64::from(src[i + 1]) * alpha;
+                    b += u64::from(src[i + 2]) * alpha;
+                    a += alpha;
+                    count += 1;
+                }
+            }
+            let o = (dy * d + dx) * 4;
+            let avg_a = (a + count / 2) / count;
+            out[o + 3] = avg_a.min(255) as u8;
+            if a > 0 {
+                out[o] = ((r + a / 2) / a).min(255) as u8;
+                out[o + 1] = ((g + a / 2) / a).min(255) as u8;
+                out[o + 2] = ((b + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+    out
+}
+
+/// Build a multi-resolution Windows ICO (Vista+ PNG-in-ICO frames) from a
+/// validated 256x256 RGBA tile PNG.
+#[cfg(any(target_os = "windows", test))]
+fn build_windows_ico_from_tile_png(tile_png: &[u8]) -> Result<Vec<u8>, String> {
+    let img = Image::from_bytes(tile_png).map_err(|_| "Invalid tile PNG.".to_owned())?;
+    if img.width() != 256 || img.height() != 256 {
+        return Err("Tile PNG must be 256x256.".to_owned());
+    }
+    const SIZES: [u32; 7] = [16, 24, 32, 48, 64, 128, 256];
+    let mut frames: Vec<(u32, Vec<u8>)> = Vec::with_capacity(SIZES.len());
+    for size in SIZES {
+        let png_bytes = if size == 256 {
+            tile_png.to_vec()
+        } else {
+            let scaled = downsample_rgba_square(img.rgba(), 256, size);
+            encode_rgba_png(&scaled, size, size)?
+        };
+        frames.push((size, png_bytes));
+    }
+    let count = frames.len() as u16;
+    let header_len = 6 + frames.len() * 16;
+    let payload_len: usize = frames.iter().map(|(_, b)| b.len()).sum();
+    let mut ico = Vec::with_capacity(header_len + payload_len);
+    // ICONDIR: reserved (0), type (1 = ICO), image count
+    ico.extend_from_slice(&0u16.to_le_bytes());
+    ico.extend_from_slice(&1u16.to_le_bytes());
+    ico.extend_from_slice(&count.to_le_bytes());
+    let mut offset = header_len as u32;
+    for (size, bytes) in &frames {
+        let dim = if *size >= 256 { 0u8 } else { *size as u8 };
+        let len = u32::try_from(bytes.len()).map_err(|_| "ICO frame too large.".to_owned())?;
+        ico.push(dim); // width (0 = 256)
+        ico.push(dim); // height (0 = 256)
+        ico.push(0); // color palette
+        ico.push(0); // reserved
+        ico.extend_from_slice(&1u16.to_le_bytes()); // color planes
+        ico.extend_from_slice(&32u16.to_le_bytes()); // bits per pixel
+        ico.extend_from_slice(&len.to_le_bytes());
+        ico.extend_from_slice(&offset.to_le_bytes());
+        offset = offset
+            .checked_add(len)
+            .ok_or_else(|| "ICO payload overflow.".to_owned())?;
+    }
+    for (_, bytes) in frames {
+        ico.extend_from_slice(&bytes);
+    }
+    Ok(ico)
+}
 
 /// Outcome of applying an icon preset, used by Settings > System to show an
 /// honest platform note when the closed/pinned icon could not update in place.
@@ -157,10 +399,16 @@ pub struct AppIconResult {
 }
 
 /// Decoded icon for `tray.rs` and Windows/Linux window icons.
+#[cfg(desktop)]
 pub fn current_tray_icon<R: Runtime>(app: &AppHandle<R>) -> Option<Image<'static>> {
-    icon_image(app, IconId::from_u8(CURRENT.load(Ordering::SeqCst)))
+    let guard = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
+    match &*guard {
+        ActiveIcon::Preset(id) => icon_image(app, *id),
+        ActiveIcon::ThemePng(bytes) => Image::from_bytes(bytes).ok().map(Image::to_owned),
+    }
 }
 
+#[cfg(desktop)]
 fn icon_image<R: Runtime>(app: &AppHandle<R>, id: IconId) -> Option<Image<'static>> {
     match id.tile_png() {
         Some(bytes) => Image::from_bytes(bytes).ok().map(Image::to_owned),
@@ -168,8 +416,10 @@ fn icon_image<R: Runtime>(app: &AppHandle<R>, id: IconId) -> Option<Image<'stati
     }
 }
 
+#[cfg(any(desktop, test))]
 const PERSISTED_ICON_FILE: &str = "app-icon";
 
+#[cfg(any(desktop, test))]
 fn persisted_icon_path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     app.path()
         .app_local_data_dir()
@@ -177,10 +427,56 @@ fn persisted_icon_path<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
         .map(|d| d.join(PERSISTED_ICON_FILE))
 }
 
+#[cfg(any(desktop, test))]
+fn icons_cache_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    app.path()
+        .app_local_data_dir()
+        .ok()
+        .map(|d| d.join("icons"))
+}
+
+#[cfg(any(desktop, test))]
+fn theme_tile_cache_path(dir: &Path, slug: &str) -> PathBuf {
+    dir.join(format!("theme-{slug}.png"))
+}
+
+#[cfg(target_os = "macos")]
+fn theme_mac_cache_path(dir: &Path, slug: &str) -> PathBuf {
+    dir.join(format!("theme-{slug}-mac.png"))
+}
+
+/// Remove cached `theme-*` icon files for previously chosen themes so browsing
+/// dozens of themes does not accumulate unused files on disk.
+#[cfg(any(desktop, test))]
+fn prune_stale_theme_icons(dir: &Path, keep_slug: Option<&str>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let keep_prefix = keep_slug.map(|s| format!("theme-{s}"));
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else {
+            continue;
+        };
+        if !name_str.starts_with("theme-") {
+            continue;
+        }
+        let keep = keep_prefix.as_deref().is_some_and(|p| {
+            name_str == format!("{p}.png")
+                || name_str == format!("{p}-mac.png")
+                || name_str == format!("{p}.ico")
+        });
+        if !keep {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// Write `bytes` to `path` only when missing or different, using a sibling temp
 /// file + rename so concurrent readers (like KWin / Plasma loading an icon PNG
 /// or `kbuildsycoca6` parsing a `.desktop` file on launch) never observe a
 /// truncated 0-byte file (#1011). Returns `Ok(true)` iff the file changed.
+#[cfg(any(desktop, test))]
 fn write_bytes_if_changed_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<bool> {
     if std::fs::read(path).ok().as_deref() == Some(bytes) {
         return Ok(false);
@@ -204,20 +500,23 @@ fn write_bytes_if_changed_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<b
     Ok(true)
 }
 
-fn save_persisted_icon<R: Runtime>(app: &AppHandle<R>, preset: IconId) {
+#[cfg(any(desktop, test))]
+fn save_persisted_selection<R: Runtime>(app: &AppHandle<R>, selection: &IconSelection) {
     let Some(path) = persisted_icon_path(app) else {
         return;
     };
-    if preset == IconId::Default {
+    if matches!(selection, IconSelection::Preset(IconId::Default)) {
         let _ = std::fs::remove_file(path);
     } else {
-        let _ = write_bytes_if_changed_atomic(&path, preset.slug().as_bytes());
+        let value = selection.persisted_value();
+        let _ = write_bytes_if_changed_atomic(&path, value.as_bytes());
     }
 }
 
 /// Apply the last chosen custom icon before the main window is shown so X11 /
 /// XWayland and the tray start with the custom icon immediately instead of
 /// racing with the frontend's async `startAppIcon()` call (#1011).
+#[cfg(desktop)]
 pub fn restore_window_icon<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>) {
     let Some(path) = persisted_icon_path(app) else {
         return;
@@ -225,47 +524,291 @@ pub fn restore_window_icon<R: Runtime>(app: &AppHandle<R>, window: &WebviewWindo
     let Ok(raw) = std::fs::read_to_string(path) else {
         return;
     };
-    let Some(preset) = IconId::parse(raw.trim()) else {
+    let Some(selection) = IconSelection::parse(raw.trim()) else {
         return;
     };
-    if preset == IconId::Default {
-        return;
+    match selection {
+        IconSelection::Preset(IconId::Default) => {}
+        IconSelection::Preset(preset) => {
+            *CURRENT.lock().unwrap_or_else(|e| e.into_inner()) = ActiveIcon::Preset(preset);
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
+            if let Some(img) = icon_image(app, preset) {
+                let _ = window.set_icon(img);
+            }
+            #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+            let _ = window;
+        }
+        IconSelection::Theme(slug) => {
+            let Some(cache_dir) = icons_cache_dir(app) else {
+                return;
+            };
+            let Ok(bytes) = std::fs::read(theme_tile_cache_path(&cache_dir, &slug)) else {
+                return;
+            };
+            let Ok(img) = Image::from_bytes(&bytes) else {
+                return;
+            };
+            if img.width() != 256 || img.height() != 256 {
+                return;
+            }
+            let owned = img.to_owned();
+            *CURRENT.lock().unwrap_or_else(|e| e.into_inner()) = ActiveIcon::ThemePng(bytes);
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
+            {
+                let _ = window.set_icon(owned);
+            }
+            #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+            let _ = (window, owned);
+        }
     }
-    CURRENT.store(preset as u8, Ordering::SeqCst);
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
-    if let Some(img) = icon_image(app, preset) {
-        let _ = window.set_icon(img);
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
-    let _ = window;
 }
 
-/// Apply one bundled app icon preset to the running app, tray, and OS launcher
-/// metadata. Restricted to the `main` window.
+/// Read the OS-level active app icon preset slug. On iOS this queries
+/// `UIApplication.shared.alternateIconName` so the picker stays synced with
+/// UIKit even after local storage is cleared. Restricted to `main`.
+#[tauri::command(async)]
+pub fn get_app_icon(app: AppHandle, window: WebviewWindow) -> Result<String, String> {
+    if window.label() != "main" {
+        return Err("Only the main window may read the app icon.".to_owned());
+    }
+    #[cfg(target_os = "ios")]
+    {
+        ios::current(&app)
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = app;
+        Ok(IconId::Default.slug().to_owned())
+    }
+}
+
+/// Apply one bundled app icon preset or (desktop only) shipped theme icon
+/// (`theme:<12char>`) to the running app, tray, and OS launcher metadata.
+/// Restricted to `main`.
 #[tauri::command(async)]
 pub fn set_app_icon(
     app: AppHandle,
     window: WebviewWindow,
     id: String,
+    tile_png: Option<String>,
+    mac_png: Option<String>,
 ) -> Result<AppIconResult, String> {
     if window.label() != "main" {
         return Err("Only the main window may change the app icon.".to_owned());
     }
-    let preset = IconId::parse(&id).ok_or_else(|| "Unknown app icon preset.".to_owned())?;
-    CURRENT.store(preset as u8, Ordering::SeqCst);
-    save_persisted_icon(&app, preset);
+    let selection =
+        IconSelection::parse(&id).ok_or_else(|| "Unknown app icon preset.".to_owned())?;
 
-    #[cfg(target_os = "macos")]
-    let res = macos::apply(&app, preset)?;
+    #[cfg(target_os = "ios")]
+    {
+        let _ = (tile_png, mac_png);
+        match selection {
+            IconSelection::Preset(preset) => ios::apply(&app, preset.ios_asset_name()),
+            IconSelection::Theme(_) => Err("Theme icons are only available on desktop.".to_owned()),
+        }
+    }
 
-    #[cfg(target_os = "windows")]
-    let res = windows_icon::apply(&app, preset)?;
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, selection, tile_png, mac_png);
+        Err("Android app icons switch through MainActivity.".to_owned())
+    }
 
-    #[cfg(target_os = "linux")]
-    let res = linux::apply(&app, preset)?;
+    #[cfg(desktop)]
+    match &selection {
+        IconSelection::Preset(preset) => {
+            let preset = *preset;
+            #[cfg(target_os = "macos")]
+            let res = macos::apply(&app, preset.mac_png().map(|b| b.to_vec()))?;
 
-    crate::tray::update_icon(&app);
-    Ok(res)
+            #[cfg(target_os = "windows")]
+            let res = windows_icon::apply(
+                &app,
+                preset.slug(),
+                icon_image(&app, preset),
+                preset.win_ico().map(|b| b.to_vec()),
+            )?;
+
+            #[cfg(target_os = "linux")]
+            let res = linux::apply(
+                &app,
+                preset.slug(),
+                icon_image(&app, preset),
+                preset.tile_png(),
+            )?;
+
+            *CURRENT.lock().unwrap_or_else(|e| e.into_inner()) = ActiveIcon::Preset(preset);
+            save_persisted_selection(&app, &selection);
+            if let Some(dir) = icons_cache_dir(&app) {
+                prune_stale_theme_icons(&dir, None);
+            }
+            crate::tray::update_icon(&app);
+            Ok(res)
+        }
+        IconSelection::Theme(slug) => {
+            let cache_dir = icons_cache_dir(&app)
+                .ok_or_else(|| "No local data directory available.".to_owned())?;
+            let tile_path = theme_tile_cache_path(&cache_dir, slug);
+            let tile_bytes = match tile_png {
+                Some(b64) => {
+                    let clean = decode_and_reencode_png(&b64, 256, MAX_TILE_PNG_BYTES)?;
+                    write_bytes_if_changed_atomic(&tile_path, &clean)
+                        .map_err(|e| e.to_string())?;
+                    clean
+                }
+                None => {
+                    let cached = std::fs::read(&tile_path)
+                        .map_err(|_| MISSING_CACHE_ERR.to_owned())?;
+                    validate_and_reencode_png_bytes(&cached, 256)
+                        .map_err(|_| MISSING_CACHE_ERR.to_owned())?
+                }
+            };
+
+            #[cfg(not(target_os = "macos"))]
+            let _ = mac_png;
+
+            #[cfg(target_os = "macos")]
+            let res = {
+                let mac_path = theme_mac_cache_path(&cache_dir, slug);
+                let mac_bytes = match mac_png {
+                    Some(b64) => {
+                        let clean = decode_and_reencode_png(&b64, 512, MAX_MAC_PNG_BYTES)?;
+                        write_bytes_if_changed_atomic(&mac_path, &clean)
+                            .map_err(|e| e.to_string())?;
+                        clean
+                    }
+                    None => {
+                        let cached = std::fs::read(&mac_path)
+                            .map_err(|_| MISSING_CACHE_ERR.to_owned())?;
+                        validate_and_reencode_png_bytes(&cached, 512)
+                            .map_err(|_| MISSING_CACHE_ERR.to_owned())?
+                    }
+                };
+                macos::apply(&app, Some(mac_bytes))?
+            };
+
+            #[cfg(target_os = "windows")]
+            let res = {
+                let img = Image::from_bytes(&tile_bytes).ok().map(Image::to_owned);
+                let ico_bytes = build_windows_ico_from_tile_png(&tile_bytes)?;
+                let file_slug = format!("theme-{slug}");
+                windows_icon::apply(&app, &file_slug, img, Some(ico_bytes))?
+            };
+
+            #[cfg(target_os = "linux")]
+            let res = {
+                let img = Image::from_bytes(&tile_bytes).ok().map(Image::to_owned);
+                let file_slug = format!("theme-{slug}");
+                linux::apply(&app, &file_slug, img, Some(tile_bytes.as_slice()))?
+            };
+
+            *CURRENT.lock().unwrap_or_else(|e| e.into_inner()) = ActiveIcon::ThemePng(tile_bytes);
+            save_persisted_selection(&app, &selection);
+            prune_stale_theme_icons(&cache_dir, Some(slug));
+            crate::tray::update_icon(&app);
+            Ok(res)
+        }
+    }
+}
+
+#[cfg(target_os = "ios")]
+mod ios {
+    use std::ptr;
+    use std::sync::{mpsc, Arc, Mutex};
+
+    use block2::RcBlock;
+    use objc2::msg_send;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject, Bool};
+    use objc2_foundation::{NSError, NSString};
+    use tauri::AppHandle;
+
+    use super::{AppIconResult, IconId};
+
+    pub fn current(app: &AppHandle) -> Result<String, String> {
+        let (tx, rx) = mpsc::channel();
+        app.run_on_main_thread(move || {
+            let outcome = current_on_main();
+            let _ = tx.send(outcome);
+        })
+        .map_err(|e| e.to_string())?;
+        rx.recv()
+            .map_err(|_| "Could not read the iOS app icon.".to_owned())?
+    }
+
+    fn current_on_main() -> Result<String, String> {
+        let app_cls = AnyClass::get(c"UIApplication").ok_or("UIApplication unavailable")?;
+        // SAFETY: UIApplication.sharedApplication.alternateIconName is a public
+        // UIKit property accessed on the main thread.
+        let name: Option<Retained<NSString>> = unsafe {
+            let ui_app: Retained<AnyObject> = msg_send![app_cls, sharedApplication];
+            msg_send![&*ui_app, alternateIconName]
+        };
+        let Some(ns) = name else {
+            return Ok(IconId::Default.slug().to_owned());
+        };
+        let raw = ns.to_string();
+        let slug = IconId::from_ios_asset_name(&raw)
+            .map(IconId::slug)
+            .unwrap_or(IconId::Default.slug());
+        Ok(slug.to_owned())
+    }
+
+    pub fn apply(app: &AppHandle, asset_name: Option<&'static str>) -> Result<AppIconResult, String> {
+        let (tx, rx) = mpsc::channel();
+        let sender = Arc::new(Mutex::new(Some(tx)));
+        app.run_on_main_thread(move || {
+            let Some(app_cls) = AnyClass::get(c"UIApplication") else {
+                if let Some(tx) = sender.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let _ = tx.send(Err("UIApplication unavailable".to_owned()));
+                }
+                return;
+            };
+            // SAFETY: UIApplication.sharedApplication, supportsAlternateIcons, and
+            // setAlternateIconName:completionHandler: are public UIKit APIs called
+            // on the main thread; UIKit retains the completion block until done.
+            unsafe {
+                let ui_app: Retained<AnyObject> = msg_send![app_cls, sharedApplication];
+                let supported: Bool = msg_send![&*ui_app, supportsAlternateIcons];
+                if !supported.as_bool() {
+                    if let Some(tx) = sender.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                        let _ = tx.send(Err(
+                            "Alternate app icons are not supported on this device.".to_owned(),
+                        ));
+                    }
+                    return;
+                }
+                let ns_name = asset_name.map(NSString::from_str);
+                let name_ptr: *const NSString = ns_name
+                    .as_deref()
+                    .map_or(ptr::null(), std::ptr::from_ref);
+                let reply_sender = Arc::clone(&sender);
+                let block = RcBlock::new(move |err: *mut NSError| {
+                    let outcome = if err.is_null() {
+                        Ok(AppIconResult {
+                            platform: "ios",
+                            persisted: true,
+                            note: None,
+                        })
+                    } else {
+                        Err("Could not update the iOS app icon.".to_owned())
+                    };
+                    if let Some(tx) = reply_sender.lock().unwrap_or_else(|e| e.into_inner()).take()
+                    {
+                        let _ = tx.send(outcome);
+                    }
+                });
+                let _: () = msg_send![
+                    &*ui_app,
+                    setAlternateIconName: name_ptr,
+                    completionHandler: &*block
+                ];
+            }
+        })
+        .map_err(|e| e.to_string())?;
+        rx.recv()
+            .map_err(|_| "Could not update the iOS app icon.".to_owned())?
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -280,7 +823,7 @@ mod macos {
     use objc2_foundation::NSString;
     use tauri::AppHandle;
 
-    use super::{AppIconResult, IconId};
+    use super::AppIconResult;
 
     fn ns_image_from_png(bytes: &[u8]) -> Option<Retained<AnyObject>> {
         let data_cls = AnyClass::get(c"NSData")?;
@@ -304,18 +847,17 @@ mod macos {
         }
     }
 
-    pub fn apply(app: &AppHandle, preset: IconId) -> Result<AppIconResult, String> {
-        let png = preset.mac_png();
+    pub fn apply(app: &AppHandle, png: Option<Vec<u8>>) -> Result<AppIconResult, String> {
         let (tx, rx) = mpsc::channel();
         app.run_on_main_thread(move || {
-            let outcome = apply_on_main(png);
+            let outcome = apply_on_main(png.as_deref());
             let _ = tx.send(outcome);
         })
         .map_err(|e| e.to_string())?;
         rx.recv().map_err(|_| "Could not update the macOS app icon.".to_owned())?
     }
 
-    fn apply_on_main(png: Option<&'static [u8]>) -> Result<AppIconResult, String> {
+    fn apply_on_main(png: Option<&[u8]>) -> Result<AppIconResult, String> {
         let app_cls = AnyClass::get(c"NSApplication").ok_or("NSApplication unavailable")?;
         let ns_app: Retained<AnyObject> = unsafe { msg_send![app_cls, sharedApplication] };
 
@@ -327,40 +869,41 @@ mod macos {
             .as_deref()
             .map_or(ptr::null(), std::ptr::from_ref);
 
+        // Persistent Finder / Dock / Spotlight custom icon on our own `.app` bundle.
+        // Update the bundle metadata before `setApplicationIconImage:` so clearing
+        // back to `Default` removes `Icon\r` on disk before AppKit asks the Dock
+        // to restore the bundle's own icon. Skipped when running unbundled
+        // (`tauri dev` bare binary) so we never stamp a custom icon onto
+        // `target/debug/`.
+        let bundle_path = AnyClass::get(c"NSBundle")
+            .and_then(|cls| unsafe {
+                let main: Option<Retained<AnyObject>> = msg_send![cls, mainBundle];
+                let path: Option<Retained<NSString>> = msg_send![&*main?, bundlePath];
+                path
+            })
+            .filter(|p| p.to_string().ends_with(".app"));
+
+        let persisted = bundle_path.as_deref().is_some_and(|path| {
+            AnyClass::get(c"NSWorkspace").is_some_and(|cls| unsafe {
+                let ws: Retained<AnyObject> = msg_send![cls, sharedWorkspace];
+                let ok: Bool =
+                    msg_send![&*ws, setIcon: img_ptr, forFile: path, options: 0usize];
+                ok.as_bool()
+            })
+        });
+
         // Live Dock and Cmd+Tab icon. Passing nil restores the bundle default.
         unsafe {
             let _: () = msg_send![&*ns_app, setApplicationIconImage: img_ptr];
         }
 
-        // Persistent Finder / Dock / Spotlight custom icon on our own `.app` bundle.
-        // Skipped when running unbundled (`tauri dev` bare binary) so we never
-        // stamp a custom icon onto `target/debug/`.
-        let bundle_path = AnyClass::get(c"NSBundle").and_then(|cls| unsafe {
-            let main: Option<Retained<AnyObject>> = msg_send![cls, mainBundle];
-            let path: Option<Retained<NSString>> = msg_send![&*main?, bundlePath];
-            path
-        });
-
-        let Some(bundle_path) = bundle_path else {
-            return Ok(AppIconResult {
-                platform: "macos",
-                persisted: false,
-                note: Some("unbundled"),
-            });
-        };
-        if !bundle_path.to_string().ends_with(".app") {
+        if bundle_path.is_none() {
             return Ok(AppIconResult {
                 platform: "macos",
                 persisted: false,
                 note: Some("unbundled"),
             });
         }
-
-        let persisted = AnyClass::get(c"NSWorkspace").is_some_and(|cls| unsafe {
-            let ws: Retained<AnyObject> = msg_send![cls, sharedWorkspace];
-            let ok: Bool = msg_send![&*ws, setIcon: img_ptr, forFile: &*bundle_path, options: 0usize];
-            ok.as_bool()
-        });
 
         Ok(AppIconResult {
             platform: "macos",
@@ -376,6 +919,7 @@ mod windows_icon {
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
 
+    use tauri::image::Image;
     use tauri::{AppHandle, Manager};
     use windows::core::{Interface, PCWSTR};
     use windows::Win32::System::Com::{
@@ -386,7 +930,7 @@ mod windows_icon {
         IShellLinkW, SHChangeNotify, ShellLink, SHCNE_ASSOCCHANGED, SHCNF_IDLIST,
     };
 
-    use super::{icon_image, same_exe_name, AppIconResult, IconId};
+    use super::{same_exe_name, write_bytes_if_changed_atomic, AppIconResult};
 
     fn wide_nul(s: &OsStr) -> Vec<u16> {
         s.encode_wide().chain(std::iter::once(0)).collect()
@@ -468,9 +1012,14 @@ mod windows_icon {
         }
     }
 
-    pub fn apply(app: &AppHandle, preset: IconId) -> Result<AppIconResult, String> {
+    pub fn apply(
+        app: &AppHandle,
+        file_slug: &str,
+        window_img: Option<Image<'static>>,
+        ico_bytes: Option<Vec<u8>>,
+    ) -> Result<AppIconResult, String> {
         // Update every open window (title bar, Alt-Tab, active taskbar button).
-        if let Some(img) = icon_image(app, preset) {
+        if let Some(img) = window_img {
             for win in app.webview_windows().values() {
                 let _ = win.set_icon(img.clone());
             }
@@ -483,16 +1032,15 @@ mod windows_icon {
             .unwrap_or("privacynotes.exe")
             .to_owned();
 
-        let icon_path = match preset.win_ico() {
-            Some(ico_bytes) => {
+        let icon_path = match ico_bytes {
+            Some(bytes) => {
                 let dir = app
                     .path()
                     .app_local_data_dir()
                     .map_err(|e| e.to_string())?
                     .join("icons");
-                std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-                let file = dir.join(format!("{}.ico", preset.slug()));
-                std::fs::write(&file, ico_bytes).map_err(|e| e.to_string())?;
+                let file = dir.join(format!("{file_slug}.ico"));
+                write_bytes_if_changed_atomic(&file, &bytes).map_err(|e| e.to_string())?;
                 file
             }
             None => exe.clone(),
@@ -533,12 +1081,13 @@ mod linux {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
+    use tauri::image::Image;
     use tauri::{AppHandle, Manager};
 
     use super::{
         desktop_entry_with_exec, desktop_entry_with_icon, desktop_targets_appimage,
-        has_icon_marker, icon_image, replace_desktop_icon_only, write_bytes_if_changed_atomic,
-        AppIconResult, IconId, DESKTOP_ICON_MARKER,
+        has_icon_marker, replace_desktop_icon_only, write_bytes_if_changed_atomic,
+        AppIconResult, DESKTOP_ICON_MARKER,
     };
 
     const SYSTEM_DESKTOP: &str = "/usr/share/applications/PrivacyNotes.desktop";
@@ -603,8 +1152,13 @@ mod linux {
         out
     }
 
-    pub fn apply(app: &AppHandle, preset: IconId) -> Result<AppIconResult, String> {
-        if let Some(img) = icon_image(app, preset) {
+    pub fn apply(
+        app: &AppHandle,
+        file_slug: &str,
+        window_img: Option<Image<'static>>,
+        tile_png: Option<&[u8]>,
+    ) -> Result<AppIconResult, String> {
+        if let Some(img) = window_img {
             for win in app.webview_windows().values() {
                 let _ = win.set_icon(img.clone());
             }
@@ -629,9 +1183,9 @@ mod linux {
         let mut icon_changed = false;
         let mut desktop_changed = false;
 
-        match preset.tile_png() {
+        match tile_png {
             Some(png_bytes) => {
-                let (icon_path, changed) = write_icon_png(&data_dir, preset.slug(), png_bytes)?;
+                let (icon_path, changed) = write_icon_png(&data_dir, file_slug, png_bytes)?;
                 icon_changed |= changed;
                 let icon_value = icon_path.to_string_lossy().into_owned();
                 if icon_value.contains(['\n', '\r']) {
@@ -1046,23 +1600,28 @@ fn same_exe_name(target_path: &str, expected_exe_name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        desktop_entry_with_exec, desktop_entry_with_icon, desktop_targets_appimage,
-        has_icon_marker, parse_exec_executable, replace_desktop_icon_only, same_exe_name,
-        write_bytes_if_changed_atomic, IconId, DESKTOP_ICON_MARKER,
+        build_windows_ico_from_tile_png, decode_and_reencode_png, desktop_entry_with_exec,
+        desktop_entry_with_icon, desktop_targets_appimage, encode_rgba_png, has_icon_marker,
+        parse_exec_executable, parse_theme_icon_id, prune_stale_theme_icons,
+        replace_desktop_icon_only, same_exe_name, write_bytes_if_changed_atomic, IconId,
+        IconSelection, DESKTOP_ICON_MARKER, MAX_TILE_PNG_BYTES,
     };
+    use base64::Engine as _;
     use tauri::image::Image;
 
-    const ALL_SLUGS: [&str; 10] = [
+    const ALL_SLUGS: [&str; 12] = [
         "default",
+        "brand-blue",
         "dark",
         "tinted",
         "liquid",
         "note-boy",
         "plain-page",
-        "calculator",
-        "journal",
-        "archive",
         "minimal-fold",
+        "journal",
+        "weather",
+        "utilities",
+        "camera",
     ];
 
     #[test]
@@ -1081,12 +1640,29 @@ mod tests {
         for slug in ALL_SLUGS {
             let id = IconId::parse(slug).unwrap();
             match id {
-                IconId::Default => assert!(id.tile_png().is_none()),
+                IconId::Default | IconId::BrandBlue => assert!(id.tile_png().is_none()),
                 other => {
                     let bytes = other.tile_png().expect(slug);
                     let img = Image::from_bytes(bytes).expect(slug);
                     assert_eq!(img.width(), 256, "{slug}");
                     assert_eq!(img.height(), 256, "{slug}");
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn every_non_default_mac_png_decodes_cleanly() {
+        for slug in ALL_SLUGS {
+            let id = IconId::parse(slug).unwrap();
+            match id {
+                IconId::Default => assert!(id.mac_png().is_none()),
+                other => {
+                    let bytes = other.mac_png().expect(slug);
+                    let img = Image::from_bytes(bytes).expect(slug);
+                    assert_eq!(img.width(), 512, "{slug}");
+                    assert_eq!(img.height(), 512, "{slug}");
                 }
             }
         }
@@ -1184,5 +1760,123 @@ mod tests {
         assert!(has_icon_marker(&moved));
         assert!(moved.contains("Exec=\"/home/u/new.AppImage\" %F\n"));
         assert!(moved.contains("Icon=/tmp/calc.png\n"));
+    }
+
+    #[test]
+    fn parses_theme_icon_ids_strictly_and_rejects_traversal() {
+        assert_eq!(parse_theme_icon_id("theme:darthvader00"), Some("darthvader00"));
+        assert_eq!(parse_theme_icon_id("theme:dracula00000"), Some("dracula00000"));
+        assert_eq!(
+            IconSelection::parse("theme:koipond00000"),
+            Some(IconSelection::Theme("koipond00000".to_owned()))
+        );
+        for bad in [
+            "theme:",
+            "theme:short",
+            "theme:toolongid1234",
+            "theme:DarthVader00",
+            "theme:../etc/passw",
+            "theme:darth-vader0",
+            "theme:darth_vader0",
+            "theme:darth/vader0",
+            "darthvader00",
+        ] {
+            assert!(parse_theme_icon_id(bad).is_none(), "{bad} should be rejected");
+            assert!(IconSelection::parse(bad).is_none(), "{bad} should be rejected");
+        }
+    }
+
+    #[test]
+    fn decodes_reencodes_png_checks_dimensions_and_builds_windows_ico() {
+        let rgba_256 = vec![0x42u8; 256 * 256 * 4];
+        let tile = encode_rgba_png(&rgba_256, 256, 256).unwrap();
+        let b64 = base64::engine::general_purpose::STANDARD.encode(&tile);
+
+        let clean = decode_and_reencode_png(&b64, 256, MAX_TILE_PNG_BYTES).unwrap();
+        let decoded = Image::from_bytes(&clean).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (256, 256));
+
+        // Wrong dimensions and bad base64/bytes must fail.
+        assert!(decode_and_reencode_png(&b64, 512, MAX_TILE_PNG_BYTES).is_err());
+        assert!(decode_and_reencode_png("not!base64!", 256, MAX_TILE_PNG_BYTES).is_err());
+        let bad_png = base64::engine::general_purpose::STANDARD.encode(b"not a png");
+        assert!(decode_and_reencode_png(&bad_png, 256, MAX_TILE_PNG_BYTES).is_err());
+
+        // Windows multi-res ICO contains 7 valid PNG frames (16..256).
+        let ico = build_windows_ico_from_tile_png(&clean).unwrap();
+        assert_eq!(&ico[0..6], &[0, 0, 1, 0, 7, 0]);
+        let expected_sizes: [u32; 7] = [16, 24, 32, 48, 64, 128, 256];
+        for (idx, &size) in expected_sizes.iter().enumerate() {
+            let entry = &ico[6 + idx * 16..6 + (idx + 1) * 16];
+            let dim = if size == 256 { 0u8 } else { size as u8 };
+            assert_eq!(entry[0], dim);
+            assert_eq!(entry[1], dim);
+            let len = u32::from_le_bytes(entry[8..12].try_into().unwrap()) as usize;
+            let offset = u32::from_le_bytes(entry[12..16].try_into().unwrap()) as usize;
+            let frame = Image::from_bytes(&ico[offset..offset + len]).unwrap();
+            assert_eq!((frame.width(), frame.height()), (size, size));
+        }
+    }
+
+    #[test]
+    fn prunes_stale_theme_icons_without_touching_presets_or_active_theme() {
+        let dir = std::env::temp_dir().join(format!("pn-icon-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in [
+            "dark.ico",
+            "theme-oldtheme0000.png",
+            "theme-oldtheme0000-mac.png",
+            "theme-oldtheme0000.ico",
+            "theme-koipond00000.png",
+            "theme-koipond00000-mac.png",
+            "theme-koipond00000.ico",
+        ] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        prune_stale_theme_icons(&dir, Some("koipond00000"));
+        let mut names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(
+            names,
+            vec![
+                "dark.ico",
+                "theme-koipond00000-mac.png",
+                "theme-koipond00000.ico",
+                "theme-koipond00000.png",
+            ]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn maps_every_preset_to_and_from_its_ios_asset_name() {
+        assert_eq!(IconId::Default.ios_asset_name(), None);
+        assert_eq!(IconId::from_ios_asset_name("AppIcon"), None);
+        assert_eq!(IconId::from_ios_asset_name("AppIcon-default"), None);
+        assert_eq!(IconId::from_ios_asset_name("Unknown"), None);
+
+        let all = [
+            IconId::BrandBlue,
+            IconId::Dark,
+            IconId::Tinted,
+            IconId::Liquid,
+            IconId::NoteBoy,
+            IconId::PlainPage,
+            IconId::MinimalFold,
+            IconId::Journal,
+            IconId::Weather,
+            IconId::Utilities,
+            IconId::Camera,
+        ];
+        for id in all {
+            let asset = id.ios_asset_name().expect("non-default preset needs iOS asset");
+            assert_eq!(asset, format!("AppIcon-{}", id.slug()));
+            assert_eq!(IconId::from_ios_asset_name(asset), Some(id));
+        }
     }
 }

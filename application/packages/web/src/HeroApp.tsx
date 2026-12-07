@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Book, Bookmarks, CalendarDots, Cake, Check, CheckCircle, CreditCard, Envelope, Eye, EyeSlash, FileAudio, FileImage, FilePdf, FileText, Folder, Key, LockSimple, Moon, Phone, Pill, Scissors, Shield, TerminalWindow, TrendUp, UserCheck } from './icons';
+import { Book, BookOpen, Bookmarks, Briefcase, CalendarDots, Cake, Check, CheckCircle, CreditCard, Envelope, Eye, EyeSlash, FileAudio, FileImage, FilePdf, FileText, Folder, House, Key, LockSimple, Moon, Phone, Pill, Scissors, Shapes, Shield, Stack, TerminalWindow, TrendUp, UserCheck } from './icons';
 import { moodColor } from './moodColors';
 import { formatInstant, weekdayDate, weekdayLabel } from './intlFormat';
 
@@ -10,6 +10,7 @@ import { formatInstant, weekdayDate, weekdayLabel } from './intlFormat';
 const PILLARS = [
   { key: 'notes', Icon: FileText, label: 'shell:tagsRail.notes' },
   { key: 'tasks', Icon: CheckCircle, label: 'shell:tagsRail.tasks' },
+  { key: 'canvas', Icon: Shapes, label: 'shell:tagsRail.drawings' },
   { key: 'vault', Icon: Shield, label: 'importExport:shell.tabVault' },
   { key: 'journal', Icon: Book, label: 'pillars.journalName' },
   { key: 'files', Icon: Folder, label: 'shell:tagsRail.files' },
@@ -18,6 +19,13 @@ const PILLARS = [
   { key: 'bookmarks', Icon: Bookmarks, label: 'pillars.bookmarksName' },
 ] as const;
 type Pillar = (typeof PILLARS)[number]['key'];
+
+const HERO_SPACES = [
+  { key: 'all', labelKey: 'shell:spaces.allSpaces', Icon: Stack, dot: 'var(--wl-ink)' },
+  { key: 'personal', labelKey: 'shell:spaces.personal', Icon: House, dot: 'rgb(var(--pn-accent))' },
+  { key: 'work', labelKey: 'shell:spaces.work', Icon: Briefcase, dot: 'var(--wl-emerald)' },
+  { key: 'study', labelKey: 'spaces.study', Icon: BookOpen, dot: 'var(--wl-amber-border)' },
+] as const;
 
 /** The hero's rotating words that are a feature inside a pillar, not a
  *  pillar: the window opens that pillar and marks the row the word names. */
@@ -142,6 +150,93 @@ function TasksPanel() {
       <div className="mt-3 flex flex-wrap gap-2">
         <span className="rounded-full bg-[var(--wl-tint-teal)] px-2.5 py-1 text-meta font-semibold text-[var(--wl-teal)]">{t('heroCard.flight')}</span>
         <span className="rounded-full bg-[var(--wl-tint-green)] px-2.5 py-1 text-meta font-semibold text-[var(--wl-emerald)]">{t('heroCard.encrypted')}</span>
+      </div>
+    </div>
+  );
+}
+
+function CanvasPanel() {
+  const { t } = useTranslation('landing');
+  const [mode, setMode] = useState<'mind' | 'flow'>('mind');
+  const nodes = [
+    { key: 'b1', color: 'rgb(var(--pn-accent))', tint: 'var(--wl-tint-blue)', y: 26 },
+    { key: 'b2', color: 'var(--wl-emerald)', tint: 'var(--wl-tint-green)', y: 60 },
+    { key: 'b3', color: 'var(--wl-amber-border)', tint: 'var(--wl-tint-amber)', y: 94 },
+    { key: 'b4', color: 'var(--wl-teal)', tint: 'var(--wl-tint-teal)', y: 128 },
+  ] as const;
+  return (
+    <div>
+      <div className={kicker}>{t('heroApp.canvas.meta')}</div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {(['mind', 'flow'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={mode === m}
+            onClick={() => setMode(m)}
+            className={`cursor-pointer whitespace-nowrap rounded-full px-2.5 py-0.5 text-meta font-bold transition ${mode === m ? 'bg-[var(--wl-ink)] text-[var(--wl-bg)]' : 'border border-[var(--wl-line)] text-[var(--wl-sub)] hover:text-[var(--wl-ink)]'}`}
+          >
+            {t(m === 'mind' ? 'notes:newMenu.mindmap' : 'notes:newMenu.flowchart')}
+          </button>
+        ))}
+      </div>
+      <div
+        dir="ltr" // rtl-ok: spatial diagram coordinates stay left-to-right
+        className="mt-2.5 rounded-xl border border-[var(--wl-line)] bg-[var(--wl-bg)] p-2.5"
+        style={{
+          backgroundImage: 'radial-gradient(var(--wl-line) 1px, transparent 1px)',
+          backgroundSize: '12px 12px',
+        }}
+      >
+        {mode === 'mind' ? (
+          <div className="relative h-[146px]">
+            <svg viewBox="0 0 210 150" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+              {nodes.map((n) => (
+                <path
+                  key={n.key}
+                  d={`M 86 76 C 110 76, 110 ${n.y}, 130 ${n.y}`}
+                  fill="none"
+                  stroke={n.color}
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              ))}
+            </svg>
+            <div className="absolute start-0.5 top-1/2 -translate-y-1/2 rounded-lg bg-[var(--wl-ink)] px-2.5 py-1.5 text-meta font-extrabold text-[var(--wl-bg)]">
+              {t('heroApp.canvas.root')}
+            </div>
+            <div className="absolute end-0.5 top-0 bottom-0 flex w-[76px] flex-col justify-between py-0.5">
+              {nodes.map((n) => (
+                <span
+                  key={n.key}
+                  className="truncate rounded-md border px-2 py-0.5 text-meta font-bold text-[var(--wl-ink)]"
+                  style={{ backgroundColor: n.tint, borderColor: n.color }}
+                >
+                  {t(`heroApp.canvas.${n.key}`)}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex h-[146px] flex-col items-center justify-between py-1">
+            {(['step1', 'step2', 'step3'] as const).map((step, i) => (
+              <div key={step} className="flex flex-col items-center">
+                {i > 0 && <span aria-hidden="true" className="mb-1 block h-3 w-0.5 bg-[var(--wl-muted)]/60" />}
+                <span
+                  className={`rounded-lg border px-3 py-1 text-meta font-bold ${
+                    i === 0
+                      ? 'border-accent bg-[var(--wl-tint-blue)] text-accent'
+                      : i === 1
+                        ? 'border-[var(--wl-amber-border)] bg-[var(--wl-tint-amber)] text-[var(--wl-amber-text)]'
+                        : 'border-[var(--wl-emerald)]/50 bg-[var(--wl-tint-green)] text-[var(--wl-emerald)]'
+                  }`}
+                >
+                  {t(`heroApp.canvas.${step}`)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -452,7 +547,10 @@ function MoodWeek() {
 export function HeroApp({ word }: { word: string }) {
   const { t } = useTranslation('landing');
   const [picked, setPicked] = useState<Pillar | null>(null);
+  const [spaceIdx, setSpaceIdx] = useState(0);
   const pillar = picked ?? pillarOf(word);
+  const activeSpace = HERO_SPACES[spaceIdx] ?? HERO_SPACES[0]!;
+  const ActiveSpaceIcon = activeSpace.Icon;
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   function onKey(e: KeyboardEvent, i: number) {
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
@@ -465,6 +563,7 @@ export function HeroApp({ word }: { word: string }) {
   const panel = {
     notes: <NotesPanel word={word} />,
     tasks: <TasksPanel />,
+    canvas: <CanvasPanel />,
     vault: <VaultPanel word={picked ? '' : word} />,
     journal: <JournalPanel word={picked ? '' : word} />,
     files: <FilesPanel />,
@@ -475,25 +574,45 @@ export function HeroApp({ word }: { word: string }) {
   return (
     <>
       <div className="absolute inset-x-0 top-0 grid h-[410px] grid-cols-[160px_minmax(0,1fr)] overflow-hidden rounded-2xl border-2 border-[var(--wl-edge)] bg-[var(--wl-card)]">
-        <div role="tablist" aria-orientation="vertical" aria-label={t('heroApp.label')} className="space-y-0.5 border-e border-[var(--wl-line)] p-2">
-          {PILLARS.map(({ key, Icon, label }, i) => (
-            <button
-              key={key}
-              ref={(el) => { tabs.current[i] = el; }}
-              type="button"
-              role="tab"
-              id={`pn-hero-tab-${key}`}
-              aria-selected={key === pillar}
-              aria-controls="pn-hero-panel"
-              tabIndex={key === pillar ? 0 : -1}
-              onClick={() => setPicked(key)}
-              onKeyDown={(e) => onKey(e, i)}
-              className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-[7px] text-start text-small font-semibold transition-colors duration-200 ${key === pillar ? 'bg-[var(--wl-tint-blue)] text-accent' : 'text-[var(--wl-sub)] hover:bg-[var(--wl-tint)] hover:text-[var(--wl-ink)]'}`}
-            >
-              <Icon weight="duotone" className="shrink-0" />
-              <span className="truncate">{t(label)}</span>
-            </button>
-          ))}
+        <div className="border-e border-[var(--wl-line)] p-2">
+          <button
+            type="button"
+            aria-label={`${t('heroApp.spaces.label')}: ${t(activeSpace.labelKey)}`}
+            onClick={() => setSpaceIdx((s) => (s + 1) % HERO_SPACES.length)}
+            className="mb-1.5 flex w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--wl-line)] bg-[var(--wl-bg)] px-2 py-1 text-start text-meta font-bold text-[var(--wl-ink)] transition hover:border-[var(--wl-edge)]"
+          >
+            <ActiveSpaceIcon size={13} weight="fill" style={{ color: activeSpace.dot }} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{t(activeSpace.labelKey)}</span>
+            <span className="ms-auto flex items-center gap-0.5" aria-hidden="true">
+              {HERO_SPACES.map((sp, idx) => (
+                <span
+                  key={sp.key}
+                  className="h-1.5 w-1.5 rounded-full transition-opacity"
+                  style={{ backgroundColor: sp.dot, opacity: idx === spaceIdx ? 1 : 0.28 }}
+                />
+              ))}
+            </span>
+          </button>
+          <div role="tablist" aria-orientation="vertical" aria-label={t('heroApp.label')} className="space-y-0.5">
+            {PILLARS.map(({ key, Icon, label }, i) => (
+              <button
+                key={key}
+                ref={(el) => { tabs.current[i] = el; }}
+                type="button"
+                role="tab"
+                id={`pn-hero-tab-${key}`}
+                aria-selected={key === pillar}
+                aria-controls="pn-hero-panel"
+                tabIndex={key === pillar ? 0 : -1}
+                onClick={() => setPicked(key)}
+                onKeyDown={(e) => onKey(e, i)}
+                className={`flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-[5px] text-start text-small font-semibold transition-colors duration-200 ${key === pillar ? 'bg-[var(--wl-tint-blue)] text-accent' : 'text-[var(--wl-sub)] hover:bg-[var(--wl-tint)] hover:text-[var(--wl-ink)]'}`}
+              >
+                <Icon weight="duotone" className="shrink-0" />
+                <span className="truncate">{t(label)}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <div id="pn-hero-panel" role="tabpanel" aria-labelledby={`pn-hero-tab-${pillar}`} className="min-w-0 p-5">
           <div key={pillar} className="pn-hero-in">{panel}</div>

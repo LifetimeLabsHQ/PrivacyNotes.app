@@ -30,6 +30,7 @@
  */
 
 import { detectPlatform } from './devices';
+import { openNinjaHelpArticle } from './ninjaHelpOpener';
 import { openShortcutInApp } from './noteShortcut';
 
 /** Schemes any link in the app may open; verified against capabilities/*.json in tests/desktopCapabilities.test.ts. */
@@ -118,6 +119,15 @@ export interface NativeAnchorClickContext {
 export function handleNativeAnchorClick(e: MouseEvent, ctx: NativeAnchorClickContext): void {
   if (e.defaultPrevented || e.button !== 0) return;
   const anchor = (e.target as Element | null)?.closest('a');
+  // In-app Help entry guide links (`data-pn-ninja-help="<id>"`) open directly
+  // in Ninja's offline reader whenever the app shell is mounted, before the
+  // native webview opener hijacks the anchor click. Import guides intentionally
+  // omit this attribute so they keep opening in the browser.
+  const ninjaHelpId = anchor?.getAttribute('data-pn-ninja-help')?.trim();
+  if (ninjaHelpId && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0 && openNinjaHelpArticle(ninjaHelpId)) {
+    e.preventDefault();
+    return;
+  }
   // Trimmed, as the cleaner reads it (beta #200).
   const href = anchor?.getAttribute('href')?.trim();
   // Cancel clicks that resolve to the app's own origin (beta issues 169, 200).

@@ -1,0 +1,615 @@
+{
+  "checked": "2026-12-02",
+  "apple": {
+    "repo": "apple/password-manager-resources",
+    "path": "quirks/shared-credentials.json",
+    "commit": "d21740609294a398b5d11f9bd607dcdc17085a9d"
+  },
+  "declared": {
+    "sitesRead": 753,
+    "sitesReached": 577,
+    "sitesDeclaring": 183
+  },
+  "answered": {
+    "airbnb.ae": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.al": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.am": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.at": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.az": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.ba": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.be": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.ca": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.cat": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.ch": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.cl": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.cn": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.cr": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.id": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.il": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.in": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.kr": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.nz": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.uk": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.ve": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.co.za": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.ar": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.au": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.bo": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.br": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.bz": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.co": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.ec": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.ee": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.gt": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.hk": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.hn": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.hr": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.kh": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.mt": {
+      "assetlinks": "2026-12-02"
+    },
+    "airbnb.com.ni": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.pa": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.pe": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.ph": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.py": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.ro": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.sg": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.sv": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.tr": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.tw": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.ua": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.com.vn": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.cz": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.de": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.dk": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.es": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.fi": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.fr": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.gr": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.gy": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.hu": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.ie": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.is": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.it": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.jp": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.la": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.lt": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.lu": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.lv": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.me": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.mx": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.nl": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.no": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.pl": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.pt": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.rs": {
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.ru": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.se": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "airbnb.si": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.ae": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.ca": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.co.jp": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.co.uk": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.co.za": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.com": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.com.au": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.com.br": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.com.mx": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.com.tr": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.de": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.eg": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.es": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.fr": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.in": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.it": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.nl": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.pl": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.sa": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.se": {
+      "webauthn": "2026-12-02"
+    },
+    "amazon.sg": {
+      "webauthn": "2026-12-02"
+    },
+    "apptribu.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "bsky.app": {
+      "assetlinks": "2026-12-02"
+    },
+    "bsky.social": {
+      "assetlinks": "2026-12-02"
+    },
+    "check24.at": {
+      "assetlinks": "2026-12-02"
+    },
+    "check24.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "check24.de": {
+      "assetlinks": "2026-12-02"
+    },
+    "check24.es": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.at": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.be": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.ca": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.ch": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.co.uk": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.com.au": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.com.hk": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.com.my": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.com.sg": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.de": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.es": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.fr": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.ie": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.in": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.it": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.nl": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.ph": {
+      "assetlinks": "2026-12-02"
+    },
+    "ebay.pl": {
+      "assetlinks": "2026-12-02"
+    },
+    "facebook.com": {
+      "webauthn": "2026-12-02"
+    },
+    "firecut.ai": {
+      "assetlinks": "2026-12-02"
+    },
+    "firecut.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "makemytrip.com": {
+      "webauthn": "2026-12-02"
+    },
+    "mediawiki.org": {
+      "assetlinks": "2026-12-02"
+    },
+    "mega.io": {
+      "webauthn": "2026-12-02"
+    },
+    "mercadolibre.cl": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "mercadolibre.co.cr": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.ar": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "mercadolibre.com.bo": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.co": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "mercadolibre.com.do": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.ec": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "mercadolibre.com.gt": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.hn": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.mx": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "mercadolibre.com.ni": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.pa": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.pe": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "mercadolibre.com.py": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.sv": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolibre.com.uy": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "mercadolibre.com.ve": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolivre.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "mercadolivre.com.br": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "mytribunews.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "openai.com": {
+      "webauthn": "2026-12-02"
+    },
+    "pin.it": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.at": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.ca": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.ch": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.cl": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.co.kr": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.co.uk": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.com.au": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.com.mx": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.de": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.dk": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.es": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.fr": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.ie": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.info": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.it": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.jp": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.nz": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.ph": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.pt": {
+      "assetlinks": "2026-12-02"
+    },
+    "pinterest.se": {
+      "assetlinks": "2026-12-02"
+    },
+    "prog-8.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "progate.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "prtimes.com": {
+      "assetlinks": "2026-12-02"
+    },
+    "prtimes.jp": {
+      "assetlinks": "2026-12-02"
+    },
+    "seznam.cz": {
+      "webauthn": "2026-12-02"
+    },
+    "twitter.com": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    },
+    "wikidata.org": {
+      "assetlinks": "2026-12-02"
+    },
+    "wikifunctions.org": {
+      "assetlinks": "2026-12-02"
+    },
+    "wikimedia.org": {
+      "assetlinks": "2026-12-02"
+    },
+    "wikipedia.org": {
+      "assetlinks": "2026-12-02"
+    },
+    "x.com": {
+      "assetlinks": "2026-12-02",
+      "webauthn": "2026-12-02"
+    }
+  }
+}

@@ -1,67 +1,85 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Calendar, CaretDown, CaretLeft, CaretRight, X } from './icons';
 import { Button, IconButton } from './ui/Button';
 import { Popover } from './ui/misc';
 import { HoverLabel } from './HoverLabel';
-import { FieldLabel } from './formFields';
-import { addDays, addMonths, dayAtNoon, localeFirstWeekday, monthCells, toLocalIso } from './localDate';
+import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
+import {
+  addDays,
+  addMonths,
+  dateOrderPlaceholder,
+  dayAtNoon,
+  formatOrderedIsoDay,
+  localeDateOrder,
+  localeFirstWeekday,
+  monthCells,
+  parseOrderedDayInput,
+  toLocalIso,
+  type NumericDateOrder,
+} from './localDate';
 import { useEscapeToClose } from './useEscapeToClose';
-import { vaultExpiryStatus } from './vaultExpiry';
+import { isValidExpiryDay, vaultExpiryStatus } from './vaultExpiry';
 
 function sameMonth(a: string, b: string): boolean {
   return a.slice(0, 7) === b.slice(0, 7);
 }
 
 /**
- * Shared leaf expiration date picker used by both the web app's LoginForm /
- * SshKeyForm and the browser extension's Add/Edit Login / SSH sheets.
- *
- * Kept free of `intlFormat.ts` / `i18n.ts` / `MonthGrid.tsx` so the browser
- * extension bundles the exact same calendar popover without pulling all 22
- * full web locale catalogs. Web callers pass `formatDate` and `weekStart` so
- * the picker honors the user's synced Date format and First day of week.
+ * Shared leaf calendar popover used by both `VaultExpiryDateField` and
+ * `DateInputField` (web app + browser extension). Keeps the month grid and
+ * month/year sub-picker (with direct 4-digit year entry for distant dates
+ * such as birth dates) in one place without pulling `intlFormat.ts` or
+ * `MonthGrid.tsx` into the extension bundle.
  */
-export function VaultExpiryDateField({
+function DateCalendarPopover({
+  open,
+  anchorRef,
+  onClose,
+  label,
   day,
-  locked = false,
-  onDayChange,
+  onPick,
   locale = 'en',
   formatDate,
   weekStart: weekStartProp,
-  triggerClassName = '',
   popoverClassName = '',
 }: {
+  open: boolean;
+  anchorRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+  label: string;
   day: string | null;
-  locked?: boolean;
-  onDayChange: (day: string | null) => void;
-  /** BCP-47 tag (web passes `intlLocale()`, extension passes its active i18n language). */
+  onPick: (iso: string) => void;
   locale?: string;
   formatDate?: (day: string) => string;
   weekStart?: number;
-  triggerClassName?: string;
   popoverClassName?: string;
 }) {
   const { t } = useTranslation('shell');
-  const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const titleRef = useRef<HTMLButtonElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const monthsRef = useRef<HTMLDivElement>(null);
   const movedRef = useRef(false);
 
   const today = toLocalIso(new Date());
-  const [focus, setFocus] = useState(day ?? today);
-  const [pickerYear, setPickerYear] = useState(() => dayAtNoon(day ?? today).getFullYear());
+  const validDay = day && isValidExpiryDay(day) ? day : null;
+  const [focus, setFocus] = useState(validDay ?? today);
+  const [pickerYear, setPickerYear] = useState(() => dayAtNoon(validDay ?? today).getFullYear());
+  const [yearDraft, setYearDraft] = useState(() => String(dayAtNoon(validDay ?? today).getFullYear()));
 
   const weekStart = weekStartProp ?? localeFirstWeekday(locale);
-  const status = day ? vaultExpiryStatus(day, today) : null;
 
   const formatDayLabel = (iso: string) => {
     if (formatDate) return formatDate(iso);
     // date-ok: leaf component shared with the browser extension, which cannot import intlFormat.ts
     return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(dayAtNoon(iso));
+  };
+
+  const setYear = (next: number) => {
+    const clamped = Math.max(1000, Math.min(9999, next));
+    setPickerYear(clamped);
+    setYearDraft(String(clamped));
   };
 
   const closePicker = () => {
@@ -71,17 +89,19 @@ export function VaultExpiryDateField({
 
   // Push above the Popover's Escape handler while the Month/Year sub-picker is open
   // so Escape steps back to the day grid before closing the popover.
-  useEscapeToClose(closePicker, open && !locked && picking);
+  useEscapeToClose(closePicker, open && picking);
 
   useEffect(() => {
     if (!open) {
       setPicking(false);
       return;
     }
-    const base = day ?? today;
+    const base = validDay ?? today;
     setFocus(base);
-    setPickerYear(dayAtNoon(base).getFullYear());
-  }, [open, day, today]);
+    const y = dayAtNoon(base).getFullYear();
+    setPickerYear(y);
+    setYearDraft(String(y));
+  }, [open, validDay, today]);
 
   useEffect(() => {
     if (!movedRef.current) return;
@@ -110,11 +130,6 @@ export function VaultExpiryDateField({
   // date-ok: month picker aria-labels carry no day so no date-order setting applies
   const longMonthFmt = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }), [locale]);
 
-  const pick = (nextDay: string) => {
-    onDayChange(nextDay);
-    setOpen(false);
-  };
-
   const onGridKeyDown = (e: React.KeyboardEvent) => {
     const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
     const weekPos = (dayAtNoon(focus).getDay() - weekStart + 7) % 7;
@@ -139,6 +154,347 @@ export function VaultExpiryDateField({
   const navBtn = 'inline-flex items-center justify-center w-7 h-7 [@media(hover:none)]:w-10 [@media(hover:none)]:h-10 rounded-md text-accent hover:bg-pn/5 transition';
   const shownDate = dayAtNoon(focus);
   const nowDate = new Date();
+
+  return (
+    <Popover
+      open={open}
+      anchorRef={anchorRef}
+      onClose={onClose}
+      label={label}
+      className={`w-72 p-2.5 ${popoverClassName}`.trim()}
+    >
+      <div className="w-full select-none">
+        <div className="flex items-center justify-between min-w-0 mb-0.5">
+          <HoverLabel label={t('monthGrid.pickMonthTip')} position="below-start" disabled={picking} className="flex min-w-0">
+            <button
+              ref={titleRef}
+              type="button"
+              onClick={() => {
+                setYear(shownDate.getFullYear());
+                setPicking((p) => !p);
+              }}
+              aria-expanded={picking}
+              aria-label={t('monthGrid.pickMonth', { month: monthTitle })}
+              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-compact font-medium text-pn hover:bg-pn/5 transition"
+            >
+              <span aria-live="polite" className="min-w-0 truncate">{monthTitle}</span>
+              <CaretDown aria-hidden="true" className={`shrink-0 text-accent transition-transform ${picking ? 'rotate-180' : ''}`} />
+            </button>
+          </HoverLabel>
+          <div className={`flex shrink-0 items-center ${picking ? 'invisible' : ''}`}>
+            <HoverLabel label={t('monthGrid.previousMonth')} position="below" disabled={picking}>
+              <button
+                type="button"
+                onClick={() => setFocus(addMonths(focus, -1))}
+                aria-label={t('monthGrid.previousMonth')}
+                className={navBtn}
+              >
+                <CaretLeft aria-hidden="true" />
+              </button>
+            </HoverLabel>
+            <HoverLabel label={t('monthGrid.nextMonth')} position="below-end" disabled={picking}>
+              <button
+                type="button"
+                onClick={() => setFocus(addMonths(focus, 1))}
+                aria-label={t('monthGrid.nextMonth')}
+                className={navBtn}
+              >
+                <CaretRight aria-hidden="true" />
+              </button>
+            </HoverLabel>
+          </div>
+        </div>
+
+        {picking ? (
+          <div>
+            <div className="flex shrink-0 items-center justify-between">
+              <IconButton label={t('stats:wellness.pixels.prevYear')} onClick={() => setYear(pickerYear - 1)}>
+                <CaretLeft aria-hidden="true" />
+              </IconButton>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
+                value={yearDraft}
+                aria-label={t('monthGrid.pickMonthTip')}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
+                  setYearDraft(digits);
+                  if (digits.length === 4) {
+                    const n = Number(digits);
+                    if (n >= 1000 && n <= 9999) setPickerYear(n);
+                  }
+                }}
+                onBlur={() => setYearDraft(String(pickerYear))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    setYearDraft(String(pickerYear));
+                  }
+                  e.stopPropagation();
+                }}
+                dir="ltr"
+                {...NO_TEXT_ASSIST}
+                className="w-16 text-center text-compact font-semibold text-pn tabular-nums bg-transparent py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+              <IconButton label={t('stats:wellness.pixels.nextYear')} onClick={() => setYear(pickerYear + 1)}>
+                <CaretRight aria-hidden="true" />
+              </IconButton>
+            </div>
+            <div ref={monthsRef} className="mt-1.5 grid grid-cols-3 gap-1.5">
+              {Array.from({ length: 12 }, (_, m) => {
+                const date = new Date(pickerYear, m, 1, 12);
+                const isShown = pickerYear === shownDate.getFullYear() && m === shownDate.getMonth();
+                const isNow = pickerYear === nowDate.getFullYear() && m === nowDate.getMonth();
+                const tone = isShown
+                  ? 'border-accent bg-accent/12 text-accent-strong font-semibold'
+                  : isNow
+                    ? 'border-accent/45 bg-surface-2 text-accent font-medium hover:border-accent hover:bg-accent/5'
+                    : 'border-divider bg-track/40 text-pn hover:border-accent/45 hover:bg-accent/5';
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    data-month={m}
+                    aria-current={isShown ? 'true' : undefined}
+                    aria-label={longMonthFmt.format(date)}
+                    onClick={() => {
+                      setFocus(addMonths(focus, (pickerYear - shownDate.getFullYear()) * 12 + m - shownDate.getMonth()));
+                      closePicker();
+                    }}
+                    className={`h-9 [@media(hover:none)]:h-11 rounded-md border text-compact transition outline-none focus-visible:ring-2 focus-visible:ring-accent ${tone}`}
+                  >
+                    {shortMonthFmt.format(date)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div
+            ref={gridRef}
+            role="group"
+            aria-label={monthTitle}
+            onKeyDown={onGridKeyDown}
+            className="grid grid-cols-7 gap-0.5 text-center"
+          >
+            {weekdays.map((w, i) => (
+              <div key={i} aria-hidden="true" className="min-w-0 truncate text-meta text-pn-muted py-0.5">
+                {w}
+              </div>
+            ))}
+            {cells.map((cellDay) => {
+              const inMonth = sameMonth(cellDay, focus);
+              const isToday = cellDay === today;
+              const isSelected = cellDay === validDay;
+              const cellTone = isSelected
+                ? 'bg-accent-fill text-white font-semibold'
+                : isToday
+                  ? 'ring-[1.5px] ring-inset ring-accent text-accent font-semibold group-hover:bg-accent/10'
+                  : `${inMonth ? 'text-pn' : 'text-pn-muted opacity-60'} group-hover:bg-pn/5`;
+              return (
+                <button
+                  key={cellDay}
+                  type="button"
+                  data-day={cellDay}
+                  tabIndex={cellDay === focus ? 0 : -1}
+                  aria-label={formatDayLabel(cellDay)}
+                  aria-current={isToday ? 'date' : undefined}
+                  aria-pressed={validDay !== null ? isSelected : undefined}
+                  onClick={() => onPick(cellDay)}
+                  className="group min-w-0 flex items-center justify-center h-8 [@media(hover:none)]:h-10 outline-none rounded-lg"
+                >
+                  <span className={`flex items-center justify-center w-full max-w-10 h-8 [@media(hover:none)]:h-9 rounded-lg text-compact tabular-nums transition group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-accent ${cellTone}`}>
+                    {dayAtNoon(cellDay).getDate()}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Popover>
+  );
+}
+
+/**
+ * Shared leaf type-and-pick date input (web app + browser extension).
+ * Replaces native HTML date inputs, which ignore Settings > Calendar >
+ * Date & Time and force the browser's locale order (e.g. US mm/dd/yyyy).
+ *
+ * Displays and parses dates in the user's chosen `dateOrder` (`dd/mm/yyyy`,
+ * `mm/dd/yyyy`, or `yyyy-mm-dd`, while always accepting unambiguous ISO
+ * `YYYY-MM-DD`), and pairs with the shared `DateCalendarPopover` for picking.
+ */
+export function DateInputField({
+  value,
+  onChange,
+  disabled = false,
+  ariaLabel,
+  dateOrder,
+  locale = 'en',
+  formatDate,
+  weekStart,
+  popoverClassName = '',
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+  ariaLabel?: string;
+  /** Resolved numeric order from `effectiveDateOrder()` (web) or `localeDateOrder()` fallback. */
+  dateOrder?: NumericDateOrder;
+  locale?: string;
+  formatDate?: (day: string) => string;
+  weekStart?: number;
+  popoverClassName?: string;
+}) {
+  const { t } = useTranslation('shell');
+  const order = dateOrder ?? localeDateOrder(locale);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const lastCommittedRef = useRef(value);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // Clear local draft when the host switches items or updates value externally.
+  useEffect(() => {
+    if (value !== lastCommittedRef.current) {
+      lastCommittedRef.current = value;
+      setDraft(null);
+    }
+  }, [value]);
+
+  const commit = (raw: string | null) => {
+    if (raw === null) return;
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      lastCommittedRef.current = '';
+      if (value !== '') onChange('');
+      setDraft(null);
+      return;
+    }
+    const parsed = parseOrderedDayInput(trimmed, order);
+    if (parsed) {
+      lastCommittedRef.current = parsed;
+      if (parsed !== value) onChange(parsed);
+    }
+    setDraft(null);
+  };
+
+  const label = ariaLabel ?? t('taskReminder.pickDateTime');
+
+  return (
+    <>
+      <div className="flex gap-1.5">
+        <input
+          type="text"
+          dir="ltr"
+          value={draft ?? formatOrderedIsoDay(value, order)}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setDraft(raw);
+            if (!raw.trim()) {
+              lastCommittedRef.current = '';
+              if (value !== '') onChange('');
+              return;
+            }
+            const parsed = parseOrderedDayInput(raw, order);
+            if (parsed) {
+              lastCommittedRef.current = parsed;
+              if (parsed !== value) onChange(parsed);
+            }
+          }}
+          onBlur={() => commit(draft)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commit(draft);
+            }
+          }}
+          placeholder={dateOrderPlaceholder(order)}
+          aria-label={ariaLabel}
+          disabled={disabled}
+          inputMode="numeric"
+          autoComplete="off"
+          {...NO_TEXT_ASSIST}
+          className={`${FIELD_CLASS} tabular-nums`}
+        />
+        {!disabled && (
+          <HoverLabel label={t('taskReminder.pickDateTime')} position="above">
+            <button
+              ref={triggerRef}
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-label={t('taskReminder.pickDateTime')}
+              aria-expanded={open}
+              className={FIELD_BUTTON}
+            >
+              <Calendar aria-hidden="true" />
+            </button>
+          </HoverLabel>
+        )}
+      </div>
+      <DateCalendarPopover
+        open={open && !disabled}
+        anchorRef={triggerRef}
+        onClose={() => setOpen(false)}
+        label={label}
+        day={value || null}
+        onPick={(nextDay) => {
+          lastCommittedRef.current = nextDay;
+          setDraft(null);
+          onChange(nextDay);
+          setOpen(false);
+        }}
+        locale={locale}
+        formatDate={formatDate}
+        weekStart={weekStart}
+        popoverClassName={popoverClassName}
+      />
+    </>
+  );
+}
+
+/**
+ * Shared leaf expiration date picker used by both the web app's LoginForm /
+ * SshKeyForm and the browser extension's Add/Edit Login / SSH sheets.
+ *
+ * Kept free of `intlFormat.ts` / `i18n.ts` / `MonthGrid.tsx` so the browser
+ * extension bundles the exact same calendar popover without pulling all 22
+ * full web locale catalogs. Web callers pass `formatDate` and `weekStart` so
+ * the picker honors the user's synced Date format and First day of the week.
+ */
+export function VaultExpiryDateField({
+  day,
+  locked = false,
+  onDayChange,
+  locale = 'en',
+  formatDate,
+  weekStart,
+  triggerClassName = '',
+  popoverClassName = '',
+}: {
+  day: string | null;
+  locked?: boolean;
+  onDayChange: (day: string | null) => void;
+  /** BCP-47 tag (web passes `intlLocale()`, extension passes its active i18n language). */
+  locale?: string;
+  formatDate?: (day: string) => string;
+  weekStart?: number;
+  triggerClassName?: string;
+  popoverClassName?: string;
+}) {
+  const { t } = useTranslation('shell');
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const today = toLocalIso(new Date());
+  const status = day ? vaultExpiryStatus(day, today) : null;
+
+  const formatDayLabel = (iso: string) => {
+    if (formatDate) return formatDate(iso);
+    // date-ok: leaf component shared with the browser extension, which cannot import intlFormat.ts
+    return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(dayAtNoon(iso));
+  };
 
   return (
     <div>
@@ -169,139 +525,21 @@ export function VaultExpiryDateField({
       {status?.state === 'expired' && (
         <p className="mt-1 text-meta text-warning">{t('vaultItem.expiredHint')}</p>
       )}
-      <Popover
+      <DateCalendarPopover
         open={open && !locked}
         anchorRef={triggerRef}
         onClose={() => setOpen(false)}
         label={t('vaultItem.fieldExpires')}
-        className={`w-72 p-2.5 ${popoverClassName}`.trim()}
-      >
-        <div className="w-full select-none">
-          <div className="flex items-center justify-between min-w-0 mb-0.5">
-            <HoverLabel label={t('monthGrid.pickMonthTip')} position="below-start" disabled={picking} className="flex min-w-0">
-              <button
-                ref={titleRef}
-                type="button"
-                onClick={() => {
-                  setPickerYear(shownDate.getFullYear());
-                  setPicking((p) => !p);
-                }}
-                aria-expanded={picking}
-                aria-label={t('monthGrid.pickMonth', { month: monthTitle })}
-                className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md px-2 py-0.5 text-compact font-medium text-pn hover:bg-pn/5 transition"
-              >
-                <span aria-live="polite" className="min-w-0 truncate">{monthTitle}</span>
-                <CaretDown aria-hidden="true" className={`shrink-0 text-accent transition-transform ${picking ? 'rotate-180' : ''}`} />
-              </button>
-            </HoverLabel>
-            <div className={`flex shrink-0 items-center ${picking ? 'invisible' : ''}`}>
-              <HoverLabel label={t('monthGrid.previousMonth')} position="below" disabled={picking}>
-                <button
-                  type="button"
-                  onClick={() => setFocus(addMonths(focus, -1))}
-                  aria-label={t('monthGrid.previousMonth')}
-                  className={navBtn}
-                >
-                  <CaretLeft aria-hidden="true" />
-                </button>
-              </HoverLabel>
-              <HoverLabel label={t('monthGrid.nextMonth')} position="below-end" disabled={picking}>
-                <button
-                  type="button"
-                  onClick={() => setFocus(addMonths(focus, 1))}
-                  aria-label={t('monthGrid.nextMonth')}
-                  className={navBtn}
-                >
-                  <CaretRight aria-hidden="true" />
-                </button>
-              </HoverLabel>
-            </div>
-          </div>
-
-          {picking ? (
-            <div>
-              <div className="flex shrink-0 items-center justify-between">
-                <IconButton label={t('stats:wellness.pixels.prevYear')} onClick={() => setPickerYear((y) => y - 1)}>
-                  <CaretLeft aria-hidden="true" />
-                </IconButton>
-                <span aria-live="polite" className="text-compact font-semibold text-pn tabular-nums">{pickerYear}</span>
-                <IconButton label={t('stats:wellness.pixels.nextYear')} onClick={() => setPickerYear((y) => y + 1)}>
-                  <CaretRight aria-hidden="true" />
-                </IconButton>
-              </div>
-              <div ref={monthsRef} className="mt-1.5 grid grid-cols-3 gap-1.5">
-                {Array.from({ length: 12 }, (_, m) => {
-                  const date = new Date(pickerYear, m, 1, 12);
-                  const isShown = pickerYear === shownDate.getFullYear() && m === shownDate.getMonth();
-                  const isNow = pickerYear === nowDate.getFullYear() && m === nowDate.getMonth();
-                  const tone = isShown
-                    ? 'border-accent bg-accent/12 text-accent-strong font-semibold'
-                    : isNow
-                      ? 'border-accent/45 bg-surface-2 text-accent font-medium hover:border-accent hover:bg-accent/5'
-                      : 'border-divider bg-track/40 text-pn hover:border-accent/45 hover:bg-accent/5';
-                  return (
-                    <button
-                      key={m}
-                      type="button"
-                      data-month={m}
-                      aria-current={isShown ? 'true' : undefined}
-                      aria-label={longMonthFmt.format(date)}
-                      onClick={() => {
-                        setFocus(addMonths(focus, (pickerYear - shownDate.getFullYear()) * 12 + m - shownDate.getMonth()));
-                        closePicker();
-                      }}
-                      className={`h-9 [@media(hover:none)]:h-11 rounded-md border text-compact transition outline-none focus-visible:ring-2 focus-visible:ring-accent ${tone}`}
-                    >
-                      {shortMonthFmt.format(date)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div
-              ref={gridRef}
-              role="group"
-              aria-label={monthTitle}
-              onKeyDown={onGridKeyDown}
-              className="grid grid-cols-7 gap-0.5 text-center"
-            >
-              {weekdays.map((w, i) => (
-                <div key={i} aria-hidden="true" className="min-w-0 truncate text-meta text-pn-muted py-0.5">
-                  {w}
-                </div>
-              ))}
-              {cells.map((cellDay) => {
-                const inMonth = sameMonth(cellDay, focus);
-                const isToday = cellDay === today;
-                const isSelected = cellDay === day;
-                const cellTone = isSelected
-                  ? 'bg-accent-fill text-white font-semibold'
-                  : isToday
-                    ? 'ring-[1.5px] ring-inset ring-accent text-accent font-semibold group-hover:bg-accent/10'
-                    : `${inMonth ? 'text-pn' : 'text-pn-muted opacity-60'} group-hover:bg-pn/5`;
-                return (
-                  <button
-                    key={cellDay}
-                    type="button"
-                    data-day={cellDay}
-                    tabIndex={cellDay === focus ? 0 : -1}
-                    aria-label={formatDayLabel(cellDay)}
-                    aria-current={isToday ? 'date' : undefined}
-                    aria-pressed={day !== null ? isSelected : undefined}
-                    onClick={() => pick(cellDay)}
-                    className="group min-w-0 flex items-center justify-center h-8 [@media(hover:none)]:h-10 outline-none rounded-lg"
-                  >
-                    <span className={`flex items-center justify-center w-full max-w-10 h-8 [@media(hover:none)]:h-9 rounded-lg text-compact tabular-nums transition group-focus-visible:outline group-focus-visible:outline-2 group-focus-visible:outline-offset-1 group-focus-visible:outline-accent ${cellTone}`}>
-                      {dayAtNoon(cellDay).getDate()}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </Popover>
+        day={day}
+        onPick={(nextDay) => {
+          onDayChange(nextDay);
+          setOpen(false);
+        }}
+        locale={locale}
+        formatDate={formatDate}
+        weekStart={weekStart}
+        popoverClassName={popoverClassName}
+      />
     </div>
   );
 }

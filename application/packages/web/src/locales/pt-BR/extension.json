@@ -8,7 +8,8 @@
     "commandGenerate": "Gerar uma senha e copiá-la",
     "commandSaveBookmark": "Salvar a página como marcador",
     "commandSaveTabs": "Salvar abas abertas como marcadores",
-    "commandNewNote": "Escrever uma nova nota"
+    "commandNewNote": "Escrever uma nova nota",
+    "commandAddLogin": "Adicionar um login para este site"
   },
   "menu": {
     "savePageNote": "Salvar página como nota",
@@ -96,7 +97,7 @@
     "none": "Nenhum login para este site.",
     "off": "Os logins estão desativados neste navegador. Ative Cofre ao conectá-lo.",
     "copyCode": "Copiar código 2FA",
-    "fill": "Preencher",
+    "fill": "Preencher automaticamente",
     "usernameCopied": "Nome de usuário copiado",
     "passwordCopied": "Senha copiada",
     "codeCopied": "Código 2FA copiado",
@@ -106,9 +107,13 @@
     "search": "Buscar em todos os logins",
     "noMatch": "Nenhum login corresponde.",
     "openSite": "Abrir o site",
+    "savedFor": "Salvo para {{site}}",
     "duplicate": "Você já tem um login para este site com este nome de usuário.",
     "editTitle": "Editar login",
-    "saved": "Alterações salvas."
+    "saved": "Alterações salvas.",
+    "scanQrTab": "Escanear QR na página",
+    "qrDropPasteHint": "Você também pode soltar ou colar uma captura de tela do QR.",
+    "qrReadFailed": "Nenhum QR code de 2FA legível encontrado. Verifique se o QR está visível na página ou cole uma captura de tela."
   },
   "account": {
     "confirmDisconnect": "Desconectar?",
@@ -152,13 +157,20 @@
     "expiryCopied": "Validade copiada",
     "cvvCopied": "Código de segurança copiado",
     "publicKeyCopied": "Chave pública copiada",
+    "nameCopied": "Nome copiado",
+    "emailCopied": "E-mail copiado",
+    "phoneCopied": "Telefone copiado",
+    "addressCopied": "Endereço copiado",
     "autoLock": "Bloqueio automático",
-    "lockHeader": "Bloquear o cofre após",
     "clearClipboard": "Limpar área de transferência",
     "unlockToCopy": "Desbloqueie para copiar",
     "omniboxDefault": "Buscar %s no seu cofre do PrivacyNotes",
     "omniboxUnlock": "Desbloqueie o PrivacyNotes para buscar",
     "moreOptions": "Mais opções",
+    "waitingForApp": "Aguardando o app",
+    "waitingForAppTitle_one": "1 alteração aguardando o PrivacyNotes",
+    "waitingForAppTitle_other": "{{count}} alterações aguardando o PrivacyNotes",
+    "waitingForAppBody": "Abra o PrivacyNotes em qualquer dispositivo para concluir a sincronização com seu Cofre e seus outros navegadores.",
     "editNotSaved": "Sua alteração em {{name}} não chegou ao seu Cofre, então o login mantém os valores antigos. Edite-o de novo para salvar a alteração.",
     "editCustomFieldsHelp": "Novos campos são adicionados na próxima sincronização. Os campos existentes continuam no PrivacyNotes.",
     "customFieldTooLong": "O nome (máx. 200) ou o valor (máx. 4.000) do campo personalizado é longo demais."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Adicionar cartão",
     "editTitle": "Editar cartão"
+  },
+  "identities": {
+    "addTitle": "Adicionar identidade",
+    "editTitle": "Editar identidade"
   },
   "ssh": {
     "addTitle": "Adicionar chave SSH",
@@ -187,7 +203,8 @@
     "notSet": "Não definido",
     "addressBar": "Buscar no cofre pela barra de endereço",
     "change": "Alterar atalhos",
-    "changeHint": "As teclas ficam no seu navegador. Altere uma lá ou defina uma tecla se ela não tiver nenhuma.",
+    "changeHint": "Gerencie ou defina atalhos no seu navegador.",
+    "macOptionHint": "No Mac, atalhos com Option digitam símbolos quando um campo de texto está em foco. Use Control+Shift em vez disso.",
     "loginHint": "<key/> preenche este login. Em uma página sem campo de login, copia o nome de usuário e depois a senha.",
     "loginHintMany": "<key/> preenche o login do topo da lista.<br/>Pressione de novo em até 3 segundos para preencher o próximo."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "Não foi possível copiar",
     "loginSaved": "Login salvo",
     "cardSaved": "Cartão salvo",
+    "identitySaved": "Identidade salva",
     "sshSaved": "Chave SSH salva",
     "vaultNextSync": "Aparece no seu Cofre na próxima sincronização",
     "noteSaved": "Nota salva",
@@ -211,13 +229,20 @@
     "notFilled": "Não preenchido",
     "couldNot": "Não foi possível preencher",
     "nothing": "Nenhum campo de login nesta página",
+    "nothingIdentity": "Nenhum campo de formulário correspondente nesta página",
     "signup": "Este formulário pede uma nova senha",
     "insecure": "Esta página não é segura (http)",
     "otherAccount": "A página pede outra conta",
     "tooLong": "O campo da página é curto demais",
     "copyInstead": "Copie os valores em vez disso",
     "usernameOnly": "Nome de usuário preenchido",
-    "usernameOnlyNext": "Escolha Preencher de novo para a senha"
+    "usernameOnlyNext": "Escolha Preencher de novo para a senha",
+    "pageChanged": "A página mudou. Abra a janela de novo.",
+    "nowShowing": "Mostrando agora {{site}}",
+    "mismatchTitle": "Preencher em {{site}}?",
+    "mismatchBody": "Este login está salvo para {{saved}}. Só preencha se você confia em {{site}}.",
+    "mismatchBodyNoUrl": "Este login não tem site salvo. Só preencha se você confia em {{site}}.",
+    "fillAnyway": "Preencher mesmo assim"
   },
   "settings": {
     "codes": "Códigos 2FA",
@@ -227,9 +252,45 @@
     "iconsHelp": "Pelo nosso proxy: ele vê o domínio, nunca você.",
     "disconnect": "Desconectar a extensão",
     "biometric": "Desbloqueio biométrico",
+    "biometricAuto": "Pedir ao abrir",
+    "biometricAutoHelp": "Iniciar o desbloqueio biométrico quando o pop-up bloqueado abrir.",
     "biometricPin": "Digite seu PIN para configurá-lo.",
     "biometricPasscode": "Digite seu código de acesso para configurá-lo.",
-    "biometricOff": "O desbloqueio biométrico está desativado"
+    "biometricOff": "O desbloqueio biométrico está desativado",
+    "biometricRedo": "O desbloqueio biométrico precisa ser configurado de novo. Ative-o outra vez nas Configurações.",
+    "inlineMenu": "Menu de preenchimento automático nos campos",
+    "inlineMenuFocus": "Quando o campo for selecionado",
+    "inlineMenuClick": "Quando o ícone for clicado",
+    "autofillOnPageLoad": "Preenchimento automático ao carregar a página",
+    "autofillOnPageLoadDesc": "Preenche logins correspondentes automaticamente quando uma página abre.",
+    "askToSaveLogins": "Perguntar se deseja salvar logins",
+    "askToSaveLoginsDesc": "Oferece salvar novos logins quando você entra ou se cadastra.",
+    "askToUpdatePasswords": "Perguntar se deseja atualizar senhas",
+    "askToUpdatePasswordsDesc": "Oferece atualizar um login quando você muda a senha dele.",
+    "copyTotpOnFill": "Copiar código 2FA após o preenchimento automático",
+    "copyTotpOnFillDesc": "Copia o código 2FA atual para a área de transferência ao preencher um login.",
+    "neverSaveDomains": "Nunca salvar nestes sites"
+  },
+  "inline": {
+    "listLabel": "Sugestões de preenchimento automático do PrivacyNotes",
+    "viewItem": "Ver item",
+    "suggestedPassword": "Senha sugerida",
+    "fillPassword": "Preencher senha",
+    "saveGenerated": "Salvar login no PrivacyNotes",
+    "httpWarning": "Página HTTP sem criptografia"
+  },
+  "notify": {
+    "saveTitle": "Salvar este login?",
+    "updateTitle": "Atualizar a senha salva?",
+    "unlockTitle": "Desbloquear o PrivacyNotes para salvar este login?",
+    "updateButton": "Atualizar senha",
+    "saveAsNew": "Salvar como novo",
+    "neverHere": "Nunca salvar aqui",
+    "unlockButton": "Desbloquear para salvar",
+    "updated": "Login atualizado",
+    "updateFailed": "Não foi possível atualizar este login.",
+    "editTip": "Editar os detalhes antes de salvar",
+    "neverTip": "Nunca oferecer salvar neste site"
   },
   "passkey": {
     "saveTitle": "Salvar uma passkey para {{site}}?",

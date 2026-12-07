@@ -1,15 +1,208 @@
-import { useEffect, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, type ComponentProps, type HTMLAttributes, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Copy } from '../icons';
 import { useCopyToClipboard } from '../clipboard';
 import { useEscapeToClose } from '../useEscapeToClose';
+import { useIsSmallScreen } from '../useIsMobile';
+import { keyboardViewportHeightClass } from '../useKeyboardOpen';
 import { usePopoverPosition } from '../usePopoverPosition';
 import { CloseButton, IconButton } from './Button';
 import type { Tone } from './feedback';
 
+/** Downward drag distance (px) or flick velocity (px/ms) that dismisses a PhoneSheet. */
+const SHEET_DISMISS_PX = 80;
+const SHEET_FLICK_VEL = 0.45;
+const SHEET_FLICK_MIN_PX = 24;
+const SHEET_DRAG_START_PX = 8;
+
+/**
+ * Full-width bottom sheet used on narrow phone screens (< 640px) by Popover,
+ * OptionsMenu, ContextMenu, ViewMenu, NewButton, Connections, Outline, and the
+ * Design quick panel. Keeps desktop and tablet anchored popovers unchanged
+ * while giving phones a safe-area-padded, keyboard-aware sheet that supports
+ * swipe-down-to-dismiss and never clips or runs off-edge.
+ */
+export function PhoneSheet({
+  onClose,
+  layer = 'z-50',
+  title,
+  label,
+  role = 'dialog',
+  panelRef,
+  panelProps,
+  panelClassName = '',
+  bodyClassName = '',
+  footer,
+  children,
+}: {
+  onClose: () => void;
+  layer?: string;
+  title?: ReactNode;
+  label?: string;
+  role?: 'dialog' | 'menu';
+  panelRef?: Ref<HTMLDivElement>;
+  panelProps?: HTMLAttributes<HTMLDivElement> & Record<string, unknown>;
+  panelClassName?: string;
+  bodyClassName?: string;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  const localPanelRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const downOnBackdrop = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Swipe-down-to-dismiss across the whole grey sheet (grabber, header, or body
+  // when scrolled to top). Follows the finger 1:1 and dismisses past threshold
+  // or on a quick downward flick; snaps back cleanly otherwise.
+  useEffect(() => {
+    const panel = localPanelRef.current;
+    if (!panel) return;
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let dy = 0;
+    let tracking = false;
+    let dragging = false;
+    let closing = false;
+    let closeTimer = 0;
+
+    const resetStyle = () => {
+      panel.style.transition = '';
+      panel.style.transform = '';
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (closing || e.touches.length !== 1) return;
+      const target = e.target as Element | null;
+      if (target?.closest('canvas, input, textarea, select, [data-pn-no-sheet-drag]')) return;
+      const body = bodyRef.current;
+      const inBody = !!body && !!target && body.contains(target);
+      if (inBody && body.scrollTop > 0) return;
+      const touch = e.touches[0]!;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      startTime = e.timeStamp || Date.now();
+      dy = 0;
+      tracking = true;
+      dragging = false;
+      panel.style.transition = '';
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!tracking || closing || e.touches.length !== 1) return;
+      const touch = e.touches[0]!;
+      const dx = touch.clientX - startX;
+      const deltaY = touch.clientY - startY;
+      if (!dragging) {
+        if (Math.abs(dx) > SHEET_DRAG_START_PX && Math.abs(dx) > Math.abs(deltaY)) {
+          tracking = false;
+          return;
+        }
+        if (deltaY <= -SHEET_DRAG_START_PX) {
+          tracking = false;
+          return;
+        }
+        if (deltaY < SHEET_DRAG_START_PX) return;
+        const body = bodyRef.current;
+        if (body && body.scrollTop > 0) {
+          tracking = false;
+          return;
+        }
+        dragging = true;
+      }
+      dy = Math.max(0, deltaY);
+      if (e.cancelable) e.preventDefault();
+      panel.style.transform = `translateY(${dy}px)`;
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!tracking) return;
+      tracking = false;
+      if (!dragging) return;
+      dragging = false;
+      const elapsed = Math.max(1, (e.timeStamp || Date.now()) - startTime);
+      const velocity = dy / elapsed;
+      const shouldClose = dy >= SHEET_DISMISS_PX || (dy >= SHEET_FLICK_MIN_PX && velocity >= SHEET_FLICK_VEL);
+      if (shouldClose) {
+        closing = true;
+        panel.style.transition = 'transform 140ms ease-out';
+        panel.style.transform = 'translateY(100%)';
+        closeTimer = window.setTimeout(() => onCloseRef.current(), 140);
+      } else {
+        panel.style.transition = 'transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1)';
+        panel.style.transform = 'translateY(0)';
+        window.setTimeout(resetStyle, 190);
+      }
+    };
+
+    panel.addEventListener('touchstart', onTouchStart, { passive: true });
+    panel.addEventListener('touchmove', onTouchMove, { passive: false });
+    panel.addEventListener('touchend', onTouchEnd, { passive: true });
+    panel.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      window.clearTimeout(closeTimer);
+      panel.removeEventListener('touchstart', onTouchStart);
+      panel.removeEventListener('touchmove', onTouchMove);
+      panel.removeEventListener('touchend', onTouchEnd);
+      panel.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, []);
+
+  return createPortal(
+    <div
+      data-pn-sheet-backdrop=""
+      className={`fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} bg-black/50 dark:bg-black/70 flex items-end justify-center pt-[max(2.5rem,calc(var(--pn-safe-top)+1rem))] ${layer}`}
+      onPointerDown={(e) => {
+        downOnBackdrop.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        // Stop React portal event bubbling so taps inside a PhoneSheet (or on
+        // its backdrop) never activate clickable ancestors underneath.
+        e.stopPropagation();
+        if (downOnBackdrop.current && e.target === e.currentTarget) onClose();
+        downOnBackdrop.current = false;
+      }}
+    >
+      <div
+        {...panelProps}
+        ref={(el) => {
+          localPanelRef.current = el;
+          if (typeof panelRef === 'function') panelRef(el);
+          else if (panelRef) (panelRef as { current: HTMLDivElement | null }).current = el;
+        }}
+        role={role}
+        aria-modal="true"
+        aria-label={label ?? (typeof title === 'string' ? title : undefined)}
+        className={`w-full max-w-lg max-h-full flex flex-col overflow-hidden rounded-t-2xl border-t border-x border-divider bg-surface-2 text-pn shadow-2xl outline-none will-change-transform${panelClassName ? ` ${panelClassName}` : ''}`}
+      >
+        <div className="shrink-0 flex justify-center pt-2 pb-1" aria-hidden="true">
+          <span className="h-1 w-9 rounded-full bg-pn-muted/30" />
+        </div>
+        {title && (
+          <div className="shrink-0 flex items-center justify-between gap-2 px-4 pb-2 border-b border-divider">
+            <p className="text-body font-semibold truncate">{title}</p>
+            <CloseButton onClick={onClose} />
+          </div>
+        )}
+        <div ref={bodyRef} className={`flex-1 min-h-0 overflow-y-auto overscroll-contain${footer ? '' : ' pb-[max(0.75rem,var(--pn-safe-bottom))]'}${bodyClassName ? ` ${bodyClassName}` : ''}`}>
+          {children}
+        </div>
+        {footer && (
+          <div className="shrink-0 pb-[var(--pn-safe-bottom)]">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /**
  * @catalog Popover
- * use: a small panel anchored to the control that opened it (view options, a picker, a short form): it stays in the window, flips above when there is no room below, closes on Escape and a click outside. `title` adds a header with the close X.
+ * use: a small panel anchored to the control that opened it (view options, a picker, a short form): it stays in the window, flips above when there is no room below, closes on Escape and a click outside. On narrow phone screens (< 640px) it opens as a full-width bottom sheet inside the safe area. `title` adds a header with the close X.
  * never: a floating panel of your own (its own corners, shadow or layer); a popover without Escape and outside click.
  */
 export function Popover({
@@ -24,6 +217,7 @@ export function Popover({
   contentKey,
   ignoreRefs,
   panelRef,
+  matchAnchorWidth = false,
   className = 'w-72',
   children,
 }: {
@@ -44,17 +238,20 @@ export function Popover({
   ignoreRefs?: readonly RefObject<HTMLElement | null>[];
   /** Optional ref to the rendered popover panel element. */
   panelRef?: RefObject<HTMLDivElement | null>;
+  /** Match the trigger element's rendered width on desktop (e.g. dropdown pickers). */
+  matchAnchorWidth?: boolean;
   /** The panel's width. */
   className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const pos = usePopoverPosition(open, anchorRef, ref, { align, placement, gap, contentKey, shrink: true });
+  const isPhone = useIsSmallScreen();
+  const pos = usePopoverPosition(open && !isPhone, anchorRef, ref, { align, placement, gap, contentKey, shrink: true });
   const isTop = useEscapeToClose(onClose, open);
   const ignoreRef = useRef(ignoreRefs);
   ignoreRef.current = ignoreRefs;
   useEffect(() => {
-    if (!open) return;
+    if (!open || isPhone) return;
     const down = (e: PointerEvent) => {
       // A nested popover, context menu, or modal on top owns the press.
       if (!isTop()) return;
@@ -70,9 +267,30 @@ export function Popover({
     };
     document.addEventListener('pointerdown', down, true);
     return () => document.removeEventListener('pointerdown', down, true);
-  }, [open, onClose, anchorRef, isTop]);
+  }, [open, isPhone, onClose, anchorRef, isTop]);
   if (!open) return null;
-  const layer = /\bz-/.test(className) ? '' : 'z-50 ';
+  const layerMatch = className.match(/\bz-(?:\[\d+\]|\d+)\b/);
+  const sheetLayer = layerMatch ? layerMatch[0] : 'z-50';
+  if (isPhone) {
+    return (
+      <PhoneSheet
+        onClose={onClose}
+        layer={sheetLayer}
+        title={title}
+        label={label}
+        panelRef={(el) => {
+          ref.current = el;
+          if (panelRef) panelRef.current = el;
+        }}
+        panelProps={{ 'data-pn-popover': '' }}
+        bodyClassName="p-3"
+      >
+        {children}
+      </PhoneSheet>
+    );
+  }
+  const layer = layerMatch ? '' : 'z-50 ';
+  const anchorWidth = matchAnchorWidth ? anchorRef.current?.getBoundingClientRect().width : undefined;
   return createPortal(
     <div
       ref={(el) => {
@@ -80,9 +298,15 @@ export function Popover({
         if (panelRef) panelRef.current = el;
       }}
       role="dialog"
+      data-pn-popover=""
       aria-label={label ?? (typeof title === 'string' ? title : undefined)}
       className={`fixed ${layer}overflow-y-auto rounded-lg border border-divider bg-surface-2 p-2 text-pn shadow-lg ${className}`}
-      style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight: pos?.maxHeight }}
+      style={{
+        top: pos?.top ?? -9999,
+        left: pos?.left ?? -9999,
+        maxHeight: pos?.maxHeight,
+        ...(anchorWidth ? { width: Math.max(anchorWidth, 168) } : {}),
+      }}
     >
       {title && (
         <div className="mb-1 flex items-center justify-between gap-2 ps-1.5">

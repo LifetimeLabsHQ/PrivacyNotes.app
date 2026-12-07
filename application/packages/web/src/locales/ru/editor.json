@@ -36,8 +36,10 @@
     "subscript": "Нижний индекс",
     "math": "Математическая формула",
     "blockMath": "Формула отдельным блоком",
+    "music": "Нотная запись",
     "align": "Выравнивание",
     "font": "Шрифт",
+    "fontSize": "Размер шрифта",
     "pictureFromFiles": "Галерея",
     "date": "Дата",
     "dateTime": "Дата и время",
@@ -63,6 +65,8 @@
       "large": "Крупный",
       "huge": "Огромный"
     },
+    "increaseSize": "Увеличить размер шрифта",
+    "decreaseSize": "Уменьшить размер шрифта",
     "reset": "Сбросить шрифт"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Вставить",
     "blocks": "Блоки",
     "notation": "Нотация"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Фильтр, или / или Ninja ({{shortcut}}) для быстрых действий",
+    "filterPlaceholderShort": "Фильтр, / или Ninja для быстрых действий"
   },
   "table": {
     "addRowAbove": "Добавить строку выше",
@@ -315,6 +323,21 @@
   },
   "math": {
     "sourceLabel": "Код LaTeX"
+  },
+  "abc": {
+    "title": "Нотация ABC",
+    "sourceLabel": "Исходный текст нотации ABC",
+    "guitarTab": "Гитарная табулатура",
+    "editHint": "Нажмите, чтобы изменить нотацию ABC",
+    "empty": "Пустая нотная запись",
+    "controls": "Управление для практики",
+    "transpose": "Транспонировать",
+    "transposeDown": "Транспонировать вниз",
+    "transposeUp": "Транспонировать вверх",
+    "transposeReset": "Сбросить транспонирование",
+    "tempo": "Темп",
+    "loop": "Повтор",
+    "downloadMidi": "Скачать MIDI"
   },
   "noteLink": {
     "open": "Открыть заметку",

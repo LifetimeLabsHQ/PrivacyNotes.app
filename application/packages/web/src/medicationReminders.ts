@@ -114,10 +114,10 @@ export function medicationReminderItems(
 
       if (afterMode) {
         if (!afterState) continue;
-        const takenToday = (logsByDay[today] ?? []).some((l) => l.medicationId === logId && l.status === 'taken');
-        // Ring on the due day, and nudge once a day while overdue until confirmed taken.
-        // Keeping `skip` for today/yesterday also cancels any active snooze after Taken or Skip.
-        const targetDay = takenToday
+        // Ring on the due day, and nudge once a day while overdue until every
+        // scheduled dose of the cycle is confirmed taken (`afterState.takenOnDay`).
+        // Keeping `skip` for logged doses silences any dose already taken or skipped today.
+        const targetDay = afterState.takenOnDay
           ? shiftDay(today, afterState.interval)
           : afterState.dueDay < today
             ? today

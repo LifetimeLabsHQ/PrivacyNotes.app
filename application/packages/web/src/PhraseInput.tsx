@@ -51,6 +51,16 @@ export function countPhraseWords(value: string): number {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
 
+/** True when the entered text has 12 or 24 words and every word is in the
+ *  public BIP-39 wordlist (never checks against any account secret). */
+export function isValidPhraseShape(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  const parts = trimmed.split(/\s+/);
+  return (parts.length === 12 || parts.length === 24)
+    && parts.every((w) => BIP39_SET.has(w.toLowerCase()));
+}
+
 /**
  * @catalog PhraseInput
  * use: every multi-word recovery-phrase entry (LockScreen, PinRecoveryForm, PhraseReplacedScreen, Onboarding with `tone="washi"`): starts masked with a 1:1 bullet mirror, shows numbered word chips with live BIP-39 spelling feedback, reveals with a 60-second draining bar, blocks screenshots while revealed, and clears idle input after 2 minutes.
@@ -210,7 +220,7 @@ export function PhraseInput({
     <div className="space-y-2 text-start">
       <div
         dir="ltr" // rtl-ok: BIP-39 phrase words, always LTR
-        className={`max-h-36 overflow-y-auto rounded-md border focus-within:border-accent transition-colors ${wellClass}`}
+        className={`max-h-[24rem] overflow-y-auto rounded-md border focus-within:border-accent transition-colors ${wellClass}`}
       >
         <div className="grid">
           <div
@@ -255,7 +265,7 @@ export function PhraseInput({
           tabIndex={-1}
           data-phrase-chips=""
           className={`grid grid-cols-3 sm:grid-cols-4 gap-1.5 select-none${
-            parsedWords.length > 12 ? ' max-h-28 overflow-y-auto sm:max-h-none sm:overflow-visible' : ''
+            parsedWords.length > 24 ? ' max-h-72 overflow-y-auto sm:max-h-none sm:overflow-visible' : ''
           }`}
         >
           {parsedWords.map((item) => (
@@ -324,6 +334,9 @@ export function PhraseInput({
         <span>{t('importPhrase.clearsIdle')}</span>
       </div>
 
+      {hasInvalidWord && (
+        <p className="text-small text-danger">{t('importPhrase.invalidPhrase')}</p>
+      )}
       {timedOut && (
         <Callout tone="warning">
           {t('importPhrase.clearedIdle')}

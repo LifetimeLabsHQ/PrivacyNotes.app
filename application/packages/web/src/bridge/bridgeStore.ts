@@ -9,7 +9,7 @@
  * store tag, kv key name, and account id. Tampered, moved, or unreadable
  * settings fail closed as off.
  *
- * Spec: docs/internal/plans/cli-local-access.md (sections 5.1, 5.5 step 5, 5.7)
+ * Spec: docs/internal/specs/cli-local-access.md (sections 5.1, 5.5 step 5, 5.7)
  */
 import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad } from '@notes/shared';
 import { db } from '../db';
@@ -17,9 +17,9 @@ import { isDemoMode } from '../demo';
 import { localDataKeyCopy } from '../localKey';
 import { currentKeyEpoch, epochMarker, epochOf, openWithRing } from '../keyRing';
 import { PUBKEY_OWNER_KEY } from '../authStorage';
-import { BRIDGE_MAX_LOG_ENTRIES, BRIDGE_REV_RETENTION_MS } from './bridgeLimits';
+import { BRIDGE_LOG_WRITE_SHARE, BRIDGE_MAX_LOG_ENTRIES, BRIDGE_REV_RETENTION_MS } from './bridgeLimits';
 import { BRIDGE_LOG_KEY, BRIDGE_REVS_KEY, BRIDGE_SETTINGS_KEY } from './bridgeKeys';
-import { defaultBridgeSettings, type BridgeSettings } from './bridgePolicy';
+import { defaultBridgeSettings, isBridgeReadMethod, type BridgeSettings } from './bridgePolicy';
 
 export { BRIDGE_LOG_KEY, BRIDGE_REVS_KEY, BRIDGE_SETTINGS_KEY };
 
@@ -109,17 +109,19 @@ function parseBridgeSettings(raw: unknown): BridgeSettings {
     typeof ca.add !== 'boolean' ||
     typeof ca.organize !== 'boolean' ||
     typeof ca.edit !== 'boolean' ||
-    typeof ca.trash !== 'boolean'
+    typeof ca.trash !== 'boolean' ||
+    (ca.pictures !== undefined && typeof ca.pictures !== 'boolean')
   ) {
     return defaultBridgeSettings();
   }
+  const pictures = ca.pictures ?? false;
   const folders = [...new Set(sc.folders.filter((f): f is string => typeof f === 'string' && f.length > 0))];
   return {
     v: 1,
     on: r.on,
     home,
     scope: { all: sc.all, unfiled: sc.unfiled, folders },
-    can: { add: ca.add, organize: ca.organize, edit: ca.edit, trash: ca.trash },
+    can: { add: ca.add, organize: ca.organize, edit: ca.edit, trash: ca.trash, pictures },
   };
 }
 
@@ -161,12 +163,24 @@ export async function readBridgeLog(account: string): Promise<BridgeLogEntry[]> 
   );
 }
 
-/** Append one entry to `bridgeLog`, keeping at most 500 entries (newest first).
- *  Safe to call inside an outer Dexie transaction that includes `db.kv`. */
+/** Cut a newest-first log to `total` lines, order kept. Up to `writeShare` of
+ *  the newest lines of changes are always kept, reads take what is left, and
+ *  changes fill any room reads leave. Read calls have no rate limit, so they
+ *  must never push the line of a change out (5.7). A short list is unchanged. */
+export function capBridgeLog(list: readonly BridgeLogEntry[], total: number, writeShare: number): BridgeLogEntry[] {
+  const reads = list.filter((e) => isBridgeReadMethod(e.method)).length;
+  const writes = list.length - reads;
+  let readRoom = Math.min(reads, total - Math.min(writes, writeShare));
+  let writeRoom = Math.min(writes, total - readRoom);
+  return list.filter((e) => (isBridgeReadMethod(e.method) ? readRoom-- > 0 : writeRoom-- > 0));
+}
+
+/** Append one entry to `bridgeLog`, keeping at most 500 entries (newest first,
+ *  changes before reads when cut). Safe inside an outer Dexie transaction that includes `db.kv`. */
 export async function appendBridgeLog(account: string, entry: BridgeLogEntry): Promise<void> {
   if (isDemoMode() || !account) return;
   const prev = await readBridgeLog(account);
-  const next = [entry, ...prev].slice(0, BRIDGE_MAX_LOG_ENTRIES);
+  const next = capBridgeLog([entry, ...prev], BRIDGE_MAX_LOG_ENTRIES, BRIDGE_LOG_WRITE_SHARE);
   const sealed = sealEnvelope(BRIDGE_LOG_KEY, account, next);
   if (sealed) await db.kv.put({ key: BRIDGE_LOG_KEY, value: sealed });
 }

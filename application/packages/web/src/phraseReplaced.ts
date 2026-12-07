@@ -16,7 +16,9 @@
  * unsynced edit stays dirty for the pass after the new phrase.
  *
  * A tab that changes the phrase itself holds its reports while it does
- * (holdPhraseReplacedReports).
+ * (holdPhraseReplacedReports), and so does a sign-in between the session it
+ * mints and that session's bind (auth.tsx), and so does an account-logins
+ * action between its phrase grant and that session's bind (accountLoginsCore.ts).
  *
  * Imports nothing, so devices.ts, sync.ts and userSettings.ts report without
  * a cycle.

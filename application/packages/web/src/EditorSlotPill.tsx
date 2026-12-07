@@ -1,6 +1,9 @@
-import type { ReactNode, RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { HoverLabel } from './HoverLabel';
 import { X } from './icons';
+import { PhoneSheet } from './ui/misc';
+import { hasOpenOverlay, useEscapeToClose } from './useEscapeToClose';
+import { useIsSmallScreen } from './useIsMobile';
 
 /** The collapsed pill's box in px: `w-8` plus its 1px border on each side,
  *  and `h-8` plus the `mt-1` above it. Keep in step with the classes below. */
@@ -56,6 +59,7 @@ export function EditorSlotPill({
   return (
     <button
       type="button"
+      data-pn-slot-pill=""
       tabIndex={tabIndex}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
@@ -102,6 +106,84 @@ export function EditorSlotPill({
 export const SLOT_PANEL_ROW =
   'flex w-full items-center gap-2 rounded-md py-1.5 text-start text-body transition outline-none [@media(hover:hover)]:hover:bg-pn/5 focus-visible:bg-pn/10';
 
+/** Finger travel (px) past which a touch gesture counts as a drag/scroll, not a tap. */
+const TOUCH_DRAG_PX = 10;
+/** Safety ceiling (ms) for swallowing synthetic events after a touch outside-dismiss. */
+const TOUCH_DISMISS_GUARD_MS = 500;
+
+/**
+ * After a touch press outside an editor corner panel closes it (#1090),
+ * swallow the rest of that same gesture so it cannot focus the note body,
+ * pop up the soft keyboard, open a link (`mouseup` in ProseMirror, `click`
+ * on anchors/note-links), or activate a button behind the panel.
+ *
+ * Cleans itself up on the swallowed `click`, on the next `pointerdown`
+ * (so a scroll-dismiss or a fast follow-up tap is never eaten), or after
+ * `TOUCH_DISMISS_GUARD_MS`.
+ */
+function swallowTrailingTouchTap(pointerId: number, startX: number, startY: number): void {
+  let moved = false;
+  let active = true;
+
+  const cleanup = () => {
+    if (!active) return;
+    active = false;
+    window.removeEventListener('pointermove', onMove, true);
+    window.removeEventListener('pointercancel', onCancel, true);
+    window.removeEventListener('touchend', onTouchEnd, true);
+    window.removeEventListener('mousedown', swallowMouse, true);
+    window.removeEventListener('mouseup', swallowMouse, true);
+    window.removeEventListener('click', onClick, true);
+    window.removeEventListener('pointerdown', cleanup, true);
+    window.clearTimeout(timer);
+  };
+
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (dx * dx + dy * dy > TOUCH_DRAG_PX * TOUCH_DRAG_PX) moved = true;
+  };
+
+  const onCancel = (ev: PointerEvent) => {
+    if (ev.pointerId === pointerId) moved = true;
+  };
+
+  const onTouchEnd = (ev: TouchEvent) => {
+    if (moved) return;
+    if (ev.cancelable) ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+  };
+
+  const swallowMouse = (ev: MouseEvent) => {
+    if (moved) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+  };
+
+  const onClick = (ev: MouseEvent) => {
+    if (!moved) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+    }
+    cleanup();
+  };
+
+  const timer = window.setTimeout(cleanup, TOUCH_DISMISS_GUARD_MS);
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointercancel', onCancel, true);
+  window.addEventListener('touchend', onTouchEnd, { capture: true, passive: false });
+  window.addEventListener('mousedown', swallowMouse, true);
+  window.addEventListener('mouseup', swallowMouse, true);
+  window.addEventListener('click', onClick, true);
+  queueMicrotask(() => {
+    if (active) window.addEventListener('pointerdown', cleanup, true);
+  });
+}
+
 /**
  * An open panel in the editor's corner slot: the outline and the
  * Connections list. It stands where its pill was, under the same rules -
@@ -119,6 +201,7 @@ export function EditorSlotPanel({
   closeLabel,
   closeKeys,
   widthClass = 'w-max max-w-96',
+  mobileSheet = false,
   onClose,
   children,
 }: {
@@ -133,17 +216,80 @@ export function EditorSlotPanel({
   closeKeys?: string;
   /** Width sizing classes; defaults to hugging content up to 384px. */
   widthClass?: string;
+  /** Render in the full-width PhoneSheet below 640px (e.g. Connections). */
+  mobileSheet?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const innerRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const isPhone = useIsSmallScreen();
+  const useSheet = mobileSheet && isPhone;
+
+  useEscapeToClose(onClose, isPhone);
+
+  // Touch-only outside-tap dismissal (#1090): desktop keeps the panel open
+  // while reading or editing, whereas on touch tapping outside closes it
+  // without activating a link, button, or focusing the editor underneath.
+  // Skipped when rendered in PhoneSheet (its backdrop owns outside taps).
+  useEffect(() => {
+    if (useSheet) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      if (e.isPrimary === false) return;
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      if (innerRef.current?.contains(target)) return;
+      if (hasOpenOverlay()) return;
+      const targetEl = target instanceof Element ? target : target.parentElement;
+      if (targetEl?.closest('[role="menu"], [role="dialog"], [aria-modal="true"], [data-pn-popover], [data-pn-slot-panel], [data-pn-slot-pill]')) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      swallowTrailingTouchTap(e.pointerId, e.clientX, e.clientY);
+      onCloseRef.current();
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    return () => window.removeEventListener('pointerdown', onPointerDown, true);
+  }, [useSheet]);
+
+  if (useSheet) {
+    return (
+      <PhoneSheet
+        onClose={onClose}
+        label={label}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <span className="flex shrink-0 text-accent" aria-hidden="true">{icon}</span>
+            <span>{title}</span>
+            {count !== undefined && <span className={SLOT_BADGE}>{count}</span>}
+          </span>
+        }
+        panelRef={(el) => {
+          innerRef.current = el;
+          if (panelRef) panelRef.current = el;
+        }}
+        panelProps={{ 'data-pn-slot-panel': '' }}
+        bodyClassName="px-2 pt-1.5"
+      >
+        {children}
+      </PhoneSheet>
+    );
+  }
+
   return (
     <nav
-      ref={panelRef as RefObject<HTMLElement>}
+      ref={(el) => {
+        innerRef.current = el;
+        if (panelRef) panelRef.current = el;
+      }}
+      data-pn-slot-panel=""
       aria-label={label}
       onKeyDown={(e) => {
         if (e.key === 'Escape') { e.preventDefault(); onClose(); }
       }}
-      className={`order-last pointer-events-auto select-none mt-1 min-w-0 ${widthClass} flex flex-col overflow-hidden rounded-xl border border-divider bg-surface-1 shadow-lg`}
+      className={`order-last pointer-events-auto select-none mt-1 min-w-0 ${widthClass} max-sm:w-[calc(100vw-2rem)] max-sm:max-w-[calc(100vw-2rem)] flex flex-col overflow-hidden rounded-xl border border-divider bg-surface-1 shadow-lg`}
     >
       <div className="flex items-center gap-2 ps-3 pe-1.5 py-1.5 border-b border-divider">
         <span className="flex shrink-0 text-accent">{icon}</span>
@@ -161,7 +307,7 @@ export function EditorSlotPanel({
           </button>
         </HoverLabel>
       </div>
-      <div className="p-1 overflow-y-auto max-h-[min(55vh,360px)]">{children}</div>
+      <div className="p-1 overflow-y-auto max-h-[min(72dvh,560px)] sm:max-h-[min(55vh,360px)]">{children}</div>
     </nav>
   );
 }

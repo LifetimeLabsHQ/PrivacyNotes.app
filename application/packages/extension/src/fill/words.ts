@@ -89,8 +89,10 @@ export const PASSWORD_CONFIRM: Words = {
     '确认', '再次输入', '再次輸入',
     'ยืนยัน', 'อีกครั้ง', 'konfirmasi', 'ulangi', 'xác nhận', 'nhập lại', 'पुष्टि',
   ],
-  // A second password field named like the first one plus a mark.
-  tok: ['2', 'bis', 'verify'],
+  // A second password field named like the first one plus a mark (`2` is
+  // checked beside a password word in rules.ts so generated ids like
+  // `mat-input-2` or `:r2:` never trigger a false sign-up refusal).
+  tok: ['bis', 'verify'],
 };
 
 export const PASSWORD_CURRENT: Words = {
@@ -212,10 +214,11 @@ export const NOT_USERNAME: Words = {
 /** One-time code, level 1: only a code from an authenticator app is meant. */
 export const CODE: Words = {
   sub: [
-    'totp', 'one-time', 'onetime', 'one time code', 'one time password', 'otp code', 'otpcode', 'otp input',
+    'totp', 'one-time', 'onetime', 'one time code', 'one time password', 'otp code', 'otpcode', 'otp input', 'otppw',
+    'otc code', 'otc confirmation', '2fa code', '2fpin', 'idvpin', 'approvals code',
     'two-factor', 'twofactor', 'two factor', 'twofa', '2-step', '2step', 'two-step', 'twostep',
     'multi-factor', 'multifactor', 'mfa code', 'mfacode', 'second factor',
-    'auth code', 'authcode', 'authentication code', 'authenticator', 'verification code', 'verificationcode',
+    'auth code', 'authcode', 'authentication code', 'authenticator', 'verification code', 'verificationcode', 'verification pin',
     'verify code', 'security code', 'six-digit', '6-digit', '6 digit',
     'bestätigungscode', 'sicherheitscode', 'einmalcode', 'einmalpasswort', 'zwei-faktor', 'authentifizierungscode', 'verifizierungscode',
     'code de vérification', 'code de sécurité', "code d'authentification", 'code à usage unique', 'double authentification', 'deux facteurs', 'deux étapes',
@@ -261,6 +264,7 @@ export const NOT_CODE: Words = {
     'отправить', 'надіслати', '再送信', '재전송', '重新发送', '重新傳送',
     'captcha', 'coupon', 'promo', 'voucher', 'gift', 'discount', 'invite', 'invitation', 'referral',
     'postcode', 'postal code', 'zip code', 'area code', 'country code', 'dial code', 'bar code', 'barcode',
+    'bank code', 'sort code', 'routing code',
     'card', 'cartão', 'tarjeta', 'carte', 'karte',
     '图形', '圖形', '图片验证', '圖片驗證',
   ],
@@ -275,7 +279,9 @@ export const SEARCH: Words = {
     'arama', 'haku', 'keresés', 'căutare', 'αναζήτηση',
     'поиск', 'искать', 'найти', 'пошук', 'шукати', 'بحث', 'חיפוש', '検索', '검색', '搜索', '搜尋', 'ค้นหา', 'tìm kiếm',
   ],
-  tok: ['q', 'query', 'find', 'cari', 'ara', 'sök', 'søg', 'søk'],
+  // Exact `name="q"` / `id="q"` is checked directly in rules.ts so random
+  // CSS-in-JS hashes (`css-1q2x`, `sc-aBqDef`) and React ids never match.
+  tok: ['query', 'find', 'cari', 'ara', 'sök', 'søg', 'søk'],
 };
 
 /** A payment card field. Removes the field from every role, and makes a

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { isValidPhrase } from '@notes/shared';
 import { SectionEyebrow, SETTINGS_HELP } from './settingsUI';
 import { PROVIDER_ICON, PROVIDER_NAME } from './providerIcons';
-import { Button, Callout, FeedbackButton, StatusLine, TextField } from './ui';
+import { Button, ButtonRow, Callout, FeedbackButton, StatusLine, TextField } from './ui';
 
 export type ConnectedAccountProvider = 'google' | 'apple' | 'github';
 export type ConnectedAccount = { id: string; provider: ConnectedAccountProvider; email: string };
@@ -225,12 +225,12 @@ export function ConnectedAccounts({
               <p className={SETTINGS_HELP}>{t('connectedAccounts.connectKeepsCustody')}</p>
               <p className={SETTINGS_HELP}>{t('connectedAccounts.noMerge')}</p>
               {mfaEnabled && <p className={SETTINGS_HELP}>{t('connectedAccounts.freshMfa')}</p>}
-              <div className="flex flex-wrap gap-2">
+              <ButtonRow>
                 <Button action="next" variant="primary" type="submit" disabled={blocked}>
                   {working ? t('connectedAccounts.working') : t('connectedAccounts.continueProvider', { provider: providerName(confirmation.provider) })}
                 </Button>
                 <Button action="cancel" disabled={busy || working} onClick={reset} />
-              </div>
+              </ButtonRow>
             </>
           ) : (
             <>
@@ -272,14 +272,14 @@ export function ConnectedAccounts({
                     disabled={busy || working} onClick={() => openCustody(true)}>{t('connectedAccounts.savePhrase')}</button>
                 </>
               )}
-              <div className="flex flex-wrap gap-2">
+              <ButtonRow>
                 {!lastCustodialAccount && (
                   <Button action="remove" variant="danger" type="submit" disabled={blocked || !account || !savedPhraseMatches}>
                     {working ? t('connectedAccounts.working') : t('connectedAccounts.confirmRemoval')}
                   </Button>
                 )}
                 <Button action="cancel" disabled={busy || working} onClick={reset} />
-              </div>
+              </ButtonRow>
             </>
           )}
         </form>

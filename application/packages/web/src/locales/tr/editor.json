@@ -36,8 +36,10 @@
     "subscript": "Alt simge",
     "math": "Matematik formülü",
     "blockMath": "Blok formül",
+    "music": "Nota yazımı",
     "align": "Hizalama",
     "font": "Yazı tipi",
+    "fontSize": "Yazı boyutu",
     "pictureFromFiles": "Galeri",
     "date": "Tarih",
     "dateTime": "Tarih ve saat",
@@ -63,6 +65,8 @@
       "large": "Büyük",
       "huge": "Çok büyük"
     },
+    "increaseSize": "Yazı boyutunu büyüt",
+    "decreaseSize": "Yazı boyutunu küçült",
     "reset": "Yazı tipini sıfırla"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Ekle",
     "blocks": "Bloklar",
     "notation": "Gösterim"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filtreleyin veya hızlı işlemler için / ya da Ninja'yı ({{shortcut}}) kullanın",
+    "filterPlaceholderShort": "Filtrele, hızlı işlemler için / veya Ninja"
   },
   "table": {
     "addRowAbove": "Üste satır ekle",
@@ -303,6 +311,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX kodu"
+  },
+  "abc": {
+    "title": "ABC notası",
+    "sourceLabel": "ABC notası kaynağı",
+    "guitarTab": "Gitar tablatürü",
+    "editHint": "ABC notasını düzenlemek için tıklayın",
+    "empty": "Boş nota yazımı",
+    "controls": "Çalışma denetimleri",
+    "transpose": "Transpoze",
+    "transposeDown": "Aşağı transpoze et",
+    "transposeUp": "Yukarı transpoze et",
+    "transposeReset": "Transpozeyi sıfırla",
+    "tempo": "Tempo",
+    "loop": "Döngü",
+    "downloadMidi": "MIDI indir"
   },
   "noteLink": {
     "open": "Notu aç",

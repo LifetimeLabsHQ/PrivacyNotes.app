@@ -59,6 +59,7 @@ import { isDemoMode } from './demo';
 import { currentKeyEpoch, epochOf, holdsEpoch, holdsEveryEpoch, isRingKey, noteKeyRingRotatedAt, openWithRingAt } from './keyRing';
 import { runAtRestSweep } from './localSweep';
 import { BlobError, blobBackend } from './blobStore';
+import { isBlobDamaged } from './blobDamaged';
 import { isPhraseReplacedRefusal, reportPhraseReplaced } from './phraseReplaced';
 import { setReencryptProgress } from './reencryptProgress';
 import { NOTE_MAX_STORED_BYTES, clientBindColumn, isClientBindMissing, isNoteTooLargeError, isQuotaError } from './sync';
@@ -684,22 +685,81 @@ async function rewriteFiles(opts: ReencryptOptions, epoch: number, files: Candid
       const key = liveKey(opts.syncKey);
       if (!key) throw new Stop();
       try {
-        let data: Blob | null;
-        try {
-          data = await backend.get(file.name);
-        } catch (err) {
-          if (!(err instanceof BlobError)) throw err;
-          // A file deleted since the listing needs nothing.
-          if (err.kind === 'not_found') await remember(file.name);
-          else t.left++;
-          continue;
+        let bytes: Uint8Array | null = null;
+        if (backend.getRange) {
+          let tail: Awaited<ReturnType<NonNullable<typeof backend.getRange>>>;
+          try {
+            tail = await backend.getRange(file.name, 'bytes=-80');
+          } catch (err) {
+            if (!(err instanceof BlobError)) throw err;
+            if (err.kind === 'not_found') await remember(file.name);
+            else t.left++;
+            continue;
+          }
+          if (tail === null) {
+            await remember(file.name);
+            continue;
+          }
+          if (tail !== undefined) {
+            const last80 = tail.bytes.length >= 80 ? tail.bytes.subarray(tail.bytes.length - 80) : tail.bytes;
+            const looksF2 =
+              tail.format === 2 ||
+              (last80.length === 80 &&
+                last80[0] === 0x50 &&
+                last80[1] === 0x4e &&
+                last80[2] === 0x43 &&
+                last80[3] === 0x32);
+            if (looksF2) {
+              const [{ tryParseChunkedTrailer }, { reencryptFormat2Object }] = await Promise.all([
+                import('@notes/shared/chunked-blob'),
+                import('./chunkedUpload'),
+              ]);
+              const trailer = tryParseChunkedTrailer(last80, tail.total);
+              if (trailer) {
+                try {
+                  const res = await reencryptFormat2Object(file.name, trailer, new Uint8Array(last80), key, backend);
+                  if (res === 'rewritten') {
+                    t.tried++;
+                    t.files++;
+                  }
+                  await remember(file.name);
+                } catch (err) {
+                  if (isBlobDamaged(err)) {
+                    if (holdsEveryEpoch()) await remember(file.name);
+                    else t.left++;
+                  } else if (err instanceof BlobError) {
+                    if (err.kind === 'phrase_replaced') throw stopOn(err.cause);
+                    t.tried++;
+                    t.left++;
+                    t.refused++;
+                  } else {
+                    throw err;
+                  }
+                }
+                continue;
+              }
+            }
+            if (tail.whole) bytes = tail.bytes;
+          }
         }
-        if (!data) {
-          // The store has no such object.
-          await remember(file.name);
-          continue;
+        if (!bytes) {
+          let data: Blob | null;
+          try {
+            data = await backend.get(file.name);
+          } catch (err) {
+            if (!(err instanceof BlobError)) throw err;
+            // A file deleted since the listing needs nothing.
+            if (err.kind === 'not_found') await remember(file.name);
+            else t.left++;
+            continue;
+          }
+          if (!data) {
+            // The store has no such object.
+            await remember(file.name);
+            continue;
+          }
+          bytes = new Uint8Array(await data.arrayBuffer());
         }
-        const bytes = new Uint8Array(await data.arrayBuffer());
         let opened: { value: Uint8Array; epoch: number };
         try {
           opened = openWithRingAt('sync', key, (k) => decryptBlob(bytes, k));

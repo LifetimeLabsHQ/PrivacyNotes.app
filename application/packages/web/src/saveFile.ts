@@ -26,6 +26,7 @@
 import { detectPlatform } from './devices';
 import { cleanFileName } from './fileNames';
 import i18n from './i18n';
+import { localDataLocks } from './localDataLock';
 
 /**
  * What became of the file. A dismissed Save As dialog is the reader's own
@@ -163,6 +164,23 @@ async function saveNative(blob: Blob, filename: string): Promise<string | null> 
   const bytes = new Uint8Array(await blob.arrayBuffer());
 
   try {
+    await writeAndCheck(fs, path, bytes);
+  } catch (err) {
+    // A failed save must not leave part of the file under its final name;
+    // emptied, not removed, as in saveStreamNative.
+    await fs.writeFile(path, new Uint8Array(0)).catch(() => {});
+    throw err;
+  }
+  return path;
+}
+
+/** Writes `bytes` to the file the dialog made, and throws unless they all landed. */
+async function writeAndCheck(
+  fs: typeof import('@tauri-apps/plugin-fs'),
+  path: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  try {
     await fs.writeFile(path, bytes);
   } catch (err) {
     // plugin-fs opens the target in "wt" (write + truncate) mode. On Android
@@ -189,7 +207,6 @@ async function saveNative(blob: Blob, filename: string): Promise<string | null> 
       }),
     );
   }
-  return path;
 }
 
 /** Bytes currently on disk at `path`, or null when the size cannot be read
@@ -202,5 +219,323 @@ async function fileSize(
     return (await fs.stat(path)).size;
   } catch {
     return null;
+  }
+}
+
+/** Sink passed to `saveStreamToDisk`'s producer for chunk-by-chunk writes. */
+export interface StreamSaveSink {
+  write(chunk: Uint8Array): Promise<void>;
+}
+
+interface FilePickerWindow extends Window {
+  showSaveFilePicker?: (opts?: { suggestedName?: string }) => Promise<{
+    createWritable(): Promise<{
+      write(data: Uint8Array<ArrayBuffer>): Promise<void>;
+      close(): Promise<void>;
+      abort(): Promise<void>;
+    }>;
+  }>;
+}
+
+/**
+ * Stream decrypted bytes directly to disk without buffering the whole file in
+ * memory. Prompts for the destination first (so user gestures stay live and
+ * cancelling costs zero network traffic), then runs `produce(sink)`.
+ *
+ * Never throws: resolves to `SaveResult` (`tools/sinks.mjs` enforces reading
+ * it, matching `saveBlob`).
+ */
+export async function saveStreamToDisk(
+  filename: string,
+  produce: (sink: StreamSaveSink) => Promise<void>,
+  opts: { mime?: string } = {},
+): Promise<SaveResult> {
+  filename = cleanFileName(filename, 'download');
+
+  if (detectPlatform() !== 'web') {
+    try {
+      const path = await saveStreamNative(filename, produce);
+      return path ? { ok: true, path } : { ok: false, reason: 'cancelled' };
+    } catch (error) {
+      if (error instanceof BlockedFolderError) {
+        return { ok: false, reason: 'failed', error, blockedFolder: error.folder };
+      }
+      return { ok: false, reason: 'failed', error };
+    }
+  }
+
+  // Web path 1: Chromium File System Access API (true direct-to-disk stream).
+  const picker = typeof window !== 'undefined' ? (window as FilePickerWindow).showSaveFilePicker : undefined;
+  if (typeof picker === 'function') {
+    let handle: Awaited<ReturnType<typeof picker>> | null = null;
+    try {
+      handle = await picker({ suggestedName: filename });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return { ok: false, reason: 'cancelled' };
+      }
+      // SecurityError / gesture-expired / blocked picker: fall through to OPFS/Blob.
+      handle = null;
+    }
+    if (handle) {
+      const writable = await handle.createWritable();
+      try {
+        await produce({
+          async write(chunk) {
+            if (chunk.byteLength === 0) return;
+            await writable.write(chunk as Uint8Array<ArrayBuffer>);
+          },
+        });
+        await writable.close();
+        return { ok: true };
+      } catch (error) {
+        await writable.abort().catch(() => {});
+        return { ok: false, reason: 'failed', error };
+      }
+    }
+  }
+
+  // Web path 2: OPFS temporary file (keeps multi-GB downloads off JS heap in
+  // Firefox / Safari), falling back to Blob parts if OPFS writable is absent.
+  try {
+    const opfs = await tryOpenOpfsTemp();
+    if (opfs) {
+      try {
+        await produce({
+          async write(chunk) {
+            if (chunk.byteLength === 0) return;
+            await opfs.writable.write(chunk as Uint8Array<ArrayBuffer>);
+          },
+        });
+        await opfs.writable.close();
+        // Closed: from here a sign-out removes it, even before the download
+        // starts. A sign-out during the close itself still passes it by (the
+        // lock is held, and an open writable may refuse the removal); the
+        // timer, or the next start sweep, removes that one.
+        const done = () => (handedOff.delete(opfs.name) ? opfs.cleanup() : Promise.resolve());
+        handedOff.set(opfs.name, done);
+        const file = await opfs.handle.getFile();
+        const blob = opts.mime ? file.slice(0, file.size, opts.mime) : file;
+        triggerAnchorDownload(blob, filename, () => {
+          void done();
+        });
+        return { ok: true };
+      } catch (error) {
+        await opfs.writable.abort().catch(() => {});
+        handedOff.delete(opfs.name);
+        await opfs.cleanup();
+        return { ok: false, reason: 'failed', error };
+      }
+    }
+
+    const parts: BlobPart[] = [];
+    await produce({
+      async write(chunk) {
+        if (chunk.byteLength === 0) return;
+        parts.push(new Uint8Array(chunk));
+      },
+    });
+    triggerAnchorDownload(new Blob(parts, { type: opts.mime || 'application/octet-stream' }), filename);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, reason: 'failed', error };
+  }
+}
+
+async function saveStreamNative(
+  filename: string,
+  produce: (sink: StreamSaveSink) => Promise<void>,
+): Promise<string | null> {
+  const [{ save }, fs] = await Promise.all([
+    import('./nativeShell'),
+    import('@tauri-apps/plugin-fs'),
+  ]);
+  const path = await save({ defaultPath: filename });
+  if (!path) return null;
+  if (detectPlatform() === 'desktop') {
+    const { homeDir } = await import('@tauri-apps/api/path');
+    const folder = protectedFolder(path, await homeDir());
+    if (folder) throw new BlockedFolderError(folder);
+  }
+
+  let totalWritten = 0;
+  let wroteFirst = false;
+  // Set before the first write is tried: from then on the path may hold part of the file.
+  let touched = false;
+
+  const writeFirst = async (chunk: Uint8Array) => {
+    touched = true;
+    try {
+      await fs.writeFile(path, chunk);
+    } catch (err) {
+      // Android SAF DocumentsProviders can refuse truncate mode ("wt") on a
+      // newly created empty URI; retry with append only when confirmed empty.
+      if ((await fileSize(fs, path)) !== 0) throw err;
+      await fs.writeFile(path, chunk, { append: true });
+    }
+    wroteFirst = true;
+    totalWritten += chunk.byteLength;
+  };
+
+  try {
+    await produce({
+      async write(chunk) {
+        if (!wroteFirst) {
+          await writeFirst(chunk);
+          return;
+        }
+        if (chunk.byteLength === 0) return;
+        await fs.writeFile(path, chunk, { append: true });
+        totalWritten += chunk.byteLength;
+      },
+    });
+
+    if (!wroteFirst) {
+      await writeFirst(new Uint8Array(0));
+    }
+
+    const written = await fileSize(fs, path);
+    if (written !== null && written !== totalWritten) {
+      throw new Error(
+        i18n.t('importExport:saveErrors.shortWrite', {
+          written,
+          expected: totalWritten,
+        }),
+      );
+    }
+  } catch (err) {
+    // A failed or cancelled save must not leave part of the file (decrypted
+    // bytes, a cut backup zip) under its final name; the web paths abort the
+    // same way. Removing is not granted (capabilities/default.json) and cannot
+    // reach an Android content URI, so the file is emptied. A provider that
+    // refuses truncate keeps what it has, so the caller's warning stays true.
+    if (touched) await fs.writeFile(path, new Uint8Array(0)).catch(() => {});
+    throw err;
+  }
+  return path;
+}
+
+function triggerAnchorDownload(blob: Blob, filename: string, afterRevoke?: () => void): void {
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      afterRevoke?.();
+    }, 30_000);
+  }
+}
+
+/**
+ * This tab's temp files written and closed (handed to the browser and
+ * waiting for their 30 second timer), each with its removal. This tab holds their locks, so a sweep
+ * that leaves a locked file alone (`keepRunning`) would pass them by.
+ */
+const handedOff = new Map<string, () => Promise<void>>();
+
+/** Name prefix of the temp file a browser save writes through (`tryOpenOpfsTemp`). */
+const OPFS_TEMP_PREFIX = 'pn-dl-';
+/** Without Web Locks, a temp file older than this belongs to no running save. */
+const OPFS_TEMP_STALE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Hold the Web Lock named after a temp file until the returned release runs
+ * (or the page ends), so a start sweep in another tab leaves the file of a
+ * save that still runs alone. Resolves once held; without Web Locks at once.
+ */
+async function holdTempLock(name: string): Promise<() => void> {
+  const locks = localDataLocks();
+  if (!locks) return () => {};
+  let release = () => {};
+  await new Promise<void>((held) => {
+    locks
+      .request(name, () => {
+        held();
+        return new Promise<void>((done) => { release = done; });
+      })
+      .catch(() => held());
+  });
+  return () => release();
+}
+
+async function tryOpenOpfsTemp(): Promise<{
+  name: string;
+  handle: FileSystemFileHandle;
+  writable: { write(data: Uint8Array<ArrayBuffer>): Promise<void>; close(): Promise<void>; abort(): Promise<void> };
+  cleanup: () => Promise<void>;
+} | null> {
+  let release = () => {};
+  try {
+    if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) return null;
+    const root = await navigator.storage.getDirectory();
+    const tmpName = `${OPFS_TEMP_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    // The lock comes before the file: a sweep never sees this file unheld.
+    release = await holdTempLock(tmpName);
+    const handle = await root.getFileHandle(tmpName, { create: true });
+    if (typeof (handle as { createWritable?: unknown }).createWritable !== 'function') {
+      await root.removeEntry(tmpName).catch(() => {});
+      release();
+      return null;
+    }
+    const writable = await (handle as unknown as {
+      createWritable(): Promise<{ write(data: Uint8Array<ArrayBuffer>): Promise<void>; close(): Promise<void>; abort(): Promise<void> }>;
+    }).createWritable();
+    return {
+      name: tmpName,
+      handle,
+      writable,
+      cleanup: async () => {
+        await root.removeEntry(tmpName).catch(() => {});
+        release();
+      },
+    };
+  } catch {
+    release();
+    return null;
+  }
+}
+
+/**
+ * Remove the temp files of browser saves (`pn-dl-*`) from the origin private
+ * file system: a page that ended before its 30 second timer left one behind,
+ * decrypted. A wipe and a sign-out remove every one; `keepRunning` (the start
+ * sweep, and the demo, which shares the origin with a real install) leaves
+ * the file of a save that still runs in some tab: its lock is held, or,
+ * without Web Locks, it is younger than a day. This tab's own files whose
+ * download has started go at once in every case. Never throws.
+ */
+export async function removeDownloadTemps(opts: { keepRunning?: boolean } = {}): Promise<void> {
+  try {
+    await Promise.all([...handedOff.values()].map((done) => done()));
+    if (typeof navigator === 'undefined' || !navigator.storage?.getDirectory) return;
+    const root = await navigator.storage.getDirectory();
+    const names: string[] = [];
+    for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) {
+      if (name.startsWith(OPFS_TEMP_PREFIX)) names.push(name);
+    }
+    const locks = opts.keepRunning ? localDataLocks() : null;
+    for (const name of names) {
+      const remove = () => root.removeEntry(name).catch(() => {});
+      if (!opts.keepRunning) {
+        await remove();
+      } else if (locks) {
+        await locks
+          .request(name, { ifAvailable: true }, async (lock) => {
+            if (lock) await remove();
+          })
+          .catch(() => {});
+      } else {
+        const born = Number(name.slice(OPFS_TEMP_PREFIX.length).split('-')[0]);
+        if (!(Date.now() - born < OPFS_TEMP_STALE_MS)) await remove();
+      }
+    }
+  } catch {
+    /* no private file system here */
   }
 }

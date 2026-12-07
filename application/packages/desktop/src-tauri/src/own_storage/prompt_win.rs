@@ -21,7 +21,10 @@
 use super::{Ask, Kind, Reply, NOTE, TITLE};
 use std::cell::RefCell;
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND};
@@ -41,10 +44,14 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Accessibility::{CAccPropServices, IAccPropServices, PROPID_ACC_NAME};
 use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, EM_GETLINECOUNT, EM_SETMARGINS, ODS_DISABLED, ODS_FOCUS, ODS_SELECTED};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled, SetFocus};
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetActiveWindow, GetFocus, IsWindowEnabled, SetActiveWindow, SetFocus};
+use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetDlgCtrlID, GetMessageW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
-    IsDialogMessageW, LoadCursorW, RegisterClassExW, SendMessageW, SetForegroundWindow, SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetDlgCtrlID, GetForegroundWindow, GetMessageW, GetWindow, GetWindowRect, GetWindowTextLengthW,
+    GetWindowTextW, IsChild, IsDialogMessageW, KillTimer, LoadCursorW, PostMessageW, RegisterClassExW, SendMessageW, SetForegroundWindow, SetTimer, SetWindowPos,
+    SetWindowTextW, ShowWindow, TranslateMessage, GW_OWNER, WA_INACTIVE, WM_ACTIVATE, WM_APP, WM_TIMER, GWL_STYLE, MA_NOACTIVATEANDEAT, PM_NOREMOVE,
+    PeekMessageW, STYLESTRUCT, SWP_NOACTIVATE, WINDOWPOS, WM_ENABLE, WM_KEYFIRST, WM_KEYLAST, WM_MOUSEACTIVATE, WM_SETFOCUS, WM_STYLECHANGING,
+    WM_WINDOWPOSCHANGING, WS_DISABLED,
     BN_CLICKED, BS_OWNERDRAW, CHILDID_SELF, CS_DROPSHADOW, EN_CHANGE, EN_KILLFOCUS, EN_SETFOCUS, ES_AUTOHSCROLL, ES_MULTILINE, ES_PASSWORD,
     ES_READONLY, HMENU, HTCAPTION, IDC_ARROW, MSG, OBJID_CLIENT, SWP_NOZORDER, SW_SHOW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_CLOSE, WM_COMMAND,
     WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC, WM_DRAWITEM, WM_ERASEBKGND, WM_LBUTTONUP, WM_NCHITTEST, WM_PAINT, WM_SETFONT, WNDCLASSEXW, WS_CHILD,
@@ -67,6 +74,24 @@ const ID_VALUE: usize = 200;
 /// A static control's styles (SystemServices' STATIC_STYLES, a feature this crate does not take for two numbers).
 const SS_LEFT: u32 = 0x0000;
 const SS_NOPREFIX: u32 = 0x0080;
+/// Posted to the window when it loses the activation, so its loop wakes and takes it back from main (`hold`).
+const WM_TAKE_BACK: u32 = WM_APP + 1;
+/// The timer that wakes the loop to look at main between messages of its own (`hold`).
+const HOLD_TIMER: usize = 1;
+const HOLD_EVERY_MS: u32 = 50;
+/// The id of the subclass on main while a prompt is open (`Guard`, `main_proc`).
+const MAIN_SUBCLASS: usize = 0x504E_5331;
+/// The prompt main hands everything to while one is open: its window, `RESERVED`
+/// while it is being made, 0 when none is open. One prompt at a time, in the
+/// whole app; `main_proc` reads it on the main thread.
+static HELD: AtomicIsize = AtomicIsize::new(0);
+const RESERVED: isize = -1;
+/// How long the main thread has to put the subclass on before the prompt gives up.
+const HOOK_WAIT: Duration = Duration::from_secs(5);
+
+/// Runs a job on the main thread (tauri's `run_on_main_thread`); false when it
+/// could not be queued.
+pub(super) type OnMain<'a> = &'a dyn Fn(Box<dyn FnOnce() + Send>) -> bool;
 
 /// The app's colours (packages/web/src/index.css), light and dark.
 #[derive(Clone, Copy)]
@@ -340,11 +365,14 @@ impl Names {
     }
 }
 
-/// Show `ask` over `owner` and wait for the person.
-pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask) -> Result<Reply, &'static str> {
+/// Show `ask` over `owner` and wait for the person. `on_main` runs a job on the
+/// thread that owns `owner`.
+pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask, on_main: OnMain<'_>) -> Result<Reply, &'static str> {
     if STATE.with(|s| s.borrow().is_some()) {
         return Err("busy");
     }
+    // Before this thread has a window, so the wait answers no message main sends it.
+    let mut guard = Guard::install(owner, on_main)?;
     let palette = if dark { DARK } else { LIGHT };
     let dpi = unsafe { GetDpiForWindow(owner) };
     let scale = if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 };
@@ -371,6 +399,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask) -> Result<Reply, &'static 
         CreateWindowExW(WINDOW_EX_STYLE(0), class(), PCWSTR(caption.as_ptr()), WS_POPUP, 0, 0, width, px(300.0), Some(owner), None, Some(instance), None)
     }
     .map_err(|_| "failed")?;
+    guard.arm(hwnd);
     let corner = DWMWCP_ROUND;
     let _ = unsafe {
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, std::ptr::from_ref(&corner).cast::<c_void>(), std::mem::size_of_val(&corner) as u32)
@@ -545,6 +574,7 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask) -> Result<Reply, &'static 
         let _ = ShowWindow(hwnd, SW_SHOW);
         let _ = SetForegroundWindow(hwnd);
         let _ = SetFocus(Some(if secret { field_hwnd } else { ok_hwnd }));
+        SetTimer(Some(hwnd), HOLD_TIMER, HOLD_EVERY_MS, None);
     }
 
     let mut msg = MSG::default();
@@ -558,16 +588,8 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask) -> Result<Reply, &'static 
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
-            // Main takes no input while this is open, whatever turned it back
-            // on. A maximize or a full screen from the page (main holds both
-            // grants, and plugin commands never pass the gate) rewrites its
-            // style and clears WS_DISABLED. Those requests run on this thread,
-            // in this loop, so checking after every message keeps main
-            // disabled before any input reaches it.
-            if IsWindowEnabled(owner).as_bool() {
-                let _ = EnableWindow(owner, false);
-            }
         }
+        hold(hwnd, owner, if secret { field_hwnd } else { ok_hwnd });
     }
 
     let state = STATE.with(|s| s.borrow_mut().take());
@@ -576,9 +598,9 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask) -> Result<Reply, &'static 
             let _ = SetWindowTextW(field_hwnd, w!(""));
         }
         names.clear();
-        // The owner first, so the focus goes back to it, not to another app.
-        let _ = EnableWindow(owner, true);
-        let _ = DestroyWindow(hwnd);
+        let _ = KillTimer(Some(hwnd), HOLD_TIMER);
+        // Main is enabled again before this window goes, so the focus goes back to it, not to another app.
+        drop(guard);
         let _ = SetForegroundWindow(owner);
     }
     let Some(state) = state else { return Err("failed") };
@@ -592,6 +614,154 @@ pub(super) fn ask(owner: HWND, dark: bool, ask: &Ask) -> Result<Reply, &'static 
         }
     }
     Ok(state.done.unwrap_or(Reply::Cancel))
+}
+
+/// Main's half of the hold while the prompt is open: a subclass on main, which
+/// only main's own thread can put on or take off, so both go through `on_main`.
+/// A full screen or a maximize from the page (main holds both grants, plugin
+/// commands never pass the gate, and `element.requestFullscreen()` needs no
+/// grant) runs on the main thread: tao rewrites main's style without
+/// WS_DISABLED and, for a full screen, activates it, and wry then moves the
+/// focus into the web view, a window of the WebView2 process; the keys meant
+/// for the field reached the page (measured on the Windows VM, S1-1).
+/// `main_proc` stops each step as it happens. Dropping the guard lets main go
+/// at once (`HELD`), enables it again, closes the prompt's window and takes the
+/// subclass off; it runs on every way out of `ask`, an error or a panic too.
+struct Guard<'a> {
+    owner: HWND,
+    prompt: Option<HWND>,
+    on_main: OnMain<'a>,
+}
+
+impl<'a> Guard<'a> {
+    fn install(owner: HWND, on_main: OnMain<'a>) -> Result<Self, &'static str> {
+        if HELD.compare_exchange(0, RESERVED, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+            return Err("busy");
+        }
+        // From here on, every way out takes it off again.
+        let guard = Guard { owner, prompt: None, on_main };
+        let (tx, rx) = channel();
+        let main = owner.0 as isize;
+        let queued = on_main(Box::new(move || {
+            let on = unsafe { SetWindowSubclass(HWND(main as *mut c_void), Some(main_proc), MAIN_SUBCLASS, 0) }.as_bool();
+            let _ = tx.send(on);
+        }));
+        if !queued {
+            return Err("failed");
+        }
+        let until = Instant::now() + HOOK_WAIT;
+        loop {
+            match rx.recv_timeout(Duration::from_millis(10)) {
+                Ok(true) => return Ok(guard),
+                Ok(false) | Err(RecvTimeoutError::Disconnected) => return Err("failed"),
+                Err(RecvTimeoutError::Timeout) if Instant::now() >= until => return Err("failed"),
+                // A message another thread sends to this one is answered here.
+                Err(RecvTimeoutError::Timeout) => {
+                    let mut msg = MSG::default();
+                    let _ = unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE) };
+                }
+            }
+        }
+    }
+
+    /// From now on main hands everything to `prompt`.
+    fn arm(&mut self, prompt: HWND) {
+        self.prompt = Some(prompt);
+        HELD.store(prompt.0 as isize, Ordering::SeqCst);
+    }
+}
+
+impl Drop for Guard<'_> {
+    fn drop(&mut self) {
+        HELD.store(0, Ordering::SeqCst);
+        unsafe {
+            let _ = EnableWindow(self.owner, true);
+            if let Some(prompt) = self.prompt {
+                let _ = DestroyWindow(prompt);
+            }
+        }
+        let main = self.owner.0 as isize;
+        let _ = (self.on_main)(Box::new(move || unsafe {
+            let main = HWND(main as *mut c_void);
+            let _ = RemoveWindowSubclass(main, Some(main_proc), MAIN_SUBCLASS);
+            // A style rewrite that was under way as the prompt closed may have
+            // put WS_DISABLED back after the enable above; this runs after it.
+            if !IsWindowEnabled(main).as_bool() {
+                let _ = EnableWindow(main, true);
+            }
+            // Main kept a focus it swallowed: set it again so wry hands it to the web view.
+            if GetFocus() == main {
+                let _ = SetFocus(None);
+                let _ = SetFocus(Some(main));
+            }
+        }));
+    }
+}
+
+/// Main's messages while a prompt is open, on the main thread, before tao's and
+/// wry's own: main stays disabled through a style rewrite, so no click reaches
+/// it or its web view and no focus can go into either; a move or resize does
+/// not activate it; a click does not either; an activation all the same hands
+/// back to the prompt without main or the web view taking the focus, and keys
+/// main gets meanwhile are dropped. With no prompt open it passes everything on.
+unsafe extern "system" fn main_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
+    let prompt = HELD.load(Ordering::SeqCst);
+    if prompt == 0 || prompt == RESERVED {
+        return unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
+    }
+    let take_back = || {
+        let _ = unsafe { PostMessageW(Some(HWND(prompt as *mut c_void)), WM_TAKE_BACK, WPARAM(0), LPARAM(0)) };
+    };
+    match msg {
+        WM_STYLECHANGING if wparam.0 as isize == GWL_STYLE.0 as isize && lparam.0 != 0 => {
+            let style = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
+            style.styleNew |= WS_DISABLED.0;
+        }
+        WM_WINDOWPOSCHANGING if lparam.0 != 0 => {
+            let pos = unsafe { &mut *(lparam.0 as *mut WINDOWPOS) };
+            pos.flags |= SWP_NOACTIVATE;
+        }
+        WM_ENABLE if wparam.0 != 0 => {
+            let _ = unsafe { EnableWindow(hwnd, false) };
+            take_back();
+            return LRESULT(0);
+        }
+        WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATEANDEAT as isize),
+        WM_ACTIVATE if (wparam.0 & 0xFFFF) as u32 != WA_INACTIVE => {
+            take_back();
+            return LRESULT(0);
+        }
+        WM_SETFOCUS | WM_KEYFIRST..=WM_KEYLAST => {
+            take_back();
+            return LRESULT(0);
+        }
+        _ => {}
+    }
+    unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
+}
+
+/// The prompt's half: whatever got past `main_proc`, main is disabled again and
+/// the activation and the focus come back to the prompt, so what is typed lands
+/// in the field rather than nowhere; while the prompt is in front the focus
+/// stays on one of its controls. It runs after every message of this thread,
+/// and on `HOLD_TIMER` and `WM_TAKE_BACK` also inside a loop that runs within
+/// a message (a drag of the header, the field's menu); `main_proc` posts
+/// `WM_TAKE_BACK` the moment main is activated.
+fn hold(hwnd: HWND, owner: HWND, target: HWND) {
+    unsafe {
+        if IsWindowEnabled(owner).as_bool() {
+            let _ = EnableWindow(owner, false);
+        }
+        let front = GetForegroundWindow();
+        if front == owner {
+            let _ = SetForegroundWindow(hwnd);
+        } else if GetActiveWindow() == owner {
+            let _ = SetActiveWindow(hwnd);
+        } else if front != hwnd || IsChild(hwnd, GetFocus()).as_bool() {
+            return;
+        }
+        let _ = SetFocus(Some(target));
+    }
 }
 
 /// The width `words` take on one line in `font`.
@@ -665,6 +835,21 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
         }
         WM_CLOSE => {
             finish(Reply::Cancel);
+            LRESULT(0)
+        }
+        WM_ACTIVATE => {
+            // Losing the activation wakes the loop at once, which takes it back if main took it (`hold`).
+            if (wparam.0 & 0xFFFF) as u32 == WA_INACTIVE {
+                let _ = unsafe { PostMessageW(Some(hwnd), WM_TAKE_BACK, WPARAM(0), LPARAM(0)) };
+            }
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+        }
+        WM_TAKE_BACK | WM_TIMER => {
+            // Here too, for a loop that runs inside a message and never returns to `ask`'s own.
+            let target = with(|s| if s.kind == Kind::Secret { s.field_hwnd } else { s.ok_hwnd });
+            if let (Some(target), Ok(owner)) = (target, unsafe { GetWindow(hwnd, GW_OWNER) }) {
+                hold(hwnd, owner, target);
+            }
             LRESULT(0)
         }
         WM_COMMAND => {

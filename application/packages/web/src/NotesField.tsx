@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { NotePencil, TextAa } from './icons';
+import { NotePencil, PencilSimpleSlash, TextAa } from './icons';
 import { FieldLabel } from './formFields';
 import { notesFieldItems, SourceButtons } from './MarkdownSourceBar';
 import { FormatBarContext } from './formatBarContext';
@@ -11,6 +11,7 @@ import { NotesText } from './detailPane';
 import { applySourceAction, type SourceAction } from './markdownSourceFormat';
 import { useToolbarFit } from './useToolbarFit';
 import { useIsTouchDevice } from './useIsMobile';
+import { setVaultNotesMode } from './editorPrefs';
 
 /**
  * The row under a vault item's scrolling column (NoteEditorPane), on top of
@@ -43,12 +44,14 @@ export const NotesDockContext = createContext<HTMLElement | null>(null);
  * larger there, because it splits chunks the boot path shares.
  * Spec: docs/internal/issues/0634.md
  */
-export function NotesField({ label, value, onChange, placeholder, disabled }: {
+export function NotesField({ label, value, onChange, placeholder, disabled, rows = 8 }: {
   label: string;
   value: string;
   onChange: (notes: string) => void;
   placeholder: string;
   disabled: boolean;
+  /** Initial textarea rows (Vault compact forms pass 3; default stays 8). */
+  rows?: number;
 }) {
   const { t } = useTranslation(['notes', 'editor']);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -75,9 +78,11 @@ export function NotesField({ label, value, onChange, placeholder, disabled }: {
   const MarkdownIcon = FORMAT_BAR_LOOK.markdownView!.Icon;
 
   function toggleFormatted() {
-    if (!formatted) setHeight(ref.current?.offsetHeight ?? 0);
+    const next = !formatted;
+    if (next) setHeight(ref.current?.offsetHeight ?? 0);
     else backToText.current = true;
-    setFormatted(!formatted);
+    setFormatted(next);
+    setVaultNotesMode(next ? 'formatted' : 'markdown');
   }
 
   function format(action: SourceAction) {
@@ -94,7 +99,14 @@ export function NotesField({ label, value, onChange, placeholder, disabled }: {
     <TipSideContext.Provider value="above">
       <div className={`flex items-center gap-1.5 px-1 py-0.5 ${docked ? '' : 'border-b border-divider'}`}>
         <div ref={strip ? rowRef : undefined} className={`flex-1 min-w-0 flex items-center gap-0.5 ${strip ? 'pn-format-strip' : 'flex-wrap'}`}>
-          {!formatted && <SourceButtons items={items} onAction={format} />}
+          {formatted ? (
+            <span className="inline-flex items-center gap-1.5 px-1.5 text-small text-pn-muted select-none">
+              <PencilSimpleSlash aria-hidden="true" />
+              <span>{t('notes:noteRow.readOnly')}</span>
+            </span>
+          ) : (
+            <SourceButtons items={items} onAction={format} />
+          )}
         </div>
         {!formatted && <span aria-hidden="true" className="shrink-0 mx-0.5 h-4 w-px bg-pn-muted/35" />}
         <ToolbarBtn
@@ -122,7 +134,7 @@ export function NotesField({ label, value, onChange, placeholder, disabled }: {
           placeholder={placeholder}
           disabled={disabled}
           aria-label={label}
-          rows={8}
+          rows={rows}
           hidden={formatted && !disabled}
           dir="auto"
           // The box around it is the field (FIELD_CLASS's border, fill and

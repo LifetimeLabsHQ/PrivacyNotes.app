@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">Bu cihazda şifrelenir ve PrivacyNotes\'u bir sonraki açışınızda Kasanıza eklenir.</string>
     <string name="pn_af_save_button">Giriş bilgisini kaydet</string>
     <string name="pn_af_create_new_login">Yeni giriş bilgisi oluştur</string>
+    <string name="pn_af_save_and_fill">Kaydet ve doldur</string>
+    <string name="pn_af_use_password">Parolayı kullan</string>
+    <string name="pn_af_password_rules_note">Bu sitenin parola kurallarına uyacak şekilde ayarlandı</string>
+    <string name="pn_af_password_too_long">Parolalar en fazla 1.000 karakter olabilir.</string>
+    <string name="pn_af_update_existing_login">Mevcut bir giriş bilgisini güncelle</string>
+    <string name="pn_af_uppercase_label">Büyük harfler</string>
+    <string name="pn_af_lowercase_label">Küçük harfler</string>
+    <string name="pn_af_open_privacy_notes_action">PrivacyNotes\'ta ara veya ekle</string>
     <string name="pn_af_create_passkey_title">Geçiş anahtarı PrivacyNotes\'a kaydedilsin mi?</string>
     <string name="pn_af_pin_app_confirm_title">Uygulama bu giriş bilgisine bağlansın mı?</string>
     <string name="pn_af_pin_app_confirm_body">Bir dahaki sefere otomatik eşleşmesi için {{package}} uygulamasının imza sertifikasını \"{{name}}\" öğesine sabitleyin.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA kodu kopyalandı</string>
     <string name="pn_af_create_passkey_button">Geçiş anahtarını kaydet</string>
+    <string name="pn_af_add_login">Giriş bilgisi ekle</string>
+    <string name="pn_af_regenerate">Yeniden oluştur</string>
+    <string name="pn_af_show_password">Parolayı göster</string>
+    <string name="pn_af_hide_password">Parolayı gizle</string>
+    <string name="pn_af_generate_password">Parola oluştur</string>
+    <string name="pn_af_length_label">Uzunluk</string>
+    <string name="pn_af_digits_label">Rakam</string>
+    <string name="pn_af_symbols_label">Simge</string>
+    <string name="pn_af_password_placeholder">Parolayı girin</string>
+    <string name="pn_af_update_title">Kayıtlı parola güncellensin mi?</string>
+    <string name="pn_af_update_button">Parolayı güncelle</string>
     <string name="pn_af_active_one">Etkin - {{count}} giriş bilgisi çevrimdışı hazır</string>
     <string name="pn_af_active_other">Etkin - {{count}} giriş bilgisi çevrimdışı hazır</string>
 </resources>

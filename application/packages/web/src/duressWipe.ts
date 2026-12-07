@@ -453,7 +453,10 @@ async function runDuressWipe(opts?: {
       endSignOutMark(mark);
     }
     if (!leftoversOk) markPhoneShareInboxPending();
-    announceSignOut('wipe');
+    // The closing notice: the open tabs heard the wipe from the first one,
+    // and this one carries its token with no `.wipe`, so the notice left in
+    // storage reads as a normal sign-out's.
+    announceSignOut('wipeEnd');
     if (remindersWait.fn) {
       try { await raceBounded(remindersWait.fn(), REMINDERS_TIMEOUT_MS, undefined); } catch { /* best effort */ }
     }

@@ -142,8 +142,8 @@ export function QuotaRingButton({ usedBytes, maxBytes, onOpen, size = 20, tipPos
   const pct = usedPct(usedBytes, maxBytes);
   const usage = t('storageBar.usage', {
     percent: pct > 0 && pct < 1 ? '<1' : Math.round(pct),
-    used: formatBytes(usedBytes).replace(/\.0(\s)/, '$1'),
-    max: formatBytes(maxBytes).replace(/\.0(\s)/, '$1'),
+    used: formatBytes(usedBytes).replace(/\.0+(\s)/, '$1'),
+    max: formatBytes(maxBytes).replace(/\.0+(\s)/, '$1'),
   });
   return (
     <HoverLabel label={usage} position={tipPosition} className={tipHostClassName}>

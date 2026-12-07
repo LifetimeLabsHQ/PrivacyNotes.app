@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './typeScale.css';
+@import './fonts.css';
 
 @plugin '@tailwindcss/typography';
 
@@ -163,8 +164,21 @@
   height: 0.9em;
   flex-shrink: 0;
 }
+/* Inside prose, priority, date and reminder pills all scale together off the
+   editor body size; outside prose (TasksList, NoteRow), priority keeps the
+   UI meta role so pnpm check:type-sizes stays green. */
+.ProseMirror .pn-task-priority-chip,
+.ProseMirror .pn-task-reminder-chip,
+.ProseMirror .pn-task-date-chip {
+  font-size: 0.78em;
+}
 
 @theme {
+  /* Self-hosted SIL OFL variable fonts (fonts.css) with OS and non-Latin fallbacks. */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: 'Literata', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+
   --color-accent: rgb(var(--pn-accent));
   --color-accent-hover: rgb(var(--pn-accent-hover));
   --color-accent-strong: rgb(var(--pn-accent-hover));
@@ -320,8 +334,8 @@
   still wins.
 */
 @layer base {
-  input,
-  textarea {
+  input:not(:disabled),
+  textarea:not(:disabled) {
     user-select: text;
     -webkit-user-select: text;
   }
@@ -370,22 +384,14 @@ select.pn-select {
    Editor type scale.
 
    ONE knob: --pn-text-scale, set from the Text size control in the
-   Appearance pane (theme.ts writes data-text-size on <html>). Both
-   sizes below derive from it, so the em-base and the body copy can
-   never drift apart again:
-
-     --pn-editor-base  the .ProseMirror root size. NOT the visible body
-                       size - it is the em-BASE that prose-derived
-                       internals scale off (pre and table cells at
-                       0.875em, callout titles at 1em).
-     --pn-editor-body  the visible size of paragraphs, list items and
-                       blockquotes. Applied via the utilities on the
-                       editor wrapper in Editor.tsx.
+   Editor pane (theme.ts writes data-text-size on <html>). Both vars
+   below stay equal to --pn-editor-body, so callout titles, tables and
+   every prose-derived em unit scale strictly off body copy and can
+   never drift apart.
 
    Headings are sized off --pn-editor-body, one ladder of six in the
    `.prose` block below, so they ride the same knob. A rem or px step
-   would stay put while body copy grew: that is exactly how H4-H6 came
-   to render SMALLER than a paragraph at the two largest sizes.
+   would stay put while body copy grew.
 
    Adding a size means adding a data-text-size block here and an entry
    to TEXT_SIZES in theme.ts, nothing else.
@@ -400,8 +406,8 @@ select.pn-select {
     --pn-system-text: 1;
     --pn-text-step: 1;
     --pn-text-scale: calc(var(--pn-text-step) * var(--pn-system-text));
-    --pn-editor-base: calc(18px * var(--pn-text-scale));
-    --pn-editor-body: calc(15px * var(--pn-text-scale));
+    --pn-editor-body: calc(15.5px * var(--pn-text-scale));
+    --pn-editor-base: var(--pn-editor-body);
   }
   :root[data-text-size='xs'] { --pn-text-step: 0.75; }
   :root[data-text-size='sm'] { --pn-text-step: 0.875; }
@@ -442,6 +448,14 @@ select.pn-select {
      + MAC_DRAG_PROPS; tabs need data-tauri-drag-region="false".
    Spec: docs/internal/design/patterns/221-230.md (section 222)
    ------------------------------------------------------------------ */
+/* Keep the app shell non-scrollable even on programmatic focus-scroll
+ * (overflow: hidden still allows browsers to scrollTop on focus, e.g. when
+ * an off-screen sr-only file input regains focus after Android's file picker
+ * closes, pushing the bottom bar up or scrolling the UI off-screen while zoomed; #1167). */
+.pn-shell-root {
+  overflow: clip;
+}
+
 :root[data-mac-titlebar='on'] {
   --pn-mac-zoom: 1;
   --pn-mac-tl-w: calc(88px / var(--pn-mac-zoom, 1));
@@ -528,12 +542,26 @@ select.pn-select {
    draws in the reader's own font for that choice (rules below).
    Spec: theme.ts (Note font axis)
    ------------------------------------------------------------------ */
-:root[data-note-font='serif'] .ProseMirror { font-family: ui-serif, Georgia, Cambria, serif; }
-:root[data-note-font='mono'] .ProseMirror { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+:root[data-note-font='serif'] .ProseMirror { font-family: var(--font-serif); }
+:root[data-note-font='mono'] .ProseMirror { font-family: var(--font-mono); }
 /* A font from this device for the chosen note font (GitHub #716). theme.ts
    writes the whole stack, the reader's font first and the stack above
    behind it, so a font that is not installed falls back on its own. */
 :root[data-note-font-custom] .ProseMirror { font-family: var(--pn-note-font-custom); }
+/* Per-note font override (`note.trackers.font`, GitHub #1099). Higher
+   specificity than the global rules above so a note's own font wins over
+   both data-note-font and data-note-font-custom, while inline toolbar marks
+   below still win inside it. */
+:root[data-note-font] [data-pn-note-font] .ProseMirror,
+[data-pn-note-font] .ProseMirror { font-family: var(--pn-note-font-override); }
+/* Inline toolbar Sans/Serif/Mono marks pick up our bundled Inter / Literata /
+   JetBrains Mono stacks by default, while a reader's own custom font below still wins. */
+.ProseMirror [style*='ui-sans-serif'],
+.prose.prose-pn [style*='ui-sans-serif'] { font-family: var(--font-sans) !important; }
+.ProseMirror [style*='ui-serif'],
+.prose.prose-pn [style*='ui-serif'] { font-family: var(--font-serif) !important; }
+.ProseMirror [style*='ui-monospace'],
+.prose.prose-pn [style*='ui-monospace'] { font-family: var(--font-mono) !important; }
 /* A Sans, Serif or Mono font mark from the toolbar draws in the reader's
    font for that choice (#809). The note keeps the built-in stack from
    FONT_FAMILIES, whose first names tell the three apart; only the screen
@@ -565,12 +593,13 @@ select.pn-select {
   user-select: none;
 }
 :root[data-pn-flag-font='on'] {
-  --font-sans: 'PN Country Flags', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
-  --font-mono: 'PN Country Flags', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --font-sans: 'PN Country Flags', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-serif: 'PN Country Flags', 'Literata', ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  --font-mono: 'PN Country Flags', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
 }
-:root[data-pn-flag-font='on'][data-note-font='serif'] .ProseMirror { font-family: 'PN Country Flags', ui-serif, Georgia, Cambria, serif; }
-:root[data-pn-flag-font='on'][data-note-font='mono'] .ProseMirror { font-family: 'PN Country Flags', ui-monospace, SFMono-Regular, Menlo, monospace; }
 :root[data-pn-flag-font='on'][data-note-font-custom] .ProseMirror { font-family: 'PN Country Flags', var(--pn-note-font-custom); }
+:root[data-pn-flag-font='on'][data-note-font] [data-pn-note-font] .ProseMirror,
+:root[data-pn-flag-font='on'] [data-pn-note-font] .ProseMirror { font-family: 'PN Country Flags', var(--pn-note-font-override); }
 :root[data-pn-flag-font='on'][data-note-font-sans] .ProseMirror [style*='ui-sans-serif'] { font-family: 'PN Country Flags', var(--pn-font-sans) !important; }
 :root[data-pn-flag-font='on'][data-note-font-serif] .ProseMirror [style*='ui-serif'] { font-family: 'PN Country Flags', var(--pn-font-serif) !important; }
 :root[data-pn-flag-font='on'][data-note-font-mono] .ProseMirror [style*='ui-monospace'] { font-family: 'PN Country Flags', var(--pn-font-mono) !important; }
@@ -710,6 +739,97 @@ select.pn-select {
 }
 
 /* ------------------------------------------------------------------
+   The calm look (#1136): what the app does not draw.
+
+   One block, so the whole look reads in one place. A rule here only
+   removes or softens something the app draws itself: a line between
+   parts of one pane, the weight of a label, the outline of a control.
+   No rule sets a theme color, so the look holds in every theme, and no
+   rule hides list content, which the list settings own. The two lines
+   between the three panes stay. A new band or row in a pane follows
+   these rules; it does not bring its line back.
+   Spec: docs/internal/design/ui-patterns.md section 223
+   Picture: docs/internal/mockups/calm-look-1136-04dec2026.html
+   ------------------------------------------------------------------ */
+/* Lines. None between list rows, under a list group header, or under the
+   bands above the rows (search, filters, the Today row). None around the
+   editor's tag row and toolbar. None under the three pane heads, which drew
+   one line across the window, none above the footer, none around the
+   sidebar's drag strip. */
+.pn-list-panel :is(.pn-row, .pn-list-group, .border-b) { border-bottom-color: transparent; }
+:is(.pn-tag-row, .pn-editor-toolbar, .pn-mac-sidebar-head, .pn-mac-edge-head, .pn-mac-editor-head, .pn-hstrip, .pn-shell-root footer.border-t) { border-block-color: transparent; }
+
+/* The sidebar. A row that is not the open one is regular weight in the soft
+   text color, so the open row and the note carry the weight. Rows are half a
+   step smaller than the list rows, on a 20 px line, which makes a row 32 px
+   high, and the leading icon is 18 px (the rows pass SIDEBAR_ICON_PX, 20,
+   which the collapsed rail keeps). A count is fainter, a count of zero is
+   not drawn, and the section labels are medium weight, not bold. */
+.pn-sidebar .text-row { font-size: var(--fs-rail); line-height: 1.25rem; }
+.pn-sidebar .text-row:not(.pn-on-tint) { font-weight: 400; }
+.pn-sidebar .text-row.text-pn:not(.pn-on-tint) { color: var(--color-pn-soft); }
+.pn-sidebar .text-row svg[width='20'] { width: var(--ic-row); height: var(--ic-row); }
+.pn-sidebar .text-row .tabular-nums { opacity: 0.7; }
+.pn-sidebar .text-row [class~='text-pn-muted/40'] { visibility: hidden; }
+.pn-sidebar button.text-compact.font-bold { font-weight: 500; }
+
+/* The row under each pane head. The search field and the sort button are
+   wells, not outlined boxes. With a pointer they are as high as Ninja and New
+   beside them, and both rows sit close to the pane title, which no line
+   parts them from: Ninja, New, the search field and the editor's tag row
+   share one center line. */
+.pn-list-panel :is(.pn-search-well:not(:focus), button.w-10.h-10.border-divider) {
+  border-color: transparent;
+  background-color: rgb(var(--pn-track));
+}
+.pn-today-bar {
+  background-color: rgb(var(--pn-track));
+}
+@media (hover: hover) {
+  .pn-list-panel .pn-search-well { height: 2rem; }
+  .pn-list-panel button.w-10.h-10 { width: 2rem; height: 2rem; }
+}
+:is(.pn-side-actions, .pn-list-panel .shrink-0.relative:has(.pn-search-well)) { padding-top: 0.25rem; }
+
+/* Chips. Tags on a list row are plain muted text (with # kept even beside a
+   custom icon), while the folder sits inside a soft square badge so folders
+   and tags stay distinct at a glance in both list and grid views. The folder
+   chip of the editor's tag row keeps the same square-vs-pill split. */
+.pn-list-panel .pn-row [data-slot='tags'] { column-gap: 0.625rem; }
+.pn-list-panel .pn-row [data-slot='tags'] .pn-chip {
+  background-color: transparent;
+  padding-inline: 0;
+  color: var(--color-pn-muted);
+}
+.pn-list-panel .pn-row [data-slot='tags'] .pn-chip svg { color: inherit; }
+.pn-list-panel .pn-row [data-slot='tags'] .pn-chip[data-slot='folder'],
+.pn-card [data-slot='tags'] .pn-chip[data-slot='folder'] {
+  background-color: rgb(var(--pn-track));
+  padding-inline: 0.375rem;
+  border-radius: 0.3125rem;
+  color: var(--color-pn-soft);
+  font-weight: 500;
+}
+.pn-list-panel .pn-row [data-slot='tags'] .pn-chip[data-slot='folder'].pn-chip-pick:hover,
+.pn-card [data-slot='tags'] .pn-chip[data-slot='folder'].pn-chip-pick:hover {
+  background-color: color-mix(in srgb, rgb(var(--pn-accent)) 14%, rgb(var(--pn-track)));
+}
+/* A row's folder and tags keep to one line: a chip that wraps is cut off
+   whole, and TagChips counts it into its "+N more" chip (section 224). */
+.pn-chips-line { height: 1.375rem; column-gap: inherit; }
+.pn-chips-line > * { height: 1.375rem; }
+.pn-tag-row button.rounded-md.border:not(:hover) {
+  border-color: transparent;
+  background-color: rgb(var(--pn-accent) / 0.1);
+}
+
+/* The toolbar's icons rest in the muted text color and come up to strength
+   while the pointer is on the toolbar. A pressed button keeps its own. */
+@media (hover: hover) {
+  .pn-editor-toolbar:not(:hover) button:not([aria-pressed='true']) { color: var(--color-pn-muted); }
+}
+
+/* ------------------------------------------------------------------
    Paragraph gap - the whole of the Line spacing control.
 
    Compact is the default and the absent state, so every surface that
@@ -730,11 +850,11 @@ select.pn-select {
    Spec: docs/internal/design-decisions.md (editor paragraph rhythm)
    ------------------------------------------------------------------ */
 @layer base {
-  :root { --pn-para-gap: 0; --pn-line-height: 1.7; }
+  :root { --pn-para-gap: 0; --pn-line-height: 1.62; }
   /* Both lengths are copied for markup that leaves the app:
      paragraphGapCss and lineHeightCss in theme.ts. */
-  :root[data-line-spacing='tight'] { --pn-line-height: 1.4; }
-  :root[data-line-spacing='normal'] { --pn-para-gap: 0.75em; }
+  :root[data-line-spacing='tight'] { --pn-line-height: 1.42; }
+  :root[data-line-spacing='normal'] { --pn-para-gap: 0.65em; --pn-line-height: 1.65; }
 }
 
 .pn-content-col {
@@ -755,14 +875,15 @@ select.pn-select {
    column smoothly so large text stays comfortable to scan. */
 .pn-fullscreen-note {
   --pn-text-scale: calc(var(--pn-text-step) * var(--pn-system-text) * var(--pn-fs-scale, 1.5));
-  --pn-editor-base: calc(18px * var(--pn-text-scale));
-  --pn-editor-body: calc(15px * var(--pn-text-scale));
+  --pn-editor-body: calc(15.5px * var(--pn-text-scale));
+  --pn-editor-base: var(--pn-editor-body);
   --pn-content-max: var(--pn-fs-content-max, 70rem);
 }
 .pn-fullscreen-title {
-  font-size: calc(var(--pn-editor-body) * 2.1);
+  font-size: calc(var(--pn-editor-body) * 1.9);
   line-height: 1.2;
-  margin-bottom: 0.4em;
+  letter-spacing: -0.028em;
+  margin-bottom: 0.45em;
 }
 
 @layer editor {
@@ -882,6 +1003,15 @@ select.pn-select {
     }
     position: relative;
     min-height: 60vh;
+    /* Full-pane note editors fill the pane via flex instead of a fixed 60vh
+       floor (which made short notes scroll on compact windows) and keep visual
+       breathing room below the last line so typing at the end of a long note
+       stays clear of the bottom edge (GitHub #1125). */
+    .pn-editor-topgapped & {
+      flex: 1 0 auto;
+      min-height: 0;
+      padding-bottom: clamp(6rem, 25vh, 14rem);
+    }
     /* Note prose stays selectable inside the select-none editor column, so
        browser-native "Select all" on a read-only note (contenteditable=false)
        lands inside the body instead of sweeping up chrome (#901). */
@@ -1041,6 +1171,11 @@ select.pn-select {
     & table.pn-table {
       border-collapse: collapse;
       width: 100%;
+      /* Compact, crisp table typography anchored on body copy with tabular
+         figures so numeric columns line up vertically. */
+      font-size: calc(var(--pn-editor-body) * 0.903);
+      line-height: 1.48;
+      font-variant-numeric: tabular-nums;
       /* Every column gets an equal share of the width unless someone drags a
          border, and text wraps inside its cell. Sizing from content instead
          lets one long sentence swallow the table. A dragged width is a
@@ -1206,14 +1341,19 @@ select.pn-select {
     :root.dark & table.pn-table th.selectedCell {
       background: rgb(var(--pn-accent) / 0.15);
     }
-    /* Cell content reset - remove prose margins inside cells. Header cells
-       were inheriting the prose <th> padding-bottom on top of their own,
+    /* Cell content reset - remove prose margins inside cells and inherit the
+       table's compact size and line height (beating prose-p utilities). Header
+       cells were inheriting the prose <th> padding-bottom on top of their own,
        which read as the header row floating away from the body. */
     & table.pn-table td > :is(p, pn-p) {
       margin: 0;
+      font-size: inherit;
+      line-height: inherit;
     }
     & table.pn-table th > :is(p, pn-p) {
       margin: 0;
+      font-size: inherit;
+      line-height: inherit;
     }
   }
 }
@@ -1241,86 +1381,88 @@ select.pn-select {
       margin-bottom: var(--pn-para-gap);
     }
     & :where(h1):not(:where([class~='not-prose'] *)) {
-      margin-top: 1.6em;
-      margin-bottom: 0.5em;
+      margin-top: 1.65em;
+      margin-bottom: 0.45em;
     }
     & :where(h2):not(:where([class~='not-prose'] *)) {
-      margin-top: 1.4em;
-      margin-bottom: 0.4em;
+      margin-top: 1.5em;
+      margin-bottom: 0.38em;
     }
     & :where(h3):not(:where([class~='not-prose'] *)) {
-      margin-top: 1.2em;
+      margin-top: 1.3em;
       margin-bottom: 0.3em;
     }
-    & :where(h4, h5, h6):not(:where([class~='not-prose'] *)) {
-      margin-top: 1.1em;
+    & :where(h4):not(:where([class~='not-prose'] *)) {
+      margin-top: 1.15em;
       margin-bottom: 0.25em;
     }
-    /* The heading ladder, all six levels in one place. Every step is a
-       fixed MULTIPLE OF BODY COPY (--pn-editor-body), which is the only
-       anchor that keeps the hierarchy true: the step ratio is a near
-       constant 1.12 (28 / 25 / 22.4 / 20 / 18 / 16 px against 15px body at
-       the default text size), and H6 stays 1.067x body at every one of the
-       four text sizes instead of only at the middle one.
-
-       Do NOT size these in px, rem, or em-of-the-root:
-       - px and rem stay put while body copy grows. H4-H6 were pinned at
-         16/15/14px until v0.422.0, which put all three BELOW the 18.75px
-         body copy at the largest text size - the anti-hierarchy the pin
-         was added to fix, just at the other end of the knob.
-       - em resolves against the .ProseMirror em-base (18px), not against
-         body copy (15px), and that 0.833 ratio only holds in the editor.
-         The burn-note viewer shares this block with a 16px body.
-
-       All six keep the normal text color: a muted h6 (tried GitHub-style
-       in v0.407.x) read as broken next to its siblings. Weight is one
-       value for all six, because the typography plugin sets a different
-       one per level and the ladder then disagrees with itself. Line
-       height opens up as the size comes down.
-       Spec: docs/internal/design-decisions.md (editor heading scale) */
-    & :where(h1, h2, h3, h4, h5, h6):not(:where([class~='not-prose'] *)) {
-      font-weight: 700;
-    }
-    /* Bold, and the six headings above, are 700 rather than the
-       typography plugin's 600. 700 is the only weight a family is sure to
-       carry a real face for: on a device whose system font ships no
-       semibold, a 600 request lands back on the plain face, and bold then
-       differs from the paragraph around it by ink color alone. Issue #300
-       reported that from an Android phone, and its screenshot measured
-       out at identical letter positions, identical width and identical
-       glyph coverage on both runs. The plugin's darker color for strong
-       stays as it is. */
-    & :where(strong):not(:where([class~='not-prose'] *)) {
-      font-weight: 700;
-    }
-    & :where(h1):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.867);
-      line-height: 1.2;
-    }
-    & :where(h2):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.667);
-      line-height: 1.25;
-    }
-    & :where(h3):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.493);
-      line-height: 1.3;
-    }
-    & :where(h4):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.333);
-      line-height: 1.35;
-    }
     & :where(h5):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.2);
-      line-height: 1.4;
+      margin-top: 1.05em;
+      margin-bottom: 0.22em;
     }
     & :where(h6):not(:where([class~='not-prose'] *)) {
-      font-size: calc(var(--pn-editor-body) * 1.067);
-      line-height: 1.4;
+      margin-top: 1em;
+      margin-bottom: 0.2em;
+    }
+    /* The heading ladder, all six levels in one place. Every step is a
+       fixed MULTIPLE OF BODY COPY (--pn-editor-body), calibrated so H1 sits
+       below the top-bar note title on desktop and every level stays cleanly
+       distinct across all five Text sizes (xs..xl) without shouting.
+
+       Weights use 650 on H1/strong and 620 on H2-H6: our bundled Inter and
+       Literata variable fonts render exact intermediate weights on every OS
+       (closing Android #300), and under a static custom device font CSS Fonts
+       4 resolves >500 weights upward to 700 instead of collapsing to 400.
+
+       All six keep the normal text color; tracking tightens gently on larger
+       headings and line height opens up as the size comes down.
+       Spec: docs/internal/design-decisions.md (editor heading scale) */
+    & :where(h1, h2, h3, h4, h5, h6):not(:where([class~='not-prose'] *)) {
+      font-weight: 620;
+      text-wrap: balance;
+    }
+    & :where(strong):not(:where([class~='not-prose'] *)) {
+      font-weight: 650;
+    }
+    & :where(h1):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.452);
+      font-weight: 650;
+      line-height: 1.24;
+      letter-spacing: -0.024em;
+    }
+    & :where(h2):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.258);
+      line-height: 1.28;
+      letter-spacing: -0.018em;
+    }
+    & :where(h3):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.129);
+      line-height: 1.34;
+      letter-spacing: -0.012em;
+    }
+    & :where(h4):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.065);
+      line-height: 1.38;
+      letter-spacing: -0.008em;
+    }
+    & :where(h5):not(:where([class~='not-prose'] *)) {
+      font-size: calc(var(--pn-editor-body) * 1.032);
+      line-height: 1.42;
+      letter-spacing: -0.004em;
+    }
+    & :where(h6):not(:where([class~='not-prose'] *)) {
+      font-size: var(--pn-editor-body);
+      line-height: 1.44;
+      letter-spacing: 0.02em;
     }
     /* The section gap lives above the heading, not below it - whatever
-       follows a heading attaches to it. */
-    & :where(h1 + *, h2 + *, h3 + *, h4 + *, h5 + *, h6 + *):not(:where([class~='not-prose'] *)) {
+       follows a heading attaches to it, EXCEPT another stacked heading
+       (h2 right under h1 keeps breathing room instead of colliding). */
+    & :where(h1, h2, h3, h4, h5, h6) + :where(:not(h1):not(h2):not(h3):not(h4):not(h5):not(h6)):not(:where([class~='not-prose'] *)) {
       margin-top: 0;
+    }
+    & :where(h1, h2, h3, h4, h5, h6) + :where(h1, h2, h3, h4, h5, h6):not(:where([class~='not-prose'] *)) {
+      margin-top: 0.65em;
     }
     /* A note that opens with a heading (or any block) starts flush at the
        top. The section gap above a heading only earns its keep when there
@@ -1385,13 +1527,33 @@ select.pn-select {
       unicode-bidi: isolate;
     }
     /* Blockquotes show the start bar only, no generated quotation marks
-       (GitHub #950). Typography adds open-quote/close-quote pseudo-elements to
-       `blockquote p:first-of-type::before` and `p:last-of-type::after`, which
-       matched desktop `<p>` while mobile (`<pn-p>`) and HTML/PDF export drew
-       only the bar. Clearing them here equalizes every platform and prose
-       surface (editor, preview, history, burn viewer). */
+       (GitHub #950), with calm regular weight and a quiet accent-tinted bar
+       instead of Tailwind Typography's loud 500-weight italic block. */
     & :where(blockquote):not(:where([class~='not-prose'] *)) {
       quotes: none;
+      font-weight: 400;
+      font-style: normal;
+      color: rgb(var(--pn-text-soft));
+      border-inline-start-width: 2.5px;
+      border-inline-start-color: rgb(var(--pn-accent) / 0.45);
+      background: rgb(var(--pn-text) / 0.025);
+      padding-block: 0.35em;
+      padding-inline: 1em;
+      border-start-end-radius: 6px;
+      border-end-end-radius: 6px;
+    }
+    & :where(blockquote blockquote):not(:where([class~='not-prose'] *)) {
+      padding-block: 0.2em;
+      padding-inline: 0.65em;
+      margin-block: 0.35em;
+    }
+    @media (max-width: 639px) {
+      & :where(ul ul, ol ol, ul ol, ol ul):not([data-type='taskList']):not(:where([class~='not-prose'] *)) {
+        padding-inline-start: 1rem;
+      }
+      & :where(ul ul ul ul, ol ol ol ol):not([data-type='taskList']):not(:where([class~='not-prose'] *)) {
+        padding-inline-start: 0.65rem;
+      }
     }
     & :where(blockquote :is(p, pn-p):first-of-type):not(:where([class~='not-prose'] *))::before,
     & :where(blockquote :is(p, pn-p):last-of-type):not(:where([class~='not-prose'] *))::after {
@@ -1409,9 +1571,9 @@ select.pn-select {
     }
     & :where(code):not(:where(pre code)):not(:where([class~='not-prose'] *)) {
       background: rgb(var(--pn-text) / 0.07);
-      padding: 0.1em 0.35em;
-      border-radius: 3px;
-      font-size: 0.92em;
+      padding: 0.1em 0.36em;
+      border-radius: 4px;
+      font-size: 0.875em;
       font-weight: 400;
     }
     /* Code block (CodeBlockWithCopy in editorExtensions.ts). The pre keeps
@@ -1424,11 +1586,10 @@ select.pn-select {
     & .pn-codeblock {
       position: relative;
       padding: 0;
-      /* 90% of a paragraph, from the same Text size knob. Typography's
-         0.875em reads off the editor root (--pn-editor-base, 18px), which
-         put code at 15.75px against a 15px body: larger than the text
-         around it, and a monospace face looks larger still. */
-      font-size: calc(var(--pn-editor-body) * 0.9);
+      /* 87.5% of a paragraph, scaling off the Text size knob so JetBrains
+         Mono's taller x-height stays balanced next to prose. */
+      font-size: calc(var(--pn-editor-body) * 0.875);
+      line-height: 1.6;
       /* The band above the first line that holds the language label and
          the tools, so neither ever sits on code. Taller on touch, where the
          buttons are. */
@@ -1836,6 +1997,13 @@ select.pn-select {
     & ul[data-type='taskList'] li.pn-task-caret {
       content-visibility: visible;
     }
+    /* Nested task items sit inside an already-visible ancestor item; keeping
+       them out of `content-visibility: auto` avoids nested containment
+       boundaries that blank sibling/ancestor items and disrupt IME
+       composition on WebKitGTK (GitHub #1102). */
+    & ul[data-type='taskList'] ul[data-type='taskList'] li {
+      content-visibility: visible;
+    }
     /* The drag grip (dragBlock in editorTasks.ts), last in the row. The
        gutter before the checkbox is not an option: the editor scrolls wide
        content sideways, so it clips anything outside its own box. It shows on
@@ -1968,11 +2136,52 @@ select.pn-select {
       text-decoration: line-through;
       opacity: 0.72;
     }
-    /* A nested checklist reaches under its parent's grip (the grip's width
-       plus the row's gap), so every grip of a tree sits in one column at the
-       end of the line, not one step further in per level. */
+    /* A nested checklist reaches under ALL trailing controls of its parent
+       (priority flag + reminder bell + drag grip + their gaps), so every
+       nested tree aligns flush at the right edge instead of losing ~70 px per
+       indent level (EB-01 / TC-01). */
+    &:not([contenteditable='false']) ul[data-type='taskList'] li {
+      --pn-task-trail: calc(4.1em + 1.5rem);
+    }
+    &:not([contenteditable='false']) ul[data-type='taskList'] li[data-has-reminder='true'],
+    &:not([contenteditable='false']) ul[data-type='taskList'] li[data-has-priority='true'] {
+      --pn-task-trail: calc(2.6em + 1rem);
+    }
+    &:not([contenteditable='false']) ul[data-type='taskList'] li[data-has-reminder='true'][data-has-priority='true'],
+    &:not([contenteditable='false']) ul[data-type='taskList'] li[data-checked='true'] {
+      --pn-task-trail: calc(1.1em + 0.5rem);
+    }
     &:not([contenteditable='false']) ul[data-type='taskList'] li > div > ul[data-type='taskList'] {
-      margin-inline-end: calc(-1.1em - 0.5rem);
+      margin-inline-end: calc(-1 * var(--pn-task-trail, calc(1.1em + 0.5rem)));
+    }
+    /* On phones (< 640px), hide inactive reminder/priority action buttons so
+       task text gets ~88% of screen width instead of 59% (TC-02); they appear
+       as soon as the user taps or focuses that task row. Also cap deep task
+       nesting indent so level 3+ keeps a wide readable text column. */
+    @media (max-width: 639px) {
+      & ul[data-type='taskList'] li {
+        gap: 0.375rem;
+      }
+      &:not([contenteditable='false']) ul[data-type='taskList'] li:not(:focus-within):not(.pn-task-caret) {
+        --pn-task-trail: calc(1.1em + 0.375rem);
+      }
+      & ul[data-type='taskList'] li:not(:focus-within):not(.pn-task-caret) > :is(.pn-task-remind-btn, .pn-task-priority-btn) {
+        display: none;
+      }
+      &:not([contenteditable='false']) ul[data-type='taskList'] li:is(:focus-within, .pn-task-caret) {
+        --pn-task-trail: calc(4.1em + 1.125rem);
+      }
+      &:not([contenteditable='false']) ul[data-type='taskList'] li:is(:focus-within, .pn-task-caret)[data-has-reminder='true'],
+      &:not([contenteditable='false']) ul[data-type='taskList'] li:is(:focus-within, .pn-task-caret)[data-has-priority='true'] {
+        --pn-task-trail: calc(2.6em + 0.75rem);
+      }
+      &:not([contenteditable='false']) ul[data-type='taskList'] li:is(:focus-within, .pn-task-caret)[data-has-reminder='true'][data-has-priority='true'],
+      &:not([contenteditable='false']) ul[data-type='taskList'] li[data-checked='true'] {
+        --pn-task-trail: calc(1.1em + 0.375rem);
+      }
+      & ul[data-type='taskList'] ul[data-type='taskList'] ul[data-type='taskList'] {
+        margin-inline-start: -0.75rem;
+      }
     }
     & ul[data-type='taskList'] li.pn-task-dragging {
       z-index: 10;
@@ -2134,6 +2343,9 @@ select.pn-select {
     transform: rotate(90deg);
   }
   @media (hover: none) {
+    .pn-fold-toggle {
+      opacity: 0.55;
+    }
     /* The chevron's room at the line's end, so it never sits on text. */
     .ProseMirror .pn-fold-line {
       padding-inline-end: 32px;
@@ -2361,14 +2573,18 @@ select.pn-select {
     translate: none;
   }
   /* The Appearance gallery's empty note, shown while the search leaves a
-     section without a card. */
+     section without a card. `:empty`, never a `:has()` that any child
+     satisfies: WebKit answers one by restyling the whole page on every
+     element added or removed anywhere, which froze the Linux app for seconds
+     on a note with a large table (#806). React writes no text between the
+     cards, so the grid is empty exactly when it has no card. */
   .pn-theme-gallery-empty {
     display: none;
   }
-  .pn-theme-gallery:not(:has(> *)) {
+  .pn-theme-gallery:empty {
     display: none;
   }
-  .pn-theme-gallery:not(:has(> *)) + .pn-theme-gallery-empty {
+  .pn-theme-gallery:empty + .pn-theme-gallery-empty {
     display: block;
   }
   /* A tag or folder chip on a list row: a solid tint mixed from the list
@@ -2497,10 +2713,16 @@ select.pn-select {
     margin-top: 2em;
     padding-top: 0.75em;
     border-top: 1px solid rgb(var(--pn-divider));
+    font-size: calc(var(--pn-editor-body) * 0.875);
+    line-height: 1.55;
+    color: rgb(var(--pn-text-soft));
   }
-  /* Two columns: the number, then the definition's blocks. The prose styles
-     size a paragraph to the editor body, so the number takes the same size,
-     and baseline alignment puts it on the first line of the text. */
+  .ProseMirror section.pn-footnotes :is(p, pn-p) {
+    font-size: inherit;
+    line-height: inherit;
+  }
+  /* Two columns: the number, then the definition's blocks. Both share the
+     quiet footnote scale so the number sits baseline-aligned with the text. */
   .ProseMirror .pn-footnote {
     display: grid;
     grid-template-columns: 1.5em minmax(0, 1fr);
@@ -2518,7 +2740,7 @@ select.pn-select {
     grid-column: 1;
     grid-row: 1;
     text-align: end;
-    font-size: var(--pn-editor-body);
+    font-size: inherit;
     color: rgb(var(--pn-text-muted));
     font-variant-numeric: tabular-nums;
   }
@@ -2637,13 +2859,14 @@ select.pn-select {
       border-color: rgb(var(--cc) / 0.4);
       background: rgb(var(--cc) / 0.15);
     }
-    /* Title: bold, in the accent color. Descendant (not direct-child) selectors
-       because tiptap's React NodeViewContent inserts an intermediate wrapper div,
-       so the title and body are grandchildren of .pn-callout-content. */
+    /* Title: semibold at body copy size, in the accent color. Descendant (not
+       direct-child) selectors because tiptap's React NodeViewContent inserts an
+       intermediate wrapper div, so the title and body are grandchildren of
+       .pn-callout-content. */
     .ProseMirror & [data-callout-title] {
       margin: 0 0 0.1em;
       font-weight: 600;
-      line-height: 1.6;
+      line-height: 1.5;
       color: var(--cs);
     }
     /* Body = the title's following siblings. Tighten spacing so the box is compact. */
@@ -2662,7 +2885,7 @@ select.pn-select {
       position: absolute;
       inset-inline-start: 0.6em;
       top: 0.5em;
-      height: 1.6em;
+      height: 1.5em;
       display: inline-flex;
       align-items: center;
       padding: 0 0.1em;
@@ -2809,7 +3032,7 @@ select.pn-select {
   .pn-block-grip {
     .ProseMirror & {
       width: 0.75em;
-      height: 1.6em;
+      height: 1.5em;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -2886,7 +3109,7 @@ select.pn-select {
       position: absolute;
       inset-inline-start: 2.35em;
       top: 0.5em;
-      line-height: 1.6;
+      line-height: 1.5;
       color: rgb(var(--cc) / 0.65);
       font-weight: 600;
       pointer-events: none;
@@ -3641,11 +3864,10 @@ select.pn-select {
    * buttons are being clicked.
    * --------------------------------------------------------------- */
   .ProseMirror:not(:focus-within) {
-    & .pn-image-node:not(.pn-image-tapped) .pn-image-toolbar,
-    & .pn-image-node:not(.pn-image-tapped) .pn-image-resize {
+    & .pn-image-node:not(.pn-image-tapped):not(.pn-image-toolbar-focus) .pn-image-resize {
       display: none;
     }
-    & .pn-image-node:not(.pn-image-tapped).ProseMirror-selectednode .pn-image-frame {
+    & .pn-image-node:not(.pn-image-tapped):not(.pn-image-toolbar-focus).ProseMirror-selectednode .pn-image-frame {
       outline: none;
     }
   }
@@ -3653,56 +3875,92 @@ select.pn-select {
 
 @layer editor {
   .pn-image-toolbar {
-    /* Floating toolbar inset inside the photo's bottom corner so the outer
-       selection ring stays clean on all four corners with no overlap. */
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 4px 6px;
-    border-radius: 8px;
+    /* Two-row floating dock portaled into [data-pn-editor-root] (below sticky
+       z-10 editor chrome, above all blocks) and placed below the image/caption,
+       flipped above when tight, or viewport-pinned on tall photos. Horizontally
+       aligned to the image and clamped inside the visible editor pane so small,
+       right-aligned, or column-nested images never clip (#1159). */
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 6px;
+    border-radius: 10px;
     background: rgb(var(--pn-track));
     border: 1px solid rgb(var(--pn-divider));
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.14);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
     user-select: none;
-    z-index: 10;
+    z-index: 9;
     animation: pn-toolbar-in 0.1s ease-out;
-    /* Out of the flow, resting inside the image's bottom edge so focusing an
-       image-first note never shifts the document below and never covers a
-       caption underneath. */
-    position: absolute;
-    bottom: 8px;
-    inset-inline-start: 8px;
-    /* As wide as its tools, never wider than the screen. The width is set
-       from the screen and not the picture: the bar's frame is the picture,
-       and at XS a bar capped at that frame folds into a narrow column. On a
-       phone the "Size:" label and the dividers go (the presets and the
-       percent sign say it), and a bar that still does not fit, such as one
-       with an armed "Delete?", wraps its tools to a second row. */
     width: max-content;
-    max-width: calc(100vw - 2rem);
-    flex-wrap: wrap;
+    max-width: calc(100vw - 1rem);
     @media (max-width: 480px) {
-      & .pn-image-toolbar-label,
+      padding: 4px 5px;
       & .pn-image-toolbar-divider,
       & .pn-image-toolbar-btn-text {
         display: none;
       }
+      & .pn-image-toolbar-row-layout {
+        flex-wrap: nowrap;
+        gap: 4px;
+      }
+      & .pn-image-toolbar-row-actions {
+        justify-content: space-between;
+      }
+      & .pn-image-toolbar-sizes {
+        gap: 1px;
+      }
+      & .pn-image-toolbar-size {
+        min-width: 26px;
+        min-height: 40px;
+        padding: 0 5px;
+      }
+      & .pn-image-toolbar-width {
+        gap: 2px;
+        & input {
+          width: 2.75rem;
+          min-height: 40px;
+        }
+      }
+      & .pn-image-toolbar-align {
+        gap: 1px;
+        & button {
+          min-width: 36px;
+          min-height: 40px;
+        }
+      }
+      & .pn-image-toolbar-row-actions button,
+      & .pn-image-toolbar-btn {
+        min-width: 40px;
+        min-height: 40px;
+      }
+      & .pn-image-toolbar-btn {
+        padding: 0;
+      }
     }
   }
-}
 
-@layer editor {
-  .pn-image-toolbar-label {
-    font-size: var(--fs-small);
-    color: rgb(var(--pn-text-muted));
-    margin-inline-end: 2px;
-    line-height: 1;
-  }
-}
-
-@layer editor {
-  .pn-image-toolbar-sizes {
+  .pn-image-toolbar-row {
     display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+
+  .pn-image-toolbar-row-layout {
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .pn-image-toolbar-row-divider {
+    height: 1px;
+    background: rgb(var(--pn-divider));
+    margin: 1px 2px;
+  }
+
+  .pn-image-toolbar-sizes,
+  .pn-image-toolbar-align {
+    display: flex;
+    align-items: center;
     gap: 2px;
   }
 }
@@ -3713,19 +3971,22 @@ select.pn-select {
   .pn-image-toolbar-width {
     display: flex;
     align-items: center;
-    gap: 2px;
-    margin-inline-start: 2px;
+    gap: 3px;
     font-size: var(--fs-small);
     color: rgb(var(--pn-text-muted));
     /* No spin arrows: they covered the digits, and the presets and the
        keyboard arrows already step the value. */
     & input {
-      width: 3.5rem;
-      height: 28px;
-      padding-block: 0;
+      width: 3.25rem;
+      height: 32px;
+      padding: 0 4px;
       text-align: center;
+      font-variant-numeric: tabular-nums;
       appearance: textfield;
       -moz-appearance: textfield;
+      @media (hover: none) {
+        min-height: 40px;
+      }
     }
     & input::-webkit-inner-spin-button,
     & input::-webkit-outer-spin-button {
@@ -3867,8 +4128,9 @@ select.pn-select {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 28px;
-    padding: 0 8px;
+    height: 32px;
+    min-width: 28px;
+    padding: 0 7px;
     border-radius: 6px;
     font-size: var(--fs-small);
     font-weight: 500;
@@ -3879,6 +4141,11 @@ select.pn-select {
     line-height: 1;
     &:hover {
       background: rgb(var(--pn-text) / 0.08);
+      color: rgb(var(--pn-text));
+    }
+    @media (hover: none) {
+      min-height: 40px;
+      min-width: 30px;
     }
   }
 }
@@ -3902,13 +4169,15 @@ select.pn-select {
     height: 16px;
     background: rgb(var(--pn-divider));
     margin: 0 2px;
+    flex-shrink: 0;
   }
 
   .pn-image-toolbar-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
-    height: 28px;
+    height: 32px;
     padding: 0 8px;
     border-radius: 6px;
     border: none;
@@ -3925,6 +4194,10 @@ select.pn-select {
     &.active {
       background: rgb(var(--pn-accent) / 0.14);
       color: rgb(var(--pn-accent));
+    }
+    @media (hover: none) {
+      min-height: 44px;
+      min-width: 44px;
     }
   }
 
@@ -5146,13 +5419,15 @@ select.pn-select {
   .pn-pop { animation: pn-pop 280ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 }
 
-/* The password generator's Regenerate arrows: one full turn on a click (a
-   new React key restarts it), none for people who asked for less motion. */
-@keyframes pn-turn {
-  to { transform: rotate(360deg); }
+/* The password/passphrase/username/alias preview on Regenerate: a crisp
+   focus-in that never scales past 1.0, so it never overflows the scroll box
+   or flashes a scrollbar. None for people who asked for less motion. */
+@keyframes pn-gen-fresh {
+  0% { opacity: 0.2; filter: blur(1.5px); transform: scale(0.985); }
+  100% { opacity: 1; filter: blur(0); transform: scale(1); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pn-turn { animation: pn-turn 420ms cubic-bezier(.3,.7,.2,1); }
+  .pn-gen-fresh { animation: pn-gen-fresh 190ms cubic-bezier(0.22, 1, 0.36, 1); }
 }
 
 /* Pane resize strips (sidebar + notes-list dividers, GitHub #211).
@@ -5392,9 +5667,9 @@ select.pn-select {
 [data-lazy-tiles='on'] .pn-lazy-card:has(.pn-preview-long) {
   contain-intrinsic-block-size: auto 250px;
 }
+/* The item's icon, before the title of a row and of a tile. The gap comes
+   from the flex line it sits on; the mini tile below places it itself. */
 .pn-card-glyph {
-  display: none;
-  margin-inline-end: 4px;
   vertical-align: -2px;
 }
 /* Per-item actions (bookmarks' pencil/trash pair, the derived rows' open-note /
@@ -5587,9 +5862,6 @@ select.pn-select {
   .pn-notes-grid .pn-card-head {
     display: block;
   }
-  .pn-notes-grid .pn-card-icbox {
-    display: none;
-  }
   .pn-notes-grid .pn-card-glyph {
     /* Absolutely positioned (not inline) so a long unbreakable title can't shove the
        glyph onto a line of its own - the title's first line is indented to leave room
@@ -5640,9 +5912,6 @@ select.pn-select {
   }
   .pn-notes-grid .pn-card-preview.pn-preview-long {
     -webkit-line-clamp: 5;
-  }
-  .pn-notes-grid .pn-card-date {
-    font-size: var(--fs-meta);
   }
   .pn-notes-grid .pn-watermark > svg {
     inset-inline-end: 10px;
@@ -5905,8 +6174,13 @@ select.pn-select {
    direction (#995). Empty mid-note paragraphs paint `::before` so the pilcrow
    sits on the empty line ahead of `<br class="ProseMirror-trailingBreak">`
    instead of wrapping onto a phantom second line. */
-.tiptap .pn-invis-p:not(.is-editor-empty):not(:has(> br.ProseMirror-trailingBreak:only-child))::after,
-.tiptap .pn-invis-p:not(.is-editor-empty):has(> br.ProseMirror-trailingBreak:only-child)::before {
+/* Footnote definitions append a contenteditable="false" back/remove button
+   widget at the end of their first paragraph, which makes ProseMirror insert
+   a trailing <br class="ProseMirror-trailingBreak"> right after it. That
+   <br> pushed the ::after pilcrow onto a phantom line below the footnote, so
+   exclude paragraphs carrying that button (and empty footnote placeholders). */
+.tiptap .pn-invis-p:not(.is-editor-empty):not(.pn-fn-empty):not(:has(> br.ProseMirror-trailingBreak:only-child)):not(:has(> :is(.pn-fn-back, .pn-fn-remove)))::after,
+.tiptap .pn-invis-p:not(.is-editor-empty):not(.pn-fn-empty):has(> br.ProseMirror-trailingBreak:only-child)::before {
   content: '\00B6';
   color: rgb(var(--pn-accent));
   opacity: 0.45;
@@ -5918,21 +6192,29 @@ select.pn-select {
   pointer-events: none;
   user-select: none;
 }
-/* The two END-OF-LINE marks (pilcrow, break arrow) keep the base `width: 0`,
-   and the room they paint into comes from the BLOCK. A right-aligned line ends
-   flush against the content edge, so a zero-width pilcrow paints past it, and
-   the overflow-x: auto on .tiptap itself (the wide-content scroller, GitHub
-   #95) turns that 9px spill into a horizontal scrollbar across the whole
-   editor. So a right-aligned LTR block that shows a mark gets end padding
-   (0.7em clears the pilcrow in the note fonts, about 0.6em).
+/* The invisible marks (pilcrow, break arrow, space dot) keep `width: 0`, and
+   the room they paint into comes from the BLOCK. Any line that reaches the
+   inline-end edge of `.ProseMirror` - right-aligned text, a full-width last
+   line, or a tightly wrapped line with a trailing space dot or break arrow -
+   lets a zero-width `::before`/`::after` glyph paint a few pixels past the
+   content edge, which `.ProseMirror`'s `overflow-x: auto` (GitHub #95) turns
+   into a horizontal scrollbar right beneath the note text (GitHub #1071).
+   Giving every visible paragraph and heading with invisible marks 0.7em of
+   inline-end room (clears the ~0.6em pilcrow/arrow and ~0.3em space dot; table
+   cells already have their own padding) keeps those glyphs inside the box.
    Never give the mark itself width - not on the ::before glyph, not as padding
    on the span. Any box with width becomes the last leaf of the line, so a drag
    that starts past the line end hit-tests into that non-editable box and
    selects nothing (GitHub #776; measured in Chromium, 0 of 4 drags with the
-   box, 4 of 4 without). A left or RTL line end spills into empty space or to
-   the left, which no scrollbar reaches, so only this case needs room. */
-.tiptap [style*='text-align: right']:not([dir='rtl']):is(.pn-invis-p, :has(.tiptap-invisible-character--paragraph, .tiptap-invisible-character--break)) {
+   box, 4 of 4 without). */
+.tiptap .pn-invis-p:not(:is(td, th) *),
+.tiptap :is(h1, h2, h3, h4, h5, h6):not(:is(td, th) *):has(.tiptap-invisible-character) {
   padding-inline-end: 0.7em;
+}
+@media (hover: none) {
+  .tiptap .pn-fold-line:is(.pn-invis-p, :has(.tiptap-invisible-character)) {
+    padding-inline-end: max(0.7em, 32px);
+  }
 }
 /* An empty note already has the "Start writing..." placeholder sitting in that
    paragraph, and the pilcrow paints on top of its first letter. The extension
@@ -5982,6 +6264,59 @@ select.pn-select {
 }
 .tiptap textarea.pn-math-source {
   width: 100%;
+  margin-top: 0.25rem;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tiptap .tiptap-mathematics-render.pn-math-editing {
+  display: block;
+  width: 100%;
+  padding: 0.35rem;
+  border-radius: 6px;
+  background: rgb(var(--pn-surface-1));
+  border: 1px solid rgb(var(--pn-accent) / 0.35);
+}
+
+/* ABC music notation blocks (` ```abc `, #541): abcjs renders inline SVG
+   using `foregroundColor: 'currentColor'`, so the score follows every theme. */
+.pn-abc svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.pn-abc .pn-abc-playing,
+.pn-abc .pn-abc-playing * {
+  fill: rgb(var(--pn-accent));
+  stroke: rgb(var(--pn-accent));
+}
+/* Line numbers in the ABC source editor: subtle faded gutter matching
+   `.pn-source-lines`, aligned to each line's first wrap even on long tunes. */
+.pn-abc-lines {
+  counter-reset: pn-abc-line;
+}
+.pn-abc-lines > div {
+  position: relative;
+  counter-increment: pn-abc-line;
+  border-radius: 3px;
+}
+.pn-abc-lines > div::before {
+  content: counter(pn-abc-line);
+  position: absolute;
+  inset-inline-end: calc(100% + 12px);
+  top: 0;
+  font-size: var(--fs-meta);
+  line-height: inherit;
+  color: rgb(var(--pn-text-muted) / 0.55);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pn-abc-lines > div[data-warn] {
+  background: rgb(var(--pn-warning) / 0.14);
+}
+.pn-abc-lines > div[data-warn]::before {
+  color: rgb(var(--pn-warning));
+  font-weight: 600;
 }
 
 /* ── Collapsed icon rail: measured fit tiers ──────────────────────────

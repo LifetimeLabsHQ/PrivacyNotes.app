@@ -192,12 +192,20 @@
   display: none;
 }
 /* Excalidraw's phone layout lets the shape panel grow over the whole
-   canvas; it keeps to the lower part, so the shape being styled shows:
-   45% of the canvas, at least 10rem where the canvas is short (a phone on
-   its side), and never taller than the canvas with the bar's own padding
-   (3rem). */
+   canvas; give it 68% of the canvas so Sloppiness/Edges/Opacity/Layers stay
+   reachable while the top of the canvas still shows the shape being styled. */
 .excalidraw .App-bottom-bar .App-mobile-menu {
-  max-height: min(calc(100cqh - 3rem), max(45cqh, 10rem));
+  max-height: min(calc(100cqh - 3rem), max(68cqh, 12rem));
+}
+@media (hover: none) {
+  .excalidraw .color-picker__button.color-picker__button {
+    width: 2rem;
+    height: 2rem;
+  }
+  .excalidraw .panelColumn .buttonList :is(label, button, .zIndexButton) {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
 }
 .excalidraw .App-bottom-bar {
   top: auto;
@@ -230,10 +238,9 @@
      web embed is blocked and its Mermaid is stubbed out of the build).
    - Excalidraw's own zen mode, view mode and stats: the app has a zen mode
      and a read-only lock of its own, and the stats are for developers.
-   - Copy element link (an address on Excalidraw's model, meaningless here)
-     and Copy as SVG (its font subsetter needs WebAssembly, which the
-     content security policy blocks). These and the rows above leave the
-     right-click menu in DrawingMenu.tsx (`LEFT_OUT`).
+   - Copy element link (an address on Excalidraw's model, meaningless here).
+     This and the rows above leave the right-click menu in DrawingMenu.tsx
+     (`LEFT_OUT`).
    Spec: docs/internal/specs/drawing.md (section 3) */
 .excalidraw .default-sidebar-trigger,
 .excalidraw .library-menu-browse-button,

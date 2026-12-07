@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">Zašifrováno na tomto zařízení a přidáno do tvého Trezoru při příštím otevření PrivacyNotes.</string>
     <string name="pn_af_save_button">Uložit přihlašovací údaje</string>
     <string name="pn_af_create_new_login">Vytvořit nové přihlašovací údaje</string>
+    <string name="pn_af_save_and_fill">Uložit a vyplnit</string>
+    <string name="pn_af_use_password">Použít heslo</string>
+    <string name="pn_af_password_rules_note">Upraveno podle pravidel pro hesla na tomto webu</string>
+    <string name="pn_af_password_too_long">Heslo může mít nejvýše 1 000 znaků.</string>
+    <string name="pn_af_update_existing_login">Aktualizovat existující přihlašovací údaje</string>
+    <string name="pn_af_uppercase_label">Velká písmena</string>
+    <string name="pn_af_lowercase_label">Malá písmena</string>
+    <string name="pn_af_open_privacy_notes_action">Hledat nebo přidat v PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Uložit přístupový klíč do PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Propojit aplikaci s těmito přihlašovacími údaji?</string>
     <string name="pn_af_pin_app_confirm_body">Připne podpisový certifikát aplikace {{package}} k položce „{{name}}“, aby se příště spárovala automaticky.</string>
@@ -55,6 +63,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Kód 2FA zkopírován</string>
     <string name="pn_af_create_passkey_button">Uložit přístupový klíč</string>
+    <string name="pn_af_add_login">Přidat přihlašovací údaje</string>
+    <string name="pn_af_regenerate">Vygenerovat znovu</string>
+    <string name="pn_af_show_password">Zobrazit heslo</string>
+    <string name="pn_af_hide_password">Skrýt heslo</string>
+    <string name="pn_af_generate_password">Vygenerovat heslo</string>
+    <string name="pn_af_length_label">Délka</string>
+    <string name="pn_af_digits_label">Číslice</string>
+    <string name="pn_af_symbols_label">Symboly</string>
+    <string name="pn_af_password_placeholder">Zadej heslo</string>
+    <string name="pn_af_update_title">Aktualizovat uložené heslo?</string>
+    <string name="pn_af_update_button">Aktualizovat heslo</string>
     <string name="pn_af_active_one">Aktivní - {{count}} položka přihlašovacích údajů připravena offline</string>
     <string name="pn_af_active_other">Aktivní - {{count}} položek přihlašovacích údajů připraveno offline</string>
 </resources>

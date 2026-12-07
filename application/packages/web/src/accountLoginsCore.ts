@@ -1,6 +1,10 @@
 import { authEmailForPubkey, bytesToHex, deriveAuthPassword, phraseToSeed, signAccountLoginsChallenge, type SupabaseClient } from '@notes/shared';
 import { ensureLevel2, isMfaRefusal, MfaCancelledError, MfaRequiredError, mfaSessionIdentity } from './mfaStep';
 import { signInManagedAccount, type AccountOAuthProvider } from './accountOAuth';
+import { jwtPayloadSessionId } from './authStorage';
+import { bindSessionEpoch } from './identity';
+import { currentKeyEpoch } from './keyRing';
+import { holdPhraseReplacedReports } from './phraseReplaced';
 import { sha256Hex } from './sha256Hex';
 import { isUuid } from './uuid';
 
@@ -99,15 +103,41 @@ export function createAccountLoginsAdapter(options: {
     mutations.add(client);
     try { return await run(); } finally { mutations.delete(client); }
   }
+  // A changed account's session writes only once it proved the current key
+  // (the key-epoch gate), as at sign-in. `skipBound` makes a session already
+  // bound one request; an account that never changed its phrase makes none.
+  // Spec: docs/internal/plans/phrase-change.md (4.4, section 7)
+  async function bindSession(accessToken: string, authUid: string, actor: AccountLoginActor, epoch = currentKeyEpoch()) {
+    if (epoch < 2) return;
+    const sessionId = jwtPayloadSessionId(accessToken);
+    if (!sessionId) throw new Error('bind-session failed: the session carries no id');
+    await bindSessionEpoch(client, { accessToken, authUid, sessionId, accountId: actor.pubkey }, actor.signingPrivateKey, epoch);
+  }
   async function phraseSession(actor: AccountLoginActor, userId = actor.userId) {
     await same(actor);
-    const session = await signInManagedAccount(client, { email: authEmailForPubkey(actor.pubkey), password: deriveAuthPassword(phraseToSeed(actor.phrase)) }, {
-      storageKey: options.storageKey, userId, pubkey: actor.pubkey,
-      previousIdentity: actor.identity, isCurrent: () => options.isCurrent(actor),
-    });
-    const live = await options.actor();
-    if (!options.isCurrent(actor) || live.userId !== userId || live.pubkey !== actor.pubkey || live.identity !== mfaSessionIdentity(session)) throw new MfaCancelledError();
-    return live;
+    // Until the granted session is bound, the gate's refusals of the open
+    // vault's sync are this tab's own, not a replaced phrase.
+    const epoch = currentKeyEpoch();
+    const release = epoch >= 2 ? holdPhraseReplacedReports() : null;
+    try {
+      const session = await signInManagedAccount(client, { email: authEmailForPubkey(actor.pubkey), password: deriveAuthPassword(phraseToSeed(actor.phrase)) }, {
+        storageKey: options.storageKey, userId, pubkey: actor.pubkey,
+        previousIdentity: actor.identity, isCurrent: () => options.isCurrent(actor),
+      });
+      await bindSession(session.access_token, session.user.id, actor, epoch);
+      const live = await options.actor();
+      if (!options.isCurrent(actor) || live.userId !== userId || live.pubkey !== actor.pubkey || live.identity !== mfaSessionIdentity(session)) throw new MfaCancelledError();
+      return live;
+    } finally {
+      release?.();
+    }
+  }
+  /** The phrase session a provider removal needs: granted and bound, or, when
+   *  this session is one already (a retry after a failed bind), bound. */
+  async function phraseRoute(actor: AccountLoginActor) {
+    if (!actor.passwordSession) return phraseSession(actor);
+    await bindSession(actor.accessToken, actor.userId, actor);
+    return actor;
   }
   function authorizeFactor(operation: 'enroll-mfa' | 'unenroll-mfa', factorId: string) {
     return mutation(async () => {
@@ -150,7 +180,7 @@ export function createAccountLoginsAdapter(options: {
         if (actor.identity !== proof.expectedIdentity) throw new MfaCancelledError();
         // Replacement revokes sessions issued by the removed connection just
         // like disconnect. Retain a phrase session before consuming the proof.
-        if (proof.replaceId && !actor.passwordSession) actor = await phraseSession(actor);
+        if (proof.replaceId) actor = await phraseRoute(actor);
         actor = await verified(actor.identity);
         const ticket = await invoke(actor, { action: 'connect-proof', code: proof.code, codeVerifier: proof.codeVerifier });
         if (typeof ticket?.ticketId !== 'string' || !isUuid(ticket.ticketId) || ticket.provider !== proof.expectedProvider) throw new Error('The connected account proof was invalid.');
@@ -161,11 +191,9 @@ export function createAccountLoginsAdapter(options: {
       return mutation(async () => {
         if (!isUuid(connectionId)) throw new Error('That connected account is invalid.');
         let actor = await options.actor();
-        if (!actor.passwordSession) {
-          // Removing a provider revokes every session established through it,
-          // including this one. Establish the retained phrase route first.
-          actor = await phraseSession(actor);
-        }
+        // Removing a provider revokes every session established through it,
+        // including this one. Establish the retained phrase route first.
+        actor = await phraseRoute(actor);
         actor = await verified(actor.identity);
         return parseAccountLoginStatus(await signed(actor, 'disconnect', { connectionId }));
       });

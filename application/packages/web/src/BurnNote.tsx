@@ -4,12 +4,12 @@ import { activeLocale } from './i18n';
 import { Fire, Lock, Moon, Sun } from './icons';
 import { RevealGate } from './RevealGate';
 import {
+  cleanFontName,
   isCheckedTaskStyle,
   isLineSpacing,
   isNestedNumbers,
   lineHeightCss,
   NOTE_FONTS,
-  noteFontStack,
   paragraphGapCss,
   useTheme,
   type CheckedTaskStyle,
@@ -17,6 +17,7 @@ import {
   type NestedNumbers,
   type NoteFont,
 } from './theme';
+import { noteFontCssStack, type NoteFontOverride } from './noteFont';
 import { isLookColor, type LookColor } from './itemStyles';
 import { decryptJson, hexToBytes, createSupabaseClient } from '@notes/shared';
 import { keepBlankLines, renderMarkdownSafe, renderNoteBody, prepareRender } from './markdownRender';
@@ -88,7 +89,7 @@ export default function BurnNote() {
     fields: BurnField[];
     spacing: LineSpacing;
     color: LookColor | null;
-    font: NoteFont;
+    font: NoteFontOverride | null;
     nestedNumbers: NestedNumbers;
     checkedTaskStyle: CheckedTaskStyle;
   } | null>(null);
@@ -165,6 +166,7 @@ export default function BurnNote() {
         readSeconds?: unknown;
         color?: unknown;
         font?: unknown;
+        fontName?: unknown;
         nestedNumbers?: unknown;
         checkedTaskStyle?: unknown;
       } | null;
@@ -180,6 +182,17 @@ export default function BurnNote() {
         return;
       }
 
+      const parsedFont: NoteFont | null =
+        typeof result.font === 'string' && (NOTE_FONTS as readonly string[]).includes(result.font)
+          ? (result.font as NoteFont)
+          : null;
+      const parsedFontName = typeof result.fontName === 'string' ? cleanFontName(result.fontName) : '';
+      const fontOverride: NoteFontOverride | null = parsedFont
+        ? { family: parsedFont, ...(parsedFontName ? { name: parsedFontName } : {}) }
+        : parsedFontName
+          ? { family: 'sans', name: parsedFontName }
+          : null;
+
       setNote({
         title: typeof result.title === 'string' ? result.title : '',
         body: typeof result.body === 'string' ? result.body : '',
@@ -188,9 +201,7 @@ export default function BurnNote() {
         // the note lays out as they saw it. Older links fall back to defaults.
         spacing: isLineSpacing(result.spacing) ? result.spacing : 'compact',
         color: isLookColor(result.color) ? result.color : null,
-        font: typeof result.font === 'string' && (NOTE_FONTS as readonly string[]).includes(result.font)
-          ? (result.font as NoteFont)
-          : 'sans',
+        font: fontOverride,
         nestedNumbers: isNestedNumbers(result.nestedNumbers) ? result.nestedNumbers : 'flat',
         checkedTaskStyle: isCheckedTaskStyle(result.checkedTaskStyle) ? result.checkedTaskStyle : 'fade-strike',
       });
@@ -379,7 +390,7 @@ export default function BurnNote() {
                     style={{
                       '--pn-para-gap': paragraphGapCss(note.spacing),
                       lineHeight: lineHeightCss(note.spacing),
-                      ...(note.font !== 'sans' ? { fontFamily: `${noteFontStack(note.font, {})}, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"` } : {}),
+                      ...(note.font ? { fontFamily: `${noteFontCssStack(note.font, {})}, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"` } : {}),
                     } as CSSProperties}
                     dangerouslySetInnerHTML={{ __html: bodyHtml }}
                   />

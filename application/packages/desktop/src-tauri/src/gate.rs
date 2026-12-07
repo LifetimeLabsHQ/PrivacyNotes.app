@@ -57,7 +57,7 @@ const OPENED_FOR: Duration = Duration::from_secs(3);
 
 /// The commands that open a prompt: refused, not held, while one is open, so
 /// a script cannot line up prompts to follow the person's answer.
-const PROMPT_COMMANDS: [&str; 3] = ["own_storage_begin", "own_storage_adopt", "own_storage_ask_secret"];
+const PROMPT_COMMANDS: [&str; 4] = ["own_storage_begin", "own_storage_adopt", "own_storage_ask_secret", "own_storage_restore_begin"];
 
 fn is_prompt_command(name: &str) -> bool {
     PROMPT_COMMANDS.contains(&name)
@@ -235,6 +235,27 @@ mod tests {
         assert!(!is_prompt_command("own_storage_request") && !is_prompt_command("save_dialog"));
     }
 
+    #[test]
+    fn the_restores_window_is_refused_while_a_prompt_is_open() {
+        assert!(is_prompt_command("own_storage_restore_begin"));
+    }
+
+    // A command added later that opens a prompt is refused too, not held: every
+    // app command in the own storage commands that takes the gate is on the list.
+    #[test]
+    fn every_command_that_opens_a_prompt_is_refused_not_held() {
+        let commands = include_str!("own_storage/commands.rs");
+        let mut seen = 0;
+        for part in commands.split("#[tauri::command]").skip(1) {
+            let name = part.split("fn ").nth(1).and_then(|rest| rest.split('(').next()).unwrap_or_default();
+            if body(part, name).contains("gate::open_for(") {
+                seen += 1;
+                assert!(is_prompt_command(name), "{name} opens a prompt: it must be in PROMPT_COMMANDS");
+            }
+        }
+        assert!(seen >= PROMPT_COMMANDS.len(), "the scan found the commands that open a prompt ({seen})");
+    }
+
     /// The body of `fn name` in `source`, up to the next item at the top level.
     fn body<'a>(source: &'a str, name: &str) -> &'a str {
         let start = source.find(&format!("fn {name}(")).or_else(|| source.find(&format!("fn {name}<"))).unwrap_or_else(|| panic!("no fn {name}"));
@@ -251,6 +272,69 @@ mod tests {
         let handlers = lib.matches(".invoke_handler(").count();
         assert_eq!(handlers, 2, "one handler for desktop, one for phones");
         assert_eq!(lib.matches(".invoke_handler(gate::hold(").count(), handlers, "each one through gate::hold");
+    }
+
+    // Windows (S1-1, measured on the VM): a full screen from the page activates
+    // main and its web view takes the focus, which disabling main again does
+    // not take back. The prompt's loop takes the activation and the focus back
+    // after every message, and a timer and the loss of its activation make sure
+    // a message comes. The window itself needs a desktop; this keeps each part
+    // from being dropped by a later edit unnoticed.
+    #[test]
+    fn the_windows_prompt_takes_the_focus_back_from_main() {
+        let prompt = include_str!("own_storage/prompt_win.rs");
+        let hold = body(prompt, "hold");
+        for part in ["EnableWindow(owner, false)", "front == owner", "SetForegroundWindow(hwnd)", "IsChild(hwnd, GetFocus())", "GetActiveWindow() == owner", "SetFocus(Some(target))"] {
+            assert!(hold.contains(part), "hold must keep {part}");
+        }
+        let ask = body(prompt, "ask");
+        let (looped, timer, killed) = (ask.find("GetMessageW").unwrap(), ask.find("SetTimer(Some(hwnd), HOLD_TIMER").unwrap(), ask.find("KillTimer(Some(hwnd), HOLD_TIMER").unwrap());
+        assert!(timer < looped && looped < killed, "the timer runs for the whole loop");
+        let after = ask.get(looped..killed).unwrap_or_default();
+        assert!(after.contains("hold(hwnd, owner,"), "the loop calls hold after each message");
+        let proc_ = body(prompt, "proc_");
+        assert!(proc_.contains("WA_INACTIVE") && proc_.contains("PostMessageW(Some(hwnd), WM_TAKE_BACK"), "losing the activation wakes the loop");
+        let woken = proc_.get(proc_.find("WM_TAKE_BACK | WM_TIMER =>").unwrap()..).unwrap_or_default();
+        assert!(woken.get(..woken.find("LRESULT(0)").unwrap()).unwrap_or_default().contains("hold(hwnd, owner, target)"), "the timer holds main inside a nested loop too");
+    }
+
+    // Windows (S1-1): the takeback above comes after main took the input. While
+    // the prompt is open a subclass on main stops it as it happens: main stays
+    // disabled through a style rewrite, is not activated by a move, a resize or
+    // a click, and an activation all the same gives no focus to main or its web
+    // view. The subclass goes on from the main thread before the prompt shows
+    // and comes off on every way out. The window needs a desktop; this keeps
+    // each part from being dropped by a later edit unnoticed.
+    #[test]
+    fn the_windows_prompt_keeps_main_from_taking_input() {
+        let prompt = include_str!("own_storage/prompt_win.rs");
+        let main = body(prompt, "main_proc");
+        for part in [
+            "prompt == 0 || prompt == RESERVED",
+            "style.styleNew |= WS_DISABLED.0",
+            "pos.flags |= SWP_NOACTIVATE",
+            "WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATEANDEAT",
+            "WM_ENABLE if wparam.0 != 0",
+            "WM_SETFOCUS | WM_KEYFIRST..=WM_KEYLAST",
+            "WM_TAKE_BACK",
+        ] {
+            assert!(main.contains(part), "main_proc must keep {part}");
+        }
+        let activate = main.get(main.find("WM_ACTIVATE if").unwrap()..).unwrap_or_default();
+        assert!(activate.get(..activate.find('}').unwrap()).unwrap_or_default().contains("return LRESULT(0)"), "an activation never reaches tao or wry");
+        let install = body(prompt, "install");
+        assert!(install.contains("HELD.compare_exchange(0, RESERVED") && install.contains("SetWindowSubclass(") && install.contains("Some(main_proc), MAIN_SUBCLASS"), "the subclass goes on");
+        let drop_ = body(prompt, "drop");
+        let at_drop = |part: &str| drop_.find(part).unwrap_or_else(|| panic!("drop must keep {part}"));
+        assert!(at_drop("HELD.store(0") < at_drop("EnableWindow(self.owner, true)"), "main lets go before it is enabled again");
+        assert!(at_drop("EnableWindow(self.owner, true)") < at_drop("DestroyWindow(prompt)"), "enabled before the prompt goes, so the focus goes back to main");
+        assert!(at_drop("RemoveWindowSubclass(") < at_drop("if !IsWindowEnabled(main)"), "the subclass comes off, then a late WS_DISABLED is undone");
+        let ask = body(prompt, "ask");
+        let at = |part: &str| ask.find(part).unwrap_or_else(|| panic!("ask must keep {part}"));
+        assert!(at("Guard::install(owner, on_main)?") < at("CreateWindowExW("), "on before this thread has a window");
+        assert!(at("guard.arm(hwnd)") < at("EnableWindow(owner, false)"), "armed before main is disabled");
+        assert!(at("drop(guard)") < at("SetForegroundWindow(owner)") && !ask.contains("EnableWindow(owner, true)"), "the guard enables main again, on every way out");
+        assert!(include_str!("own_storage/prompt.rs").contains("app.run_on_main_thread(job).is_ok()"), "the subclass is put on from the main thread");
     }
 
     // The guards live in the commands, which need a running app; this keeps

@@ -6,21 +6,42 @@
  * backups, enforces rate limits, records the sealed activity log, and triggers
  * UI refresh + sync after every write.
  *
- * Spec: docs/internal/plans/cli-local-access.md (sections 3 and 5)
+ * Spec: docs/internal/specs/cli-local-access.md (sections 3 and 5)
  */
+import { base64ToBytes, UUID_SHAPE } from '@notes/shared';
 import { hashHex, inboxNoteTitle } from '@notes/shared/extension';
 import { db, type LocalNote } from '../db';
-import { folderNamePath, type FolderDef } from '../folders';
+import {
+  canCreateChild,
+  createFolder,
+  deleteFolder,
+  findNamedFolder,
+  folderNamePath,
+  normalizeFolderName,
+  renameFolder,
+  type FolderDef,
+} from '../folders';
+import { IMAGE_FORMAT_MIME, readImageDimensions, sniffImageFormat } from '../imageMetadata';
 import { effectiveNoteTags, extractInlineTags, noteHasTag } from '../inlineTags';
+import { dropFolderLooks } from '../itemStyles';
 import { createNote, getNote, nextStamp, normalizeTag, updateNoteFrom } from '../notesRepo';
 import { deriveExcerpt, editedAtOf } from '../notesViewUtils';
 import { keepCurrentText } from '../replacedCopies';
+import { inSection } from '../sectionLock';
 import { loadLocalSettings } from '../userSettings';
 import type { UserSettings } from '../userSettingsShape';
 import {
   BRIDGE_DEFAULT_PAGE_SIZE,
+  BRIDGE_FOLDER_CREATES_PER_MINUTE,
+  BRIDGE_IMAGES_PER_10_MIN,
+  BRIDGE_MAX_ALT_CHARS,
   BRIDGE_MAX_BATCH_IDS,
   BRIDGE_MAX_BODY_BYTES,
+  BRIDGE_MAX_FOLDER_DEPTH,
+  BRIDGE_MAX_FOLDERS,
+  BRIDGE_MAX_IMAGE_BYTES,
+  BRIDGE_MAX_IMAGE_DIM,
+  BRIDGE_MAX_IMAGE_PIXELS,
   BRIDGE_MAX_PAGE_SIZE,
   BRIDGE_MAX_TAGS_PER_NOTE,
   BRIDGE_PREVIEW_CHARS,
@@ -73,6 +94,9 @@ class BridgeError extends Error {
   }
 }
 
+type BridgeAppSettings = Pick<UserSettings, 'folders' | 'protectedViews'> &
+  Partial<Pick<UserSettings, 'foldersDeleted' | 'itemStyles'>>;
+
 export interface BridgeHostCallbacks {
   account: string;
   isPro: () => boolean;
@@ -80,7 +104,7 @@ export interface BridgeHostCallbacks {
   isReady: () => boolean;
   /** The notes array the last `refresh()` loaded, used only as candidate ids (5.4). */
   candidateNotes: () => LocalNote[];
-  /** Shared list search returning candidate ids in relevance order (5.4). */
+  /** Shared list search returning candidate ids; the host uses them as a set only (5.4). */
   searchCandidates: (query: string, notes: LocalNote[]) => string[];
   /** Reload notes from IndexedDB into React state and return the loaded array. */
   refresh: () => Promise<LocalNote[]>;
@@ -92,7 +116,23 @@ export interface BridgeHostCallbacks {
   flushEditingBody: () => void;
   recordEdit: (id: string, before: LocalNote | undefined, bodyAfter?: string) => void;
   /** Read current synced settings (defaults to `loadLocalSettings()`). */
-  readAppSettings?: () => Pick<UserSettings, 'folders' | 'protectedViews'>;
+  readAppSettings?: () => BridgeAppSettings;
+  /** Mutate the synced folder tree (carries space styling via `useFolderActions`). */
+  mutateFolders?: (updater: (prev: UserSettings) => UserSettings) => void;
+  /** Called after a folder is deleted so the UI can clear `selectedFolder` if viewing it. */
+  onFolderDeleted?: (folderId: string) => void;
+  /** Read decrypted bytes for a stored picture UUID. */
+  readImage?: (imageId: string) => Promise<Uint8Array | null>;
+  /** Process, encrypt, and upload a picture, returning its UUID, stored size, and MIME,
+   *  or a structured failure (`storage` for quota exhaustion, `failed` for decode/upload error). */
+  attachImage?: (
+    bytes: Uint8Array,
+    mimeType: string,
+    filename?: string,
+  ) => Promise<
+    | { uuid: string; bytes: number; mimeType: string }
+    | { failure: 'storage' | 'failed'; message?: string }
+  >;
   now?: () => number;
   onStopped?: () => void;
   onActivity?: () => void;
@@ -101,7 +141,7 @@ export interface BridgeHostCallbacks {
 interface CallCtx {
   host: BridgeHost;
   req: BridgePendingRequest;
-  app: Pick<UserSettings, 'folders' | 'protectedViews'>;
+  app: BridgeAppSettings;
   settings: BridgeSettings;
   now: number;
 }
@@ -183,11 +223,102 @@ function wireListRow(n: LocalNote, folders: readonly FolderDef[]) {
   };
 }
 
-function wireFullNote(n: LocalNote, folders: readonly FolderDef[]) {
+const isImageUuid = (s: string): boolean => UUID_SHAPE.test(s.toLowerCase());
+const IMAGE_PREFIX = 'pn:img/';
+const PLACEHOLDER_IMAGE_REF = 'pn:img/00000000-0000-4000-8000-000000000000';
+const MAX_BASE64_IMAGE_CHARS = Math.ceil((BRIDGE_MAX_IMAGE_BYTES * 4) / 3) + 64;
+// C0 controls, DEL, C1 controls, line/paragraph separators, zero-width/BOM, and bidi overrides/isolates.
+const CONTROL_CHARS_RE = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g;
+const BLOB_SCHEME_RE = /pn:(?:img|file)\//gi;
+
+/** Chunked base64 encoder so 10 MB images avoid char-by-char string concat. */
+function encodeBase64Chunked(bytes: Uint8Array): string {
+  const CHUNK = 32_768;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    const slice = bytes.subarray(i, Math.min(i + CHUNK, bytes.length));
+    parts.push(String.fromCharCode(...slice));
+  }
+  return btoa(parts.join(''));
+}
+
+function parseFolderSegmentName(raw: unknown): string {
+  const str = asString(raw);
+  if (str === null) throw new BridgeError('bad_request');
+  const stripped = str.replace(CONTROL_CHARS_RE, '');
+  if (stripped.includes('/')) {
+    throw new BridgeError('bad_request', { message: 'Folder names cannot contain /.' });
+  }
+  const clean = normalizeFolderName(stripped);
+  if (!clean) throw new BridgeError('bad_request');
+  return clean;
+}
+
+function sanitizeImageAlt(raw: unknown): string {
+  if (raw === undefined || raw === null) return '';
+  const str = asString(raw);
+  if (str === null) throw new BridgeError('bad_request');
+  // Normalize line breaks/tabs to spaces first, then strip control chars and
+  // brackets/backslashes, then iteratively remove `pn:img/` and `pn:file/`
+  // until fixed point so nested or control/bracket-split inputs like
+  // `pn:pn:img/img/` or `pn\u0000:img/` cannot reconstruct a blob scheme.
+  let cleaned = str
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(CONTROL_CHARS_RE, '')
+    .replace(/[\[\]\\]/g, '');
+  for (;;) {
+    const next = cleaned.replace(BLOB_SCHEME_RE, ' ');
+    if (next === cleaned) break;
+    cleaned = next;
+  }
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  return [...cleaned].slice(0, BRIDGE_MAX_ALT_CHARS).join('');
+}
+
+function buildAttachBody(existingBody: string, imgMd: string): string {
+  return existingBody.trim().length === 0 ? imgMd : `${existingBody.replace(/\s+$/, '')}\n\n${imgMd}`;
+}
+
+async function writeBridgeNoteBody(
+  account: string,
+  row: LocalNote,
+  nextBody: string,
+  now: number,
+): Promise<string> {
+  const currentRev = bodyRev(row.body);
+  if (nextBody === row.body) return currentRev;
+  // Step 5: keep pre-burst History copy unless the row's body is already the
+  // bridge's own last write (durable in `bridgeRevs`, 5.5 step 5).
+  const revs = await readBridgeRevs(account, now);
+  if (revs[row.id]?.rev !== currentRev) {
+    await keepCurrentText(row, now, { by: 'bridge' });
+  }
+  // Step 6: write via updateNoteFrom (joins this transaction; counted: false
+  // so agent edits are never booked as the person's writing stats).
+  const written = await updateNoteFrom(row.id, () => ({ body: nextBody }), { counted: false });
+  if (!written) throw new BridgeError('read_only');
+  const nextRev = bodyRev(nextBody);
+  revs[row.id] = { rev: nextRev, at: now };
+  await writeBridgeRevs(account, revs, now);
+  return nextRev;
+}
+
+function wireFullNote(n: LocalNote, folders: readonly FolderDef[], images: { id: string; alt: string }[]) {
   return {
     ...wireNoteBase(n, folders),
     markdown: n.body,
+    images,
   };
+}
+
+// The one order of `notes.list` and `notes.search`: newest edit first
+// (`editedAt`, else `updatedAt`), then id. It reads only each row's own stamps.
+// Spec: docs/internal/specs/cli-local-access.md (sections 3.1 and 5.4)
+function newestEditFirst(notes: readonly LocalNote[]): LocalNote[] {
+  return [...notes].sort((a, b) => {
+    const cmp = editedAtOf(b).localeCompare(editedAtOf(a));
+    return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+  });
 }
 
 const ROUTES: readonly BridgeRoute<CallCtx>[] = [
@@ -267,8 +398,9 @@ const ROUTES: readonly BridgeRoute<CallCtx>[] = [
       if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews)) {
         throw new BridgeError('not_found');
       }
+      const { extractLiveImages } = await import('@notes/clipper');
       await ctx.host.logAction(ctx, 'notes.read', [row.id], 'ok', 1);
-      return wireFullNote(row, ctx.app.folders);
+      return wireFullNote(row, ctx.app.folders, extractLiveImages(row.body));
     },
   },
   {
@@ -300,11 +432,7 @@ const ROUTES: readonly BridgeRoute<CallCtx>[] = [
       const filterType = params.type !== undefined && params.type !== null ? asString(params.type) : null;
       if (params.type !== undefined && params.type !== null && filterType === null) throw new BridgeError('bad_request');
 
-      // Candidates sorted newest edit first (`editedAt`, else `updatedAt`), tie-break by id.
-      const candidates = [...ctx.host.cb.candidateNotes()].sort((a, b) => {
-        const cmp = editedAtOf(b).localeCompare(editedAtOf(a));
-        return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
-      });
+      const candidates = newestEditFirst(ctx.host.cb.candidateNotes());
 
       const matchesRow = (row: LocalNote): boolean => {
         const ok = wantTrashed
@@ -365,7 +493,11 @@ const ROUTES: readonly BridgeRoute<CallCtx>[] = [
 
       const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
       const protectedViews = ctx.app.protectedViews ?? [];
-      const hitIds = ctx.host.cb.searchCandidates(query, ctx.host.cb.candidateNotes());
+      // The hits are a set only: the index scores every note in the vault, so
+      // its order would tell a caller about rows outside the scope.
+      const all = ctx.host.cb.candidateNotes();
+      const hits = new Set(ctx.host.cb.searchCandidates(query, all));
+      const hitIds = newestEditFirst(all.filter((n) => hits.has(n.id))).map((n) => n.id);
 
       const rows: ReturnType<typeof wireListRow>[] = [];
       for (let i = 0; i < hitIds.length && rows.length < limit; i += 100) {
@@ -412,10 +544,20 @@ const ROUTES: readonly BridgeRoute<CallCtx>[] = [
           throw new BridgeError('not_found');
         }
       }
+      // The new row is a live note, so it would sit in the Notes section. A
+      // protected section is absent for the bridge, and not_found keeps
+      // `privacynotes save` off its cloud fallback (plan L6, 3.5 rule 3).
+      if (inSection({ type: 'note', trashed: 0 }, ctx.app.protectedViews ?? [])) {
+        throw new BridgeError('not_found');
+      }
 
       // Dynamic import outside Dexie transaction so the transaction stays synchronous.
+      // `inboxNoteBody` parses the AST via `isSafeInboxMarkdown` (refusing escaped
+      // `pn\:img\/` and HTML-entity schemes), and defanging raw `pn:img/`/`pn:file/`
+      // prevents `extractImageIds` (`gcOnNoteDelete`) from seeing fake refs in `fencedText`.
       const { inboxNoteBody } = await import('@notes/clipper');
-      const body = inboxNoteBody(markdown);
+      const cleanedMarkdown = markdown.replace(BLOB_SCHEME_RE, 'pn-ref/');
+      const body = inboxNoteBody(cleanedMarkdown);
       if (body === null) throw new BridgeError('too_large');
 
       ctx.host.assertAlive(ctx.req);
@@ -635,25 +777,7 @@ const ROUTES: readonly BridgeRoute<CallCtx>[] = [
         }
 
         beforeRow = { ...row };
-        if (nextBody !== row.body) {
-          // Step 5: keep pre-burst History copy unless the row's body is already the
-          // bridge's own last write (durable in `bridgeRevs`, 5.5 step 5).
-          const revs = await readBridgeRevs(ctx.host.cb.account, ctx.now);
-          if (revs[id]?.rev !== currentRev) {
-            await keepCurrentText(row, ctx.now, { by: 'bridge' });
-          }
-
-          // Step 6: write via updateNoteFrom (joins this transaction; counted: false
-          // so agent edits are never booked as the person's writing stats).
-          const written = await updateNoteFrom(id, () => ({ body: nextBody }), { counted: false });
-          if (!written) throw new BridgeError('read_only');
-
-          nextRev = bodyRev(nextBody);
-          revs[id] = { rev: nextRev, at: ctx.now };
-          await writeBridgeRevs(ctx.host.cb.account, revs, ctx.now);
-        } else {
-          nextRev = currentRev;
-        }
+        nextRev = await writeBridgeNoteBody(ctx.host.cb.account, row, nextBody, ctx.now);
         await appendBridgeLog(ctx.host.cb.account, {
           at: new Date(ctx.now).toISOString(),
           method: 'notes.edit',
@@ -694,7 +818,13 @@ const ROUTES: readonly BridgeRoute<CallCtx>[] = [
         const live: LocalNote[] = [];
         for (let i = 0; i < uniqueIds.length; i++) {
           const row = fetched[i];
-          if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+          // A trashed row lands in the Trash: refuse it there too when the
+          // Trash is a protected section (plan L6).
+          if (
+            !row ||
+            !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed) ||
+            inSection({ type: row.type, trashed: 1 }, protectedViews)
+          ) {
             notFound.push(uniqueIds[i]!);
           } else if (open.has(row.id)) {
             openHit.push(row.id);
@@ -778,6 +908,412 @@ const ROUTES: readonly BridgeRoute<CallCtx>[] = [
       return { ids: uniqueIds };
     },
   },
+  {
+    method: 'folders.create',
+    needs: 'organize',
+    handler: async (params, ctx) => {
+      ctx.host.checkWriteRate(ctx.now, 1);
+      ctx.host.checkFolderCreateRate(ctx.now, 1);
+      if (inSection({ type: 'note', trashed: 0 }, ctx.app.protectedViews ?? [])) {
+        throw new BridgeError('not_found');
+      }
+      const cleanName = parseFolderSegmentName(params.name);
+
+      let parentId: string | null = null;
+      if (params.parent !== undefined && params.parent !== null) {
+        const rawParent = asString(params.parent);
+        if (rawParent === null) throw new BridgeError('bad_request');
+        const trimmedParent = rawParent.trim();
+        if (trimmedParent === '' || trimmedParent === '/') {
+          if (!ctx.settings.scope.all) throw new BridgeError('not_found');
+          parentId = null;
+        } else {
+          const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
+          parentId = resolveFolderParam(trimmedParent, ctx.settings, ctx.app.folders, allowed);
+        }
+      } else if (ctx.settings.scope.all) {
+        parentId = null;
+      } else {
+        // Under default / folder-scoped access, omitting parent creates inside
+        // the home Agent folder (matching `notes.create`).
+        const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
+        if (!ctx.settings.home || !allowed.has(ctx.settings.home)) {
+          throw new BridgeError('not_found');
+        }
+        parentId = ctx.settings.home;
+      }
+
+      if (ctx.app.folders.length >= BRIDGE_MAX_FOLDERS) {
+        throw new BridgeError('bad_request', { message: 'Folder limit reached.' });
+      }
+      if (findNamedFolder(ctx.app.folders, cleanName, parentId)) {
+        throw new BridgeError('already_exists');
+      }
+      if (
+        !canCreateChild(ctx.app.folders as FolderDef[], parentId) ||
+        (parentId !== null && folderNamePath(ctx.app.folders as FolderDef[], parentId).length >= BRIDGE_MAX_FOLDER_DEPTH)
+      ) {
+        throw new BridgeError('bad_request', { message: 'Folder nesting limit reached.' });
+      }
+      const mutate = ctx.host.cb.mutateFolders;
+      if (!mutate) throw new BridgeError('internal');
+
+      ctx.host.assertAlive(ctx.req);
+      let created: FolderDef | null = null;
+      let nextFolders: FolderDef[] = [];
+      let fail: BridgeError | null = null;
+      mutate((prev) => {
+        if (parentId !== null && !prev.folders.some((f) => f.id === parentId)) {
+          fail = new BridgeError('not_found');
+          return prev;
+        }
+        if (prev.folders.length >= BRIDGE_MAX_FOLDERS) {
+          fail = new BridgeError('bad_request', { message: 'Folder limit reached.' });
+          return prev;
+        }
+        if (findNamedFolder(prev.folders, cleanName, parentId)) {
+          fail = new BridgeError('already_exists');
+          return prev;
+        }
+        if (
+          !canCreateChild(prev.folders, parentId) ||
+          (parentId !== null && folderNamePath(prev.folders, parentId).length >= BRIDGE_MAX_FOLDER_DEPTH)
+        ) {
+          fail = new BridgeError('bad_request', { message: 'Folder nesting limit reached.' });
+          return prev;
+        }
+        const res = createFolder(prev.folders, cleanName, parentId);
+        if (!res) {
+          fail = new BridgeError('bad_request');
+          return prev;
+        }
+        created = res.created;
+        nextFolders = res.folders;
+        return { ...prev, folders: res.folders };
+      });
+      if (fail) throw fail;
+      if (!created) throw new BridgeError('internal');
+      const made: FolderDef = created;
+
+      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.recordFolderCreateRate(ctx.now, 1);
+      await ctx.host.logAction(ctx, 'folders.create', [made.id], 'ok');
+      ctx.host.cb.scheduleSync();
+      return {
+        id: made.id,
+        name: made.name,
+        parentId: made.parentId,
+        path: folderNamePath(nextFolders, made.id).join('/'),
+      };
+    },
+  },
+  {
+    method: 'folders.rename',
+    needs: 'organize',
+    handler: async (params, ctx) => {
+      ctx.host.checkWriteRate(ctx.now, 1);
+      if (inSection({ type: 'note', trashed: 0 }, ctx.app.protectedViews ?? [])) {
+        throw new BridgeError('not_found');
+      }
+      const folderRaw = asString(params.folder)?.trim();
+      if (!folderRaw || folderRaw === '/') throw new BridgeError('bad_request');
+      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
+      const targetId = resolveFolderParam(folderRaw, ctx.settings, ctx.app.folders, allowed);
+      if (!targetId) throw new BridgeError('not_found');
+      const target = ctx.app.folders.find((f) => f.id === targetId);
+      if (!target) throw new BridgeError('not_found');
+      if (target.id === ctx.settings.home || (!ctx.settings.scope.all && ctx.settings.scope.folders.includes(target.id))) {
+        throw new BridgeError('bad_request', { message: 'The Agent folder and shared root folders cannot be renamed.' });
+      }
+      const cleanName = parseFolderSegmentName(params.name);
+      const low = cleanName.toLowerCase();
+      if (ctx.app.folders.some((f) => f.id !== target.id && f.parentId === target.parentId && f.name.toLowerCase() === low)) {
+        throw new BridgeError('already_exists');
+      }
+      const mutate = ctx.host.cb.mutateFolders;
+      if (!mutate) throw new BridgeError('internal');
+
+      ctx.host.assertAlive(ctx.req);
+      let nextFolders: FolderDef[] = [];
+      let parentId: string | null = target.parentId;
+      let fail: BridgeError | null = null;
+      mutate((prev) => {
+        const cur = prev.folders.find((f) => f.id === target.id);
+        if (!cur) {
+          fail = new BridgeError('not_found');
+          return prev;
+        }
+        if (prev.folders.some((f) => f.id !== cur.id && f.parentId === cur.parentId && f.name.toLowerCase() === low)) {
+          fail = new BridgeError('already_exists');
+          return prev;
+        }
+        const renamed = renameFolder(prev.folders, cur.id, cleanName);
+        nextFolders = renamed;
+        parentId = cur.parentId;
+        return { ...prev, folders: renamed };
+      });
+      if (fail) throw fail;
+
+      ctx.host.recordWriteRate(ctx.now, 1);
+      await ctx.host.logAction(ctx, 'folders.rename', [target.id], 'ok');
+      ctx.host.cb.scheduleSync();
+      return {
+        id: target.id,
+        name: cleanName,
+        parentId,
+        path: folderNamePath(nextFolders, target.id).join('/'),
+      };
+    },
+  },
+  {
+    method: 'folders.delete',
+    needs: 'organize',
+    handler: async (params, ctx) => {
+      ctx.host.checkWriteRate(ctx.now, 1);
+      if (inSection({ type: 'note', trashed: 0 }, ctx.app.protectedViews ?? [])) {
+        throw new BridgeError('not_found');
+      }
+      const folderRaw = asString(params.folder)?.trim();
+      if (!folderRaw || folderRaw === '/') throw new BridgeError('bad_request');
+      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
+      const targetId = resolveFolderParam(folderRaw, ctx.settings, ctx.app.folders, allowed);
+      if (!targetId) throw new BridgeError('not_found');
+      const target = ctx.app.folders.find((f) => f.id === targetId);
+      if (!target) throw new BridgeError('not_found');
+      if (target.id === ctx.settings.home || (!ctx.settings.scope.all && ctx.settings.scope.folders.includes(target.id))) {
+        throw new BridgeError('bad_request', { message: 'The Agent folder and shared root folders cannot be deleted.' });
+      }
+      if (ctx.app.folders.some((f) => f.parentId === target.id)) {
+        throw new BridgeError('not_empty');
+      }
+      // Empty-only check across ALL stored rows regardless of type, PIN,
+      // protected section, or trash state so deleting a folder can never
+      // touch or reveal hidden items.
+      const occupied = await db.notes
+        .where('folderId')
+        .equals(target.id)
+        .filter((row) => row.deleted !== 1)
+        .first();
+      if (occupied) throw new BridgeError('not_empty');
+
+      const mutate = ctx.host.cb.mutateFolders;
+      if (!mutate) throw new BridgeError('internal');
+      const oldPath = folderNamePath(ctx.app.folders as FolderDef[], target.id).join('/');
+
+      ctx.host.assertAlive(ctx.req);
+      let fail: BridgeError | null = null;
+      mutate((prev) => {
+        if (!prev.folders.some((f) => f.id === target.id)) {
+          fail = new BridgeError('not_found');
+          return prev;
+        }
+        if (prev.folders.some((f) => f.parentId === target.id)) {
+          fail = new BridgeError('not_empty');
+          return prev;
+        }
+        const next = deleteFolder({ folders: prev.folders, deleted: prev.foldersDeleted ?? [] }, target.id, false);
+        return {
+          ...prev,
+          folders: next.folders,
+          foldersDeleted: next.deleted,
+          itemStyles: dropFolderLooks(prev.itemStyles, next.removed),
+        };
+      });
+      if (fail) throw fail;
+
+      ctx.host.recordWriteRate(ctx.now, 1);
+      await ctx.host.logAction(ctx, 'folders.delete', [target.id], 'ok');
+      ctx.host.cb.onFolderDeleted?.(target.id);
+      ctx.host.cb.scheduleSync();
+      return { id: target.id, path: oldPath };
+    },
+  },
+  {
+    method: 'notes.readImage',
+    needs: 'pictures',
+    handler: async (params, ctx) => {
+      const noteId = asString(params.noteId)?.trim();
+      const imageId = asString(params.imageId)?.trim();
+      if (!noteId || !imageId || !isImageUuid(imageId)) throw new BridgeError('bad_request');
+
+      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
+      const protectedViews = ctx.app.protectedViews ?? [];
+      const row = await db.transaction('r', db.notes, () => db.notes.get(noteId));
+      if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+        throw new BridgeError('not_found');
+      }
+      const normalizedImageId = imageId.toLowerCase();
+      const { extractLiveImages } = await import('@notes/clipper');
+      const liveIds = new Set(extractLiveImages(row.body).map((img) => img.id));
+      if (!liveIds.has(normalizedImageId)) {
+        throw new BridgeError('not_found');
+      }
+      if (!ctx.host.cb.readImage) throw new BridgeError('not_found');
+      let bytes: Uint8Array | null;
+      try {
+        bytes = await ctx.host.cb.readImage(normalizedImageId);
+      } catch {
+        throw new BridgeError('internal');
+      }
+      if (!bytes || bytes.length === 0) throw new BridgeError('not_found');
+      if (bytes.length > BRIDGE_MAX_IMAGE_BYTES) throw new BridgeError('too_large');
+
+      const format = sniffImageFormat(bytes);
+      const mimeType = IMAGE_FORMAT_MIME[format];
+      if (!mimeType) throw new BridgeError('not_found');
+
+      const data = encodeBase64Chunked(bytes);
+      await ctx.host.logAction(ctx, 'notes.readImage', [row.id], 'ok', 1);
+      return {
+        noteId: row.id,
+        imageId: normalizedImageId,
+        mimeType,
+        bytes: bytes.length,
+        data,
+      };
+    },
+  },
+  {
+    method: 'notes.attachImage',
+    needs: 'pictures',
+    handler: async (params, ctx) => {
+      ctx.host.checkWriteRate(ctx.now, 1);
+      ctx.host.checkImageRate(ctx.now, 1);
+      const protectedViews = ctx.app.protectedViews ?? [];
+
+      const noteId = asString(params.noteId)?.trim();
+      const rawData = asString(params.data);
+      if (!noteId || rawData === null) throw new BridgeError('bad_request');
+      if (rawData.length > MAX_BASE64_IMAGE_CHARS) throw new BridgeError('too_large');
+
+      const safeAlt = sanitizeImageAlt(params.alt);
+
+      let safeFilename: string | undefined;
+      if (params.filename !== undefined && params.filename !== null) {
+        const rawFilename = asString(params.filename);
+        if (rawFilename === null) throw new BridgeError('bad_request');
+        const cleaned = rawFilename.replace(CONTROL_CHARS_RE, '').replace(/[/\\]/g, '').trim();
+        if (cleaned) safeFilename = cleaned;
+      }
+
+      const attach = ctx.host.cb.attachImage;
+      if (!attach) throw new BridgeError('internal');
+
+      // Flush any leftover typing buffer for a closed note (5.5 step 1).
+      if (!ctx.host.cb.openNoteIds().has(noteId) && ctx.host.cb.hasBufferedTyping(noteId)) {
+        ctx.host.cb.flushEditingBody();
+      }
+
+      // Pre-check note visibility, open/read-only state, and Markdown AST safety
+      // BEFORE decoding up to 10 MB of base64 or uploading any blob.
+      const allowed = allowedFolderIds(ctx.settings, ctx.app.folders);
+      const preRow = await db.notes.get(noteId);
+      if (!preRow || !usableNote(preRow, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+        throw new BridgeError('not_found');
+      }
+      if (ctx.host.cb.openNoteIds().has(noteId) || ctx.host.cb.hasBufferedTyping(noteId)) {
+        throw new BridgeError('in_use');
+      }
+      if (preRow.locked === 1) throw new BridgeError('read_only');
+
+      const { attachKeeps } = await import('@notes/clipper');
+      const placeholderMd = `![${safeAlt}](${PLACEHOLDER_IMAGE_REF})`;
+      const candidateBody = buildAttachBody(preRow.body, placeholderMd);
+      if (utf8Bytes(candidateBody) > BRIDGE_MAX_BODY_BYTES) throw new BridgeError('too_large');
+      if (!attachKeeps(preRow.body, candidateBody, PLACEHOLDER_IMAGE_REF)) {
+        throw new BridgeError('bad_markdown');
+      }
+
+      const cleanB64 = rawData.replace(/\s+/g, '');
+      if (cleanB64.length === 0 || cleanB64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleanB64)) {
+        throw new BridgeError('bad_request');
+      }
+      let rawBytes: Uint8Array;
+      try {
+        rawBytes = base64ToBytes(cleanB64);
+      } catch {
+        throw new BridgeError('bad_request');
+      }
+      if (rawBytes.length === 0) throw new BridgeError('bad_request');
+      if (rawBytes.length > BRIDGE_MAX_IMAGE_BYTES) throw new BridgeError('too_large');
+
+      const format = sniffImageFormat(rawBytes);
+      if (format !== 'png' && format !== 'jpeg' && format !== 'gif' && format !== 'webp') {
+        throw new BridgeError('bad_request', { message: 'Only PNG, JPEG, GIF and WebP pictures are supported.' });
+      }
+      const dims = readImageDimensions(rawBytes);
+      if (
+        !dims ||
+        dims.width > BRIDGE_MAX_IMAGE_DIM ||
+        dims.height > BRIDGE_MAX_IMAGE_DIM ||
+        dims.width * dims.height > BRIDGE_MAX_IMAGE_PIXELS
+      ) {
+        throw new BridgeError('bad_request', { message: 'Picture dimensions are invalid or too large.' });
+      }
+      const detectedMime = IMAGE_FORMAT_MIME[format]!;
+
+      ctx.host.assertAlive(ctx.req);
+      // Book the image upload attempt before uploading so aborted/raced writes
+      // cannot produce uncounted blobs past the 10-minute cap.
+      ctx.host.recordImageRate(ctx.now, 1);
+      const uploaded = await attach(rawBytes, detectedMime, safeFilename);
+      if (!uploaded) throw new BridgeError('internal');
+      if ('failure' in uploaded) {
+        if (uploaded.failure === 'storage') throw new BridgeError('quota_exceeded');
+        throw new BridgeError('bad_request', {
+          message: uploaded.message || 'Picture could not be processed.',
+        });
+      }
+      if (typeof uploaded.uuid !== 'string' || !isImageUuid(uploaded.uuid)) {
+        throw new BridgeError('internal');
+      }
+      const normalizedUuid = uploaded.uuid.toLowerCase();
+
+      ctx.host.assertAlive(ctx.req);
+      const ref = `${IMAGE_PREFIX}${normalizedUuid}`;
+      const imgMd = `![${safeAlt}](${ref})`;
+      let beforeRow: LocalNote | undefined;
+      let nextBody = '';
+      let nextRev = '';
+
+      await db.transaction('rw', db.notes, db.replacedCopies, db.kv, async () => {
+        const row = await db.notes.get(noteId);
+        if (!row || !usableNote(row, ctx.settings, ctx.app.folders, protectedViews, allowed)) {
+          throw new BridgeError('not_found');
+        }
+        if (ctx.host.cb.openNoteIds().has(noteId) || ctx.host.cb.hasBufferedTyping(noteId)) {
+          throw new BridgeError('in_use');
+        }
+        if (row.locked === 1) throw new BridgeError('read_only');
+
+        nextBody = buildAttachBody(row.body, imgMd);
+        if (utf8Bytes(nextBody) > BRIDGE_MAX_BODY_BYTES) throw new BridgeError('too_large');
+        if (!attachKeeps(row.body, nextBody, ref)) throw new BridgeError('bad_markdown');
+
+        beforeRow = { ...row };
+        nextRev = await writeBridgeNoteBody(ctx.host.cb.account, row, nextBody, ctx.now);
+        await appendBridgeLog(ctx.host.cb.account, {
+          at: new Date(ctx.now).toISOString(),
+          method: 'notes.attachImage',
+          ids: [noteId],
+          outcome: 'ok',
+          client: ctx.req.client,
+        });
+      });
+
+      ctx.host.recordWriteRate(ctx.now, 1);
+      ctx.host.cb.recordEdit(noteId, beforeRow, nextBody);
+      await ctx.host.afterWrite();
+      return {
+        noteId,
+        imageId: normalizedUuid,
+        ref,
+        rev: nextRev,
+        mimeType: uploaded.mimeType || detectedMime,
+        bytes: uploaded.bytes,
+      };
+    },
+  },
 ];
 
 const ROUTER = buildBridgeRouter(ROUTES);
@@ -788,6 +1324,8 @@ export class BridgeHost {
   private queue: Promise<void> = Promise.resolve();
   private writeStamps: number[] = [];
   private trashStamps: number[] = [];
+  private folderCreateStamps: number[] = [];
+  private imageStamps: number[] = [];
 
   constructor(readonly cb: BridgeHostCallbacks) {}
 
@@ -806,14 +1344,19 @@ export class BridgeHost {
     }
   }
 
-  checkWriteRate(now: number, count: number): void {
-    const cutoff = now - 60_000;
-    this.writeStamps = this.writeStamps.filter((t) => t > cutoff);
-    if (this.writeStamps.length + count > BRIDGE_WRITES_PER_MINUTE) {
-      const oldest = this.writeStamps[0] ?? now;
-      const retryAfter = Math.max(1, Math.ceil((oldest + 60_000 - now) / 1000));
+  private checkWindowRate(stamps: number[], windowMs: number, limit: number, now: number, count: number): number[] {
+    const cutoff = now - windowMs;
+    const kept = stamps.filter((t) => t > cutoff);
+    if (kept.length + count > limit) {
+      const oldest = kept[0] ?? now;
+      const retryAfter = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
       throw new BridgeError('rate_limited', { retryAfter });
     }
+    return kept;
+  }
+
+  checkWriteRate(now: number, count: number): void {
+    this.writeStamps = this.checkWindowRate(this.writeStamps, 60_000, BRIDGE_WRITES_PER_MINUTE, now, count);
   }
 
   recordWriteRate(now: number, count: number): void {
@@ -821,17 +1364,33 @@ export class BridgeHost {
   }
 
   checkTrashRate(now: number, count: number): void {
-    const cutoff = now - 10 * 60_000;
-    this.trashStamps = this.trashStamps.filter((t) => t > cutoff);
-    if (this.trashStamps.length + count > BRIDGE_TRASH_PER_10_MIN) {
-      const oldest = this.trashStamps[0] ?? now;
-      const retryAfter = Math.max(1, Math.ceil((oldest + 10 * 60_000 - now) / 1000));
-      throw new BridgeError('rate_limited', { retryAfter });
-    }
+    this.trashStamps = this.checkWindowRate(this.trashStamps, 10 * 60_000, BRIDGE_TRASH_PER_10_MIN, now, count);
   }
 
   recordTrashRate(now: number, count: number): void {
     for (let i = 0; i < count; i++) this.trashStamps.push(now);
+  }
+
+  checkFolderCreateRate(now: number, count: number): void {
+    this.folderCreateStamps = this.checkWindowRate(
+      this.folderCreateStamps,
+      60_000,
+      BRIDGE_FOLDER_CREATES_PER_MINUTE,
+      now,
+      count,
+    );
+  }
+
+  recordFolderCreateRate(now: number, count: number): void {
+    for (let i = 0; i < count; i++) this.folderCreateStamps.push(now);
+  }
+
+  checkImageRate(now: number, count: number): void {
+    this.imageStamps = this.checkWindowRate(this.imageStamps, 10 * 60_000, BRIDGE_IMAGES_PER_10_MIN, now, count);
+  }
+
+  recordImageRate(now: number, count: number): void {
+    for (let i = 0; i < count; i++) this.imageStamps.push(now);
   }
 
   async logAction(ctx: CallCtx, method: string, ids: string[], outcome: string, count?: number): Promise<void> {

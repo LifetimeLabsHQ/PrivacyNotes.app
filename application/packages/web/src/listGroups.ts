@@ -77,14 +77,14 @@ export function typeGroupModeForView(view: View): TypeGroupMode | null {
 export function noteTypeGroupKey(type: string | undefined, mode: 'pillar' | 'vault'): string {
   const t = type ?? 'note';
   if (mode === 'vault') {
-    if (t === 'login' || t === 'card' || t === 'ssh-key') return `type:${t}`;
+    if (t === 'login' || t === 'card' || t === 'identity' || t === 'ssh-key' || t === 'wifi' || t === 'persona') return `type:${t}`;
     return 'type:other';
   }
-  if (t === 'login' || t === 'card' || t === 'ssh-key') return 'type:vault';
+  if (t === 'login' || t === 'card' || t === 'identity' || t === 'ssh-key' || t === 'wifi' || t === 'persona') return 'type:vault';
+  if (t === 'drawing' || t === 'canvas' || t === 'doodle') return 'type:drawing';
   if (
     t === 'note' ||
     t === 'task' ||
-    t === 'drawing' ||
     t === 'file' ||
     t === 'journal' ||
     t === 'event' ||
@@ -145,7 +145,7 @@ export function pillarTypeOrder(viewOrder: readonly View[] = [], first?: string)
   return ordered;
 }
 
-export const VAULT_TYPE_ORDER: readonly string[] = ['type:login', 'type:card', 'type:ssh-key', 'type:other'];
+export const VAULT_TYPE_ORDER: readonly string[] = ['type:login', 'type:card', 'type:identity', 'type:ssh-key', 'type:persona', 'type:other'];
 export const FILE_TYPE_ORDER: readonly string[] = ['type:image', 'type:audio', 'type:document'];
 
 export const PINNED_KEY = 'pinned';

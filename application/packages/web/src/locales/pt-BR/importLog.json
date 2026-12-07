@@ -73,7 +73,8 @@
     "importedJournalEntries_other": "{{count}} entradas importadas como entradas de diário, cada uma com a data do dia em que foi escrita.",
     "foundPhotos_one": "{{count}} foto encontrada para importar.",
     "foundPhotos_other": "{{count}} fotos encontradas para importar.",
-    "backupUseRestore": "Este é um backup do PrivacyNotes. Restaure-o em Configurações > Backup > Restaurar > Backup completo (.zip) para que suas notas sejam associadas pelo identificador e seus itens do cofre fiquem no Cofre."
+    "backupUseRestore": "Este é um backup do PrivacyNotes. Restaure-o em Configurações > Backup > Restaurar > Backup completo (.zip) para que suas notas sejam associadas pelo identificador e seus itens do cofre fiquem no Cofre.",
+    "partLeftOut": "{{file}} era maior do que uma importação comporta, por isso parte dele ficou de fora."
   },
   "upnote": {
     "perNoteMarkdownWarning": "Esta é a exportação em Markdown por nota do UpNote. Ela mantém texto, listas, tabelas, código, matemática, links, imagens e anexos, mas o UpNote achata os avisos, as cores do texto, o alinhamento e o subscrito/sobrescrito antes de gravar o arquivo, e ela não traz cadernos, notas fixadas nem as datas originais. No celular, \"Export to HTML\" mantém essa formatação; no computador, Settings > Backup mantém tudo.",
@@ -345,8 +346,10 @@
     "importedSecureNotes_other": "{{count}} notas seguras importadas.",
     "importedSshKeys_one": "{{count}} chave SSH importada como item do cofre.",
     "importedSshKeys_other": "{{count}} chaves SSH importadas como itens do cofre.",
-    "convertedIdentities_one": "{{count}} identidade convertida em nota (o PrivacyNotes não tem um tipo identidade).",
-    "convertedIdentities_other": "{{count}} identidades convertidas em notas (o PrivacyNotes não tem um tipo identidade).",
+    "importedIdentities_one": "{{count}} identidade importada como item do cofre.",
+    "importedIdentities_other": "{{count}} identidades importadas como itens do cofre.",
+    "importedWifis_one": "{{count}} rede Wi-Fi importada como item do cofre.",
+    "importedWifis_other": "{{count}} redes Wi-Fi importadas como itens do cofre.",
     "keptLoginFields_one": "{{count}} campo personalizado de login mantido como campo personalizado.",
     "keptLoginFields_other": "{{count}} campos personalizados de login mantidos como campos personalizados.",
     "keptExtraUrls_one": "{{count}} site adicional mantido nos logins.",
@@ -655,7 +658,9 @@
     "leftTrash_other": "{{count}} itens da lixeira ficaram de fora.",
     "aliasAddress": "Endereço do alias",
     "keptAliases_one": "{{count}} alias hide-my-email foi mantido como nota com o seu endereço. O Proton continua encaminhando os e-mails dele enquanto sua conta Proton estiver aberta.",
-    "keptAliases_other": "{{count}} aliases hide-my-email foram mantidos como notas com os seus endereços. O Proton continua encaminhando os e-mails deles enquanto sua conta Proton estiver aberta."
+    "keptAliases_other": "{{count}} aliases hide-my-email foram mantidos como notas com os seus endereços. O Proton continua encaminhando os e-mails deles enquanto sua conta Proton estiver aberta.",
+    "wifiCsvLimited_one": "{{count}} rede Wi-Fi veio de uma exportação CSV do Proton Pass, que deixa de fora o SSID da rede e o tipo de segurança. Exporte como ZIP no Proton Pass para trazer esses dados também.",
+    "wifiCsvLimited_other": "{{count}} redes Wi-Fi vieram de uma exportação CSV do Proton Pass, que deixa de fora o SSID da rede e o tipo de segurança. Exporte como ZIP no Proton Pass para trazer esses dados também."
   },
   "keepass": {
     "kdbxFile": "Este é o próprio banco de dados do KeePass, que está bloqueado. No KeePass ou no KeePassXC, exporte-o como XML e depois importe esse arquivo.",

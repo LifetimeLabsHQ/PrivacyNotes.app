@@ -8,7 +8,7 @@ import NoteCard from '../NoteCard';
 import { deriveDisplayTitle } from '../notesViewUtils';
 import { SwipeRowActionsContext } from '../swipeRow';
 import { TOUCH_TARGET } from '../touchTarget';
-import { Badge, Button, CloseButton, EmptyState, IconButton } from '../ui';
+import { Badge, Button, ButtonRow, CloseButton, EmptyState, IconButton } from '../ui';
 import { keepTabInside, useWindowFocus } from '../ui/Modal';
 import { useEscapeToClose } from '../useEscapeToClose';
 
@@ -134,7 +134,6 @@ export function MobileTabsSheet({
                     isNoteLocked={locked}
                     showTypeIcons
                     showArchived
-                    typeMarks
                     tabIndex={0}
                     ariaLabel={title}
                     onKeyDown={(e) => {
@@ -151,17 +150,19 @@ export function MobileTabsSheet({
                     }}
                     trailing={
                       <>
-                        <IconButton
-                          label={t(pinned ? 'contextMenu.unpinTab' : 'contextMenu.pinTab')}
-                          tone={pinned ? 'accent' : 'quiet'}
-                          aria-pressed={pinned}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onTogglePin(note.id);
-                          }}
-                        >
-                          <PushPin weight={pinned ? 'fill' : 'regular'} aria-hidden="true" />
-                        </IconButton>
+                        {!(note.type === 'template' && !pinned) && (
+                          <IconButton
+                            label={t(pinned ? 'contextMenu.unpinTab' : 'contextMenu.pinTab')}
+                            tone={pinned ? 'accent' : 'quiet'}
+                            aria-pressed={pinned}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onTogglePin(note.id);
+                            }}
+                          >
+                            <PushPin weight={pinned ? 'fill' : 'regular'} aria-hidden="true" />
+                          </IconButton>
+                        )}
                         {!pinned && (
                           <IconButton
                             label={t('tabStrip.close', { title })}
@@ -183,27 +184,27 @@ export function MobileTabsSheet({
         </SwipeRowActionsContext.Provider>
       </div>
 
-      <footer className="shrink-0 grid grid-cols-2 gap-2 px-4 pt-2.5 pb-[max(0.625rem,var(--pn-safe-bottom))] border-t border-divider bg-surface-2">
-        <Button
-          action="search"
-          className="w-full justify-center"
-          onClick={() => {
-            onClose();
-            onFindNote();
-          }}
-        >
-          {t('tabStrip.findNote')}
-        </Button>
-        <Button
-          action="add"
-          className="w-full justify-center"
-          onClick={() => {
-            onClose();
-            onNewTab();
-          }}
-        >
-          {t('tabStrip.newTab')}
-        </Button>
+      <footer className="shrink-0 px-4 pt-2.5 pb-[max(0.625rem,var(--pn-safe-bottom))] border-t border-divider bg-surface-2">
+        <ButtonRow>
+          <Button
+            action="search"
+            onClick={() => {
+              onClose();
+              onFindNote();
+            }}
+          >
+            {t('tabStrip.findNote')}
+          </Button>
+          <Button
+            action="add"
+            onClick={() => {
+              onClose();
+              onNewTab();
+            }}
+          >
+            {t('tabStrip.newTab')}
+          </Button>
+        </ButtonRow>
       </footer>
     </div>
   );

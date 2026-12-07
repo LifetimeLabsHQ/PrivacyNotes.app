@@ -1,17 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { parseTotpScan } from '@notes/shared';
 import { Upload } from './icons';
 import { extractPhraseFromScan } from './qrSignIn';
 import { isLinuxNative } from './devices';
 import { Brand } from './Brand';
 import { Button, Modal } from './ui';
 
-/** Camera QR scanner for sign-in. Dynamically imports `qr-scanner`. */
+export type QrScannerMode = 'signIn' | 'totp';
+
+/** Camera + image/paste QR scanner for sign-in and 2FA setup. Dynamically imports `qr-scanner`. */
 export function QrScannerModal({
+  mode = 'signIn',
+  allowBareSecret = false,
   onScanned,
   onClose,
 }: {
-  onScanned: (phrase: string) => void;
+  mode?: QrScannerMode;
+  /** In 'totp' mode, also accept a bare Base32 secret QR (when attaching inside an open login). */
+  allowBareSecret?: boolean;
+  onScanned: (value: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation('auth');
@@ -21,17 +29,37 @@ export function QrScannerModal({
     null
   );
   // Cache the qr-scanner module after first dynamic import so the
-  // "upload image" path doesn't re-import (and so it works even when
+  // "upload image" / paste path doesn't re-import (and works even when
   // the live camera path errored out).
   const qrScannerModRef = useRef<any>(null);
+  const onScannedRef = useRef(onScanned);
+  onScannedRef.current = onScanned;
   const [status, setStatus] = useState<'loading' | 'running' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
-  // Non-fatal hint shown under the viewfinder. Used for two cases:
-  //   - "We saw a QR but it isn't a PrivacyNotes sign-in code"
-  //   - "Couldn't read that image"
-  // Cleared whenever we go back to a clean scanning state.
+  // Non-fatal hint shown under the viewfinder.
   const [hint, setHint] = useState<string | null>(null);
   const [scanningImage, setScanningImage] = useState(false);
+
+  const validateDecoded = useCallback((decoded: string, fromImage: boolean): string | null => {
+    if (mode === 'totp') {
+      const res = parseTotpScan(decoded, { allowBareSecret });
+      if (res.ok) return res.value.uri;
+      if (res.reason === 'hotp_unsupported') {
+        setHint(t('qrScanner.hotpUnsupported'));
+      } else if (res.reason === 'migration_unsupported') {
+        setHint(t('qrScanner.migrationUnsupported'));
+      } else {
+        setHint(t('qrScanner.notTotpCode'));
+      }
+      return null;
+    }
+    const phrase = extractPhraseFromScan(decoded);
+    if (!phrase) {
+      setHint(t(fromImage ? 'qrScanner.imageNotSignInCode' : 'qrScanner.notSignInCode'));
+      return null;
+    }
+    return phrase;
+  }, [mode, allowBareSecret, t]);
 
   async function loadQrScanner(): Promise<any> {
     if (qrScannerModRef.current) return qrScannerModRef.current;
@@ -40,6 +68,51 @@ export function QrScannerModal({
     qrScannerModRef.current = QrScanner;
     return QrScanner;
   }
+
+  const handleImageFile = useCallback(async (file: File) => {
+    setHint(null);
+    setScanningImage(true);
+    try {
+      const QrScanner = await loadQrScanner();
+      // scanImage accepts File/Blob/HTMLImageElement and returns a string.
+      const decoded: string = await QrScanner.scanImage(file);
+      const valid = validateDecoded(decoded, true);
+      if (!valid) return;
+      // Stop the live camera before handing off so the LED turns off immediately.
+      try {
+        scannerRef.current?.stop();
+      } catch {
+        /* ignore */
+      }
+      onScannedRef.current(valid);
+    } catch {
+      // qr-scanner throws a plain Error when no code is found.
+      setHint(t('qrScanner.imageUnreadable'));
+    } finally {
+      setScanningImage(false);
+      // Reset the input so picking the same file again still fires onChange.
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }, [validateDecoded, t]);
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            void handleImageFile(file);
+            return;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [handleImageFile]);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,7 +138,7 @@ export function QrScannerModal({
 
         // Fail loudly if the device has no camera at all (desktop
         // without webcam, iframe with camera permission blocked, etc).
-        // We still surface the upload-image fallback in this case so
+        // We still surface the upload-image / paste fallback in this case so
         // the user isn't fully stranded.
         if (typeof QrScanner.hasCamera === 'function') {
           const hasCamera = await QrScanner.hasCamera();
@@ -81,30 +154,20 @@ export function QrScannerModal({
             // { data } object when `returnDetailedScanResult: true`.
             const decoded =
               typeof result === 'string' ? result : result?.data ?? '';
-            const phrase = extractPhraseFromScan(decoded);
-            if (!phrase) {
-              // Decoded *something* but it isn't ours. Tell the user
-              // so they don't sit there silently failing - e.g. they
-              // scanned a wifi QR, a vCard, etc. The library will
-              // keep firing callbacks for every successful decode so
-              // we don't need to do anything else here.
-              setHint(t('qrScanner.notSignInCode'));
-              return;
-            }
-            // Got a valid PrivacyNotes phrase. Stop the camera
-            // immediately (don't wait for unmount) so the camera LED
-            // turns off the instant we have what we need, then hand
-            // the phrase up to the parent.
+            const valid = validateDecoded(decoded, false);
+            if (!valid) return;
+            // Stop the camera immediately so the camera LED turns off the
+            // instant we have what we need, then hand the value up.
             try {
               scanner.stop();
             } catch {
               /* ignore - destroy() in cleanup will finish the job */
             }
-            onScanned(phrase);
+            onScannedRef.current(valid);
           },
           {
             returnDetailedScanResult: true,
-            highlightScanRegion: true,
+            highlightScanRegion: false,
             highlightCodeOutline: true,
             preferredCamera: 'environment',
           }
@@ -154,44 +217,15 @@ export function QrScannerModal({
       }
       scannerRef.current = null;
     };
-  }, [onScanned]);
-
-
-  async function handleImageFile(file: File) {
-    setHint(null);
-    setScanningImage(true);
-    try {
-      const QrScanner = await loadQrScanner();
-      // scanImage accepts File/Blob/HTMLImageElement and returns either
-      // a string or { data } depending on options. We don't request the
-      // detailed result here - a raw string is all we need.
-      const decoded: string = await QrScanner.scanImage(file);
-      const phrase = extractPhraseFromScan(decoded);
-      if (!phrase) {
-        setHint(t('qrScanner.imageNotSignInCode'));
-        return;
-      }
-      // Stop the live camera before handing off, same reason as the
-      // live path: turn the camera LED off the instant we don't need it.
-      try {
-        scannerRef.current?.stop();
-      } catch {
-        /* ignore */
-      }
-      onScanned(phrase);
-    } catch {
-      // qr-scanner throws a plain Error when no code is found. Don't
-      // surface the raw library message - it isn't user-friendly.
-      setHint(t('qrScanner.imageUnreadable'));
-    } finally {
-      setScanningImage(false);
-      // Reset the input so picking the same file again still fires onChange.
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  }
+  }, [validateDecoded, t]);
 
   return (
-    <Modal onClose={onClose} title={t('qrScanner.title')} header="bar" className="max-w-md overflow-hidden">
+    <Modal
+      onClose={onClose}
+      title={t(mode === 'totp' ? 'qrScanner.totpTitle' : 'qrScanner.title')}
+      header="bar"
+      className="max-w-md overflow-hidden"
+    >
 
         <div className="relative bg-black aspect-square flex items-center justify-center">
           <video
@@ -200,6 +234,16 @@ export function QrScannerModal({
             playsInline
             muted
           />
+          {status === 'running' && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="relative h-52 w-52">
+                <span className="absolute top-0 start-0 h-7 w-7 border-t-[3px] border-s-[3px] border-accent rounded-ss-lg" />
+                <span className="absolute top-0 end-0 h-7 w-7 border-t-[3px] border-e-[3px] border-accent rounded-se-lg" />
+                <span className="absolute bottom-0 start-0 h-7 w-7 border-b-[3px] border-s-[3px] border-accent rounded-es-lg" />
+                <span className="absolute bottom-0 end-0 h-7 w-7 border-b-[3px] border-e-[3px] border-accent rounded-ee-lg" />
+              </div>
+            </div>
+          )}
           {status === 'loading' && (
             <div className="absolute inset-0 flex items-center justify-center text-white text-small">
               {t('qrScanner.startingCamera')}
@@ -228,7 +272,7 @@ export function QrScannerModal({
 
         <div className="px-5 py-3 border-t border-divider flex items-center justify-between gap-3">
           <div className="text-small text-pn-muted leading-relaxed">
-            {t('qrScanner.uploadHint')}
+            {t(mode === 'totp' ? 'qrScanner.pasteOrUploadHint' : 'qrScanner.uploadHint')}
           </div>
           <Button
             icon={<Upload aria-hidden="true" />}
@@ -251,10 +295,14 @@ export function QrScannerModal({
         </div>
 
         <div className="px-5 py-3 border-t border-divider text-small text-pn-muted leading-relaxed">
-          <Trans
-            i18nKey="auth:qrScanner.footer"
-            components={{ brand: <Brand /> }}
-          />
+          {mode === 'totp' ? (
+            t('qrScanner.totpFooter')
+          ) : (
+            <Trans
+              i18nKey="auth:qrScanner.footer"
+              components={{ brand: <Brand /> }}
+            />
+          )}
         </div>
     </Modal>
   );

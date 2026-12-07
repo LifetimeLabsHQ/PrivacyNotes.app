@@ -18,7 +18,7 @@ import {
   type FolderDef,
 } from '../folders';
 import { dropFolderLooks } from '../itemStyles';
-import { carrySpaces, folderSpaces, setRootSpace, type Space } from '../spaces';
+import { carrySpaces, folderSpaces, setRootSpace, type SpaceId } from '../spaces';
 import { liveItemIds } from '../itemDrag';
 import { keepsOpenItem } from './closedPane';
 import { bulkMoveToFolder } from '../notesRepo';
@@ -41,16 +41,19 @@ export function useFolderActions({
   selectedId,
   setSelectedId,
   setDrawerOpen,
+  setNotesListCollapsed,
   selectedFolder,
   setSelectedFolder,
   view,
   setView,
   activeSpace,
+  liveIds,
 }: {
   userSettings: UserSettings;
   mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
   /** The space a new root folder lands in ('personal' while spaces are off). */
-  activeSpace: Space;
+  activeSpace: SpaceId;
+  liveIds?: ReadonlySet<SpaceId>;
   notes: LocalNote[];
   activeNotes: LocalNote[];
   /** What the folder counts show: the items the All list holds. */
@@ -68,6 +71,7 @@ export function useFolderActions({
   selectedId: string | null;
   setSelectedId: Dispatch<SetStateAction<string | null>>;
   setDrawerOpen: Dispatch<SetStateAction<boolean>>;
+  setNotesListCollapsed?: Dispatch<SetStateAction<boolean>>;
   selectedFolder: string | null;
   setSelectedFolder: Dispatch<SetStateAction<string | null>>;
   view: View;
@@ -80,7 +84,7 @@ export function useFolderActions({
   spaceRef.current = activeSpace;
   // `space` overrides the active space for a caller that decided it earlier.
   const mutateFolders = useCallback(
-    (updater: (prev: UserSettings) => UserSettings, space?: Space) => mutateSettings((prev) => {
+    (updater: (prev: UserSettings) => UserSettings, space?: SpaceId) => mutateSettings((prev) => {
       const next = updater(prev);
       if (next === prev || next.folders === prev.folders) return next;
       const itemStyles = carrySpaces(prev.folders, next.folders, next.itemStyles, space ?? spaceRef.current, prev.itemStyles);
@@ -95,9 +99,8 @@ export function useFolderActions({
   const [folderPicker, setFolderPicker] = useState<
     // currentFolderId is undefined for a mixed multi-select: the picker then
     // marks nothing as current, rather than falsely claiming "Unfiled".
-    // `space`: "Move to Work" or "Move to Personal", which shows only that
-    // space's folders.
-    | { mode: 'note'; noteIds: string[]; currentFolderId: string | null | undefined; space?: Space }
+    // `space`: filing into a specific space's folders.
+    | { mode: 'note'; noteIds: string[]; currentFolderId: string | null | undefined; space?: SpaceId }
     | { mode: 'folder'; folderId: string }
     | null
   >(null);
@@ -118,7 +121,7 @@ export function useFolderActions({
       incoming: FolderDef[],
       originalIds?: ReadonlyMap<string, string>,
       rootParent: string | null = null,
-      space?: Space,
+      space?: SpaceId,
     ): { idMap: Map<string, string>; created: string[] } => {
       if (incoming.length === 0) return { idMap: new Map(), created: [] };
       // Reconciled against the tree the updater is handed, never against a
@@ -143,13 +146,13 @@ export function useFolderActions({
   // open space (or of `space`, when the caller decided it before an await).
   // A second import from the same source reuses it; `created` says which.
   const createImportFolder = useCallback(
-    (name: string, space?: Space): { id: string; created: boolean } | null => {
+    (name: string, space?: SpaceId): { id: string; created: boolean } | null => {
       const into = space ?? spaceRef.current;
       let made: { id: string; created: boolean } | null = null;
       mutateFolders((prev) => {
         const res = createFolder(prev.folders, name, null);
         if (!res) return prev;
-        const spaces = folderSpaces(prev.folders, prev.itemStyles);
+        const spaces = folderSpaces(prev.folders, prev.itemStyles, liveIds);
         const same = prev.folders.find(
           (f) => !f.parentId && f.name === res.created.name && (spaces.get(f.id) ?? 'personal') === into,
         );
@@ -158,7 +161,7 @@ export function useFolderActions({
       }, into);
       return made;
     },
-    [mutateFolders]
+    [mutateFolders, liveIds]
   );
 
   // A failed import takes back the folders it made, never one the vault had
@@ -201,6 +204,9 @@ export function useFolderActions({
     const nextView: View = viewForFilterPick(view, id !== null);
     if (nextView !== view) setView(nextView);
     setDrawerOpen(false);
+    // Picking a folder while the list is collapsed re-opens the list so the
+    // notes inside it are immediately visible (#1163).
+    setNotesListCollapsed?.(false);
     // The open item stays open on a wide screen (#823).
     if (keepsOpenItem(nextView)) return;
     setSelectedId(null);
@@ -227,7 +233,7 @@ export function useFolderActions({
   }
 
   /** Create a folder and return its id (used by tree + picker). */
-  function handleCreateFolder(name: string, parentId: string | null): string | null {
+  function handleCreateFolder(name: string, parentId: string | null, space?: SpaceId): string | null {
     if (!foldersUnlocked) {
       openFoldersUpsell();
       return null;
@@ -242,7 +248,7 @@ export function useFolderActions({
       if (!result) return prev;
       created = result.created;
       return { ...prev, folders: result.folders };
-    });
+    }, space);
     if (!created) return null;
     scheduleFolderSync();
     return (created as FolderDef).id;
@@ -267,7 +273,7 @@ export function useFolderActions({
   }
 
   /** Put a root folder, its subfolders and their items in a space. */
-  function handleMoveFolderToSpace(id: string, space: Space) {
+  function handleMoveFolderToSpace(id: string, space: SpaceId) {
     if (!foldersUnlocked) {
       openFoldersUpsell();
       return;
@@ -445,6 +451,7 @@ export function useFolderActions({
   }
 
   return {
+    mutateFolders,
     mergeImportedFolders,
     createImportFolder,
     undoImportedFolders,

@@ -49,6 +49,7 @@ import androidx.credentials.exceptions.CreateCredentialUnknownException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialUnknownException
 import androidx.credentials.exceptions.NoCredentialException
+import androidx.credentials.provider.Action
 import androidx.credentials.provider.BeginGetCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.BeginGetPasswordOption
@@ -86,6 +87,10 @@ import java.util.concurrent.Executors
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class PasskeyActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_FORCE_PASSWORD_PICKER = "pn_cm_force_password_picker"
+    }
+
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var store: FillStore
     private lateinit var cardContainer: LinearLayout
@@ -325,7 +330,7 @@ class PasskeyActivity : AppCompatActivity() {
                         try {
                             fillKey = unlockedCipher.doFinal(PnBase64.decode(bioWrap.sealed))
                             val items = store.loadUnlockedLogins(fillKey, account)
-                            val keyCopy = if (createRequest != null) fillKey.copyOf() else null
+                            val keyCopy = if (createRequest != null || getRequest != null) fillKey.copyOf() else null
                             runOnUiThread {
                                 busy = false
                                 // Dismissed while unlocking: onDestroy already ran, so this copy is the last one.
@@ -389,7 +394,7 @@ class PasskeyActivity : AppCompatActivity() {
             try {
                 fillKey = store.unlockWithSecret(secret, account)
                 val items = store.loadUnlockedLogins(fillKey, account)
-                val keyCopy = if (createRequest != null) fillKey.copyOf() else null
+                val keyCopy = if (createRequest != null || getRequest != null) fillKey.copyOf() else null
                 runOnUiThread {
                     busy = false
                     // Dismissed while unlocking: onDestroy already ran, so this copy is the last one.
@@ -461,12 +466,12 @@ class PasskeyActivity : AppCompatActivity() {
 
         val callingPkg = callingInfo.packageName
         val batchId = UUID.randomUUID().toString()
-        val isPro = meta?.isPro == true
 
         val pendingPasskeyEntries = mutableListOf<Triple<BeginGetPublicKeyCredentialOption, FillLoginEntry, FillSitePasskey>>()
         val pendingPasswordEntries = mutableListOf<Pair<BeginGetPasswordOption, FillLoginEntry>>()
         var passwordExactMatchOnly = true
         var hasPasskeyOption = false
+        var hasPasswordOption = false
         var lastRpId: String? = null
 
         for (option in req.beginGetCredentialOptions) {
@@ -504,6 +509,7 @@ class PasskeyActivity : AppCompatActivity() {
                     }
                 }
                 is BeginGetPasswordOption -> {
+                    hasPasswordOption = true
                     // AndroidX PasswordCredential throws IllegalArgumentException on empty passwords;
                     // filter out passkey-only entries before exact-host vs fallback matching so they
                     // never emit bogus PasswordCredentialEntries, break single-passkey auto-select,
@@ -542,8 +548,8 @@ class PasskeyActivity : AppCompatActivity() {
                 "passkeys=${pendingPasskeyEntries.size} passwords=${pendingPasswordEntries.size} autoSelect=$allowAutoSelect",
         )
 
-        if (totalCount == 0) {
-            // Return an empty BeginGetCredentialResponse (clearing authenticationActions)
+        if (totalCount == 0 && !hasPasswordOption) {
+            // Passkey-only empty request: return empty BeginGetCredentialResponse
             // so Android's CredentialChooser cleanly finishes without freezing Chrome.
             val targetLabel = caller.host ?: callingPkg
             val toastMsg = if (hasPasskeyOption) {
@@ -601,7 +607,7 @@ class PasskeyActivity : AppCompatActivity() {
                     payload = CredManSelectionPayload.Password(
                         username = entry.username,
                         password = entry.password,
-                        totp = if (isPro) entry.totp else "",
+                        totp = entry.totp,
                     ),
                     expectedCallerOrigin = caller.origin,
                     expectedPackage = callingPkg,
@@ -630,8 +636,30 @@ class PasskeyActivity : AppCompatActivity() {
             )
         }
 
+        val actions = if (hasPasswordOption) {
+            val pickerIntent = Intent(this, PasskeyActivity::class.java).apply {
+                putExtra(PnCredentialProviderService.EXTRA_MODE, PnCredentialProviderService.MODE_GET)
+                putExtra(EXTRA_FORCE_PASSWORD_PICKER, true)
+            }
+            val pickerPi = PendingIntent.getActivity(
+                this,
+                AutofillRequestVault.nextRequestCode(),
+                pickerIntent,
+                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            listOf(
+                Action(
+                    title = getString(R.string.pn_af_open_privacy_notes_action),
+                    pendingIntent = pickerPi,
+                )
+            )
+        } else {
+            emptyList()
+        }
+
         val response = BeginGetCredentialResponse.Builder()
             .setCredentialEntries(entries)
+            .setActions(actions)
             .setAuthenticationActions(emptyList())
             .build()
         val resultIntent = Intent()
@@ -687,10 +715,11 @@ class PasskeyActivity : AppCompatActivity() {
             return
         }
 
+        val forcePasswordPicker = intent.getBooleanExtra(EXTRA_FORCE_PASSWORD_PICKER, false)
         val pkOption = req.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull()
         val pwOption = req.credentialOptions.filterIsInstance<GetPasswordOption>().firstOrNull()
 
-        if (pkOption != null) {
+        if (!forcePasswordPicker && pkOption != null) {
             val reqJson = runCatching { JSONObject(pkOption.requestJson) }.getOrNull()
             val rpId = reqJson?.optString("rpId", "")?.trim()?.lowercase(Locale.US)
                 ?.ifEmpty { caller.host.orEmpty() }
@@ -774,11 +803,17 @@ class PasskeyActivity : AppCompatActivity() {
                 matches = emptyList()
                 canAutoFillSingle = false
             }
-            if (canAutoFillSingle) {
+            if (!forcePasswordPicker && canAutoFillSingle) {
                 completePasswordCredential(matches.first())
                 return
             }
-            renderPasswordPicker(caller.host ?: req.callingAppInfo.packageName, matches, passwordItems)
+            renderPasswordPicker(
+                targetLabel = caller.host ?: req.callingAppInfo.packageName,
+                callingPackage = req.callingAppInfo.packageName,
+                caller = caller,
+                matches = matches,
+                allItems = passwordItems,
+            )
             return
         }
 
@@ -843,8 +878,7 @@ class PasskeyActivity : AppCompatActivity() {
             finishGetError(GetCredentialUnknownException(e.message))
             return
         }
-        val isPro = meta?.isPro == true
-        if (isPro && totp.isNotBlank()) {
+        if (totp.isNotBlank()) {
             TotpGenerator.parse(totp)?.let { params ->
                 val code = TotpGenerator.generateCode(params, System.currentTimeMillis())
                 AutofillUiChrome.copySensitiveTotp(this, code)
@@ -951,30 +985,32 @@ class PasskeyActivity : AppCompatActivity() {
         }
 
         if (callingReq is CreatePasswordRequest) {
-            val androidUri = if (caller.isNativeApk && caller.certSha256Hex != null) {
-                "androidapp://${req.callingAppInfo.packageName}#sha256:${caller.certSha256Hex}"
-            } else {
-                null
-            }
-            val ok = runCatching {
-                SaveActivity.sealLoginToOutbox(
-                    store = store,
-                    name = caller.host ?: req.callingAppInfo.packageName,
-                    webUrl = if (!caller.isNativeApk) caller.origin else "",
-                    extraAndroidAppUri = androidUri,
-                    username = callingReq.id,
-                    password = callingReq.password,
+            val matchingLogins = if (caller.isNativeApk) {
+                SiteMatcher.sortedForDisplay(
+                    items.filter {
+                        FillCrypto.isValidUuid(it.item) &&
+                            CredManVerifier.loginMatchesNativeApk(
+                                it,
+                                req.callingAppInfo.packageName,
+                                caller.apkKeyHash!!,
+                                caller.certSha256Hex!!,
+                            )
+                    }
                 )
-            }.getOrDefault(false)
-            clearActiveFillKey()
-            if (ok) {
-                val resultIntent = Intent()
-                PendingIntentHandler.setCreateCredentialResponse(resultIntent, CreatePasswordResponse())
-                setResult(Activity.RESULT_OK, resultIntent)
-                finish()
             } else {
-                finishCreateError(CreateCredentialUnknownException("Could not save login to local outbox"))
+                SiteMatcher.sortedForDisplay(
+                    SiteMatcher.matchLogins(items, caller.origin)
+                        .filter { FillCrypto.isValidUuid(it.item) && !CredManVerifier.isAppBoundLogin(it) }
+                )
             }
+            renderPasswordCreateConfirm(
+                account = account,
+                callingPackage = req.callingAppInfo.packageName,
+                caller = caller,
+                initialUsername = callingReq.id,
+                initialPassword = callingReq.password,
+                matchingLogins = matchingLogins,
+            )
             return
         }
 
@@ -1363,6 +1399,8 @@ class PasskeyActivity : AppCompatActivity() {
 
     private fun renderPasswordPicker(
         targetLabel: String,
+        callingPackage: String,
+        caller: VerifiedCallerOrigin,
         matches: List<FillLoginEntry>,
         allItems: List<FillLoginEntry>,
     ) {
@@ -1372,53 +1410,622 @@ class PasskeyActivity : AppCompatActivity() {
         renderHeader(getString(R.string.pn_af_title), targetLabel)
         val fillableMatches = matches.filter { it.password.isNotEmpty() }
         val fillableAll = allItems.filter { it.password.isNotEmpty() }
-        val hasMatches = fillableMatches.isNotEmpty()
-        val shown = (if (hasMatches) fillableMatches else SiteMatcher.sortedForDisplay(fillableAll)).take(60)
+        val canAddLogin = !meta?.inboxPublicB64.isNullOrBlank() && activeFillKey != null
+
+        val searchBox = AutofillUiChrome.buildSearchBox(this, getString(R.string.pn_af_search_placeholder))
+        cardContainer.addView(searchBox)
+
+        if (canAddLogin) {
+            val addTopBtn = AutofillUiChrome.buildSecondaryActionPill(
+                this,
+                "+ ${getString(R.string.pn_af_add_login)}",
+            ) {
+                renderCredManAddLoginForm(targetLabel, callingPackage, caller, fillableMatches, fillableAll)
+            }
+            addTopBtn.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(8) }
+            cardContainer.addView(addTopBtn)
+        }
+
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(0, dp(4), 0, 0)
         }
-        if (shown.isEmpty()) {
-            list.addView(
-                TextView(this).apply {
-                    text = getString(R.string.pn_af_no_matches)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setTextColor(color(R.color.pn_af_text_muted))
-                    setPadding(dp(4), dp(16), dp(4), dp(16))
-                }
-            )
-        } else {
-            list.addView(
-                AutofillUiChrome.buildSectionHeader(
-                    this,
-                    getString(if (hasMatches) R.string.pn_af_for_this_site else R.string.pn_af_all_logins),
-                    isFirst = true,
-                ),
-            )
-            val isPro = meta?.isPro == true
-            for (entry in shown) {
-                val badges = buildList {
-                    if (entry.passkeys.isNotEmpty()) add(getString(R.string.pn_af_badge_passkey))
-                    if (isPro && TotpGenerator.parse(entry.totp) != null) add(getString(R.string.pn_af_badge_totp))
-                }
+        fun populate(query: String) {
+            list.removeAllViews()
+            val q = query.trim()
+            val filteredMatches = if (q.isEmpty()) fillableMatches else SiteMatcher.searchLogins(fillableMatches, q)
+            val matchIds = filteredMatches.map { it.item }.toSet()
+            val filteredAll = SiteMatcher.sortedForDisplay(
+                (if (q.isEmpty()) fillableAll else SiteMatcher.searchLogins(fillableAll, q))
+                    .filter { !matchIds.contains(it.item) }
+            ).take(80)
+
+            var hasSection = false
+            if (filteredMatches.isNotEmpty()) {
                 list.addView(
-                    AutofillUiChrome.buildLoginTile(
-                        context = this,
-                        title = entry.name.ifBlank { targetLabel },
-                        subtitle = entry.username,
-                        isMatchedSite = hasMatches,
-                        badges = badges,
-                        onClick = { completePasswordCredential(entry) },
-                    ),
+                    AutofillUiChrome.buildSectionHeader(this, getString(R.string.pn_af_for_this_site), isFirst = true),
                 )
+                hasSection = true
+                for (entry in filteredMatches) {
+                    list.addView(credManPasswordRow(entry, targetLabel, isMatchedSite = true))
+                }
+            }
+            if (filteredAll.isNotEmpty()) {
+                list.addView(
+                    AutofillUiChrome.buildSectionHeader(this, getString(R.string.pn_af_all_logins), isFirst = !hasSection),
+                )
+                for (entry in filteredAll) {
+                    list.addView(credManPasswordRow(entry, targetLabel, isMatchedSite = false))
+                }
+            }
+            if (filteredMatches.isEmpty() && filteredAll.isEmpty()) {
+                list.addView(
+                    TextView(this).apply {
+                        text = getString(R.string.pn_af_no_matches)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                        setTextColor(color(R.color.pn_af_text_muted))
+                        setPadding(dp(4), dp(16), dp(4), dp(8))
+                    }
+                )
+                if (canAddLogin) {
+                    list.addView(
+                        AutofillUiChrome.buildPrimaryButton(
+                            this,
+                            "+ ${getString(R.string.pn_af_add_login)}",
+                            topMarginDp = 6,
+                        ) {
+                            renderCredManAddLoginForm(targetLabel, callingPackage, caller, fillableMatches, fillableAll)
+                        }
+                    )
+                }
             }
         }
+
+        populate("")
+        searchBox.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                populate(s?.toString() ?: "")
+            }
+        })
         cardContainer.addView(
             ScrollView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320))
                 addView(list)
             }
         )
+    }
+
+    private fun credManPasswordRow(
+        entry: FillLoginEntry,
+        fallbackLabel: String,
+        isMatchedSite: Boolean,
+    ): LinearLayout {
+        val badges = buildList {
+            if (entry.passkeys.isNotEmpty()) add(getString(R.string.pn_af_badge_passkey))
+            if (TotpGenerator.parse(entry.totp) != null) add(getString(R.string.pn_af_badge_totp))
+        }
+        return AutofillUiChrome.buildLoginTile(
+            context = this,
+            title = entry.name.ifBlank { fallbackLabel },
+            subtitle = entry.username,
+            isMatchedSite = isMatchedSite,
+            badges = badges,
+            onClick = { completePasswordCredential(entry) },
+        )
+    }
+
+    private fun renderCredManAddLoginForm(
+        targetLabel: String,
+        callingPackage: String,
+        caller: VerifiedCallerOrigin,
+        matches: List<FillLoginEntry>,
+        allItems: List<FillLoginEntry>,
+    ) {
+        cardContainer.visibility = View.VISIBLE
+        pinFallbackInput = null
+        cardContainer.removeAllViews()
+        cardContainer.addView(
+            AutofillUiChrome.buildBrandHeader(
+                context = this,
+                title = getString(R.string.pn_af_add_login),
+                subtitle = targetLabel,
+                isWebTarget = !caller.isNativeApk,
+                onCancel = { renderPasswordPicker(targetLabel, callingPackage, caller, matches, allItems) },
+            )
+        )
+        val handle = AutofillUiChrome.buildInlineAddLoginForm(
+            context = this,
+            initialName = caller.host ?: callingPackage.ifBlank { "" },
+            initialUrl = if (!caller.isNativeApk) caller.origin else "",
+            readOnlyPackageLabel = if (caller.isNativeApk) callingPackage else null,
+            isEditableWebUrl = !caller.isNativeApk,
+            initialUsername = "",
+            actionLabel = getString(R.string.pn_af_save_and_fill),
+        ) { name, enteredUrl, username, password ->
+            val account = meta?.account
+            val fillKey = activeFillKey
+            if (account.isNullOrBlank() || fillKey == null || password.isEmpty() || password.length > 1000) {
+                finishGetError(GetCredentialUnknownException("Autofill store unavailable"))
+                return@buildInlineAddLoginForm
+            }
+            val webUrl = if (!caller.isNativeApk) SaveActivity.normalizeWebUrl(enteredUrl) else ""
+            val androidUri = if (caller.isNativeApk && !caller.certSha256Hex.isNullOrBlank()) {
+                "androidapp://$callingPackage#sha256:${caller.certSha256Hex}"
+            } else {
+                null
+            }
+            val rowId = runCatching {
+                SaveActivity.sealLoginToOutbox(
+                    store = store,
+                    name = name,
+                    webUrl = webUrl,
+                    extraAndroidAppUri = androidUri,
+                    username = username,
+                    password = password,
+                )
+            }.getOrNull()
+            if (rowId == null) {
+                finishGetError(GetCredentialUnknownException("Could not save login"))
+                return@buildInlineAddLoginForm
+            }
+            val fallbackName = SiteMatcher.matchableHost(webUrl)
+                ?: caller.host
+                ?: callingPackage.ifBlank { username }
+            val entryUrls = buildList {
+                if (webUrl.isNotEmpty()) add(webUrl)
+                if (!androidUri.isNullOrBlank()) add(androidUri)
+            }
+            val optimistic = FillLoginEntry(
+                item = "pending:$rowId",
+                name = PasskeyAuthenticator.clipUtf16(name.trim().ifEmpty { fallbackName }, 1000),
+                pinned = false,
+                username = PasskeyAuthenticator.clipUtf16(username, 1000),
+                password = password,
+                totp = "",
+                urls = entryUrls,
+            )
+            runCatching { store.upsertPendingLogin(optimistic, fillKey, account) }
+            completePasswordFields(optimistic.username, password, "")
+        }
+        cardContainer.addView(
+            ScrollView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) }
+                addView(handle.content)
+            }
+        )
+    }
+
+    private fun renderPasswordCreateConfirm(
+        account: String,
+        callingPackage: String,
+        caller: VerifiedCallerOrigin,
+        initialUsername: String,
+        initialPassword: String,
+        matchingLogins: List<FillLoginEntry>,
+    ) {
+        cardContainer.visibility = View.VISIBLE
+        pinFallbackInput = null
+        cardContainer.removeAllViews()
+        val subtitle = caller.host ?: callingPackage
+        val exact = matchingLogins.firstOrNull {
+            initialUsername.isNotBlank() && it.username.equals(initialUsername, ignoreCase = true)
+        }
+        var selectedItemId: String? = exact?.item ?: matchingLogins.firstOrNull()?.item
+
+        val headerView = FrameLayout(this)
+        fun refreshHeaderAndAction(actionBtn: Button?) {
+            val isUpdate = selectedItemId != null
+            headerView.removeAllViews()
+            headerView.addView(
+                AutofillUiChrome.buildBrandHeader(
+                    context = this,
+                    title = getString(if (isUpdate) R.string.pn_af_update_title else R.string.pn_af_save_title),
+                    subtitle = subtitle,
+                    isWebTarget = !caller.isNativeApk,
+                    onCancel = { finishCancelled() },
+                )
+            )
+            actionBtn?.text = getString(if (isUpdate) R.string.pn_af_update_button else R.string.pn_af_save_button)
+        }
+
+        val formCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        cardContainer.addView(headerView)
+        formCol.addView(
+            TextView(this).apply {
+                text = getString(R.string.pn_af_save_subtitle)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(color(R.color.pn_af_text_muted))
+                setPadding(0, dp(8), 0, dp(6))
+            }
+        )
+
+        val defaultName = caller.host ?: callingPackage.ifBlank { initialUsername }
+        formCol.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_field_name)))
+        val nameInput = AutofillUiChrome.buildTextInput(this, defaultName, InputType.TYPE_CLASS_TEXT)
+        formCol.addView(nameInput)
+
+        var urlInput: EditText? = null
+        if (!caller.isNativeApk) {
+            formCol.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_website_label)))
+            urlInput = AutofillUiChrome.buildTextInput(
+                this,
+                caller.origin,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+            )
+            formCol.addView(urlInput)
+        } else if (callingPackage.isNotBlank()) {
+            formCol.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_website_label)))
+            formCol.addView(
+                TextView(this).apply {
+                    text = callingPackage
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setTextColor(color(R.color.pn_af_text_muted))
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.MIDDLE
+                    setPadding(dp(4), dp(4), dp(4), dp(8))
+                }
+            )
+        }
+
+        formCol.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_username_label)))
+        val userInput = AutofillUiChrome.buildTextInput(
+            this,
+            initialUsername,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        )
+        formCol.addView(userInput)
+
+        formCol.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_password_label)))
+        val passHandle = AutofillUiChrome.buildRevealablePasswordInput(
+            context = this,
+            initialPassword = initialPassword,
+            showGeneratorButton = false,
+        )
+        formCol.addView(passHandle.container)
+
+        var submitBtn: Button? = null
+        var refreshEnabledFn: (() -> Unit)? = null
+        if (matchingLogins.isNotEmpty()) {
+            formCol.addView(
+                AutofillUiChrome.buildSectionHeader(this, getString(R.string.pn_af_update_existing_login), isFirst = false)
+            )
+            val selectorView = buildLoginRadioSelector(
+                fallbackLabel = subtitle,
+                matchingLogins = matchingLogins,
+                initialSelection = selectedItemId,
+            ) { picked ->
+                selectedItemId = picked
+                refreshHeaderAndAction(submitBtn)
+                refreshEnabledFn?.invoke()
+            }
+            formCol.addView(selectorView)
+        }
+
+        submitBtn = AutofillUiChrome.buildPrimaryButton(
+            this,
+            getString(if (selectedItemId != null) R.string.pn_af_update_button else R.string.pn_af_save_button),
+            topMarginDp = 12,
+        ) {
+            val enteredUser = userInput.text.toString()
+            val enteredPass = passHandle.input.text.toString()
+            val enteredName = nameInput.text.toString()
+            val enteredUrl = urlInput?.text?.toString() ?: ""
+            val isUpdate = selectedItemId != null
+            val emptyInvalid = if (isUpdate) enteredPass.isEmpty() else (enteredUser.isEmpty() && enteredPass.isEmpty())
+            if (emptyInvalid || enteredPass.length > 1000) {
+                return@buildPrimaryButton
+            }
+            val target = selectedItemId?.let { id -> matchingLogins.firstOrNull { it.item == id } }
+            val fillKey = activeFillKey
+            val androidUri = if (caller.isNativeApk && !caller.certSha256Hex.isNullOrBlank()) {
+                "androidapp://$callingPackage#sha256:${caller.certSha256Hex}"
+            } else {
+                null
+            }
+            if (target == null) {
+                val cleanUrl = if (!caller.isNativeApk) SaveActivity.normalizeWebUrl(enteredUrl) else ""
+                val rowId = runCatching {
+                    SaveActivity.sealLoginToOutbox(
+                        store = store,
+                        name = enteredName,
+                        webUrl = cleanUrl,
+                        extraAndroidAppUri = androidUri,
+                        username = enteredUser,
+                        password = enteredPass,
+                    )
+                }.getOrNull()
+                if (rowId == null) {
+                    finishCreateError(CreateCredentialUnknownException("Could not save login to local outbox"))
+                    return@buildPrimaryButton
+                }
+                if (fillKey != null) {
+                    val entryUrls = buildList {
+                        if (cleanUrl.isNotEmpty()) add(cleanUrl)
+                        if (!androidUri.isNullOrBlank()) add(androidUri)
+                    }
+                    val optimistic = FillLoginEntry(
+                        item = "pending:$rowId",
+                        name = PasskeyAuthenticator.clipUtf16(enteredName.trim().ifEmpty { defaultName }, 1000),
+                        pinned = false,
+                        username = PasskeyAuthenticator.clipUtf16(enteredUser, 1000),
+                        password = enteredPass,
+                        totp = "",
+                        urls = entryUrls,
+                    )
+                    runCatching { store.upsertPendingLogin(optimistic, fillKey, account) }
+                }
+                clearActiveFillKey()
+                val resultIntent = Intent()
+                PendingIntentHandler.setCreateCredentialResponse(resultIntent, CreatePasswordResponse())
+                setResult(Activity.RESULT_OK, resultIntent)
+                finish()
+            } else {
+                val ok = performCredManPasswordUpdate(
+                    account = account,
+                    target = target,
+                    name = enteredName,
+                    enteredUrl = enteredUrl,
+                    username = enteredUser,
+                    password = enteredPass,
+                    caller = caller,
+                    androidUri = androidUri,
+                )
+                clearActiveFillKey()
+                if (ok) {
+                    val resultIntent = Intent()
+                    PendingIntentHandler.setCreateCredentialResponse(resultIntent, CreatePasswordResponse())
+                    setResult(Activity.RESULT_OK, resultIntent)
+                    finish()
+                } else {
+                    finishCreateError(CreateCredentialUnknownException("Could not update saved login"))
+                }
+            }
+        }
+
+        fun refreshEnabled() {
+            val pw = passHandle.input.text?.toString().orEmpty()
+            val usr = userInput.text?.toString().orEmpty()
+            val isUpdate = selectedItemId != null
+            val valid = if (isUpdate) {
+                pw.isNotEmpty() && pw.length <= 1000
+            } else {
+                (usr.isNotEmpty() || pw.isNotEmpty()) && pw.length <= 1000
+            }
+            submitBtn.isEnabled = valid
+            submitBtn.alpha = if (valid) 1f else 0.5f
+        }
+        refreshEnabledFn = ::refreshEnabled
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = refreshEnabled()
+        }
+        userInput.addTextChangedListener(watcher)
+        passHandle.input.addTextChangedListener(watcher)
+        refreshEnabled()
+        refreshHeaderAndAction(submitBtn)
+
+        formCol.addView(submitBtn)
+        cardContainer.addView(
+            ScrollView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                addView(formCol)
+            }
+        )
+    }
+
+    private fun performCredManPasswordUpdate(
+        account: String,
+        target: FillLoginEntry,
+        name: String,
+        enteredUrl: String,
+        username: String,
+        password: String,
+        caller: VerifiedCallerOrigin,
+        androidUri: String?,
+    ): Boolean {
+        val fillKey = activeFillKey ?: return false
+        val inboxPubB64 = meta?.inboxPublicB64 ?: return false
+        if (!FillCrypto.isValidUuid(target.item) || password.isEmpty() || password.length > 1000) return false
+        return runCatching {
+            val rowId = UUID.randomUUID().toString().lowercase(Locale.US)
+            val cleanUrl = if (!caller.isNativeApk) SaveActivity.normalizeWebUrl(enteredUrl) else ""
+            val clippedName = PasskeyAuthenticator.clipUtf16(name.trim().ifEmpty { target.name }, 1000)
+            val clippedUser = PasskeyAuthenticator.clipUtf16(username.ifEmpty { target.username }, 1000)
+            val setObj = JSONObject().apply {
+                put("password", password)
+                if (clippedName.isNotEmpty() && clippedName != target.name) {
+                    put("name", clippedName)
+                }
+                if (clippedUser.isNotEmpty() && clippedUser != target.username) {
+                    put("username", clippedUser)
+                }
+                val hasWebUrl = target.urls.any {
+                    it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+                }
+                if (!caller.isNativeApk && cleanUrl.isNotEmpty() && !hasWebUrl) {
+                    put("url", cleanUrl)
+                }
+            }
+            val rawBaseUrl = target.urls.firstOrNull {
+                it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
+            } ?: cleanUrl
+            val baseUrl = if (rawBaseUrl.length <= 4096) rawBaseUrl else ""
+            val needsAndroidPin = caller.isNativeApk &&
+                !androidUri.isNullOrBlank() &&
+                target.urls.none { it.equals(androidUri, ignoreCase = true) }
+
+            val editJson = JSONObject().apply {
+                put("v", 1)
+                put("id", rowId)
+                put("item", target.item)
+                put("set", setObj)
+                put("addPasskeys", JSONArray())
+                if (needsAndroidPin) {
+                    put("addExtraUrls", JSONArray().put(androidUri))
+                }
+                put(
+                    "base",
+                    JSONObject().apply {
+                        put("name", PasskeyAuthenticator.clipUtf16(target.name, 1000))
+                        put("username", PasskeyAuthenticator.clipUtf16(target.username, 1000))
+                        put("url", baseUrl)
+                    }
+                )
+                put(
+                    "phoneProof",
+                    FillCrypto.phoneLoginEditProof(fillKey, account, rowId, target.item, this),
+                )
+            }
+            val padded = FillCrypto.padJsonBytes(
+                editJson.toString().toByteArray(StandardCharsets.UTF_8),
+                maxBytes = 1_572_864,
+            )
+            val wire = FillCrypto.sealInbox(
+                plaintext = padded,
+                inboxPublic = PnBase64.decode(inboxPubB64),
+                account = account,
+                rowId = rowId,
+                kind = "loginedit",
+            )
+            store.writeOutboxItem(rowId, "loginedit", wire)
+
+            val nextUrls = buildList {
+                addAll(target.urls)
+                if (cleanUrl.isNotEmpty() && none { it == cleanUrl }) add(cleanUrl)
+                if (needsAndroidPin && !androidUri.isNullOrBlank()) add(androidUri)
+            }
+            val optimistic = target.copy(
+                name = clippedName.ifEmpty { target.name },
+                username = clippedUser,
+                password = password,
+                urls = nextUrls,
+            )
+            store.upsertPendingLogin(optimistic, fillKey, account)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun buildLoginRadioSelector(
+        fallbackLabel: String,
+        matchingLogins: List<FillLoginEntry>,
+        initialSelection: String?,
+        onSelectChanged: (String?) -> Unit,
+    ): LinearLayout {
+        var selectedItemId = initialSelection
+        val optionsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(8))
+        }
+        fun renderOptions() {
+            optionsContainer.removeAllViews()
+            for (entry in matchingLogins) {
+                val chosen = selectedItemId == entry.item
+                optionsContainer.addView(
+                    LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = ContextCompat.getDrawable(this@PasskeyActivity, R.drawable.pn_autofill_input_bg)
+                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ).apply { bottomMargin = dp(6) }
+                        setOnClickListener {
+                            selectedItemId = entry.item
+                            onSelectChanged(selectedItemId)
+                            renderOptions()
+                        }
+
+                        val labels = LinearLayout(this@PasskeyActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        }
+                        labels.addView(
+                            TextView(this@PasskeyActivity).apply {
+                                text = entry.name.ifBlank { fallbackLabel }
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                                setTypeface(null, Typeface.BOLD)
+                                setTextColor(color(R.color.pn_af_text))
+                                maxLines = 1
+                                ellipsize = TextUtils.TruncateAt.END
+                            }
+                        )
+                        if (entry.username.isNotBlank()) {
+                            labels.addView(
+                                TextView(this@PasskeyActivity).apply {
+                                    text = entry.username
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                                    setTextColor(color(R.color.pn_af_text_muted))
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.MIDDLE
+                                }
+                            )
+                        }
+                        addView(labels)
+                        addView(
+                            TextView(this@PasskeyActivity).apply {
+                                text = if (chosen) "\u2713" else ""
+                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                                setTypeface(null, Typeface.BOLD)
+                                setTextColor(color(R.color.pn_af_accent))
+                                setPadding(dp(8), 0, 0, 0)
+                            }
+                        )
+                    }
+                )
+            }
+
+            val createNewChosen = selectedItemId == null
+            optionsContainer.addView(
+                LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = ContextCompat.getDrawable(this@PasskeyActivity, R.drawable.pn_autofill_input_bg)
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                    setOnClickListener {
+                        selectedItemId = null
+                        onSelectChanged(null)
+                        renderOptions()
+                    }
+                    addView(
+                        TextView(this@PasskeyActivity).apply {
+                            text = getString(R.string.pn_af_create_new_login)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(color(R.color.pn_af_text))
+                            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        }
+                    )
+                    addView(
+                        TextView(this@PasskeyActivity).apply {
+                            text = if (createNewChosen) "\u2713" else ""
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                            setTypeface(null, Typeface.BOLD)
+                            setTextColor(color(R.color.pn_af_accent))
+                            setPadding(dp(8), 0, 0, 0)
+                        }
+                    )
+                }
+            )
+        }
+        renderOptions()
+        return optionsContainer
     }
 
     private fun renderPasskeyCreateConfirm(
@@ -1462,105 +2069,13 @@ class PasskeyActivity : AppCompatActivity() {
         var selectedItemId: String? = exact?.item ?: if (userName.isBlank()) matchingLogins.firstOrNull()?.item else null
 
         if (matchingLogins.isNotEmpty()) {
-            val optionsContainer = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, 0, 0, dp(12))
+            val optionsContainer = buildLoginRadioSelector(
+                fallbackLabel = rpId,
+                matchingLogins = matchingLogins,
+                initialSelection = selectedItemId,
+            ) { picked ->
+                selectedItemId = picked
             }
-            fun renderOptions() {
-                optionsContainer.removeAllViews()
-                for (entry in matchingLogins) {
-                    val chosen = selectedItemId == entry.item
-                    optionsContainer.addView(
-                        LinearLayout(this).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = Gravity.CENTER_VERTICAL
-                            background = ContextCompat.getDrawable(this@PasskeyActivity, R.drawable.pn_autofill_input_bg)
-                            setPadding(dp(12), dp(10), dp(12), dp(10))
-                            layoutParams = LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ).apply { bottomMargin = dp(6) }
-                            setOnClickListener {
-                                selectedItemId = entry.item
-                                renderOptions()
-                            }
-
-                            val labels = LinearLayout(this@PasskeyActivity).apply {
-                                orientation = LinearLayout.VERTICAL
-                                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                            }
-                            labels.addView(
-                                TextView(this@PasskeyActivity).apply {
-                                    text = entry.name.ifBlank { rpId }
-                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                                    setTypeface(null, Typeface.BOLD)
-                                    setTextColor(color(R.color.pn_af_text))
-                                    maxLines = 1
-                                    ellipsize = TextUtils.TruncateAt.END
-                                }
-                            )
-                            if (entry.username.isNotBlank()) {
-                                labels.addView(
-                                    TextView(this@PasskeyActivity).apply {
-                                        text = entry.username
-                                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                                        setTextColor(color(R.color.pn_af_text_muted))
-                                        maxLines = 1
-                                        ellipsize = TextUtils.TruncateAt.MIDDLE
-                                    }
-                                )
-                            }
-                            addView(labels)
-                            addView(
-                                TextView(this@PasskeyActivity).apply {
-                                    text = if (chosen) "\u2713" else ""
-                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                                    setTypeface(null, Typeface.BOLD)
-                                    setTextColor(color(R.color.pn_af_accent))
-                                    setPadding(dp(8), 0, 0, 0)
-                                }
-                            )
-                        }
-                    )
-                }
-
-                val createNewChosen = selectedItemId == null
-                optionsContainer.addView(
-                    LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        background = ContextCompat.getDrawable(this@PasskeyActivity, R.drawable.pn_autofill_input_bg)
-                        setPadding(dp(12), dp(10), dp(12), dp(10))
-                        layoutParams = LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        )
-                        setOnClickListener {
-                            selectedItemId = null
-                            renderOptions()
-                        }
-                        addView(
-                            TextView(this@PasskeyActivity).apply {
-                                text = getString(R.string.pn_af_create_new_login)
-                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                                setTypeface(null, Typeface.BOLD)
-                                setTextColor(color(R.color.pn_af_text))
-                                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                            }
-                        )
-                        addView(
-                            TextView(this@PasskeyActivity).apply {
-                                text = if (createNewChosen) "\u2713" else ""
-                                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                                setTypeface(null, Typeface.BOLD)
-                                setTextColor(color(R.color.pn_af_accent))
-                                setPadding(dp(8), 0, 0, 0)
-                            }
-                        )
-                    }
-                )
-            }
-            renderOptions()
             cardContainer.addView(
                 ScrollView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -1570,19 +2085,13 @@ class PasskeyActivity : AppCompatActivity() {
         }
 
         cardContainer.addView(
-            Button(this).apply {
-                text = getString(R.string.pn_af_create_passkey_button)
-                isAllCaps = false
-                background = roundedFill(color(R.color.pn_af_accent), dp(10))
-                setTextColor(color(R.color.pn_af_accent_text))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-                setOnClickListener {
-                    val chosen = selectedItemId?.let { id -> matchingLogins.firstOrNull { it.item == id } }
-                    onConfirm(chosen)
-                }
+            AutofillUiChrome.buildPrimaryButton(
+                this,
+                getString(R.string.pn_af_create_passkey_button),
+                topMarginDp = 4,
+            ) {
+                val chosen = selectedItemId?.let { id -> matchingLogins.firstOrNull { it.item == id } }
+                onConfirm(chosen)
             }
         )
     }

@@ -1,6 +1,7 @@
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import i18n from './i18n';
 import { CARD_MENU_EVENT, cardPlace, moveCard, type CardMenuDetail } from './kanban';
+import { loadLocalSettings } from './userSettings';
 
 /**
  * The grip of a Kanban card. A drag moves the card to another place in its
@@ -151,7 +152,7 @@ export function dragCard(event: PointerEvent, item: HTMLElement, getPos: () => n
     }
     if (drop && target && editor.isEditable) {
       const tr = editor.state.tr;
-      if (moveCard(tr, pos, target.column, target.index)) editor.view.dispatch(tr);
+      if (moveCard(tr, pos, target.column, target.index, { stampDone: loadLocalSettings().taskDoneStamp })) editor.view.dispatch(tr);
     }
   };
   const onUp = (e: PointerEvent) => { if (e.pointerId === pointerId) finish(true); };

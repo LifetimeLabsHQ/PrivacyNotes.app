@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { CaretDown, CaretLeft } from '../icons';
+import { TOUCH_ROW } from '../touchTarget';
 import { Button, IconButton } from './Button';
 import { Popover } from './misc';
 
@@ -71,23 +72,24 @@ export function ItemSwitcher({ items, currentId, label, onPick }: {
   };
   return (
     <>
-      <span ref={anchor} className="inline-flex min-w-0">
+      <span ref={anchor} className="inline-flex min-w-0 max-w-full">
       <Button
         icon={current.tile(20)}
         aria-haspopup="listbox"
         aria-expanded={open}
+        className="min-w-0 max-w-full"
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
           if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
         }}
       >
-        <span className="truncate">{current.name}</span>
+        <span className="min-w-0 truncate">{current.name}</span>
         <CaretDown aria-hidden="true" className="shrink-0 text-pn-muted" />
       </Button>
       </span>
-      <Popover open={open} anchorRef={anchor} onClose={() => setOpen(false)} className="w-80">
-        <div role="listbox" aria-label={label} className="max-h-80 overflow-y-auto py-1">
+      <Popover open={open} anchorRef={anchor} onClose={() => setOpen(false)} title={label} className="w-80">
+        <div role="listbox" aria-label={label} className="sm:max-h-80 overflow-y-auto py-1">
           {items.map((x) => (
             <button
               key={x.id}
@@ -95,11 +97,11 @@ export function ItemSwitcher({ items, currentId, label, onPick }: {
               role="option"
               aria-selected={x.id === currentId}
               onClick={() => { setOpen(false); onPick(x.id); }}
-              className={`w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-start text-body ${x.id === currentId ? 'bg-accent/10 text-accent-strong' : 'text-pn hover:bg-pn/5'}`}
+              className={`w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 ${TOUCH_ROW} text-start text-body ${x.id === currentId ? 'bg-accent/10 text-accent-strong' : 'text-pn hover:bg-pn/5'}`}
             >
               {x.tile(22)}
               {/* The name always shows in full; a long value (a set of emotions) is the part that gives way. */}
-              <span className="shrink-0 whitespace-nowrap">{x.name}</span>
+              <span className="min-w-0 break-words sm:shrink-0 sm:whitespace-nowrap">{x.name}</span>
               {x.detail != null && <span className="flex-1 min-w-0 truncate text-end text-small text-pn-muted tabular-nums">{x.detail}</span>}
             </button>
           ))}

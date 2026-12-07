@@ -50,6 +50,7 @@ import {
 import {
   Badge,
   Button,
+  ButtonRow,
   Callout,
   CloseButton,
   ContextMenu,
@@ -71,6 +72,7 @@ import {
   SETTINGS_HELP,
   SETTINGS_TRACK,
   SectionEyebrow,
+  Select,
   SettingsSegmented,
   SettingsTabStrip,
   Snackbar,
@@ -117,7 +119,8 @@ import { openExternal } from '../openExternal';
 import { loadPlaces, type PlaceList } from '../placeSearch';
 import { listOf } from '../scheduleText';
 import { folderSpaces, foldersIn, inSpace, type SpaceView } from '../spaces';
-import { SpaceSwitch } from '../SpaceSwitch';
+import { useSpaces } from '../SpacesContext';
+import { SpaceMenu } from '../SpaceSwitch';
 import { sortTags } from '../tagOrder';
 import { textMatcher } from '../textMatch';
 import { useTheme } from '../theme';
@@ -258,7 +261,7 @@ export interface GraphModalProps {
   initialRequestTick?: number;
   /** True when Spaces is enabled on this account (Pro or Demo with Spaces on). */
   spacesEnabled?: boolean;
-  /** Currently active workspace space (`all`, `personal`, or `work`). */
+  /** Currently active workspace space (`all` or any active space). */
   activeSpace?: SpaceView;
   /** True for Pro accounts (controls Places Pro mark; demo unlocks via proUnlocked). */
   isPro?: boolean;
@@ -391,12 +394,13 @@ export function GraphModal({
   const locale = activeLocale();
   const isTouch = useIsTouchDevice();
   const placesUnlocked = proUnlocked(isPro);
+  const { liveIds, liveSpaces } = useSpaces();
 
   const canvasRef = useRef<GraphCanvasHandle | null>(null);
   const focusPinNonceRef = useRef(1);
   const spaceOfFolder = useMemo(
-    () => folderSpaces(folders, itemStyles),
-    [folders, itemStyles],
+    () => folderSpaces(folders, itemStyles, liveIds),
+    [folders, itemStyles, liveIds],
   );
   const [spaceFilter, setSpaceFilter] = useState<SpaceView>(() => {
     if (!spacesEnabled) return 'all';
@@ -420,6 +424,10 @@ export function GraphModal({
       setSpaceFilter(spacesEnabled ? activeSpace : 'all');
     }
   }, [spacesEnabled, activeSpace]);
+
+  useEffect(() => {
+    if (spaceFilter !== 'all' && !liveIds.has(spaceFilter)) setSpaceFilter('all');
+  }, [spaceFilter, liveIds]);
 
   const [lens, setLensState] = useState<GraphLens>(() => {
     const start = initialLens ?? readSavedLens();
@@ -524,6 +532,12 @@ export function GraphModal({
   const [newViewName, setNewViewName] = useState('');
   const [renamingViewId, setRenamingViewId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  // A save, update or rename refused for size: the popover stays open with this line.
+  const [viewTooLarge, setViewTooLarge] = useState(false);
+  // However the popover closes (Escape, a picked view, Reset, the Views button), the line goes with it.
+  useEffect(() => {
+    if (!viewsOpen) setViewTooLarge(false);
+  }, [viewsOpen]);
 
   // Graph lens controls state
   const [colorBy, setColorBy] = useState<GraphColorBy>(() => initialRestoredView?.state.colorBy ?? DEFAULT_GRAPH_VIEW_STATE.colorBy);
@@ -662,6 +676,11 @@ export function GraphModal({
     const trimmed = newViewName.trim().slice(0, GRAPH_VIEW_NAME_MAX);
     if (!trimmed || !canSaveGraphView(effectiveGraphViews)) return;
     const id = newGraphViewId();
+    if (saveGraphView(effectiveGraphViews, trimmed, currentViewState, id).id === null) {
+      setViewTooLarge(true);
+      return;
+    }
+    setViewTooLarge(false);
     updateGraphViews((prev) => saveGraphView(prev, trimmed, currentViewState, id).views);
     setActiveViewId(id);
     writeSavedActiveViewId(id);
@@ -672,10 +691,15 @@ export function GraphModal({
 
   const handleUpdateActiveView = useCallback(() => {
     if (!activeView) return;
+    if (saveGraphView(effectiveGraphViews, activeView.name, currentViewState, activeView.id).id === null) {
+      setViewTooLarge(true);
+      return;
+    }
+    setViewTooLarge(false);
     updateGraphViews((prev) => saveGraphView(prev, activeView.name, currentViewState, activeView.id).views);
     setViewsOpen(false);
     setToast({ message: t('notes:graph.viewUpdatedToast', { name: activeView.name }) });
-  }, [activeView, currentViewState, updateGraphViews, t]);
+  }, [activeView, effectiveGraphViews, currentViewState, updateGraphViews, t]);
 
   const handleDeleteView = useCallback(
     (view: SavedGraphView) => {
@@ -693,12 +717,17 @@ export function GraphModal({
   const handleCommitRenameView = useCallback(
     (view: SavedGraphView) => {
       const trimmed = renameDraft.trim().slice(0, GRAPH_VIEW_NAME_MAX);
+      if (trimmed && trimmed !== view.name && saveGraphView(effectiveGraphViews, trimmed, view.state, view.id).id === null) {
+        setViewTooLarge(true);
+        return;
+      }
+      setViewTooLarge(false);
       setRenamingViewId(null);
       if (!trimmed || trimmed === view.name) return;
       updateGraphViews((prev) => saveGraphView(prev, trimmed, view.state, view.id).views);
       setToast({ message: t('notes:graph.viewRenamedToast', { name: trimmed }) });
     },
-    [renameDraft, updateGraphViews, t],
+    [renameDraft, effectiveGraphViews, updateGraphViews, t],
   );
 
   // Chronological replay state
@@ -1422,11 +1451,10 @@ export function GraphModal({
 
   const spaceOptions = useMemo(
     () => [
-      { value: 'all' as const, label: t('shell:spaces.all') },
-      { value: 'personal' as const, label: t('shell:spaces.personal') },
-      { value: 'work' as const, label: t('shell:spaces.work') },
+      { value: 'all' as SpaceView, label: t('shell:spaces.allSpaces') },
+      ...liveSpaces.map((s) => ({ value: s.id as SpaceView, label: s.name })),
     ],
-    [t],
+    [liveSpaces, t],
   );
 
   const colorByOptions = useMemo(
@@ -1692,16 +1720,12 @@ export function GraphModal({
           </div>
         )}
 
-        {/* Uniform 2-column action grid */}
-        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+        {/* Two-column action grid when labels fit, stacked below each other when they do not */}
+        <ButtonRow gap="gap-1.5" className="pt-0.5">
           <Button
             action="open"
             variant="primary"
-            className={
-              (lens === 'places' && (note.locked === 1 || isEditingPlace))
-                ? 'col-span-2 w-full justify-center'
-                : 'w-full justify-center'
-            }
+            className="w-full justify-center"
             onClick={() => (docked ? onOpenNote(note.id, { keepOpen: true }) : onOpenNote(note.id))}
           >
             {t('shell:contacts.open')}
@@ -1735,17 +1759,17 @@ export function GraphModal({
           {lens === 'graph' && isPinned && (
             <Button
               icon={<PushPinSlash aria-hidden="true" />}
-              className="col-span-2 w-full justify-center"
+              className="w-full justify-center"
               onClick={() => handleUnpinNode(note.id)}
             >
               {t('notes:graph.unpinPosition')}
             </Button>
           )}
-        </div>
+        </ButtonRow>
 
         {/* External map links (OpenStreetMap + Google Maps) + GPX download for tracks */}
         {lens === 'places' && activeLoc && (
-          <div className="grid grid-cols-2 gap-1.5">
+          <ButtonRow gap="gap-1.5">
             <Button
               action="open"
               className="w-full justify-center"
@@ -1765,7 +1789,7 @@ export function GraphModal({
             {placedMatch?.track && (
               <Button
                 icon={<DownloadSimple aria-hidden="true" />}
-                className="col-span-2 w-full justify-center"
+                className="w-full justify-center"
                 onClick={() => {
                   const tr = placedMatch.track;
                   if (!tr) return;
@@ -1777,12 +1801,12 @@ export function GraphModal({
                 {t('notes:location.downloadGpx')}
               </Button>
             )}
-          </div>
+          </ButtonRow>
         )}
 
         {/* Contact quick actions */}
         {isContact && (contact?.phones[0] || contact?.emails[0]) && (
-          <div className="grid grid-cols-2 gap-1.5">
+          <ButtonRow gap="gap-1.5">
             {contact?.phones[0] && (
               <>
                 <Button
@@ -1804,13 +1828,13 @@ export function GraphModal({
             {contact?.emails[0] && (
               <Button
                 icon={<EnvelopeSimple aria-hidden="true" />}
-                className="col-span-2 w-full justify-center"
+                className="w-full justify-center"
                 onClick={() => openExternal(`mailto:${contact.emails[0]!.value}`)}
               >
                 {t('shell:contacts.sendEmail')}
               </Button>
             )}
-          </div>
+          </ButtonRow>
         )}
 
         {/* Inline LocationPanel editor on Places lens */}
@@ -1940,7 +1964,7 @@ export function GraphModal({
       title={t('notes:graph.workspaceTitle')}
       headerExtra={
         spacesEnabled ? (
-          <SpaceSwitch active={spaceFilter} onChange={handleSpaceFilterChange} locked={!isPro} />
+          <SpaceMenu active={spaceFilter} onChange={handleSpaceFilterChange} locked={!isPro} footer={false} compact />
         ) : undefined
       }
       onClose={onClose}
@@ -2427,7 +2451,10 @@ export function GraphModal({
                                 value={renameDraft}
                                 onValueChange={setRenameDraft}
                                 onCommit={() => handleCommitRenameView(view)}
-                                onCancel={() => setRenamingViewId(null)}
+                                onCancel={() => {
+                                  setRenamingViewId(null);
+                                  setViewTooLarge(false);
+                                }}
                                 onFocus={(e) => e.currentTarget.select()}
                                 maxLength={GRAPH_VIEW_NAME_MAX}
                                 aria-label={t('common:actions.rename')}
@@ -2517,6 +2544,7 @@ export function GraphModal({
                       {t('notes:graph.viewLimitReached', { count: GRAPH_VIEW_MAX })}
                     </p>
                   )}
+                  {viewTooLarge && <StatusLine tone="danger">{t('notes:graph.viewTooLarge')}</StatusLine>}
                   {(activeView || hasNonDefaultFilters) && (
                     <Button
                       icon={<ArrowCounterClockwise aria-hidden="true" />}
@@ -2554,19 +2582,17 @@ export function GraphModal({
                     <>
                       <div className="flex flex-col gap-1.5">
                         <SectionEyebrow>{t('shell:spaces.label')}</SectionEyebrow>
-                        <div role="group" aria-label={t('shell:spaces.label')} className={SETTINGS_TRACK}>
+                        <Select
+                          size="sm"
+                          aria-label={t('shell:spaces.label')}
+                          value={spaceFilter}
+                          onChange={(e) => handleSpaceFilterChange(e.target.value as SpaceView)}
+                          className="w-full"
+                        >
                           {spaceOptions.map((o) => (
-                            <button
-                              key={o.value}
-                              type="button"
-                              aria-pressed={spaceFilter === o.value}
-                              onClick={() => handleSpaceFilterChange(o.value)}
-                              className={settingsSegClass(spaceFilter === o.value, true)}
-                            >
-                              {o.label}
-                            </button>
+                            <option key={o.value} value={o.value}>{o.label}</option>
                           ))}
-                        </div>
+                        </Select>
                       </div>
                       <Divider />
                     </>

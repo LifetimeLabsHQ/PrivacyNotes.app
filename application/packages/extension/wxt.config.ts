@@ -25,6 +25,8 @@ const WEB_SOURCES = [
   'packages/web/src/version.ts',
   'packages/web/src/i18n.ts',
   'packages/web/src/index.css',
+  'packages/web/src/fonts.css',
+  'packages/web/src/fonts/**',
   'packages/web/src/typeScale.css',
   'packages/web/src/ui/**',
   // The extension's own catalog, and every namespace a borrowed key names.
@@ -181,45 +183,78 @@ export default defineConfig({
     // (owner, 2026-11-11, after Bitwarden's four plus keys to set).
     // A Chromium browser on Windows does not give out Alt+Shift+P, and a
     // command that suggests it gets no key at all, so Save as note suggests
-    // M there.
+    // M there. On macOS, Option+Shift+<letter> types Unicode symbols (e.g.
+    // Option+Shift+L inserts Ò) whenever a text input is focused, which blocks
+    // filling autofocused forms and cycling after fill focuses the password
+    // field; Command+Shift+L clashes with Bitwarden and is dropped by Chromium.
+    // MacCtrl+Shift (⌃⇧) never types into inputs and clashes with neither.
     // Spec: docs/internal/plans/browser-extension-build.md (section 3.5)
     commands: {
       _execute_action: {
-        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+S' } } : {}),
+        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+S', mac: 'MacCtrl+Shift+S' } } : {}),
         description: '__MSG_commandOpen__',
       },
       'copy-login': {
-        suggested_key: { default: 'Alt+Shift+L' },
+        suggested_key: { default: 'Alt+Shift+L', mac: 'MacCtrl+Shift+L' },
         description: '__MSG_commandCopyLogin__',
       },
       'save-note': {
-        suggested_key: { default: 'Alt+Shift+P', windows: 'Alt+Shift+M' },
+        suggested_key: { default: 'Alt+Shift+P', windows: 'Alt+Shift+M', mac: 'MacCtrl+Shift+P' },
         description: '__MSG_commandSaveNote__',
       },
       'lock-vault': {
-        suggested_key: { default: 'Alt+Shift+K' },
+        suggested_key: { default: 'Alt+Shift+K', mac: 'MacCtrl+Shift+K' },
         description: '__MSG_commandLock__',
       },
       'generate-password': {
-        suggested_key: { default: 'Alt+Shift+G' },
+        suggested_key: { default: 'Alt+Shift+G', mac: 'MacCtrl+Shift+G' },
         description: '__MSG_commandGenerate__',
       },
       'save-bookmark': {
-        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+B' } } : {}),
+        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+B', mac: 'MacCtrl+Shift+B' } } : {}),
         description: '__MSG_commandSaveBookmark__',
       },
       'save-tabs': {
-        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+T' } } : {}),
+        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+T', mac: 'MacCtrl+Shift+T' } } : {}),
         description: '__MSG_commandSaveTabs__',
       },
       // Spec: docs/internal/specs/quick-note-694.md (section 4.1)
       'new-note': {
-        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+N' } } : {}),
+        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+N', mac: 'MacCtrl+Shift+N' } } : {}),
         description: '__MSG_commandNewNote__',
+      },
+      'add-login': {
+        ...(browser === 'firefox' ? { suggested_key: { default: 'Alt+Shift+A', mac: 'MacCtrl+Shift+A' } } : {}),
+        description: '__MSG_commandAddLogin__',
       },
     },
     // "pn" in the address bar searches the local copy; nothing leaves the browser.
     omnibox: { keyword: 'pn' },
+    // Scoped strictly to the inline autofill overlay frames; popup, biometric,
+    // offscreen, fill.js, and passkey scripts stay private.
+    // Spec: docs/internal/specs/inline-autofill-menu.md (section 2.3)
+    web_accessible_resources: [
+      {
+        resources: ['inline-shell.html'],
+        matches: ['http://*/*', 'https://*/*'],
+        ...(browser === 'firefox' ? {} : { use_dynamic_url: true }),
+      },
+      {
+        // Sandboxed inner frames (`origin: null`) load their classic JS/CSS via
+        // relative extension URLs inside `inline-shell.html`; Chromium requires
+        // them listed without `use_dynamic_url` because sandboxed frames resolve
+        // relative paths against the static extension origin.
+        resources: [
+          'inline-button.html',
+          'inline-button.js',
+          'inline-list.html',
+          'inline-list.js',
+          'inline-notify.html',
+          'inline-notify.js',
+        ],
+        matches: ['http://*/*', 'https://*/*'],
+      },
+    ],
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {
@@ -230,6 +265,13 @@ export default defineConfig({
             },
           },
         }
-      : {}),
+      : {
+          sandbox: {
+            pages: ['inline-button.html', 'inline-list.html', 'inline-notify.html'],
+          },
+          content_security_policy: {
+            sandbox: "sandbox allow-scripts; script-src 'self'; img-src 'self' https://privacynotes.app data:; style-src 'self' 'unsafe-inline'",
+          },
+        }),
   }),
 });

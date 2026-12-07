@@ -27,7 +27,8 @@
 import { useContext, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type UIEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { AppWindow, ArrowCounterClockwise, Check, File, Folder, Globe, Hash, Heartbeat, Image, Palette, Shapes, Star, Trash, Upload, X } from '../icons';
+import { AppWindow, ArrowCounterClockwise, Briefcase, Check, Cube, File, Folder, Globe, Hash, Heartbeat, House, Image, Palette, Shapes, Star, Trash, Upload, X } from '../icons';
+import type { SpaceDefaultIcon } from '../spaces';
 import { keepTabInside, useWindowFocus } from '../ui/Modal';
 import { ColorSwatchRow } from '../ColorSwatch';
 import { useEscapeToClose } from '../useEscapeToClose';
@@ -118,18 +119,17 @@ function splitEmojiMeta(raw: string | undefined): [name: string, words: string] 
 }
 
 export interface LookTarget {
-  /** A tracker is icon-only, as a note is: its color has its own swatches.
-   *  `insert` puts the pick into a note's text (Insert > Icons & logos): no
-   *  look of its own, so no "Use default". */
-  kind: 'folder' | 'tag' | 'note' | 'tracker' | 'insert' | 'calendar';
-  /** `folderLookKey(id)`, `tagLookKey(tag)`, `noteLookKey(id)` or, for a
-   *  subscribed calendar (#811), `feedLookKey(id)`: an icon and a color its
-   *  events wear, with no switch for notes and no note color setting. */
+  /** A tracker, note, insert, or space is icon-only: no Color tab. */
+  kind: 'folder' | 'tag' | 'note' | 'tracker' | 'insert' | 'calendar' | 'space';
+  /** `folderLookKey(id)`, `tagLookKey(tag)`, `noteLookKey(id)`, `feedLookKey(id)`,
+   *  or synthetic `space:draft` for a space icon pick. */
   lookKey: string;
   /** The folder id, for a folder target. */
   folderId?: string;
   name: string;
   favorite?: boolean;
+  /** Default Phosphor icon when `kind === 'space'`. */
+  defaultIcon?: SpaceDefaultIcon;
 }
 
 export function LookPicker({
@@ -172,7 +172,7 @@ export function LookPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { customIcons = {}, onCustomIconsChange } = useContext(LooksContext);
-  const iconOnly = target.kind === 'note' || target.kind === 'tracker' || target.kind === 'insert';
+  const iconOnly = target.kind === 'note' || target.kind === 'tracker' || target.kind === 'insert' || target.kind === 'space';
   const showCustomTab = target.kind !== 'insert' && !!onCustomIconsChange;
   const [tab, setTab] = useState<'icon' | 'logo' | 'emoji' | 'custom' | 'color'>(() => {
     const current = lookOf(styles, target.lookKey).icon;
@@ -434,7 +434,19 @@ export function LookPicker({
 
   const previewIcon = hoverIcon ?? look.icon;
   const previewPaths = useLookPaths(previewIcon, customIcons);
-  const DefaultGlyph = target.kind === 'folder' ? Folder : target.kind === 'note' ? File : target.kind === 'tracker' ? Heartbeat : target.kind === 'insert' ? Shapes : target.kind === 'calendar' ? Globe : target.favorite ? Star : Hash;
+  const DefaultGlyph = target.kind === 'folder'
+    ? Folder
+    : target.kind === 'note'
+      ? File
+      : target.kind === 'tracker'
+        ? Heartbeat
+        : target.kind === 'insert'
+          ? Shapes
+          : target.kind === 'calendar'
+            ? Globe
+            : target.kind === 'space'
+              ? (target.defaultIcon === 'house' ? House : target.defaultIcon === 'briefcase' ? Briefcase : Cube)
+              : target.favorite ? Star : Hash;
   const caption = hoverIcon
     ? iconName(hoverIcon)
     : target.kind === 'folder'
@@ -447,7 +459,9 @@ export function LookPicker({
             ? ''
             : target.kind === 'calendar'
               ? tShell('tagsRail.calendar')
-              : t('captionTag');
+              : target.kind === 'space'
+                ? tShell('spaces.label')
+                : t('captionTag');
   // A note's color belongs to the note menu, so its reset leaves the color.
   const reset: Partial<Record<LookAttr, null>> = iconOnly ? { icon: null } : { icon: null, color: null, notes: null };
   const resettable = iconOnly ? !!look.icon : !!look.icon || !!look.color;
@@ -819,7 +833,7 @@ export function LookPicker({
       onDrop={onCustomDrop}
     >
       <label
-        className={`flex items-center gap-3 rounded-lg border border-dashed px-3.5 py-3 transition ${
+        className={`relative flex items-center gap-3 rounded-lg border border-dashed px-3.5 py-3 transition ${
           customBusy || atCustomCap
             ? 'border-divider/60 bg-surface-2/40 opacity-60 cursor-not-allowed'
             : customDragOver

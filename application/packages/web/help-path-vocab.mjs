@@ -53,11 +53,14 @@ export function parseExemptions(src) {
 /**
  * The settings categories whose label lives outside notes:settings, read out
  * of settingsCategories.tsx as [namespace, key] pairs ("Hotkeys" is
- * landing:about.tabs.hotkeys). A short key there belongs to notes:settings,
- * which pathVocab reads whole anyway.
+ * landing:about.tabs.hotkeys; "Templates" is notes:templates.title). A key
+ * starting with `settings.` belongs to notes:settings, which pathVocab reads
+ * whole anyway.
  */
 export function parseCategoryKeys(src) {
-  return [...src.matchAll(/label: t\('([a-zA-Z]+):([A-Za-z0-9_.]+)'/g)].map((m) => [m[1], m[2]]);
+  return [...src.matchAll(/label: t\('(?:([a-zA-Z]+):)?([A-Za-z0-9_.]+)'/g)]
+    .filter((m) => m[1] || !m[2].startsWith('settings.'))
+    .map((m) => [m[1] ?? 'notes', m[2]]);
 }
 
 /** The string a reader of `locale` actually sees for `qualifiedKey`. */

@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type RefO
 import { useTranslation } from 'react-i18next';
 import { Eye, EyeSlash } from './icons';
 import { isImeComposing } from './imeComposing';
+import { dismissLockKeyboard, requestLockKeyboard, subscribeLockKeyboard } from './lockKeyboard';
 import { PinInput, type PinInputHandle } from './PinInput';
 import type { SecretKind } from './secretKind';
 
@@ -17,6 +18,8 @@ type Props = {
   compact?: boolean;
   /** PIN boxes only (PinInput): the passcode field fills its row already. */
   fill?: boolean;
+  /** True while the iOS native lock-screen keyboard helper owns first responder. */
+  nativeFocused?: boolean;
 };
 
 /**
@@ -32,7 +35,7 @@ const HIDDEN_TEXT = { color: 'transparent', caretColor: 'transparent' } as const
  * choice to show is not remembered: every field starts masked.
  */
 export const PasscodeInput = forwardRef<PinInputHandle, Props>(function PasscodeInput(
-  { value, onChange, onSubmit, autoFocus = false, disabled = false, ariaLabel, compact = false },
+  { value, onChange, onSubmit, autoFocus = false, disabled = false, ariaLabel, compact = false, nativeFocused = false },
   ref,
 ) {
   const { t } = useTranslation('security');
@@ -103,7 +106,7 @@ export const PasscodeInput = forwardRef<PinInputHandle, Props>(function Passcode
         disabled={disabled}
         style={mask ? HIDDEN_TEXT : undefined}
         aria-label={ariaLabel ?? t('security:pinTab.kindPasscode')}
-        className={`peer w-full rounded-md bg-track text-pn border border-divider focus:border-accent dark:focus:border-accent font-mono focus:outline-none disabled:cursor-not-allowed ps-3 pe-11 ${compact ? 'h-12' : 'h-14'} ${textSize}`}
+        className={`peer w-full rounded-md bg-track text-pn border ${nativeFocused ? 'border-accent dark:border-accent' : 'border-divider focus:border-accent dark:focus:border-accent'} font-mono focus:outline-none disabled:cursor-not-allowed ps-3 pe-11 ${compact ? 'h-12' : 'h-14'} ${textSize}`}
       />
       {mask && (
         // The bullets the field no longer draws, one per character, and the
@@ -114,7 +117,7 @@ export const PasscodeInput = forwardRef<PinInputHandle, Props>(function Passcode
           className={`pointer-events-none absolute inset-y-0 start-0 end-11 flex items-center ps-3 overflow-hidden whitespace-nowrap text-pn font-mono peer-focus:[&>.pn-caret-blink]:inline-block ${textSize}`}
         >
           {'•'.repeat([...value].length)}
-          <span className={`pn-caret-blink hidden w-0.5 shrink-0 rounded-full bg-accent ${compact ? 'h-5' : 'h-6'}`} />
+          <span className={`pn-caret-blink ${nativeFocused ? 'inline-block' : 'hidden'} w-0.5 shrink-0 rounded-full bg-accent ${compact ? 'h-5' : 'h-6'}`} />
         </span>
       )}
       <button
@@ -175,6 +178,7 @@ function eventElement(target: EventTarget | null): Element | null {
  */
 export function useKeepSecretFocused({
   enabled,
+  nativeKeyboard = false,
   kind,
   inputRef,
   valueRef,
@@ -183,15 +187,87 @@ export function useKeepSecretFocused({
   onExternalActivate,
 }: {
   enabled: boolean;
+  /** Keep the mobile native lock keyboard open while true (e.g. across brief verify busy states). */
+  nativeKeyboard?: boolean;
   kind: SecretKind;
   inputRef: RefObject<PinInputHandle | null>;
   valueRef: RefObject<string>;
   onChange: (next: string) => void;
   onComplete: (next: string) => void;
   onExternalActivate?: (focus: () => void) => (() => void) | void;
-}): void {
+}): boolean {
   const callbacks = useRef({ onChange, onComplete, onExternalActivate });
   callbacks.current = { onChange, onComplete, onExternalActivate };
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+  const nativeKeyboardRef = useRef(nativeKeyboard);
+  nativeKeyboardRef.current = nativeKeyboard;
+  const [nativeActive, setNativeActive] = useState(false);
+
+  // Mobile native lock-screen keyboard lifecycle (Android __pnKeyboard + iOS
+  // PNLockKeyboardField, #1103). Runs on `nativeKeyboard` so brief PBKDF2 busy
+  // checks do not drop and re-raise the keyboard between wrong-PIN retries.
+  useEffect(() => {
+    if (!nativeKeyboard) {
+      setNativeActive(false);
+      dismissLockKeyboard();
+      return;
+    }
+
+    const unsub = subscribeLockKeyboard((event) => {
+      if (event.op === 'start') {
+        setNativeActive(true);
+        return;
+      }
+      if (event.op === 'end') {
+        setNativeActive(false);
+        return;
+      }
+      if (!enabledRef.current) return;
+      if (event.op === 'insert') {
+        const cur = valueRef.current;
+        if (kind === 'pin') {
+          const digits = event.text.replace(/\D/g, '');
+          if (!digits || cur.length >= PIN_LENGTH) return;
+          const next = (cur + digits).slice(0, PIN_LENGTH);
+          valueRef.current = next;
+          callbacks.current.onChange(next);
+          if (next.length === PIN_LENGTH) callbacks.current.onComplete(next);
+        } else {
+          const next = cur + event.text;
+          valueRef.current = next;
+          callbacks.current.onChange(next);
+        }
+      } else if (event.op === 'backspace') {
+        const cur = valueRef.current;
+        if (!cur) return;
+        const next = kind === 'pin' ? cur.slice(0, -1) : [...cur].slice(0, -1).join('');
+        valueRef.current = next;
+        callbacks.current.onChange(next);
+      } else if (event.op === 'submit' && kind === 'passcode') {
+        callbacks.current.onComplete(valueRef.current);
+      }
+    });
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') requestLockKeyboard(kind);
+    };
+    const onFocus = () => requestLockKeyboard(kind);
+
+    requestLockKeyboard(kind);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pageshow', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      unsub();
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pageshow', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+      setNativeActive(false);
+      dismissLockKeyboard();
+    };
+  }, [nativeKeyboard, kind, valueRef]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -208,6 +284,7 @@ export function useKeepSecretFocused({
     };
     const scheduleFocus = () => {
       focusNow();
+      if (nativeKeyboardRef.current) requestLockKeyboard(kind);
       cancelRaf();
       rafId = requestAnimationFrame(() => {
         rafId = 0;
@@ -294,4 +371,6 @@ export function useKeepSecretFocused({
       externalCleanup?.();
     };
   }, [enabled, kind, inputRef, valueRef]);
+
+  return nativeActive;
 }

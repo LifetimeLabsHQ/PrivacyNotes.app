@@ -51,12 +51,12 @@ import { openPicturePicker } from './mediaRefs';
 import { HoverLabel } from './HoverLabel';
 import { AudioRecorder, type AudioRecordingState } from './AudioRecorder';
 import { isLinuxNative } from './devices';
-import { TEXT_COLORS, HIGHLIGHT_COLORS, DEFAULT_HIGHLIGHT } from './editorColors';
-import { isSoftKeyboardDevice, suppressSoftKeyboard } from './softKeyboard';
+import { DEFAULT_HIGHLIGHT, HIGHLIGHT_COLORS, TEXT_COLORS, cssToFontSize } from './editorColors';
+import { dismissSoftKeyboard, suppressSoftKeyboard } from './softKeyboard';
 import { readColorPref } from './editorPrefs';
 import { toggleCodeBlockSmart, ALIGNMENT_VALUES, COPY_BOX_LANGUAGE } from './editorExtensions';
 import { bindingKeyText, keyText } from './shortcutMatch';
-import { insertDateText, registerEditorActions, type LiveEditorAction } from './editorCommands';
+import { insertDateText, insertPlainText, registerEditorActions, registerEditorTextInserter, type LiveEditorAction } from './editorCommands';
 import { typeCalloutTrigger } from './CalloutSuggestion';
 import type { SlashAction } from './SlashSuggestion';
 import { insertKanbanBoard } from './KanbanBoard';
@@ -86,6 +86,7 @@ import {
   TB_BTN_ACTIVE,
   TB_BTN_BASE,
   TB_BTN_REST,
+  TB_BTN_STRIP_ACTIVE,
   TB_CARET,
   TB_ICON,
   TB_SPLIT_CARET,
@@ -94,9 +95,11 @@ import {
   endComposition,
   normalizeCssColor,
   runOnCaretWord,
+  toolbarChain,
   useToolbarPopover,
 } from './editorToolbarParts';
 import { AlignPanel, CalloutPanel, FontPanel, HeadingPanel, HighlightPanel, TextColorPanel } from './editorToolbarPopovers';
+import type { NoteFontOverride } from './noteFont';
 import { insertInlineIcon } from './editorIcon';
 
 const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ default: m.LookPicker })));
@@ -112,6 +115,10 @@ type ToolbarProps = {
   place?: NoteLocation;
   /** Sets the note's own `trackers.location` when inserting a GPS track with "Also set as this note's place". */
   onSetNotePlace?: (loc: NoteLocation) => Promise<boolean>;
+  /** Per-note font override (`note.trackers.font`, GitHub #1099). */
+  noteFont?: NoteFontOverride;
+  /** Sets or clears this note's per-note font override. */
+  onSetNoteFont?: (font: NoteFontOverride | null) => void;
   /** Pass -1 on mobile to remove toolbar buttons from iOS form-assistant chain. */
   mobileTabIndex?: number;
   /** Opens the URL link popover (chain icon / Cmd+K). */
@@ -156,12 +163,19 @@ type ToolbarProps = {
   fallbackAnchorRef?: RefObject<HTMLElement | null>;
   /** Per-editor live slash actions ref read by `SlashSuggestion`. */
   slashActionsRef?: MutableRefObject<readonly SlashAction[]>;
+  /** Open the template picker to insert a template at the caret (or at `range` from `/`). */
+  onInsertTemplate?: (range?: { from: number; to: number }) => void;
 };
 
 // The heading button's glyph for the level the caret is in, 0 for body text.
 const HEADING_ICONS = [TextH, TextHOne, TextHTwo, TextHThree, TextHFour, TextHFive, TextHSix] as const;
 
-export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenLinkPopover, linkBtnRef, onAudioStateChange, audioStopRef, hideEncryptedMedia = false, onInsertFiles, onShowMarkdown, sourcePreview, barHidden = false, fallbackAnchorRef, slashActionsRef }: ToolbarProps) {
+export function Toolbar(props: ToolbarProps) {
+  if (!props.editor) return null;
+  return <ToolbarBody {...props} editor={props.editor} />;
+}
+
+function ToolbarBody({ editor, place, onSetNotePlace, noteFont, onSetNoteFont, mobileTabIndex, onOpenLinkPopover, linkBtnRef, onAudioStateChange, audioStopRef, hideEncryptedMedia = false, onInsertFiles, onShowMarkdown, sourcePreview, barHidden = false, fallbackAnchorRef, slashActionsRef, onInsertTemplate }: Omit<ToolbarProps, 'editor'> & { editor: TipTapEditor }) {
   const { t } = useTranslation('editor');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentInputRef = useRef<HTMLInputElement>(null);
@@ -312,8 +326,6 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
     e.target.value = '';
   }, [editor, hideEncryptedMedia, onInsertFiles]);
 
-  if (!editor) return null;
-
   const isActive = (name: string, attrs?: Record<string, unknown>) =>
     editor.isActive(name, attrs);
 
@@ -342,10 +354,17 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
         },
         onClick: act,
       }
-    : { onPointerDown: (e: ReactPointerEvent) => { e.preventDefault(); endComposition(editor); act(); } };
+    : {
+        onPointerDown: (e: ReactPointerEvent) => {
+          e.preventDefault();
+          endComposition(editor);
+          if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view?.dom);
+          act();
+        },
+      };
 
   const { open: headingOpen, setOpen: setHeadingOpen, wrapRef: headingRef, btnRef: headingBtnRef, popoverRef: headingDropdownRef, pos: headingDropdownPos } =
-    useToolbarPopover('button');
+    useToolbarPopover('button', { shrink: true, preferAbove: atBottom });
 
   // Text color swatch popover. Same portal + outside-click pattern as the
   // heading dropdown so it escapes the toolbar's overflow clipping.
@@ -354,7 +373,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // trigger is a two-part control: the popover lines up with the whole
   // thing, not with the caret half that opens it.
   const { open: colorOpen, setOpen: setColorOpen, wrapRef: colorWrapRef, popoverRef: colorPopoverRef, pos: colorPos } =
-    useToolbarPopover('wrap');
+    useToolbarPopover('wrap', { preferAbove: atBottom });
 
   const currentColor = (editor.getAttributes('textStyle').color as string | undefined) || undefined;
 
@@ -369,7 +388,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // two-ref outside-click check, and it reuses the same `color.names.*`
   // strings - HIGHLIGHT_COLORS carries the same names.
   const { open: highlightOpen, setOpen: setHighlightOpen, wrapRef: highlightWrapRef, popoverRef: highlightPopoverRef, pos: highlightPos } =
-    useToolbarPopover('wrap');
+    useToolbarPopover('wrap', { preferAbove: atBottom });
 
   // The color attribute is absent on a plain highlight, which is the
   // palette's first entry rather than "nothing selected" - so the two
@@ -424,7 +443,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // control is a letterform, which is already spoken for by the text-color
   // button (TextAa). One "Font" entry on TextT avoids both problems.
   const { open: fontOpen, setOpen: setFontOpen, wrapRef: fontWrapRef, btnRef: fontBtnRef, popoverRef: fontPopoverRef, pos: fontPos } =
-    useToolbarPopover('button');
+    useToolbarPopover('button', { shrink: true, preferAbove: atBottom });
 
   // Undefined means the run carries no font attribute, the same
   // no-value-is-not-a-default distinction the alignment control makes.
@@ -436,17 +455,18 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // the writing toggles people actually use into the ••• row. Same shape as the
   // color picker above it.
   const { open: alignOpen, setOpen: setAlignOpen, wrapRef: alignWrapRef, btnRef: alignBtnRef, popoverRef: alignPopoverRef, pos: alignPos } =
-    useToolbarPopover('button');
+    useToolbarPopover('button', { preferAbove: atBottom });
 
   // The attach menu behind the paperclip: the picture, file and recording
   // items a person put there. Spec: docs/internal/issues/0534.md
   const { open: attachOpen, setOpen: setAttachOpen, wrapRef: attachWrapRef, btnRef: attachBtnRef, popoverRef: attachPopoverRef, pos: attachPos } =
-    useToolbarPopover('button');
+    useToolbarPopover('button', { shrink: true, preferAbove: atBottom });
   // Starts a recording from the attach menu, where no recorder button shows.
   const audioStartRef = useRef<(() => void) | null>(null);
   // Publishes the mounted toolbar's live Ninja actions via a getter (zero churn on transactions).
   const ninjaActionsRef = useRef<readonly LiveEditorAction[]>([]);
   useEffect(() => registerEditorActions(() => ninjaActionsRef.current), []);
+  useEffect(() => registerEditorTextInserter((text) => insertPlainText(editor, text)), [editor]);
 
   // Callout type picker. Same portal + outside-click pattern as the color
   // swatch so it escapes the toolbar's overflow clipping.
@@ -458,7 +478,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // longer in the document, no wrapper contains it, and the check reads an
   // outside click. The link popover has the same requirement.
   const { open: calloutOpen, setOpen: setCalloutOpen, wrapRef: calloutWrapRef, btnRef: calloutBtnRef, popoverRef: calloutPopoverRef, pos: calloutPos } =
-    useToolbarPopover('button');
+    useToolbarPopover('button', { shrink: true, preferAbove: atBottom });
 
   // Insert > Icons & logos: the look picker, whose pick goes into the text.
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
@@ -508,12 +528,12 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // Format buttons in priority order. They fill the bar; whatever doesn't
   // fit wraps below and is clipped (max-h) until ••• expands it.
   const bold = (
-    <ToolbarBtn key="bold" onClick={() => editor.chain().focus().toggleBold().run()} active={isActive('bold')} label={t('toolbar.bold')} keys={keyText('bold')} tabIndex={mobileTabIndex}>
+    <ToolbarBtn key="bold" onClick={() => toolbarChain(editor).toggleBold().run()} active={isActive('bold')} label={t('toolbar.bold')} keys={keyText('bold')} tabIndex={mobileTabIndex}>
       <BoldIcon size={TB_ICON} />
     </ToolbarBtn>
   );
   const italic = (
-    <ToolbarBtn key="italic" onClick={() => editor.chain().focus().toggleItalic().run()} active={isActive('italic')} label={t('toolbar.italic')} keys={keyText('italic')} tabIndex={mobileTabIndex}>
+    <ToolbarBtn key="italic" onClick={() => toolbarChain(editor).toggleItalic().run()} active={isActive('italic')} label={t('toolbar.italic')} keys={keyText('italic')} tabIndex={mobileTabIndex}>
       <ItalicIcon size={TB_ICON} />
     </ToolbarBtn>
   );
@@ -521,7 +541,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // where every other editor puts it, and priority order is also clipping
   // order, so parking it at the end would drop it into the ••• row first.
   const underline = (
-    <ToolbarBtn key="underline" onClick={() => editor.chain().focus().toggleUnderline().run()} active={isActive('underline')} label={t('toolbar.underline')} keys={keyText('underline')} tabIndex={mobileTabIndex}>
+    <ToolbarBtn key="underline" onClick={() => toolbarChain(editor).toggleUnderline().run()} active={isActive('underline')} label={t('toolbar.underline')} keys={keyText('underline')} tabIndex={mobileTabIndex}>
       <UnderlineIcon size={TB_ICON} />
     </ToolbarBtn>
   );
@@ -534,7 +554,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
           tabIndex={mobileTabIndex}
           {...press(() => setHeadingOpen((prev) => !prev))}
           aria-label={t('toolbar.heading')}
-          className={`${TB_BTN_BASE} ${activeHeading ? TB_BTN_ACTIVE : TB_BTN_REST}`}
+          className={`${TB_BTN_BASE} ${activeHeading ? TB_BTN_STRIP_ACTIVE : TB_BTN_REST}`}
         >
           {/* A plain button box with no caret: its one press opens the level
               list, as alignment, font and callout do. The glyph names the
@@ -555,7 +575,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
     </div>
   );
   const tasks = (
-    <ToolbarBtn key="tasks" onClick={() => editor.chain().focus().toggleTaskList().run()} active={isActive('taskList')} label={t('toolbar.taskList')} keys={keyText('taskList')} tabIndex={mobileTabIndex}>
+    <ToolbarBtn key="tasks" onClick={() => toolbarChain(editor).toggleTaskList().run()} active={isActive('taskList')} label={t('toolbar.taskList')} keys={keyText('taskList')} tabIndex={mobileTabIndex}>
       <ListChecksIcon size={TB_ICON} />
     </ToolbarBtn>
   );
@@ -570,7 +590,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // well - it sits in the row because its twin has to, and a pair split across
   // two homes reads as two unrelated controls.
   const noteLink = (
-    <ToolbarBtn key="notelink" onClick={() => { editor.chain().focus().insertContent('[[').run(); }} label={t('toolbar.noteLink')} tabIndex={mobileTabIndex}>
+    <ToolbarBtn key="notelink" onClick={() => { toolbarChain(editor).insertContent('[[').run(); }} label={t('toolbar.noteLink')} tabIndex={mobileTabIndex}>
       <BracketsIcon size={TB_ICON} />
     </ToolbarBtn>
   );
@@ -631,7 +651,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
           onMouseDown={(e) => e.preventDefault()}
           {...press(() => setCalloutOpen((prev) => !prev))}
           aria-label={t('toolbar.callout')}
-          className={`${TB_BTN_BASE} ${isActive('callout') ? TB_BTN_ACTIVE : TB_BTN_REST} shrink-0`}
+          className={`${TB_BTN_BASE} ${isActive('callout') ? TB_BTN_STRIP_ACTIVE : TB_BTN_REST} shrink-0`}
         >
           <MegaphoneIcon size={TB_ICON} />
         </button>
@@ -647,6 +667,11 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
       )}
     </div>
   );
+  // One combined Font control (family + numeric size): shows the T glyph at
+  // default size (zero extra bar width), and on desktop appends the active
+  // size number right beside T whenever sized text is under the caret/selection.
+  // On mobile the button stays a square T tap box so it doesn't crowd the strip.
+  const activeFontSizeNum = wide ? cssToFontSize(currentFontSize) : null;
   const font = (
     <div key="font" ref={fontWrapRef} className="relative shrink-0">
       <HoverLabel label={t('toolbar.font')} position={tipSide}>
@@ -657,9 +682,13 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
           onMouseDown={(e) => e.preventDefault()}
           {...press(() => setFontOpen((prev) => !prev))}
           aria-label={t('toolbar.font')}
-          className={`${TB_BTN_BASE} ${currentFontFamily || currentFontSize ? TB_BTN_ACTIVE : TB_BTN_REST} shrink-0`}
+          aria-expanded={fontOpen}
+          className={`${TB_BTN_BASE} ${activeFontSizeNum !== null ? 'w-auto px-1.5 gap-0.5' : ''} ${currentFontFamily || currentFontSize ? TB_BTN_STRIP_ACTIVE : TB_BTN_REST} shrink-0`}
         >
           <FontIcon size={TB_ICON} />
+          {activeFontSizeNum !== null && (
+            <span className="text-compact font-semibold tabular-nums leading-none">{activeFontSizeNum}</span>
+          )}
         </button>
       </HoverLabel>
       {fontOpen && (
@@ -670,6 +699,8 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
           editor={editor}
           currentFontFamily={currentFontFamily}
           currentFontSize={currentFontSize}
+          noteFont={noteFont}
+          onSetNoteFont={onSetNoteFont}
         />
       )}
     </div>
@@ -707,7 +738,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
           onMouseDown={(e) => e.preventDefault()}
           {...press(() => setAlignOpen((prev) => !prev))}
           aria-label={t('toolbar.align')}
-          className={`${TB_BTN_BASE} ${currentAlign === null ? TB_BTN_REST : TB_BTN_ACTIVE} shrink-0`}
+          className={`${TB_BTN_BASE} ${currentAlign === null ? TB_BTN_REST : TB_BTN_STRIP_ACTIVE} shrink-0`}
         >
           <CurrentAlignIcon size={TB_ICON} />
         </button>
@@ -779,7 +810,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
     </div>
   );
   const strike = (
-    <ToolbarBtn key="strike" onClick={() => editor.chain().focus().toggleStrike().run()} active={isActive('strike')} label={t('toolbar.strikethrough')} keys={keyText('strikethrough')} tabIndex={mobileTabIndex}>
+    <ToolbarBtn key="strike" onClick={() => toolbarChain(editor).toggleStrike().run()} active={isActive('strike')} label={t('toolbar.strikethrough')} keys={keyText('strikethrough')} tabIndex={mobileTabIndex}>
       <StrikethroughIcon size={TB_ICON} />
     </ToolbarBtn>
   );
@@ -808,37 +839,47 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
   // `label` and `Icon` replace the look's own for an item whose words follow
   // the note (Collapse all / Expand all).
   type MenuAction = { hint: string | null; active: boolean; run: () => void; label?: string; Icon?: Icon };
+  const kbHint = (s: string | null) => (isTouchOnly() ? null : s);
   const actions: Record<string, MenuAction> = {
-    // As the tag row's pair does (handleHistory in NotesView.tsx): a touch
-    // screen keeps its keyboard down, where a focus would raise it.
-    undo: { hint: keyText('undo'), active: false, run: () => { const c = editor.chain(); if (!isSoftKeyboardDevice()) c.focus(); c.undo().run(); } },
-    redo: { hint: keyText('redo'), active: false, run: () => { const c = editor.chain(); if (!isSoftKeyboardDevice()) c.focus(); c.redo().run(); } },
-    bold: { hint: FORMAT_BAR_HINT.bold, active: isActive('bold'), run: () => editor.chain().focus().toggleBold().run() },
-    italic: { hint: FORMAT_BAR_HINT.italic, active: isActive('italic'), run: () => editor.chain().focus().toggleItalic().run() },
-    underline: { hint: keyText('underline'), active: isActive('underline'), run: () => editor.chain().focus().toggleUnderline().run() },
-    tasks: { hint: FORMAT_BAR_HINT.tasks, active: isActive('taskList'), run: () => editor.chain().focus().toggleTaskList().run() },
-    notelink: { hint: FORMAT_BAR_HINT.notelink, active: false, run: () => { editor.chain().focus().insertContent('[[').run(); } },
+    // Keep a closed touch keyboard down while keeping an open one up (#1173).
+    undo: { hint: kbHint(keyText('undo')), active: false, run: () => toolbarChain(editor).undo().run() },
+    redo: { hint: kbHint(keyText('redo')), active: false, run: () => toolbarChain(editor).redo().run() },
+    bold: { hint: FORMAT_BAR_HINT.bold, active: isActive('bold'), run: () => toolbarChain(editor).toggleBold().run() },
+    italic: { hint: FORMAT_BAR_HINT.italic, active: isActive('italic'), run: () => toolbarChain(editor).toggleItalic().run() },
+    underline: { hint: kbHint(keyText('underline')), active: isActive('underline'), run: () => toolbarChain(editor).toggleUnderline().run() },
+    tasks: { hint: FORMAT_BAR_HINT.tasks, active: isActive('taskList'), run: () => toolbarChain(editor).toggleTaskList().run() },
+    notelink: { hint: FORMAT_BAR_HINT.notelink, active: false, run: () => { toolbarChain(editor).insertContent('[[').run(); } },
     customize: { hint: null, active: false, run: () => onCustomize?.() },
-    markdownView: { hint: keyText('markdownView'), active: false, run: () => onShowMarkdown?.() },
-    strike: { hint: FORMAT_BAR_HINT.strike, active: isActive('strike'), run: () => editor.chain().focus().toggleStrike().run() },
+    markdownView: { hint: kbHint(keyText('markdownView')), active: false, run: () => onShowMarkdown?.() },
+    strike: { hint: FORMAT_BAR_HINT.strike, active: isActive('strike'), run: () => toolbarChain(editor).toggleStrike().run() },
     // A header row is what a pipe table needs to exist at all: the markdown
     // serializer falls back to raw HTML for a table whose first row is plain
     // cells, so a headerless one is stored as a wall of markup and travels to
     // other apps as markup too. The bar under the table turns it off for
     // anyone who wants a grid instead.
-    table: { hint: null, active: isActive('table'), run: () => editor.chain().focus().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run() },
-    hr: { hint: FORMAT_BAR_HINT.hr, active: false, run: () => editor.chain().focus().setHorizontalRule().run() },
+    table: { hint: null, active: isActive('table'), run: () => toolbarChain(editor).insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run() },
+    hr: { hint: FORMAT_BAR_HINT.hr, active: false, run: () => toolbarChain(editor).setHorizontalRule().run() },
     // The hint column teaches the list prefixes, and the prefix is faster
     // than any button.
-    bullets: { hint: FORMAT_BAR_HINT.bullets, active: isActive('bulletList'), run: () => editor.chain().focus().toggleBulletList().run() },
-    numbered: { hint: FORMAT_BAR_HINT.numbered, active: isActive('orderedList'), run: () => editor.chain().focus().toggleOrderedList().run() },
+    bullets: { hint: FORMAT_BAR_HINT.bullets, active: isActive('bulletList'), run: () => toolbarChain(editor).toggleBulletList().run() },
+    numbered: { hint: FORMAT_BAR_HINT.numbered, active: isActive('orderedList'), run: () => toolbarChain(editor).toggleOrderedList().run() },
     // Tab and Shift+Tab for a phone, which has neither key (#614): the list
     // item moves a level, and elsewhere the line takes or loses spaces.
-    indent: { hint: bindingKeyText({ key: 'Tab' }), active: false, run: () => { if (!indentListItem(editor, 1)) indentText(editor, 1); } },
-    outdent: { hint: bindingKeyText({ shift: true, key: 'Tab' }), active: false, run: () => { if (!indentListItem(editor, -1)) indentText(editor, -1); } },
-    date: { hint: keyText('insertDate'), active: false, run: () => insertDateText(editor, 'date') },
-    dateTime: { hint: keyText('insertDateTime'), active: false, run: () => insertDateText(editor, 'dateTime') },
-    quote: { hint: FORMAT_BAR_HINT.quote, active: isActive('blockquote'), run: () => editor.chain().focus().toggleBlockquote().run() },
+    indent: { hint: kbHint(bindingKeyText({ key: 'Tab' })), active: false, run: () => { if (!indentListItem(editor, 1)) indentText(editor, 1); } },
+    outdent: { hint: kbHint(bindingKeyText({ shift: true, key: 'Tab' })), active: false, run: () => { if (!indentListItem(editor, -1)) indentText(editor, -1); } },
+    date: { hint: kbHint(keyText('insertDate')), active: false, run: () => insertDateText(editor, 'date') },
+    dateTime: { hint: kbHint(keyText('insertDateTime')), active: false, run: () => insertDateText(editor, 'dateTime') },
+    template: { hint: null, active: false, run: () => onInsertTemplate?.() },
+    lorem: {
+      hint: FORMAT_BAR_HINT.lorem,
+      active: false,
+      run: () => {
+        void import('./loremIpsum').then((m) => {
+          if (!editor.isDestroyed) insertPlainText(editor, m.generateLorem({ unit: 'paragraphs', count: 1 }));
+        });
+      },
+    },
+    quote: { hint: FORMAT_BAR_HINT.quote, active: isActive('blockquote'), run: () => toolbarChain(editor).toggleBlockquote().run() },
     codeblock: {
       hint: FORMAT_BAR_HINT.codeblock,
       active: isActive('codeBlock') && !isActive('codeBlock', { language: COPY_BOX_LANGUAGE }),
@@ -851,7 +892,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
     },
     kanban: { hint: null, active: false, run: () => insertKanbanBoard(editor, t) },
     columns: { hint: null, active: isActive('columnsBlock'), run: () => insertColumnsBlock(editor) },
-    inlinecode: { hint: FORMAT_BAR_HINT.inlinecode, active: isActive('code'), run: () => editor.chain().focus().toggleCode().run() },
+    inlinecode: { hint: FORMAT_BAR_HINT.inlinecode, active: isActive('code'), run: () => toolbarChain(editor).toggleCode().run() },
     // The selected text becomes the formula. The insert commands do not
     // replace a selection, so it is deleted first.
     math: {
@@ -860,7 +901,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
       run: () => {
         const { from, to, empty } = editor.state.selection;
         const latex = empty ? 'x^2' : editor.state.doc.textBetween(from, to, ' ');
-        editor.chain().focus().deleteSelection().insertInlineMath({ latex }).run();
+        toolbarChain(editor).deleteSelection().insertInlineMath({ latex }).run();
       },
     },
     // Block math is its own node in @tiptap/extension-mathematics, so it has
@@ -871,12 +912,19 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
       run: () => {
         const { from, to, empty } = editor.state.selection;
         const latex = empty ? 'x^2' : editor.state.doc.textBetween(from, to, ' ');
-        editor.chain().focus().deleteSelection().insertBlockMath({ latex }).run();
+        toolbarChain(editor).deleteSelection().insertBlockMath({ latex }).run();
       },
     },
-    superscript: { hint: null, active: isActive('superscript'), run: () => editor.chain().focus().toggleSuperscript().run() },
-    subscript: { hint: null, active: isActive('subscript'), run: () => editor.chain().focus().toggleSubscript().run() },
-    spoiler: { hint: FORMAT_BAR_HINT.spoiler, active: isActive('spoiler'), run: () => editor.chain().focus().toggleSpoiler().run() },
+    music: {
+      hint: FORMAT_BAR_HINT.music,
+      active: false,
+      run: () => {
+        void import('./abc/insertAbc').then((m) => m.insertAbc(editor));
+      },
+    },
+    superscript: { hint: null, active: isActive('superscript'), run: () => toolbarChain(editor).toggleSuperscript().run() },
+    subscript: { hint: null, active: isActive('subscript'), run: () => toolbarChain(editor).toggleSubscript().run() },
+    spoiler: { hint: FORMAT_BAR_HINT.spoiler, active: isActive('spoiler'), run: () => toolbarChain(editor).toggleSpoiler().run() },
     footnote: { hint: FORMAT_BAR_HINT.footnote, active: false, run: () => insertFootnote(editor) },
     icon: { hint: null, active: false, run: () => setIconPickerOpen(true) },
     // The note's place window, prefilled; Insert map puts a map block at the caret.
@@ -941,7 +989,8 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
     !(hideEncryptedMedia && MEDIA.has(key)) && !(key === 'audio' && isLinuxNative()) &&
     !(key === 'customize' && !onCustomize) &&
     !(key === 'markdownView' && !onShowMarkdown) &&
-    !(key === 'splitView' && !sourcePreview);
+    !(key === 'splitView' && !sourcePreview) &&
+    !(key === 'template' && (!onInsertTemplate || hideEncryptedMedia));
 
   // What the attach menu offers here. Its items count only while the
   // paperclip is on the bar; with one item left, the paperclip gives way to
@@ -1002,11 +1051,22 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
         continue;
       }
       if (key === 'link') {
-        liveSlashActions.push({ key, label: lookLabel(key), icon: look.Icon, hint: keyText('insertLink') ?? null, run: onOpenLinkPopover });
+        liveSlashActions.push({ key, label: lookLabel(key), icon: look.Icon, hint: kbHint(keyText('insertLink') ?? null), run: onOpenLinkPopover });
         continue;
       }
       if (key === 'audio') {
         liveSlashActions.push({ key, label: lookLabel(key), icon: look.Icon, hint: null, run: () => audioStartRef.current?.() });
+        continue;
+      }
+      if (key === 'template') {
+        liveSlashActions.push({
+          key,
+          label: lookLabel(key),
+          icon: look.Icon,
+          hint: null,
+          deferRange: true,
+          run: (range) => onInsertTemplate?.(range),
+        });
         continue;
       }
       const action = actions[key];
@@ -1067,7 +1127,7 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
             aria-label={lookLabel('attachMenu')}
             aria-haspopup="menu"
             aria-expanded={attachOpen}
-            className={`${TB_BTN_BASE} ${attachOpen ? TB_BTN_ACTIVE : TB_BTN_REST} shrink-0`}
+            className={`${TB_BTN_BASE} ${attachOpen ? TB_BTN_STRIP_ACTIVE : TB_BTN_REST} shrink-0`}
           >
             <AttachIcon size={TB_ICON} />
           </button>
@@ -1077,8 +1137,13 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
             ref={attachPopoverRef}
             role="menu"
             aria-label={lookLabel('attachMenu')}
-            className="fixed z-50 bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-48"
-            style={{ top: attachPos?.top ?? 0, left: attachPos?.left ?? 0, visibility: attachPos ? 'visible' : 'hidden' }}
+            className="fixed z-50 bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-48 overflow-y-auto overscroll-contain"
+            style={{
+              top: attachPos?.top ?? 0,
+              left: attachPos?.left ?? 0,
+              ...(attachPos?.maxHeight !== undefined ? { maxHeight: attachPos.maxHeight } : {}),
+              visibility: attachPos ? 'visible' : 'hidden',
+            }}
           >
             {attachKeys.map((key) => {
               const { Icon } = FORMAT_BAR_LOOK[key]!;
@@ -1331,7 +1396,11 @@ export function Toolbar({ editor, place, onSetNotePlace, mobileTabIndex, onOpenL
       end={endButtons}
       atBottom={atBottom}
       strip={strip}
-      onHideKeyboard={() => editor.commands.blur()}
+      getEditable={() => editor.view?.dom}
+      onHideKeyboard={() => {
+        editor.commands.blur();
+        dismissSoftKeyboard();
+      }}
       tabIndex={mobileTabIndex}
     >
       {sharedOverlays}

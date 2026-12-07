@@ -49,8 +49,8 @@ import { SEED_FOLDER_IDS, type FolderDef } from './folders';
 import { folderLookKey, seedIcons, tagLookKey } from './itemStyles';
 import { buildLinkBody } from './linkBody';
 import { buildContactBody, emptyContact } from './contactBody';
-import { setRootSpace } from './spaces';
-import { loadSeeds, seedDayIso, type SeedDoc } from './seeds';
+import { createSpareSpace, setRootSpace } from './spaces';
+import { loadSeeds, seedBodyDays, seedDayIso, type SeedDoc } from './seeds';
 
 /* ── Vault seed items ─────────────────────────────────────────── */
 
@@ -244,7 +244,7 @@ async function seedDoc(pubkey: string, doc: SeedDoc, timestamp: string): Promise
   await seedNote(
     seedId(pubkey, doc.id),
     doc.title,
-    doc.body,
+    seedBodyDays(doc.body),
     doc.tags,
     doc.starred,
     day ? new Date(`${day}T21:00:00`).toISOString() : timestamp,
@@ -385,6 +385,7 @@ async function seedContactNotes(pubkey: string, baseTs: number): Promise<void> {
  * and the space switch has something to switch. Demo only: a real vault
  * starts with one space. Spec: docs/internal/specs/calendar-pillar-spec.md (step 2) */
 const DEMO_WORK_FOLDER = { id: 'f01de001-0000-4000-8000-000000000007', name: 'Team', nameKey: 'shell:folders.seedTeam', icon: 'briefcase' };
+const DEMO_PROJECTS_FOLDER = { id: 'f01de001-0000-4000-8000-000000000008', name: 'Launch', icon: 'rocket-launch' };
 
 async function seedWorkEvent(pubkey: string, baseTs: number): Promise<void> {
   const friday = seedDayIso('friday');
@@ -509,10 +510,23 @@ async function seedHomeDemo(pubkey: string, baseTs: number, now = new Date()): P
       steps: activity === 'active' ? 10500 : activity === 'moderate' ? 7400 : 3200,
       screenTime: lowDay ? 7.0 : 2.0,
       caffeine: lowDay ? 4 : 1,
+      heartRate: lowDay ? 71 : 61,
+      hrv: lowDay ? 38 : 68,
+      bloodOxygen: lowDay ? 97 : 99,
+      respiratoryRate: lowDay ? 16 : 13,
+      bloodGlucose: lowDay ? 104 : 91,
+      bodyFat: 18.4,
+      mindfulness: lowDay ? 5 : 20,
       medications: [
         { medicationId: SEED_MED_ID, status: medTaken ? 'taken' : 'skipped' },
         { medicationId: DEMO_MED_EVENING_ID, status: medTaken ? 'taken' : 'skipped' },
       ],
+      healthSync: {
+        source: idx % 3 === 0 ? 'google' : 'apple',
+        steps: { v: activity === 'active' ? 10500 : activity === 'moderate' ? 7400 : 3200, w: 'demo' },
+        heartRate: { v: lowDay ? 71 : 61, w: 'demo' },
+        hrv: { v: lowDay ? 38 : 68, w: 'demo' },
+      },
     };
     return seedNote(
       seedId(pubkey, sentinel),
@@ -527,8 +541,9 @@ async function seedHomeDemo(pubkey: string, baseTs: number, now = new Date()): P
     );
   });
 
-  // Today's partial entry: mood + sleep + activity logged for Check-in, morning
-  // Multivitamin taken (evening Magnesium still due), and 5/8 on Water.
+  // Today's partial entry: morning Multivitamin taken (evening Magnesium still
+  // due) and 5/8 on Water, while mood/trackers stay unlogged so Home opens on
+  // the inviting "How are you today?" [1..10] check-in prompt.
   const todayEntry = seedNote(
     seedId(pubkey, '20ff'),
     today,
@@ -538,10 +553,6 @@ async function seedHomeDemo(pubkey: string, baseTs: number, now = new Date()): P
     new Date(baseTs - 200).toISOString(),
     {
       journalDate: today,
-      mood: 8,
-      sleep: { hours: 8, quality: 'good' },
-      activity: 'moderate',
-      screenTime: 2.0,
       medications: [{ medicationId: SEED_MED_ID, status: 'taken', ts: new Date(baseTs - 3600_000).toISOString() }],
       customTrackers: [{ trackerId: DEMO_WATER_COUNTER_ID, value: 5, ts: new Date(baseTs - 600_000).toISOString() }],
     },
@@ -606,16 +617,26 @@ async function seedLoginNote(
     [],
     false,
     timestamp,
-    undefined,
+    {
+      login: {
+        extraUrls: ['https://mail.google.com'],
+        fields: [
+          { id: 'demo-f1', label: 'Account tier', value: 'Personal', type: 'text' },
+          { id: 'demo-f2', label: 'Recovery PIN', value: '4829', type: 'hidden' },
+        ],
+      },
+    } as unknown as JournalTrackerData,
     'login',
   );
 }
 
-/** Insert the second demo login (with a TOTP authenticator key). Idempotent. */
+/** Insert the second demo login (with a TOTP authenticator key + upcoming expiry). Idempotent. */
 async function seedTotpLoginNote(
   pubkey: string,
   timestamp?: string,
+  now = new Date(),
 ): Promise<LocalNote> {
+  const expiresSoon = toLocalIso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14, 12));
   return seedNote(
     seedId(pubkey, '2fa0'),
     TOTP_LOGIN_NOTE_TITLE,
@@ -623,7 +644,7 @@ async function seedTotpLoginNote(
     [],
     false,
     timestamp,
-    undefined,
+    { vaultExpiry: expiresSoon } as unknown as JournalTrackerData,
     'login',
   );
 }
@@ -698,6 +719,20 @@ export async function seedOnboardingNotes(
       seedWorkEvent(pubkey, vaultBase - 3000),
       seedCalendarDemo(pubkey, vaultBase - 3500),
       seedHomeDemo(pubkey, vaultBase - 4000),
+      import('./seeds/demoRichSeeds').then(({ seedDemoRichItems }) =>
+        seedDemoRichItems(
+          (sentinel, title, body, tags, starred, ts, trackers, type, folderId) =>
+            seedNote(seedId(pubkey, sentinel), title, body, tags, starred, ts, trackers, type, folderId),
+          {
+            main: SEED_FOLDERS.PrivacyNotes?.id ?? null,
+            security: SEED_FOLDERS.Security?.id ?? null,
+            travel: SEED_FOLDERS.Travel?.id ?? null,
+            projects: DEMO_PROJECTS_FOLDER.id,
+          },
+          vaultBase - 5000,
+          'work',
+        ),
+      ),
     ] : []),
   ]);
 }
@@ -783,7 +818,7 @@ const SEED_FOLDERS: Record<string, SeedFolder> = {
  */
 export const SEED_TAG_ICONS: Record<string, string> = {
   encryption: 'key',
-  privacy: 'fingerprint',
+  privacy: 'shield',
   recipes: 'cooking-pot',
   tokyo: 'compass',
   rating: 'star',
@@ -830,7 +865,10 @@ async function seedFolderTree(since?: SignInStamp): Promise<void> {
   // dead is the one thing a deleted folder must never do.
   const removed = new Set(settings.foldersDeleted.map((d) => d.id));
   const demoWork: FolderDef[] = isDemoMode()
-    ? [{ id: DEMO_WORK_FOLDER.id, name: i18n.t(DEMO_WORK_FOLDER.nameKey), parentId: null, order: 2 }]
+    ? [
+        { id: DEMO_WORK_FOLDER.id, name: i18n.t(DEMO_WORK_FOLDER.nameKey), parentId: null, order: 2 },
+        { id: DEMO_PROJECTS_FOLDER.id, name: DEMO_PROJECTS_FOLDER.name, parentId: null, order: 3 },
+      ]
     : [];
   const missingFolders = [...seedFolderDefs(), ...demoWork].filter(
     (f) => !have.has(f.id) && !removed.has(f.id),
@@ -848,13 +886,22 @@ async function seedFolderTree(since?: SignInStamp): Promise<void> {
   }
   for (const [tag, icon] of Object.entries(SEED_TAG_ICONS)) icons[tagLookKey(tag)] = icon;
   if (demoWork.length && !removed.has(DEMO_WORK_FOLDER.id)) icons[folderLookKey(DEMO_WORK_FOLDER.id)] = DEMO_WORK_FOLDER.icon;
+  if (demoWork.length && !removed.has(DEMO_PROJECTS_FOLDER.id)) icons[folderLookKey(DEMO_PROJECTS_FOLDER.id)] = DEMO_PROJECTS_FOLDER.icon;
   let itemStyles = seedIcons(settings.itemStyles, icons);
   if (demoWork.length && !removed.has(DEMO_WORK_FOLDER.id)) itemStyles = setRootSpace(itemStyles, DEMO_WORK_FOLDER.id, 'work');
+  if (demoWork.length && !removed.has(DEMO_PROJECTS_FOLDER.id)) itemStyles = setRootSpace(itemStyles, DEMO_PROJECTS_FOLDER.id, 's1');
 
-  if (missingFolders.length === 0 && missingPills.length === 0 && itemStyles === settings.itemStyles) return;
+  const existingSlots = settings.spaceSlots ?? {};
+  const needsDemoSpace = isDemoMode() && !('s1.on' in existingSlots);
+  const nextSpaceSlots = needsDemoSpace
+    ? createSpareSpace(existingSlots, 's1', 'Projects', 'rocket-launch')
+    : existingSlots;
+
+  if (missingFolders.length === 0 && missingPills.length === 0 && itemStyles === settings.itemStyles && !needsDemoSpace) return;
   saveLocalSettings({
     ...settings,
     itemStyles,
+    ...(needsDemoSpace ? { spaceSlots: nextSpaceSlots } : {}),
     folders: [...settings.folders, ...missingFolders],
     trackerSettings: {
       ...settings.trackerSettings,

@@ -60,6 +60,7 @@
     "saveFailed": "Det gick inte att spara, så filen kan vara tom eller ofullständig.",
     "pageCount_one": "{{count}} sida",
     "pageCount_other": "{{count}} sidor",
+    "pageOf": "Sida {{page}} av {{count}}",
     "pageLabel": "{{name}}, sida {{page}} av {{count}}"
   },
   "mail": {
@@ -72,6 +73,17 @@
     "noSubject": "(Inget ämne)",
     "empty": "Det här e-postmeddelandet har ingen text.",
     "attachments": "Bilagor"
+  },
+  "textView": {
+    "loading": "Öppnar filen...",
+    "failed": "Filen kan inte läsas. Ladda ner den för att öppna den i en annan app.",
+    "binary": "Filen innehåller binärdata och kan inte visas som text. Ladda ner den för att öppna den i en annan app.",
+    "empty": "Filen är tom.",
+    "findPlaceholder": "Sök i filen...",
+    "matchCountCapped": "{{index}} av {{count}}+",
+    "truncated": "Visar de första {{shown}} av {{total}}. Ladda ner filen för att läsa resten.",
+    "copied": "Texten kopierad",
+    "addedTruncated": "Lade till de första {{shown}} av {{total}}."
   },
   "picker": {
     "title": "Bilder i Filer",

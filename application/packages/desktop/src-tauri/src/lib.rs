@@ -36,7 +36,7 @@ mod activation_linux;
 mod file_assoc;
 
 /// Local CLI/MCP desktop bridge (GitHub #1035).
-/// Spec: docs/internal/plans/cli-local-access.md (section 4)
+/// Spec: docs/internal/specs/cli-local-access.md (section 4)
 #[cfg(desktop)]
 mod bridge;
 
@@ -63,6 +63,9 @@ mod status_bar_tap;
 /// The iOS page stays put when the keyboard opens; only columns scroll (GitHub #767).
 #[cfg(target_os = "ios")]
 mod scroll_pin;
+/// Raises the iOS software keyboard on the lock screen without a tap (GitHub #1103).
+#[cfg(target_os = "ios")]
+mod lock_keyboard;
 
 /// The Windows title bar painted in the app's theme colors.
 /// Spec: docs/contrib/color-themes.md (section 1, the Windows title bar)
@@ -70,8 +73,7 @@ mod scroll_pin;
 mod title_bar;
 #[cfg(desktop)]
 mod tray;
-/// Alternative desktop app icons (Settings > System, GitHub #977).
-#[cfg(desktop)]
+/// Alternative app icons (Settings > System, GitHub #977, #1154).
 mod app_icon;
 /// Ninja from any app: the global key and the small window it opens.
 /// Spec: docs/internal/plans/ninja-anywhere-694.md
@@ -405,10 +407,22 @@ const LINUX_INSPECTOR_ENV: [&str; 2] = ["WEBKIT_INSPECTOR_SERVER", "WEBKIT_INSPE
 /// True when NVIDIA's own kernel driver is loaded (the closed one or the
 /// open one: both are the `nvidia` module, and both pair with NVIDIA's EGL).
 /// nouveau is not it: that is Mesa, like AMD and Intel.
-#[cfg(target_os = "linux")]
-fn nvidia_driver_loaded() -> bool {
-    std::path::Path::new("/sys/module/nvidia").exists()
-        || std::path::Path::new("/proc/driver/nvidia/version").exists()
+#[cfg(any(target_os = "linux", test))]
+fn nvidia_driver_loaded_at(path_exists: impl Fn(&std::path::Path) -> bool) -> bool {
+    path_exists(std::path::Path::new("/sys/module/nvidia"))
+        || path_exists(std::path::Path::new("/proc/driver/nvidia/version"))
+}
+
+/// True when the Linux app should disable WebKitGTK's DMA-BUF renderer at
+/// launch (#806): only when NVIDIA's own driver is loaded and the user has
+/// not explicitly set `WEBKIT_DISABLE_DMABUF_RENDERER`. Everywhere else
+/// (AMD, Intel, Mesa/nouveau) keeps DMA-BUF on so frames stay off the CPU.
+#[cfg(any(target_os = "linux", test))]
+fn should_disable_dmabuf(
+    existing_env: Option<&std::ffi::OsStr>,
+    path_exists: impl Fn(&std::path::Path) -> bool,
+) -> bool {
+    existing_env.is_none() && nvidia_driver_loaded_at(path_exists)
 }
 
 /// The arguments to restart with when a launch argument after argv[0] is
@@ -470,7 +484,10 @@ pub fn run() {
     // Must run before any GTK code. A value the user set always wins.
     // Spec: docs/contrib/gotchas.md (Linux blank window / WebKitGTK DMA-BUF)
     #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && nvidia_driver_loaded() {
+    if should_disable_dmabuf(
+        std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").as_deref(),
+        |p| p.exists(),
+    ) {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
         std::env::set_var("PN_SET_WEBKIT_DISABLE_DMABUF", "1");
     }
@@ -686,6 +703,7 @@ pub fn run() {
         bridge::bridge_take,
         bridge::bridge_reply,
         tray::set_tray_mode,
+        app_icon::get_app_icon,
         app_icon::set_app_icon,
         ninja::set_ninja_shortcut,
         ninja::ninja_dismiss,
@@ -755,6 +773,8 @@ pub fn run() {
         print_html,
         set_privacy_screen,
         set_capture_block,
+        lock_keyboard_show,
+        lock_keyboard_hide,
         share_inbox_list,
         share_inbox_read,
         share_inbox_remove,
@@ -763,6 +783,8 @@ pub fn run() {
         share_catalog_set,
         pasteboard_pictures,
         pasteboard_copy_secret,
+        app_icon::get_app_icon,
+        app_icon::set_app_icon,
         clip_fetch,
         backup_dest::backup_dest_pick,
         backup_dest::backup_dest_status,
@@ -1155,6 +1177,7 @@ pub fn run() {
                 #[cfg(desktop)]
                 if matches!(_event, tauri::RunEvent::Exit) {
                     bridge::stop_now();
+                    pasteboard::clear_pending_secret_at_quit();
                     #[cfg(target_os = "linux")]
                     if restarting_appimage.swap(false, std::sync::atomic::Ordering::SeqCst) {
                         tray::remove(_app);
@@ -1614,8 +1637,9 @@ fn consume_update_restart_marker<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -
     fresh && !marker.args.is_empty() && marker.args == current_cli_args()
 }
 
-/// Persist desktop window geometry before an updater exit (Windows `install()`
-/// calls `std::process::exit(0)` and skips `RunEvent::Exit`) and arm/clear a
+/// Persist desktop window geometry and clear a copied secret still waiting for
+/// its timed clear before an updater exit (Windows `install()` calls
+/// `std::process::exit(0)` and skips `RunEvent::Exit`), and arm/clear a
 /// short-lived marker carrying the current argv so replayed CLI file/deep-link
 /// arguments are ignored on restart.
 #[cfg(desktop)]
@@ -1623,6 +1647,7 @@ fn consume_update_restart_marker<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -
 fn prepare_update_restart<R: tauri::Runtime>(app: tauri::AppHandle<R>, active: bool) {
     if active {
         bridge::stop_now();
+        pasteboard::clear_pending_secret_at_quit();
         use tauri_plugin_window_state::{AppHandleExt, StateFlags};
         let _ = app.save_window_state(StateFlags::all() & !StateFlags::VISIBLE);
     }
@@ -1916,6 +1941,28 @@ fn set_capture_block(app: tauri::AppHandle, enabled: bool) {
     privacy_screen::set_capture_block(&app, enabled);
 }
 
+/// Raises the iOS lock-screen software keyboard without a tap (#1103). Android
+/// handles this directly in MainActivity.kt (`__pnKeyboard`), so this command
+/// is a no-op outside iOS.
+#[cfg(mobile)]
+#[tauri::command]
+fn lock_keyboard_show(window: tauri::WebviewWindow, kind: String) {
+    #[cfg(target_os = "ios")]
+    lock_keyboard::show_in(window.as_ref(), &kind);
+    #[cfg(not(target_os = "ios"))]
+    let _ = (window, kind);
+}
+
+/// Dismisses the iOS lock-screen software keyboard helper (#1103).
+#[cfg(mobile)]
+#[tauri::command]
+fn lock_keyboard_hide(window: tauri::WebviewWindow) {
+    #[cfg(target_os = "ios")]
+    lock_keyboard::hide_in(window.as_ref());
+    #[cfg(not(target_os = "ios"))]
+    let _ = window;
+}
+
 /// Paint the Windows title bar in the app shell's color and text color, and
 /// make it dark or light; `dark: None` follows the system. Takes the window it
 /// was called from and three-byte colors, so a caller can only recolor this
@@ -2163,5 +2210,32 @@ mod tests {
             ),
             PathBuf::from("/opt/app2"),
         );
+    }
+
+    /// Issue #806: disabling DMA-BUF globally falls back to CPU frame copies
+    /// and makes the Linux app stutter on AMD/Intel GPUs. Only NVIDIA's own
+    /// kernel driver should disable it, and a user-supplied env value always wins.
+    #[test]
+    fn dmabuf_renderer_stays_enabled_unless_nvidia_driver_is_loaded() {
+        use std::ffi::OsStr;
+        use std::path::Path;
+
+        let none = |_: &Path| false;
+        let sys_nvidia = |p: &Path| p == Path::new("/sys/module/nvidia");
+        let proc_nvidia = |p: &Path| p == Path::new("/proc/driver/nvidia/version");
+        let nouveau_only = |p: &Path| p == Path::new("/sys/module/nouveau");
+
+        // AMD, Intel, and Mesa/nouveau keep the fast DMA-BUF path.
+        assert!(!should_disable_dmabuf(None, none));
+        assert!(!should_disable_dmabuf(None, nouveau_only));
+
+        // NVIDIA's kernel driver disables DMA-BUF unless the user overrides it.
+        assert!(should_disable_dmabuf(None, sys_nvidia));
+        assert!(should_disable_dmabuf(None, proc_nvidia));
+
+        // User-supplied env value always wins (0, 1, or even empty).
+        assert!(!should_disable_dmabuf(Some(OsStr::new("0")), sys_nvidia));
+        assert!(!should_disable_dmabuf(Some(OsStr::new("1")), sys_nvidia));
+        assert!(!should_disable_dmabuf(Some(OsStr::new("")), proc_nvidia));
     }
 }

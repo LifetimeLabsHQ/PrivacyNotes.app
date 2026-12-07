@@ -2,7 +2,7 @@ import type { SettingEntry } from './settingsSearch/registry';
 import type { TrackerSetupTab } from './TrackerConfig';
 import type { View } from './views';
 import { noteRecentId, readRecentIds } from './recentIds';
-import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, LockSimple, MapPin, Megaphone, PaintBrush, Palette, Password, Pill, Plus, Question, Repeat, Shield, Shuffle, Trash, Globe, type Icon } from './icons';
+import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, LockSimple, MapPin, Megaphone, PaintBrush, Palette, Paragraph, Password, Pill, Plus, Question, Repeat, Shield, Shuffle, Trash, Globe, type Icon } from './icons';
 
 /**
  * Ninja's doors to the features that sit deep in Settings or in a dialog:
@@ -19,7 +19,7 @@ import { Archive, ArrowsClockwise, ChartBar, Graph, GridFour, Heartbeat, LockSim
  * Spec: docs/internal/specs/ninja-features.md
  */
 
-export type NinjaAction = 'graph' | 'placesMap' | 'passwordGenerator' | 'lock' | 'lockProtected' | 'syncNow' | 'syncPause' | 'emptyTrash' | 'randomItem';
+export type NinjaAction = 'graph' | 'placesMap' | 'passwordGenerator' | 'lorem' | 'lock' | 'lockProtected' | 'syncNow' | 'syncPause' | 'emptyTrash' | 'randomItem';
 type NinjaPage = '/' | '/changelog' | '/help' | '/themes';
 
 export type NinjaDoor = {
@@ -51,6 +51,7 @@ export const NINJA_DOORS: readonly NinjaDoor[] = [
   { id: 'feature:importExport', group: 'features', label: 'notes:settings.importLabel', detail: 'common:ninja.features.importExport.detail', icon: Repeat, to: { kind: 'settings', entry: 'section.import' } },
   { id: 'feature:backup', group: 'features', label: 'notes:settings.backupLabel', detail: 'common:ninja.features.backup.detail', icon: Archive, to: { kind: 'settings', entry: 'section.backup' } },
   { id: 'feature:generator', group: 'features', label: 'common:ninja.features.generator.label', detail: 'common:ninja.features.generator.detail', icon: Password, to: { kind: 'action', id: 'passwordGenerator' } },
+  { id: 'feature:lorem', group: 'features', label: 'common:ninja.features.lorem.label', detail: 'common:ninja.features.lorem.detail', icon: Paragraph, to: { kind: 'action', id: 'lorem' } },
   { id: 'feature:themes', group: 'features', label: 'common:palette.groups.themes', detail: 'common:ninja.features.themes.detail', icon: Palette, to: { kind: 'settings', entry: 'appearance.theme' } },
 
   { id: 'new:medication', group: 'new', label: 'common:ninja.new.medication', icon: Pill, inCreate: true, to: { kind: 'tracker', tab: 'medications', entry: 'trackers.medications' } },

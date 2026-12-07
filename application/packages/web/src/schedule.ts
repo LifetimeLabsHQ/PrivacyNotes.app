@@ -28,7 +28,8 @@ export type Repeat = {
   weekdays?: number[];
   /** A monthly repeat on the day of the month, or on the Nth weekday of the start day. */
   monthly?: 'day' | 'weekday';
-  /** With `monthly: 'weekday'`: 1..4, or -1 for the last. The start day's own when absent. */
+  /** With `monthly: 'weekday'`: 1..4, or -1 for the last. The start day's own when absent.
+   *  With `monthly: 'day'` (or omitted): -1 for the last day of each month (`BYMONTHDAY=-1`). */
   nth?: 1 | 2 | 3 | 4 | -1;
   /** The last day an occurrence may start on. */
   until?: string;
@@ -125,6 +126,21 @@ export function minutesOf(time: string): number {
 export function timeFromMinutes(m: number): string {
   const v = ((m % 1440) + 1440) % 1440;
   return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Default start and end times for a newly created single-day event (or when
+ * turning All day off): the next rounded whole hour for one hour
+ * (e.g. 13:15 -> 14:00 - 15:00). Late in the evening (22:00 onward), clamps
+ * to 23:00 - 23:30 so the default never wraps across midnight.
+ */
+export function defaultEventTimes(now: Date = new Date()): { time: string; timeEnd: string } {
+  const nextHour = now.getHours() + 1;
+  if (nextHour >= 23) return { time: '23:00', timeEnd: '23:30' };
+  return {
+    time: timeFromMinutes(nextHour * 60),
+    timeEnd: timeFromMinutes((nextHour + 1) * 60),
+  };
 }
 
 // ── Validation ────────────────────────────────────────────────────
@@ -283,6 +299,17 @@ export function isLastWeekdayOfMonth(day: string): boolean {
   return d + 7 > daysInMonth(y, m);
 }
 
+/** Whether a day is the last day of its month (e.g. Jan 31, Feb 28/29, Apr 30). */
+export function isLastDayOfMonth(day: string): boolean {
+  const [y, m, d] = ymd(day);
+  return d === daysInMonth(y, m);
+}
+
+/** Whether a repeat rule lands on the last day of each month (`BYMONTHDAY=-1`). */
+export function isMonthlyLastDay(r: Repeat): boolean {
+  return r.every === 'month' && r.monthly !== 'weekday' && r.nth === -1;
+}
+
 /** The Nth (or, with -1, the last) `weekday` of a month, or null when the month has no fifth one. */
 function nthWeekdayOfMonth(year: number, month: number, weekday: number, nth: number): string | null {
   const first = weekdayOf(isoOf(year, month, 1));
@@ -318,6 +345,9 @@ function periodDays(start: string, r: Repeat, k: number): string[] {
         const hit = nthWeekdayOfMonth(year, month, weekdayOf(start), nth);
         return hit ? [hit] : [];
       }
+      if (r.nth === -1) {
+        return [isoOf(year, month, daysInMonth(year, month))];
+      }
       // A month without the day (the 31st) is skipped, as Google does.
       return d <= daysInMonth(year, month) ? [isoOf(year, month, d)] : [];
     }
@@ -350,7 +380,7 @@ function periodsBetween(start: string, day: string, every: RepeatUnit): number {
 function occurrencesBeforePeriod(start: string, r: Repeat, k: number): number {
   const first = 1 + periodDays(start, r, 0).filter((d) => d > start).length;
   const [y, m, d] = ymd(start);
-  if (r.every === 'month' && r.monthly !== 'weekday' && d > 28) {
+  if (r.every === 'month' && r.monthly !== 'weekday' && r.nth !== -1 && d > 28) {
     let n = first;
     for (let j = 1; j < k; j++) {
       const total = (m - 1) + j * r.interval;

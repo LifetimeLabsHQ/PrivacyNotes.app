@@ -16,6 +16,8 @@
  */
 
 import { setSourceFolded, sourceFoldSummary } from './markdownSourceFolds';
+import { ABC_FENCE, DEFAULT_ABC_SOURCE } from './abc/abcFence';
+import { shouldFocusEditorOnAction } from './softKeyboard';
 
 /** Replace [from, to) with `insert`, then select [selFrom, selTo). */
 export type SourceEdit = { from: number; to: number; insert: string; selFrom: number; selTo: number };
@@ -24,7 +26,7 @@ export type SourceAction =
   | 'bold' | 'italic' | 'strike' | 'inlinecode' | 'highlight' | 'spoiler' | 'math'
   | 'heading' | 'tasks' | 'bullets' | 'numbered' | 'quote'
   | 'link' | 'notelink' | 'codeblock' | 'table' | 'hr'
-  | 'blockmath' | 'callout' | 'footnote' | 'foldAll';
+  | 'blockmath' | 'music' | 'callout' | 'footnote' | 'foldAll';
 
 /** Every action the Markdown view can run from a toolbar item of the same
  *  key (formatBar.ts). An item not here writes no Markdown of its own
@@ -35,7 +37,7 @@ export const SOURCE_ACTIONS: ReadonlySet<string> = new Set<SourceAction>([
   'bold', 'italic', 'strike', 'inlinecode', 'highlight', 'spoiler', 'math',
   'heading', 'tasks', 'bullets', 'numbered', 'quote',
   'link', 'notelink', 'codeblock', 'table', 'hr',
-  'blockmath', 'callout', 'footnote', 'foldAll',
+  'blockmath', 'music', 'callout', 'footnote', 'foldAll',
 ]);
 
 function wrapRange(text: string, s: number, e: number, mark: string): SourceEdit {
@@ -238,6 +240,12 @@ export function sourceEdit(action: SourceAction, text: string, selStart: number,
       const content = '$$\n' + sel + '\n$$';
       return block(text, s, e, content, [3, 3 + sel.length]);
     }
+    case 'music': {
+      const body = sel || DEFAULT_ABC_SOURCE;
+      const head = `\`\`\`${ABC_FENCE}\n`;
+      const content = `${head}${body}\n\`\`\``;
+      return block(text, s, e, content, [head.length, head.length + body.length]);
+    }
     case 'callout': {
       // The type the formatted view's picker opens on; the selection, if any,
       // becomes the body, each line quoted. The caret ends in the body.
@@ -286,7 +294,8 @@ export function sourceEdit(action: SourceAction, text: string, selStart: number,
  */
 export function applySourceAction(el: HTMLTextAreaElement, action: SourceAction): string | null {
   const edit = sourceEdit(action, el.value, el.selectionStart, el.selectionEnd);
-  el.focus();
+  const focus = shouldFocusEditorOnAction(el);
+  if (focus) el.focus();
   // Nothing to change (Collapse all with every fold already closed): a
   // delete over an empty range would take the character before the caret.
   if (edit.from === edit.to && edit.insert === '') {
@@ -294,9 +303,14 @@ export function applySourceAction(el: HTMLTextAreaElement, action: SourceAction)
     return null;
   }
   el.setSelectionRange(edit.from, edit.to);
-  const typed = edit.insert === ''
-    ? document.execCommand?.('delete', false)
-    : document.execCommand?.('insertText', false, edit.insert);
+  // execCommand only acts on the focused field; when keeping a closed touch
+  // keyboard down we skip focus and write directly via setRangeText (#1173).
+  const canExec = focus || (typeof document !== 'undefined' && document.activeElement === el);
+  const typed = canExec
+    ? (edit.insert === ''
+        ? document.execCommand?.('delete', false)
+        : document.execCommand?.('insertText', false, edit.insert))
+    : false;
   let untyped: string | null = null;
   if (!typed) {
     el.setRangeText(edit.insert, edit.from, edit.to, 'end');

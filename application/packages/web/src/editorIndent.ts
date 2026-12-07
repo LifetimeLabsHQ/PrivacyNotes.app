@@ -1,5 +1,6 @@
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import { Extension } from '@tiptap/core';
+import { shouldFocusEditorOnAction } from './softKeyboard';
 
 /**
  * Indent (dir 1) or outdent (dir -1) the list item the cursor sits in,
@@ -20,16 +21,41 @@ import { Extension } from '@tiptap/core';
  * cannot say which one the cursor is actually in. Walking out from the
  * cursor always finds the item Tab should move.
  */
-export function indentListItem(editor: TipTapEditor, dir: number): boolean {
-  const { $from } = editor.state.selection;
+/** True while an IME composition owns the event or the editor view. */
+export function isImeComposing(
+  view: { composing?: boolean } | null | undefined,
+  event?: { isComposing?: boolean; keyCode?: number },
+): boolean {
+  return Boolean(view?.composing || event?.isComposing || event?.keyCode === 229);
+}
+
+/** Innermost `listItem` or `taskItem` ancestor type name at the selection head, or null. */
+function listItemAncestor(state: TipTapEditor['state']): 'listItem' | 'taskItem' | null {
+  const { $from } = state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
     const name = $from.node(depth).type.name;
-    if (name !== 'listItem' && name !== 'taskItem') continue;
-    return dir < 0
-      ? editor.chain().focus().liftListItem(name).run()
-      : editor.chain().focus().sinkListItem(name).run();
+    if (name === 'listItem' || name === 'taskItem') return name;
   }
-  return false;
+  return null;
+}
+
+/** True when the selection starts inside a bullet, numbered, or task list item. */
+export function inListItem(state: TipTapEditor['state']): boolean {
+  return listItemAncestor(state) !== null;
+}
+
+function indentChain(editor: TipTapEditor) {
+  const chain = editor.chain();
+  return shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain;
+}
+
+export function indentListItem(editor: TipTapEditor, dir: number): boolean {
+  if (isImeComposing(editor.view)) return false;
+  const name = listItemAncestor(editor.state);
+  if (!name) return false;
+  return dir < 0
+    ? indentChain(editor).liftListItem(name).run()
+    : indentChain(editor).sinkListItem(name).run();
 }
 
 /** What one Tab press adds outside a list or a table. */
@@ -44,6 +70,7 @@ const TAB_INDENT = '    ';
  * Shift+Tab work on whole lines instead (`indentCodeLines`).
  */
 export function indentText(editor: TipTapEditor, dir: number): boolean {
+  if (isImeComposing(editor.view)) return false;
   const { selection } = editor.state;
   const { $from, $to } = selection;
   if ($from.parent.type.name === 'codeBlock' && $from.sameParent($to) && (dir < 0 || !selection.empty)) {
@@ -52,12 +79,9 @@ export function indentText(editor: TipTapEditor, dir: number): boolean {
   if (!selection.empty) return false;
   const parent = $from.parent.type.name;
   if (parent !== 'paragraph' && parent !== 'codeBlock') return false;
-  for (let depth = $from.depth; depth > 0; depth--) {
-    const name = $from.node(depth).type.name;
-    if (name === 'listItem' || name === 'taskItem') return false;
-  }
+  if (inListItem(editor.state)) return false;
   if (dir > 0) {
-    return editor.chain().focus().command(({ tr }) => {
+    return indentChain(editor).command(({ tr }) => {
       tr.insertText(TAB_INDENT);
       return true;
     }).run();
@@ -65,7 +89,7 @@ export function indentText(editor: TipTapEditor, dir: number): boolean {
   const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc');
   const run = /[ \u00a0]{1,4}$/.exec(before)?.[0].length ?? 0;
   if (run === 0) return false;
-  return editor.chain().focus().deleteRange({ from: $from.pos - run, to: $from.pos }).run();
+  return indentChain(editor).deleteRange({ from: $from.pos - run, to: $from.pos }).run();
 }
 
 /**
@@ -86,7 +110,7 @@ function indentCodeLines(editor: TipTapEditor, dir: number): boolean {
     starts.push(i + 1);
   }
   const several = !empty && starts.length > 1;
-  return editor.chain().focus().command(({ tr }) => {
+  return indentChain(editor).command(({ tr }) => {
     let changed = false;
     for (const at of starts.reverse()) {
       if (dir > 0) {
@@ -114,6 +138,7 @@ function indentCodeLines(editor: TipTapEditor, dir: number): boolean {
  * below it. Any other Enter falls through to the stock rule.
  */
 function liftEmptyListItem(editor: TipTapEditor): boolean {
+  if (isImeComposing(editor.view)) return false;
   const { selection } = editor.state;
   if (!selection.empty) return false;
   const { $from } = selection;

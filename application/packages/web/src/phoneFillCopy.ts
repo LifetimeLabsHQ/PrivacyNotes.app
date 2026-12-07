@@ -224,7 +224,7 @@ function extractMatchableHost(raw: string): string | null {
 /** Builds iOS QuickType identities (site domains + usernames only; never passwords/secrets). */
 export function buildQuickTypeIdentities(
   items: readonly LoginCopyEntry[],
-  isPro: boolean,
+  _isPro = true,
 ): QuickTypeIdentity[] {
   const out: QuickTypeIdentity[] = [];
   for (const entry of items) {
@@ -241,7 +241,8 @@ export function buildQuickTypeIdentities(
           username: entry.username,
         });
       }
-      if (isPro && entry.totp.trim()) {
+      // Built-in 2FA codes are free on every tier (owner 2026-12-05).
+      if (entry.totp.trim()) {
         out.push({
           kind: 'totp',
           item: entry.item,
@@ -280,7 +281,7 @@ async function computeSnapshotHash(
   return bytesToBase64(new Uint8Array(digest));
 }
 
-async function collectFillLogins(isPro: boolean): Promise<LoginCopyEntry[]> {
+async function collectFillLogins(): Promise<LoginCopyEntry[]> {
   const { vaultCopy } = await import('./extensionSync');
   const entries = await vaultCopy();
   const logins: LoginCopyEntry[] = [];
@@ -297,7 +298,7 @@ async function collectFillLogins(isPro: boolean): Promise<LoginCopyEntry[]> {
       pinned: e.pinned,
       username: e.username,
       password: e.password,
-      totp: isPro ? e.totp : '',
+      totp: e.totp,
       urls: e.urls,
       ...(e.passkeys?.length ? { passkeys: e.passkeys } : {}),
     });
@@ -495,7 +496,7 @@ async function enablePhoneAutofillTracked(
     assertFillGeneration(gen);
     const appWrapJson = await buildAppWrapInJs(account, fillKey, localDataKey, currentKeyEpoch(), true);
     const inboxPublicB64 = await deriveCurrentInboxPublicB64(opts.phrase);
-    const items = await collectFillLogins(opts.isPro);
+    const items = await collectFillLogins();
     const updatedAt = Date.now();
     const copyPayload: PhoneFillCopyPayload = { v: 1, account, updatedAt, items };
     const copyBin = phoneFill.sealFillCopy(copyPayload, fillKey, account, 'copy');
@@ -632,7 +633,7 @@ async function runSyncPhoneFillCopy(opts: SyncPhoneFillCopyOpts): Promise<SyncPh
 
     const inboxPublicB64 = await deriveCurrentInboxPublicB64(opts.phrase);
     const quickTypeEnabled = opts.quickTypeEnabled ?? cachedQuickTypePref ?? status.quickTypeEnabled ?? true;
-    const items = await collectFillLogins(opts.isPro);
+    const items = await collectFillLogins();
     const hash = await computeSnapshotHash(
       items,
       opts.isPro,
@@ -823,7 +824,7 @@ async function resumePhoneAutofillTracked(
             }).catch(() => {});
           }
           const phoneFill = await import('@notes/shared/phone-fill');
-          const items = await collectFillLogins(opts.isPro);
+          const items = await collectFillLogins();
           const updatedAt = Date.now();
           const copyBin = phoneFill.sealFillCopy({ v: 1, account, updatedAt, items }, fillKey, account, 'copy');
           const identities = buildQuickTypeIdentities(items, opts.isPro);

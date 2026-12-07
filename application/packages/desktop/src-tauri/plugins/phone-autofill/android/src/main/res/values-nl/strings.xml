@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">Versleuteld op dit apparaat en toegevoegd aan je Kluis zodra je PrivacyNotes weer opent.</string>
     <string name="pn_af_save_button">Login opslaan</string>
     <string name="pn_af_create_new_login">Nieuwe login aanmaken</string>
+    <string name="pn_af_save_and_fill">Opslaan &amp; invullen</string>
+    <string name="pn_af_use_password">Wachtwoord gebruiken</string>
+    <string name="pn_af_password_rules_note">Aangepast aan de wachtwoordregels van deze site</string>
+    <string name="pn_af_password_too_long">Wachtwoorden mogen maximaal 1.000 tekens lang zijn.</string>
+    <string name="pn_af_update_existing_login">Een bestaande login bijwerken</string>
+    <string name="pn_af_uppercase_label">Hoofdletters</string>
+    <string name="pn_af_lowercase_label">Kleine letters</string>
+    <string name="pn_af_open_privacy_notes_action">Zoeken of toevoegen in PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Passkey opslaan in PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">App koppelen aan deze login?</string>
     <string name="pn_af_pin_app_confirm_body">Koppel het ondertekeningscertificaat van {{package}} aan \"{{name}}\" zodat het de volgende keer automatisch overeenkomt.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA-code gekopieerd</string>
     <string name="pn_af_create_passkey_button">Passkey opslaan</string>
+    <string name="pn_af_add_login">Login toevoegen</string>
+    <string name="pn_af_regenerate">Opnieuw genereren</string>
+    <string name="pn_af_show_password">Wachtwoord tonen</string>
+    <string name="pn_af_hide_password">Wachtwoord verbergen</string>
+    <string name="pn_af_generate_password">Wachtwoord genereren</string>
+    <string name="pn_af_length_label">Lengte</string>
+    <string name="pn_af_digits_label">Cijfers</string>
+    <string name="pn_af_symbols_label">Symbolen</string>
+    <string name="pn_af_password_placeholder">Voer wachtwoord in</string>
+    <string name="pn_af_update_title">Opgeslagen wachtwoord bijwerken?</string>
+    <string name="pn_af_update_button">Wachtwoord bijwerken</string>
     <string name="pn_af_active_one">Actief - {{count}} login offline gereed</string>
     <string name="pn_af_active_other">Actief - {{count}} logins offline gereed</string>
 </resources>

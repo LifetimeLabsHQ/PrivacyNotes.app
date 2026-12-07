@@ -29,6 +29,7 @@ import { linkifyLiteralText, linkifyMarkdown } from './linkify';
 import { escapeTypedTags } from './importHelpers';
 import { htmlNoteToMarkdown } from './notesnook';
 import type { ImportedNote, ParsedImport } from './types';
+import { WINDOWS_ZONES } from './windowsZones.gen';
 import { ImportTooLargeError, zipEntryBytes } from './zipEntry';
 import { openZip } from './zipOpen';
 
@@ -152,6 +153,20 @@ function isRealDay(y: number, m: number, d: number): boolean {
   return y >= 1000 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
+/**
+ * Resolve a TZID parameter to an IANA zone accepted by Intl: direct IANA names
+ * first, then Windows/Exchange names via the CLDR windowsZones table so
+ * Outlook exports with summer time keep DST rather than falling back to floating.
+ */
+function resolveIanaZone(tzid: string): string | null {
+  const clean = tzid.trim();
+  if (!clean) return null;
+  if (formatter(clean)) return clean;
+  const iana = WINDOWS_ZONES.get(clean);
+  if (iana && formatter(iana)) return iana;
+  return null;
+}
+
 /** A value naming a day the calendar does not have (month 13, or 31 February) is
  *  unreadable, never moved to another day. */
 function readValue(value: string, tzid: string | undefined, zones: Map<string, number>): When | null {
@@ -163,11 +178,15 @@ function readValue(value: string, tzid: string | undefined, zones: Map<string, n
   const wall: Wall = { y: +m[1]!, m: +m[2]!, d: +m[3]!, hh: +m[4]!, mm: +m[5]! };
   if (!isRealDay(wall.y, wall.m, wall.d) || wall.hh > 23 || wall.mm > 59) return null;
   if (m[7]) return { allDay: false, wall, zone: 'UTC', utc: true };
-  if (tzid && formatter(tzid)) return { allDay: false, wall, zone: tzid, utc: false };
-  // A zone name that is not IANA (Outlook's): a fixed offset from its VTIMEZONE when there is one, else floating.
-  if (tzid && zones.has(tzid)) {
-    const ms = wallUtc(wall) - zones.get(tzid)! * 60000;
-    return { allDay: false, wall: wallIn(ms, 'UTC'), zone: 'UTC', utc: true };
+  if (tzid) {
+    const iana = resolveIanaZone(tzid);
+    if (iana) return { allDay: false, wall, zone: iana, utc: false };
+    // A custom zone name that is neither IANA nor Windows: use a fixed offset from its VTIMEZONE when there is one, else floating.
+    const clean = tzid.trim();
+    if (zones.has(clean)) {
+      const ms = wallUtc(wall) - zones.get(clean)! * 60000;
+      return { allDay: false, wall: wallIn(ms, 'UTC'), zone: 'UTC', utc: true };
+    }
   }
   return { allDay: false, wall, zone: null, utc: false };
 }

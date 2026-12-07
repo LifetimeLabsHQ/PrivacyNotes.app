@@ -54,7 +54,7 @@ export function TodayRow({ cards, open, grid }: { cards: TodayCards; open: boole
   const rows = cards.medication ? medicationRowsOn(cards.medications, trackers?.medications, today, historyDaysOf(history), today) : [];
   const doses = takenOfRows(rows, trackers?.medications);
   return (
-    <ListFoldRow label={t('backfillPopover.today')} open={open} onToggle={() => todayFold.set(!open)} grid={grid}>
+    <ListFoldRow label={t('backfillPopover.today')} open={open} onToggle={() => todayFold.set(!open)} grid={grid} bar={!grid} summary="start">
       {cards.checkIn && !skipped && (
         mood !== null
           ? <Badge icon={<MoodMark mood={mood} size={14} />}>{moodWord(mood)}</Badge>

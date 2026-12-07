@@ -1,5 +1,5 @@
 import { childrenOf, normalizeFolderName, type FolderDef } from '../folders';
-import type { Space } from '../spaces';
+import { liveSpaceIds, type SpaceId } from '../spaces';
 
 /** The "Add to" choice of the import window: no folder (the source's own
  *  folders, unfiled stays unfiled), a new folder named after the source in
@@ -10,8 +10,9 @@ export type ImportDestination = 'none' | 'new' | { folderId: string };
  *  is off). */
 export interface ImportTarget {
   folders: FolderDef[];
-  spaceOf: ReadonlyMap<string, Space> | null;
-  openSpace: Space | null;
+  spaceOf: ReadonlyMap<string, SpaceId> | null;
+  openSpace: SpaceId | null;
+  liveIds?: readonly SpaceId[];
 }
 
 export interface DestinationEntry { id: string; name: string; depth: number }
@@ -20,9 +21,10 @@ export interface DestinationEntry { id: string; name: string; depth: number }
  *  open space first, or one group with no space while Spaces is off. */
 export function destinationGroups(
   folders: FolderDef[],
-  spaceOf: ReadonlyMap<string, Space> | null,
-  openSpace: Space | null,
-): { space: Space | null; entries: DestinationEntry[] }[] {
+  spaceOf: ReadonlyMap<string, SpaceId> | null,
+  openSpace: SpaceId | null,
+  liveIds?: readonly SpaceId[],
+): { space: SpaceId | null; entries: DestinationEntry[] }[] {
   const walk = (parentId: string | null, depth: number, out: DestinationEntry[]) => {
     for (const f of childrenOf(folders, parentId)) {
       out.push({ id: f.id, name: f.name, depth });
@@ -32,7 +34,9 @@ export function destinationGroups(
   };
   const all = walk(null, 0, []);
   if (!spaceOf) return [{ space: null, entries: all }];
-  const order: Space[] = openSpace === 'work' ? ['work', 'personal'] : ['personal', 'work'];
+  const base = liveIds && liveIds.length > 0 ? liveIds : liveSpaceIds({});
+  const first = openSpace && base.includes(openSpace) ? openSpace : base[0]!;
+  const order: SpaceId[] = [first, ...base.filter((s) => s !== first)];
   return order.map((space) => ({
     space,
     entries: all.filter((e) => (spaceOf.get(e.id) ?? 'personal') === space),

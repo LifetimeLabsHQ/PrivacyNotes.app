@@ -181,7 +181,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
             clearable
             label={t('medication.doseTime', { n: i + 1 })}
             onCommit={(time) => setDoses((cur) => cur.map((x) => (x.id === d.id ? { ...x, time: time ?? undefined } : x)))}
-            className={`${SETTINGS_SELECT} w-28 text-center tabular-nums`}
+            className={`${SETTINGS_SELECT} w-28 ps-2.5 tabular-nums`}
           />
           <TextField size="sm" type="number" inputMode="decimal" min={0.25} step={0.25} value={d.amount} onChange={(e) => setDoses((cur) => cur.map((x) => (x.id === d.id ? { ...x, amount: e.target.value } : x)))} className="w-16 text-center" aria-label={t('medication.amount')} />
           <span className="text-small text-pn-muted truncate">{unit ? t(unit, { count: Number(d.amount) || 1 }) : ''}</span>
@@ -208,7 +208,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
     <div className="@container flex flex-col gap-4">
       <div className="flex flex-col gap-3">
         <FieldPair
-          cols="grid-cols-[minmax(0,1fr)_8rem]"
+          cols="grid-cols-1 sm:grid-cols-[minmax(0,1fr)_8rem]"
           grow
           first={{
             icon: TextT,
@@ -240,7 +240,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
           <div role="group" aria-label={t('medication.form')} className="flex flex-wrap gap-1.5">
             {MEDICATION_FORMS.map((f) => (
               <button key={f} type="button" aria-pressed={form === f} onClick={() => setForm(form === f ? '' : f)} className={`${settingsChipClass(form === f)} gap-1.5 whitespace-nowrap`}>
-                <MedicationGlyph form={f} size={12} className="shrink-0" />
+                <MedicationGlyph form={f} className="shrink-0" />
                 {t(`medication.forms.${f}`)}
               </button>
             ))}
@@ -278,7 +278,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
           <>
             <Field icon={CalendarDots} label={t('medication.repeat')} top>
               <div className="flex flex-col gap-2">
-                <div role="group" aria-label={t('medication.repeat')} className={`${SETTINGS_TRACK} ${TRACK_FIT}`}>
+                <div role="group" aria-label={t('medication.repeat')} className={`${SETTINGS_TRACK} ${TRACK_FIT} max-sm:flex-col`}>
                   {(['daily', 'weekdays', 'interval'] as const).map((k) => (
                     <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`${settingsSegClass(kind === k, true)} ${SEG_FIT}`}>
                       {t(`medication.repeatKinds.${k}`)}
@@ -366,7 +366,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
           <Field icon={Package} label={t('medication.supply')} top pro={showPro}>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               {unlocked ? (
-                <TextField size="sm" type="number" inputMode="decimal" min={0} value={refill} onChange={(e) => setRefill(e.target.value)} placeholder={t('medication.refillPlaceholder')} aria-label={t('medication.refill')} className="w-36" />
+                <TextField size="sm" type="number" inputMode="decimal" min={0} value={refill} onChange={(e) => setRefill(e.target.value)} placeholder={t('medication.refillPlaceholder')} aria-label={t('medication.refill')} className="w-full sm:w-44" />
               ) : (
                 // Free: the Pro door in place of the count, as every Pro control.
                 <Button icon={<Package aria-hidden="true" />} pro onClick={onUpgrade}>{t('medication.trackSupply')}</Button>
@@ -384,7 +384,7 @@ export function MedicationEditor({ initial, remind: initialRemind, supply, runsO
         {/* Narrow, the footer's buttons share its full width. */}
         <div className="flex pt-3 border-t border-divider @lg:shrink-0 @lg:pt-0 @lg:border-0">
           {onCancel ? (
-            <EditRow onSave={save} onCancel={onCancel} className="w-full [&>*]:flex-1 @lg:w-auto @lg:[&>*]:flex-none" />
+            <EditRow onSave={save} onCancel={onCancel} className="w-full @lg:min-w-[14rem]" />
           ) : (
             <Button action="add" onClick={save} className="w-full @lg:w-auto" />
           )}

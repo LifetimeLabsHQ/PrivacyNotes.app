@@ -1,6 +1,7 @@
 import { HoverLabel } from './HoverLabel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import i18n from './i18n';
+import { useCharCountPref } from './editorPrefs';
 import { stripMarkdown, countWords, countChars, countLines } from './wordCountUtils';
 import { intlLocale } from './languages';
 import { countTasks } from './tasks';
@@ -52,6 +53,7 @@ export function WordCount({
   /** Called when the measure finds the note over the sync limit. */
   onOverLimit?: () => void;
 }) {
+  const showChars = useCharCountPref();
   const sizeRef = useRef(sizeOf);
   sizeRef.current = sizeOf;
   const [display, setDisplay] = useState(() => compute(body, sizeOf));
@@ -99,7 +101,7 @@ export function WordCount({
               and characters and lines sit in the tip. */}
           <span className="whitespace-nowrap">
             <HoverLabel label={display.detail} position="above-start" className="inline-flex">
-              <span>{display.label}</span>
+              <span>{showChars && display.charsLabel ? `${display.label} · ${display.charsLabel}` : display.label}</span>
             </HoverLabel>
             {taskPart && <span className="hidden @[34rem]/status:inline">{taskPart}</span>}
           </span>
@@ -162,7 +164,7 @@ function compute(body: string, sizeOf?: (body: string) => number) {
     // No prose to count, but a giant (mostly empty) table still warrants the
     // editor-perf heads-up. Otherwise render nothing.
     return tableWarning
-      ? { label: null as string | null, detail: '', warning: '', colorClass: '', tableWarning, nearLimit: false, overLimit: false }
+      ? { label: null as string | null, charsLabel: '', detail: '', warning: '', colorClass: '', tableWarning, nearLimit: false, overLimit: false }
       : null;
   }
   const words = countWords(body);
@@ -180,8 +182,9 @@ function compute(body: string, sizeOf?: (body: string) => number) {
 
   let colorClass = 'text-pn-muted';
   const label = i18n.t('editor:wordCount.words', { count: words, formatted: words.toLocaleString(intlLocale()) });
+  const charsLabel = i18n.t('editor:wordCount.characters', { count: chars, formatted: chars.toLocaleString(intlLocale()) });
   const detail =
-    i18n.t('editor:wordCount.characters', { count: chars, formatted: chars.toLocaleString(intlLocale()) }) +
+    charsLabel +
     ' · ' +
     i18n.t('editor:wordCount.lines', { count: lines, formatted: lines.toLocaleString(intlLocale()) });
 
@@ -204,5 +207,5 @@ function compute(body: string, sizeOf?: (body: string) => number) {
     warning = i18n.t('editor:wordCount.gettingLong');
   }
 
-  return { label: label as string | null, detail, warning, colorClass, tableWarning, nearLimit, overLimit: estStoredBytes > SYNC_LIMIT_BYTES };
+  return { label: label as string | null, charsLabel, detail, warning, colorClass, tableWarning, nearLimit, overLimit: estStoredBytes > SYNC_LIMIT_BYTES };
 }

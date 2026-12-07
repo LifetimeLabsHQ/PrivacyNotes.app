@@ -1,0 +1,692 @@
+/**
+ * A note body to HTML: renderMarkdown, the footnotes and the block loop
+ * (fences, raw HTML blocks, headings, quotes and callouts, lists, tables,
+ * paragraphs). A quote or a callout renders its body through renderMarkdown
+ * again, which is why the three live in one module.
+ */
+import { parseFenceInfo, parseFenceSize } from '../codeFenceInfo';
+import { DOODLE_FENCE, looksLikeDoodle } from '../doodle/doodleFence';
+import { ABC_FENCE, parseAbcTab } from '../abc/abcFence';
+import { MAP_FENCE, formatCoordinates, osmUrl } from '../noteLocation';
+import { formatTrackSummaryLine, parseMapFenceWithTrack } from '../geoTrack';
+import { effectiveWidths, widthsFromTableLines } from '../tableColumnWidths';
+import { columnContainerStyle, parseColCalloutHeader, parseColumnBorder } from '../columnBorders';
+import { fillAt, tableFillsFromMarker, tableWidthFromMarker } from '../tableDelimiterRow';
+import { cellFillColor } from '../editorColors';
+import { orderFootnotes, replaceMarkers, scanFootnotes } from '../footnoteScan';
+import { calloutColorOf, canonicalCalloutType, isCompletedFoldCallout, parseKanbanMeta, type CalloutType } from '../calloutKeywords';
+import { evaluateTable, formatFormulaValue, isFormulaText } from '../tableFormula';
+import { writesPersian } from '../textDirection';
+import { escapeHtml } from '../escapeHtml';
+import { sanitizeEditorHtml, parsedBody } from './htmlBlock';
+import { renderTex, codeLangLabel, calloutIconPaths, doodleHtml, abcHtml, renderFenceCode } from './prepare';
+import { MAP_PIN_ICON_PATH, inlineSvg } from './icons';
+import { notePersian, setNotePersian, firstLetterOfHtml, dirAttr } from './direction';
+import { renderTaskListHtml } from './tasks';
+import { renderInline } from './inline';
+import { detectListItem, parseListBlock } from './lists';
+import { splitUnescapedPipes, replaceFences, replaceDisplayMath } from './blockScan';
+
+// ─── Callout types ──────────────────────────────────────────────────────
+//
+// A blockquote whose first line is `[!type]` renders as a collapsible
+// callout (<details>). Keywords and colors come from calloutKeywords.ts, the
+// table the editor reads too; the label below is the default title used when
+// a callout has none.
+
+const CALLOUT_LABELS: Record<CalloutType, string> = {
+  fold: 'Fold', box: 'Box', panel: 'Panel', info: 'Info', note: 'Note', update: 'Update', tip: 'Tip',
+  idea: 'Idea', important: 'Important',
+  warning: 'Warning', caution: 'Caution', danger: 'Danger', success: 'Success', failure: 'Failure',
+  bug: 'Bug', todo: 'Todo', goal: 'Goal', decision: 'Decision', time: 'Time', steps: 'Steps', place: 'Place', quote: 'Quote', example: 'Example',
+  abstract: 'Abstract', question: 'Question', definition: 'Definition', seealso: 'See also',
+  kanban: 'Kanban board', column: 'Column',
+};
+
+// A Kanban board lays its columns side by side and wraps them on a narrow
+// page; each column is a callout of its own inside the board.
+const KANBAN_BODY_STYLE = 'padding:0.25em 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.6rem;align-items:start';
+
+// Phosphor caret-down / caret-right (bold weight, 256 viewBox): the fold
+// control at the start of the exported summary, as in the editor. The
+// :not([open]) rules in export.ts and index.css show the one that fits, and
+// the right caret mirrors in a right-to-left document.
+const CALLOUT_CARET_DOWN = 'M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z';
+const CALLOUT_CARET_RIGHT = 'M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z';
+
+const COPY_BOX_LANGUAGE = 'copy';
+
+/**
+ * Render a markdown string to HTML. Covers the editor's output subset.
+ * Inline styles are used for task-list styling so the HTML renders
+ * correctly in both the standalone export .html (no Tailwind) and
+ * inside the Burn viewer (Tailwind prose) without style coordination.
+ */
+let footnoteRenders = 0;
+let noteLocale: string | undefined = undefined;
+
+export function renderMarkdown(md: string, locale?: string): string {
+  // Strip control characters used as internal sentinels to prevent
+  // crafted input from colliding with the stash/restore mechanism.
+  const text = md.replace(/\r\n?/g, '\n').replace(/[\x01\x02]/g, '');
+  const render = () => (/\[\^|\^\[/.test(text) ? renderWithFootnotes(text) : renderBlocks(text));
+  const prevLocale = noteLocale;
+  if (locale !== undefined) noteLocale = locale;
+  const ownPersian = notePersian === null;
+  if (ownPersian) setNotePersian(writesPersian(text));
+  try {
+    return render();
+  } finally {
+    if (ownPersian) setNotePersian(null);
+    noteLocale = prevLocale;
+  }
+}
+
+/**
+ * Footnotes, the way the editor reads them (footnotes.ts): markers numbered
+ * in the order they appear, the definitions in a numbered list at the end,
+ * links both ways. Each marker becomes a sentinel before the blocks render,
+ * because renderInline escapes everything it does not know. The ids carry a
+ * per-render prefix, so two notes in one HTML export never share `#fn-1`.
+ * Spec: docs/internal/specs/footnotes.md (section 8)
+ */
+function renderWithFootnotes(text: string): string {
+  const scan = scanFootnotes(text);
+  const { used, unused } = orderFootnotes(scan);
+  if (!used.length && !unused.length) return renderBlocks(text);
+  const prefix = `fn${++footnoteRenders}`;
+  const numbers = new Map(used.map((d, i) => [d.label, i + 1]));
+  const counts = new Map<string, number>();
+  const slots: string[] = [];
+  const mark = (md: string) =>
+    replaceMarkers(md, (label) => {
+      const n = numbers.get(label);
+      if (n === undefined) return `\\[^${label}\\]`;
+      const k = (counts.get(label) ?? 0) + 1;
+      counts.set(label, k);
+      slots.push(`<sup class="footnote-ref"><a href="#${prefix}-${n}" id="${prefix}-ref-${n}-${k}">${n}</a></sup>`);
+      return `\x01N${slots.length - 1}\x01`;
+    });
+  const restore = (html: string) => html.replace(/\x01N(\d+)\x01/g, (_m: string, i: string) => slots[Number(i)] ?? '');
+  const bodyHtml = renderBlocks(mark(scan.body));
+  const items = [...used, ...unused].map((d, i) => {
+    const n = i + 1;
+    let html = renderBlocks(mark(d.body));
+    if (numbers.has(d.label)) {
+      const back = ` <a href="#${prefix}-ref-${n}-1" class="footnote-backref" role="doc-backlink">\u21a9\uFE0E</a>`;
+      html = /<\/p>\s*$/.test(html) ? html.replace(/<\/p>\s*$/, `${back}</p>`) : html + back;
+    }
+    return `<li id="${prefix}-${n}">${html}</li>`;
+  });
+  const notes = items.join('\n');
+  return restore(`${bodyHtml}\n<section class="footnotes" role="doc-endnotes"${dirAttr(firstLetterOfHtml(notes))}><hr>\n<ol>\n${notes}\n</ol>\n</section>`);
+}
+
+/** The text a table cell shows once its inline markdown is rendered. */
+function shownText(cell: string): string {
+  return parsedBody(new DOMParser().parseFromString(`<body>${renderInline(cell)}</body>`, 'text/html')).textContent ?? '';
+}
+
+function renderBlocks(text: string): string {
+
+  // Pull fenced code blocks out of the flow first so nothing inside
+  // them gets treated as markdown. A language tag goes through lowlight
+  // when prepareRender has loaded it (hljs token spans, the same classes
+  // the editor emits); a bare fence, an unknown language, or an unloaded
+  // highlighter all fall back to the plain escaped block.
+  const fences: string[] = [];
+  // The markdown each placeholder stood for, for a callout or a quote whose
+  // body goes through renderMarkdown again: that call drops the sentinel
+  // bytes, so it is handed the fence itself instead.
+  const fenceSource: string[] = [];
+  const unplace = (md: string) => md.replace(/\x02F(\d+)\x02/g, (_m: string, n: string) => fenceSource[Number(n)] ?? '');
+  const withoutFences = replaceFences(text,
+    (lang: string, body: string, prefix: string) => {
+      const idx = fences.length;
+      // A fence inside a list item, a task, a callout or a card is written
+      // with the container's prefix (`  `, `> `) on every line: take it off
+      // the code, as the editor shows it.
+      const lines = body.split('\n');
+      const quotePrefix = prefix.includes('>');
+      const trimmedPrefix = prefix.trimEnd();
+      const isBlankQuoted = (l: string) => {
+        if (l.trim() === '') return true;
+        if (!quotePrefix) return false;
+        const t = l.trimEnd();
+        return t.length <= trimmedPrefix.length && trimmedPrefix.startsWith(t) && /^[ \t>]+$/.test(t);
+      };
+      const dedent = /^[ \t>]+$/.test(prefix) && lines.every((l) => l.startsWith(prefix) || isBlankQuoted(l));
+      const code = dedent ? lines.map((l) => (l.startsWith(prefix) ? l.slice(prefix.length) : '')).join('\n') : lines.join('\n');
+      const tick = '`'.repeat(Math.max(3, ...(code.match(/`+/g) ?? []).map((r) => r.length + 1)));
+      fenceSource.push(tick + lang.replace(/`/g, '') + '\n' + code + '\n' + tick);
+      // A title (```bash title="x", codeFenceInfo.ts) heads the panel, set
+      // off by a rule as in the editor. A block saved closed prints open:
+      // a page cannot be clicked.
+      const info = parseFenceInfo(lang);
+      // A map from Insert > Location prints as a link to the place: a page,
+      // an export and a burn note load no map (note-location.md, section 4b).
+      // A doodle block prints as its drawing (doodleExport.ts), never as its
+      // stroke data; a fence that is no doodle prints as code.
+      const doodle = info.language === DOODLE_FENCE && looksLikeDoodle(code)
+        ? (doodleHtml ? doodleHtml(code, parseFenceSize(lang).height) : '<p><em>Doodle</em></p>')
+        : null;
+      if (doodle) {
+        fences.push(doodle);
+        return `\x02F${idx}\x02`;
+      }
+      if (info.language?.toLowerCase() === ABC_FENCE && abcHtml) {
+        const renderedAbc = abcHtml(code, { tab: parseAbcTab(lang) });
+        if (renderedAbc) {
+          fences.push(renderedAbc);
+          return `\x02F${idx}\x02`;
+        }
+      }
+      const parsedMap = info.language === MAP_FENCE ? parseMapFenceWithTrack(code) : undefined;
+      if (parsedMap) {
+        const { place, track } = parsedMap;
+        const at = formatCoordinates(place);
+        const summary = track ? formatTrackSummaryLine(track) : '';
+        const text = place.label
+          ? (summary ? `${escapeHtml(place.label)} (${escapeHtml(summary)})` : `${escapeHtml(place.label)} (${at})`)
+          : (summary ? `${at} (${escapeHtml(summary)})` : at);
+        const pin = inlineSvg([MAP_PIN_ICON_PATH], '16');
+        fences.push(
+          `<p class="pn-map-card"><a class="pn-map-link" href="${escapeHtml(osmUrl(place.lat, place.lng))}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:0.45em;padding:0.45em 0.8em;border-radius:8px;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));background:rgba(128,128,128,0.06);text-decoration:none">${pin}<span>${text}</span></a></p>`,
+        );
+        return `\x02F${idx}\x02`;
+      }
+      if (info.language?.toLowerCase() === COPY_BOX_LANGUAGE) {
+        fences.push(`<pre class="pn-copybox"><code>${escapeHtml(code)}</code></pre>`);
+        return `\x02F${idx}\x02`;
+      }
+      const highlighted = renderFenceCode(code, info.language ?? '');
+      const langLabel = codeLangLabel ? codeLangLabel(info.language) : null;
+      const langAttr = langLabel ? ` data-lang="${escapeHtml(langLabel)}"` : '';
+      const title = info.title
+        ? `<span class="code-title"${langAttr} style="display:flex;align-items:baseline;justify-content:space-between;gap:1em;font-weight:600;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #3a3a3a"><span>${escapeHtml(info.title)}</span></span>`
+        : '';
+      fences.push(`<pre${info.title ? '' : langAttr}>${title}<code>${highlighted ?? escapeHtml(code)}</code></pre>`);
+      return `\x02F${idx}\x02`;
+    }
+  );
+
+  // Display math `$$..$$`, both the one-line form our serializer writes and
+  // the multi-line form Obsidian and pandoc write (blockMathRule in
+  // editorInlineSyntax.ts reads both, so this has to as well). It runs AFTER
+  // the fence pass, so a `$$` inside a code block is already behind a
+  // sentinel and stays literal. Scanned line by line so unclosed or non-EOL
+  // `$$` lines never re-scan the rest of the body. The result is pushed into
+  // the same `fences` array: both are block HTML that is finished before the
+  // line loop starts, so the placeholder the loop already understands is the
+  // whole mechanism.
+  const withoutMath = replaceDisplayMath(withoutFences, (whole: string, tex: string) => {
+    const html = renderTex(tex.trim(), true);
+    if (!html) return null;
+    const idx = fences.length;
+    // A block-level wrapper, centered inline because the exported document
+    // has no stylesheet of ours to lean on.
+    fences.push(`<div style="text-align:center;margin:1em 0">${html}</div>`);
+    fenceSource.push(whole);
+    return `\x02F${idx}\x02`;
+  });
+
+  const lines = withoutMath.split('\n');
+  const out: string[] = [];
+  let i = 0;
+
+  const isTableRow = (line: string): boolean => /^\|.+\|$/.test(line.trim());
+  const isTableSep = (line: string): boolean => /^\|[\s:|-]+\|$/.test(line.trim());
+
+  // Block-level HTML the editor writes for what markdown cannot express.
+  // p / h1-6 / ul / ol joined the original four when alignment shipped:
+  // an aligned block is stored as `<p style="text-align: center">…</p>`
+  // and an aligned checklist as one `<ul data-type="taskList">` block, and
+  // without them here both exported as their own literal tags.
+  const isHtmlBlock = (line: string): boolean =>
+    /^<(table|div|details|figure|p|h[1-6]|ul|ol)\b/i.test(line.trim());
+
+  const isOrphanClose = (line: string): boolean =>
+    /^\s*<\/(table|div|details|figure|thead|tbody|tfoot|tr|th|td)>\s*$/i.test(line);
+
+  const isBlockStart = (line: string): boolean =>
+    /^(#{1,6})\s+/.test(line) ||
+    /^>\s?/.test(line) ||
+    /^\s*[-*+]\s+/.test(line) ||
+    /^\s*\d+\.\s+/.test(line) ||
+    /^\s*(---+|\*\*\*+|___+)\s*$/.test(line) ||
+    /^\x02F\d+\x02$/.test(line) ||
+    isTableRow(line) ||
+    isHtmlBlock(line) ||
+    isOrphanClose(line);
+
+  while (i < lines.length) {
+    const line = lines[i] ?? '';
+
+    // Fence placeholder - emit as-is, it's already rendered.
+    const fenceMatch = line.match(/^\x02F(\d+)\x02$/);
+    if (fenceMatch && fenceMatch[1]) {
+      out.push(fences[Number(fenceMatch[1])] ?? '');
+      i++;
+      continue;
+    }
+
+    // Indented code block (4 spaces or a tab), the other spelling of a code
+    // block an imported file or a burn note can carry. Guarded on the nearest
+    // preceding non-blank line NOT being a list item: a nested item's
+    // continuation text is indented this deep too, and per CommonMark it
+    // belongs to the list, not to a code block. An indented line directly
+    // after a paragraph never reaches here either - the paragraph collector
+    // below absorbs it, which is also CommonMark's rule. It is asked before
+    // the HTML block test, as markdown-it asks it: an indented `<div` after a
+    // blank line is code there, so it must not be drawn here (beta #216 item 1).
+    if (/^(?: {4}|\t)/.test(line) && line.trim() !== '') {
+      let prev: string | null = null;
+      for (let k = i - 1; k >= 0; k--) {
+        const s = lines[k] ?? '';
+        if (s.trim() !== '') { prev = s; break; }
+      }
+      if (prev === null || !detectListItem(prev)) {
+        const buf: string[] = [];
+        while (i < lines.length) {
+          const cur = lines[i] ?? '';
+          if (/^(?: {4}|\t)/.test(cur)) { buf.push(cur.replace(/^(?: {4}|\t)/, '')); i++; continue; }
+          if (cur.trim() === '') {
+            // A blank line stays inside the block only when more indented
+            // code follows; otherwise the block ends before it.
+            let ahead = i;
+            while (ahead < lines.length && (lines[ahead] ?? '').trim() === '') ahead++;
+            if (ahead < lines.length && /^(?: {4}|\t)/.test(lines[ahead] ?? '')) {
+              for (let k = i; k < ahead; k++) buf.push('');
+              i = ahead;
+              continue;
+            }
+          }
+          break;
+        }
+        out.push(`<pre><code>${escapeHtml(buf.join('\n'))}</code></pre>`);
+        continue;
+      }
+    }
+
+    // HTML block pass-through (e.g. tables serialized as HTML by tiptap-markdown).
+    if (isHtmlBlock(line)) {
+      const tagMatch = line.trim().match(/^<(\w+)/);
+      const tag = tagMatch?.[1]?.toLowerCase() ?? '';
+      const closeRe = new RegExp(`</${tag}>`, 'i');
+      const htmlBuf: string[] = [line];
+      if (!closeRe.test(line)) {
+        i++;
+        while (i < lines.length) {
+          htmlBuf.push(lines[i] ?? '');
+          if (closeRe.test(lines[i] ?? '')) { i++; break; }
+          i++;
+        }
+      } else {
+        i++;
+      }
+      let block = sanitizeEditorHtml(htmlBuf.join('\n'));
+      // An aligned checklist comes through here as one <ul> block; give it
+      // the same inline-styled markup the `- [ ] item` path produces so it
+      // exports as a checklist rather than as app-CSS-dependent markup.
+      if (tag === 'ul') {
+        const tasks = renderTaskListHtml(block);
+        if (tasks) {
+          out.push(tasks);
+          continue;
+        }
+      }
+      // Add inline border styles to HTML tables that lack them - tiptap
+      // serializes tables as raw HTML without styling. The export CSS
+      // covers it via class selectors, but the burn viewer (Tailwind
+      // prose) needs inline styles for consistent dark-mode borders.
+      // A colored cell (data-fill, #616) already carries a style, its
+      // background, so the border goes in front of it there.
+      if (tag === 'table') {
+        block = block
+          .replace(/<table(?![^>]*style)/gi, '<table style="border-collapse:collapse;width:100%;margin:1em 0"')
+          .replace(/<th(?![^>]*style)/gi, '<th style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px;text-align:left;font-weight:600"')
+          .replace(/<td(?![^>]*style)/gi, '<td style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px"')
+          .replace(/(<th\b[^>]*\bdata-fill="[a-z]+"[^>]*\bstyle=")(?!border)/gi, '$1border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px;text-align:left;font-weight:600;')
+          .replace(/(<td\b[^>]*\bdata-fill="[a-z]+"[^>]*\bstyle=")(?!border)/gi, '$1border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px;');
+      }
+      out.push(block);
+      continue;
+    }
+
+    // Orphaned closing HTML block tags (e.g. </table> left over when
+    // tiptap-markdown serializes tables and the closing tag lands outside
+    // the block collector above). Strip silently - they have no semantic
+    // value and would otherwise render as visible escaped text.
+    if (isOrphanClose(line)) {
+      i++;
+      continue;
+    }
+
+    // Heading.
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h && h[1] && h[2] !== undefined) {
+      const level = h[1].length;
+      out.push(`<h${level}>${renderInline(h[2].trim(), { inlineTags: false })}</h${level}>`);
+      i++;
+      continue;
+    }
+
+    // Horizontal rule (allow leading whitespace - tiptap-markdown indents
+    // HRs inside list items by the list continuation indent).
+    if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
+      out.push('<hr />');
+      i++;
+      continue;
+    }
+
+    // Blockquote (recursively render the quoted content). A blockquote
+    // whose first de-prefixed line is `[!type]` is an Obsidian callout and
+    // renders as a collapsible <details> instead.
+    if (/^>\s?/.test(line)) {
+      const buf: string[] = [];
+      while (i < lines.length) {
+        const cur = lines[i] ?? '';
+        if (!/^>\s?/.test(cur)) break;
+        buf.push(cur.replace(/^>\s?/, ''));
+        i++;
+      }
+      const callout = buf[0]?.match(/^\[!([\w-]+)(?:\|([\w-]+))?\]([+-]?)\s?(.*)$/);
+      if (callout) {
+        const rawType = callout[1]!.trim().toLowerCase();
+        // Side-by-side borderless columns (#647): render as a clean CSS grid
+        // with no summary or frame, preserving column width ratios for HTML/PDF export.
+        if (rawType === 'columns') {
+          const innerLines = buf.slice(1);
+          const colWidths: (number | null)[] = [];
+          let inBlock = false;
+          for (const inner of innerLines) {
+            const isQ = /^>\s?/.test(inner);
+            if (isQ && !inBlock) {
+              const col = parseColCalloutHeader(inner.replace(/^>\s?/, ''));
+              if (col) colWidths.push(col.width);
+            }
+            inBlock = isQ;
+          }
+          const bodyMd = unplace(innerLines.join('\n'));
+          const bodyHtml = bodyMd.trim() === '' ? '' : renderMarkdown(bodyMd);
+          const border = parseColumnBorder(callout[2]);
+          const styleAttr = columnContainerStyle(effectiveWidths(colWidths), border, {
+            mode: 'export',
+            columnCount: colWidths.length,
+          });
+          const borderAttr = border.style === 'none' ? '' : ` data-border-style="${border.style}"`;
+          out.push(`<div class="pn-columns"${borderAttr} style="${styleAttr}">${bodyHtml}</div>`);
+          continue;
+        }
+        if (rawType === 'col') {
+          const lead = callout[4]!.trim();
+          const bodyLines = lead ? [lead, ...buf.slice(1)] : buf.slice(1);
+          const bodyMd = unplace(bodyLines.join('\n'));
+          const bodyHtml = bodyMd.trim() === '' ? '' : renderMarkdown(bodyMd);
+          out.push(`<div class="pn-columns-col" style="min-width:0">${bodyHtml}</div>`);
+          continue;
+        }
+        const canon = canonicalCalloutType(callout[1]!);
+        const { color, rgb } = calloutColorOf(canon, callout[2]);
+        const tint = rgb.replace(/ /g, ',');
+        const title = callout[4]!.trim();
+        const titleHtml = title ? renderInline(title) : escapeHtml(CALLOUT_LABELS[canon]);
+        const bodyMd = unplace(buf.slice(1).join('\n'));
+        const bodyHtml = bodyMd.trim() === '' ? '' : renderMarkdown(bodyMd);
+        const dir = dirAttr(firstLetterOfHtml(title ? `${titleHtml} ${bodyHtml}` : bodyHtml));
+        // Kanban boards and their columns are layout containers rather than
+        // folded callouts: board shows the Kanban icon (unless the title starts
+        // with its own inline icon), and each column gets a 3px top accent bar,
+        // a card count badge, and framed task cards.
+        if (canon === 'kanban') {
+          const ownIcon = titleHtml.trimStart().startsWith('<svg');
+          const kanbanPaths = !ownIcon ? calloutIconPaths?.kanban : undefined;
+          const kanbanGlyph = kanbanPaths
+            ? `<span class="pn-kanban-glyph" style="display:inline-flex;align-items:center;opacity:0.65;flex-shrink:0" aria-hidden="true">${inlineSvg(kanbanPaths, '16')}</span>`
+            : '';
+          const { checkboxes } = parseKanbanMeta(callout[2]);
+          const cbAttr = checkboxes ? '' : ' data-kanban-checkboxes="false"';
+          out.push(
+            `<div class="pn-callout pn-callout-kanban"${cbAttr}${dir} style="margin:1em 0;padding:0.55em 0.65em 0.65em;border:1px solid var(--pn-table-border,rgba(128,128,128,0.25));border-radius:10px;background:rgba(128,128,128,0.03)">` +
+              `<div class="pn-kanban-title" style="display:flex;align-items:center;gap:0.45em;padding:0.1em 0.15em 0.45em;font-weight:600;font-size:1.067em">${kanbanGlyph}<span>${titleHtml}</span></div>` +
+              `<div class="pn-callout-body pn-kanban-body" style="${KANBAN_BODY_STYLE}">${bodyHtml}</div>` +
+            `</div>`
+          );
+          continue;
+        }
+        if (canon === 'column') {
+          const cardCount = bodyMd.split('\n').filter((l) => /^[-*+]\s+\[[ xX]\]\s+/.test(l)).length;
+          const countPill = cardCount > 0
+            ? `<span class="pn-column-count" style="flex-shrink:0;min-width:1.5em;padding:0 0.45em;border-radius:999px;background:rgba(${tint},0.16);color:var(--pn-muted,#6a6a6a);font-size:0.78em;font-weight:500;line-height:1.7;text-align:center">${cardCount}</span>`
+            : '';
+          out.push(
+            `<div class="pn-callout pn-callout-column"${dir} style="min-width:0;padding:0.45em 0.5em 0.55em;border:1px solid rgba(${tint},0.3);border-top:3px solid ${color};border-radius:8px;background:rgba(${tint},0.09)">` +
+              `<div class="pn-column-head" style="display:flex;align-items:center;justify-content:space-between;gap:0.4em;font-weight:600${color ? `;color:${color}` : ''}"><span style="display:inline-flex;align-items:center;gap:0.35em;min-width:0">${titleHtml}</span>${countPill}</div>` +
+              `<div class="pn-callout-body pn-kanban-col-body">${bodyHtml}</div>` +
+            `</div>`
+          );
+          continue;
+        }
+        // Fold has no box and no accent: the caret and the title in the text
+        // color. Box frames it with a gray title strip over a plain body;
+        // Panel frames it with one soft wash. Colored types show their
+        // Phosphor icon at rest (and in print) and swap to the caret on hover,
+        // with body text aligned under the title edge as in the editor.
+        const frame = 'margin:1em 0;border:1px solid rgba(128,128,128,0.35);border-radius:6px;overflow:hidden';
+        const detailsStyle = canon === 'fold'
+          ? 'margin:1em 0'
+          : canon === 'box'
+            ? frame
+            : canon === 'panel'
+              ? `${frame};background:rgba(128,128,128,0.06)`
+              : `margin:1em 0;border:1px solid rgba(${tint},0.35);border-inline-start:3px solid ${color};border-radius:6px;background:rgba(${tint},0.09);overflow:hidden`;
+        const summaryStrip = canon === 'box' ? ';background:rgba(128,128,128,0.09)' : '';
+        const summaryPad = canon === 'fold' ? '0.15em 0' : canon === 'box' ? '0.4em 0.85em' : '0.45em 0.85em 0.2em 0.7em';
+        const summaryStyle = `cursor:pointer;list-style:none;display:flex;align-items:center;gap:0.45em;padding:${summaryPad};font-weight:600${color ? `;color:${color}` : ''}${summaryStrip}`;
+        const typePaths = canon !== 'fold' && canon !== 'box' && canon !== 'panel' ? calloutIconPaths?.[canon] : undefined;
+        const typeIcon = typePaths
+          ? `<span class="pn-callout-type-icon" style="flex-shrink:0;line-height:0;display:inline-flex;align-items:center" aria-hidden="true">${inlineSvg(typePaths, '16')}</span>`
+          : '';
+        const caret = `<span class="pn-callout-caret" style="flex-shrink:0;line-height:0" aria-hidden="true"><svg class="pn-caret-down" viewBox="0 0 256 256" width="16" height="16" fill="currentColor"><path d="${CALLOUT_CARET_DOWN}"/></svg><svg class="pn-caret-right" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" style="display:none"><path d="${CALLOUT_CARET_RIGHT}"/></svg></span>`;
+        const bodyStyle = canon === 'fold'
+          ? 'padding-inline-start:1.5em'
+          : canon === 'box'
+            ? 'padding:0.5em 0.85em 0.55em;border-top:1px solid rgba(128,128,128,0.25)'
+            : 'padding-block:0.15em 0.55em;padding-inline:2.2em 0.85em';
+        // The `-` suffix carries the fold state into the export and the burn
+        // viewer, the same as the editor: a folded callout starts closed and
+        // the reader clicks it open (the :not([open]) rules swap the caret).
+        // Print is the exception and handles itself in CSS: the export
+        // stylesheet's print block force-shows every callout body, because
+        // paper cannot be clicked.
+        const folded = callout[3] === '-';
+        const typedClass = typePaths ? ' pn-callout-typed' : '';
+        const isCompletedFold = isCompletedFoldCallout(canon, callout[2]);
+        const completedCount = isCompletedFold
+          ? bodyMd.split('\n').filter((l) => /^[-*+]\s+\[[ xX]\]/.test(l)).length
+          : 0;
+        const completedClass = isCompletedFold ? ' pn-callout-completed' : '';
+        const completedSuffix = completedCount > 0
+          ? `<span class="pn-callout-count" style="font-weight:400;opacity:0.65;font-variant-numeric:tabular-nums"> (${completedCount})</span>`
+          : '';
+        out.push(
+          `<details class="pn-callout pn-callout-${canon}${typedClass}${completedClass}"${folded ? '' : ' open'}${dir} style="${detailsStyle}">` +
+            `<summary class="pn-callout-summary" style="${summaryStyle}">${typeIcon}${caret}<span>${titleHtml}${completedSuffix}</span></summary>` +
+            `<div class="pn-callout-body" style="${bodyStyle}">${bodyHtml}</div>` +
+          `</details>`
+        );
+        continue;
+      }
+      const quoted = renderMarkdown(unplace(buf.join('\n')));
+      out.push(`<blockquote${dirAttr(firstLetterOfHtml(quoted))}>${quoted}</blockquote>`);
+      continue;
+    }
+
+    // List (unordered, ordered, or task) - recursive, handles nesting.
+    const listItem = detectListItem(line);
+    if (listItem && listItem.indent === 0) {
+      const [listHtml, newI] = parseListBlock(lines, i, 0);
+      out.push(listHtml);
+      i = newI;
+      continue;
+    }
+
+    // GFM pipe table.
+    if (isTableRow(line)) {
+      const rows: string[] = [line];
+      i++;
+      while (i < lines.length && isTableRow(lines[i] ?? '')) {
+        rows.push(lines[i] ?? '');
+        i++;
+      }
+      // Parse cells: split on an unescaped `|`, trim, drop empty first/last.
+      // An escaped `\|` is a pipe inside the cell, and it is unescaped before
+      // the inline passes run, as markdown-it does - so `||spoiler||` written
+      // into a cell as `\|\|spoiler\|\|` renders as a spoiler here too.
+      const parseCells = (row: string): string[] =>
+        splitUnescapedPipes(row)
+          .map((c) => c.trim().replace(/\\\|/g, '|'))
+          .filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
+
+      // Row 2 is the separator (|---|---|) - detect it.
+      const hasSep = rows.length >= 2 && isTableSep(rows[1]!);
+      const headerRow = parseCells(rows[0]!);
+      const bodyRows = hasSep ? rows.slice(2) : rows.slice(1);
+
+      // Column alignment rides on the separator's colons (`:---:` center,
+      // `---:` right). It used to be dropped whole: every th hardcoded
+      // text-align:left and every td inherited the stylesheet's left, so an
+      // aligned column looked right in the editor and left in the PDF.
+      const aligns: (string | null)[] = hasSep
+        ? parseCells(rows[1]!).map((sep) => {
+            const colonLeft = sep.startsWith(':');
+            const colonRight = sep.endsWith(':');
+            return colonLeft && colonRight ? 'center' : colonRight ? 'right' : null;
+          })
+        : [];
+
+      // Widths the editor stored as dash counts (tableColumnWidths.ts). The
+      // fixed layout goes inline because the burn viewer has no stylesheet
+      // rule for it, and without it the cols are only a hint.
+      const widths = hasSep ? widthsFromTableLines(rows[0]!, rows[1]!) : null;
+      // A table narrower than the note carries its width on the next line,
+      // and a table with colored cells their names on the line after it.
+      const tableWidth = tableWidthFromMarker(lines[i] ?? '');
+      if (tableWidth) i++;
+      const fills = tableFillsFromMarker(lines[i] ?? '');
+      if (fills) i++;
+      // data-fill lets the export stylesheet keep the color in print.
+      const fillAttr = (row: number, col: number): string => {
+        const name = fillAt(fills, row, col);
+        const color = cellFillColor(name);
+        return color ? ` data-fill="${name}"` : '';
+      };
+      const fillStyle = (row: number, col: number): string => {
+        const color = cellFillColor(fillAt(fills, row, col));
+        return color ? `;background-color:${color}` : '';
+      };
+      const width = `width:${tableWidth ?? 100}%`;
+      const tableHtml: string[] = [
+        widths
+          ? `<table style="border-collapse:collapse;${width};margin:1em 0;table-layout:fixed"><colgroup>${widths.map((w) => `<col style="width:${w}%">`).join('')}</colgroup>`
+          : `<table style="border-collapse:collapse;${width};margin:1em 0">`,
+      ];
+      if (hasSep) {
+        tableHtml.push('<thead><tr>');
+        headerRow.forEach((cell, idx) => {
+          tableHtml.push(`<th${fillAttr(0, idx)} style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px;text-align:${aligns[idx] ?? 'left'};font-weight:600${fillStyle(0, idx)}">${renderInline(cell)}</th>`);
+        });
+        tableHtml.push('</tr></thead>');
+      }
+      tableHtml.push('<tbody>');
+      const startRows = hasSep ? bodyRows : rows;
+      // Formulas. The editor paints the number over the formula with a
+      // decoration, and this file never loads TipTap, so it has to ask the
+      // same engine the same question or an exported note would read
+      // `=SUM(B2:B7)` where the app reads `1,575`. The grid is every row
+      // INCLUDING the header, because a reference counts the header as row 1.
+      const bodyCells = startRows.map(parseCells);
+      const grid = hasSep ? [headerRow, ...bodyCells] : bodyCells;
+      // The engine reads what a cell SHOWS, as the editor does with its
+      // textContent: the raw line held `**1,200**`, `[12](...)` and the
+      // serializer's `\-50`, which no number check accepts, so the export's
+      // totals left them out while the app counted them (external report,
+      // 2026-10-24, bug report 27).
+      const computed = grid.some((row) => row.some(isFormulaText))
+        ? evaluateTable(grid.map((row) => row.map((cell) => (isFormulaText(cell) ? cell : shownText(cell)))))
+        : null;
+      const headerOffset = hasSep ? 1 : 0;
+      startRows.forEach((row, rowIdx) => {
+        const cells = bodyCells[rowIdx] ?? [];
+        tableHtml.push('<tr>');
+        cells.forEach((cell, idx) => {
+          const align = aligns[idx] ? `;text-align:${aligns[idx]}` : '';
+          const result = computed?.[rowIdx + headerOffset]?.[idx];
+          // A formula with no number shows its own text, exactly as it does
+          // in the editor and exactly as a free account sees it.
+          // No locale argument on purpose: this file holds no i18n import,
+          // and the number is grouped for whichever browser renders it. The
+          // editor passes the app language; an export is read wherever it
+          // lands.
+          const body = result && 'value' in result
+            ? `<span class="pn-formula-value">${escapeHtml(formatFormulaValue(result.value, noteLocale))}</span>`
+            : renderInline(cell);
+          const row = rowIdx + headerOffset;
+          tableHtml.push(`<td${fillAttr(row, idx)} style="border:1px solid var(--pn-table-border,#e5e5e5);padding:6px 10px${align}${fillStyle(row, idx)}">${body}</td>`);
+        });
+        tableHtml.push('</tr>');
+      });
+      tableHtml.push('</tbody></table>');
+      out.push(tableHtml.join(''));
+      continue;
+    }
+
+    // Blank line - paragraph break.
+    if (line.trim() === '') {
+      i++;
+      continue;
+    }
+
+    // Paragraph - collect consecutive non-empty, non-block-start lines.
+    const para: string[] = [line];
+    i++;
+    while (i < lines.length) {
+      const cur = lines[i] ?? '';
+      if (cur.trim() === '' || isBlockStart(cur)) break;
+      para.push(cur);
+      i++;
+    }
+    // EVERY line boundary inside a paragraph is a hard break, because that
+    // is what the editor shows: it parses with breaks:true (Editor.tsx), so
+    // a bare source newline is a visible new line there, and this renderer
+    // joining continuation lines with a space reflowed every never-edited
+    // import (and every multi-line blockquote) into one long paragraph in
+    // the PDF. The explicit markers are stripped before the break so they
+    // never show: a trailing `\` is what the serializer writes, trailing
+    // two-spaces is what an imported file carries verbatim.
+    // Sentinel \x02B survives renderInline passes without interference.
+    const withBreaks = para.map((l, idx) => {
+      if (idx < para.length - 1) {
+        if (l.endsWith('\\') && !l.endsWith('\\\\')) return l.slice(0, -1) + '\x02B';
+        return l.replace(/[ \t]+$/, '') + '\x02B';
+      }
+      return l;
+    }).join(' ');
+    const rendered = renderInline(withBreaks).replace(/\x02B/g, '<br />');
+    if (
+      rendered.startsWith('<figure ') &&
+      rendered.endsWith('</figure>') &&
+      !rendered.slice(0, -'</figure>'.length).includes('</figure>')
+    ) {
+      out.push(rendered);
+    } else {
+      out.push(`<p>${rendered}</p>`);
+    }
+  }
+
+  // A placeholder that did not stand on a line of its own (a fence inside a
+  // list item, a task, a callout or a Kanban card) reached the paragraph path
+  // and printed as `F0` in place of the code (external report, 2026-10-24,
+  // bug report 26). Every one left goes back as its block here.
+  return out.join('\n').replace(/\x02F(\d+)\x02/g, (_m: string, n: string) => fences[Number(n)] ?? '');
+}

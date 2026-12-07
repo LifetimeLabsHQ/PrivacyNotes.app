@@ -47,7 +47,7 @@ export function taskReminderItems(
   const noteById = new Map<string, LocalNote>();
   for (const n of notes) {
     if (n.deleted !== 0 || n.trashed !== 0 || n.archived === 1) continue;
-    if (hasStructuredBody(n.type)) continue;
+    if (n.type === 'template' || hasStructuredBody(n.type)) continue;
     if (!n.body || !n.body.includes(':remind[')) continue;
     liveNotes.push(n);
     noteById.set(n.id, n);
@@ -73,11 +73,16 @@ export function taskReminderItems(
 
     out.push({
       id: `${TASK_REMINDER_PREFIX}${t.noteId}:${stableHash}`,
-      schedule: {
-        day: t.reminder.alertDay ?? t.reminder.day,
-        time: t.reminder.time,
-        alerts: [{ before: 0 }],
-      },
+      schedule: t.reminder.alertDay
+        ? {
+            day: t.reminder.day,
+            alerts: [{ on: t.reminder.alertDay, at: t.reminder.time }],
+          }
+        : {
+            day: t.reminder.day,
+            time: t.reminder.time,
+            alerts: [{ before: 0 }],
+          },
       title: gated ? '' : cleanText,
       folder: gated ? undefined : opts.titleOf(note),
       gated,

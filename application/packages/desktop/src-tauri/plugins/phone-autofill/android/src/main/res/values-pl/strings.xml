@@ -31,6 +31,14 @@
     <string name="pn_af_save_subtitle">Zaszyfrowane na tym urządzeniu i dodane do Sejfu przy następnym otwarciu PrivacyNotes.</string>
     <string name="pn_af_save_button">Zapisz login</string>
     <string name="pn_af_create_new_login">Utwórz nowy login</string>
+    <string name="pn_af_save_and_fill">Zapisz i wypełnij</string>
+    <string name="pn_af_use_password">Użyj hasła</string>
+    <string name="pn_af_password_rules_note">Dopasowane do zasad haseł tej strony</string>
+    <string name="pn_af_password_too_long">Hasło może mieć najwyżej 1000 znaków.</string>
+    <string name="pn_af_update_existing_login">Zaktualizuj istniejący login</string>
+    <string name="pn_af_uppercase_label">Wielkie litery</string>
+    <string name="pn_af_lowercase_label">Małe litery</string>
+    <string name="pn_af_open_privacy_notes_action">Szukaj lub dodaj w PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Zapisać passkey w PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Połączyć aplikację z tym loginem?</string>
     <string name="pn_af_pin_app_confirm_body">Przypnij certyfikat podpisu pakietu {{package}} do „{{name}}”, aby dopasowywał się automatycznie następnym razem.</string>
@@ -55,6 +63,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Skopiowano kod 2FA</string>
     <string name="pn_af_create_passkey_button">Zapisz passkey</string>
+    <string name="pn_af_add_login">Dodaj login</string>
+    <string name="pn_af_regenerate">Wygeneruj ponownie</string>
+    <string name="pn_af_show_password">Pokaż hasło</string>
+    <string name="pn_af_hide_password">Ukryj hasło</string>
+    <string name="pn_af_generate_password">Wygeneruj hasło</string>
+    <string name="pn_af_length_label">Długość</string>
+    <string name="pn_af_digits_label">Cyfry</string>
+    <string name="pn_af_symbols_label">Symbole</string>
+    <string name="pn_af_password_placeholder">Wpisz hasło</string>
+    <string name="pn_af_update_title">Zaktualizować zapisane hasło?</string>
+    <string name="pn_af_update_button">Zaktualizuj hasło</string>
     <string name="pn_af_active_one">Aktywne - {{count}} login gotowy offline</string>
     <string name="pn_af_active_other">Active - {{count}} logins ready offline</string>
 </resources>

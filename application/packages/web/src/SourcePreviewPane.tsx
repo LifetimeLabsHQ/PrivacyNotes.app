@@ -7,6 +7,7 @@ import { editDelay } from './useDebouncedMarkdownSave';
 import { useCornerPanels } from './useEditorPanels';
 import { useElementHeight } from './useElementSize';
 import { createPreviewFollow, type PreviewFollow } from './viewSwitchAnchor';
+import type { NoteFontOverride } from './noteFont';
 
 const noop = () => {
   /* read only: never fires */
@@ -48,15 +49,20 @@ export function SourcePreviewPane({
   findPill,
   connections,
   onEdit,
+  mergeGuardId,
   hideEncryptedMedia,
   onInsertFiles,
   isPro,
   onOpenUpgrade,
+  noteFont,
 }: {
   text: string;
   /** An edit in the preview, as Markdown: the caller writes it into the text.
    *  Absent, the preview is read only (a read-only note). */
   onEdit?: (markdown: string) => void;
+  /** The note shown, so typing in the preview holds back a sync merge of it
+   *  (never a note id: that would turn on the stash and the doc cache). */
+  mergeGuardId?: string;
   /** The Markdown caret's line, for the accent on its block's number. */
   caretLine?: number | null;
   /** Number each block with the line it starts on (lineNumbers.ts). */
@@ -76,6 +82,8 @@ export function SourcePreviewPane({
   isPro?: boolean;
   /** Opens the upgrade modal when a free account triggers a Pro control. */
   onOpenUpgrade?: (trigger: 'replace' | 'alerts' | null) => void;
+  /** Per-note font override so the split preview matches the formatted view. */
+  noteFont?: NoteFontOverride;
 }) {
   const [firstText] = useState(text);
   const [editor, setEditor] = useState<TipTapEditor | null>(null);
@@ -165,11 +173,12 @@ export function SourcePreviewPane({
       </div>
       {/* The first block starts under the corner pills, level with the
           text's first line (mt-11 over the field clears its copy pill the
-          same way): 28px here and the body's own 16px. The bottom gap lets
-          the end scroll clear of a pinned footer. */}
-      <div className="pt-7 pb-12">
+          same way): 28px here and the body's own 16px. Bottom breathing room
+          matches the source textarea beside it (#1125). */}
+      <div className="pt-7 pb-[clamp(6rem,25vh,14rem)]">
         <Editor
           value={firstText}
+          mergeGuardId={mergeGuardId}
           onChange={onEdit ?? noop}
           readOnly={!onEdit}
           // The Markdown view's bar spans both columns: no second bar here.
@@ -179,6 +188,7 @@ export function SourcePreviewPane({
           onInsertFiles={onInsertFiles}
           isPro={isPro}
           onOpenUpgrade={onOpenUpgrade}
+          noteFont={noteFont}
           onReady={setEditor}
           lineNumbers={lineNumbers ? { text: shownText, caretLine } : false}
         />

@@ -27,6 +27,7 @@ const CORE_THEME_LOGOS = {
 } as const;
 
 const POP_THEME_LOGOS = {
+  dracula00000: 'Dracula',
   deloreandmc1: 'DeLorean DMC-12',
   hoth00000000: 'Hoth',
   hyrule000000: 'Hyrule',

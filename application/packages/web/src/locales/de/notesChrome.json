@@ -28,6 +28,10 @@
       "configured": "Speicher voll. Einige Notizen konnten nicht synchronisiert werden. Schaffe Platz oder füge mehr Speicher hinzu.",
       "unconfigured": "Speicher voll. Einige Notizen konnten nicht synchronisiert werden. Schaffe Platz, indem du Notizen kürzt."
     },
+    "itemLimit": {
+      "free": "Objektlimit erreicht ({{freeLimit}} Objekte). Einige neue Objekte konnten nicht synchronisiert werden. Leere den Papierkorb, lösche Objekte oder upgrade auf Pro für bis zu {{proLimit}} Objekte.",
+      "pro": "Objektlimit erreicht ({{proLimit}} Objekte). Einige neue Objekte konnten nicht synchronisiert werden. Leere den Papierkorb oder lösche Objekte endgültig, um Platz zu schaffen."
+    },
     "deletedSpace": "Der Platz gelöschter Dateien wird etwa einen Tag nach dem Löschen wieder frei.",
     "manageStorage": "Speicher verwalten",
     "viewUsage": "Nutzung anzeigen"

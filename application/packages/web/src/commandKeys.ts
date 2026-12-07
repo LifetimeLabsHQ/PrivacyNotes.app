@@ -120,8 +120,10 @@ export const COMMAND_KEYS = {
   vaultCopyCode: [{ key: 'c' }],
   vaultCopyUrl: [{ key: 'l' }],
   vaultOpenUrl: [{ key: 'o' }],
+  vaultReveal: [{ key: 'r' }],
   vaultLargeView: [{ key: 'v' }],
   vaultEdit: [{ key: 'e' }],
+  vaultSave: [{ mod: true, key: 'Enter' }],
   moveToTrash: [
     { mod: true, key: 'Backspace' },
     { mod: true, key: 'Delete', alias: true },
@@ -182,11 +184,22 @@ export const COMMAND_KEYS = {
   // them, which stays in its Edit menu.
   insertDate: [{ mod: true, key: ';' }],
   insertDateTime: [{ mod: true, key: ':' }],
+  // Word / Google Docs font-size step shortcuts (handled in useEditorPanels.ts
+  // while the editor body has focus so Shift+. beats TipTap's Mod+. superscript).
+  fontSizeIncrease: [{ mod: true, key: '>', repeat: true }],
+  fontSizeDecrease: [{ mod: true, key: '<', repeat: true }],
 
   // ── View ──
   openSettings: [{ mod: true, key: ',' }],
   // Force a sync pass; suppresses the browser's Save Page dialog (#995).
   syncNow: [{ mod: true, key: 's' }],
+  // Lock the app immediately (#1088). A browser keeps Mod+L for its address
+  // bar, so desktop takes Mod+L and web uses Alt+Shift+L (same pattern as
+  // Mod+N / Mod+W).
+  lockApp: [
+    { mod: true, key: 'l', desktop: true },
+    { alt: true, shift: true, key: 'l', alias: true },
+  ],
   // "\" needs AltGr on many keyboards (German, French), and AltGr is Ctrl+Alt,
   // so those keyboards cannot press Ctrl+\. D is the letter they can.
   toggleSidebar: [

@@ -1,44 +1,94 @@
 /**
- * The page that makes or uses the fingerprint or face passkey. The system
- * sheet needs a page that keeps focus, so the popup sends the person here.
+ * Compact biometric popup window for Firefox: the toolbar action panel closes
+ * when a native Touch ID / Windows Hello sheet takes focus (Bug 2026687), so
+ * Firefox runs enrollment and unlock in this small floating popup window,
+ * starts the biometric prompt immediately on open, and closes itself on success.
  * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, step 3)
  */
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { initReactI18next, useTranslation } from 'react-i18next';
-import { Fingerprint } from '@web/icons';
-import { IconDefaults } from '@web/icons';
+import { Brand } from '@web/Brand';
+import { Fingerprint, IconDefaults } from '@web/icons';
 import { Button } from '@web/ui/Button';
-import { Callout } from '@web/ui/feedback';
+import { Callout, StatusLine } from '@web/ui/feedback';
 import { startI18n } from '../../src/i18n';
-import { enroll, unlockWithBiometricHere } from '../../src/biometric';
+import { clearBiometricAutoSkip, clearEnrollmentProof, enroll, markBiometricAutoSkip, unlockWithBiometricHere } from '../../src/biometric';
 import '../popup/style.css';
 
+document.documentElement.classList.add('pn-window');
+
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
-document.documentElement.classList.toggle('dark', dark.matches);
+const applyScheme = () => document.documentElement.classList.toggle('dark', dark.matches);
+applyScheme();
+dark.addEventListener('change', applyScheme);
 
 function Page() {
   const { t } = useTranslation('extension');
   const mode = location.hash === '#enroll' ? 'enroll' : 'unlock';
   const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'failed'>('idle');
-  const run = async () => {
+  const startedRef = useRef(false);
+  const unlockedRef = useRef(false);
+
+  const run = useCallback(async () => {
     setState('busy');
-    const ok = mode === 'enroll' ? await enroll() : (await unlockWithBiometricHere()).kind === 'ok';
-    setState(ok ? 'ok' : 'failed');
-  };
+    if (mode === 'enroll') {
+      const ok = await enroll();
+      setState(ok ? 'ok' : 'failed');
+      if (ok) setTimeout(() => window.close(), 700);
+      return;
+    }
+    const res = await unlockWithBiometricHere();
+    if (res.kind === 'ok') {
+      unlockedRef.current = true;
+      await clearBiometricAutoSkip();
+      setState('ok');
+      setTimeout(() => window.close(), 700);
+    } else {
+      await markBiometricAutoSkip();
+      setState(res.kind === 'canceled' ? 'idle' : 'failed');
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    void run();
+  }, [run]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (mode === 'enroll') void clearEnrollmentProof();
+      else if (!unlockedRef.current) void markBiometricAutoSkip();
+    };
+    window.addEventListener('pagehide', onHide);
+    return () => window.removeEventListener('pagehide', onHide);
+  }, [mode]);
+
   return (
-    <main className="max-w-sm mx-auto p-6 space-y-4">
-      <h1 className="text-title font-semibold text-pn m-0">{t('protect.biometric')}</h1>
-      {state === 'ok' ? (
-        <Callout look="card" tone="success">{mode === 'enroll' ? t('biometric.enrolled') : t('biometric.unlocked')}</Callout>
-      ) : state === 'failed' ? (
-        <Callout look="card" tone="warning">{t('biometric.failed')}</Callout>
-      ) : (
-        <Button variant="primary" icon={<Fingerprint aria-hidden="true" />} onClick={() => void run()} disabled={state === 'busy'} className="w-full">
-          {t('logins.useBiometric')}
-        </Button>
-      )}
-    </main>
+    <div className="flex flex-1 flex-col">
+      <header className="flex items-center gap-2 px-3 py-2 border-b border-divider bg-surface-0">
+        <img src="/icon/48.png" alt="" className="w-6 h-6 rounded shrink-0" />
+        <Brand />
+      </header>
+      <main className="p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-divider bg-surface-2 p-3.5 shadow-xs">
+          <h1 className="text-title font-semibold text-pn m-0">{t('settings.biometric')}</h1>
+          {state === 'ok' ? (
+            <Callout look="card" tone="success">{mode === 'enroll' ? t('biometric.enrolledHere') : t('biometric.unlocked')}</Callout>
+          ) : state === 'busy' ? (
+            <StatusLine busy>{t('vault.unlocking')}</StatusLine>
+          ) : (
+            <>
+              {state === 'failed' && <Callout look="card" tone="warning">{t('biometric.failed')}</Callout>}
+              <Button variant="primary" icon={<Fingerprint aria-hidden="true" />} onClick={() => void run()} className="w-full">
+                {t('logins.useBiometric')}
+              </Button>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }
 

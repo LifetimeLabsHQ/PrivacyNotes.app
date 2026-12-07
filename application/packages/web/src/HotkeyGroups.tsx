@@ -31,11 +31,11 @@ export function HotkeyGroups({ groups }: { groups: readonly HotkeyGroup[] }) {
                 {rows.map((r) => (
                   <div key={r.i18nKey} className="flex items-center justify-between py-1.5 gap-4">
                     <span className="min-w-0 text-pn-soft">{t(r.labelKey ?? `hotkeys.actions.${r.i18nKey}`)}</span>
-                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap" dir="ltr" aria-label={rowText(r, KEY_OS, DESKTOP_APP)}>
+                    <span className="inline-flex shrink-0 flex-wrap items-center justify-end gap-1" dir="ltr" aria-label={rowText(r, KEY_OS, DESKTOP_APP)}>
                       {rowCaps(r, KEY_OS, DESKTOP_APP).map((part, j) => (
                         typeof part === 'string'
                           ? <span key={j} className="text-meta text-pn-muted" aria-hidden="true">{part}</span>
-                          : <span key={j} className="inline-flex gap-0.5" aria-hidden="true">{part.map((k, n) => <Kbd key={n}>{k}</Kbd>)}</span>
+                          : <span key={j} className="inline-flex gap-0.5 whitespace-nowrap" aria-hidden="true">{part.map((k, n) => <Kbd key={n}>{k}</Kbd>)}</span>
                       ))}
                     </span>
                   </div>

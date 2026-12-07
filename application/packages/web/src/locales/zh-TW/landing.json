@@ -23,10 +23,11 @@
   "hero": {
     "badge": "開放原始碼，可稽核",
     "headline": "<rotate /><br />一個應用程式。<stroke>加密。</stroke>",
-    "headlineSr": "你的筆記、任務、密碼、SSH 金鑰、信用卡、日誌、心情、用藥、檔案、日曆、聯絡人、書籤、網頁擷取工具與 Markdown。一個應用程式。加密。",
+    "headlineSr": "你的筆記、任務、繪圖、密碼、SSH 金鑰、信用卡、日誌、心情、用藥、檔案、日曆、聯絡人、書籤、網頁擷取工具與 Markdown。一個應用程式。加密。",
     "rotate": {
       "notes": "你的<w>筆記</w>。",
       "tasks": "你的<w>任務</w>。",
+      "canvas": "你的<w>繪圖</w>。",
       "vault": "你的<w>密碼</w>。",
       "sshKeys": "你的<w>SSH 金鑰</w>。",
       "cards": "你的<w>信用卡</w>。",
@@ -40,7 +41,7 @@
       "clipper": "你的<w>網頁擷取工具</w>。",
       "markdown": "你的<w>Markdown</w>。"
     },
-    "subhead": "筆記、任務、密碼、日誌、檔案、日曆、聯絡人與書籤，還有心情與用藥追蹤。一個私密的應用程式。",
+    "subhead": "筆記、任務、繪圖、密碼、日誌、檔案、日曆、聯絡人與書籤，還有心情與用藥追蹤。一個私密的應用程式。",
     "tryDemo": "試用示範版",
     "microcopy": "永久免費。不需信用卡。可用 Google、Apple、GitHub 登入，或只用一組復原助憶詞。",
     "alreadyHaveVault": "已經有保險庫了？登入",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "睡滿 7 小時後，心情最好"
+    },
+    "canvas": {
+      "meta": "心智圖 · 5 個節點",
+      "root": "里斯本之旅",
+      "b1": "路線",
+      "b2": "美食",
+      "b3": "打包",
+      "b4": "地圖",
+      "step1": "選日期",
+      "step2": "訂住宿",
+      "step3": "打包行李"
+    },
+    "spaces": {
+      "label": "目前空間"
     }
+  },
+  "canvas": {
+    "tileBlurb": "心智圖、流程圖、白板、情緒板、Excalidraw 繪圖和隨手塗鴉。在你的裝置上加密、可搜尋，而且所有方案都免費。",
+    "modesLabel": "繪圖預覽模式",
+    "freeBadge": "所有方案都免費",
+    "mindRoot": "上線計畫",
+    "mindBranch1": "UX",
+    "mindBranch2": "文件",
+    "mindBranch3": "QA",
+    "mindBranch4": "發布",
+    "flowStart": "新點子",
+    "flowCheck": "範圍清楚嗎？",
+    "flowYes": "動手做",
+    "flowNo": "先畫草圖",
+    "moodNoteTitle": "溫暖紙張",
+    "moodNoteBody": "柔和墨色、俐落邊緣、沉靜對比。",
+    "moodTask1": "挑選色盤",
+    "moodTask2": "測試深色模式",
+    "moodDoodleLabel": "隨手畫"
+  },
+  "spaces": {
+    "tileName": "多個空間",
+    "tileBlurb": "把你的資料庫分成最多 6 個可自訂的空間，各有自己的名稱、圖示、篩選過的日曆和色彩主題。同一個加密資料庫，一次顯示一個檢視。",
+    "switcherLabel": "預覽空間",
+    "chipSix": "最多 6 個空間",
+    "chipIcons": "自訂圖示",
+    "chipThemes": "每個空間各自的主題",
+    "chipCalendars": "篩選過的日曆",
+    "chipHide": "隱藏而不刪除",
+    "chipOneKey": "同一個加密資料庫",
+    "study": "學習",
+    "sideProject": "副業專案",
+    "foldersLabel": "顯示的資料夾",
+    "calendarLabel": "日曆篩選",
+    "themeLabel": "空間主題",
+    "footerNote": "同一個加密資料庫 · Pro 提供檢視篩選",
+    "allFolders": "居家、食譜、Q4 上線、客戶、閱讀、里斯本",
+    "allEvent": "所有已訂閱的日曆 + 空間圓點",
+    "allTheme": "預設主題",
+    "personalFolders": "居家、食譜、未分類",
+    "personalEvent": "看牙醫 · 09:30",
+    "personalTheme": "暖奶油",
+    "workFolders": "Q4 上線、客戶、發票",
+    "workEvent": "團隊同步會議 · 14:00",
+    "workTheme": "石板藍",
+    "studyFolders": "生物、閃卡、論文",
+    "studyEvent": "實驗室研討會 · 11:00",
+    "studyTheme": "森林綠",
+    "sideProjectFolders": "Roadmap、草圖、版本發布",
+    "sideProjectEvent": "Beta 定版 · 週五",
+    "sideProjectTheme": "琥珀紙",
+    "travelFolders": "里斯本、航班、打包",
+    "travelEvent": "航班 · 週五 08:40",
+    "travelTheme": "海洋藍綠"
   },
   "announcement": {
     "ossText": "現已開放原始碼：完整的用戶端程式碼。Web、桌面與行動版。",
@@ -136,6 +205,22 @@
     "sampleTask2": "寫部落格草稿",
     "sampleTag": "#動手做",
     "saving": "儲存中"
+  },
+  "sweep": {
+    "kicker": "使用前與使用後",
+    "heading": "20 個大型科技公司的 App。或者，只要一個。",
+    "sub": "繼續往下捲動，把它們掃進垃圾桶。",
+    "countApps_other": "{{count}} 個 App",
+    "trashCount": "垃圾桶（{{count}}）",
+    "afterBody": "一個 App 取代二十個，在你的裝置上加密。永久免費，或一次買斷 Pro。",
+    "afterBadge": "20 個大型科技公司的 App 已移至垃圾桶",
+    "running_other": "{{count}} 個 App 執行中",
+    "trashAria": "切換使用前與使用後預覽",
+    "catBackups": "備份",
+    "catPdf": "PDF 編輯器",
+    "catPageScan": "頁面掃描",
+    "catVoice": "語音備忘",
+    "catGpx": "GPX 路線"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI，為 AI 代理程式打造",
@@ -353,7 +438,7 @@
   },
   "pricing": {
     "freeSubLabel": "不需信用卡，沒有時間限制。",
-    "freeAllPillars": "筆記、任務、密碼、日誌、檔案、日曆、聯絡人與書籤，還有心情與用藥追蹤",
+    "freeAllPillars": "筆記、任務、繪圖、密碼、日誌、檔案、日曆、聯絡人與書籤，還有心情與用藥追蹤",
     "freeSync": "2 部裝置同步",
     "freeVault": "50 MB 儲存空間，每個檔案 5 MB",
     "freeImport": "匯入與匯出，包含 Keep 與 Obsidian",
@@ -441,10 +526,13 @@
     "usKicker": "全部集中在一個應用程式，在你的裝置上加密。",
     "usFreeBig": "永久免費",
     "usProOnce": "一次付清，終身擁有",
-    "usProLine": "所有裝置、每則筆記 50 個版本、PIN 碼鎖定的筆記、身心洞察，以及 1 GB 儲存空間（免費方案的 20 倍）。更多空間每年 ${{price}} 起，這是我們唯一按年收費的項目。"
+    "usProLine": "所有裝置、最多 6 個可自訂的空間、每則筆記 50 個版本、PIN 碼鎖定的筆記、身心洞察，以及 1 GB 儲存空間（免費方案的 20 倍）。額外儲存空間每年 ${{price}} 起，這是我們唯一按年收費的項目。"
   },
   "extras": {
     "kicker": "還不只這些",
+    "canvasBoards": "心智圖、流程圖與白板",
+    "freehandDoodles": "繪圖與隨手塗鴉",
+    "multipleSpaces": "最多 6 個可自訂的空間",
     "fileVault": "加密檔案保險庫",
     "passwordVault": "密碼保險庫",
     "cardStorage": "信用卡保存",

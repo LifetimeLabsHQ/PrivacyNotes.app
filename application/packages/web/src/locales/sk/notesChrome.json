@@ -32,6 +32,10 @@
       "configured": "Úložisko je plné. Niektoré poznámky sa nepodarilo synchronizovať. Uvoľni miesto alebo pridaj ďalšie úložisko.",
       "unconfigured": "Úložisko je plné. Niektoré poznámky sa nepodarilo synchronizovať. Uvoľni miesto skrátením poznámok."
     },
+    "itemLimit": {
+      "free": "Dosiahol sa limit položiek ({{freeLimit}}). Niektoré nové položky sa nepodarilo synchronizovať. Vyprázdni kôš, odstráň položky alebo prejdi na Pro a získaš až {{proLimit}} položiek.",
+      "pro": "Dosiahol sa limit položiek ({{proLimit}}). Niektoré nové položky sa nepodarilo synchronizovať. Vyprázdni kôš alebo natrvalo odstráň položky a uvoľni miesto."
+    },
     "deletedSpace": "Miesto po odstránených súboroch sa uvoľní približne deň po ich odstránení.",
     "manageStorage": "Spravovať úložisko",
     "viewUsage": "Zobraziť využitie"

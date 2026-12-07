@@ -21,11 +21,14 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { Fragment, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from './i18n';
+import { isTouchOnly } from './touchOnly';
 import {
   CalendarBlank,
   CalendarDot,
+  ClipboardText,
   Flag,
   MathOperations,
+  Paragraph,
   TextHFive,
   TextHFour,
   TextHOne,
@@ -36,11 +39,14 @@ import {
   type Icon,
 } from './icons';
 import { CALLOUT_PICKER_TYPES, type CalloutType } from './calloutTypes';
+import { insertPlainText } from './editorCommands';
 import { smartToggleHeading } from './editorToolbarParts';
 import { hasTaskReminderInItem } from './editorTaskReminder';
 import { hasTaskPriorityInItem } from './editorTaskPriority';
 import { formatBarItem } from './formatBar';
+import { FORMAT_BAR_SEARCH_KEYWORDS } from './formatBarItems';
 import { formatInstant, toLocalIso } from './intlFormat';
+import type { LoremSpec } from './loremIpsum';
 import { noteRecentId, readRecentIds } from './recentIds';
 import { keyText } from './shortcutMatch';
 import { textMatcher } from './textMatch';
@@ -54,15 +60,26 @@ const ZERO_MATCH_MAX_LEN = 6;
 
 export const SLASH_PLUGIN_KEY = new PluginKey<SlashSession | null>('slashSuggestion');
 
+export type SlashRange = { from: number; to: number };
+
+export type SlashTemplateCandidate = {
+  id: string;
+  title: string;
+};
+
 export type SlashAction = {
   key: string;
   label: string;
   icon: Icon;
   hint: string | null;
-  run: () => void;
+  /** When true, selecting the entry dismisses the slash popup WITHOUT deleting
+   *  `/query` first, passing `range` to `run(range)` so async modals stay
+   *  cancel-safe and delete + insert happen in one undoable transaction. */
+  deferRange?: boolean;
+  run: (range?: SlashRange) => void;
 };
 
-type SlashGroup = 'recent' | 'smartDate' | 'basic' | 'blocks' | 'insert' | 'notation' | 'ninja';
+type SlashGroup = 'recent' | 'smartDate' | 'lorem' | 'templates' | 'basic' | 'blocks' | 'insert' | 'notation' | 'ninja';
 
 export type SlashMenuEntry = {
   id: string;
@@ -76,7 +93,9 @@ export type SlashMenuEntry = {
   keywords: string;
   /** Whether picking this entry records it in the Recent group. */
   recordRecent: boolean;
-  run: () => void;
+  /** When true, keep `/query` intact and pass `range` into `run(range)`. */
+  deferRange?: boolean;
+  run: (range?: SlashRange) => void;
 };
 
 type SlashSession = {
@@ -105,42 +124,11 @@ function slashGroupOfFormatKey(key: string): 'basic' | 'blocks' | 'insert' | 'no
 }
 
 /** Extra search words so people find entries under common Markdown or Notion names too. */
-const EXTRA_KEYWORDS: Record<string, string> = {
-  tasks: 'todo checklist checkbox []',
-  bullets: 'unordered ul list -',
-  numbered: 'ordered ol list 1.',
-  table: 'grid spreadsheet',
-  hr: 'divider rule line separator ---',
-  callout: 'admonition alert box > [!',
-  quote: 'blockquote citation >',
-  codeblock: 'fence snippet pre ```',
-  copybox: 'clipboard snippet ```copy',
-  kanban: 'board cards columns',
-  columns: 'layout side by side grid',
-  notelink: 'note link mention [[',
-  link: 'url href web address',
-  date: 'today calendar',
-  dateTime: 'now timestamp clock',
-  icon: 'emoji logo glyph symbol',
-  location: 'map place pin address gpx kml kmz geojson track route hike',
-  doodle: 'draw sketch pen scribble',
-  image: 'photo picture upload',
-  fromFiles: 'gallery files vault picture',
-  attach: 'file pdf document paperclip upload',
-  scan: 'ocr camera page document',
-  audio: 'voice record microphone memo',
-  inlinecode: 'code span monospace',
-  math: 'latex equation katex inline',
-  blockmath: 'latex equation sigma display',
-  spoiler: 'hidden blur secret ||',
-  footnote: 'reference citation [^1]',
-  superscript: 'sup exponent',
-  subscript: 'sub index',
-};
+const EXTRA_KEYWORDS = FORMAT_BAR_SEARCH_KEYWORDS;
 
 /** Keys allowed inside a table cell (inline items + cell formula; block structures stay out). */
 const TABLE_CELL_ALLOWED_KEYS: ReadonlySet<string> = new Set([
-  'notelink', 'link', 'date', 'dateTime', 'icon', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler',
+  'notelink', 'link', 'date', 'dateTime', 'icon', 'lorem', 'inlinecode', 'math', 'superscript', 'subscript', 'spoiler',
 ]);
 
 function isInsideTableCell(state: EditorState, pos: number): boolean {
@@ -203,12 +191,13 @@ type SmartDateDeps = {
   parseQuickAdd: typeof import('./quickAdd').parseQuickAdd;
   quickAddContext: typeof import('./quickAddContext').quickAddContext;
   dayOfQuery: typeof import('./switcherQuery').dayOfQuery;
+  lorem: typeof import('./loremIpsum');
 };
 
 let smartDateDeps: SmartDateDeps | null = null;
 let smartDateLoading: Promise<SmartDateDeps> | null = null;
 
-/** Load natural-date parsing lazily off the boot path when `/` first opens. */
+/** Load natural-date parsing and Lorem ipsum lazily off the boot path when `/` first opens. */
 export function ensureSlashSmartDateLoaded(onReady?: () => void): Promise<void> {
   if (smartDateDeps) {
     onReady?.();
@@ -219,11 +208,13 @@ export function ensureSlashSmartDateLoaded(onReady?: () => void): Promise<void> 
       import('./quickAdd'),
       import('./quickAddContext'),
       import('./switcherQuery'),
-    ]).then(([qa, qac, sq]) => {
+      import('./loremIpsum'),
+    ]).then(([qa, qac, sq, lorem]) => {
       smartDateDeps = {
         parseQuickAdd: qa.parseQuickAdd,
         quickAddContext: qac.quickAddContext,
         dayOfQuery: sq.dayOfQuery,
+        lorem,
       };
       return smartDateDeps;
     });
@@ -258,6 +249,8 @@ export interface SlashSuggestionOptions {
   proUnlocked: () => boolean;
   onUpgrade: () => void;
   askNinja: () => ((seed?: string) => void) | null;
+  getTemplates?: () => readonly SlashTemplateCandidate[];
+  onPickTemplate?: (templateId: string, range: SlashRange) => void;
 }
 
 /** Build the candidate entries for the current caret position and query. */
@@ -317,9 +310,10 @@ export function buildSlashEntries(
       label: action.label,
       shortcut: action.hint,
       icon: action.icon,
-      inline: INLINE_FORMAT_KEYS.has(key),
+      inline: key === 'lorem' ? inCell : INLINE_FORMAT_KEYS.has(key),
       keywords: EXTRA_KEYWORDS[key] ?? '',
       recordRecent: true,
+      ...(action.deferRange ? { deferRange: true } : {}),
       run: action.run,
     });
   };
@@ -460,9 +454,70 @@ export function buildSlashEntries(
     directCallouts.splice(4);
   }
 
-  const combined = [...rankedBase, ...directCallouts]
+  const directTemplates: Array<{ entry: SlashMenuEntry; idx: number; rank: number }> = [];
+  if (!inCell && actionsByKey.has('template') && opts.getTemplates && opts.onPickTemplate) {
+    const onPick = opts.onPickTemplate;
+    const templates = opts.getTemplates();
+    templates.forEach((tpl, i) => {
+      const name = tpl.title.trim() || i18n.t('notes:templates.untitled');
+      const rank = match(name)?.rank ?? 0;
+      if (rank > 0) {
+        directTemplates.push({
+          idx: 2000 + i,
+          rank: rank * 0.96,
+          entry: {
+            id: `template:${tpl.id}`,
+            group: 'templates',
+            label: name,
+            hint: i18n.t('notes:templates.label'),
+            icon: ClipboardText,
+            inline: false,
+            keywords: name,
+            recordRecent: false,
+            deferRange: true,
+            run: (range) => {
+              if (range) onPick(tpl.id, range);
+            },
+          },
+        });
+      }
+    });
+    directTemplates.sort((a, b) => b.rank - a.rank);
+    directTemplates.splice(3);
+  }
+
+  const loremAmountLabel = (spec: Pick<LoremSpec, 'unit' | 'count'>) =>
+    spec.unit === 'words'
+      ? i18n.t('editor:wordCount.words', { count: spec.count, formatted: String(spec.count) })
+      : i18n.t(`common:ninja.lorem.${spec.unit}`, { count: spec.count });
+
+  const loremMod = smartDateDeps?.lorem ?? null;
+  const lorem = loremMod ? loremMod.parseLoremQuery(q) : null;
+  const combined = [...rankedBase, ...directCallouts, ...directTemplates]
     .sort((a, b) => b.rank - a.rank || a.idx - b.idx)
-    .map((r) => r.entry);
+    .map((r) => r.entry)
+    .filter((entry) => !(lorem && entry.id === 'lorem'));
+
+  if (lorem && loremMod) {
+    const specs: readonly Pick<LoremSpec, 'unit' | 'count'>[] = lorem.explicit
+      ? [lorem]
+      : inCell
+        ? loremMod.LOREM_CELL_PRESETS
+        : loremMod.LOREM_PRESETS;
+    const loremEntries: SlashMenuEntry[] = specs.map((spec) => ({
+      id: `lorem:${spec.unit}:${spec.count}`,
+      group: 'lorem',
+      label: loremAmountLabel(spec),
+      hint: loremMod.loremPreview(spec, 48),
+      shortcut: loremMod.loremShorthand(spec),
+      icon: Paragraph,
+      inline: inCell || spec.unit !== 'paragraphs',
+      keywords: loremMod.LOREM_SLASH_KEYWORDS,
+      recordRecent: false,
+      run: () => insertPlainText(editor, loremMod.generateLorem(spec)),
+    }));
+    combined.unshift(...loremEntries);
+  }
 
   const smart = resolveSlashSmartDate(q);
   if (smart) {
@@ -522,6 +577,15 @@ export function executeSlashEntry(
   if (entry.recordRecent) {
     const rawId = entry.id.startsWith('recent:') ? entry.id.slice('recent:'.length) : entry.id;
     noteRecentId(SLASH_RECENT_KEY, rawId, SLASH_RECENT_MAX);
+  }
+
+  if (entry.deferRange) {
+    // Dismiss the popup without deleting `/query` so canceling a downstream
+    // picker/fill-in modal leaves the document untouched and confirming runs
+    // delete + insert in one undoable transaction.
+    view.dispatch(state.tr.setMeta(SLASH_PLUGIN_KEY, { dismiss: true }).setMeta('addToHistory', false));
+    entry.run(range);
+    return;
   }
 
   if (entry.group === 'ninja') {
@@ -601,6 +665,8 @@ interface SlashMenuProps {
 const GROUP_LABEL_KEY: Record<Exclude<SlashGroup, 'ninja'>, string> = {
   recent: 'common:quickSwitcher.recent',
   smartDate: 'editor:slash.smartDate',
+  lorem: 'common:ninja.features.lorem.label',
+  templates: 'notes:templates.title',
   basic: 'editor:slash.basic',
   blocks: 'editor:insertGroup.blocks',
   insert: 'editor:insertGroup.insert',
@@ -643,14 +709,15 @@ const SlashMenuList = forwardRef<SlashMenuRef, SlashMenuProps>(
       },
     }));
 
-    const showHeaders = !query.trim() || items.some((i) => i.group === 'smartDate');
-    const switcherKeys = keyText('quickSwitcher');
+    const showHeaders = !query.trim() || items.some((i) => i.group === 'smartDate' || i.group === 'lorem');
+    const touchOnly = isTouchOnly();
+    const switcherKeys = touchOnly ? '' : keyText('quickSwitcher');
 
     return (
       <SuggestionPopup
         role="listbox"
         aria-label={t('slash.label')}
-        className="z-50 flex flex-col w-72 max-w-[calc(100vw-16px)] !max-h-80 !overflow-hidden !py-0"
+        className="z-50 flex flex-col w-72 max-w-[calc(100vw-16px)] !max-h-[min(60dvh,32rem)] sm:!max-h-80 !overflow-hidden !py-0"
       >
         <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
           {items.length === 0 ? (
@@ -699,7 +766,7 @@ const SlashMenuList = forwardRef<SlashMenuRef, SlashMenuProps>(
             active={false}
             onSelect={onDismiss}
             label={<span className="text-small text-pn-muted">{i18n.t('shell:tagsRail.closeMenu')}</span>}
-            shortcut={<Kbd>Esc</Kbd>}
+            shortcut={touchOnly ? undefined : <Kbd>Esc</Kbd>}
           />
         </div>
       </SuggestionPopup>
@@ -729,6 +796,8 @@ export const SlashSuggestion = Extension.create<SlashSuggestionOptions>({
       proUnlocked: () => false,
       onUpgrade: () => {},
       askNinja: () => null,
+      getTemplates: undefined,
+      onPickTemplate: undefined,
     };
   },
 

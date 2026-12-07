@@ -42,28 +42,36 @@ export function deviceFold(name: string): { useOpen: () => boolean; set: (on: bo
  * the row stays as its header.
  * Spec: docs/internal/design/ui-patterns.md section 220
  */
-export function ListFoldRow({ label, open, onToggle, grid, as: Tag = 'li', children }: {
+export function ListFoldRow({ label, open, onToggle, grid, bar = false, as: Tag = 'li', summary = 'end', children }: {
   label: string;
   open: boolean;
   onToggle: () => void;
   /** The row sits in a tile grid: it spans the columns and takes the grid's own gutter. */
   grid: boolean;
+  /** Soft rounded bar look for list-view headers (e.g. Today above Pinned/Other). */
+  bar?: boolean;
   as?: 'li' | 'div';
-  /** The folded summary, at the row's end. */
+  /** Where the folded summary sits: at the row's end, or right after the label. */
+  summary?: 'end' | 'start';
+  /** The folded summary. */
   children?: ReactNode;
 }) {
   return (
-    <Tag className={grid ? 'col-span-full' : 'border-b border-divider/50'}>
+    <Tag className={grid ? 'col-span-full' : bar ? 'px-3 pt-1.5 pb-1' : 'border-b border-divider/50'}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className={`w-full flex items-center gap-1.5 text-start text-small font-semibold text-pn-muted select-none cursor-pointer hover:text-pn ${grid ? 'py-1.5' : 'px-4 py-1.5'}`}
+        className={`w-full flex flex-wrap items-center gap-x-1.5 gap-y-1 text-start text-small font-semibold text-pn-muted select-none cursor-pointer hover:text-pn ${
+          grid ? 'py-1.5' : bar ? 'pn-today-bar px-3 py-1.5 rounded-lg' : 'px-4 py-1.5'
+        }`}
       >
         <CaretDown aria-hidden="true" className={`shrink-0 transition-transform ${open ? '' : '-rotate-90 rtl:rotate-90'}`} />
         <span className="shrink-0">{label}</span>
+        {/* Where the summary does not fit beside the label (the narrowest list
+            pane), it moves under it, then its badges wrap: never cut mid-text. */}
         {!open && children && (
-          <span className="ms-auto flex min-w-0 items-center gap-1 overflow-hidden font-normal">{children}</span>
+          <span className={`flex min-w-0 flex-wrap items-center gap-1 font-normal ${summary === 'end' ? 'ms-auto justify-end' : ''}`}>{children}</span>
         )}
       </button>
     </Tag>

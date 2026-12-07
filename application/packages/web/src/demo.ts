@@ -30,7 +30,7 @@ export const DEMO_DB_NAME = 'privacynotes-demo';
 /** Where every "sign up / unlock" CTA in demo sends the user. */
 // Demo conversions land on the app host, which boots signed-out
 // visitors straight onto its unified auth card. The beta's demo
-// (beta.privacynotes.app/?demo=1) sends them to the beta itself, so a
+// (beta.privacynotes.app/demo) sends them to the beta itself, so a
 // beta visitor stays on the beta (GitHub #848).
 export const DEMO_APP_URL = isBetaHost() ? BETA_ORIGIN : APP_ORIGIN;
 
@@ -57,15 +57,56 @@ export function isDemoMode(): boolean {
   }
   try {
     const host = window.location.hostname;
+    const pathname = window.location.pathname.replace(/\/+$/, '');
     const params = new URLSearchParams(window.location.search);
     cached =
       host === DEMO_HOSTNAME ||
+      pathname === '/demo' ||
       params.get('demo') === '1' ||
       import.meta.env.VITE_DEMO_MODE === 'true';
   } catch {
     cached = false;
   }
   return cached;
+}
+
+/**
+ * Canonicalize legacy beta demo URLs (`/?demo=1` -> `/demo`) and strip
+ * trailing slashes on the beta/demo hosts in place. Runs once on web boot
+ * after `isDemoMode()` has been cached. Localhost is left untouched so local
+ * `?demo=1` test harnesses keep their exact URL.
+ */
+export function canonicalizeDemoUrl(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') return;
+    const onBeta = isBetaHost();
+    const onDemo = host === DEMO_HOSTNAME;
+    if (!onBeta && !onDemo) return;
+
+    const rawPath = window.location.pathname;
+    const cleanPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') || '/' : rawPath;
+    const params = new URLSearchParams(window.location.search);
+    let nextPath = cleanPath;
+    let changed = cleanPath !== rawPath;
+
+    if (onBeta && params.get('demo') === '1') {
+      params.delete('demo');
+      if (nextPath === '/' || nextPath === '') nextPath = '/demo';
+      changed = true;
+    }
+
+    if (!changed) return;
+    const nextSearch = params.toString();
+    // Never propagate arbitrary fragments: no URL builder may carry an unknown
+    // hash that could hold a recovery phrase. Only keep the catalog hash.
+    const safeHash = window.location.hash === '#ui-catalog' ? '#ui-catalog' : '';
+    const nextUrl = `${nextPath}${nextSearch ? `?${nextSearch}` : ''}${safeHash}`;
+    window.history.replaceState(null, '', nextUrl);
+  } catch {
+    /* ignore */
+  }
 }
 
 /**

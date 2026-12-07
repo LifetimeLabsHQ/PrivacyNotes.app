@@ -1,4 +1,5 @@
 import { useId, type ComponentType } from 'react';
+import { ThemeTile } from './themeIconTile';
 import type { CoreThemeLogoId } from './themeLogoResolver';
 
 export interface ThemeLogoProps {
@@ -20,8 +21,10 @@ function DarthVaderMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const rim = `pn-dv-r-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#24191D" mid="#130D10" bottom="#070406" dir="v" glow="#FF302E" glowOpacity={0.34} glowY="56%" rim="#FF4240" rimOpacity={0.56} bevel={0.16} shade={0.38} scale={0.98}
+      defs={
+        <>
         <radialGradient id={aura} cx="50%" cy="52%" r="50%">
           <stop offset="0%" stopColor="#FF302E" stopOpacity="0.6" />
           <stop offset="56%" stopColor="#B81214" stopOpacity="0.26" />
@@ -48,8 +51,10 @@ function DarthVaderMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="46%" stopColor="#605C6E" stopOpacity="0.38" />
           <stop offset="100%" stopColor="#FF4240" stopOpacity="0.96" />
         </linearGradient>
-      </defs>
-      {/* Crimson Sith backlight so the obsidian helmet separates cleanly from #000400 */}
+              </>
+      }
+    >
+{/* Crimson Sith backlight so the obsidian helmet separates cleanly from #000400 */}
       <circle cx="50" cy="52" r="48" fill={`url(#${aura})`} />
       {/* Wide, heavy flared Vader helmet silhouette */}
       <path
@@ -112,7 +117,7 @@ function DarthVaderMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <circle cx="30.5" cy="77" r="3" fill="#CCC8D6" />
       <circle cx="69.5" cy="77" r="3" fill="#CCC8D6" />
       <rect x="44.5" y="83.5" width="11" height="4.8" rx="1.6" fill="#464350" stroke="#FF3836" strokeWidth="1" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -131,8 +136,10 @@ function DeathStarMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const rim = `pn-ds-r-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#2D323A" mid="#1C1F24" bottom="#0D0F12" dir="d" glow="#5DE1E4" glowOpacity={0.3} glowY="42%" rim="#5DE1E4" rimOpacity={0.52} bevel={0.2} shade={0.36} scale={0.94}
+      defs={
+        <>
         <clipPath id={clip}><circle cx="50" cy="50" r="43" /></clipPath>
         <radialGradient id={halo} cx="50%" cy="50%" r="50%">
           <stop offset="72%" stopColor="#5DE1E4" stopOpacity="0.34" />
@@ -161,8 +168,10 @@ function DeathStarMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="45%" stopColor="#5DE1E4" stopOpacity="0.62" />
           <stop offset="100%" stopColor="#5DE1E4" stopOpacity="0.88" />
         </linearGradient>
-      </defs>
-      {/* Subtle cyan hologram atmosphere */}
+              </>
+      }
+    >
+{/* Subtle cyan hologram atmosphere */}
       <circle cx="50" cy="50" r="49" fill={`url(#${halo})`} />
       <g clipPath={`url(#${clip})`}>
         {/* Gunmetal hull */}
@@ -193,7 +202,7 @@ function DeathStarMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       </g>
       {/* Sunlit metallic top-left fading to glowing cyan hologram rim */}
       <circle cx="50" cy="50" r="43" fill="none" stroke={`url(#${rim})`} strokeWidth="2.2" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -212,8 +221,10 @@ function JediMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const gold = `pn-jd-g-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#F7F1E5" mid="#E4D7BE" bottom="#CBB896" dir="d" glow="#FFFFFF" glowOpacity={0.5} glowY="38%" rim="#206225" rimOpacity={0.45} bevel={0.56} shade={0.12} scale={0.95}
+      defs={
+        <>
         <radialGradient id={cream} cx="38%" cy="32%" r="72%">
           <stop offset="0%" stopColor="#FAF5EA" />
           <stop offset="68%" stopColor="#EFE6D3" />
@@ -245,8 +256,10 @@ function JediMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="72%" stopColor="#C98A24" />
           <stop offset="100%" stopColor="#693E09" />
         </linearGradient>
-      </defs>
-      {/* Warm Jedi-robe cream medallion giving crisp presence on #D5C9B0 tan */}
+              </>
+      }
+    >
+{/* Warm Jedi-robe cream medallion giving crisp presence on #D5C9B0 tan */}
       <circle cx="50" cy="50" r="39" fill={`url(#${cream})`} stroke="#8F7D63" strokeWidth="2.8" />
       <circle cx="50" cy="50" r="32.5" fill="none" stroke="#B8A68A" strokeWidth="1.6" />
       {/* Subtle Jedi Order wing emblem recessed inside the cream medallion */}
@@ -281,7 +294,7 @@ function JediMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         {/* Chunky silver pommel */}
         <rect x="39" y="96.5" width="22" height="7.5" rx="3.4" fill={`url(#${steel})`} stroke="#3B302A" strokeWidth="2" />
       </g>
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -298,8 +311,10 @@ function WhiteRabbitMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const glow = `pn-wr-g-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#0B1E0D" mid="#051006" bottom="#010502" dir="v" glow="#00FF41" glowOpacity={0.34} glowY="50%" rim="#00FF41" rimOpacity={0.58} bevel={0.16} shade={0.38} scale={0.96}
+      defs={
+        <>
         <clipPath id={clip}><circle cx="50" cy="50" r="44" /></clipPath>
         <radialGradient id={bg} cx="50%" cy="50%" r="55%">
           <stop offset="0%" stopColor="#082910" />
@@ -315,8 +330,10 @@ function WhiteRabbitMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#00FF41" stopOpacity="0.54" />
           <stop offset="100%" stopColor="#00FF41" stopOpacity="0" />
         </radialGradient>
-      </defs>
-      {/* Subtle outer Matrix phosphor bloom */}
+              </>
+      }
+    >
+{/* Subtle outer Matrix phosphor bloom */}
       <circle cx="50" cy="50" r="47.5" fill="none" stroke="#00FF41" strokeWidth="3" opacity="0.28" />
       <g clipPath={`url(#${clip})`}>
         <circle cx="50" cy="50" r="44" fill={`url(#${bg})`} />
@@ -354,7 +371,7 @@ function WhiteRabbitMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       </g>
       {/* Glowing neon-green perimeter ring */}
       <circle cx="50" cy="50" r="44.5" fill="none" stroke="#00FF41" strokeWidth="2.8" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -369,8 +386,10 @@ function TheGridMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const disc = `pn-tg-d-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#091A26" mid="#040E16" bottom="#010509" dir="v" glow="#00D8FF" glowOpacity={0.36} glowY="50%" rim="#00D8FF" rimOpacity={0.58} bevel={0.18} shade={0.38} scale={0.96}
+      defs={
+        <>
         <radialGradient id={cyanBloom} cx="50%" cy="50%" r="50%">
           <stop offset="68%" stopColor="#00D8FF" stopOpacity="0" />
           <stop offset="86%" stopColor="#00D8FF" stopOpacity="0.44" />
@@ -381,8 +400,10 @@ function TheGridMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="50%" stopColor="#0A1A26" />
           <stop offset="100%" stopColor="#1A364A" />
         </linearGradient>
-      </defs>
-      {/* Outer cyan energy bloom */}
+              </>
+      }
+    >
+{/* Outer cyan energy bloom */}
       <circle cx="50" cy="50" r="49" fill={`url(#${cyanBloom})`} />
       {/* Dark metallic disc track (hollow center) */}
       <circle cx="50" cy="50" r="32.5" fill="none" stroke={`url(#${disc})`} strokeWidth="17" />
@@ -409,7 +430,7 @@ function TheGridMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {/* Crisp cyan inner aperture ring framing the hollow center */}
       <circle cx="50" cy="50" r="19" fill="none" stroke="#00D8FF" strokeWidth="2.4" />
       <circle cx="50" cy="50" r="19" fill="none" stroke="#D8FAFF" strokeWidth="0.9" opacity="0.8" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -425,8 +446,10 @@ function GrandTheftNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const halo = `pn-gt-h-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#1C1036" mid="#101B38" bottom="#060B18" dir="v" glow="#FF5E9C" glowOpacity={0.34} glowY="46%" rim="#FF5E9C" rimOpacity={0.56} bevel={0.18} shade={0.38} scale={0.95}
+      defs={
+        <>
         <clipPath id={clip}><circle cx="50" cy="52" r="41" /></clipPath>
         <radialGradient id={halo} cx="50%" cy="52%" r="50%">
           <stop offset="68%" stopColor="#FF5E9C" stopOpacity="0.4" />
@@ -438,8 +461,10 @@ function GrandTheftNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="66%" stopColor="#FF4791" />
           <stop offset="100%" stopColor="#B81674" />
         </linearGradient>
-      </defs>
-      {/* Neon flamingo-to-cyan dusk glow */}
+              </>
+      }
+    >
+{/* Neon flamingo-to-cyan dusk glow */}
       <circle cx="50" cy="52" r="48" fill={`url(#${halo})`} />
       {/* Striped Vice City sunset disc */}
       <g clipPath={`url(#${clip})`}>
@@ -490,7 +515,7 @@ function GrandTheftNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         strokeLinecap="round"
         opacity="0.75"
       />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -508,8 +533,10 @@ function MasterSwordMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const bladeR = `pn-ms-r-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#1C2945" mid="#111A2E" bottom="#080D1A" dir="v" glow="#E8C547" glowOpacity={0.34} glowY="48%" rim="#E8C547" rimOpacity={0.56} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
         <radialGradient id={aura} cx="50%" cy="46%" r="48%">
           <stop offset="0%" stopColor="#60A5FA" stopOpacity="0.42" />
           <stop offset="56%" stopColor="#E8C547" stopOpacity="0.2" />
@@ -533,8 +560,10 @@ function MasterSwordMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#A5B8D4" />
           <stop offset="100%" stopColor="#6E82A1" />
         </linearGradient>
-      </defs>
-      {/* Ethereal Hylian steel-blue and Triforce-gold aura */}
+              </>
+      }
+    >
+{/* Ethereal Hylian steel-blue and Triforce-gold aura */}
       <circle cx="50" cy="48" r="46" fill={`url(#${aura})`} />
       {/* Bold radiant Triforce emblem framing the Master Sword behind the blade */}
       <g fill={`url(#${gold})`} stroke="#7D5A0B" strokeWidth="1.2" strokeLinejoin="round">
@@ -575,7 +604,7 @@ function MasterSwordMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {/* Gleaming Triforce-gold center gem */}
       <polygon points="50,30 57.5,38 50,46 42.5,38" fill={`url(#${gold})`} stroke="#7A5608" strokeWidth="1.5" />
       <polygon points="50,33.5 53.8,38 50,42 46.2,38" fill="#FFF8CC" opacity="0.82" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -591,8 +620,10 @@ function ShrineMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const amber = `pn-sh-m-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#1D424F" mid="#122B34" bottom="#08171D" dir="v" glow="#5AD8F5" glowOpacity={0.38} glowY="50%" rim="#5AD8F5" rimOpacity={0.58} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
         <linearGradient id={stone} x1="15%" y1="10%" x2="85%" y2="90%">
           <stop offset="0%" stopColor="#2B5B6A" />
           <stop offset="50%" stopColor="#163540" />
@@ -607,8 +638,10 @@ function ShrineMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#FFDC8A" />
           <stop offset="100%" stopColor="#EB8F1E" />
         </linearGradient>
-      </defs>
-      {/* Carved octagonal/diamond Sheikah stone crest */}
+              </>
+      }
+    >
+{/* Carved octagonal/diamond Sheikah stone crest */}
       <path
         d="M50 5 L86 26 L93 50 L86 74 L50 95 L14 74 L7 50 L14 26 Z"
         fill={`url(#${stone})`}
@@ -661,7 +694,7 @@ function ShrineMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         fill="#5AD8F5"
       />
       <circle cx="48.5" cy="77.5" r="2.2" fill="#ECFFFF" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -681,8 +714,10 @@ function WaxSealMark({ className = 'w-full h-full' }: ThemeLogoProps) {
     'M50 4 C58 3 63 8 71 9 C80 10 86 16 88 25 C90 32 95 38 95 47 C95 56 90 61 89 69 C88 78 82 85 73 88 C65 90 60 95 50 95 C41 95 36 90 27 89 C18 88 12 81 10 72 C9 64 4 58 5 49 C6 40 10 34 11 26 C12 17 19 11 28 9 C36 8 42 4.5 50 4 Z';
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#5C1418" mid="#3B0B0D" bottom="#1E0405" dir="d" glow="#F0BE3A" glowOpacity={0.32} glowY="48%" rim="#F0BE3A" rimOpacity={0.56} bevel={0.22} shade={0.34} scale={0.98}
+      defs={
+        <>
         <radialGradient id={wax} cx="32%" cy="26%" r="74%">
           <stop offset="0%" stopColor="#F2424B" />
           <stop offset="42%" stopColor="#C71D26" />
@@ -699,8 +734,10 @@ function WaxSealMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="45%" stopColor="#F0BE3A" />
           <stop offset="100%" stopColor="#AD750E" />
         </linearGradient>
-      </defs>
-      {/* Deep dark separation shadow so the crimson seal lifts cleanly off #4A1012 */}
+              </>
+      }
+    >
+{/* Deep dark separation shadow so the crimson seal lifts cleanly off #4A1012 */}
       <g transform="translate(1.5 2.5)">
         <path d={waxPath} fill="#1C0204" opacity="0.86" />
       </g>
@@ -739,7 +776,7 @@ function WaxSealMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         fill="#7C0E15"
       />
       <path d="M53 41.5 L42.5 54 H50.5 L47 65.5 L57.5 52.5 H49.5 Z" fill="#FFF2B0" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -755,8 +792,10 @@ function StrangerNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const portal = `pn-sn-p-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#1E2732" mid="#121820" bottom="#080B0F" dir="v" glow="#FF4A4A" glowOpacity={0.36} glowY="50%" rim="#FF4A4A" rimOpacity={0.56} bevel={0.18} shade={0.38} scale={0.96}
+      defs={
+        <>
         <radialGradient id={portal} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#4A0A10" />
           <stop offset="56%" stopColor="#172432" />
@@ -774,8 +813,10 @@ function StrangerNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="74%" stopColor="#FFD8D8" />
           <stop offset="100%" stopColor="#FF5959" />
         </linearGradient>
-      </defs>
-      {/* Atmospheric cold-slate Upside Down backdrop aura */}
+              </>
+      }
+    >
+{/* Atmospheric cold-slate Upside Down backdrop aura */}
       <ellipse cx="50" cy="51" rx="45" ry="38" fill={`url(#${portal})`} />
       {/* Creeping Upside Down vines silhouetted along left and right edges */}
       <path
@@ -833,7 +874,7 @@ function StrangerNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <circle cx="78" cy="27" r="2.1" fill="#FF9A94" opacity="0.9" />
       <circle cx="22" cy="73" r="2.2" fill="#FF9A94" opacity="0.86" />
       <circle cx="79" cy="73" r="2.1" fill="#DCE6F0" opacity="0.8" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -850,8 +891,10 @@ function BrassVaultMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const hub = `pn-bv-h-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#282D34" mid="#181B20" bottom="#0C0E11" dir="d" glow="#D4A94E" glowOpacity={0.3} glowY="48%" rim="#D4A94E" rimOpacity={0.56} bevel={0.22} shade={0.34} scale={0.96}
+      defs={
+        <>
         <linearGradient id={steel} x1="12%" y1="10%" x2="88%" y2="90%">
           <stop offset="0%" stopColor="#949FA9" />
           <stop offset="42%" stopColor="#565E68" />
@@ -874,8 +917,10 @@ function BrassVaultMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="55%" stopColor="#D9AD50" />
           <stop offset="100%" stopColor="#7A5615" />
         </radialGradient>
-      </defs>
-      {/* Heavy brushed-steel circular vault door */}
+              </>
+      }
+    >
+{/* Heavy brushed-steel circular vault door */}
       <circle cx="50" cy="50" r="45.5" fill={`url(#${steel})`} stroke="#A6B0BA" strokeWidth="2" />
       {/* 4 machined brass locking bolt lugs at 12, 3, 6, 9 o'clock */}
       <rect x="46" y="7.5" width="8" height="7" rx="2" fill={`url(#${brass})`} stroke="#252930" strokeWidth="1.2" />
@@ -900,7 +945,7 @@ function BrassVaultMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <circle cx="50" cy="50" r="10.5" fill={`url(#${hub})`} stroke="#5C3F0E" strokeWidth="1.6" />
       <circle cx="50" cy="50" r="3.4" fill="#3B290B" />
       <circle cx="49" cy="49" r="1.2" fill="#FFF2B8" opacity="0.8" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -917,8 +962,10 @@ function AmberCrtMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const clip = `pn-ac-p-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#241C10" mid="#14100A" bottom="#080603" dir="v" glow="#FFB000" glowOpacity={0.34} glowY="46%" rim="#FFB000" rimOpacity={0.56} bevel={0.18} shade={0.38} scale={0.96}
+      defs={
+        <>
         <clipPath id={clip}><rect x="14" y="18" width="72" height="47" rx="7" /></clipPath>
         <linearGradient id={casing} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#7A6750" />
@@ -934,8 +981,10 @@ function AmberCrtMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="58%" stopColor="#261603" />
           <stop offset="100%" stopColor="#120A01" />
         </radialGradient>
-      </defs>
-      {/* Monitor neck + flared retro pedestal base */}
+              </>
+      }
+    >
+{/* Monitor neck + flared retro pedestal base */}
       <rect x="38" y="74" width="24" height="9" fill="#33291E" />
       <path
         d="M30 82 H70 L76 90 C77 92 75.5 93.5 73 93.5 H27 C24.5 93.5 23 92 24 90 Z"
@@ -982,7 +1031,7 @@ function AmberCrtMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <line x1="30" y1="71.5" x2="36" y2="71.5" stroke="#1E170F" strokeWidth="2.4" strokeLinecap="round" />
       <circle cx="81" cy="71.5" r="3.6" fill="#FFB000" opacity="0.38" />
       <circle cx="81" cy="71.5" r="2.2" fill="#FFD65C" />
-    </svg>
+    </ThemeTile>
   );
 }
 

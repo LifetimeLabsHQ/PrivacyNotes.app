@@ -57,6 +57,143 @@ export function sniffImageFormat(bytes: Uint8Array): ImageFormat {
 }
 
 /**
+ * Parse pixel dimensions directly from PNG, JPEG, GIF or WebP container headers
+ * without decoding the pixel data, so decompression bombs can be refused before
+ * touching Canvas or ImageBitmap. Returns null if headers are truncated or unknown.
+ */
+export function readImageDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+  const format = sniffImageFormat(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+  if (format === 'png') {
+    if (bytes.length < 24) return null;
+    // IHDR must be the first chunk at offset 8 (length 13, type 'IHDR').
+    if (bytes[12] !== 0x49 || bytes[13] !== 0x48 || bytes[14] !== 0x44 || bytes[15] !== 0x52) return null;
+    const width = view.getUint32(16, false);
+    const height = view.getUint32(20, false);
+    return width > 0 && height > 0 ? { width, height } : null;
+  }
+
+  if (format === 'gif') {
+    if (bytes.length < 13) return null;
+    let maxW = view.getUint16(6, true);
+    let maxH = view.getUint16(8, true);
+    const packed = bytes[10]!;
+    let offset = 13;
+    if ((packed & 0x80) !== 0) {
+      offset += 3 * (1 << ((packed & 0x07) + 1));
+    }
+    const skipSubBlocks = (pos: number): number | null => {
+      let cur = pos;
+      while (cur < bytes.length) {
+        const len = bytes[cur++]!;
+        if (len === 0) return cur;
+        cur += len;
+        if (cur > bytes.length) return null;
+      }
+      return null;
+    };
+    let sawFrame = false;
+    while (offset < bytes.length) {
+      const intro = bytes[offset++]!;
+      if (intro === 0x3b) break; // GIF trailer
+      if (intro === 0x21) {
+        // Extension block: label byte + sub-blocks.
+        if (offset >= bytes.length) return null;
+        offset += 1;
+        const next = skipSubBlocks(offset);
+        if (next === null) return null;
+        offset = next;
+        continue;
+      }
+      if (intro === 0x2c) {
+        // Image Descriptor: left(2), top(2), width(2), height(2), packed(1).
+        if (offset + 9 > bytes.length) return null;
+        const left = view.getUint16(offset, true);
+        const top = view.getUint16(offset + 2, true);
+        const frameW = view.getUint16(offset + 4, true);
+        const frameH = view.getUint16(offset + 6, true);
+        const framePacked = bytes[offset + 8]!;
+        if (frameW === 0 || frameH === 0) return null;
+        maxW = Math.max(maxW, left + frameW);
+        maxH = Math.max(maxH, top + frameH);
+        sawFrame = true;
+        offset += 9;
+        if ((framePacked & 0x80) !== 0) {
+          offset += 3 * (1 << ((framePacked & 0x07) + 1));
+        }
+        if (offset >= bytes.length) return null;
+        offset += 1; // LZW minimum code size
+        const next = skipSubBlocks(offset);
+        if (next === null) return null;
+        offset = next;
+        continue;
+      }
+      return null;
+    }
+    return sawFrame && maxW > 0 && maxH > 0 ? { width: maxW, height: maxH } : null;
+  }
+
+  if (format === 'jpeg') {
+    let offset = 2;
+    while (offset + 2 <= bytes.length) {
+      if (bytes[offset] !== 0xff) return null;
+      while (offset < bytes.length && bytes[offset] === 0xff) offset++;
+      if (offset >= bytes.length) return null;
+      const marker = bytes[offset++]!;
+      // EOI (D9), SOS (DA), or stuffed 0x00 before any SOF frame -> invalid/no dimensions.
+      if (marker === 0x00 || marker === 0xd9 || marker === 0xda) return null;
+      // Standalone markers without length payload (RST0..RST7, SOI, TEM).
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+      if (offset + 2 > bytes.length) return null;
+      const len = view.getUint16(offset, false);
+      if (len < 2 || offset + len > bytes.length) return null;
+      // SOF0..SOF15 excluding DHT (C4), JPG (C8), DAC (CC).
+      const isSof = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+      if (isSof) {
+        if (len < 7 || offset + 7 > bytes.length) return null;
+        const height = view.getUint16(offset + 3, false);
+        const width = view.getUint16(offset + 5, false);
+        return width > 0 && height > 0 ? { width, height } : null;
+      }
+      offset += len;
+    }
+    return null;
+  }
+
+  if (format === 'webp') {
+    if (bytes.length < 25) return null;
+    const c0 = bytes[12], c1 = bytes[13], c2 = bytes[14], c3 = bytes[15];
+    // VP8X (extended): 24-bit width-1 at 24..26, height-1 at 27..29.
+    if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x58) {
+      if (bytes.length < 30) return null;
+      const width = 1 + (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16));
+      const height = 1 + (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16));
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    // VP8  (lossy): frame tag + start code 9d 01 2a at 23..25, 14-bit width/height at 26..29.
+    if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x20) {
+      if (bytes.length < 30) return null;
+      if (bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
+      const width = view.getUint16(26, true) & 0x3fff;
+      const height = view.getUint16(28, true) & 0x3fff;
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    // VP8L (lossless): signature 0x2f at 20, packed 14-bit width-1 and height-1 in 21..24.
+    if (c0 === 0x56 && c1 === 0x50 && c2 === 0x38 && c3 === 0x4c) {
+      if (bytes[20] !== 0x2f) return null;
+      const b0 = bytes[21]!, b1 = bytes[22]!, b2 = bytes[23]!, b3 = bytes[24]!;
+      const width = 1 + (b0 | ((b1 & 0x3f) << 8));
+      const height = 1 + (((b1 & 0xc0) >> 6) | (b2 << 2) | ((b3 & 0x0f) << 10));
+      return width > 0 && height > 0 ? { width, height } : null;
+    }
+    return null;
+  }
+
+  return null;
+}
+
+/**
  * Lossless metadata removal. Returns the same pixels in the same container
  * with every metadata block dropped. Returns null when the format is not
  * handled (tiff, heic, unknown) or the file is malformed, so the caller can

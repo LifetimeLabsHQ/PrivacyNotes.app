@@ -43,11 +43,15 @@ src-tauri/gen/android/app/*
 !src-tauri/gen/android/app/proguard-rules.pro
 !src-tauri/gen/android/app/src/
 src-tauri/gen/android/app/src/*
+!src-tauri/gen/android/app/src/test/
 !src-tauri/gen/android/app/src/main/
 src-tauri/gen/android/app/src/main/*
 !src-tauri/gen/android/app/src/main/AndroidManifest.xml
 !src-tauri/gen/android/app/src/main/res/
 src-tauri/gen/android/app/src/main/res/*
+!src-tauri/gen/android/app/src/main/res/drawable/
+src-tauri/gen/android/app/src/main/res/drawable/*
+!src-tauri/gen/android/app/src/main/res/drawable/ic_stat_privacynotes.xml
 !src-tauri/gen/android/app/src/main/res/xml/
 src-tauri/gen/android/app/src/main/res/xml/*
 !src-tauri/gen/android/app/src/main/res/xml/data_extraction_rules.xml

@@ -16,10 +16,12 @@
  */
 import { HEX32_KEY, UUID_SHAPE } from '@notes/shared';
 import { instant } from './ownStorageAnswers';
+import type { Kind } from './ownStorageForm';
+import { isGone, pageReaches, s3Target } from './ownStorageKind';
 import { isNonceHex, parseObjectName } from './ownStorageNames';
 import type { RestoreOp, RestoreStorageRequest, StorageAnswer } from './ownStorageNative';
 import { parseListing } from './s3Backend';
-import { parseMultistatus } from './webdavListing';
+import { parseMultistatus, withoutTrailingSlashes } from './webdavListing';
 
 /** One read of the storage, sent by whoever holds its secret. */
 export interface RestoreTransport {
@@ -81,7 +83,7 @@ function topPage(body: Uint8Array): { accounts: unknown[]; next: string | null }
   return { accounts, next };
 }
 
-export function restoreStore(transport: RestoreTransport, kind: 's3' | 'webdav'): RestoreStore {
+export function restoreStore(transport: RestoreTransport, kind: Kind): RestoreStore {
   async function send(op: RestoreOp): Promise<StorageAnswer> {
     try {
       return await transport.send(op);
@@ -107,8 +109,9 @@ export function restoreStore(transport: RestoreTransport, kind: 's3' | 'webdav')
   /** 200 is the object, "not there" is null; anything else is no answer about the object. */
   async function get(op: Extract<RestoreOp, { kind: 'get' }>): Promise<Uint8Array | null> {
     const a = await send(op);
-    // A bucket or a share that is gone answers 404 too, with a code of its own on S3.
-    if (a.status === 404 && (kind === 'webdav' || a.s3Code === null || a.s3Code === 'NoSuchKey')) return null;
+    // A bucket or a share that is gone answers 404 too, with a code of its own on S3 (isGone); a restore also
+    // takes an S3 404 with no code as not there.
+    if (isGone(kind, a) || (a.status === 404 && a.s3Code === null)) return null;
     if (a.status !== 200) throw refusal(a);
     return a.body;
   }
@@ -151,9 +154,9 @@ export function restoreStore(transport: RestoreTransport, kind: 's3' | 'webdav')
         if (a.status === 404) throw new RestoreReadError('no-folder', 404);
         if (!ok(a.status)) throw refusal(a);
         const entries = a.status === 207 ? parseMultistatus(text(a.body)) : null;
-        const self = entries?.find((e) => e.folder && e.path.replace(/\/+$/, '').endsWith(`/${acct}/i`));
+        const self = entries?.find((e) => e.folder && withoutTrailingSlashes(e.path).endsWith(`/${acct}/i`));
         if (!entries || !self) throw new RestoreReadError('bad-answer');
-        const base = `${self.path.replace(/\/+$/, '')}/`;
+        const base = `${withoutTrailingSlashes(self.path)}/`;
         for (const e of entries) {
           if (e.folder || !e.path.startsWith(base)) continue;
           const name = e.path.slice(base.length);
@@ -220,12 +223,9 @@ export async function openRestoreStore(
   how: { native: true } | { native: false; secret: string },
 ): Promise<RestoreOpened> {
   if (!how.native) {
-    if (request.kind !== 's3') return { closed: 'other-kind' };
+    if (!pageReaches(request)) return { closed: 'other-kind' };
     const { signedRestoreTransport } = await import('./s3SignedTransport');
-    const transport = signedRestoreTransport(
-      { endpoint: request.endpoint, bucket: request.bucket, region: request.region, style: request.style, keyId: request.keyId },
-      how.secret,
-    );
+    const transport = signedRestoreTransport(s3Target(request), how.secret);
     return { store: restoreStore(transport, 's3'), end: async () => {} };
   }
   const native = await import('./ownStorageNative');

@@ -8,7 +8,7 @@ import { describeOnlyHere, useOnlyOnThisDevice } from './neverBackedUp';
 import { setDeletingAccount } from './sync';
 import { Trash } from './icons';
 import { SectionEyebrow } from './settingsUI';
-import { Button, Callout, Checkbox, TextField } from './ui';
+import { Button, ButtonRow, Callout, Checkbox, TextField } from './ui';
 import { isDemoMode } from './demo';
 import { HelpChip } from './HelpChip';
 import { ensureLevel2, MfaCancelledError, mfaSessionIdentity } from './mfaStep';
@@ -62,7 +62,7 @@ export async function wipeThisDevice(
   // sign-out's do: a wipe that does not end must not leave the phrase at
   // rest for the next start to sign in with (beta.privacynotes.app #211).
   trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
-  removeBiometricCredential();
+  removeBiometricCredential('wipe');
   removePinWrappedPhrase();
   clearLocalOnlyFlagsSync();
   // A phone's scheduled reminders, while the map that names them
@@ -103,7 +103,7 @@ export async function wipeThisDevice(
   });
   // Nuke IndexedDB (notes, images, attachments, dedup tables).
   await deleteEntireLocalDatabase();
-  // Wipe all localStorage/sessionStorage privacynotes.* + sb-* keys.
+  // Wipe all localStorage/sessionStorage privacynotes.* + sb-* keys but the theme and language.
   clearAllStorageKeys();
   // If iOS file protection held ShareInbox while locked, keep the pending
   // inbox-clear flag so the next unlocked boot or vault open clears it.
@@ -502,7 +502,7 @@ export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStar
         </Callout>
       )}
 
-      <div className="flex gap-2">
+      <ButtonRow>
         <Button
           action="cancel"
           onClick={() => {
@@ -511,18 +511,16 @@ export function DangerZone({ onDeleteStarted, ownFiles = false }: { onDeleteStar
             setError(null);
           }}
           disabled={busy || emptyLeft !== null}
-          className="flex-1"
         />
         <Button
           action="delete"
           variant="danger"
           onClick={() => void handleDelete()}
           disabled={!canDelete || busy || emptyLeft !== null}
-          className="flex-1"
         >
           {busy ? t('danger.deleting') : t('danger.deletePermanently')}
         </Button>
-      </div>
+      </ButtonRow>
     </div>
   );
 }

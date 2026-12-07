@@ -24,7 +24,7 @@ export const LIGHTBOX_CSS = `.cl-lb{position:fixed;inset:0;z-index:100;backgroun
 .cl-lb .lb-d{margin:3px 0 0;max-width:72ch;color:#c3c8cf;font-size:var(--fs-body);line-height:1.5;text-wrap:pretty}
 .cl-lb .lb-m[hidden],.cl-lb .lb-d[hidden]{display:none}
 .cl-lb .lb-acts{display:flex;gap:8px;flex-shrink:0}
-.cl-lb .lb-acts:not(:has(>:not([hidden]))){display:none}
+.cl-lb .lb-acts:not(:has(>.lb-btn:not([hidden]))){display:none}
 .cl-lb .lb-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px;border:1px solid rgba(255,255,255,.18);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:var(--fs-body);font-weight:600;line-height:1.3;text-decoration:none;white-space:nowrap;cursor:pointer}
 .cl-lb .lb-btn:hover{background:rgba(255,255,255,.16);text-decoration:none}
 .cl-lb .lb-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}

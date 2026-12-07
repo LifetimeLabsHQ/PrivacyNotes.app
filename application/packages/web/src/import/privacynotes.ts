@@ -477,7 +477,7 @@ export async function parsePrivacyNotesBackup(
   return {
     folders: rebuiltFolders,
     originalFolderIds: originalIds,
-    ...(carried ? { settings: { itemStyles: carried.itemStyles, customThemes: carried.customThemes, customIcons: carried.customIcons, themeIcons: carried.themeIcons, factors: carried.factors, customHabits: carried.customHabits, medications: carried.medications, customTrackers: carried.customTrackers, favoriteTags: carried.favoriteTags, calendarFeeds: carried.calendarFeeds, dashboard: carried.dashboard, agentFolder: carried.agentFolder, trackerSetup: carried.trackerSetup } } : {}),
+    ...(carried ? { settings: { itemStyles: carried.itemStyles, spaceSlots: carried.spaceSlots, customThemes: carried.customThemes, customIcons: carried.customIcons, themeIcons: carried.themeIcons, factors: carried.factors, customHabits: carried.customHabits, medications: carried.medications, customTrackers: carried.customTrackers, favoriteTags: carried.favoriteTags, calendarFeeds: carried.calendarFeeds, dashboard: carried.dashboard, defaultTemplates: carried.defaultTemplates, agentFolder: carried.agentFolder, trackerSetup: carried.trackerSetup } } : {}),
     notes,
     warnings,
     transforms: [],

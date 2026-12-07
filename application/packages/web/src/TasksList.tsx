@@ -1,4 +1,4 @@
-import { Badge, EmptyState, KindChips, SETTINGS_EYEBROW, TaskCheckbox, type KindChip } from './ui';
+import { Badge, EmptyState, KindChips, SETTINGS_EYEBROW, Switch, TaskCheckbox, type KindChip } from './ui';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,7 @@ import type { UserSettings } from './userSettings';
 import { selectTaskNotes, type TaskItem } from './tasks';
 import { noteLinkDisplayText } from './noteLinks';
 import { ItemCounts } from './listItem';
-import type { TaskReminder } from './taskReminderSyntax';
+import { moveTaskReminderToDay, type TaskReminder } from './taskReminderSyntax';
 import {
   formatTaskAlertLabel,
   formatTaskDateRangeLabel,
@@ -34,12 +34,11 @@ import { suppressShiftTextSelection } from './useMultiSelect';
 import { ListSearchInput } from './ListSearchInput';
 import { JournalCalendarCard, useJournalCalendarShown, type CalendarCardExtras } from './JournalCalendar';
 import { TodayRow, useTodayOpen } from './TodayRow';
-import type { Space } from './spaces';
 import { toLocalIso } from './intlFormat';
 import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips } from './ListFilterChips';
 import { ListPrefsPopover } from './ListPrefsPopover';
-import { BellSimple, CalendarBlank, CalendarDot, CalendarDots, CheckCircle, CheckSquare, CheckFat, Flag, NotePencil, Eye, EyeSlash, Plus, PushPin, FunnelSimple, Repeat as RepeatGlyph, PILLAR_GLYPHS, NEW_GLYPHS } from './icons';
-import { NewDropdown } from './NewButton';
+import { BellSimple, CalendarBlank, CalendarDot, CalendarDots, CalendarX, CheckCircle, CheckSquare, CheckFat, Flag, NotePencil, Eye, EyeSlash, Plus, PushPin, FunnelSimple, Repeat as RepeatGlyph, PILLAR_GLYPHS, NEW_GLYPHS } from './icons';
+import { NewDropdown, type NewMenuOption } from './NewButton';
 import { keyText } from './shortcutMatch';
 import type { View } from './views';
 import { ListNav } from './notesView/ListNav';
@@ -93,6 +92,7 @@ export interface TasksListProps {
   onSetTaskDraft: (v: string) => void;
   onToggleTask: (task: TaskItem, checked: boolean) => void | Promise<void>;
   onSetTaskReminder?: (task: TaskItem, reminder: TaskReminder | null) => void;
+  onRescheduleTasksToDay?: (tasks: readonly TaskItem[], targetDay: string) => void | Promise<number | void>;
   onSetTaskPriority?: (task: TaskItem, priority: TaskPriority | null) => void;
   alertsUnlocked?: boolean;
   showPro?: boolean;
@@ -103,6 +103,8 @@ export interface TasksListProps {
   onNew: () => void;
   /** A new task that starts as a Kanban board. */
   onNewKanban: () => void;
+  /** Task-list template options shown in the Tasks New dropdown. */
+  templateOptions?: NewMenuOption[];
   /** Open the import modal - the standing import entry at the end of the list. */
   onOpenImport: () => void;
   onSelectNote: (id: string) => void;
@@ -123,12 +125,11 @@ export interface TasksListProps {
   onSelectAllVisible: () => void;
   onBulkFavorite: () => void;
   onBulkArchive: () => void;
-  onBulkTag: (tag: string) => void;
+  onBulkTag: () => void;
   onBulkMoveToFolder: () => void;
   foldersUnlocked: boolean;
   onBulkExport: () => void;
   onBulkTrash: () => void;
-  allTags?: [string, number][];
   /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
   selectionMore?: () => ContextMenuItem[];
 }
@@ -162,6 +163,7 @@ export default function TasksList({
   onSetTaskDraft,
   onToggleTask,
   onSetTaskReminder,
+  onRescheduleTasksToDay,
   onSetTaskPriority,
   alertsUnlocked = true,
   showPro = false,
@@ -171,6 +173,7 @@ export default function TasksList({
   onAddQuickTask,
   onNew,
   onNewKanban,
+  templateOptions,
   onOpenImport,
   onSelectNote,
   onContextMenu,
@@ -193,7 +196,6 @@ export default function TasksList({
   foldersUnlocked,
   onBulkExport,
   onBulkTrash,
-  allTags,
   selectionMore,
   calendar,
 }: TasksListProps) {
@@ -235,7 +237,8 @@ export default function TasksList({
     onOpenTaskSource(task);
   }, [flushPending, onOpenTaskSource]);
   const [priorityFilter, setPriorityFilter] = useState<'all' | '1' | '2' | '3'>('all');
-  const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'upcoming'>('all');
+  const [dateFilter, setDateFilter] = useState<'all' | 'pastDue' | 'today' | 'upcoming'>('all');
+  const [rescheduling, setRescheduling] = useState(false);
   const todayIso = useToday();
   const taskActions = useRef<TaskActions>({
     onToggleTask: handleDeferredToggle,
@@ -290,42 +293,57 @@ export default function TasksList({
     () => allTasks.filter((t) => {
       const n = notesById.get(t.noteId);
       if (n === undefined || isNoteLocked(n)) return false;
+      if (!listPrefs.showLocked && n.locked === 1) return false;
+      if (!listPrefs.showProtected && n.pinProtected === 1) return false;
       if (!listPrefs.showNoteTasks && n.type !== 'task') return false;
       return showDoneTasks || !t.checked;
     }),
-    [allTasks, notesById, isNoteLocked, listPrefs.showNoteTasks, showDoneTasks],
+    [allTasks, notesById, isNoteLocked, listPrefs.showLocked, listPrefs.showProtected, listPrefs.showNoteTasks, showDoneTasks],
+  );
+
+  const taskDateBucket = useCallback(
+    (t: TaskItem): 'pastDue' | 'today' | 'upcoming' | null => {
+      if (!t.reminder) return null;
+      if (!t.checked && t.reminder.day < todayIso) return 'pastDue';
+      const activeFrom = t.reminder.start && t.reminder.start < t.reminder.day ? t.reminder.start : t.reminder.day;
+      if (activeFrom <= todayIso && t.reminder.day >= todayIso) return 'today';
+      if (activeFrom > todayIso) return 'upcoming';
+      return null;
+    },
+    [todayIso],
   );
 
   const filterCounts = useMemo(() => {
+    let pastDue = 0;
     let today = 0;
     let upcoming = 0;
     let p1 = 0;
     let p2 = 0;
     let p3 = 0;
     for (const t of visibleTasks) {
-      if (t.reminder) {
-        const activeFrom = t.reminder.start && t.reminder.start < t.reminder.day ? t.reminder.start : t.reminder.day;
-        if (activeFrom <= todayIso) today++;
-        else upcoming++;
-      }
+      const bucket = taskDateBucket(t);
+      if (bucket === 'pastDue') pastDue++;
+      else if (bucket === 'today') today++;
+      else if (bucket === 'upcoming') upcoming++;
       if (t.priority === 1) p1++;
       else if (t.priority === 2) p2++;
       else if (t.priority === 3) p3++;
     }
-    return { today, upcoming, p1, p2, p3 };
-  }, [visibleTasks, todayIso]);
+    return { pastDue, today, upcoming, p1, p2, p3 };
+  }, [visibleTasks, taskDateBucket]);
 
   const hasAnyPriority = filterCounts.p1 > 0 || filterCounts.p2 > 0 || filterCounts.p3 > 0;
   const activePriorityFilter = hasAnyPriority ? priorityFilter : 'all';
 
-  const hasAnyDate = filterCounts.today > 0 || filterCounts.upcoming > 0;
+  const hasAnyDate = filterCounts.pastDue > 0 || filterCounts.today > 0 || filterCounts.upcoming > 0;
   const activeDateFilter = hasAnyDate ? dateFilter : 'all';
 
-  const dateKindChips = useMemo((): KindChip<'all' | 'today' | 'upcoming'>[] => [
+  const dateKindChips = useMemo((): KindChip<'all' | 'pastDue' | 'today' | 'upcoming'>[] => [
     { key: 'all', label: tr('filesList.filterAll'), Icon: null },
+    { key: 'pastDue', label: tr('taskReminder.filterPastDue'), Icon: CalendarX, iconClass: 'text-danger', count: filterCounts.pastDue },
     { key: 'today', label: tr('backfillPopover.today'), Icon: CalendarDot, count: filterCounts.today },
     { key: 'upcoming', label: tr('taskReminder.filterUpcoming'), Icon: CalendarDots, count: filterCounts.upcoming },
-  ], [filterCounts.today, filterCounts.upcoming, tr]);
+  ], [filterCounts.pastDue, filterCounts.today, filterCounts.upcoming, tr]);
 
   const priorityKindChips = useMemo((): KindChip<'all' | '1' | '2' | '3'>[] => [
     { key: 'all', label: tr('filesList.filterAll'), Icon: null },
@@ -349,20 +367,15 @@ export default function TasksList({
   );
 
   const matchesDateFilter = useCallback(
-    (t: TaskItem, df: 'all' | 'today' | 'upcoming') => {
-      if (df === 'all') return true;
-      if (!t.reminder) return false;
-      const activeFrom = t.reminder.start && t.reminder.start < t.reminder.day ? t.reminder.start : t.reminder.day;
-      return df === 'today' ? activeFrom <= todayIso : activeFrom > todayIso;
-    },
-    [todayIso],
+    (t: TaskItem, df: 'all' | 'pastDue' | 'today' | 'upcoming') => df === 'all' || taskDateBucket(t) === df,
+    [taskDateBucket],
   );
   const matchesPriorityFilter = (t: TaskItem, pf: 'all' | '1' | '2' | '3') =>
     pf === 'all' || String(t.priority ?? '') === pf;
 
   // Smart switch: allow combining Date + Priority when tasks match both, and
   // auto-reset the other filter to All when a click would produce zero matches.
-  const handleDateFilterChange = useCallback((next: 'all' | 'today' | 'upcoming') => {
+  const handleDateFilterChange = useCallback((next: 'all' | 'pastDue' | 'today' | 'upcoming') => {
     setDateFilter(next);
     if (next !== 'all' && activePriorityFilter !== 'all') {
       const hasMatch = visibleTasks.some((t) => matchesDateFilter(t, next) && matchesPriorityFilter(t, activePriorityFilter));
@@ -432,6 +445,47 @@ export default function TasksList({
      are present, because a label that separates needs two things to separate. */
   const ownGroups = taskGroups.filter((g) => notesById.get(g.noteId)?.type === 'task');
   const fromGroups = taskGroups.filter((g) => notesById.get(g.noteId)?.type !== 'task');
+
+  const canReschedule = Boolean(onRescheduleTasksToDay || onSetTaskReminder);
+  const visibleOverdueTasks = useMemo(() => {
+    if (activeDateFilter !== 'pastDue') return [];
+    const out: TaskItem[] = [];
+    for (const g of taskGroups) {
+      for (const t of g.tasks) out.push(t);
+    }
+    return out;
+  }, [activeDateFilter, taskGroups]);
+
+  const movableOverdueTasks = useMemo(
+    () => (canReschedule ? visibleOverdueTasks.filter((t) => !isTaskReadOnly(t) && !isPendingChecked(t)) : []),
+    [canReschedule, visibleOverdueTasks, isTaskReadOnly, isPendingChecked],
+  );
+
+  const handleMoveAllToToday = useCallback(async () => {
+    if (rescheduling || movableOverdueTasks.length === 0) return;
+    flushPending();
+    const batch = movableOverdueTasks;
+    const allVisibleMovable = batch.length === visibleOverdueTasks.length;
+    setRescheduling(true);
+    try {
+      let moved = 0;
+      if (onRescheduleTasksToDay) {
+        const res = await onRescheduleTasksToDay(batch, todayIso);
+        moved = typeof res === 'number' ? res : batch.length;
+      } else if (onSetTaskReminder) {
+        for (const task of batch) {
+          if (!task.reminder) continue;
+          await onSetTaskReminder(task, moveTaskReminderToDay(task.reminder, todayIso));
+          moved++;
+        }
+      }
+      if (moved > 0 && allVisibleMovable) {
+        setDateFilter('today');
+      }
+    } finally {
+      setRescheduling(false);
+    }
+  }, [rescheduling, movableOverdueTasks, visibleOverdueTasks.length, flushPending, onRescheduleTasksToDay, onSetTaskReminder, todayIso]);
 
   /**
    * Takes the place of every "nothing here" message below when the pane is
@@ -530,6 +584,7 @@ export default function TasksList({
         else onToggleSelected(n.id);
       }}
       showTypeIcons
+      underPinned={grouping.pinnedGroup}
       sortAwareDate
     />
   );
@@ -553,11 +608,11 @@ export default function TasksList({
   // with thousands of checklist lines no longer builds all of them on open.
   // The scroll position across a hide and show of the pane (#186) rides
   // along; a new search or filter starts at the top.
-  const showNoteBand = activeDateFilter === 'all';
+  const showNoteBand = activeDateFilter === 'all' && activePriorityFilter === 'all';
   const noteItemCount = showNoteBand ? (grouping.entries ? grouping.entries.length : taskContainingNotes.length) : 0;
   const taskLineCount = viewMode === 'grid' ? 0 : taskGroups.reduce((sum, g) => sum + g.tasks.length, 0);
   const revealTotal = noteItemCount + taskLineCount;
-  const list = useItemList([search, activeFolderName, activeTag, viewMode, activeDateFilter], revealTotal, place);
+  const list = useItemList([search, activeFolderName, activeTag, viewMode, activeDateFilter, activePriorityFilter], revealTotal, place);
   const pull = usePullToSync(list.ref, true);
   const reveal = list.reveal;
   const revealedAll = reveal.visible >= revealTotal;
@@ -646,23 +701,35 @@ export default function TasksList({
     </div>
   );
 
+  const completelyEmpty = !search.trim() && activePriorityFilter === 'all' && activeDateFilter === 'all' && allTasks.length === 0 && taskContainingNotes.length === 0;
+  const fullEmptyState = (
+    <EmptyState
+      icon={<PILLAR_GLYPHS.tasks aria-hidden="true" />}
+      title={tr('tasksList.emptyTitle')}
+    >
+      {tr('tasksList.emptyLine')}
+    </EmptyState>
+  );
+
   const aggregatedTasksSection = (
     <>
-      {taskGroups.length === 0 && (filteredEmpty ?? (
+      {taskGroups.length === 0 && (filteredEmpty ?? (completelyEmpty ? fullEmptyState : (
         <EmptyState compact>
-          {search.trim()
+          {search.trim() || activePriorityFilter !== 'all'
             ? tr('notes:empty.noMatches')
-            : activeDateFilter === 'today'
-              ? tr('taskReminder.noTasksToday')
-              : activeDateFilter === 'upcoming'
-                ? tr('taskReminder.noTasksUpcoming')
-                : !listPrefs.showNoteTasks
-                  ? tr('tasksList.noTaskListsYet')
-                  : showDoneTasks
-                    ? tr('tasksList.noTasksYet')
-                    : tr('tasksList.noOpenTasks')}
+            : activeDateFilter === 'pastDue'
+              ? tr('taskReminder.noTasksPastDue')
+              : activeDateFilter === 'today'
+                ? tr('taskReminder.noTasksToday')
+                : activeDateFilter === 'upcoming'
+                  ? tr('taskReminder.noTasksUpcoming')
+                  : !listPrefs.showNoteTasks
+                    ? tr('tasksList.noTaskListsYet')
+                    : showDoneTasks
+                      ? tr('tasksList.noTasksYet')
+                      : tr('tasksList.noOpenTasks')}
         </EmptyState>
-      ))}
+      )))}
       {ownGroups.map((g) => {
         const shown = takeLines(g);
         return shown > 0 && renderTaskGroup(g, shown);
@@ -693,7 +760,6 @@ export default function TasksList({
           onDelete={onBulkTrash}
           onRestore={() => {}}
           onDeleteForever={() => {}}
-          allTags={allTags}
           moreItems={selectionMore}
         />
       ) : (
@@ -711,6 +777,9 @@ export default function TasksList({
           options={[
             { key: 'task', label: t('newMenu.task'), icon: <NEW_GLYPHS.task />, onSelect: () => onNew(), keys: keyText('newNote') },
             { key: 'kanban', label: t('newMenu.kanban'), icon: <NEW_GLYPHS.kanban />, onSelect: () => onNewKanban() },
+            ...(templateOptions ?? []).map((opt, idx) =>
+              idx === 0 ? { ...opt, sectionBefore: t('templates.title') } : opt,
+            ),
           ]}
         />
       </div>
@@ -724,25 +793,16 @@ export default function TasksList({
         onClearTag={onClearTag}
       />
 
-      {/* Row 3 -- show/hide done + sort/view prefs + search */}
+      {/* Row 3 -- sort/view prefs + search */}
       <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
         <div className="flex items-stretch gap-2">
-          <HoverLabel label={showDoneTasks ? tr('tasksList.hideCompleted') : tr('tasksList.showCompleted')} position="above">
-          <button
-            type="button"
-            onClick={() => onSetShowDoneTasks((v) => !v)}
-            aria-label={showDoneTasks ? tr('tasksList.hideCompleted') : tr('tasksList.showCompleted')}
-            aria-pressed={showDoneTasks}
-            className={`shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-md border transition ${
-              showDoneTasks
-                ? 'bg-accent/10 border-accent text-accent-strong'
-                : 'bg-surface-2 border-divider text-pn-soft hover:border-accent hover:text-accent'
-            }`}
-          >
-            {showDoneTasks ? <EyeSlash /> : <Eye />}
-          </button>
-          </HoverLabel>
-          <HoverLabel label={tr('tasksList.sortOptions')} position="above-start">
+          <ListSearchInput
+            inputRef={searchInputRef}
+            value={search}
+            onChange={setSearch}
+            placeholder={tr('tasksList.searchPlaceholder')}
+          />
+          <HoverLabel label={tr('tasksList.sortOptions')} position="above-end">
           <button
             ref={listPrefsButtonRef}
             type="button"
@@ -758,12 +818,6 @@ export default function TasksList({
             <FunnelSimple />
           </button>
           </HoverLabel>
-          <ListSearchInput
-            inputRef={searchInputRef}
-            value={search}
-            onChange={setSearch}
-            placeholder={tr('tasksList.searchPlaceholder')}
-          />
         </div>
         {showListPrefs && (
           <ListPrefsPopover
@@ -771,7 +825,7 @@ export default function TasksList({
             onChange={onListPrefsChange}
             onClose={() => setShowListPrefs(false)}
             anchorRef={listPrefsButtonRef}
-            className="absolute start-3 top-full mt-1"
+            className="absolute end-3 top-full mt-1"
             pillar="tasks"
             calendarRows
             groupOptions={groupOptionsForView('tasks')}
@@ -780,8 +834,22 @@ export default function TasksList({
       </div>
 
       {/* Row 4 -- Quick-add */}
-      <div className="shrink-0 p-3 border-b border-divider">
-        <div className="flex items-center gap-2 rounded-md bg-surface-2 border border-divider px-3 py-2 focus-within:border-accent">
+      <div className="shrink-0 px-3 py-2 border-b border-divider">
+        {/* Form submit catches Android IME keyboards whose Done/Enter key fires
+            keydown with isComposing/keyCode 229 (or IME_ACTION_DONE without
+            keydown) and commits composition right before submit. Desktop CJK
+            conversion Enter does not fire form submit; plain Enter calls
+            preventDefault() in onKeyDown so it never double-submits. */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const text = taskInputRef.current?.value ?? taskDraft;
+            if (!text.trim()) return;
+            onSetTaskDraft('');
+            void onAddQuickTask(text);
+          }}
+          className="flex items-center gap-2 rounded-md bg-surface-2 border border-divider px-3 py-2 focus-within:border-accent"
+        >
           <Plus className="text-pn-muted shrink-0" />
           <input
             ref={taskInputRef}
@@ -789,9 +857,10 @@ export default function TasksList({
             value={taskDraft}
             onChange={(e) => onSetTaskDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && taskDraft.trim() && !isImeComposing(e)) {
+              if (e.key === 'Enter' && !isImeComposing(e)) {
                 e.preventDefault();
-                const text = taskDraft;
+                const text = taskInputRef.current?.value ?? taskDraft;
+                if (!text.trim()) return;
                 onSetTaskDraft('');
                 void onAddQuickTask(text);
               }
@@ -800,7 +869,7 @@ export default function TasksList({
             enterKeyHint="done"
             className="flex-1 min-w-0 bg-transparent text-row focus:outline-none placeholder:text-pn-muted"
           />
-        </div>
+        </form>
         {quickTaskPreview && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-meta">
             {quickTaskPreview.priority && (
@@ -842,32 +911,62 @@ export default function TasksList({
           </div>
         )}
       </div>
-      {(hasAnyDate || hasAnyPriority) && viewMode !== 'grid' && (
-        <div className="shrink-0 px-3 py-1.5 border-b border-divider flex flex-col gap-1.5">
-          {hasAnyDate && (
-            <KindChips
-              bare
-              variant="surface"
-              expandActive
-              leadingIcon={{ Icon: CalendarBlank, label: tr('taskReminder.filterLabel') }}
-              kinds={dateKindChips}
-              value={activeDateFilter}
-              onChange={handleDateFilterChange}
-              tabIndex={mobileTabIndex}
-            />
-          )}
-          {hasAnyPriority && (
-            <KindChips
-              bare
-              variant="surface"
-              expandActive
-              leadingIcon={{ Icon: Flag, label: tr('taskPriority.filterLabel') }}
-              kinds={priorityKindChips}
-              value={activePriorityFilter}
-              onChange={handlePriorityFilterChange}
-              tabIndex={mobileTabIndex}
-            />
-          )}
+      <div className="shrink-0 px-3 py-1.5 border-b border-divider flex flex-col gap-1.5">
+        {hasAnyDate && viewMode !== 'grid' && (
+          <KindChips
+            bare
+            variant="surface"
+            expandActive
+            leadingIcon={{ Icon: CalendarBlank, label: tr('taskReminder.filterLabel') }}
+            kinds={dateKindChips}
+            value={activeDateFilter}
+            onChange={handleDateFilterChange}
+            tabIndex={mobileTabIndex}
+          />
+        )}
+        {hasAnyPriority && viewMode !== 'grid' && (
+          <KindChips
+            bare
+            variant="surface"
+            expandActive
+            leadingIcon={{ Icon: Flag, label: tr('taskPriority.filterLabel') }}
+            kinds={priorityKindChips}
+            value={activePriorityFilter}
+            onChange={handlePriorityFilterChange}
+            tabIndex={mobileTabIndex}
+          />
+        )}
+        <Switch
+          icon={showDoneTasks ? <Eye className="text-accent" /> : <EyeSlash className="text-pn-muted" />}
+          label={<span className="truncate">{tr('tasksList.showCompleted')}</span>}
+          checked={showDoneTasks}
+          onChange={(on) => onSetShowDoneTasks(on)}
+          className="py-0.5 gap-2 select-none"
+          labelClassName="flex items-center gap-1.5 min-w-0 text-small text-pn-muted"
+        />
+      </div>
+      {activeDateFilter === 'pastDue' && movableOverdueTasks.length > 0 && viewMode !== 'grid' && (
+        <div
+          data-past-due-strip=""
+          className="shrink-0 px-3 py-1.5 border-b border-divider bg-danger/5 dark:bg-danger/10 flex items-center justify-between gap-2 text-small"
+        >
+          <span className="text-danger font-medium tabular-nums truncate min-w-0">
+            {tr('taskReminder.pastDueCount', { count: movableOverdueTasks.length })}
+          </span>
+          <button
+            type="button"
+            disabled={rescheduling}
+            onClick={() => void handleMoveAllToToday()}
+            tabIndex={mobileTabIndex}
+            className="shrink-0 inline-flex items-center gap-1 font-semibold text-accent hover:underline disabled:opacity-50 whitespace-nowrap"
+          >
+            <CalendarDot className="shrink-0" aria-hidden="true" />
+            <span>
+              {movableOverdueTasks.length === 1
+                ? tr('calendar.moveToToday')
+                : tr('taskReminder.moveAllToToday')}
+            </span>
+          </button>
         </div>
       )}
 
@@ -882,7 +981,7 @@ export default function TasksList({
         {viewMode !== 'grid' && calendarCard && <ul>{todayRow}{todayOpen && calendarCard}</ul>}
         {viewMode === 'grid' ? (
           <>
-            {taskContainingNotes.length === 0 && (filteredEmpty ?? (
+            {taskContainingNotes.length === 0 && (filteredEmpty ?? (completelyEmpty ? fullEmptyState : (
               <EmptyState compact>
                 {search.trim()
                   ? tr('notes:empty.noMatches')
@@ -890,7 +989,7 @@ export default function TasksList({
                     ? tr('tasksList.noTaskListsYet')
                     : tr('tasksList.noItemsWithTasks')}
               </EmptyState>
-            ))}
+            )))}
             {(taskContainingNotes.length > 0 || importEntry || searchEntry || filterEntry) && (
               <ul className={itemGridClass(true)}>
                 {calendarCard && todayRow}
@@ -907,7 +1006,9 @@ export default function TasksList({
             {showNoteBand && taskContainingNotes.length > 0 && (
               <div className="border-b border-divider">
                 <div className={`${SETTINGS_EYEBROW} px-4 pt-3 pb-1 !text-pn-muted`}>
-                  {tr('tasksList.itemsWithTasks')}
+                  {/* With the tasks of other items switched off, only task
+                      lists are left, and the heading says so. */}
+                  {tr(listPrefs.showNoteTasks ? 'tasksList.itemsWithTasks' : 'calendar.kinds.task')}
                 </div>
                 <ul>{taskNoteItems(false)}</ul>
               </div>
@@ -1257,7 +1358,7 @@ function ClampedTaskText({ text, plainText, checked, onClick }: {
       >
         <span
           ref={textRef}
-          className={expanded ? '' : 'line-clamp-2'}
+          className={`break-words ${expanded ? '' : 'line-clamp-2'}`}
           dir="auto"
         >
           {plainText ? plainText : <span className="text-pn-muted italic">{tr('tasksList.empty')}</span>}

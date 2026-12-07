@@ -108,12 +108,14 @@ export interface TrackerPillsProps {
   /** Pills the host draws itself (the card draws the mood as faces). */
   exclude?: readonly string[];
   className?: string;
-  /** The check-in card's pass: the first empty tracker opens at once, and
-   *  `onFinish` runs when the pass ends. `extra` sits under the open panel.
-   *  Without it the row runs the entry's pass, which starts on the first commit.
-   *  `done`, once the pass has ended, takes the place of the step bar and the
-   *  panel while the pills stay: the card's success state. */
-  flow?: { onFinish: () => void; extra?: ReactNode; done?: ReactNode };
+  /** The check-in card's pass: in `guided` mode (default) the first empty
+   *  tracker opens at once and committing advances through the row; in `free`
+   *  mode (reopening an already-logged day to update) every pill opens and
+   *  closes on tap without forcing the step-by-step wizard. `onFinish` runs
+   *  when the pass ends. `extra` sits under the open panel. `done`, once the
+   *  pass has ended, takes the place of the step bar and the panel while the
+   *  pills stay: the card's success state. */
+  flow?: { onFinish: () => void; extra?: ReactNode; done?: ReactNode; mode?: 'guided' | 'free' };
   /** The card only: the pills on the start, the step bar and the open panel
    *  in a column of the panel's width on the end, for a card far wider than
    *  the panel. */
@@ -190,9 +192,12 @@ export function TrackerPills({
   const { t } = useTranslation('trackers');
   const [expanded, setExpanded] = useState<string | null>(null);
   // The entry's pass: on while a panel is open, and from the first commit
-  // until Done or the last step, so Next is there for a number too.
+  // until Done or the last step, so Next is there for a number too. In the
+  // check-in card's `free` edit mode, pills open and close directly without
+  // showing the step-by-step wizard bar.
   const [entryPass, setEntryPass] = useState(false);
-  const passOn = !!flow || entryPass || expanded !== null;
+  const freeEdit = flow?.mode === 'free';
+  const passOn = !freeEdit && (!!flow || entryPass || expanded !== null);
   // The pass's place in the row, kept apart from `expanded`: an outside tap
   // closes the panel, and the bar still knows which tracker comes next.
   const [cursor, setCursor] = useState<string | null>(null);
@@ -253,7 +258,8 @@ export function TrackerPills({
       if (readOnly) return;
       // A picker that closes right after it wrote a value hands over to the
       // next tracker: that is the pass, and in the entry it is what starts it.
-      if (expanded === id && Date.now() - lastChange.current < 120) {
+      // In free edit mode (updating a day later) stay on the row instead.
+      if (!freeEdit && expanded === id && Date.now() - lastChange.current < 120) {
         if (!flow) setEntryPass(true);
         openNext(id);
         return;
@@ -261,7 +267,7 @@ export function TrackerPills({
       setCursor(id);
       setExpanded((prev) => (prev === id ? null : id));
     },
-    [readOnly, flow, expanded, openNext]
+    [readOnly, freeEdit, flow, expanded, openNext]
   );
 
   const update = useCallback(
@@ -316,7 +322,7 @@ export function TrackerPills({
   // before the collapsed branch returns, so the hook count never changes
   // between a collapsed and an open render.
   useEffect(() => {
-    if (!flow || flowStarted.current) return;
+    if (!flow || flow.mode === 'free' || flowStarted.current) return;
     flowStarted.current = true;
     const first = orderRef.current.find((key) => !filledRef.current.has(key)) ?? null;
     if (first) {

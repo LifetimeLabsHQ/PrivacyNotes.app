@@ -1,21 +1,21 @@
 package app.privacynotes.phoneautofill
 
 import android.app.Activity
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
@@ -60,7 +60,8 @@ class SaveActivity : AppCompatActivity() {
 
         /**
          * Seals an `InboxLogin` payload into `files/fill/outbox/<uuid>.json`.
-         * Used by SaveActivity on user confirmation and directly on API 26-27.
+         * Returns the generated `rowId` UUID on success or `null` when invalid
+         * (including passwords exceeding 1,000 UTF-16 code units).
          */
         fun sealLoginToOutbox(
             store: FillStore,
@@ -69,16 +70,17 @@ class SaveActivity : AppCompatActivity() {
             extraAndroidAppUri: String?,
             username: String,
             password: String,
-        ): Boolean {
-            if (username.isEmpty() && password.isEmpty()) return false
-            val meta = store.readMeta() ?: return false
-            val account = meta.account ?: return false
-            val inboxPubB64 = meta.inboxPublicB64 ?: return false
+        ): String? {
+            if (username.isEmpty() && password.isEmpty()) return null
+            if (password.length > 1000) return null
+            val meta = store.readMeta() ?: return null
+            val account = meta.account ?: return null
+            val inboxPubB64 = meta.inboxPublicB64 ?: return null
             if (!FillCrypto.isValidAccount(account) || meta.wipedByLockout || meta.suspendedByPhraseChange) {
-                return false
+                return null
             }
             val inboxPublic = PnBase64.decode(inboxPubB64)
-            if (inboxPublic.size != 32) return false
+            if (inboxPublic.size != 32) return null
 
             val rowId = UUID.randomUUID().toString().lowercase()
             val cleanUrl = normalizeWebUrl(webUrl)
@@ -90,7 +92,7 @@ class SaveActivity : AppCompatActivity() {
                 put("name", PasskeyAuthenticator.clipUtf16(name.trim().ifEmpty { fallbackName }, 1000))
                 put("url", cleanUrl)
                 put("username", PasskeyAuthenticator.clipUtf16(username, 1000))
-                put("password", PasskeyAuthenticator.clipUtf16(password, 1000))
+                put("password", password)
                 if (!extraAndroidAppUri.isNullOrBlank()) {
                     put("extraUrls", JSONArray().put(extraAndroidAppUri))
                 }
@@ -105,7 +107,7 @@ class SaveActivity : AppCompatActivity() {
                 kind = "login",
             )
             store.writeOutboxItem(rowId, "login", wire)
-            return true
+            return rowId
         }
     }
 
@@ -168,61 +170,47 @@ class SaveActivity : AppCompatActivity() {
             background = ContextCompat.getDrawable(this@SaveActivity, R.drawable.pn_autofill_card_bg)
             setPadding(dp(20), dp(18), dp(20), dp(18))
             isClickable = true
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER,
-            )
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val cancelAction = {
+            AutofillRequestVault.removeSave(requestToken)
+            setResult(Activity.RESULT_CANCELED)
+            finish()
         }
-        header.addView(
-            TextView(this).apply {
-                text = getString(R.string.pn_af_save_title)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(color(R.color.pn_af_text))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
+        card.addView(
+            AutofillUiChrome.buildBrandHeader(
+                context = this,
+                title = getString(R.string.pn_af_save_title),
+                subtitle = webHost ?: callingPkg.ifBlank { null },
+                isWebTarget = isBrowser,
+                onCancel = cancelAction,
+            )
         )
-        header.addView(
-            TextView(this).apply {
-                text = getString(R.string.pn_af_cancel)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                setTextColor(color(R.color.pn_af_accent))
-                setPadding(dp(10), dp(6), dp(4), dp(6))
-                setOnClickListener {
-                    AutofillRequestVault.removeSave(requestToken)
-                    setResult(Activity.RESULT_CANCELED)
-                    finish()
-                }
-            }
-        )
-        card.addView(header)
 
         card.addView(
             TextView(this).apply {
                 text = getString(R.string.pn_af_save_subtitle)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 setTextColor(color(R.color.pn_af_text_muted))
-                setPadding(0, dp(6), 0, dp(12))
+                setPadding(0, dp(10), 0, dp(10))
             }
         )
 
-        card.addView(fieldLabel(getString(R.string.pn_af_field_name)))
-        val nameInput = makeInput(initialName, InputType.TYPE_CLASS_TEXT)
+        card.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_field_name)))
+        val nameInput = AutofillUiChrome.buildTextInput(this, initialName, InputType.TYPE_CLASS_TEXT)
         card.addView(nameInput)
 
         var urlInput: EditText? = null
         if (isBrowser) {
-            card.addView(fieldLabel(getString(R.string.pn_af_website_label)))
-            urlInput = makeInput(initialUrl, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+            card.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_website_label)))
+            urlInput = AutofillUiChrome.buildTextInput(
+                this,
+                initialUrl,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+            )
             card.addView(urlInput)
         } else if (callingPkg.isNotBlank()) {
-            card.addView(fieldLabel(getString(R.string.pn_af_website_label)))
+            card.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_website_label)))
             card.addView(
                 TextView(this).apply {
                     text = callingPkg
@@ -235,78 +223,74 @@ class SaveActivity : AppCompatActivity() {
             )
         }
 
-        card.addView(fieldLabel(getString(R.string.pn_af_username_label)))
-        val userInput = makeInput(initialUser, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        card.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_username_label)))
+        val userInput = AutofillUiChrome.buildTextInput(
+            this,
+            initialUser,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        )
         card.addView(userInput)
 
-        card.addView(fieldLabel(getString(R.string.pn_af_password_label)))
-        card.addView(
-            TextView(this).apply {
-                text = "\u2022".repeat(initialPass.length.coerceIn(8, 16))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                setTextColor(color(R.color.pn_af_text_muted))
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = ContextCompat.getDrawable(this@SaveActivity, R.drawable.pn_autofill_input_bg)
-            }
+        card.addView(AutofillUiChrome.buildFieldLabel(this, getString(R.string.pn_af_password_label)))
+        val passHandle = AutofillUiChrome.buildRevealablePasswordInput(
+            context = this,
+            initialPassword = initialPass,
+            showGeneratorButton = false,
         )
+        card.addView(passHandle.container)
 
-        val saveBtn = Button(this).apply {
-            text = getString(R.string.pn_af_save_button)
-            isAllCaps = false
-            background = roundedFill(color(R.color.pn_af_accent), dp(10))
-            setTextColor(color(R.color.pn_af_accent_text))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(16) }
-            setOnClickListener {
-                val store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
-                val ok = try {
-                    sealLoginToOutbox(
-                        store = store,
-                        name = nameInput.text.toString(),
-                        webUrl = urlInput?.text?.toString() ?: "",
-                        extraAndroidAppUri = androidAppUri,
-                        username = userInput.text.toString(),
-                        password = initialPass,
-                    )
-                } catch (_: Exception) {
-                    false
-                }
-                if (ok) {
-                    AutofillRequestVault.removeSave(requestToken)
-                }
-                setResult(if (ok) Activity.RESULT_OK else Activity.RESULT_CANCELED)
-                finish()
+        val saveBtn = AutofillUiChrome.buildPrimaryButton(this, getString(R.string.pn_af_save_button), topMarginDp = 16) {
+            val enteredPassword = passHandle.input.text.toString()
+            val enteredUsername = userInput.text.toString()
+            if (enteredPassword.isEmpty() || enteredPassword.length > 1000) {
+                return@buildPrimaryButton
             }
+            val store = FillStore(File(filesDir, "fill"), AndroidFillKeystore())
+            val rowId = try {
+                sealLoginToOutbox(
+                    store = store,
+                    name = nameInput.text.toString(),
+                    webUrl = urlInput?.text?.toString() ?: "",
+                    extraAndroidAppUri = androidAppUri,
+                    username = enteredUsername,
+                    password = enteredPassword,
+                )
+            } catch (_: Exception) {
+                null
+            }
+            val ok = rowId != null
+            if (ok) {
+                AutofillRequestVault.removeSave(requestToken)
+            }
+            setResult(if (ok) Activity.RESULT_OK else Activity.RESULT_CANCELED)
+            finish()
         }
+        fun refreshEnabled() {
+            val pw = passHandle.input.text?.toString().orEmpty()
+            val valid = pw.isNotEmpty() && pw.length <= 1000
+            saveBtn.isEnabled = valid
+            saveBtn.alpha = if (valid) 1f else 0.5f
+        }
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = refreshEnabled()
+        }
+        userInput.addTextChangedListener(watcher)
+        passHandle.input.addTextChangedListener(watcher)
+        refreshEnabled()
         card.addView(saveBtn)
 
-        root.addView(card)
+        val scroller = ScrollView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            )
+            addView(card)
+        }
+        root.addView(scroller)
         setContentView(root)
-    }
-
-    private fun fieldLabel(label: String): TextView = TextView(this).apply {
-        text = label
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        setTextColor(color(R.color.pn_af_text_muted))
-        setPadding(0, dp(8), 0, dp(4))
-    }
-
-    private fun makeInput(initial: String, type: Int): EditText = EditText(this).apply {
-        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        setText(initial)
-        inputType = type
-        isSingleLine = true
-        background = ContextCompat.getDrawable(this@SaveActivity, R.drawable.pn_autofill_input_bg)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        setTextColor(color(R.color.pn_af_text))
-    }
-
-    private fun roundedFill(fillColor: Int, radiusPx: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = radiusPx.toFloat()
-        setColor(fillColor)
     }
 
     private fun color(resId: Int): Int = ContextCompat.getColor(this, resId)

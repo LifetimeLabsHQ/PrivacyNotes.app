@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">このデバイスで暗号化され、次に PrivacyNotes を開いたときに保管庫へ追加されます。</string>
     <string name="pn_af_save_button">ログインを保存</string>
     <string name="pn_af_create_new_login">新しいログインを作成</string>
+    <string name="pn_af_save_and_fill">保存して自動入力</string>
+    <string name="pn_af_use_password">パスワードを使用</string>
+    <string name="pn_af_password_rules_note">このサイトのパスワードルールに合わせて調整しました</string>
+    <string name="pn_af_password_too_long">パスワードは1,000文字以内にしてください。</string>
+    <string name="pn_af_update_existing_login">既存のログインを更新</string>
+    <string name="pn_af_uppercase_label">大文字</string>
+    <string name="pn_af_lowercase_label">小文字</string>
+    <string name="pn_af_open_privacy_notes_action">PrivacyNotes で検索または追加</string>
     <string name="pn_af_create_passkey_title">PrivacyNotes にパスキーを保存しますか？</string>
     <string name="pn_af_pin_app_confirm_title">アプリをこのログインに紐づけますか？</string>
     <string name="pn_af_pin_app_confirm_body">次回から自動で一致するよう、{{package}} の署名証明書を「{{name}}」に紐づけます。</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA コードをコピーしました</string>
     <string name="pn_af_create_passkey_button">パスキーを保存</string>
+    <string name="pn_af_add_login">ログインを追加</string>
+    <string name="pn_af_regenerate">再生成</string>
+    <string name="pn_af_show_password">パスワードを表示</string>
+    <string name="pn_af_hide_password">パスワードを隠す</string>
+    <string name="pn_af_generate_password">パスワードを生成</string>
+    <string name="pn_af_length_label">長さ</string>
+    <string name="pn_af_digits_label">数字</string>
+    <string name="pn_af_symbols_label">記号</string>
+    <string name="pn_af_password_placeholder">パスワードを入力</string>
+    <string name="pn_af_update_title">保存済みのパスワードを更新しますか？</string>
+    <string name="pn_af_update_button">パスワードを更新</string>
     <string name="pn_af_active_one">有効 - {{count}} 件のログインがオフラインで利用可能</string>
     <string name="pn_af_active_other">有効 - {{count}} 件のログインがオフラインで利用可能</string>
 </resources>

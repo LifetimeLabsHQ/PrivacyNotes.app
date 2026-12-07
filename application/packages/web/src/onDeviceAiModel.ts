@@ -6,7 +6,7 @@ import { plainNoteText } from './relatedNotes';
 import { CACHE, ENABLED_KEY, MEANING_BYTES, MEANING_FILES, modelBase, setMeaningIndexReady, setMeaningState } from './onDeviceAi';
 import { fetchChecked, isQuotaError } from './plugins/pluginManager';
 import { openPluginStore } from './plugins/pluginStore';
-import { DUPLICATE_CAP, DUPLICATE_LINE, type Neighbor } from './plugins/smartSuggest';
+import { DUPLICATE_LINE, type Neighbor } from './plugins/smartSuggest';
 
 /**
  * The heavy half of Smart connections: the download into the plugin store, the model,
@@ -235,13 +235,20 @@ function dot4(a: Float32Array, b: Float32Array): number {
 }
 
 /**
- * Pairs of notes at or above the duplicate line, best first, at most
- * DUPLICATE_CAP. Runs in 12 ms slices so a large vault never blocks the page.
- * `take` leaves out notes that do not take part (journal entries, D21);
- * `hidden` leaves out pairs the user marked "Not duplicates".
+ * Pairs of notes at or above the duplicate line, best first. Runs in 12 ms
+ * slices so a large vault never blocks the page. Unbounded by default so the
+ * sheet can display the real total and load more on demand (#1179); pass
+ * `cap` to bound the result. `take` leaves out notes that do not take part
+ * (journal entries, D21); `hidden` leaves out pairs the user marked "Not
+ * duplicates".
  * Spec: docs/internal/specs/plugins-tuning.md (sections 1.6, 1.7)
  */
-export async function findDuplicates(take: (id: string) => boolean, hidden: (a: string, b: string) => boolean, signal?: AbortSignal): Promise<{ a: string; b: string; score: number }[]> {
+export async function findDuplicates(
+  take: (id: string) => boolean,
+  hidden: (a: string, b: string) => boolean,
+  signal?: AbortSignal,
+  cap = Infinity,
+): Promise<{ a: string; b: string; score: number }[]> {
   if (!model || !built) return [];
   const list = [...vectors].filter(([id]) => take(id));
   const out: { a: string; b: string; score: number }[] = [];
@@ -259,7 +266,8 @@ export async function findDuplicates(take: (id: string) => boolean, hidden: (a: 
       sliceStart = performance.now();
     }
   }
-  return out.sort((x, y) => y.score - x.score).slice(0, DUPLICATE_CAP);
+  const sorted = out.sort((x, y) => y.score - x.score);
+  return Number.isFinite(cap) ? sorted.slice(0, cap) : sorted;
 }
 
 /** The notes nearest in meaning to one note, best first. Empty while meaning is off. */

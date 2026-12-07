@@ -84,7 +84,8 @@ export type RoadmapIcon =
   | 'activity'
   | 'document'
   | 'smartphone'
-  | 'server';
+  | 'server'
+  | 'shapes';
 
 export type RoadmapItem = {
   /** Stable slug, used as the anchor id on the /roadmap page. */
@@ -435,7 +436,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     title: 'Custom and community themes',
     status: 'shipped',
     description:
-      'Build your own light and dark color themes or pick from community themes, with separate palettes for Personal and Work. Customize folders, tags and notes with icons, brand logos, emojis and your own uploaded icons.',
+      'Build your own light and dark color themes or pick from community themes, with separate palettes per space. Customize folders, tags and notes with icons, brand logos, emojis and your own uploaded icons.',
     icon: 'palette',
   },
   {
@@ -483,7 +484,7 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     title: 'Home: a dashboard of widgets',
     status: 'shipped',
     description:
-      'Arrange your own start page from widgets for pinned notes, tasks, calendar, trackers, folders, tags and custom item lists, with separate Home layouts for Personal and Work.',
+      'Arrange your own start page from widgets for pinned notes, tasks, calendar, trackers, folders, tags and custom item lists, with separate Home layouts for your default spaces.',
     icon: 'home',
   },
   {
@@ -646,6 +647,30 @@ export const PUBLIC_ROADMAP: RoadmapItem[] = [
     description:
       'Choose between a 12-word or 24-word recovery phrase when setting up a self-custody account, or switch lengths anytime. Rotate your recovery phrase in place if someone else may have seen it: your account, Pro, devices and notes stay put while your keys change and older data is re-encrypted on your device in the background.',
     icon: 'key',
+  },
+  {
+    id: 'templates',
+    title: 'Templates',
+    status: 'shipped',
+    description:
+      'Build reusable templates for notes, task lists, journals and events with dynamic date and context tokens, inline fill-in prompts, and optional defaults per type. Create new items from a template or insert one straight into any note with the slash menu, encrypted on your device and synced across all of them.',
+    icon: 'layers',
+  },
+  {
+    id: 'multiple-spaces',
+    title: 'Multiple spaces',
+    status: 'shipped',
+    description:
+      'Split your library into up to 6 customizable spaces, each with its own name, icon, filtered lists, Calendar, subscribed calendars and color theme. Hide extra spaces without deleting what is inside them, move folders across spaces, and switch back to All spaces anytime. A view filter inside your encrypted library, included with Pro.',
+    icon: 'layers',
+  },
+  {
+    id: 'canvas',
+    title: 'Drawings is now Canvas: Mind maps, Flowcharts, Boards, Moodboards & Doodles',
+    status: 'shipped',
+    description:
+      'Drawings grew into Canvas, a full visual space right beside your notes. Build mind maps, flowcharts, decision trees, org charts, roadmaps, timelines, storyboards, freeform boards, moodboards, Excalidraw drawings and standalone freehand doodles, all encrypted on your device, searchable, and free on every plan.',
+    icon: 'shapes',
   },
   {
     // At the end of the `shipped` run: renderItems() puts the "You are

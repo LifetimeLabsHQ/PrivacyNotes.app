@@ -507,4 +507,63 @@ class AssistStructureParserTest {
         )
         assertNull(AssistStructureParser.parseSnapshots("com.acme.app", bogusCert, emptyWrapper))
     }
+
+    @Test
+    fun obfuscatedMasksAreRejectedAndNewPasswordFieldsDetected() {
+        assertTrue(AssistStructureParser.isObfuscatedMask("\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"))
+        assertTrue(AssistStructureParser.isObfuscatedMask("********"))
+        assertTrue(AssistStructureParser.isObfuscatedMask("\u25cf\u25cf\u25cf\u25cf"))
+        assertFalse(AssistStructureParser.isObfuscatedMask("\u2022\u2022\u2022"))
+        assertFalse(AssistStructureParser.isObfuscatedMask("realPass!1"))
+
+        val roots = listOf(
+            ViewNodeSnapshot(
+                id = "root",
+                children = listOf(
+                    ViewNodeSnapshot(
+                        id = "u",
+                        webDomain = "example.com",
+                        webScheme = "https",
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "text", "autocomplete" to "username"),
+                        textValue = "alice@example.com",
+                    ),
+                    ViewNodeSnapshot(
+                        id = "cur",
+                        webDomain = "example.com",
+                        webScheme = "https",
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "password", "autocomplete" to "current-password"),
+                        textValue = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022",
+                    ),
+                    ViewNodeSnapshot(
+                        id = "nxt",
+                        webDomain = "example.com",
+                        webScheme = "https",
+                        htmlTag = "input",
+                        htmlAttrs = mapOf("type" to "password", "autocomplete" to "new-password"),
+                        textValue = "FreshSecret!2026",
+                    ),
+                    ViewNodeSnapshot(
+                        id = "confirm",
+                        webDomain = "example.com",
+                        webScheme = "https",
+                        autofillHints = listOf("password"),
+                        hint = "Confirm password",
+                        textValue = "FreshSecret!2026",
+                    ),
+                ),
+            )
+        )
+        val parsed = AssistStructureParser.parseSnapshots("com.android.chrome", chromeCert, roots)
+        assertNotNull(parsed)
+        val pws = parsed!!.passwordFields
+        assertEquals(3, pws.size)
+        assertNull(pws[0].value)
+        assertFalse(pws[0].isNewPassword)
+        assertTrue(pws[1].isNewPassword)
+        assertEquals("FreshSecret!2026", pws[1].value)
+        assertTrue(pws[2].isNewPassword)
+        assertEquals(2, parsed.newPasswordFields.size)
+    }
 }

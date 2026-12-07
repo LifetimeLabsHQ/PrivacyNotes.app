@@ -97,6 +97,8 @@ interface WorkbookResult {
   createdAt: string;
   updatedAt: string;
   skippedEmpty: number;
+  /** `MAX_ODS_REPEAT_NONEMPTY` left repeated cells or rows of this file out; the import says so. */
+  truncated?: true;
 }
 
 interface Stats {
@@ -109,6 +111,8 @@ interface Stats {
   skippedLegacyXls: number;
   skippedEncrypted: number;
   sparseCollapsed: number;
+  /** Files a cap left part of, named in the import log. */
+  leftOut: string[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -316,8 +320,12 @@ function classifyNumFmt(
   const firstSection = code.split(';')[0] ?? code;
   const cleaned = stripFormatLiterals(firstSection);
 
-  // Check currency symbol (`[$€-407]`, `$#,##0.00`, etc.) before stripping brackets.
-  const currencyMatch = /([$€£¥])/.exec(firstSection);
+  // Extract an explicit currency symbol from OOXML `[$<sym>-<lcid>]` tags
+  // (ignoring locale-only `[$-409]` tags whose `$` is syntax, not USD) or from
+  // outside `[...]` brackets (e.g. `$#,##0.00`, `"€"#,##0.00`).
+  const bracketSym = /\[\$([^-\]]+)/.exec(firstSection)?.[1];
+  const unbracketed = firstSection.replace(/\[[^\]]*\]/g, '');
+  const currencyMatch = /([$€£¥])/.exec(bracketSym ?? '') ?? /([$€£¥])/.exec(unbracketed);
   if (currencyMatch && !/[yYdD]/.test(cleaned)) {
     return { kind: 'currency', currency: currencyMatch[1]! };
   }
@@ -726,6 +734,7 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
 
   const sheets: ParsedSheet[] = [];
   let skippedEmpty = 0;
+  let truncated = false;
 
   const tables = childElements(spreadsheet, 'table');
   for (let ti = 0; ti < tables.length; ti++) {
@@ -792,6 +801,7 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
 
         rowHasData = true;
         const repeat = Math.min(colRepeatRaw, MAX_ODS_REPEAT_NONEMPTY);
+        if (colRepeatRaw > MAX_ODS_REPEAT_NONEMPTY) truncated = true;
         for (let k = 0; k < repeat; k++) {
           rowCells.set(colIdx + k, {
             display,
@@ -810,6 +820,7 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
       }
 
       const repeatRows = Math.min(rowRepeatRaw, MAX_ODS_REPEAT_NONEMPTY);
+      if (rowRepeatRaw > MAX_ODS_REPEAT_NONEMPTY) truncated = true;
       for (let r = 0; r < repeatRows; r++) {
         cells.set(rowIdx + r, new Map(rowCells));
       }
@@ -823,7 +834,13 @@ async function parseOdsZip(zip: JSZip, fallbackIso: string): Promise<WorkbookRes
     }
   }
 
-  return { sheets, createdAt: dates.createdAt, updatedAt: dates.updatedAt, skippedEmpty };
+  return {
+    sheets,
+    createdAt: dates.createdAt,
+    updatedAt: dates.updatedAt,
+    skippedEmpty,
+    ...(truncated ? { truncated: true as const } : {}),
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -969,7 +986,9 @@ function renderSheetToMarkdown(sheet: ParsedSheet, stats: Stats): string {
   }
 
   // Fixed-point formula check via `tableFormula.ts`: any formula that fails evaluation
-  // falls back to its cached display value, then re-checks so downstream sums stay live.
+  // or disagrees with the spreadsheet's cached numeric result (e.g. SUM/COUNT over
+  // formatted cells like "25%" that tableFormula does not parse) falls back to its
+  // cached display value, then re-checks so downstream sums stay live.
   let anyActiveFormula = activeFormula.some((row) => row.some(Boolean));
   if (anyActiveFormula) {
     for (let pass = 0; pass < 10; pass++) {
@@ -979,9 +998,17 @@ function renderSheetToMarkdown(sheet: ParsedSheet, stats: Stats): string {
         for (let ci = 0; ci < colCount; ci++) {
           if (!activeFormula[ri]![ci]) continue;
           const res = evaluated[ri]?.[ci];
-          if (!res || 'error' in res) {
+          const cell = dense[ri]![ci]!;
+          let mismatch = false;
+          if (res && !('error' in res) && cell.numericRaw !== undefined && !/\bRAND\s*\(/i.test(evalGrid[ri]![ci]!)) {
+            const cached = Number(cell.numericRaw);
+            if (Number.isFinite(cached)) {
+              const tol = Math.max(1e-6, Math.abs(cached) * 1e-4);
+              mismatch = Math.abs(res.value - cached) > tol;
+            }
+          }
+          if (!res || 'error' in res || mismatch) {
             activeFormula[ri]![ci] = false;
-            const cell = dense[ri]![ci]!;
             evalGrid[ri]![ci] = cell.display || `=${cell.formula ?? ''}`;
             stats.formulaFallbacks++;
             demoted = true;
@@ -1044,13 +1071,15 @@ function spreadsheetExt(name: string): SupportedExt | '.xls' | '.zip' | null {
 
 function addWorkbookNotes(
   wb: WorkbookResult,
-  fileTitle: string,
+  fileName: string,
   parentSegments: string[],
   notes: ImportedNote[],
   dirPaths: Set<string>,
   stats: Stats,
 ): void {
+  const fileTitle = titleFromFileName(fileName);
   stats.skippedEmptySheets += wb.skippedEmpty;
+  if (wb.truncated) stats.leftOut.push(fileName);
   if (wb.sheets.length === 0) return;
 
   const multiSheet = wb.sheets.length > 1;
@@ -1104,6 +1133,7 @@ async function parseSpreadsheetsRaw(
     skippedLegacyXls: 0,
     skippedEncrypted: 0,
     sparseCollapsed: 0,
+    leftOut: [],
   };
 
   const budget = new ImportBudget();
@@ -1114,7 +1144,7 @@ async function parseSpreadsheetsRaw(
     if (!sheet) throw new Error(msg('emptyFile'));
     addWorkbookNotes(
       { sheets: [sheet], createdAt: fallbackIso, updatedAt: fallbackIso, skippedEmpty: 0 },
-      titleFromFileName(file.name),
+      file.name,
       [],
       notes,
       dirPaths,
@@ -1124,12 +1154,12 @@ async function parseSpreadsheetsRaw(
     if (!isZipHeader(head)) throw new Error(msg('unsupportedFile'));
     const zip = await openZip(file, budget);
     const wb = await parseXlsxZip(zip, fallbackIso);
-    addWorkbookNotes(wb, titleFromFileName(file.name), [], notes, dirPaths, stats);
+    addWorkbookNotes(wb, file.name, [], notes, dirPaths, stats);
   } else if (ext === '.ods') {
     if (!isZipHeader(head)) throw new Error(msg('unsupportedFile'));
     const zip = await openZip(file, budget);
     const wb = await parseOdsZip(zip, fallbackIso);
-    addWorkbookNotes(wb, titleFromFileName(file.name), [], notes, dirPaths, stats);
+    addWorkbookNotes(wb, file.name, [], notes, dirPaths, stats);
   } else if (ext === '.zip' || isZipHeader(head)) {
     onProgress?.(i18n.t('importLog:shared.readingZip'));
     const zip = await openZip(file, budget);
@@ -1138,10 +1168,10 @@ async function parseSpreadsheetsRaw(
     // Check if the user renamed an .xlsx/.ods to .zip.
     if (findZipEntry(zip, 'xl/workbook.xml')) {
       const wb = await parseXlsxZip(zip, fallbackIso);
-      addWorkbookNotes(wb, titleFromFileName(file.name), [], notes, dirPaths, stats);
+      addWorkbookNotes(wb, file.name, [], notes, dirPaths, stats);
     } else if (findZipEntry(zip, 'content.xml') && findZipEntry(zip, 'mimetype')) {
       const wb = await parseOdsZip(zip, fallbackIso);
-      addWorkbookNotes(wb, titleFromFileName(file.name), [], notes, dirPaths, stats);
+      addWorkbookNotes(wb, file.name, [], notes, dirPaths, stats);
     } else {
       const entries: { path: string; ext: SupportedExt; entry: JSZip.JSZipObject }[] = [];
       for (const [rawPath, entry] of Object.entries(zip.files)) {
@@ -1182,7 +1212,7 @@ async function parseSpreadsheetsRaw(
           if (sheet) {
             addWorkbookNotes(
               { sheets: [sheet], createdAt: entryIso, updatedAt: entryIso, skippedEmpty: 0 },
-              titleFromFileName(fileName),
+              fileName,
               parentSegs,
               notes,
               dirPaths,
@@ -1204,7 +1234,7 @@ async function parseSpreadsheetsRaw(
               item.ext === '.xlsx'
                 ? await parseXlsxZip(innerZip, entryIso)
                 : await parseOdsZip(innerZip, entryIso);
-            addWorkbookNotes(wb, titleFromFileName(fileName), parentSegs, notes, dirPaths, stats);
+            addWorkbookNotes(wb, fileName, parentSegs, notes, dirPaths, stats);
           } catch (err) {
             if (err instanceof Error && err.message === msg('encrypted')) {
               stats.skippedEncrypted++;
@@ -1272,6 +1302,7 @@ async function parseSpreadsheetsRaw(
   if (stats.sparseCollapsed > 0) {
     warnings.push(msg('sparseGapCollapsed', { count: stats.sparseCollapsed }));
   }
+  for (const name of stats.leftOut) warnings.push(i18n.t('importLog:shared.partLeftOut', { file: name }));
 
   return {
     notes,

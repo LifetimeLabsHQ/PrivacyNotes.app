@@ -36,8 +36,10 @@
     "subscript": "Subscript",
     "math": "Math formula",
     "blockMath": "Block formula",
+    "music": "Music notation",
     "align": "Alignment",
     "font": "Font",
+    "fontSize": "Font size",
     "pictureFromFiles": "Gallery",
     "date": "Date",
     "dateTime": "Date and time",
@@ -63,6 +65,8 @@
       "large": "Large",
       "huge": "Huge"
     },
+    "increaseSize": "Increase font size",
+    "decreaseSize": "Decrease font size",
     "reset": "Reset font"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Insert",
     "blocks": "Blocks",
     "notation": "Notation"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filter or use / or Ninja ({{shortcut}}) for quick actions",
+    "filterPlaceholderShort": "Filter, / or Ninja for quick actions"
   },
   "table": {
     "addRowAbove": "Add row above",
@@ -303,6 +311,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX source"
+  },
+  "abc": {
+    "title": "ABC notation",
+    "sourceLabel": "ABC notation source",
+    "guitarTab": "Guitar tablature",
+    "editHint": "Click to edit ABC notation",
+    "empty": "Empty music notation",
+    "controls": "Practice controls",
+    "transpose": "Transpose",
+    "transposeDown": "Transpose down",
+    "transposeUp": "Transpose up",
+    "transposeReset": "Reset transpose",
+    "tempo": "Tempo",
+    "loop": "Loop",
+    "downloadMidi": "Download MIDI"
   },
   "noteLink": {
     "open": "Open note",

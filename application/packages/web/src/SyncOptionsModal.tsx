@@ -34,7 +34,7 @@ import { STORAGE_ADDON_PRICE, STORAGE_PACKAGES, PRO_PRICE, EARLY_PRICE, PRO_BASE
 import { useStorePrices, type StorePrice } from './storePrices';
 import { formatInstant, formatRelative } from './intlFormat';
 import { SectionEyebrow, SETTINGS_HELP, SettingsTabStrip, settingsTabClass } from './settingsUI';
-import { Badge, Button, Callout, FeedbackButton, IconButton, IconUpgrade, Modal, ModalFooter, ProgressBar, StatusLine, Step } from './ui';
+import { Badge, Button, ButtonRow, Callout, FeedbackButton, IconButton, IconUpgrade, Modal, ModalFooter, ProgressBar, StatusLine, Step } from './ui';
 import { filesInOwnStorage, notesInStorageNow, onOwnStorageChoice, ownStorageSize, storageArmingNow } from './ownStorageUse';
 import { formatFileSize } from './attachmentValidation';
 import { SyncPanel } from './SyncPanel';
@@ -195,6 +195,8 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
     [cachePubkey],
   );
   const [devices, setDevices] = useState<DeviceRow[] | null>(cachedPanel?.devices ?? null);
+  const [showAllDevices, setShowAllDevices] = useState(false);
+  const [expandedSlots, setExpandedSlots] = useState<Set<string>>(() => new Set());
   const [quota, setQuota] = useState<QuotaUsage | null>(cachedPanel?.quota ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -481,7 +483,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
           <div className="text-meta text-pn-soft mb-2 leading-relaxed">
             {confirmLine}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <ButtonRow>
             <Button
               variant="danger"
               icon={<Trash aria-hidden="true" />}
@@ -500,7 +502,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
             >
               {t('storage.keepStorage')}
             </Button>
-          </div>
+          </ButtonRow>
         </div>
       ) : (
         <button
@@ -685,7 +687,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                     <div className="mt-3 flex items-center gap-3 border-t border-divider pt-3 text-small">
                       <RatingStar size={16} />
                       <span className="flex-1 text-pn-soft">{t('plan.ratePro')}</span>
-                      <Button icon={<RatingStar size={14} />} onClick={onOpenRating} className="shrink-0">
+                      <Button icon={<RatingStar />} onClick={onOpenRating} className="shrink-0">
                         {t('plan.rateCta')}
                       </Button>
                     </div>
@@ -727,7 +729,7 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                         <div className="text-body font-medium text-pn">{t('plan.rateFreeTitle')}</div>
                         <div className="text-pn-soft">{t('plan.rateFreeBody')}</div>
                       </div>
-                      <Button icon={<RatingStar size={14} />} onClick={onOpenRating} className="shrink-0">
+                      <Button icon={<RatingStar />} onClick={onOpenRating} className="shrink-0">
                         {t('plan.rateCta')}
                       </Button>
                     </div>
@@ -1375,13 +1377,25 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                     <div className={SETTINGS_HELP}>
                       {t('devices.empty')}
                     </div>
-                  ) : (
+                  ) : (() => {
+                    const INITIAL_SLOTS = 5;
+                    const INITIAL_SHARED = 5;
+                    const visibleSlots = showAllDevices ? slots : slots.slice(0, INITIAL_SLOTS);
+                    const totalActive = slots.reduce((sum, s) => sum + s.rows.length, 0);
+                    const toggleSlot = (key: string) => setExpandedSlots((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      return next;
+                    });
+                    return (
+                    <>
                     <ul className="space-y-2">
-                      {slots.map((slot) => (
+                      {visibleSlots.map((slot) => (
                         slot.rows.length === 1 ? (
                           <li
                             key={slot.key}
-                            className="flex items-center justify-between gap-3 rounded-md border border-divider px-3 py-2"
+                            className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 rounded-md border border-divider px-3 py-2"
                           >
                             <DeviceRowLabel row={slot.rows[0]} isSelf={slot.isSelf} label={deviceLabelOf(deviceLabels, slot.rows[0].device_id)} onRename={onRenameDevice} />
                             <Button
@@ -1392,18 +1406,26 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                               className="shrink-0"
                             />
                           </li>
-                        ) : (
+                        ) : (() => {
                           /* Several rows share one slot: a reinstall, a second
                              browser, or a second machine the fingerprint merged.
-                             Each row keeps its own Remove; the whole slot is the
-                             explicit second action. */
+                             Collapse long shared lists behind a "Show all" toggle
+                             so large accounts stay navigable on a phone. */
+                          const slotExpanded = expandedSlots.has(slot.key);
+                          const visibleRows = slotExpanded || slot.rows.length <= INITIAL_SHARED
+                            ? slot.rows
+                            : [
+                                ...slot.rows.filter((r) => authed?.deviceId === r.device_id),
+                                ...slot.rows.filter((r) => authed?.deviceId !== r.device_id),
+                              ].slice(0, INITIAL_SHARED);
+                          return (
                           <li key={slot.key} className="rounded-md border border-divider px-3 pt-2 pb-1.5">
                             <div className="text-meta text-pn-muted">
                               {t('devices.sharedSlot', { count: slot.rows.length })}
                             </div>
                             <ul className="divide-y divide-divider">
-                              {slot.rows.map((row) => (
-                                <li key={row.device_id} className="flex items-center justify-between gap-3 py-2">
+                              {visibleRows.map((row) => (
+                                <li key={row.device_id} className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 py-2">
                                   <DeviceRowLabel row={row} isSelf={authed?.deviceId === row.device_id} label={deviceLabelOf(deviceLabels, row.device_id)} onRename={onRenameDevice} />
                                   <Button
                                     action="remove"
@@ -1415,7 +1437,18 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                                 </li>
                               ))}
                             </ul>
-                            <div className="flex justify-end border-t border-divider pt-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-divider pt-1.5">
+                              {slot.rows.length > INITIAL_SHARED ? (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSlot(slot.key)}
+                                  className="text-small font-medium text-accent hover:underline"
+                                >
+                                  {slotExpanded
+                                    ? t('editor:codeBlock.showLess')
+                                    : t('devices.showAllInstalls', { count: slot.rows.length })}
+                                </button>
+                              ) : <span />}
                               <button
                                 type="button"
                                 onClick={() => setConfirm({ slot, rows: slot.rows })}
@@ -1426,10 +1459,25 @@ export function SyncOptionsModal({ onClose, onOpenUpgrade, onSignOut, onSyncNow,
                               </button>
                             </div>
                           </li>
-                        )
+                          );
+                        })()
                       ))}
                     </ul>
-                  )}
+                    {slots.length > INITIAL_SLOTS && (
+                      <Button
+                        variant="secondary"
+                        icon={<Devices aria-hidden="true" />}
+                        onClick={() => setShowAllDevices((v) => !v)}
+                        className="w-full mt-2"
+                      >
+                        {showAllDevices
+                          ? t('editor:codeBlock.showLess')
+                          : t('ownStorage:before.showAllDevices', { count: totalActive })}
+                      </Button>
+                    )}
+                    </>
+                    );
+                  })()}
                 </>
               )}
             </div>
@@ -1618,7 +1666,7 @@ export function DeviceRowLabel({
     <div className="min-w-0 flex-1 flex items-center gap-3">
       <DeviceIcon row={row} />
       <div className="min-w-0 flex-1">
-        <div className="text-body font-medium flex items-center gap-2 min-w-0">
+        <div className="text-body font-medium flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
           {editing ? (
             <InlineRenameField
               value={value}
@@ -1633,14 +1681,14 @@ export function DeviceRowLabel({
               className="min-w-0 flex-1 bg-transparent border-b border-accent/50 focus:border-accent outline-none text-body font-medium text-pn"
             />
           ) : (
-            <>
-              <span className="truncate" dir="auto">{label ?? row.device_name}</span>
+            <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
+              <span className="break-words min-w-0" dir="auto">{label ?? row.device_name}</span>
               {onRename && (
-                <IconButton label={t('common:actions.rename')} onClick={start} className="-m-1">
+                <IconButton label={t('common:actions.rename')} onClick={start} className="-m-1 shrink-0">
                   <PencilSimple aria-hidden="true" />
                 </IconButton>
               )}
-            </>
+            </span>
           )}
           {badge}
           {isSelf && (

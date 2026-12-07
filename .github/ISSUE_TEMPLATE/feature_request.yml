@@ -24,6 +24,8 @@ body:
           required: true
         - label: I searched [open and closed issues](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/issues?q=is%3Aissue) so this is not a duplicate
           required: true
+        - label: I am pitching an idea on its own merits, not dangling a "build this and I'll buy Pro" carrot, asking for a discount, or demanding a timeline (see [Ground Rules](https://github.com/LifetimeLabsHQ/PrivacyNotes.app/blob/main/CODE_OF_CONDUCT.md))
+          required: true
 
   - type: input
     id: searched

@@ -8,7 +8,8 @@
     "commandGenerate": "Genera una contrasenya i copia-la",
     "commandSaveBookmark": "Desa la pàgina com a marcador",
     "commandSaveTabs": "Desa les pestanyes obertes com a marcadors",
-    "commandNewNote": "Escriu una nota nova"
+    "commandNewNote": "Escriu una nota nova",
+    "commandAddLogin": "Afegeix un inici de sessió per a aquest lloc"
   },
   "menu": {
     "savePageNote": "Desa la pàgina com a nota",
@@ -95,7 +96,7 @@
     "none": "No hi ha inicis de sessió per a aquest lloc.",
     "off": "Els inicis de sessió estan desactivats en aquest navegador. Activa Caixa forta quan el connectis.",
     "copyCode": "Copia el codi 2FA",
-    "fill": "Emplena",
+    "fill": "Emplenament automàtic",
     "usernameCopied": "Nom d'usuari copiat",
     "passwordCopied": "Contrasenya copiada",
     "codeCopied": "Codi 2FA copiat",
@@ -105,9 +106,13 @@
     "search": "Cerca a tots els inicis de sessió",
     "noMatch": "Cap inici de sessió coincideix.",
     "openSite": "Obre el lloc",
+    "savedFor": "Desat per a {{site}}",
     "duplicate": "Ja tens un inici de sessió per a aquest lloc amb aquest nom d'usuari.",
     "editTitle": "Edita l'inici de sessió",
     "saved": "Canvis desats.",
+    "scanQrTab": "Escaneja el QR de la pàgina",
+    "qrDropPasteHint": "També pots deixar anar o enganxar una captura del QR.",
+    "qrReadFailed": "No s'ha trobat cap codi QR de 2FA llegible. Comprova que el QR es vegi a la pàgina o enganxa'n una captura.",
     "wrong_one": "Incorrecte. Queda {{count}} intent aquest mes abans que aquest navegador es desconnecti."
   },
   "account": {
@@ -152,13 +157,20 @@
     "expiryCopied": "Caducitat copiada",
     "cvvCopied": "Codi de seguretat copiat",
     "publicKeyCopied": "Clau pública copiada",
+    "nameCopied": "Nom copiat",
+    "emailCopied": "Correu copiat",
+    "phoneCopied": "Telèfon copiat",
+    "addressCopied": "Adreça copiada",
     "autoLock": "Bloqueig automàtic",
-    "lockHeader": "Bloqueja la caixa forta al cap de",
     "clearClipboard": "Buida el porta-retalls",
     "unlockToCopy": "Desbloqueja per copiar",
     "omniboxDefault": "Cerca %s a la teva caixa forta de PrivacyNotes",
     "omniboxUnlock": "Desbloqueja PrivacyNotes per cercar",
     "moreOptions": "Més opcions",
+    "waitingForApp": "Esperant l'app",
+    "waitingForAppTitle_other": "{{count}} canvis esperant PrivacyNotes",
+    "waitingForAppBody": "Obre PrivacyNotes en qualsevol dispositiu per acabar de sincronitzar amb la Caixa forta i els altres navegadors.",
+    "waitingForAppTitle_one": "1 canvi esperant PrivacyNotes",
     "editNotSaved": "El teu canvi a {{name}} no ha arribat mai a la Caixa forta, així que l'inici de sessió conserva els valors antics. Torna'l a editar per desar el canvi.",
     "editCustomFieldsHelp": "Els camps nous s'afegeixen a la propera sincronització. Els camps existents es queden a PrivacyNotes.",
     "customFieldTooLong": "El nom (màx. 200) o el valor (màx. 4.000) del camp personalitzat és massa llarg."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Afegeix una targeta",
     "editTitle": "Edita la targeta"
+  },
+  "identities": {
+    "addTitle": "Afegeix una identitat",
+    "editTitle": "Edita la identitat"
   },
   "ssh": {
     "addTitle": "Afegeix una clau SSH",
@@ -187,7 +203,8 @@
     "notSet": "Sense definir",
     "addressBar": "Cerca a la caixa forta des de la barra d'adreces",
     "change": "Canvia les dreceres",
-    "changeHint": "El teu navegador guarda les tecles. Canvia-hi una drecera, o assigna una tecla a la que no en tingui.",
+    "changeHint": "Gestiona o defineix les dreceres al navegador.",
+    "macOptionHint": "Al Mac, les dreceres amb Option escriuen símbols quan hi ha un camp de text seleccionat. Fes servir Control+Shift.",
     "loginHint": "<key/> emplena aquest inici de sessió. En una pàgina sense camp d'inici de sessió, copia el nom d'usuari i després la contrasenya.",
     "loginHintMany": "<key/> emplena el primer inici de sessió de la llista.<br/>Torna-la a prémer en menys de 3 segons per emplenar el següent."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "No s'ha pogut copiar",
     "loginSaved": "Inici de sessió desat",
     "cardSaved": "Targeta desada",
+    "identitySaved": "Identitat desada",
     "sshSaved": "Clau SSH desada",
     "vaultNextSync": "Apareix a la teva Caixa forta a la propera sincronització",
     "noteSaved": "Nota desada",
@@ -211,13 +229,20 @@
     "notFilled": "No s'ha emplenat",
     "couldNot": "No s'ha pogut emplenar",
     "nothing": "No hi ha cap camp d'inici de sessió en aquesta pàgina",
+    "nothingIdentity": "No hi ha cap camp de formulari coincident en aquesta pàgina",
     "signup": "Aquest formulari demana una contrasenya nova",
     "insecure": "Aquesta pàgina no és segura (http)",
     "otherAccount": "La pàgina demana un altre compte",
     "tooLong": "El camp de la pàgina és massa curt",
     "copyInstead": "Copia els valors en lloc d'això",
     "usernameOnly": "Nom d'usuari emplenat",
-    "usernameOnlyNext": "Tria Emplena una altra vegada per a la contrasenya"
+    "usernameOnlyNext": "Tria Emplena una altra vegada per a la contrasenya",
+    "pageChanged": "La pàgina ha canviat. Torna a obrir la finestra.",
+    "nowShowing": "Ara es mostra {{site}}",
+    "mismatchTitle": "Vols emplenar a {{site}}?",
+    "mismatchBody": "Aquest inici de sessió està desat per a {{saved}}. Emplena'l només si confies en {{site}}.",
+    "mismatchBodyNoUrl": "Aquest inici de sessió no té cap lloc web desat. Emplena'l només si confies en {{site}}.",
+    "fillAnyway": "Emplena igualment"
   },
   "settings": {
     "codes": "Codis 2FA",
@@ -227,9 +252,45 @@
     "iconsHelp": "A través del nostre proxy: veu el domini, mai a tu.",
     "disconnect": "Desconnecta l'extensió",
     "biometric": "Desbloqueig biomètric",
+    "biometricAuto": "Demana-ho en obrir",
+    "biometricAutoHelp": "Inicia el desbloqueig biomètric quan s'obre la finestra emergent bloquejada.",
     "biometricPin": "Introdueix el teu PIN per configurar-lo.",
     "biometricPasscode": "Introdueix el teu codi d'accés per configurar-lo.",
-    "biometricOff": "El desbloqueig biomètric està desactivat"
+    "biometricOff": "El desbloqueig biomètric està desactivat",
+    "biometricRedo": "Cal tornar a configurar el desbloqueig biomètric. Torna'l a activar a Configuració.",
+    "inlineMenu": "Menú d'emplenament automàtic als camps",
+    "inlineMenuFocus": "Quan el camp està seleccionat",
+    "inlineMenuClick": "Quan es fa clic a la icona",
+    "autofillOnPageLoad": "Emplenament automàtic en carregar la pàgina",
+    "autofillOnPageLoadDesc": "Emplena automàticament els inicis de sessió coincidents quan s'obre una pàgina.",
+    "askToSaveLogins": "Pregunta si cal desar els inicis de sessió",
+    "askToSaveLoginsDesc": "Ofereix desar els inicis de sessió nous quan inicies la sessió o et registres.",
+    "askToUpdatePasswords": "Pregunta si cal actualitzar les contrasenyes",
+    "askToUpdatePasswordsDesc": "Ofereix actualitzar un inici de sessió quan en canvies la contrasenya.",
+    "copyTotpOnFill": "Copia el codi 2FA després de l'emplenament automàtic",
+    "copyTotpOnFillDesc": "Copia el codi 2FA actual al porta-retalls quan emplenes un inici de sessió.",
+    "neverSaveDomains": "No desis mai en aquests llocs"
+  },
+  "inline": {
+    "listLabel": "Suggeriments d'emplenament automàtic de PrivacyNotes",
+    "viewItem": "Mostra l'element",
+    "suggestedPassword": "Contrasenya suggerida",
+    "fillPassword": "Emplena la contrasenya",
+    "saveGenerated": "Desa l'inici de sessió a PrivacyNotes",
+    "httpWarning": "Pàgina HTTP sense xifrar"
+  },
+  "notify": {
+    "saveTitle": "Vols desar aquest inici de sessió?",
+    "updateTitle": "Vols actualitzar la contrasenya desada?",
+    "unlockTitle": "Vols desbloquejar PrivacyNotes per desar aquest inici de sessió?",
+    "updateButton": "Actualitza la contrasenya",
+    "saveAsNew": "Desa com a nou",
+    "neverHere": "No desis mai aquí",
+    "unlockButton": "Desbloqueja per desar",
+    "updated": "Inici de sessió actualitzat",
+    "updateFailed": "No s'ha pogut actualitzar aquest inici de sessió.",
+    "editTip": "Edita les dades abans de desar",
+    "neverTip": "No ofereixis mai desar en aquest lloc"
   },
   "passkey": {
     "saveTitle": "Vols desar una clau d'accés per a {{site}}?",

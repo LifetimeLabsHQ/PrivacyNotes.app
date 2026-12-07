@@ -31,6 +31,14 @@
     <string name="pn_af_save_subtitle">Chiffré sur cet appareil et ajouté à ton Coffre la prochaine fois que tu ouvres PrivacyNotes.</string>
     <string name="pn_af_save_button">Enregistrer l\'identifiant</string>
     <string name="pn_af_create_new_login">Créer un nouvel identifiant</string>
+    <string name="pn_af_save_and_fill">Enregistrer et remplir</string>
+    <string name="pn_af_use_password">Utiliser le mot de passe</string>
+    <string name="pn_af_password_rules_note">Ajusté aux règles de mot de passe de ce site</string>
+    <string name="pn_af_password_too_long">Un mot de passe peut compter 1 000 caractères au maximum.</string>
+    <string name="pn_af_update_existing_login">Mettre à jour un identifiant existant</string>
+    <string name="pn_af_uppercase_label">Majuscules</string>
+    <string name="pn_af_lowercase_label">Minuscules</string>
+    <string name="pn_af_open_privacy_notes_action">Rechercher ou ajouter dans PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Enregistrer la passkey dans PrivacyNotes ?</string>
     <string name="pn_af_pin_app_confirm_title">Lier l\'app à cet identifiant ?</string>
     <string name="pn_af_pin_app_confirm_body">Épingle le certificat de signature de {{package}} sur « {{name}} » pour qu\'il corresponde automatiquement la prochaine fois.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Code 2FA copié</string>
     <string name="pn_af_create_passkey_button">Enregistrer la passkey</string>
+    <string name="pn_af_add_login">Ajouter un identifiant</string>
+    <string name="pn_af_regenerate">Régénérer</string>
+    <string name="pn_af_show_password">Afficher le mot de passe</string>
+    <string name="pn_af_hide_password">Masquer le mot de passe</string>
+    <string name="pn_af_generate_password">Générer un mot de passe</string>
+    <string name="pn_af_length_label">Longueur</string>
+    <string name="pn_af_digits_label">Chiffres</string>
+    <string name="pn_af_symbols_label">Symboles</string>
+    <string name="pn_af_password_placeholder">Saisis le mot de passe</string>
+    <string name="pn_af_update_title">Mettre à jour le mot de passe enregistré ?</string>
+    <string name="pn_af_update_button">Mettre à jour le mot de passe</string>
     <string name="pn_af_active_one">Actif - {{count}} identifiant prêt hors ligne</string>
     <string name="pn_af_active_other">Actif - {{count}} identifiants prêts hors ligne</string>
 </resources>

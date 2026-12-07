@@ -136,7 +136,7 @@ const TRACKS_SOURCE_ID = 'pn-places-tracks';
 const TRACKS_HALO_LAYER_ID = 'pn-places-tracks-halo';
 const TRACKS_LINE_LAYER_ID = 'pn-places-tracks-line';
 
-function buildTracksGeoJson(items: readonly PlacesMapItem[], selectedId: string | null) {
+function buildTracksGeoJson(items: readonly PlacesMapItem[]) {
   return {
     type: 'FeatureCollection' as const,
     features: items
@@ -145,7 +145,6 @@ function buildTracksGeoJson(items: readonly PlacesMapItem[], selectedId: string 
         type: 'Feature' as const,
         properties: {
           id: item.id,
-          selected: item.id === selectedId ? 1 : 0,
         },
         geometry: {
           type: 'LineString' as const,
@@ -155,18 +154,34 @@ function buildTracksGeoJson(items: readonly PlacesMapItem[], selectedId: string 
   };
 }
 
+function syncTracksStyle(map: MapLibreMap, selectedId: string | null, dark: boolean): void {
+  if (!map.getStyle()) return;
+  const color = dark ? '#60a5fa' : '#2563eb';
+  const sel = selectedId ?? '';
+  if (map.getLayer(TRACKS_HALO_LAYER_ID)) {
+    map.setPaintProperty(TRACKS_HALO_LAYER_ID, 'line-color', color);
+    map.setPaintProperty(TRACKS_HALO_LAYER_ID, 'line-width', ['case', ['==', ['get', 'id'], sel], 9, 6]);
+    map.setPaintProperty(TRACKS_HALO_LAYER_ID, 'line-opacity', ['case', ['==', ['get', 'id'], sel], 0.32, 0.14]);
+  }
+  if (map.getLayer(TRACKS_LINE_LAYER_ID)) {
+    map.setPaintProperty(TRACKS_LINE_LAYER_ID, 'line-color', color);
+    map.setPaintProperty(TRACKS_LINE_LAYER_ID, 'line-width', ['case', ['==', ['get', 'id'], sel], 4, 2.5]);
+    map.setPaintProperty(TRACKS_LINE_LAYER_ID, 'line-opacity', ['case', ['==', ['get', 'id'], sel], 0.98, 0.68]);
+  }
+}
+
 function syncTracksOverlay(map: MapLibreMap, items: readonly PlacesMapItem[], selectedId: string | null, dark: boolean): void {
   if (!map.getStyle()) return;
-  const data = buildTracksGeoJson(items, selectedId);
+  const data = buildTracksGeoJson(items);
   const existing = map.getSource(TRACKS_SOURCE_ID) as { setData?: (d: unknown) => void } | undefined;
-  const color = dark ? '#60a5fa' : '#2563eb';
   if (existing && typeof existing.setData === 'function') {
     existing.setData(data);
-    if (map.getLayer(TRACKS_HALO_LAYER_ID)) map.setPaintProperty(TRACKS_HALO_LAYER_ID, 'line-color', color);
-    if (map.getLayer(TRACKS_LINE_LAYER_ID)) map.setPaintProperty(TRACKS_LINE_LAYER_ID, 'line-color', color);
+    syncTracksStyle(map, selectedId, dark);
     return;
   }
   if (data.features.length === 0) return;
+  const color = dark ? '#60a5fa' : '#2563eb';
+  const sel = selectedId ?? '';
   try {
     map.addSource(TRACKS_SOURCE_ID, { type: 'geojson', data });
     map.addLayer({
@@ -176,8 +191,8 @@ function syncTracksOverlay(map: MapLibreMap, items: readonly PlacesMapItem[], se
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
         'line-color': color,
-        'line-width': ['case', ['==', ['get', 'selected'], 1], 9, 6],
-        'line-opacity': ['case', ['==', ['get', 'selected'], 1], 0.32, 0.14],
+        'line-width': ['case', ['==', ['get', 'id'], sel], 9, 6],
+        'line-opacity': ['case', ['==', ['get', 'id'], sel], 0.32, 0.14],
       },
     });
     map.addLayer({
@@ -187,8 +202,8 @@ function syncTracksOverlay(map: MapLibreMap, items: readonly PlacesMapItem[], se
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
         'line-color': color,
-        'line-width': ['case', ['==', ['get', 'selected'], 1], 4, 2.5],
-        'line-opacity': ['case', ['==', ['get', 'selected'], 1], 0.98, 0.68],
+        'line-width': ['case', ['==', ['get', 'id'], sel], 4, 2.5],
+        'line-opacity': ['case', ['==', ['get', 'id'], sel], 0.98, 0.68],
       },
     });
   } catch {
@@ -670,12 +685,19 @@ export default function GraphPlacesMap({
     emitVisibleIdsRef.current();
   }, [items, effectiveFocusId, effectiveFocusKey, placesLoaded, mapFailed]);
 
-  // Keep route polylines synced with visible items, selection, and theme.
+  // Keep route GeoJSON synced only when visible items change (never re-tile on selection clicks).
   useEffect(() => {
     const map = mapRef.current;
     if (!map || mapFailed) return;
-    syncTracksOverlay(map, items, selectedId, dark);
-  }, [items, selectedId, dark, mapFailed]);
+    syncTracksOverlay(map, items, selectedIdRef.current, darkRef.current);
+  }, [items, mapFailed]);
+
+  // Update track selection highlight & theme colors via cheap paint expressions without re-uploading coordinates.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mapFailed) return;
+    syncTracksStyle(map, selectedId, dark);
+  }, [selectedId, dark, mapFailed]);
 
   // Fly smoothly to a newly requested focus item (including re-focusing the same pin via nonce).
   useEffect(() => {

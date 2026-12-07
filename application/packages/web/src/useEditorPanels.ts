@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type RefObject,
 } from 'react';
 import { type Editor as TipTapEditor } from '@tiptap/react';
@@ -18,9 +19,32 @@ import { readConnectionsPref, readOutlinePref, writeConnectionsPref, writeOutlin
 import { proUnlocked } from './demo';
 import { FormatBarContext } from './formatBarContext';
 import { SLOT_PILL_HEIGHT, SLOT_PILL_WIDTH } from './EditorSlotPill';
+import { stepEditorFontSize } from './editorToolbarParts';
+
+/** First non-empty text position inside `container`, falling back to the start of `container`. */
+function firstTextPoint(container: HTMLElement): [Node, number] {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    if ((node.textContent?.length ?? 0) > 0) return [node, 0];
+  }
+  return [container, 0];
+}
+
+/** Last non-empty text position inside `container`, falling back to the end of `container`. */
+function lastTextPoint(container: HTMLElement): [Node, number] {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  let last: Text | null = null;
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    if ((node.textContent?.length ?? 0) > 0) last = node as Text;
+  }
+  if (last) return [last, last.data.length];
+  return [container, container.childNodes.length];
+}
 
 /**
- * Selects every child node inside `el`. Used for Cmd/Ctrl+A in a read-only
+ * Selects the note text inside `el`. Used for Cmd/Ctrl+A in a read-only
  * note, where `.ProseMirror` has `contenteditable="false"` so the browser
  * has no editing host to scope Select All to (#901).
  */
@@ -28,7 +52,10 @@ function selectElementContents(el: HTMLElement) {
   const sel = window.getSelection();
   if (!sel) return;
   const range = document.createRange();
-  range.selectNodeContents(el);
+  const [startNode, startOffset] = firstTextPoint(el);
+  const [endNode, endOffset] = lastTextPoint(el);
+  range.setStart(startNode, startOffset);
+  range.setEnd(endNode, endOffset);
   sel.removeAllRanges();
   sel.addRange(range);
 }
@@ -68,9 +95,15 @@ export function clampReadOnlySelection(
   if (!overlaps) return false;
   const clamped = document.createRange();
   if (startIn) clamped.setStart(range.startContainer, range.startOffset);
-  else clamped.setStart(container, 0);
+  else {
+    const [startNode, startOffset] = firstTextPoint(container);
+    clamped.setStart(startNode, startOffset);
+  }
   if (endIn) clamped.setEnd(range.endContainer, range.endOffset);
-  else clamped.setEnd(container, container.childNodes.length);
+  else {
+    const [endNode, endOffset] = lastTextPoint(container);
+    clamped.setEnd(endNode, endOffset);
+  }
   sel.removeAllRanges();
   sel.addRange(clamped);
   return true;
@@ -81,6 +114,26 @@ export function clampReadOnlySelection(
  * float that keeps text beside them only covers what hangs below it.
  */
 const EDITOR_TOP_PAD_PX = 16;
+
+type PillsReserve = { width: number; height: number };
+const NO_PILLS: PillsReserve = { width: 0, height: 0 };
+
+/**
+ * The values the root variables below last took in a note editor. Every
+ * note opens in a new Editor, and a CSS variable that changes on an element
+ * above the note body restyles every block in it: on WebKitGTK (the Linux
+ * app) about half a second per change for a table of a few thousand cells
+ * (#806). A new root starts on the values the last note ended with, which
+ * nearly always are the ones it measures, so its own writes change nothing.
+ * The history preview has no pills and no bar, so it neither reads nor
+ * writes them.
+ */
+const lastRootVars: Record<string, string> = {};
+
+function setRootVar(root: HTMLElement, name: string, value: string, remember: boolean): void {
+  if (remember) lastRootVars[name] = value;
+  root.style.setProperty(name, value);
+}
 
 /** Which bar holds the editor's top-right slot. */
 type EditorBar = 'none' | 'find' | 'replace';
@@ -174,9 +227,18 @@ export function useEditorPanels({
   // collapsed row whether the outline is open or not: the open panel covers
   // the note below that row, so opening or closing it moves no text.
   const [pillsEl, setPillsEl] = useState<HTMLDivElement | null>(null);
-  const [pillsReserve, setPillsReserve] = useState({ width: 0, height: 0 });
+  // Null until the row is first measured: the root keeps the values it
+  // started on (lastRootVars) instead of passing through zero.
+  const [pillsReserve, setPillsReserve] = useState<PillsReserve | null>(null);
+  const [rootStyle] = useState(() => (preview ? undefined : ({ ...lastRootVars } as CSSProperties)));
   useLayoutEffect(() => {
-    if (!pillsEl) { setPillsReserve({ width: 0, height: 0 }); return; }
+    if (!pillsEl) {
+      // The row's ref reaches state one render after the row itself: while
+      // the row is on the page, that render measures it.
+      if (rootRef.current?.querySelector('[data-pn-pills]')) return;
+      setPillsReserve(NO_PILLS);
+      return;
+    }
     const report = () => {
       // Counted, never measured: a pill's label slides out on hover and the
       // open panel stands where the outline pill was, and neither may move
@@ -185,7 +247,7 @@ export function useEditorPanels({
       const gap = parseFloat(getComputedStyle(pillsEl).columnGap) || 0;
       const width = slots ? slots * SLOT_PILL_WIDTH + (slots - 1) * gap + 8 : 0;
       const height = slots ? SLOT_PILL_HEIGHT : 0;
-      setPillsReserve((r) => (r.width === width && r.height === height ? r : { width, height }));
+      setPillsReserve((r) => (r && r.width === width && r.height === height ? r : { width, height }));
     };
     report();
     const ro = new ResizeObserver(report);
@@ -408,6 +470,23 @@ export function useEditorPanels({
         return;
       }
 
+      // Font size step shortcuts (Mod+> / Mod+<) run only while the note body
+      // itself is editable and focused, never inside Find/Replace or overlays.
+      const sizeStep = matchesKey(e, APP_KEYS.fontSizeIncrease)
+        ? 1
+        : matchesKey(e, APP_KEYS.fontSizeDecrease)
+          ? -1
+          : 0;
+      if (sizeStep !== 0) {
+        const ed = editorRef.current;
+        if (!readOnly && ed && !ed.isDestroyed && !hasOpenOverlay() && !!ae && ed.view.dom.contains(ae)) {
+          e.preventDefault();
+          e.stopPropagation();
+          stepEditorFontSize(ed, sizeStep);
+        }
+        return;
+      }
+
       // Option+Cmd+F opens replace (Alt+Ctrl+F off the Mac). On macOS Option
       // turns F into ƒ, which the matcher reads back as F. Off the Mac,
       // Ctrl+Alt is also AltGr, and a keyboard that types a character there
@@ -463,6 +542,18 @@ export function useEditorPanels({
     if (!readOnly || !editor || editor.isDestroyed) return;
     const pm = editor.view.dom;
     let wasInside = false;
+    const onPointerDown = (e: Event) => {
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      if (pm.contains(target)) {
+        wasInside = true;
+      } else if (
+        target instanceof Element
+        && target.closest('.ProseMirror, input, textarea, [contenteditable="true"], [role="dialog"], [aria-modal="true"]')
+      ) {
+        wasInside = false;
+      }
+    };
     const onSelectionChange = () => {
       if (editor.isDestroyed) return;
       const inOverlay = !!pm.closest('[role="dialog"], [aria-modal="true"]');
@@ -470,10 +561,21 @@ export function useEditorPanels({
         wasInside = false;
         return;
       }
-      wasInside = clampReadOnlySelection(window.getSelection(), pm, wasInside);
+      const sel = window.getSelection();
+      // Mobile browsers (Android Chrome / WebView) can briefly emit an empty
+      // selectionchange when the user taps "Select all" in the OS ActionMode
+      // menu before expanding to the full document. Keep `wasInside` across
+      // that empty gap so the clamp still runs; only a real selection outside
+      // `pm` clears it (#901).
+      if (!sel || sel.rangeCount === 0) return;
+      wasInside = clampReadOnlySelection(sel, pm, wasInside);
     };
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('selectionchange', onSelectionChange);
-    return () => document.removeEventListener('selectionchange', onSelectionChange);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('selectionchange', onSelectionChange);
+    };
   }, [readOnly, editor]);
 
 
@@ -483,15 +585,15 @@ export function useEditorPanels({
   // hangs BELOW that.
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
     const reserve = pillsReserve;
+    if (!root || !reserve) return;
     const fh = Math.max(0, reserve.height - EDITOR_TOP_PAD_PX);
-    root.style.setProperty('--pn-outline-fw', `${fh > 0 ? reserve.width : 0}px`);
-    root.style.setProperty('--pn-outline-fh', `${fh}px`);
+    setRootVar(root, '--pn-outline-fw', `${fh > 0 ? reserve.width : 0}px`, !preview);
+    setRootVar(root, '--pn-outline-fh', `${fh}px`, !preview);
     // A note that starts with a box (a callout, a code block) cannot wrap
     // beside the pills, so it starts below them instead (pn-top-line-pad).
-    root.style.setProperty('--pn-pills-clear', `${reserve.height}px`);
-  }, [pillsReserve]);
+    setRootVar(root, '--pn-pills-clear', `${reserve.height}px`, !preview);
+  }, [pillsReserve, preview]);
 
   // Pin the find and replace bars just below the formatting toolbar. The toolbar height
   // varies (one row, or two when the overflow row is expanded), so measure it
@@ -505,18 +607,19 @@ export function useEditorPanels({
     if (!root) return;
     const toolbarEl = root.querySelector('.pn-editor-toolbar') as HTMLElement | null;
     if (!toolbarEl) {
-      root.style.setProperty('--pn-editor-toolbar-h', '0px');
+      setRootVar(root, '--pn-editor-toolbar-h', '0px', !preview);
       return;
     }
     const apply = () =>
-      root.style.setProperty('--pn-editor-toolbar-h', `${toolbarEl.offsetHeight}px`);
+      setRootVar(root, '--pn-editor-toolbar-h', `${toolbarEl.offsetHeight}px`, !preview);
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(toolbarEl);
     return () => ro.disconnect();
-  }, [editor, toolbarVisible, readOnly, barPosition]);
+  }, [editor, toolbarVisible, readOnly, barPosition, preview]);
 
   return {
+    rootStyle,
     bar,
     setBar,
     barFocusTick,

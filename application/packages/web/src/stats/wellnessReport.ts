@@ -14,6 +14,7 @@ import {
   compareSentence,
   daysBetween,
   doseLenses,
+  formatDelta,
   formatNumber,
   formatPlain,
   formatValue,
@@ -126,7 +127,7 @@ export function generateDoctorReport(stats: TrackerStats, medications: Medicatio
         const d = model.byId(c.trackerId)!;
         const name = lag === 1 ? r('nextDaySuffix', { name: rowName(c, d, t) }) : rowName(c, d, t);
         effectRows.push(
-          `<tr><td>${esc(name)}</td><td>${esc(ruleLabel(c, d, t))}</td><td>${formatNumber(c.a.mean ?? 0)}</td><td>${formatNumber(c.b.mean ?? 0)}</td><td>${(c.delta ?? 0) >= 0 ? '+' : '-'}${formatNumber(Math.abs(c.delta ?? 0))}</td><td>${c.a.n} / ${c.b.n}</td></tr>`,
+          `<tr><td>${esc(name)}</td><td>${esc(ruleLabel(c, d, t))}</td><td>${formatNumber(c.a.mean ?? 0)}</td><td>${formatNumber(c.b.mean ?? 0)}</td><td>${formatDelta(c.delta ?? 0, 1)}</td><td>${c.a.n} / ${c.b.n}</td></tr>`,
         );
       }
     }

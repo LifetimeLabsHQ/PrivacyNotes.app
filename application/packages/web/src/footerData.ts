@@ -141,4 +141,4 @@ export const NAV_SECTIONS = (FOOTER_COLUMNS.find((c) => c.heading === 'Help')?.l
 );
 
 /** The "Try the demo" pill of both header rails. */
-export const DEMO_HREF = 'https://try.privacynotes.app/';
+export const DEMO_HREF = 'https://try.privacynotes.app';

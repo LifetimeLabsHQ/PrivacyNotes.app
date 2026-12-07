@@ -1,5 +1,5 @@
 import { COMMAND_PREFIX } from './commandPalette';
-import { APPEND_MARK, CREATE_PREFIX, FOLDER_PREFIX, TAG_PREFIX, type SwitcherMode } from './switcherQuery';
+import { APPEND_MARK, CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX, type SwitcherMode } from './switcherQuery';
 import type { PaletteCommand } from './useKeyboardShortcuts';
 
 /**
@@ -127,6 +127,14 @@ export const NINJA_MODES: readonly NinjaModeSpec[] = [
     probe: `${FOLDER_PREFIX}Travel`,
   },
   {
+    id: 'help',
+    mode: 'help',
+    trigger: HELP_PREFIX,
+    titleKey: 'common:quickSwitcher.searchHelp',
+    descKey: 'settings:ninjaGuide.modes.helpDesc',
+    probe: `${HELP_PREFIX}sync`,
+  },
+  {
     id: 'calendar',
     mode: 'jump',
     trigger: 'oct 31',
@@ -149,6 +157,14 @@ export const NINJA_MODES: readonly NinjaModeSpec[] = [
     titleKey: 'settings:ninjaGuide.modes.linkTitle',
     descKey: 'settings:ninjaGuide.modes.linkDesc',
     probe: 'https://privacynotes.app',
+  },
+  {
+    id: 'lorem',
+    mode: 'jump',
+    trigger: 'lorem 3p',
+    titleKey: 'common:ninja.features.lorem.label',
+    descKey: 'settings:ninjaGuide.modes.loremDesc',
+    probe: 'lorem 3p',
   },
 ];
 

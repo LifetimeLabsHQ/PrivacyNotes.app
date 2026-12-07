@@ -1,4 +1,5 @@
 import { useId, type ComponentType } from 'react';
+import { ThemeTile } from './themeIconTile';
 import type { StudioThemeLogoId } from './themeLogoResolver';
 import type { ThemeLogoProps } from './themeLogos';
 
@@ -9,7 +10,9 @@ import type { ThemeLogoProps } from './themeLogos';
  */
 function EInkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+    <ThemeTile
+      className={className} top="#EFEFEA" mid="#E4E4DD" bottom="#D8D8D1" dir="d" glow="#FFFFFF" glowOpacity={0.36} glowY="44%" rim="#4A4A45" rimOpacity={0.48} bevel={0.55} shade={0.14} scale={0.92}
+    >
       {/* Matte charcoal e-reader housing */}
       <rect x="13" y="6" width="74" height="88" rx="9" fill="#2B2B28" stroke="#181816" strokeWidth="2.2" />
       {/* Matte off-white e-paper screen */}
@@ -23,7 +26,7 @@ function EInkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <polygon points="67,80 79,68 79,80" fill="#CFCFC8" />
       {/* Subtle chin bar */}
       <rect x="42" y="85.5" width="16" height="3" rx="1.5" fill="#7A7A74" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -36,11 +39,15 @@ function MonoMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const clip = `pn-mn-c-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#242424" mid="#131313" bottom="#070707" dir="d" glow="#FFFFFF" glowOpacity={0.14} glowY="48%" rim="#E6E6E6" rimOpacity={0.52} bevel={0.22} shade={0.3} scale={0.94}
+      defs={
+        <>
         <clipPath id={clip}><circle cx="50" cy="50" r="42" /></clipPath>
-      </defs>
-      <g clipPath={`url(#${clip})`}>
+              </>
+      }
+    >
+<g clipPath={`url(#${clip})`}>
         <rect width="100" height="100" fill="#141414" />
         {/* Diagonal crisp split */}
         <polygon points="0,0 100,0 0,100" fill="#FFFFFF" />
@@ -48,7 +55,7 @@ function MonoMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         <circle cx="66" cy="66" r="8.5" fill="#FFFFFF" />
       </g>
       <circle cx="50" cy="50" r="42" fill="none" stroke="#FFFFFF" strokeWidth="3.8" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -58,7 +65,9 @@ function MonoMark({ className = 'w-full h-full' }: ThemeLogoProps) {
  */
 function SimpleDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+    <ThemeTile
+      className={className} top="#27252F" mid="#19181F" bottom="#100F14" dir="d" glow="#DFDEC8" glowOpacity={0.2} glowY="48%" rim="#DFDEC8" rimOpacity={0.42} bevel={0.22} shade={0.28} scale={0.94}
+    >
       <circle cx="50" cy="50" r="43" fill="#23222B" stroke="#5A5866" strokeWidth="2.4" />
       {/* Minimalist folded warm-ivory sheet */}
       <path
@@ -69,7 +78,7 @@ function SimpleDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <rect x="35" y="45" width="27" height="4.2" rx="2" fill="#23222B" />
       <rect x="35" y="55" width="21" height="4.2" rx="2" fill="#464552" />
       <rect x="35" y="65" width="15" height="4.2" rx="2" fill="#464552" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -80,7 +89,9 @@ function SimpleDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
  */
 function HighContrastLightMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+    <ThemeTile
+      className={className} top="#FFFFFF" bottom="#FFFFFF" dir="v" rim="#000000" rimOpacity={1} bevel={0} shade={0} scale={0.92} dx={1.8}
+    >
       {/* Crisp white folded-corner page framed in heavy pure black */}
       <path
         d="M17 9 H61 L87 35 V83 C87 87.5 83.5 91 79 91 H17 C12.5 91 9 87.5 9 83 V17 C9 12.5 12.5 9 17 9 Z"
@@ -104,7 +115,7 @@ function HighContrastLightMark({ className = 'w-full h-full' }: ThemeLogoProps) 
       <circle cx="48" cy="61.5" r="5.5" fill="#FFFFFF" />
       <rect x="45.2" y="64" width="5.6" height="8.5" rx="2" fill="#FFFFFF" />
       <circle cx="48" cy="61.5" r="2.2" fill="#0000CC" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -115,7 +126,9 @@ function HighContrastLightMark({ className = 'w-full h-full' }: ThemeLogoProps) 
  */
 function HighContrastDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+    <ThemeTile
+      className={className} top="#000000" bottom="#000000" dir="v" rim="#FFFF00" rimOpacity={1} bevel={0} shade={0} scale={0.92} dx={1.8}
+    >
       {/* Pure-black folded-corner page framed in blazing high-contrast yellow */}
       <path
         d="M17 9 H61 L87 35 V83 C87 87.5 83.5 91 79 91 H17 C12.5 91 9 87.5 9 83 V17 C9 12.5 12.5 9 17 9 Z"
@@ -139,7 +152,7 @@ function HighContrastDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <circle cx="48" cy="61.5" r="5.6" fill="#000000" />
       <rect x="45.2" y="64" width="5.6" height="8.5" rx="2" fill="#000000" />
       <circle cx="48" cy="61.5" r="2.3" fill="#FFFF00" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -154,8 +167,10 @@ function MidnightMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const glow = `pn-mi-a-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#1C1916" mid="#0C0B0A" bottom="#020202" dir="d" glow="#E0A458" glowOpacity={0.34} glowY="50%" rim="#E0A458" rimOpacity={0.56} bevel={0.2} shade={0.3} scale={1}
+      defs={
+        <>
         <radialGradient id={glow} cx="50%" cy="50%" r="48%">
           <stop offset="0%" stopColor="#E0A458" stopOpacity="0.42" />
           <stop offset="100%" stopColor="#000000" stopOpacity="0" />
@@ -165,8 +180,10 @@ function MidnightMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="50%" stopColor="#E0A458" />
           <stop offset="100%" stopColor="#8F5C1E" />
         </linearGradient>
-      </defs>
-      <circle cx="50" cy="50" r="46" fill={`url(#${glow})`} />
+              </>
+      }
+    >
+<circle cx="50" cy="50" r="46" fill={`url(#${glow})`} />
       {/* Subtle midnight crescent moon cradling the nib */}
       <path
         d="M36 16 A36 36 0 1 0 84 64 A28 28 0 1 1 36 16 Z"
@@ -186,7 +203,7 @@ function MidnightMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         <circle cx="54" cy="46" r="4.8" fill="#1A120A" />
         <rect x="42" y="71" width="24" height="9" rx="2.5" fill="#2A2622" stroke="#E0A458" strokeWidth="1.8" />
       </g>
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -202,8 +219,10 @@ function RoseMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const leaf = `pn-rs-l-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#FDF6F7" mid="#F4E3E6" bottom="#E6CCD1" dir="d" glow="#FFFFFF" glowOpacity={0.48} glowY="44%" rim="#B85272" rimOpacity={0.48} bevel={0.56} shade={0.14} scale={0.98}
+      defs={
+        <>
         <radialGradient id={outer} cx="38%" cy="32%" r="68%">
           <stop offset="0%" stopColor="#E3668B" />
           <stop offset="58%" stopColor="#A33A5A" />
@@ -218,8 +237,10 @@ function RoseMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#66947A" />
           <stop offset="100%" stopColor="#355945" />
         </linearGradient>
-      </defs>
-      {/* Soft sage rose leaves */}
+              </>
+      }
+    >
+{/* Soft sage rose leaves */}
       <path d="M36 72 C20 71 10 79 11 90 C24 90 36 84 42 75 Z" fill={`url(#${leaf})`} stroke="#243D2F" strokeWidth="1.6" />
       <path d="M64 72 C80 71 90 79 89 90 C76 90 64 84 58 75 Z" fill={`url(#${leaf})`} stroke="#243D2F" strokeWidth="1.6" />
       {/* Outer scalloped rose petals */}
@@ -237,7 +258,7 @@ function RoseMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         strokeWidth="3.2"
         strokeLinecap="round"
       />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -251,14 +272,18 @@ function FrostMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const angles = [0, 60, 120, 180, 240, 300];
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#3F485A" mid="#2E3440" bottom="#1F242E" dir="d" glow="#88C0D0" glowOpacity={0.38} glowY="50%" rim="#88C0D0" rimOpacity={0.58} bevel={0.26} shade={0.26} scale={0.96}
+      defs={
+        <>
         <radialGradient id={glow} cx="50%" cy="50%" r="48%">
           <stop offset="0%" stopColor="#88C0D0" stopOpacity="0.45" />
           <stop offset="100%" stopColor="#2E3440" stopOpacity="0" />
         </radialGradient>
-      </defs>
-      <circle cx="50" cy="50" r="46" fill={`url(#${glow})`} />
+              </>
+      }
+    >
+<circle cx="50" cy="50" r="46" fill={`url(#${glow})`} />
       {/* 6 symmetrical crystal arms */}
       {angles.map((deg) => (
         <g key={deg} transform={`rotate(${deg} 50 50)`}>
@@ -271,7 +296,7 @@ function FrostMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {/* Central crystalline hexagon core */}
       <polygon points="50,36 62,43 62,57 50,64 38,57 38,43" fill="#436A7D" stroke="#D8F3FA" strokeWidth="2.8" strokeLinejoin="round" />
       <circle cx="50" cy="50" r="5" fill="#F0FBFF" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -286,8 +311,10 @@ function MintMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const brightLeaf = `pn-mn2-b-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#F8FCF9" mid="#EBF3ED" bottom="#D5E3D9" dir="d" glow="#FFFFFF" glowOpacity={0.48} glowY="44%" rim="#2E7D5B" rimOpacity={0.46} bevel={0.56} shade={0.14} scale={0.97} dy={-2.5}
+      defs={
+        <>
         <linearGradient id={darkLeaf} x1="15%" y1="10%" x2="85%" y2="90%">
           <stop offset="0%" stopColor="#3B9B70" />
           <stop offset="100%" stopColor="#1D593F" />
@@ -296,8 +323,10 @@ function MintMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#5EC495" />
           <stop offset="100%" stopColor="#286E50" />
         </linearGradient>
-      </defs>
-      {/* Curved stem */}
+              </>
+      }
+    >
+{/* Curved stem */}
       <path d="M48 92 C48 80 49 71 50 64" fill="none" stroke="#1C4F38" strokeWidth="4.8" strokeLinecap="round" />
       {/* Larger arching right mint leaf */}
       <path
@@ -318,7 +347,7 @@ function MintMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         strokeLinejoin="round"
       />
       <path d="M47 69 C36 55 26 44 17 32" fill="none" stroke="#D4F2E4" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -332,8 +361,10 @@ function EspressoMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const crema = `pn-es-c-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#382B23" mid="#241B16" bottom="#140E0B" dir="d" glow="#D99A5B" glowOpacity={0.3} glowY="50%" rim="#D99A5B" rimOpacity={0.54} bevel={0.22} shade={0.28} scale={1.02}
+      defs={
+        <>
         <radialGradient id={bean} cx="35%" cy="30%" r="72%">
           <stop offset="0%" stopColor="#9C6038" />
           <stop offset="50%" stopColor="#5C341C" />
@@ -344,8 +375,10 @@ function EspressoMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="55%" stopColor="#D99A5B" />
           <stop offset="100%" stopColor="#8F5A2B" />
         </linearGradient>
-      </defs>
-      {/* Sculpted angled dark-roast espresso bean */}
+              </>
+      }
+    >
+{/* Sculpted angled dark-roast espresso bean */}
       <g transform="rotate(-28 50 50)">
         <ellipse cx="50" cy="50" rx="29" ry="40" fill={`url(#${bean})`} stroke={`url(#${crema})`} strokeWidth="3.2" />
         {/* Glossy specular roast highlight */}
@@ -366,7 +399,7 @@ function EspressoMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           strokeLinecap="round"
         />
       </g>
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -380,15 +413,19 @@ function LavenderMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const bud = `pn-lv-b-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#FAF7FF" mid="#EFEAF8" bottom="#DCD3EE" dir="d" glow="#FFFFFF" glowOpacity={0.48} glowY="44%" rim="#7B56D1" rimOpacity={0.48} bevel={0.56} shade={0.14} scale={1.02} dx={-1.5}
+      defs={
+        <>
         <linearGradient id={bud} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#A78BFA" />
           <stop offset="52%" stopColor="#6B46C1" />
           <stop offset="100%" stopColor="#43248A" />
         </linearGradient>
-      </defs>
-      {/* Slender sage-violet stem & twin narrow leaves */}
+              </>
+      }
+    >
+{/* Slender sage-violet stem & twin narrow leaves */}
       <path d="M22 88 C36 74 52 54 78 18" fill="none" stroke="#4D705B" strokeWidth="4.2" strokeLinecap="round" />
       <path d="M34 75 C20 67 16 55 21 47 C29 53 34 64 34 75 Z" fill="#59826A" stroke="#304A3B" strokeWidth="1.5" />
       <path d="M36 73 C48 79 60 79 66 72 C57 67 46 68 36 73 Z" fill="#59826A" stroke="#304A3B" strokeWidth="1.5" />
@@ -407,7 +444,7 @@ function LavenderMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <circle cx="62" cy="22" r="2" fill="#E9DDFF" />
       <circle cx="51" cy="35" r="2" fill="#E9DDFF" />
       <circle cx="41" cy="48" r="2" fill="#E9DDFF" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -422,8 +459,10 @@ function PlumMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const leaf = `pn-pl-l-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#372A44" mid="#241B2D" bottom="#150F1C" dir="d" glow="#E58FB8" glowOpacity={0.3} glowY="50%" rim="#E58FB8" rimOpacity={0.54} bevel={0.24} shade={0.28} scale={0.94} dx={-1.2}
+      defs={
+        <>
         <radialGradient id={fruit} cx="34%" cy="30%" r="70%">
           <stop offset="0%" stopColor="#F5A6CE" />
           <stop offset="36%" stopColor="#B84B8C" />
@@ -434,8 +473,10 @@ function PlumMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#9ED4A8" />
           <stop offset="100%" stopColor="#467A56" />
         </linearGradient>
-      </defs>
-      {/* Twig stem + fresh green plum leaf */}
+              </>
+      }
+    >
+{/* Twig stem + fresh green plum leaf */}
       <path d="M51 28 C51 18 54 11 60 8" fill="none" stroke="#B58E72" strokeWidth="4" strokeLinecap="round" />
       <path d="M53 22 C65 11 79 11 86 19 C77 27 65 29 53 22 Z" fill={`url(#${leaf})`} stroke="#2B4D36" strokeWidth="1.6" strokeLinejoin="round" />
       {/* Plump ripe plum silhouette */}
@@ -449,7 +490,7 @@ function PlumMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <path d="M51 28 C58 45 58 68 50 91" fill="none" stroke="#360D2E" strokeWidth="2.6" strokeLinecap="round" opacity="0.62" />
       {/* Velvety blush bloom catchlight */}
       <ellipse cx="34" cy="46" rx="7.5" ry="13" transform="rotate(-16 34 46)" fill="#FFD9EC" opacity="0.48" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -464,8 +505,10 @@ function ApricotMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const leaf = `pn-ap-l-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#FFF8F0" mid="#FBE8D6" bottom="#EED0B7" dir="d" glow="#FFFFFF" glowOpacity={0.46} glowY="44%" rim="#C85828" rimOpacity={0.48} bevel={0.56} shade={0.14} scale={0.95} dx={-1.2} dy={0.4}
+      defs={
+        <>
         <radialGradient id={fruit} cx="35%" cy="32%" r="68%">
           <stop offset="0%" stopColor="#FFD28A" />
           <stop offset="44%" stopColor="#F27D30" />
@@ -476,8 +519,10 @@ function ApricotMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#5C994C" />
           <stop offset="100%" stopColor="#2B5924" />
         </linearGradient>
-      </defs>
-      {/* Short woody stem + crisp olive leaf */}
+              </>
+      }
+    >
+{/* Short woody stem + crisp olive leaf */}
       <path d="M50 28 C50 18 47 11 42 8" fill="none" stroke="#5E381E" strokeWidth="4.2" strokeLinecap="round" />
       <path d="M50 23 C63 11 78 11 86 20 C76 29 62 30 50 23 Z" fill={`url(#${leaf})`} stroke="#1D3D18" strokeWidth="1.8" strokeLinejoin="round" />
       {/* Plump sun-ripened apricot silhouette */}
@@ -490,7 +535,7 @@ function ApricotMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {/* Warm burnt-orange cleft crease & velvety highlight */}
       <path d="M50 29 C42 46 42 68 50 90" fill="none" stroke="#8C2E0C" strokeWidth="2.6" strokeLinecap="round" opacity="0.58" />
       <ellipse cx="64" cy="48" rx="7" ry="12.5" transform="rotate(16 64 48)" fill="#FFE7B8" opacity="0.52" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -506,8 +551,10 @@ function ChristmasLightMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const pom = `pn-xl-p-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#F8FBFF" mid="#E6EFF8" bottom="#CBDBEC" dir="v" glow="#FFFFFF" glowOpacity={0.52} glowY="40%" rim="#C4162A" rimOpacity={0.44} bevel={0.58} shade={0.14} scale={0.96}
+      defs={
+        <>
         <linearGradient id={red} x1="15%" y1="10%" x2="88%" y2="85%">
           <stop offset="0%" stopColor="#EB263B" />
           <stop offset="55%" stopColor="#C4162A" />
@@ -522,8 +569,10 @@ function ChristmasLightMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="75%" stopColor="#E6EEF7" />
           <stop offset="100%" stopColor="#C4D3E3" />
         </radialGradient>
-      </defs>
-      <path d="M22 24 L24 18 L26 24 L32 26 L26 28 L24 34 L22 28 L16 26 Z" fill="#D99B26" opacity="0.92" />
+              </>
+      }
+    >
+<path d="M22 24 L24 18 L26 24 L32 26 L26 28 L24 34 L22 28 L16 26 Z" fill="#D99B26" opacity="0.92" />
       <path
         d="M18 68 C22 34 41 16 65 18 C77 19 86 27 88 38 C80 35 72 37 68 43 C73 50 76 59 77 68 Z"
         fill={`url(#${red})`}
@@ -538,7 +587,7 @@ function ChristmasLightMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <path d="M20 71 Q32 68 44 71 Q58 68 72 71" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
       <circle cx="84" cy="44" r="11" fill={`url(#${pom})`} stroke="#9BB0C7" strokeWidth="2.2" />
       <circle cx="80.5" cy="40.5" r="3.2" fill="#FFFFFF" opacity="0.85" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -555,8 +604,10 @@ function ChristmasDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const pom = `pn-xd-p-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#4F1521" mid="#350D15" bottom="#1B070C" dir="v" glow="#FFE6EB" glowOpacity={0.26} glowY="52%" rim="#FF6673" rimOpacity={0.56} bevel={0.22} shade={0.3} scale={0.96}
+      defs={
+        <>
         <radialGradient id={glow} cx="50%" cy="54%" r="48%">
           <stop offset="0%" stopColor="#FFE6EB" stopOpacity="0.24" />
           <stop offset="100%" stopColor="#3A0E16" stopOpacity="0" />
@@ -575,8 +626,10 @@ function ChristmasDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="75%" stopColor="#EEF3FA" />
           <stop offset="100%" stopColor="#CFDCEB" />
         </radialGradient>
-      </defs>
-      <circle cx="50" cy="54" r="46" fill={`url(#${glow})`} />
+              </>
+      }
+    >
+<circle cx="50" cy="54" r="46" fill={`url(#${glow})`} />
       <path d="M22 24 L24 18 L26 24 L32 26 L26 28 L24 34 L22 28 L16 26 Z" fill="#FFE082" opacity="0.96" />
       <path
         d="M18 68 C22 34 41 16 65 18 C77 19 86 27 88 38 C80 35 72 37 68 43 C73 50 76 59 77 68 Z"
@@ -591,7 +644,7 @@ function ChristmasDarkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <rect x="11" y="64" width="72" height="19" rx="9.5" fill={`url(#${fur})`} stroke="#FFFFFF" strokeWidth="1.8" />
       <circle cx="84" cy="44" r="11" fill={`url(#${pom})`} stroke="#FFFFFF" strokeWidth="1.8" />
       <circle cx="80.5" cy="40.5" r="3.2" fill="#FFFFFF" opacity="0.9" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -607,8 +660,10 @@ function NewYearsEveMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const ray = `pn-ny-r-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#241B42" mid="#130E24" bottom="#080512" dir="v" glow="#F8CE5C" glowOpacity={0.34} glowY="48%" rim="#F8CE5C" rimOpacity={0.56} bevel={0.22} shade={0.3} scale={1.02} dx={-1.8} dy={2.1}
+      defs={
+        <>
         <radialGradient id={aura} cx="52%" cy="48%" r="48%">
           <stop offset="0%" stopColor="#F8CE5C" stopOpacity="0.46" />
           <stop offset="55%" stopColor="#FF7A95" stopOpacity="0.16" />
@@ -624,8 +679,10 @@ function NewYearsEveMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="55%" stopColor="#F8CE5C" />
           <stop offset="100%" stopColor="#E69B38" />
         </linearGradient>
-      </defs>
-      <circle cx="52" cy="48" r="46" fill={`url(#${aura})`} />
+              </>
+      }
+    >
+<circle cx="52" cy="48" r="46" fill={`url(#${aura})`} />
       {/* Primary champagne-gold firework burst trails */}
       <g stroke={`url(#${ray})`} strokeWidth="3.2" strokeLinecap="round">
         <line x1="52" y1="48" x2="52" y2="14" />
@@ -665,7 +722,7 @@ function NewYearsEveMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {/* Luminous burst core */}
       <circle cx="52" cy="48" r="10.5" fill={`url(#${core})`} />
       <circle cx="52" cy="48" r="4.8" fill="#FFFFFF" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -684,8 +741,10 @@ function CarbonCyanMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const right = `pn-cc-rt-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#1E252E" mid="#12161C" bottom="#080A0D" dir="d" glow="#0AC8DC" glowOpacity={0.38} glowY="50%" rim="#0AC8DC" rimOpacity={0.6} bevel={0.22} shade={0.3} scale={0.94}
+      defs={
+        <>
         <radialGradient id={glow} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="#0AC8DC" stopOpacity="0.45" />
           <stop offset="68%" stopColor="#0AC8DC" stopOpacity="0.1" />
@@ -713,8 +772,10 @@ function CarbonCyanMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#0898AC" />
           <stop offset="100%" stopColor="#04505E" />
         </linearGradient>
-      </defs>
-      <circle cx="50" cy="50" r="48" fill={`url(#${glow})`} />
+              </>
+      }
+    >
+<circle cx="50" cy="50" r="48" fill={`url(#${glow})`} />
       <polygon
         points="50,7 87,28.5 87,71.5 50,93 13,71.5 13,28.5"
         fill={`url(#${body})`}
@@ -739,7 +800,7 @@ function CarbonCyanMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       />
       <line x1="50" y1="50" x2="50" y2="75" stroke="#7BF3FF" strokeWidth="1.8" strokeOpacity="0.7" strokeLinecap="round" />
       <circle cx="50" cy="50" r="2.6" fill="#FFFFFF" />
-    </svg>
+    </ThemeTile>
   );
 }
 

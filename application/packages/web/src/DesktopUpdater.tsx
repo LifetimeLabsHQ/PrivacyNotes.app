@@ -658,7 +658,7 @@ async function performCheck(): Promise<void> {
           }
         }
         update.close?.().catch(() => {});
-        if (isStale()) {
+        if (restarting || !mounted) {
           stagedVersion = update.version;
           writePersistedStagedVersion(update.version);
           return;

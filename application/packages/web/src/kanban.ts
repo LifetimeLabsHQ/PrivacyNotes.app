@@ -500,7 +500,7 @@ function moveCardAndPos(
   pos: number,
   to: number,
   index?: number,
-  opts?: { syncChecked?: boolean },
+  opts?: { syncChecked?: boolean; stampDone?: boolean },
 ): number | null {
   const place = cardPlace(tr.doc, pos);
   const item = tr.doc.nodeAt(pos);
@@ -590,7 +590,7 @@ function moveCardAndPos(
     });
   }
 
-  if (movedPos !== null && stampDone === 'add') {
+  if (movedPos !== null && stampDone === 'add' && opts?.stampDone !== false) {
     stampTaskItemDone(tr, movedPos, taskDoneNow());
   } else if (movedPos !== null && stampDone === 'clear') {
     stampTaskItemDone(tr, movedPos, null);
@@ -598,8 +598,8 @@ function moveCardAndPos(
   return movedPos;
 }
 
-export function moveCard(tr: Transaction, pos: number, to: number, index?: number): boolean {
-  return moveCardAndPos(tr, pos, to, index) !== null;
+export function moveCard(tr: Transaction, pos: number, to: number, index?: number, opts?: { stampDone?: boolean }): boolean {
+  return moveCardAndPos(tr, pos, to, index, opts) !== null;
 }
 
 /**

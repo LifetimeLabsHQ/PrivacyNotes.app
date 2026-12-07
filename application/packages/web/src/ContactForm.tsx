@@ -1,4 +1,4 @@
-import { Button, Callout, DeleteButton, Disclosure, PinProtectToggle, Spinner } from './ui';
+import { Button, ButtonRow, Callout, DeleteButton, Disclosure, PinProtectToggle, Spinner } from './ui';
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
@@ -13,11 +13,10 @@ import {
   newContactSection,
   type Contact,
   type ContactAddress,
-  type ContactField,
   type ContactLabelled,
   type ContactSection,
 } from './contactBody';
-import { CustomFieldEditor } from './CustomFields';
+import { CustomFieldList } from './CustomFields';
 import { isPublicField } from './loginExtras';
 import { ContactChip } from './NoteRow';
 import { storePicture } from './EncryptedImage';
@@ -223,12 +222,6 @@ export function ContactForm({
 
   function patchSection(id: string, patch: Partial<ContactSection>) {
     setSections(draft.sections.map((sec) => (sec.id === id ? { ...sec, ...patch } : sec)));
-  }
-
-  function patchSectionField(sectionId: string, fieldId: string, patch: Partial<ContactField>) {
-    const sec = draft.sections.find((x) => x.id === sectionId);
-    if (!sec) return;
-    patchSection(sectionId, { fields: sec.fields.map((f) => (f.id === fieldId ? { ...f, ...patch } : f)) });
   }
 
   function setAddress(index: number, patch: Partial<ContactAddress>) {
@@ -462,7 +455,7 @@ export function ContactForm({
             <GroupHeading>{t('contacts.menuWork')}</GroupHeading>
             <div className="flex flex-col gap-1.5">
               {showCompany && (
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   <input value={draft.org} onChange={(e) => update({ org: e.target.value })} placeholder={t('contacts.company')} disabled={locked} maxLength={VALUE_MAX} dir="auto" className={fieldClass} />
                   <input value={draft.department} onChange={(e) => update({ department: e.target.value })} placeholder={t('contacts.department')} disabled={locked} maxLength={VALUE_MAX} dir="auto" className={fieldClass} />
                 </div>
@@ -479,20 +472,22 @@ export function ContactForm({
             <GroupHeading>{t('contacts.groupAddress')}</GroupHeading>
             <div className="flex flex-col gap-3">
               {draft.addresses.map((a, i) => (
-                <div key={i} className="flex items-start gap-1.5">
-                  {labelControl('addresses', i, a.label)}
+                <div key={i} className="flex flex-col sm:flex-row sm:items-start gap-1.5">
+                  <div className="flex items-center justify-between gap-1.5 sm:contents">
+                    {labelControl('addresses', i, a.label)}
+                    <span className="sm:order-last">{removeButton(() => removeAddress(i), isAddressEmpty(a))}</span>
+                  </div>
                   <div className="flex-1 flex flex-col gap-1.5 min-w-0">
                     {/* One field for the street on purpose: an address that
                         arrived as a single blob stays a blob here. */}
                     <textarea value={a.street} onChange={(e) => setAddress(i, { street: e.target.value })} placeholder={t('contacts.street')} disabled={locked} maxLength={STREET_MAX} rows={2} dir="auto" className={`${fieldClass} resize-y`} />
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <input value={a.postal} onChange={(e) => setAddress(i, { postal: e.target.value })} placeholder={t('contacts.postal')} disabled={locked} maxLength={VALUE_MAX} dir="auto" className={fieldClass} />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       <input value={a.city} onChange={(e) => setAddress(i, { city: e.target.value })} placeholder={t('contacts.city')} disabled={locked} maxLength={VALUE_MAX} dir="auto" className={fieldClass} />
                       <input value={a.region} onChange={(e) => setAddress(i, { region: e.target.value })} placeholder={t('contacts.region')} disabled={locked} maxLength={VALUE_MAX} dir="auto" className={fieldClass} />
+                      <input value={a.postal} onChange={(e) => setAddress(i, { postal: e.target.value })} placeholder={t('contacts.postal')} disabled={locked} maxLength={VALUE_MAX} dir="auto" className={fieldClass} />
                       <input value={a.country} onChange={(e) => setAddress(i, { country: e.target.value })} placeholder={t('contacts.country')} disabled={locked} maxLength={VALUE_MAX} dir="auto" className={fieldClass} />
                     </div>
                   </div>
-                  {removeButton(() => removeAddress(i), isAddressEmpty(a))}
                 </div>
               ))}
             </div>
@@ -539,21 +534,15 @@ export function ContactForm({
                   />
                 )}
               </div>
-              <div className="mt-1 flex flex-col divide-y divide-divider">
-                {sec.fields.map((f) => (
-                  <CustomFieldEditor
-                    key={f.id}
-                    field={f}
-                    types={CONTACT_FIELD_TYPES}
-                    locked={locked}
-                    plain
-                    nameMax={LABEL_MAX}
-                    valueMax={VALUE_MAX}
-                    onChange={(patch) => patchSectionField(sec.id, f.id, patch)}
-                    onRemove={() => patchSection(sec.id, { fields: sec.fields.filter((x) => x.id !== f.id) })}
-                  />
-                ))}
-              </div>
+              <CustomFieldList
+                fields={sec.fields}
+                types={CONTACT_FIELD_TYPES}
+                locked={locked}
+                plain
+                nameMax={LABEL_MAX}
+                valueMax={VALUE_MAX}
+                onChange={(fields) => patchSection(sec.id, { fields })}
+              />
               {sec.fields.some((f) => !isPublicField(f)) && (
                 <p className="mt-1 text-meta text-pn-muted">{t('contacts.hiddenFieldsNote')}</p>
               )}
@@ -575,14 +564,14 @@ export function ContactForm({
           );
         })}
 
-        <div className="flex flex-wrap items-center gap-2 mt-1">
+        <ButtonRow className="mt-1">
           <Button variant="secondary" icon={<Plus aria-hidden="true" />} onClick={(e) => openAddField(e.currentTarget)} disabled={locked}>
             {t('contacts.addField')}
           </Button>
           <Button variant="secondary" icon={<Rows aria-hidden="true" />} onClick={() => setSections([...draft.sections, newContactSection()])} disabled={locked}>
             {t('contacts.addSection')}
           </Button>
-        </div>
+        </ButtonRow>
 
         {draft.extras.length > 0 && (
           <div className="rounded-md border border-divider px-3 py-2">
@@ -612,12 +601,12 @@ export function ContactForm({
         />
 
         {saveError && <Callout tone="danger">{saveError}</Callout>}
-        <div className="flex items-center justify-end gap-2">
+        <ButtonRow>
           {!isNew && (
             <Button action="cancel" onClick={onCancel} />
           )}
           <Button action="save" onClick={onSave} disabled={locked} />
-        </div>
+        </ButtonRow>
       </div>
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </div>

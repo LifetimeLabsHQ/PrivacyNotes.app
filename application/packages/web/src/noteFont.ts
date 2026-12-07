@@ -1,0 +1,160 @@
+/**
+ * Per-note font override (`note.trackers.font`, GitHub #1099).
+ *
+ * Lives in `note.trackers.font` for the same reason as `note.trackers.location`:
+ * every shipped client carries `trackers` through sync, conflicts, backups and
+ * the at-rest seal without needing a new top-level field or DB schema version.
+ *
+ * Stored forms:
+ * - absent / undefined: follow this device's Settings > Editor > Note font.
+ * - `'sans' | 'serif' | 'mono'`: portable family bucket; renders with each
+ *   device's custom font for that family (or the bundled Inter / Literata /
+ *   JetBrains Mono).
+ * - `{ family, name }`: a specific device font inside `family`; renders in
+ *   `name` wherever installed and falls back cleanly to our bundled `family`
+ *   stack on platforms that do not have it.
+ *
+ * Kept free of runtime `theme.ts` imports so data-layer modules (`trackerTypes`,
+ * `trackerExport`, `editStamp`, tests) never trigger storage reads at import.
+ */
+import { FONT_FAMILIES } from './editorColors';
+import type { CustomFonts, NoteFont } from './theme';
+
+/** The tracker key that holds the per-note font override. */
+export const NOTE_FONT_KEY = 'font';
+
+/** Display names of our three self-hosted variable fonts (fonts.css). */
+export const BUNDLED_FONT_NAMES: Readonly<Record<NoteFont, string>> = {
+  sans: 'Inter',
+  serif: 'Literata',
+  mono: 'JetBrains Mono',
+};
+
+export interface NoteFontOverride {
+  family: NoteFont;
+  name?: string;
+}
+
+const VALID_FAMILIES: ReadonlySet<string> = new Set<NoteFont>(['sans', 'serif', 'mono']);
+const FONT_NAME_MAX = 100;
+
+function isNoteFont(v: unknown): v is NoteFont {
+  return typeof v === 'string' && VALID_FAMILIES.has(v);
+}
+
+/** Matches `cleanFontName` in theme.ts without importing theme.ts at runtime. */
+function cleanName(name: string): string {
+  // eslint-disable-next-line no-control-regex
+  return name.replace(/["\\<>\u0000-\u001f\u007f]/g, '').trim().slice(0, FONT_NAME_MAX);
+}
+
+function genericStack(family: NoteFont): string {
+  return FONT_FAMILIES.find((f) => f.name.toLowerCase() === family)?.value ?? 'sans-serif';
+}
+
+/**
+ * Read a note's font override from `note.trackers`. Malformed values read as
+ * undefined so bad data or an older/newer shape can never break rendering.
+ */
+export function readNoteFont(trackers: Record<string, unknown> | undefined | null): NoteFontOverride | undefined {
+  const raw = trackers?.[NOTE_FONT_KEY];
+  if (isNoteFont(raw)) return { family: raw };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  if (!isNoteFont(obj.family)) return undefined;
+  const name = typeof obj.name === 'string' ? cleanName(obj.name) : '';
+  return name ? { family: obj.family, name } : { family: obj.family };
+}
+
+/**
+ * Serialize a per-note font override for `note.trackers.font`.
+ * Returns `undefined` to clear the key so the note follows Settings again.
+ */
+export function serializeNoteFont(
+  override: NoteFontOverride | null | undefined,
+): NoteFont | { family: NoteFont; name: string } | undefined {
+  if (!override || !isNoteFont(override.family)) return undefined;
+  const name = override.name ? cleanName(override.name) : '';
+  return name ? { family: override.family, name } : override.family;
+}
+
+/**
+ * Live editor CSS `font-family` stack for a per-note override. Always falls
+ * back to our bundled `var(--font-<family>)` so missing device fonts degrade
+ * cleanly on every OS and phone.
+ */
+export function noteFontCssStack(override: NoteFontOverride, customFonts: CustomFonts): string {
+  const fallback = `var(--font-${override.family})`;
+  const chosen = override.name ? cleanName(override.name) : customFonts[override.family];
+  return chosen ? `"${chosen}", ${fallback}` : fallback;
+}
+
+/**
+ * Inline `<span style="font-family: ...">` stack for a specific device font
+ * picked for selected text. Uses single quotes (no `&quot;` in Markdown) and
+ * omits `ui-sans-serif` / `ui-serif` / `ui-monospace` so the bucket-override
+ * rules in `index.css` and HTML export never clobber a chosen face, while
+ * falling back to our self-hosted bundled font on devices that lack it.
+ */
+export function inlineCustomFontStack(family: NoteFont, name: string): string {
+  // Keep strictly inside `markdownRender.ts` sanitizeFontFamily's allowlist
+  // (`/^[a-zA-Z0-9 ,'-]+$/`) without nested quotes.
+  const safe = cleanName(name).replace(/[^a-zA-Z0-9 -]/g, '').trim();
+  const fallback =
+    family === 'serif'
+      ? 'Literata, Georgia, Cambria, serif'
+      : family === 'mono'
+        ? "'JetBrains Mono', Menlo, monospace"
+        : 'Inter, system-ui, sans-serif';
+  return safe ? `'${safe}', ${fallback}` : fallback;
+}
+
+/**
+ * Parse an inline `textStyle.fontFamily` attribute back into its family bucket
+ * and optional specific device font name, or null when unset.
+ */
+export function parseInlineFontFamily(css: string | undefined | null): NoteFontOverride | null {
+  if (!css || !css.trim()) return null;
+  const trimmed = css.trim();
+  const bucket = FONT_FAMILIES.find((f) => f.value === trimmed);
+  if (bucket) return { family: bucket.name.toLowerCase() as NoteFont };
+  const lower = trimmed.toLowerCase();
+  const family: NoteFont = lower.includes('monospace')
+    ? 'mono'
+    : /\bserif\b/.test(lower) && !lower.includes('sans-serif')
+      ? 'serif'
+      : 'sans';
+  const first = trimmed.split(',')[0]?.replace(/^['"]+|['"]+$/g, '').trim() ?? '';
+  const name = cleanName(first);
+  return name ? { family, name } : { family };
+}
+
+/** True when a CSS `font-family` looks like one of our inline custom stacks. */
+export function isInlineCustomFontStack(css: string): boolean {
+  const lower = css.replace(/["']/g, '').replace(/\s*,\s*/g, ',').trim().toLowerCase();
+  return (
+    lower.endsWith(',inter,system-ui,sans-serif')
+    || lower.endsWith(',literata,georgia,cambria,serif')
+    || lower.endsWith(',jetbrains mono,menlo,monospace')
+  );
+}
+
+/**
+ * Standalone HTML / print export `font-family` value for a per-note override.
+ * `paintedStack` is the device's already-sanitized `--pn-font-<family>` stack
+ * from `<html>`, if any.
+ */
+export function noteFontExportStack(
+  override: NoteFontOverride,
+  paintedStack: (font: NoteFont) => string,
+  emojiFallback: string,
+): string {
+  const clean = override.name ? cleanName(override.name) : '';
+  if (clean) {
+    return `"${clean}", ${genericStack(override.family)}, ${emojiFallback}`;
+  }
+  const deviceCustom = paintedStack(override.family);
+  if (deviceCustom) return `${deviceCustom}, ${emojiFallback}`;
+  if (override.family === 'sans') return 'var(--pn-sans)';
+  return `${genericStack(override.family)}, ${emojiFallback}`;
+}

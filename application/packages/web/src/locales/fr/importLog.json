@@ -72,7 +72,8 @@
     "importedJournalEntries_other": "{{count}} entrées importées comme entrées de journal, chacune datée du jour où elle a été écrite.",
     "foundPhotos_one": "{{count}} photo trouvée à importer.",
     "foundPhotos_other": "{{count}} photos trouvées à importer.",
-    "backupUseRestore": "C'est une sauvegarde PrivacyNotes. Restaure-la dans Paramètres > Sauvegarde > Restaurer > Sauvegarde complète (.zip) pour que tes notes soient associées par identifiant et que tes éléments du coffre restent dans le Coffre."
+    "backupUseRestore": "C'est une sauvegarde PrivacyNotes. Restaure-la dans Paramètres > Sauvegarde > Restaurer > Sauvegarde complète (.zip) pour que tes notes soient associées par identifiant et que tes éléments du coffre restent dans le Coffre.",
+    "partLeftOut": "{{file}} était plus volumineux que ce qu'un import peut prendre, donc une partie a été laissée de côté."
   },
   "upnote": {
     "perNoteMarkdownWarning": "C'est l'export Markdown note par note d'UpNote. Il garde le texte, les listes, les tableaux, le code, les maths, les liens, les images et les pièces jointes, mais UpNote aplatit les encadrés, les couleurs de texte, l'alignement et l'indice/exposant avant de l'écrire, et il ne contient ni carnets, ni épingles, ni dates d'origine. Sur le téléphone, \"Export to HTML\" garde cette mise en forme ; sur un ordinateur, Settings > Backup garde tout.",
@@ -344,8 +345,10 @@
     "importedSecureNotes_other": "{{count}} notes sécurisées importées.",
     "importedSshKeys_one": "{{count}} clé SSH importée comme élément du Coffre.",
     "importedSshKeys_other": "{{count}} clés SSH importées comme éléments du Coffre.",
-    "convertedIdentities_one": "{{count}} identité convertie en note (PrivacyNotes n'a pas de type identité).",
-    "convertedIdentities_other": "{{count}} identités converties en notes (PrivacyNotes n'a pas de type identité).",
+    "importedIdentities_one": "{{count}} identité importée en élément du coffre.",
+    "importedIdentities_other": "{{count}} identités importées en éléments du coffre.",
+    "importedWifis_one": "{{count}} réseau Wi-Fi importé en élément du coffre.",
+    "importedWifis_other": "{{count}} réseaux Wi-Fi importés en éléments du coffre.",
     "keptLoginFields_one": "{{count}} champ personnalisé d'identifiant conservé comme champ personnalisé.",
     "keptLoginFields_other": "{{count}} champs personnalisés d'identifiant conservés comme champs personnalisés.",
     "keptExtraUrls_one": "{{count}} site web supplémentaire conservé sur les identifiants.",
@@ -656,7 +659,9 @@
     "leftTrash_other": "{{count}} éléments de la corbeille laissés de côté.",
     "aliasAddress": "Adresse de l'alias",
     "keptAliases_one": "{{count}} alias hide-my-email conservé comme note avec son adresse. Proton continue de transférer ses e-mails tant que ton compte Proton est ouvert.",
-    "keptAliases_other": "{{count}} alias hide-my-email conservés comme notes avec leurs adresses. Proton continue de transférer leurs e-mails tant que ton compte Proton est ouvert."
+    "keptAliases_other": "{{count}} alias hide-my-email conservés comme notes avec leurs adresses. Proton continue de transférer leurs e-mails tant que ton compte Proton est ouvert.",
+    "wifiCsvLimited_one": "{{count}} réseau Wi-Fi vient d'un export CSV de Proton Pass, qui laisse de côté le SSID du réseau et le type de sécurité. Exporte en ZIP dans Proton Pass pour les récupérer aussi.",
+    "wifiCsvLimited_other": "{{count}} réseaux Wi-Fi viennent d'un export CSV de Proton Pass, qui laisse de côté le SSID du réseau et le type de sécurité. Exporte en ZIP dans Proton Pass pour les récupérer aussi."
   },
   "keepass": {
     "kdbxFile": "C'est la base de données KeePass elle-même, qui est verrouillée. Dans KeePass ou KeePassXC, exporte-la en XML, puis importe ce fichier.",

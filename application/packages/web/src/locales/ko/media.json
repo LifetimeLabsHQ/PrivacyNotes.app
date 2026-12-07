@@ -59,6 +59,7 @@
     "pdfPassword": "이 PDF에는 비밀번호가 있어요. 다운로드해서 다른 앱에서 열어 보세요.",
     "saveFailed": "저장에 실패해서 파일이 비어 있거나 불완전할 수 있어요.",
     "pageCount_other": "{{count}}페이지",
+    "pageOf": "{{count}}페이지 중 {{page}}페이지",
     "pageLabel": "{{name}}, {{count}}페이지 중 {{page}}페이지"
   },
   "mail": {
@@ -71,6 +72,17 @@
     "noSubject": "(제목 없음)",
     "empty": "이 이메일에는 텍스트가 없어요.",
     "attachments": "첨부 파일"
+  },
+  "textView": {
+    "loading": "파일 여는 중...",
+    "failed": "이 파일을 읽을 수 없어요. 다운로드해서 다른 앱으로 여세요.",
+    "binary": "이 파일에는 바이너리 데이터가 있어서 텍스트로 표시할 수 없어요. 다운로드해서 다른 앱으로 여세요.",
+    "empty": "이 파일은 비어 있어요.",
+    "findPlaceholder": "파일에서 찾기...",
+    "matchCountCapped": "{{count}}+개 중 {{index}}",
+    "truncated": "{{total}} 중 처음 {{shown}}만 표시해요. 나머지를 읽으려면 파일을 다운로드하세요.",
+    "copied": "텍스트를 복사했어요",
+    "addedTruncated": "{{total}} 중 처음 {{shown}}을(를) 추가했어요."
   },
   "picker": {
     "title": "파일의 이미지",

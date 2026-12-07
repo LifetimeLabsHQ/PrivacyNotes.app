@@ -1,21 +1,24 @@
 import { serializeLoginBody } from '../LoginForm';
 import { domainFromUrlString } from '../favicon';
 import { serializeCardBody } from '../CardForm';
+import { serializeIdentityBody } from '../identityBody';
 import { serializeSshKeyBody } from '../sshKeyBody';
-import { newLoginField, withLoginExtras } from '../loginExtras';
+import { normalizeWifiSecurity, serializeWifiBody } from '../wifiBody';
+import { newLoginField, withIdentityExtras, withLoginExtras, withWifiExtras } from '../loginExtras';
 import { normalizeTag } from '../notesRepo';
 import i18n from '../i18n';
-import { formatIdentity, type BwIdentity } from './bitwarden';
+import type { BwIdentity } from './bitwarden';
 import type { ImportedNote, ImporterId, ParsedImport } from './types';
 
 /**
  * The vault items of a password manager import, built the same way for every
- * manager (LastPass, NordPass, Proton Pass): each parser reads its own file and
- * hands the fields here, and the log lines come out the same as Bitwarden's.
- * A login keeps its password and 2FA key byte for byte; a note's CRLF becomes
- * LF; an identity becomes a note through Bitwarden's `formatIdentity`; an SSH
- * key becomes an SSH key item, its private key in the field the SSH key form
- * keeps hidden.
+ * manager (LastPass, NordPass, Proton Pass, 1Password, Enpass, Dashlane,
+ * mSecure): each parser reads its own file and hands the fields here, and the
+ * log lines come out the same as Bitwarden's. A login keeps its password and
+ * 2FA key byte for byte; a note's CRLF becomes LF; an identity becomes a
+ * structured identity vault item with extra fields kept as custom fields; an
+ * SSH key becomes an SSH key item, its private key in the field the SSH key
+ * form keeps hidden.
  * Spec: docs/internal/plans/password-manager-importers.md (section 2)
  */
 
@@ -26,7 +29,7 @@ const t = (key: string, count: number) => i18n.t(`importLog:${key}`, { count });
 
 export class ManagerItems {
   readonly notes: ImportedNote[] = [];
-  private readonly n = { logins: 0, cards: 0, secureNotes: 0, identities: 0, totp: 0, fields: 0, extraUrls: 0, starred: 0, archived: 0, noPassword: 0, dated: 0, named: 0, sshKeys: 0, lostPasskeys: 0 };
+  private readonly n = { logins: 0, cards: 0, secureNotes: 0, identities: 0, wifis: 0, totp: 0, fields: 0, extraUrls: 0, starred: 0, archived: 0, noPassword: 0, dated: 0, named: 0, sshKeys: 0, lostPasskeys: 0 };
   readonly warnings: string[] = [];
   readonly transforms: string[] = [];
 
@@ -62,13 +65,65 @@ export class ManagerItems {
 
   identity(it: ItemCommon & { identity: BwIdentity; extra?: Field[] }): void {
     this.n.identities++;
-    this.push(it, 'note', formatIdentity(it.identity, withFields(lf(it.notes), it.extra)));
+    const id = it.identity;
+    const fields = (it.extra ?? []).map((f) => newLoginField(f.hidden ? 'hidden' : 'text', f.label, f.value));
+    this.n.fields += fields.length;
+    const trackers = withIdentityExtras(undefined, { fields });
+    this.push(
+      it,
+      'identity',
+      serializeIdentityBody({
+        title: id.title ?? '',
+        firstName: id.firstName ?? '',
+        middleName: id.middleName ?? '',
+        lastName: id.lastName ?? '',
+        suffix: id.suffix ?? '',
+        username: id.username ?? '',
+        company: id.company ?? '',
+        jobTitle: id.jobTitle ?? '',
+        birthDate: id.birthDate ?? '',
+        ssn: id.ssn ?? '',
+        passportNumber: id.passportNumber ?? '',
+        licenseNumber: id.licenseNumber ?? '',
+        email: id.email ?? '',
+        phone: id.phone ?? '',
+        address1: id.address1 ?? '',
+        address2: id.address2 ?? '',
+        address3: id.address3 ?? '',
+        city: id.city ?? '',
+        state: id.state ?? '',
+        postalCode: id.postalCode ?? '',
+        country: id.country ?? '',
+        notes: lf(it.notes),
+      }),
+      trackers,
+    );
   }
 
   /** `label` is what Bitwarden's import puts there too: the fingerprint. */
   sshKey(it: ItemCommon & { privateKey: string; publicKey: string; label?: string; extra?: Field[] }): void {
     this.n.sshKeys++;
     this.push(it, 'ssh-key', serializeSshKeyBody({ label: it.label ?? '', privateKey: it.privateKey, publicKey: it.publicKey, passphrase: '', notes: withFields(lf(it.notes), it.extra) }));
+  }
+
+  wifi(it: ItemCommon & { ssid: string; password: string; security?: unknown; hidden?: boolean; fields?: Field[] }): void {
+    this.n.wifis++;
+    const fields = (it.fields ?? []).map((f) => newLoginField(f.hidden ? 'hidden' : 'text', f.label, f.value));
+    this.n.fields += fields.length;
+    const title = it.title.trim() || it.ssid.trim();
+    const trackers = withWifiExtras(undefined, { fields });
+    this.push(
+      { ...it, title },
+      'wifi',
+      serializeWifiBody({
+        ssid: it.ssid.trim(),
+        password: it.password,
+        security: normalizeWifiSecurity(it.security),
+        hidden: it.hidden === true,
+        notes: lf(it.notes),
+      }),
+      trackers,
+    );
   }
 
   /** The passkeys a parser read but could not bring in. The summary says so,
@@ -88,7 +143,8 @@ export class ManagerItems {
     line(n.cards, 'bitwarden.importedCards');
     line(n.secureNotes, 'bitwarden.importedSecureNotes');
     line(n.sshKeys, 'bitwarden.importedSshKeys');
-    line(n.identities, 'bitwarden.convertedIdentities');
+    line(n.identities, 'bitwarden.importedIdentities');
+    line(n.wifis, 'bitwarden.importedWifis');
     line(n.totp, 'shared.keptTotp');
     line(n.fields, 'bitwarden.keptLoginFields');
     line(n.extraUrls, 'bitwarden.keptExtraUrls');
@@ -108,7 +164,7 @@ export class ManagerItems {
     };
   }
 
-  private push(it: ItemCommon, type: 'login' | 'card' | 'note' | 'ssh-key', body: string, trackers?: Record<string, unknown>): void {
+  private push(it: ItemCommon, type: 'login' | 'card' | 'identity' | 'note' | 'ssh-key' | 'wifi', body: string, trackers?: Record<string, unknown>): void {
     const now = new Date().toISOString();
     if (it.created || it.changed) this.n.dated++;
     if (it.starred) this.n.starred++;

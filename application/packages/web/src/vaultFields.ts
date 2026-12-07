@@ -11,14 +11,17 @@
  * Labels are the ones the vault forms use, so a printed field carries the
  * same name as the field the user typed it into.
  */
-import i18n from './i18n';
+import i18n, { activeLocale } from './i18n';
 import type { LocalNote } from './db';
 import { parseLoginBody } from './LoginForm';
 import { parseCardBody, detectCardNetwork } from './CardForm';
 import { parseSshKeyBody } from './SshKeyForm';
+import { identityAddressText, identityFullName, parseIdentityBody } from './identityBody';
+import { parseWifiBody } from './wifiBody';
 import { formatAddressLines, formatContactDate, parseContactBody } from './contactBody';
 import { dateLocale } from './intlFormat';
-import { cardExtrasOf, isPublicField, loginExtrasOf, sshExtrasOf } from './loginExtras';
+import { cardExtrasOf, identityExtrasOf, isPublicField, loginExtrasOf, personaExtrasOf, sshExtrasOf, wifiExtrasOf } from './loginExtras';
+import { parsePersonaBody, personaAddressText, personaFullName } from './personaBody';
 import { noteFileLinks } from './vaultBody';
 
 export interface VaultField {
@@ -101,6 +104,70 @@ export function vaultContent(note: Pick<LocalNote, 'type' | 'body' | 'trackers'>
       if (f.value) fields.push({ label: f.label || i18n.t('shell:vaultItem.customField'), value: f.value, secret: !isPublicField(f) });
     }
     return { fields, notes: s.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
+  }
+
+  if (note.type === 'identity') {
+    const id = parseIdentityBody(note.body);
+    const fields: VaultField[] = [];
+    const fullName = identityFullName(id);
+    if (fullName) fields.push({ label: i18n.t('shell:vaultItem.fieldName'), value: fullName });
+    if (id.birthDate) fields.push({ label: i18n.t('common:identityForm.birthDate'), value: id.birthDate });
+    if (id.username) fields.push({ label: i18n.t('auth:loginForm.modeUsername'), value: id.username });
+    if (id.company) fields.push({ label: i18n.t('shell:contacts.company'), value: id.company });
+    if (id.jobTitle) fields.push({ label: i18n.t('shell:contacts.jobTitle'), value: id.jobTitle });
+    if (id.ssn) fields.push({ label: i18n.t('common:identityForm.ssn'), value: id.ssn, mono: true, secret: true });
+    if (id.passportNumber) fields.push({ label: i18n.t('common:identityForm.passportNumber'), value: id.passportNumber, mono: true, secret: true });
+    if (id.licenseNumber) fields.push({ label: i18n.t('common:identityForm.licenseNumber'), value: id.licenseNumber, mono: true });
+    if (id.email) fields.push({ label: i18n.t('shell:contacts.groupEmail'), value: id.email });
+    if (id.phone) fields.push({ label: i18n.t('shell:contacts.groupPhone'), value: id.phone });
+    const addr = identityAddressText(id);
+    if (addr) fields.push({ label: i18n.t('shell:contacts.groupAddress'), value: addr });
+    for (const f of identityExtrasOf(note.trackers).fields) {
+      if (f.value) fields.push({ label: f.label || i18n.t('shell:vaultItem.customField'), value: f.value, secret: !isPublicField(f) });
+    }
+    return { fields, notes: id.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
+  }
+
+  if (note.type === 'wifi') {
+    const w = parseWifiBody(note.body);
+    const fields: VaultField[] = [];
+    if (w.ssid) fields.push({ label: i18n.t('common:wifiForm.ssid'), value: w.ssid });
+    if (w.password) fields.push({ label: i18n.t('auth:loginForm.passwordLabel'), value: w.password, mono: true, secret: true });
+    fields.push({
+      label: i18n.t('common:wifiForm.security'),
+      value: w.security === 'none' ? i18n.t('common:wifiForm.securityNone') : w.security,
+    });
+    if (w.hidden) fields.push({ label: i18n.t('common:wifiForm.hidden'), value: i18n.t('trackers:custom.yes') });
+    for (const f of wifiExtrasOf(note.trackers).fields) {
+      if (f.value) fields.push({ label: f.label || i18n.t('shell:vaultItem.customField'), value: f.value, secret: !isPublicField(f) });
+    }
+    return { fields, notes: w.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
+  }
+
+  // Spec: docs/contrib/personas.md (section 9.3)
+  if (note.type === 'persona') {
+    const p = parsePersonaBody(note.body);
+    const fields: VaultField[] = [];
+    const add = (label: string, value: string, extra: Partial<VaultField> = {}) => { if (value) fields.push({ label, value, ...extra }); };
+    add(i18n.t('shell:vaultItem.fieldName'), personaFullName(p));
+    add(i18n.t('common:personaForm.displayName'), p.displayName);
+    add(i18n.t('common:identityForm.birthDate'), p.birthDate);
+    add(i18n.t('common:personaForm.gender'), p.gender);
+    add(i18n.t('auth:loginForm.modeUsername'), p.username);
+    add(i18n.t('shell:contacts.groupEmail'), p.email);
+    add(i18n.t('security:modal.tabPin'), p.pin, { mono: true, secret: true });
+    add(i18n.t('shell:contacts.groupPhone'), p.phone);
+    add(i18n.t('shell:contacts.groupAddress'), personaAddressText(p, activeLocale()));
+    add(i18n.t('shell:contacts.jobTitle'), p.occupation);
+    add(i18n.t('shell:contacts.company'), p.company);
+    add(i18n.t('notes:settings.languageLabel'), p.language);
+    add(i18n.t('common:personaForm.favoriteColor'), p.favoriteColor);
+    add(i18n.t('common:personaForm.hobby'), p.hobby);
+    add(i18n.t('common:personaForm.bio'), p.bio);
+    for (const f of personaExtrasOf(note.trackers).fields) {
+      if (f.value) fields.push({ label: f.label || i18n.t('shell:vaultItem.customField'), value: f.value, secret: !isPublicField(f) });
+    }
+    return { fields, notes: p.notes, notesLabel: i18n.t('common:cardForm.notes'), files: fileNamesOf(note) };
   }
 
   if (note.type === 'contact') {

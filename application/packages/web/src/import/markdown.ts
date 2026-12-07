@@ -158,7 +158,7 @@ function parseOneMd(
   const updatedAt = parseFrontMatterDate(meta['updated']) ?? fallback;
 
   // Trackers ride in the front-matter as one JSON line (see noteMarkdown.ts).
-  // Only `journal`, `task` and `event` are honoured as a type here, the types
+  // Only `journal`, `task`, `event` and `template` are honoured as a type here, the types
   // whose body is real markdown: a plain .md exported from a VAULT item carries the readable `vaultToMarkdown` prose as its body, so
   // trusting a `type: login` line would restore that prose as a login and
   // hide every field. The backup importer, which reads bodies that really are
@@ -174,14 +174,15 @@ function parseOneMd(
   // Spec: docs/internal/specs/note-location.md (section 6)
   const place = parseFrontMatterLocation(meta[FRONT_MATTER_LOCATION], unquote(meta[FRONT_MATTER_LOCATION_NAME]));
   const carried = place ? { ...trackers, [LOCATION_KEY]: place } : trackers;
-  // A task list and an event name themselves; a note is the default.
+  // A task list, an event and a template name themselves; a note is the default.
   const isTask = meta['type'] === 'task';
   const isEvent = meta['type'] === 'event';
+  const isTemplate = meta['type'] === 'template';
 
   const note: ImportedNote = {
     ...(declaredFolder.length ? { folderPath: declaredFolder } : {}),
     ...(carried ? { trackers: carried } : {}),
-    ...(isJournal ? { type: 'journal' as const } : isTask ? { type: 'task' as const } : isEvent ? { type: 'event' as const } : {}),
+    ...(isJournal ? { type: 'journal' as const } : isTask ? { type: 'task' as const } : isEvent ? { type: 'event' as const } : isTemplate ? { type: 'template' as const } : {}),
     title,
     // Bare URLs and emails are made links after the parse (`withBareLinks`
     // on parseMarkdown, `linkifyNote` in parseMarkdownFile). Newline-only,

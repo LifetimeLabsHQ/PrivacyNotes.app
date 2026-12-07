@@ -11,7 +11,7 @@
  */
 import { browser, type Browser } from 'wxt/browser';
 import { clipNoteBody } from '@notes/clipper';
-import { BIP39_WORDS, bip39WordlistLangForLocale, generateTotpCode, loadBip39Wordlist, parseTotpInput } from '@notes/shared';
+import { BIP39_WORDS, bip39WordlistLangForLocale, bytesToBase64, generateTotpCode, loadBip39Wordlist, parseTotpInput } from '@notes/shared';
 import { generateFrom } from '@web/passwordGen';
 import { isAppBoundLogin, type CopyEntry, type LoginCopyEntry } from '@notes/shared/extension';
 import { capturePage, type CapturedPage } from '../src/capture';
@@ -19,24 +19,46 @@ import { buildClip, clippable, escapeMarkup, type Built, type ClipMode } from '.
 import { CLEAR_ALARM, clearIfStill, clearLater, copySecret, offscreen, writeClipboard } from '../src/clipboard';
 import { PENDING_KEY } from '../src/pending';
 import { FLUSH_ALARM, flashBadge, flush } from '../src/queue';
-import { saveCard, saveCardEdit, saveClip, saveLogin, saveLoginEdit, saveNote, saveSsh, saveSshEdit, saveTabs, type SaveResult } from '../src/save';
+import { saveCard, saveCardEdit, saveClip, saveIdentity, saveIdentityEdit, saveLogin, saveLoginEdit, saveNote, saveSsh, saveSshEdit, saveTabs, type SaveResult } from '../src/save';
 import { fetchLinkedPage } from '../src/publicFetch';
 import { readPrefs } from '../src/prefs';
 import { startI18n, t } from '../src/i18n';
 import { APP_URL } from '../src/config';
-import { readConnection } from '../src/connection';
-import { allEntries, applyLockTime, copyLoginShortcut, isUnlocked, proHint, KEEP_ALARM, lastPullAt, lockLogins, locksOn, pull, ROWS_KEY, SESSION_KEY, shortcutUrl } from '../src/logins';
-import { byLastFill, readLastFill } from '../src/lastFill';
-import { loginsOf, matchLogins, searchEntries } from '../src/match';
-import { fillLoginShortcut, onFillProbe, runFill } from '../src/fillRun';
-import type { BackgroundMessage } from '../src/messages';
+import { readConnection, redeem } from '../src/connection';
+import { clearConnectDraft } from '../src/draft';
+import { allEntries, applyLockTime, copyLoginShortcut, isUnlocked, proHint, KEEP_ALARM, lastPullAt, lockLogins, locksOn, pull, ROWS_KEY, SESSION_KEY, shortcutUrl, unlock } from '../src/logins';
+import { readLastFill } from '../src/lastFill';
+import { keyLogins, loginsOf, matchLogins, searchEntries } from '../src/match';
+import { clearAutoFillTab, fillLoginShortcut, maybeAutofillOnPageLoad, onFillProbe, onIdentityFillProbe, registerInlineFillHook, runFill } from '../src/fillRun';
+import {
+  clearInlineTab,
+  configureInlineBg,
+  onInlineFieldMessage,
+  onInlinePortConnect,
+  onInlineSessionChanged,
+  suppressInlineForTab,
+  teardownAllInlineOverlays,
+} from '../src/inlineBg';
+import { injectInlineIntoActiveTab, inlineScriptsWanted, syncInlineScripts } from '../src/inlineDoor';
+import type { InlineFieldMessage, NotifyFieldMessage } from '../src/inlineTypes';
+import {
+  clearNotifyTab,
+  configureNotifyBg,
+  getAddLoginPrefillForTab,
+  onNotifyMessage,
+  onNotifyPortConnect,
+  onNotifySessionChanged,
+  onNotifyTabRemoved,
+  onNotifyTabUpdated,
+} from '../src/notifyBg';
+import type { BackgroundMessage, ConnectMessageResult } from '../src/messages';
 import { ROUTE_KEY, type PopupRoute } from '../src/route';
 import { readShortcuts, withKeys } from '../src/shortcuts';
 import { clearSiteCounts, onMarkEnd, showLocked, showSiteCount } from '../src/badge';
 import { activeTab } from '../src/tabs';
 import { passkeysReleased } from '../src/passkeyRelease';
 import { closeStorageToPageScripts } from '../src/storageAccess';
-import { dropTabRequests, markWindowFallback, onPasskeyAbort, onPasskeyRequest, onPromptGone, onUvpaQuery, passkeyScriptsWanted, PASSKEY_COUNT_KEY, PROMPT_PORT, readRequest, restorePopup, savePasskeyFor, syncPasskeyScripts, type DoorDeps, type StoredRequest } from '../src/passkeyDoor';
+import { clearSiteHoldsForOrigin, dropTabRequests, markWindowFallback, onPasskeyAbort, onPasskeyRequest, onPromptGone, onUvpaQuery, passkeyScriptsWanted, PASSKEY_COUNT_KEY, PROMPT_PORT, readRequest, restorePopup, savePasskeyFor, syncPasskeyScripts, type DoorDeps, type StoredRequest } from '../src/passkeyDoor';
 import { fromOwnPage, PASSKEY_EXCLUDES, PASSKEY_MATCHES, REQUEST_MAX_MS, type PasskeyAbortMessage, type PasskeyRequestMessage } from '../src/passkeyWire';
 
 const MENU_ROOT = 'pn';
@@ -87,7 +109,7 @@ async function buildMenus(): Promise<void> {
   browser.contextMenus.create({ id: 'tabs-sep', parentId: MENU_ROOT, type: 'separator', contexts: ['page'] as never }, readMenuError);
   menuItem('page-save-tabs', withKeys(t('menu.saveOpenTabs'), keys['save-tabs']), ['page']);
   // With text selected the page comes first, then the selection.
-  menuItem('selection-page-note', t('menu.savePageNote'), ['selection']);
+  menuItem('selection-page-note', withKeys(t('menu.savePageNote'), keys['save-note']), ['selection']);
   menuItem('selection-note', t('menu.saveSelection'), ['selection']);
   menuItem('selection-new-note', withKeys(t('menu.newNoteFromSelection'), keys['new-note']), ['selection']);
   menuItem('link-bookmark', t('menu.saveLinkBookmark'), ['link']);
@@ -97,9 +119,9 @@ async function buildMenus(): Promise<void> {
   // The login key fills, so the Fill row carries it.
   menuItem(FILL_MENU, withKeys(t('menu.fillLogin'), keys['copy-login']), ALL_CONTEXTS);
   menuItem(COPY_MENU, t('menu.copyLogin'), ALL_CONTEXTS);
-  menuItem('login-add', t('menu.addLogin'), ALL_CONTEXTS);
+  menuItem('login-add', withKeys(t('menu.addLogin'), keys['add-login']), ALL_CONTEXTS);
   browser.contextMenus.create({ id: 'generate-sep', parentId: MENU_ROOT, type: 'separator', contexts: ALL_CONTEXTS as never }, readMenuError);
-  menuItem('login-generate', t('auth:loginForm.generatePassword'), ALL_CONTEXTS);
+  menuItem('login-generate', withKeys(t('auth:loginForm.generatePassword'), keys['generate-password']), ALL_CONTEXTS);
   // Tab-strip right-click menu (#998): registered separately so browsers
   // without the `'tab'` context (Chrome <150) skip it silently. Firefox gets
   // a full submenu; Chrome/Edge 150+ gets one flat item to avoid Chromium
@@ -140,11 +162,15 @@ async function buildMenus(): Promise<void> {
   void showLocked(false);
   const tab = await activeTab();
   const found = tab?.url ? await allEntries() : null;
-  // The login filled last here comes first, as in the window and for the key.
-  const all = found && tab?.url ? matchLogins(loginsOf(found.entries), tab.url).sort(byLastFill(await readLastFill())) : [];
-  // The badge: how many logins this site has, like Bitwarden. The tab's
-  // own text, so each tab keeps its number when the person switches.
-  if (tab?.id != null) void showSiteCount(tab.id, all.length);
+  const logins = found ? loginsOf(found.entries) : [];
+  // The badge: how many logins the window lists for this site, like
+  // Bitwarden. The tab's own text, so each tab keeps its number when the
+  // person switches.
+  if (tab?.id != null) void showSiteCount(tab.id, tab.url ? matchLogins(logins, tab.url).length : 0);
+  // The rows: the site's own logins only, in the key's order (the strongest
+  // match, then the one filled last). A login saved for an equivalent domain
+  // fills from the window, whose row names the site it was saved for.
+  const all = tab?.url ? keyLogins(logins, tab.url, await readLastFill()) : [];
   const matches = all.slice(0, COPY_MENU_MAX);
   // Fill: one match is the row itself; two to six get a row each.
   const [only] = matches;
@@ -161,7 +187,7 @@ async function buildMenus(): Promise<void> {
     copyMenuLogins.set(parent, login);
     if (login.username) menuItem(`${parent}:username`, t('auth:loginForm.copyUsername'), ALL_CONTEXTS, parent);
     if (login.password) menuItem(`${parent}:password`, t('auth:loginForm.copyPassword'), ALL_CONTEXTS, parent);
-    if (login.totp && found?.pro && parseTotpInput(login.totp)) menuItem(`${parent}:code`, t('logins.copyCode'), ALL_CONTEXTS, parent);
+    if (login.totp && parseTotpInput(login.totp)) menuItem(`${parent}:code`, t('logins.copyCode'), ALL_CONTEXTS, parent);
   };
   if (matches.length === 1) return valueRows(COPY_MENU, matches[0]!);
   for (const login of matches) {
@@ -216,8 +242,10 @@ async function fillFromMenu(menuId: string, tab?: Browser.tabs.Tab): Promise<voi
  *  action, so the popup may open; where the browser refuses, the same page
  *  opens in a small window at the top end of the browser window, which
  *  Escape closes. Called before any await, while the click counts. */
-function openPopupOn(view: PopupRoute['view'], url: string, query?: string): void {
-  void browser.storage.session.set({ [ROUTE_KEY]: { view, url, query, at: Date.now() } satisfies PopupRoute });
+function openPopupOn(view: PopupRoute['view'], url: string, query?: string, itemId?: string): void {
+  void browser.storage.session.set({
+    [ROUTE_KEY]: { view, url, ...(query !== undefined ? { query } : {}), ...(itemId !== undefined ? { itemId } : {}), at: Date.now() } satisfies PopupRoute,
+  });
   const fallback = () => openPopupWindow('');
   try {
     const opened = browser.action.openPopup?.();
@@ -521,6 +549,8 @@ function secondLine(e: CopyEntry): string {
       return [e.network, e.number ? `•••• ${e.number.replace(/\D/g, '').slice(-4)}` : ''].filter(Boolean).join(' ');
     case 'ssh':
       return [e.host, e.keyType].filter(Boolean).join(' · ');
+    case 'identity':
+      return [e.email || e.company || e.username, e.phone].filter(Boolean).join(' · ');
     case 'bookmark':
       return e.url.replace(/^https?:\/\/(www\.)?/, '');
   }
@@ -536,9 +566,10 @@ async function omniboxSuggestions(text: string): Promise<Browser.omnibox.Suggest
   if (!(await isUnlocked())) return [{ content: UNLOCK_SUGGESTION, description: escapeMarkup(t('vault.omniboxUnlock')) }];
   const found = await allEntries();
   if (!found) return [{ content: UNLOCK_SUGGESTION, description: escapeMarkup(t('vault.omniboxUnlock')) }];
+  const tab = await activeTab();
   const seen = new Set<string>();
   const out: Browser.omnibox.SuggestResult[] = [];
-  for (const e of searchEntries(found.entries, text, 12)) {
+  for (const e of searchEntries(found.entries, text, 12, tab?.url ?? '')) {
     const content = destination(e);
     if (seen.has(content)) continue;
     seen.add(content);
@@ -560,6 +591,19 @@ async function omniboxEntered(text: string, disposition: string): Promise<void> 
 
 async function onMessage(msg: BackgroundMessage): Promise<unknown> {
   switch (msg.type) {
+    case 'connect': {
+      // Run redeem + initial unlock in the background so closing the popup
+      // mid-connect never leaves the connection locked or without proHint.
+      const result = await redeem(msg.code, msg.secret);
+      if (!result.ok) return result satisfies ConnectMessageResult;
+      await clearConnectDraft();
+      if (result.proof) await unlock({ proof: result.proof }).catch(() => undefined);
+      return {
+        ok: true,
+        connection: result.connection,
+        proof: result.proof ? bytesToBase64(result.proof) : null,
+      } satisfies ConnectMessageResult;
+    }
     case 'save':
       return saveClip(msg.request);
     case 'saveTabs':
@@ -576,20 +620,32 @@ async function onMessage(msg: BackgroundMessage): Promise<unknown> {
       return saveSsh(msg.request);
     case 'saveSshEdit':
       return saveSshEdit(msg.request);
+    case 'saveIdentity':
+      return saveIdentity(msg.request);
+    case 'saveIdentityEdit':
+      return saveIdentityEdit(msg.request);
     case 'savePasskey':
       // The page gets the credential only once the row is on the server (P24).
       return passkeysReleased()
         ? savePasskeyFor(msg.id, { kind: 'credential', credential: msg.credential }, () => saveLoginEdit({ ...msg.request, mustSend: true }), { state: 'failed' as const })
         : null;
+    case 'clearPasskeyHolds':
+      if (passkeysReleased()) await clearSiteHoldsForOrigin(msg.origin);
+      return true;
     case 'saveNote':
       return saveNote(msg.request);
     case 'flush':
       return flush();
     case 'fill':
-      return runFill(msg.item, msg.tabId);
+      // From a row of the window, which names the site an equivalent login
+      // was saved for: the one place a tier-1 match may fill, and only on
+      // the page the window showed the row for.
+      return runFill(msg.item, msg.tabId, { allowDomainMismatch: msg.allowDomainMismatch === true, minTier: 1, pageUrl: msg.pageUrl });
     case 'copy':
       if (msg.clearAfter) await clearLater(msg.text);
       return true;
+    case 'getAddLoginPrefill':
+      return getAddLoginPrefillForTab(msg.tabId);
   }
 }
 
@@ -597,12 +653,35 @@ export default defineBackground(() => {
   // Before anything else: the stored connection and keys are for the
   // extension's own pages and this worker, not for its scripts in pages.
   closeStorageToPageScripts();
-  // The passkey scripts exist on pages only while the switch is on (review 9),
-  // this browser is connected with logins and "Offer passkeys" is on. A change
-  // of the setting or of the connection applies at once, to pages loaded after it.
-  const syncScripts = () =>
+  // Wire inline autofill menu controller & fill suppression hook (decision E18).
+  configureInlineBg({
+    openPopupOn: (route) => openPopupOn(route.view, route.url, route.query, route.itemId),
+  });
+  configureNotifyBg({
+    openPopupOn: (route) => openPopupOn(route.view, route.url, route.query, route.itemId),
+  });
+  registerInlineFillHook((tabId) => suppressInlineForTab(tabId));
+  // Track whether inline scripts were previously off so switching them on
+  // injects right into the currently active tab without a reload.
+  let inlineWasWanted: boolean | null = null;
+  // The passkey & inline scripts exist on pages only while wanted. A change
+  // of the setting or of the connection applies at once.
+  const syncScripts = (injectOpenTabs = false) =>
     void Promise.all([readConnection(), readPrefs()])
-      .then(([connection, prefs]) => syncPasskeyScripts(passkeyScriptsWanted(passkeysReleased(), connection, prefs), PASSKEY_MATCHES, PASSKEY_EXCLUDES))
+      .then(async ([connection, prefs]) => {
+        await syncPasskeyScripts(passkeyScriptsWanted(passkeysReleased(), connection, prefs), PASSKEY_MATCHES, PASSKEY_EXCLUDES);
+        const wantInline = inlineScriptsWanted(connection, prefs);
+        await syncInlineScripts(wantInline);
+        if (!wantInline && inlineWasWanted === true) {
+          await teardownAllInlineOverlays();
+        } else {
+          if (prefs.inlineMenu === 'off') await teardownAllInlineOverlays();
+          if (wantInline && (inlineWasWanted === false || injectOpenTabs)) {
+            await injectInlineIntoActiveTab(true);
+          }
+        }
+        inlineWasWanted = wantInline;
+      })
       .catch(() => undefined);
   syncScripts();
   // The chosen lock time drives the idle detection (the browser's default
@@ -610,13 +689,26 @@ export default defineBackground(() => {
   void applyLockTime();
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && 'prefs' in changes) void applyLockTime();
-    if (area === 'local' && ('prefs' in changes || 'connection' in changes)) syncScripts();
+    if (area === 'local' && ('prefs' in changes || 'connection' in changes)) syncScripts(true);
+    if (area === 'session' && SESSION_KEY in changes) {
+      void onInlineSessionChanged();
+      void onNotifySessionChanged();
+    }
     // The vault opened, closed, pulled, edited or disconnected: the Copy login rows follow.
     if ((area === 'session' && SESSION_KEY in changes) || (area === 'local' && (ROWS_KEY in changes || PENDING_KEY in changes || 'connection' in changes))) refreshMenus();
   });
-  browser.runtime.onInstalled.addListener(() => refreshMenus());
+  browser.runtime.onInstalled.addListener(() => {
+    syncScripts();
+    void Promise.all([readConnection(), readPrefs()])
+      .then(([connection, prefs]) => {
+        if (inlineScriptsWanted(connection, prefs)) return injectInlineIntoActiveTab(true);
+      })
+      .catch(() => undefined);
+    refreshMenus();
+  });
   onMarkEnd(refreshMenus);
   browser.runtime.onStartup.addListener(() => {
+    syncScripts();
     refreshMenus();
     void flush();
   });
@@ -637,42 +729,57 @@ export default defineBackground(() => {
       lastActiveUrl = change.url;
       refreshMenus();
     }
+    if (change.status === 'loading') {
+      clearAutoFillTab(id);
+    }
+    if (change.status === 'loading' && change.url) {
+      clearInlineTab(id);
+      clearNotifyTab(id);
+    }
+    if (change.status === 'complete' && tab.active && tab.url) {
+      void maybeAutofillOnPageLoad(id, tab.url);
+    }
+    void onNotifyTabUpdated(id, change, tab.url);
     // A page that went away takes its passkey request with it. Firefox names
     // no document, so a new load of the tab stands in (Chrome: the door).
     if (import.meta.env.FIREFOX && change.status === 'loading' && passkeysReleased()) void dropTabRequests(id);
   });
-  if (passkeysReleased()) {
-    browser.tabs.onRemoved.addListener((id) => void dropTabRequests(id));
-    // The popup holds a port for the request it shows: a window closed with
-    // no answer is a dismissal, answered here (section 5.4).
-    browser.runtime.onConnect.addListener((port) => {
-      // An own page by its address: a popup window carries `sender.tab` too.
-      const own = fromOwnPage(port.sender, browser.runtime.id, browser.runtime.getURL('/'));
-      if (!own || !port.name.startsWith(PROMPT_PORT)) return;
-      const id = port.name.slice(PROMPT_PORT.length);
-      const isWindow = (() => {
-        try { return !!port.sender?.url && new URL(port.sender.url).searchParams.get('window') === '1'; }
-        catch { return false; }
-      })();
-      // A toolbar popup that finished booting after we already fell back to a
-      // standalone window is superseded (even if the window already connected):
-      // tell it to close quietly and ignore its disconnect so it cannot cancel
-      // the live window or start cooldown.
-      if (windowFallbackPrompts.has(id) && !isWindow) {
-        try { port.postMessage({ superseded: true }); } catch { /* ignore */ }
-        return;
-      }
-      connectedPrompts.add(id);
-      promptWaiters.get(id)?.();
-      promptWaiters.delete(id);
-      port.onDisconnect.addListener(() => {
-        connectedPrompts.delete(id);
-        if (windowFallbackPrompts.has(id) && !isWindow) return;
-        windowFallbackPrompts.delete(id);
-        void onPromptGone(id);
-      });
+  browser.tabs.onRemoved.addListener((id) => {
+    clearAutoFillTab(id);
+    clearInlineTab(id);
+    void onNotifyTabRemoved(id);
+    if (passkeysReleased()) void dropTabRequests(id);
+  });
+  browser.runtime.onConnect.addListener((port) => {
+    if (onNotifyPortConnect(port)) return;
+    if (onInlinePortConnect(port)) return;
+    if (!passkeysReleased()) return;
+    // An own page by its address: a popup window carries `sender.tab` too.
+    const own = fromOwnPage(port.sender, browser.runtime.id, browser.runtime.getURL('/'));
+    if (!own || !port.name.startsWith(PROMPT_PORT)) return;
+    const id = port.name.slice(PROMPT_PORT.length);
+    const isWindow = (() => {
+      try { return !!port.sender?.url && new URL(port.sender.url).searchParams.get('window') === '1'; }
+      catch { return false; }
+    })();
+    // A toolbar popup that finished booting after we already fell back to a
+    // standalone window is superseded (even if the window already connected):
+    // tell it to close quietly and ignore its disconnect so it cannot cancel
+    // the live window or start cooldown.
+    if (windowFallbackPrompts.has(id) && !isWindow) {
+      try { port.postMessage({ superseded: true }); } catch { /* ignore */ }
+      return;
+    }
+    connectedPrompts.add(id);
+    promptWaiters.get(id)?.();
+    promptWaiters.delete(id);
+    port.onDisconnect.addListener(() => {
+      connectedPrompts.delete(id);
+      if (windowFallbackPrompts.has(id) && !isWindow) return;
+      windowFallbackPrompts.delete(id);
+      void onPromptGone(id);
     });
-  }
+  });
   browser.windows.onFocusChanged.addListener((id) => {
     const wasNone = prevWindowId === browser.windows.WINDOW_ID_NONE;
     prevWindowId = id;
@@ -691,6 +798,17 @@ export default defineBackground(() => {
     // The fill script's answer to a probe: it comes from inside a site, so
     // it has its own door, which checks it against the run that asked.
     if ((msg as { type?: string } | null)?.type === 'fillProbe') return void onFillProbe(msg, sender);
+    if ((msg as { type?: string } | null)?.type === 'fillIdentityProbe') return void onIdentityFillProbe(msg, sender);
+    // Inline autofill content-script messages (checked against sender.id, tab.url, frameId).
+    const msgType = (msg as { type?: unknown } | null)?.type;
+    if (typeof msgType === 'string' && msgType.startsWith('inline:')) {
+      void onInlineFieldMessage(msg as unknown as InlineFieldMessage, sender).then(sendResponse, () => sendResponse(undefined));
+      return true;
+    }
+    if (typeof msgType === 'string' && msgType.startsWith('notify:')) {
+      void onNotifyMessage(msg as unknown as NotifyFieldMessage, sender).then(sendResponse, () => sendResponse(undefined));
+      return true;
+    }
     // The passkey relay's request and abort come from inside a site too:
     // their door checks the sender as the browser reports it. Off until the
     // release switch is on, so the relay's call finds no answer.
@@ -723,6 +841,7 @@ export default defineBackground(() => {
   browser.commands.onCommand.addListener((command) => {
     // Before any await: the key press is what lets the popup open.
     if (command === 'new-note') openPopupOn('note', '');
+    else if (command === 'add-login') openPopupOn('addLogin', '');
     else if (command === 'save-tabs') openPopupOn('saveTabs', '');
     else if (command === 'copy-login') void fillLoginShortcut();
     else if (command === 'save-bookmark') void activeTab().then(bookmarkTab);

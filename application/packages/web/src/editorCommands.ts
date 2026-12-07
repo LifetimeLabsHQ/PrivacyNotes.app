@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { Editor } from '@tiptap/core';
 import type { IconProps } from './icons';
 import { formatInstant } from './intlFormat';
+import { shouldFocusEditorOnAction } from './softKeyboard';
 
 /**
  * The editor's own commands, for command mode and the keys: find, replace,
@@ -52,11 +53,64 @@ export function getLiveEditorActions(): readonly LiveEditorAction[] {
   return liveActionsGetter ? liveActionsGetter() : [];
 }
 
+let textInserter: ((text: string) => void) | null = null;
+
+/** Registers the active editable editor's plain-text inserter (rich editor or Markdown source). */
+export function registerEditorTextInserter(insert: (text: string) => void): () => void {
+  textInserter = insert;
+  return () => {
+    if (textInserter === insert) textInserter = null;
+  };
+}
+
+/** True while an editable note editor is mounted and ready to accept inserted text from Ninja. */
+export function canInsertEditorText(): boolean {
+  return textInserter !== null;
+}
+
+/** Inserts plain text (or paragraph blocks separated by blank lines) into the active note editor. */
+export function insertEditorPlainText(text: string): boolean {
+  if (!textInserter) return false;
+  textInserter(text);
+  return true;
+}
+
+/**
+ * Insert plain text (never parsed as Markdown) at the caret. Text split on
+ * blank lines (`\n\n`) inserts as separate paragraphs when outside a table cell;
+ * single-paragraph text inserts inline at the caret.
+ */
+export function insertPlainText(editor: Editor, text: string): void {
+  const paragraphs = text.split('\n\n').filter(Boolean);
+  if (paragraphs.length === 0) return;
+  const $from = editor.state.selection.$from;
+  let inCell = false;
+  for (let d = $from.depth; d > 0; d--) {
+    const name = $from.node(d).type.name;
+    if (name === 'tableCell' || name === 'tableHeader') {
+      inCell = true;
+      break;
+    }
+  }
+  const chain = editor.chain();
+  const runChain = shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain;
+  if (paragraphs.length === 1 || inCell) {
+    runChain.insertContent({ type: 'text', text: paragraphs.join(' ') }).run();
+    return;
+  }
+  runChain
+    .insertContent(paragraphs.map((p) => ({ type: 'paragraph', content: [{ type: 'text', text: p }] })))
+    .run();
+}
+
 /**
  * The date, or the date and time, in this device's date settings, at the caret
  * as plain text. A text node, not a string: the editor reads a string as
  * Markdown, and "6. Okt. 2026" is a numbered list there.
  */
 export function insertDateText(editor: Editor, style: 'date' | 'dateTime'): void {
-  editor.chain().focus().insertContent({ type: 'text', text: formatInstant(new Date(), style) }).run();
+  const chain = editor.chain();
+  (shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain)
+    .insertContent({ type: 'text', text: formatInstant(new Date(), style) })
+    .run();
 }

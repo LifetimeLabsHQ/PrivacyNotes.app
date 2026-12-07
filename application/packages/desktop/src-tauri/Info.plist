@@ -17,7 +17,7 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>PrivacyNotes uses the camera to scan sign-in QR codes and pages.</string>
+	<string>PrivacyNotes uses the camera to scan sign-in and 2FA QR codes and pages.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>PrivacyNotes uses the microphone only when you record an audio note. The recording is encrypted on this device before it is stored or synced.</string>
 	<key>NSFaceIDUsageDescription</key>

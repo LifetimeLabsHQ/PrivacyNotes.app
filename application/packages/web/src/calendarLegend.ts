@@ -1,5 +1,17 @@
 import { useMemo, useSyncExternalStore } from 'react';
-import type { DayKind } from './notesViewUtils';
+import type { DayIndex, DayKind } from './notesViewUtils';
+
+/** Every calendar kind in legend order, shared by the grid and the list view. */
+export const CALENDAR_KINDS: readonly DayKind[] = ['event', 'note', 'task', 'journal', 'contact', 'vault'];
+
+/** Filter a `DayIndex` by the legend's hidden kinds. Returns `index` unchanged when nothing is hidden. */
+export function filterDayIndex(index: DayIndex, hiddenKinds: ReadonlySet<DayKind>): DayIndex {
+  if (hiddenKinds.size === 0) return index;
+  return {
+    has: (day) => index.has(day) && index.entriesOf(day).some((e) => !hiddenKinds.has(e.kind)),
+    entriesOf: (day) => index.entriesOf(day).filter((e) => !hiddenKinds.has(e.kind)),
+  };
+}
 
 /**
  * The Calendar legend's two device-local lists, one store each over one
@@ -31,6 +43,7 @@ function deviceList(key: string) {
 
 const hiddenKinds = deviceList('privacynotes.calendarHiddenKinds');
 const shownTrackers = deviceList('privacynotes.calendarTrackers');
+const wellnessMark = deviceList('privacynotes.calendarWellness');
 
 export function readHiddenKinds(): DayKind[] {
   return hiddenKinds.read().split(',').filter(Boolean) as DayKind[];
@@ -55,4 +68,16 @@ export function useCalendarTrackers(): string[] {
 }
 export function setCalendarTrackers(ids: readonly string[]): void {
   shownTrackers.set([...new Set(ids)]);
+}
+
+/** Whether Calendar shows one calm wellness mark per tracked/health-synced day
+ *  when no specific trackers are pinned (default ON; stored as '0' when off). */
+export function readCalendarWellness(): boolean {
+  return wellnessMark.read() !== '0';
+}
+export function useCalendarWellness(): boolean {
+  return wellnessMark.useRaw() !== '0';
+}
+export function setCalendarWellness(on: boolean): void {
+  wellnessMark.set(on ? [] : ['0']);
 }

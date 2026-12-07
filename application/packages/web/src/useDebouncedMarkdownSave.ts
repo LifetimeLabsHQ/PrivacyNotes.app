@@ -4,6 +4,7 @@ import { cleanEmptyTaskItems, collapseMediaGaps } from './editorExtensions';
 import { stashPendingEdit } from './flushStash';
 import { isWipeSignOutActive } from './liveSignIn';
 import { writeDocCacheFromEditor } from './editorDocCache';
+import { holdPending, noteEdited, settlePending, type PendingHold } from './editorMergeGuard';
 
 /** Cancel the save still waiting (a debounce, or a large note's frame) and
  *  say whether there was one, so the caller serializes in its place. */
@@ -22,6 +23,7 @@ function useFlushOnExitEffects(
   frameRef: { current: number | null },
   onChangeRef: { current: (markdown: string) => void },
   noteIdRef: { current: string | undefined },
+  hold: PendingHold,
 ) {
   // On unmount, flush any pending change so it doesn't get lost when
   // switching notes mid-type: a debounce still waiting, or a large note's
@@ -38,13 +40,17 @@ function useFlushOnExitEffects(
   useEffect(() => {
     const editorInstance = editor;
     return () => {
-      if (!takePendingSave(debounceRef, frameRef) || !editorInstance) return;
-      if (isWipeSignOutActive()) return;
       try {
-        const md: string = collapseMediaGaps(cleanEmptyTaskItems(editorInstance.storage.markdown.getMarkdown()));
-        onChangeRef.current(md);
-        writeDocCacheFromEditor(noteIdRef.current, md, editorInstance);
-      } catch { /* editor already destroyed */ }
+        if (!takePendingSave(debounceRef, frameRef) || !editorInstance) return;
+        if (isWipeSignOutActive()) return;
+        try {
+          const md: string = collapseMediaGaps(cleanEmptyTaskItems(editorInstance.storage.markdown.getMarkdown()));
+          onChangeRef.current(md);
+          writeDocCacheFromEditor(noteIdRef.current, md, editorInstance);
+        } catch { /* editor already destroyed */ }
+      } finally {
+        settlePending(hold, debounceRef, frameRef);
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);
@@ -55,16 +61,20 @@ function useFlushOnExitEffects(
   useEffect(() => {
     if (!editor) return;
     const flush = () => {
-      if (takePendingSave(debounceRef, frameRef)) {
-        if (isWipeSignOutActive()) return;
-        const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
-        // Synchronous last-chance copy FIRST: the onChange save path is
-        // async and a closing tab dies before its IndexedDB write
-        // commits (measured: edits in the final ~300 ms were lost).
-        // reconcileFlushStash() folds this back in at next boot.
-        if (noteIdRef.current) stashPendingEdit(noteIdRef.current, md);
-        onChangeRef.current(md);
-        writeDocCacheFromEditor(noteIdRef.current, md, editor);
+      try {
+        if (takePendingSave(debounceRef, frameRef)) {
+          if (isWipeSignOutActive()) return;
+          const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
+          // Synchronous last-chance copy FIRST: the onChange save path is
+          // async and a closing tab dies before its IndexedDB write
+          // commits (measured: edits in the final ~300 ms were lost).
+          // reconcileFlushStash() folds this back in at next boot.
+          if (noteIdRef.current) stashPendingEdit(noteIdRef.current, md);
+          onChangeRef.current(md);
+          writeDocCacheFromEditor(noteIdRef.current, md, editor);
+        }
+      } finally {
+        settlePending(hold, debounceRef, frameRef);
       }
     };
     // beforeunload must be synchronous (page is closing, async won't fire).
@@ -103,16 +113,20 @@ export function editDelay(size: number): number {
 }
 
 export function useDebouncedMarkdownSave({
-  value,
   onChange,
   readOnly,
   noteId,
+  mergeGuardId,
 }: {
-  value: string;
+  /** Retained for caller symmetry with Editor; Editor is uncontrolled and keyed per mount. */
+  value?: string;
   onChange: (markdown: string) => void;
   readOnly: boolean;
   /** Enables the synchronous flush stash on tab close - see flushStash.ts. */
   noteId?: string;
+  /** The note this editor shows, for the sync's merge guard only, when
+   *  `noteId` is left out (the Markdown view's preview). */
+  mergeGuardId?: string;
 }) {
   const debounceRef = useRef<number | null>(null);
   /** A large note's save that waits for the next frame (see onUpdate). */
@@ -123,15 +137,19 @@ export function useDebouncedMarkdownSave({
   onChangeRef.current = onChange;
   const noteIdRef = useRef(noteId);
   noteIdRef.current = noteId;
-  // Suppress onUpdate during TipTap's initial content parse. Without this,
-  // markdown round-trip normalization (especially task lists) fires onChange
-  // on mount, bumping updatedAt and re-sorting the list.
+  // This editor's entry in the list of notes with typing not saved yet.
+  const holdRef = useRef<PendingHold>({ token: Symbol('pendingSave'), noteId: undefined });
+  const guardId = noteId ?? mergeGuardId;
+  // Suppress onUpdate during TipTap's initial content parse only. Editor is
+  // uncontrolled and keyed by noteId + editorRevision, so `value` prop updates
+  // from flushEditingBody() at sync start do not re-parse the doc and must not
+  // re-arm this guard (re-arming dropped keystrokes typed in that frame).
   const mountedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = false;
     const id = requestAnimationFrame(() => { mountedRef.current = true; });
     return () => cancelAnimationFrame(id);
-  }, [value]);
+  }, []);
 
   const onUpdate = ({ editor, transaction, appendedTransactions }: EditorEvents['update']) => {
     if (readOnly) return;
@@ -154,20 +172,30 @@ export function useDebouncedMarkdownSave({
         if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
         frameRef.current = requestAnimationFrame(() => {
           frameRef.current = null;
+          try {
+            const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
+            onChange(md);
+            writeDocCacheFromEditor(noteId, md, editor);
+          } finally {
+            settlePending(holdRef.current, debounceRef, frameRef);
+          }
+        });
+      } else {
+        try {
           const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
           onChange(md);
           writeDocCacheFromEditor(noteId, md, editor);
-        });
-      } else {
-        const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
-        onChange(md);
-        writeDocCacheFromEditor(noteId, md, editor);
+        } finally {
+          settlePending(holdRef.current, debounceRef, frameRef);
+        }
       }
     }, editDelay(docSize));
+    holdPending(holdRef.current, guardId);
+    if (guardId !== undefined) noteEdited(guardId);
   };
 
   const useFlushOnExit = (editor: TipTapEditor | null) =>
-    useFlushOnExitEffects(editor, debounceRef, frameRef, onChangeRef, noteIdRef);
+    useFlushOnExitEffects(editor, debounceRef, frameRef, onChangeRef, noteIdRef, holdRef.current);
 
   // Synchronous flush for callers that swap the editor out in the SAME
   // event (the Formatted/Markdown mode toggle). The unmount flush above
@@ -177,10 +205,14 @@ export function useDebouncedMarkdownSave({
   // deferral here on purpose: the serialized body must exist before the
   // re-render, and a one-off click can afford the serialization cost.
   const flushNow = useCallback((editor: TipTapEditor) => {
-    if (!takePendingSave(debounceRef, frameRef)) return;
-    const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
-    onChangeRef.current(md);
-    writeDocCacheFromEditor(noteIdRef.current, md, editor);
+    try {
+      if (!takePendingSave(debounceRef, frameRef)) return;
+      const md: string = collapseMediaGaps(cleanEmptyTaskItems(editor.storage.markdown.getMarkdown()));
+      onChangeRef.current(md);
+      writeDocCacheFromEditor(noteIdRef.current, md, editor);
+    } finally {
+      settlePending(holdRef.current, debounceRef, frameRef);
+    }
   // Everything read inside is a ref - stable by contract.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

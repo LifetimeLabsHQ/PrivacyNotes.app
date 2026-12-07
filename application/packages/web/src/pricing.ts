@@ -3,7 +3,7 @@
  * Update HERE when prices change - all UI references import from this file.
  *
  * Server-side mirrors (require manual migration / edge-function redeploy):
- *   - quota_limits_for_pubkey(): 50 MB free / 1 GB Pro (schema.sql, migration 0182)
+ *   - quota_limits_for_pubkey(): 50 MB / 10k items free, 1 GB / 100k items Pro (schema.sql, migrations 0182, 0204)
  *   - admin_dashboard_overview(): early_supporters < threshold, remaining = limit - count
  *   - paddle-webhook/index.ts: ?? PRO_PRICE_CENTS fallback
  */
@@ -43,6 +43,11 @@ export function isPro1GbUpgradeBannerActive(proCreatedAt: string | null | undefi
 export const FREE_BASE_STORAGE_BYTES = 50_000_000;
 export const PRO_BASE_STORAGE_GB = 1;
 export const PRO_BASE_STORAGE_BYTES = PRO_BASE_STORAGE_GB * 1_000_000_000;
+
+/** Live synced item count ceilings per tier (Trash included). */
+// Spec: docs/internal/pro-features.md (Free: 10,000 items; Pro: 100,000 items)
+export const FREE_MAX_NOTES = 10_000;
+export const PRO_MAX_NOTES = 100_000;
 
 /**
  * Storage add-on packages. Pro-only, recurring yearly, additive to the

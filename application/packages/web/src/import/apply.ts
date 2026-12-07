@@ -1,6 +1,6 @@
 import { db, type LocalNote } from '../db';
 import { carrySideField } from '../localSeal';
-import { nextStamp } from '../notesRepo';
+import { markCopiesPinProtected, nextStamp } from '../notesRepo';
 import { oneLineTitle } from '../oneLineTitle';
 import { linkDedupeKey, parseLinkBody } from '../linkBody';
 import { addToContactMatchIndex, contactMatches, emptyContactMatchIndex } from '../contactBody';
@@ -365,7 +365,7 @@ export async function applyImport(
   });
 
   try {
-    await db.transaction('rw', [db.notes, db.imageCache, db.imageDedup, db.attachmentCache, db.attachmentDedup], async () => {
+    await db.transaction('rw', [db.notes, db.replacedCopies, db.imageCache, db.imageDedup, db.attachmentCache, db.attachmentDedup], async () => {
       for (const blob of staged) {
         if (blob.image) {
           await db.imageCache.put({ id: blob.uuid, data: blob.data, cachedAt: now });
@@ -376,6 +376,9 @@ export async function applyImport(
         }
       }
       await db.notes.bulkPut(rows);
+      // A restore that puts a live note behind the PIN marks the copies this
+      // device kept of it (replacedCopies.ts), as every PIN writer does.
+      await markCopiesPinProtected(rows.filter((r) => r.pinProtected === 1).map((r) => r.id));
     });
   } catch (err) {
     errors.push(

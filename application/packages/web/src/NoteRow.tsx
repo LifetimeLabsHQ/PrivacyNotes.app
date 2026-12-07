@@ -1,4 +1,6 @@
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { parsePersonaBody, personaFullName } from './personaBody';
+import { usePersonaOf, type PersonaChip } from './personaLinksContext';
+import React, { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { activeLocale } from './languages';
@@ -6,7 +8,7 @@ import type { LocalNote } from './db';
 import type { ListPrefs } from './listPrefs';
 import { deriveDisplayTitle, deriveExcerpt, editedAtOf, emptyExcerptLabel, entryDayOf, rowSizeLabel, fileCount, pictureCount, isCheckIn, noteLinkName, type DayKind } from './notesViewUtils';
 import { CheckInUnitsContext, checkInSummary } from './checkIn';
-import { CheckInGlyph, CheckInRowIcon } from './moodMark';
+import { CheckInGlyph } from './moodMark';
 import type { JournalTrackerData } from './trackerTypes';
 import { formatDay, formatInstant, toLocalIso, useDateFormatKey } from './intlFormat';
 import { noteLinkTarget } from './noteLinks';
@@ -15,13 +17,15 @@ import { Favicon } from './VaultItem';
 import { parseLoginBody } from './LoginForm';
 import { loginHasPasskey } from './loginBody';
 import { vaultExpiryDay, vaultExpiryStatus, type VaultExpiryStatus } from './vaultExpiry';
+import { hasVaultFiles, vaultFiles } from './vaultBody';
 import { VaultExpiryBadge } from './VaultExpiryBadge';
 import { OverflowTip } from './OverflowTip';
 import { domainFromUrlString } from './favicon';
 import { parseLinkBody, linkDomain } from './linkBody';
-import { contactHue, contactInitials, contactInitialsFor, parseContactBody } from './contactBody';
+import { contactHue, contactInitials, parseContactBody } from './contactBody';
 import { loadEncryptedImageUrl } from './EncryptedImage';
-import { Archive, Book, CalendarDots, CheckSquare, File, Fingerprint, Flag, Image, MusicNotes, Key, CreditCard, Lock, Globe, BookmarkSimple, User, Scribble, type Icon } from './icons';
+import { Archive, Book, CalendarDots, CheckSquare, ClipboardText, File, Fingerprint, Flag, IdentificationCard, Image, MusicNotes, Key, CreditCard, Lock, Globe, BookmarkSimple, Terminal, User, WifiHigh, Scribble, Shapes, NEW_GLYPHS, type Icon, UserCircleDashed } from './icons';
+import { CANVAS_KIND_META, canvasItemKindOf, canvasSubtitle } from './canvas/meta';
 import { priorityOfTrackers, taskPriorityLabel, taskPriorityToneClass, type TaskPriority } from './taskPrioritySyntax';
 import { useFolderName } from './folderNames';
 import { ChipFilterContext } from './chipFilter';
@@ -29,14 +33,16 @@ import { sortTags } from './notesRepo';
 import { usePushFailure } from './pushFailures';
 import { FolderGlyph, PathGlyph, TagMark, itemLookDraw, useNoteIconPaths, useNoteLook } from './looks/LookGlyph';
 import type { LookArt } from './looks/lookIconsLoader';
-import { ItemRow, ValueBadge, applyCompactRows, type ItemFlag, type ItemMark, type ItemRootProps, type ItemState, type ListItem } from './listItem';
+import { ChipsOneLineContext, ItemRow, ValueBadge, shownFlags, type ItemFlag, type ItemRootProps, type ItemState, type ListItem } from './listItem';
 import type { PillTone } from './trackerTone';
 import { isSameOriginPath } from './sameOriginPath';
 import { attachmentLinks } from './fileNames';
-import { useCompactRows } from './viewMode';
 import { scheduleOf } from './schedule';
 import { useIsTouchDevice } from './useIsMobile';
 import { SwipeRowActionsContext } from './swipeRow';
+
+// The persona picture's drawing code loads only when a persona row shows.
+const PersonaAvatar = lazy(() => import('./PersonaAvatar').then((m) => ({ default: m.PersonaAvatar })));
 
 
 export interface NoteRowProps {
@@ -71,10 +77,9 @@ export interface NoteRowProps {
   /** The list holds one type only, so the type icon only repeats it and
    *  goes. An icon set on the note stays. Spec: issue #618. */
   hideTypeIcon?: boolean;
-  /** The list mixes types (All, Pinned, Archive, Trash), so a row whose
-   *  icon does not name its type wears a type mark that does.
-   *  Spec: docs/internal/design/ui-patterns.md section 78. */
-  typeMarks?: boolean;
+  /** The row sits under the Pinned header or in the Pinned view, where a pin
+   *  on it only repeats the list. Spec: docs/internal/design/ui-patterns.md section 224 */
+  underPinned?: boolean;
   /** Use sortField-aware date label. Default false (always "Modified"). */
   sortAwareDate?: boolean;
   /** The Journals pillar: the created sort shows the day an entry is for. */
@@ -130,10 +135,9 @@ export function useNoteItem(p: NoteRowProps): ListItem {
     trashTint = false,
     showArchived = false,
     hideTypeIcon = false,
-    typeMarks = false,
+    underPinned = false,
   } = p;
   const { t } = useTranslation('notes');
-  const compactRows = useCompactRows();
   // Subscribed per item: the set changes once per pass at most, and only when
   // a note's verdict changes, so this costs nothing while idle.
   const pushFailure = usePushFailure(n.id);
@@ -144,7 +148,9 @@ export function useNoteItem(p: NoteRowProps): ListItem {
   // photo, in every layout; the trash keeps its amber type icons.
   const iconPaths = useNoteIconPaths(n.id, n);
   const ownIcon = trashTint ? null : iconPaths;
-  const isVault = n.type === 'login' || n.type === 'card' || n.type === 'ssh-key';
+  const isVault = n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona';
+  // A linked login names its persona, unless the login is gated (the index never reads a gated login).
+  const linkedPersona = usePersonaOf(n, locked || n.type !== 'login');
   const locale = activeLocale();
   const displayTitle = useMemo(() => deriveDisplayTitle(n, locked), [n, locked, locale]);
   const excerpt = useMemo(() => deriveExcerpt(n, listPrefs.longPreview), [n, listPrefs.longPreview, locale]);
@@ -162,11 +168,11 @@ export function useNoteItem(p: NoteRowProps): ListItem {
   // none while it is behind the PIN; the reminders are the alerts of its
   // schedule. The pictures are the inline ones, apart from the files.
   // Spec: issues #627 and #759.
-  const counts = useMemo(() => ({
-    files: locked || n.type === 'file' ? 0 : fileCount(n.body),
-    pictures: locked || n.type === 'file' ? 0 : pictureCount(n.body),
+  const counts = useMemo(() => (listPrefs.showStatus ? {
+    files: locked || n.type === 'file' ? 0 : (hasVaultFiles(n.type) ? vaultFiles(n.body).length : fileCount(n.body)),
+    pictures: locked || n.type === 'file' || hasVaultFiles(n.type) ? 0 : pictureCount(n.body),
     reminders: scheduleOf(n.trackers, n.type)?.alerts?.length ?? 0,
-  }), [n, locked]);
+  } : undefined), [n, locked, listPrefs.showStatus]);
   /** Favicon for the mini glyph - bookmarks and logins only, never in trash
    *  (the boxed chip drops the favicon there too, for the amber icon), and
    *  never behind the PIN, where the address is the content the gate keeps. */
@@ -204,46 +210,52 @@ export function useNoteItem(p: NoteRowProps): ListItem {
     return { row: formatInstant(at, 'row'), tile: formatInstant(at, 'tile') };
   }, [n, created, dateFormatKey, entryDay, noteDay, noteSchedule?.end]);
 
+  const folderName = useFolderName(n.folderId);
+  const priority = !locked ? priorityOfTrackers(n.trackers as Record<string, unknown> | undefined) : null;
   const flags: ItemFlag[] = [];
   if (pushFailure) flags.push('notBackedUp');
-  if (showTypeIcons && n.starred === 1) flags.push('pinned');
+  if (showTypeIcons && n.starred === 1 && !underPinned) flags.push('pinned');
   if (n.pinProtected === 1) flags.push('pinProtected');
   if (n.locked === 1) flags.push('readOnly');
   if (showArchived && n.archived === 1) flags.push('archived');
 
-  return applyCompactRows({
+  const canvasKind = !locked ? canvasItemKindOf(n) : null;
+  const canvasLine = canvasKind ? canvasSubtitle(n, t) : '';
+  // The glyph names the kind where the type alone does not: a canvas item's
+  // kind, a file's (picture, sound, document). Behind the PIN it reads neither.
+  const cardOverride = canvasKind && n.type === 'canvas'
+    ? CANVAS_KIND_META[canvasKind].Glyph
+    : n.type === 'file' && !locked
+    ? fileGlyph(fileMimeFromBody(n.body))
+    : undefined;
+
+  return {
     id: n.id,
-    icon: ownIcon
-      ? <NoteIconBox type={n.type} paths={ownIcon} />
-      : checkIn?.mood != null
-      ? <CheckInRowIcon mood={checkIn.mood} />
-      : hideTypeIcon
+    // The icon set on the note wins, then the mood face of a check-in, then a
+    // contact's photo. A list of one type shows no type glyph (issue #618).
+    glyph: !listPrefs.showIcon
       ? null
-      : <RowIcon note={n} isVault={isVault} isFile={n.type === 'file'} isJournal={n.type === 'journal'} hasTasks={n.type === 'task'} trashTint={trashTint} locked={locked} />,
-    glyph: ownIcon
+      : ownIcon
       ? <CardGlyph type={n.type} paths={ownIcon} />
       : checkIn?.mood != null
       ? <CheckInGlyph mood={checkIn.mood} />
-      : hideTypeIcon
-      ? null
-      : <CardGlyph type={n.type} domain={faviconDomain} />,
-    compactIcon: ownIcon
-      ? <span className={`shrink-0 inline-flex rounded-[4px] ${typeGlyph(n.type).color}`} aria-hidden="true"><PathGlyph paths={ownIcon} size={COMPACT_PICTURE_PX} /></span>
-      : <CompactPicture note={n} domain={faviconDomain} hidden={trashTint || locked} />,
+      : contactPhoto(n, trashTint || locked)
+      ?? personaPicture(n, trashTint || locked)
+      ?? (hideTypeIcon ? null : <CardGlyph type={n.type} domain={faviconDomain} override={cardOverride} trash={trashTint} />),
     title: displayTitle,
     preview: listPrefs.showPreview && !locked
-      ? { text: checkIn?.text || excerpt || emptyExcerptLabel(n), long: listPrefs.longPreview, dir: 'auto' }
+      ? { text: checkIn?.text || canvasLine || excerpt || emptyExcerptLabel(n), long: listPrefs.longPreview, dir: 'auto' }
       : null,
     date: listPrefs.showDate ? { label: dateLabel, ...dates } : null,
     size: sizeText,
-    flags,
+    flags: shownFlags(flags, listPrefs.showStatus),
     counts,
-    chips: listPrefs.showTags || hasPasskey || expiryStatus !== null || (!locked && priorityOfTrackers(n.trackers as Record<string, unknown> | undefined) !== null)
-      ? <TagChips tags={listPrefs.showTags ? n.tags : []} folderId={listPrefs.showTags ? n.folderId : null} passkey={hasPasskey} expiry={expiryStatus} priority={!locked ? priorityOfTrackers(n.trackers as Record<string, unknown> | undefined) : null} />
+    // Null when the row draws no chip at all, so the row knows its last line.
+    chips: (listPrefs.showTags && (n.tags.length > 0 || folderName !== null)) || hasPasskey || !!linkedPersona || expiryStatus !== null || priority !== null
+      ? <TagChips tags={listPrefs.showTags ? n.tags : []} folderId={listPrefs.showTags ? n.folderId : null} passkey={hasPasskey} persona={linkedPersona} expiry={expiryStatus} priority={priority} />
       : null,
-    ribbon: typeMarks ? typeMarkOf(n.type, !!ownIcon || checkIn?.mood != null) : null,
     look: look ? { color: look.color, style: look.style, css: itemLookDraw(look).row } : null,
-  }, compactRows);
+  };
 }
 
 /** What a note row or tile hands its root besides the item: the handlers and
@@ -384,100 +396,15 @@ function itemDragProps(
   };
 }
 
-/** 28px icon box rendered for every row type. Color is type-based,
- *  overridden to amber when `trashTint` is true. Vault logins use
- *  favicon instead of a generic icon. */
-function RowIcon({ note, isVault, isFile, isJournal, hasTasks, trashTint, locked, tall = false }: {
-  note: LocalNote;
-  isVault: boolean;
-  isFile: boolean;
-  isJournal: boolean;
-  hasTasks: boolean;
-  trashTint: boolean;
-  /** The note is behind the PIN right now. The chip then reads nothing from
-   *  its body: no photo, no favicon (whose lookup would also send the
-   *  domain out), no file type, and no initials but the stored title's;
-   *  the note's type still shows. */
-  locked: boolean;
-  /** 36px chip spanning the title + sub-line pair (vault logins, bookmarks). */
-  tall?: boolean;
-}) {
-  // Contacts - the round chip: initials, or the photo when there is one.
-  if (note.type === 'contact') {
-    const c = parseContactBody(note.body);
-    return <ContactChip name={deriveDisplayTitle(note, locked)} initials={locked ? contactInitials(note.title) : contactInitialsFor(note.title, c)} photo={locked ? '' : c.photo} size={tall ? 36 : 28} trashTint={trashTint} tile />;
-  }
-  // Bookmarks - favicon chip, globe fallback.
-  // In Trash the link row wears the amber BOOKMARK icon, the same rule
-  // vault logins follow (login icon there, favicon only while live).
-  if (note.type === 'link') return <SiteChip domain={locked ? '' : noteFaviconDomain(note)} tall={tall} trashTint={trashTint} fallback={trashTint ? 'bookmark' : 'globe'} />;
-  // Vault - favicon for logins, colored icon for cards/keys
-  if (isVault) return <VaultRowIcon note={note} trashTint={trashTint} locked={locked} tall={tall} />;
-
-  // Files share one boxed icon with the Files view - see FileTileIcon.
-  if (isFile) return <FileTileIcon mime={locked ? '' : fileMimeFromBody(note.body)} />;
-
-  const { bg, text } = trashTint
-    ? { bg: 'bg-amber-100/80 dark:bg-amber-900/30', text: 'text-warning' }
-    : typeBox(note.type);
-
-  return (
-    <span className={`shrink-0 w-7 h-7 rounded-md ${bg} flex items-center justify-center ${text} mt-px`}>
-      {isJournal ? <Book size={ROW_ICON_PX} /> : note.type === 'event' ? <CalendarDots size={ROW_ICON_PX} /> : note.type === 'drawing' ? <Scribble size={ROW_ICON_PX} /> : hasTasks ? <CheckSquare size={ROW_ICON_PX} /> : <File size={ROW_ICON_PX} />}
-    </span>
-  );
-}
-
-/** The tint and ink of a type's boxed row icon. A type with a picture of its
- *  own (a site icon, a photo, a file) takes the note's accent. */
-function typeBox(type: LocalNote['type']): { bg: string; text: string } {
-  let bg: string;
-  let text: string;
-  if (type === 'journal') {
-    bg = 'bg-purple-100/80 dark:bg-purple-900/30';
-    text = 'text-purple-600 dark:text-purple-400';
-  } else if (type === 'event') {
-    // theme-ok: the event teal, a fixed hue like the journal purple
-    bg = 'bg-teal-100/80 dark:bg-teal-900/30';
-    text = typeGlyph('event').color;
-  } else if (type === 'task') {
-    bg = 'bg-emerald-100/80 dark:bg-emerald-900/30';
-    text = 'text-success';
-  } else {
-    bg = 'bg-accent/10 dark:bg-accent/15';
-    text = 'text-accent';
-  }
-  return { bg, text };
-}
-
-/** The boxed row icon of a note that carries an icon of its own. */
-function NoteIconBox({ type, paths }: { type: LocalNote['type']; paths: LookArt }) {
-  const { bg, text } = typeBox(type);
-  return (
-    <span className={`shrink-0 w-7 h-7 rounded-md ${bg} flex items-center justify-center ${text} mt-px`}>
-      <PathGlyph paths={paths} size={ROW_ICON_PX} />
-    </span>
-  );
-}
-
 /** Extract the MIME type from a file note's single pn:file link. */
 function fileMimeFromBody(body: string): string {
   return (attachmentLinks(body, { acrossLines: true, anyId: true })[0]?.mime ?? '').toLowerCase();
 }
 
-/**
- * Amber boxed file icon - the glyph (image / audio / document) is chosen from
- * the MIME type. Single source of truth for the file tile icon in note rows
- * and cards (via RowIcon) and in the Files view, so the two cannot drift apart.
- */
-export function FileTileIcon({ mime, className = '' }: { mime: string; className?: string }) {
+/** The glyph of a file's kind: a picture, a sound, or a document. */
+export function fileGlyph(mime: string): Icon {
   const m = (mime || '').toLowerCase();
-  const Icon = m.startsWith('image/') ? Image : m.startsWith('audio/') ? MusicNotes : File;
-  return (
-    <span className={`shrink-0 w-7 h-7 rounded-md bg-amber-100/80 dark:bg-amber-900/30 flex items-center justify-center text-warning mt-px ${className}`}>
-      <Icon size={ROW_ICON_PX} />
-    </span>
-  );
+  return m.startsWith('image/') ? Image : m.startsWith('audio/') ? MusicNotes : File;
 }
 
 // theme-ok: a light tile keeps dark favicons readable in every theme
@@ -505,7 +432,7 @@ export function SiteChip({ domain, tall, trashTint, fallback }: {
   const icon = tall ? 28 : 22;
   const [missing, setMissing] = useState(false);
   const onMissing = useCallback((m: boolean) => setMissing(m), []);
-  const FallbackIcon = fallback === 'lock' ? Lock : fallback === 'bookmark' ? BookmarkSimple : Globe;
+  const FallbackIcon = fallback === 'lock' ? Key : fallback === 'bookmark' ? BookmarkSimple : Globe;
   if (domain && !trashTint) {
     // The light tile only behind a real icon; while there is none, the same
     // box wears the themed placeholder below, and the Favicon inside stays
@@ -596,37 +523,6 @@ export function ContactChip({ name, initials: given, photo, size, trashTint = fa
   );
 }
 
-/** Vault row icon - favicon chip for logins, type icon for cards/keys. */
-function VaultRowIcon({ note, trashTint, locked, tall = false }: { note: LocalNote; trashTint: boolean; locked: boolean; tall?: boolean }) {
-  if (note.type === 'login') {
-    if (!trashTint && !locked) {
-      const domain = noteFaviconDomain(note);
-      if (domain) return <SiteChip domain={domain} tall={tall} fallback="lock" />;
-    }
-    // Fallback / trash: standard login icon (Lock, so it stays distinct from the
-    // ssh-key's Key glyph; the favicon above is the primary path for logins).
-    return <SiteChip domain="" tall={tall} trashTint={trashTint} fallback="lock" />;
-  }
-  if (note.type === 'card') {
-    const bg = trashTint ? 'bg-amber-100/80 dark:bg-amber-900/30' : 'bg-amber-100/80 dark:bg-amber-900/30';
-    const text = trashTint ? 'text-warning' : 'text-warning';
-    return (
-      <span className={`shrink-0 w-7 h-7 rounded-md ${bg} flex items-center justify-center ${text} mt-px`}>
-        <CreditCard size={ROW_ICON_PX} />
-      </span>
-    );
-  }
-  // ssh-key - terminal look (black box, white icon) so it reads distinct from
-  // the journal purple. theme-ok: the black box is the same in every theme.
-  const bg = trashTint ? 'bg-amber-100/80 dark:bg-amber-900/30' : 'bg-neutral-900 dark:bg-black border border-white/10';
-  const text = trashTint ? 'text-warning' : 'text-white';
-  return (
-    <span className={`shrink-0 w-7 h-7 rounded-md ${bg} flex items-center justify-center ${text} mt-px`}>
-      <Key size={ROW_ICON_PX} />
-    </span>
-  );
-}
-
 /**
  * The chip row under a list row or a grid tile: the item's folder first,
  * then up to four tags. Shared by `NoteRow`, `NoteCard` and `FilesList` so
@@ -659,9 +555,70 @@ function VaultRowIcon({ note, trashTint, locked, tall = false }: { note: LocalNo
 /** The tag chips a row shows before the "+N more" chip. */
 const TAG_CHIP_CAP = 4;
 
-export function TagChips({ tags, folderId, passkey = false, priority = null, expiry = null }: {
+/** One observer for every row's chip line: a row reads its own line again when
+ *  the line's box changes. */
+const clipReaders = new WeakMap<Element, () => void>();
+const clipWatch = typeof ResizeObserver === 'undefined'
+  ? null
+  : new ResizeObserver((entries) => {
+      for (const e of entries) clipReaders.get(e.target)?.();
+    });
+
+/** How many chips of a one-line chip row wrapped out of sight; `key` names
+ *  what the line holds, so a changed line is read again. */
+function useClippedChips(ref: React.RefObject<HTMLElement | null>, on: boolean, key: string): number {
+  const [clipped, setClipped] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    const host = el?.parentElement;
+    if (!on || !el || !host || !clipWatch) {
+      setClipped(0);
+      return;
+    }
+    const measure = () => {
+      const kids = Array.from(el.children) as HTMLElement[];
+      if (kids.length === 0) {
+        setClipped(0);
+        return;
+      }
+      // Measure against the outer row width (`host`), which never shifts when
+      // the "+N" chip toggles, so the observer cannot oscillate.
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+      const widths = kids.map((kid) => kid.scrollWidth);
+      const total = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, widths.length - 1);
+      const hostW = host.clientWidth;
+      if (total <= hostW) {
+        setClipped(0);
+        return;
+      }
+      // Reserve space for the "+N more" chip (~64px + gap) when calculating how many chips wrap.
+      const avail = Math.max(0, hostW - 68);
+      let used = 0;
+      let shown = 0;
+      for (let i = 0; i < widths.length; i++) {
+        const w = widths[i]! + (i > 0 ? gap : 0);
+        if (i > 0 && used + w > avail) break;
+        used += w;
+        shown++;
+      }
+      setClipped(Math.max(1, kids.length - shown));
+    };
+    clipReaders.set(host, measure);
+    clipWatch.observe(host);
+    measure();
+    return () => {
+      clipWatch.unobserve(host);
+      clipReaders.delete(host);
+    };
+  }, [ref, on, key]);
+  return clipped;
+}
+
+export function TagChips({ tags, folderId, passkey = false, priority = null, expiry = null, persona = null }: {
   tags: string[];
   folderId?: string | null;
+  /** A login's persona, by name: the chip that shows which logins share a person. */
+  persona?: PersonaChip | null;
   /** The login holds a site passkey: its mark leads the row. */
   passkey?: boolean;
   /** Whole-item priority (`trackers.priority`), shown before folder/tags. */
@@ -674,8 +631,13 @@ export function TagChips({ tags, folderId, passkey = false, priority = null, exp
   const folderName = useFolderName(folderId);
   const filter = useContext(ChipFilterContext);
   const [expanded, setExpanded] = useState(false);
-  const hidden = visible.length - TAG_CHIP_CAP;
-  if (visible.length === 0 && !folderName && !passkey && priority === null && expiry === null) return null;
+  // In a list row the chips keep to one line: the ones that wrapped are cut
+  // off and counted into the "+N" chip, which shows them all on a click.
+  const oneLine = useContext(ChipsOneLineContext) && !expanded;
+  const lineRef = useRef<HTMLDivElement | null>(null);
+  const clipped = useClippedChips(lineRef, oneLine, `${visible.join('\n')}\n${folderName ?? ''}\n${persona?.title ?? ''}`);
+  const hidden = Math.max(0, visible.length - TAG_CHIP_CAP) + clipped;
+  if (visible.length === 0 && !folderName && !passkey && !persona && priority === null && expiry === null) return null;
   const onPick = (run: (f: NonNullable<typeof filter>) => void) =>
     filter
       ? (e: React.MouseEvent) => {
@@ -685,8 +647,8 @@ export function TagChips({ tags, folderId, passkey = false, priority = null, exp
         }
       : undefined;
   const pickable = filter ? ' pn-chip-pick cursor-pointer transition' : '';
-  return (
-    <div data-slot="tags" className="mt-1 md:mt-1.5 flex flex-wrap gap-1">
+  const chips = (
+    <>
       {expiry !== null && (
         <span data-slot="expiry">
           <VaultExpiryBadge status={expiry} />
@@ -710,6 +672,16 @@ export function TagChips({ tags, folderId, passkey = false, priority = null, exp
           </span>
         </OverflowTip>
       )}
+      {persona && (
+        // Spec: docs/contrib/personas.md (section 6.1)
+        <span data-slot="persona" className="inline-flex items-center gap-1 text-meta px-1.5 py-0.5 rounded pn-chip text-accent-strong">
+          {/* Its picture, as the login's pill shows it; behind the PIN a lock (spec 6.5). */}
+          {persona.gated
+            ? <Lock size={14} aria-hidden="true" className="shrink-0" />
+            : <Suspense fallback={<UserCircleDashed size={14} aria-hidden="true" />}><PersonaAvatar style={persona.style} n={persona.n} name={persona.name || persona.title} size={14} decorative /></Suspense>}
+          <span className="truncate max-w-[10rem]">{persona.title}</span>
+        </span>
+      )}
       {folderName && folderId && (
         <span
           data-slot="folder"
@@ -725,14 +697,20 @@ export function TagChips({ tags, folderId, passkey = false, priority = null, exp
           key={tag}
           dir="auto"
           onClick={onPick((f) => f.tag(tag))}
-          className={`inline-flex items-center text-meta px-1.5 py-0.5 rounded pn-chip text-accent-strong${pickable}`}
+          className={`inline-flex items-center text-meta px-1.5 py-0.5 rounded-full pn-chip text-accent-strong${pickable}`}
         >
-          <TagMark tag={tag} size={14} />
+          <TagMark tag={tag} size={14} keepHash />
           {tag}
         </span>
       ))}
-      {/* The tags past the cap, as one chip that shows them all. A modifier
-          click is a selection gesture and passes to the row. Spec: issue #627. */}
+    </>
+  );
+  return (
+    <div data-slot="tags" className={`mt-1 md:mt-1.5 flex gap-1 ${oneLine ? 'min-w-0 flex-1 items-center' : 'flex-wrap'}`}>
+      {oneLine ? <div ref={lineRef} className="pn-chips-line min-w-0 flex flex-wrap gap-1 overflow-hidden">{chips}</div> : chips}
+      {/* The tags past the cap or past the line, as one chip that shows them
+          all. A modifier click is a selection gesture and passes to the row.
+          Spec: issue #627. */}
       {!expanded && hidden > 0 && (
         <span
           data-slot="more-tags"
@@ -743,7 +721,7 @@ export function TagChips({ tags, folderId, passkey = false, priority = null, exp
             e.stopPropagation();
             setExpanded(true);
           }}
-          className="pn-chip-pick inline-flex items-center text-meta px-1.5 py-0.5 rounded pn-chip text-pn-muted cursor-pointer transition"
+          className="pn-chip-pick shrink-0 inline-flex items-center text-meta px-1.5 py-0.5 rounded pn-chip text-pn-muted cursor-pointer transition"
         >
           {t('shell:calendar.more', { count: hidden })}
         </span>
@@ -765,7 +743,15 @@ export function TagChips({ tags, folderId, passkey = false, priority = null, exp
  * bookmark glyphs names none of them. Omit it (or pass '') anywhere the box
  * shows no favicon either, and the type glyph is drawn as before.
  */
-export function CardGlyph({ type, override, domain, paths }: { type: LocalNote['type']; override?: Icon; domain?: string; paths?: LookArt }) {
+export function CardGlyph({ type, override, domain, paths, trash = false }: {
+  type: LocalNote['type'];
+  override?: Icon;
+  domain?: string;
+  paths?: LookArt;
+  /** The item is in the trash, which draws every glyph in its amber. */
+  trash?: boolean;
+}) {
+  const tone = trash ? 'text-warning' : typeGlyph(type).color;
   // A row adapted from something that is not a note (a Markdown file) carries
   // type 'note' and would draw the note glyph. The caller names the glyph; the
   // size and class contract stays here, where the mini CSS can find it. Returns
@@ -773,16 +759,14 @@ export function CardGlyph({ type, override, domain, paths }: { type: LocalNote['
   // cannot be overwritten by a type the caller does not control.
   if (override) {
     const Override = override;
-    return <Override size={16} className="pn-card-glyph shrink-0 text-accent" aria-hidden="true" />;
+    return <Override size={16} className={`pn-card-glyph shrink-0 ${tone}`} aria-hidden="true" />;
   }
   // Same slot, same class contract - only the artwork differs, so the mini CSS
-  // positions the favicon exactly where it positions a type glyph. The chip's
-  // own favicon sits in a `display: none` box while this one shows (and the
-  // reverse on a wide tile), so a card still fetches exactly one icon.
-  if (paths) return <PathGlyph paths={paths} size={16} className={`pn-card-glyph shrink-0 ${typeGlyph(type).color}`} />;
+  // positions the favicon exactly where it positions a type glyph.
+  if (paths) return <PathGlyph paths={paths} size={16} className={`pn-card-glyph shrink-0 ${tone}`} />;
   if (domain) return <CardFavGlyph type={type} domain={domain} />;
-  const { Icon, color } = typeGlyph(type);
-  return <Icon size={16} className={`pn-card-glyph shrink-0 ${color}`} aria-hidden="true" />;
+  const { Icon } = typeGlyph(type);
+  return <Icon size={16} className={`pn-card-glyph shrink-0 ${tone}`} aria-hidden="true" />;
 }
 
 /** The mini tile's site icon, or the type glyph while there is none (the
@@ -801,51 +785,29 @@ function CardFavGlyph({ type, domain }: { type: LocalNote['type']; domain: strin
   );
 }
 
-/** The size of the picture a Compact row keeps in place of the 28px chip. */
-const COMPACT_PICTURE_PX = 16;
-
-/** A Compact row's picture: a bookmark's or a login's site icon, or a
- *  contact's photo. Nothing for any other item, behind the PIN, in the
- *  trash, or while the site icon is missing (the demo, site icons off). */
-function CompactPicture({ note, domain, hidden }: { note: LocalNote; domain: string; hidden: boolean }) {
-  if (hidden) return null;
-  if (note.type === 'contact') {
-    const photo = parseContactBody(note.body).photo;
-    return photo ? <ContactChip name={note.title} photo={photo} size={COMPACT_PICTURE_PX} tile /> : null;
-  }
-  return domain ? <CompactSiteIcon domain={domain} /> : null;
+/** A contact's photo in the glyph slot, as the circle of the contact's own
+ *  page. Null without a photo, behind the PIN and in the trash: the type
+ *  glyph stands there then. */
+function contactPhoto(note: LocalNote, hidden: boolean): ReactNode {
+  if (hidden || note.type !== 'contact') return null;
+  const photo = parseContactBody(note.body).photo;
+  return photo ? <span className="pn-card-glyph shrink-0 inline-flex"><ContactChip name={note.title} photo={photo} size={16} /></span> : null;
 }
 
-/** The type mark for a row in a mixed list. A bookmark always wears it:
- *  its icon is a favicon, which never names the type. The other
- *  types wear theirs only when the icon does not show the type either - an
- *  icon set on the note or a mood face. Compact rows drop type marks in
- *  `applyCompactRows`, and the vault stays bare. Spec:
- *  docs/internal/design/ui-patterns.md section 78. */
-function typeMarkOf(type: LocalNote['type'], typeHidden: boolean): ItemMark | null {
-  if (type === 'link') return 'link';
-  if (!typeHidden) return null;
-  switch (type) {
-    case 'note':
-    case 'task':
-    case 'journal':
-    case 'event':
-    case 'drawing':
-    case 'file':
-    case 'contact':
-      return type;
-    default:
-      return null;
-  }
-}
-
-/** A site icon at the Compact row size, gone while it has not loaded. */
-export function CompactSiteIcon({ domain }: { domain: string }) {
-  const [missing, setMissing] = useState(false);
-  const onMissing = useCallback((m: boolean) => setMissing(m), []);
+/** A persona's picture, as a contact's photo: its drawing code loads lazily (the dashed person of its type glyph
+ *  shows meanwhile). Behind the PIN or in Trash nothing, so the type glyph shows: a gated item keeps its body to
+ *  itself; so does a new persona before its first save (stored with no name and the Initials style, it would draw
+ *  "?"). A saved persona in a style that needs no name keeps its picture. Spec: docs/contrib/personas.md (7.3, 6.5) */
+function personaPicture(note: LocalNote, hidden: boolean): ReactNode {
+  if (hidden || note.type !== 'persona') return null;
+  const p = parsePersonaBody(note.body);
+  const name = personaFullName(p) || p.displayName;
+  if (!name.trim() && p.avatar.style === 'initials') return null;
   return (
-    <span className="shrink-0 inline-flex" style={missing ? { display: 'none' } : undefined} aria-hidden="true">
-      <Favicon domain={domain} size={COMPACT_PICTURE_PX} onMissing={onMissing} />
+    <span className="pn-card-glyph shrink-0 inline-flex">
+      <Suspense fallback={<CardGlyph type="persona" />}>
+        <PersonaAvatar style={p.avatar.style} n={p.avatar.n} name={name} size={16} decorative />
+      </Suspense>
     </span>
   );
 }
@@ -875,12 +837,19 @@ export function typeGlyph(type: LocalNote['type'] | DayKind): { Icon: Icon; colo
     color = 'text-warning';
   } else if (type === 'ssh-key') {
     // Mono icon (no box in the mini layout) - dark in light mode, white in dark.
-    Icon = Key;
+    Icon = Terminal;
     color = 'text-pn';
+  } else if (type === 'identity') {
+    Icon = IdentificationCard;
+    color = 'text-accent';
+  } else if (type === 'wifi') {
+    Icon = WifiHigh;
+    color = 'text-accent';
+  } else if (type === 'persona') {
+    Icon = UserCircleDashed;
+    color = 'text-accent';
   } else if (type === 'login') {
-    // Lock (not Key) so logins stay distinct from ssh keys in the mini grid,
-    // where the favicon box is hidden and this glyph shows instead.
-    Icon = Lock;
+    Icon = Key;
   } else if (type === 'link') {
     Icon = BookmarkSimple;
   } else if (type === 'contact') {
@@ -890,6 +859,12 @@ export function typeGlyph(type: LocalNote['type'] | DayKind): { Icon: Icon; colo
     Icon = User;
   } else if (type === 'drawing') {
     Icon = Scribble;
+  } else if (type === 'canvas') {
+    Icon = Shapes;
+  } else if (type === 'doodle') {
+    Icon = NEW_GLYPHS.doodle;
+  } else if (type === 'template') {
+    Icon = ClipboardText;
   }
   return { Icon, color };
 }

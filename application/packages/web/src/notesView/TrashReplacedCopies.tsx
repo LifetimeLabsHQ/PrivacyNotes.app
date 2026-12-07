@@ -14,7 +14,14 @@ import { listCopiesOfGoneNotes, REPLACED_COPY_DAYS, restoreCopyAsNote } from '..
  * Shown only while there is one.
  * Spec: docs/internal/design/ui-patterns.md section 193
  */
-export function TrashReplacedCopies({ onRestored }: { onRestored: (id: string) => void }) {
+export function TrashReplacedCopies({
+  onRestored,
+  canRestoreTemplate,
+}: {
+  onRestored: (id: string) => void;
+  /** Free-tier gate for restoring a gone template copy (returns false and opens upgrade). */
+  canRestoreTemplate?: () => boolean;
+}) {
   const { t } = useTranslation('notes');
   const [copies, setCopies] = useState<ReplacedCopy[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -25,6 +32,7 @@ export function TrashReplacedCopies({ onRestored }: { onRestored: (id: string) =
   if (copies.length === 0) return null;
 
   const restore = async (copy: ReplacedCopy) => {
+    if (copy.type === 'template' && canRestoreTemplate && !canRestoreTemplate()) return;
     setBusy(copy.id);
     try {
       onRestored((await restoreCopyAsNote(copy)).id);
@@ -43,7 +51,7 @@ export function TrashReplacedCopies({ onRestored }: { onRestored: (id: string) =
               <span className="block truncate text-compact" dir="auto">{c.title.trim() || t('common:state.untitled')}</span>
               <span className="block text-meta text-pn-muted">{formatRelative(c.at)}</span>
             </span>
-            <Button action="restore" variant="secondary" disabled={busy !== null} onClick={() => void restore(c)}>
+            <Button action="restore" disabled={busy !== null} onClick={() => void restore(c)}>
               {t('shell:contextMenu.restore')}
             </Button>
           </li>

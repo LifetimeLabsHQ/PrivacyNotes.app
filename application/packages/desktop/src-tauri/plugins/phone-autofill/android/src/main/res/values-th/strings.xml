@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">เข้ารหัสบนอุปกรณ์นี้และเพิ่มเข้าตู้นิรภัยของคุณในครั้งถัดไปที่คุณเปิด PrivacyNotes</string>
     <string name="pn_af_save_button">บันทึกล็อกอิน</string>
     <string name="pn_af_create_new_login">สร้างล็อกอินใหม่</string>
+    <string name="pn_af_save_and_fill">บันทึกและกรอก</string>
+    <string name="pn_af_use_password">ใช้รหัสผ่าน</string>
+    <string name="pn_af_password_rules_note">ปรับให้ตรงกับกฎรหัสผ่านของเว็บไซต์นี้แล้ว</string>
+    <string name="pn_af_password_too_long">รหัสผ่านยาวได้สูงสุด 1,000 อักขระ</string>
+    <string name="pn_af_update_existing_login">อัปเดตล็อกอินที่มีอยู่</string>
+    <string name="pn_af_uppercase_label">ตัวพิมพ์ใหญ่</string>
+    <string name="pn_af_lowercase_label">ตัวพิมพ์เล็ก</string>
+    <string name="pn_af_open_privacy_notes_action">ค้นหาหรือเพิ่มใน PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">บันทึกพาสคีย์ใน PrivacyNotes หรือไม่?</string>
     <string name="pn_af_pin_app_confirm_title">เชื่อมโยงแอปกับล็อกอินนี้หรือไม่?</string>
     <string name="pn_af_pin_app_confirm_body">ผูกใบรับรองการลงนามของ {{package}} กับ \"{{name}}\" เพื่อให้จับคู่โดยอัตโนมัติในครั้งถัดไป</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">คัดลอกรหัส 2FA แล้ว</string>
     <string name="pn_af_create_passkey_button">บันทึกพาสคีย์</string>
+    <string name="pn_af_add_login">เพิ่มล็อกอิน</string>
+    <string name="pn_af_regenerate">สร้างใหม่</string>
+    <string name="pn_af_show_password">แสดงรหัสผ่าน</string>
+    <string name="pn_af_hide_password">ซ่อนรหัสผ่าน</string>
+    <string name="pn_af_generate_password">สร้างรหัสผ่าน</string>
+    <string name="pn_af_length_label">ความยาว</string>
+    <string name="pn_af_digits_label">ตัวเลข</string>
+    <string name="pn_af_symbols_label">สัญลักษณ์</string>
+    <string name="pn_af_password_placeholder">ใส่รหัสผ่าน</string>
+    <string name="pn_af_update_title">อัปเดตรหัสผ่านที่บันทึกไว้หรือไม่?</string>
+    <string name="pn_af_update_button">อัปเดตรหัสผ่าน</string>
     <string name="pn_af_active_one">เปิดใช้งานอยู่ - ล็อกอิน {{count}} รายการพร้อมใช้ออฟไลน์</string>
     <string name="pn_af_active_other">เปิดใช้งานอยู่ - ล็อกอิน {{count}} รายการพร้อมใช้ออฟไลน์</string>
 </resources>

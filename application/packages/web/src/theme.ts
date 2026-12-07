@@ -45,20 +45,20 @@ import { credentialKey, isDemoMode } from './demo';
 import { isValidCustomIconDataUrl } from './customIcons';
 import { readStringList } from './localStore';
 import { FREE_SEASONAL_THEME_IDS, resetSeasonalEffect, seasonalEffectForChoice } from './seasonalThemes';
-import type { Space, SpaceView } from './spaces';
+import { isSpaceId, SPACE_SLOTS, type SpaceId, type SpaceView } from './spaces';
 
 // ------------------------------------------------------------------
 // Space scope (device-local per-space mode and palette overrides, #948)
 // ------------------------------------------------------------------
 
 const THEME_SPACE_KEY = 'privacynotes.theme.space';
-const THEME_SPACES: readonly SpaceView[] = ['all', 'personal', 'work'];
-const OVERRIDE_SPACES: readonly Space[] = ['personal', 'work'];
+const THEME_SPACES: readonly SpaceView[] = ['all', ...SPACE_SLOTS];
+const OVERRIDE_SPACES: readonly SpaceId[] = SPACE_SLOTS;
 
 function readStoredThemeSpace(): SpaceView {
   try {
     const v = localStorage.getItem(THEME_SPACE_KEY);
-    return v === 'personal' || v === 'work' ? v : 'all';
+    return isSpaceId(v) ? v : 'all';
   } catch {
     return 'all';
   }
@@ -102,21 +102,21 @@ export function getSystemTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
-/** Read an explicit mode override stored for Personal or Work, or null if it follows All. */
-function getSpaceModeOverride(space: Space): ThemeMode | null {
+/** Read an explicit mode override stored for a space, or null if it follows All. */
+function getSpaceModeOverride(space: SpaceId): ThemeMode | null {
   const stored = localStorage.getItem(themeModeKey(space));
   if (stored === 'light' || stored === 'dark' || stored === 'auto') return stored;
   return null;
 }
 
-/** Whether Personal or Work stores its own mode override on this device. */
+/** Whether a space stores its own mode override on this device. */
 export function hasSpaceModeOverride(space: SpaceView): boolean {
   return space !== 'all' && getSpaceModeOverride(space) !== null;
 }
 
 /** Read the stored mode for a space (defaulting to the currently painted space).
- *  Personal and Work fall back to All when unset; anything unrecognised
- *  (including a fresh install) means follow the system. */
+ *  Spaces fall back to All when unset; anything unrecognised (including a
+ *  fresh install) means follow the system. */
 function getStoredThemeMode(space: SpaceView = effectiveThemeSpace()): ThemeMode {
   if (space !== 'all') {
     const override = getSpaceModeOverride(space);
@@ -479,10 +479,11 @@ export type CustomFonts = Partial<Record<NoteFont, string>>;
 const CUSTOM_FONT_MAX = 100;
 
 /** A name as the stack can quote it: no quote, backslash or control
- *  character, so it can never close the string it sits in. */
+ *  character, so it can never close the string it sits in, and no < or >,
+ *  so it can never open or close a tag where the stack is written out. */
 export function cleanFontName(name: string): string {
   // eslint-disable-next-line no-control-regex
-  return name.replace(/["\\\u0000-\u001f\u007f]/g, '').trim().slice(0, CUSTOM_FONT_MAX);
+  return name.replace(/["\\<>\u0000-\u001f\u007f]/g, '').trim().slice(0, CUSTOM_FONT_MAX);
 }
 
 function getStoredCustomFonts(): CustomFonts {
@@ -613,13 +614,13 @@ export function readLineSpacing(): LineSpacing {
  * Spec: docs/internal/design-decisions.md (editor paragraph rhythm)
  */
 export function paragraphGapCss(spacing: LineSpacing = readLineSpacing()): string {
-  return spacing === 'normal' ? '0.75em' : '0';
+  return spacing === 'normal' ? '0.65em' : '0';
 }
 
 /** The line height as a CSS number, for the export stylesheet and the burn
  *  viewer. Keep it equal to `--pn-line-height` in index.css. */
 export function lineHeightCss(spacing: LineSpacing = readLineSpacing()): string {
-  return spacing === 'tight' ? '1.4' : '1.7';
+  return spacing === 'tight' ? '1.42' : spacing === 'normal' ? '1.65' : '1.62';
 }
 
 // ------------------------------------------------------------------
@@ -1230,16 +1231,17 @@ function readSnapshot(space: SpaceView, mode: Theme): CustomSnapshot | null {
   }
 }
 
-const storedSnapshots: Record<SpaceView, Record<Theme, CustomSnapshot | null>> = {
-  all: { light: readSnapshot('all', 'light'), dark: readSnapshot('all', 'dark') },
-  personal: { light: readSnapshot('personal', 'light'), dark: readSnapshot('personal', 'dark') },
-  work: { light: readSnapshot('work', 'light'), dark: readSnapshot('work', 'dark') },
-};
+const storedSnapshots = Object.fromEntries(
+  THEME_SPACES.map((space) => [
+    space,
+    { light: readSnapshot(space, 'light'), dark: readSnapshot(space, 'dark') },
+  ]),
+) as Record<SpaceView, Record<Theme, CustomSnapshot | null>>;
 /** A theme shown without being saved: the builder and a pasted code. */
 const previewSnapshots: Record<Theme, CustomSnapshot | null> = { light: null, dark: null };
 
-/** Read an explicit override stored for Personal or Work, or null if it follows All. */
-function getSpaceOverride(space: Space, mode: Theme): ThemeChoice | null {
+/** Read an explicit override stored for a space, or null if it follows All. */
+function getSpaceOverride(space: SpaceId, mode: Theme): ThemeChoice | null {
   const stored = localStorage.getItem(colorThemeKey(space, mode));
   if (!stored) return null;
   if (customIdOf(stored) !== null) {
@@ -1288,10 +1290,11 @@ function getStoredSnapshot(mode: Theme, space: SpaceView = effectiveThemeSpace()
   return storedSnapshots.all[mode];
 }
 
-/** Whether any space slot (All, Personal, or Work) currently holds a custom theme. */
+/** Whether any space slot (All, Personal, or Work) holds a custom theme, even
+ *  one whose snapshot is not on this device yet (a restored settings backup). */
 export function hasAnyCustomThemeSlot(): boolean {
   return THEME_SPACES.some((space) =>
-    (['light', 'dark'] as const).some((mode) => customIdOf(getStoredColorTheme(mode, space)) !== null),
+    (['light', 'dark'] as const).some((mode) => customIdOf(localStorage.getItem(colorThemeKey(space, mode)) ?? '') !== null),
   );
 }
 
@@ -1472,8 +1475,8 @@ function applyCustomTheme(snap: CustomSnapshot, space: SpaceView = targetWriteSp
   applyColorTheme(snap.mode, customChoice(snap.id), space);
 }
 
-/** Clear Personal or Work's overrides so it follows All again. */
-function clearSpaceThemeKeys(space: Space): void {
+/** Clear a space's overrides so it follows All again. */
+function clearSpaceThemeKeys(space: SpaceId): void {
   localStorage.removeItem(themeModeKey(space));
   for (const mode of ['light', 'dark'] as const) {
     storedSnapshots[space][mode] = null;
@@ -1482,7 +1485,8 @@ function clearSpaceThemeKeys(space: Space): void {
   }
 }
 
-export function clearSpaceTheme(space: Space): void {
+export function clearSpaceTheme(space: SpaceId): void {
+  if (isDemoMode()) return;
   clearSpaceThemeKeys(space);
   peekTheme = null;
   paintTheme(getStoredTheme());
@@ -1568,8 +1572,9 @@ export function reconcileCustomSlots(
   let changed = false;
   for (const space of THEME_SPACES) {
     for (const mode of ['light', 'dark'] as const) {
-      const choice = space === 'all' ? getStoredColorTheme(mode, 'all') : getSpaceOverride(space, mode);
-      const id = choice ? customIdOf(choice) : null;
+      // The raw slot, not getStoredColorTheme: that hides a custom choice whose
+      // snapshot this device does not hold yet, which is what this resolves.
+      const id = customIdOf(localStorage.getItem(colorThemeKey(space, mode)) ?? '');
       if (!id) continue;
       const next = snapshotFor(id, mode);
       const prev = storedSnapshots[space][mode];
@@ -1695,7 +1700,7 @@ export interface ThemeSettingsSnapshot {
   themeMode: ThemeMode;
   colorThemeLight: ThemeChoice;
   colorThemeDark: ThemeChoice;
-  spaceThemes?: Partial<Record<Space, SpaceThemeSnapshot>>;
+  spaceThemes?: Partial<Record<SpaceId, SpaceThemeSnapshot>>;
   iconWeight: IconWeight;
   themeIconsEnabled: boolean;
   textSize: TextSize;
@@ -1726,7 +1731,7 @@ function validThemeChoice(mode: Theme, v: unknown, allowPro: boolean): ThemeChoi
 
 /** Capture every device-local appearance and editor axis owned by this module. */
 export function snapshotThemeSettings(): ThemeSettingsSnapshot {
-  const spaceThemes: Partial<Record<Space, SpaceThemeSnapshot>> = {};
+  const spaceThemes: Partial<Record<SpaceId, SpaceThemeSnapshot>> = {};
   for (const space of OVERRIDE_SPACES) {
     const mode = getSpaceModeOverride(space);
     const light = getSpaceOverride(space, 'light');

@@ -2,20 +2,34 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUp, ArrowClockwise } from './icons';
 import { Button, CloseButton } from './ui/Button';
-import { Spinner } from './ui/feedback';
+import { ProgressBar, Spinner, type Tone } from './ui/feedback';
+
+const BORDER_TONE: Record<Tone, string> = {
+  info: 'border-s-accent border-e-accent',
+  warning: 'border-s-warning border-e-warning',
+  danger: 'border-s-danger border-e-danger',
+  success: 'border-s-success border-e-success',
+};
+
+const TILE_TONE: Record<Tone, string> = {
+  info: 'bg-accent/10 text-accent',
+  warning: 'bg-warning/10 text-warning',
+  danger: 'bg-danger/10 text-danger',
+  success: 'bg-success/10 text-success',
+};
 
 /**
- * Shared "Update available" toast - single source of truth for both the web
- * refresh prompt (VersionUpdateToast) and the desktop restart prompt
- * (DesktopUpdater). Purely presentational; the caller supplies the action
- * label/handler (Refresh -> reload, Restart -> relaunch) and an optional
- * changelog handler (web opens a tab, desktop opens the system browser).
+ * Shared corner toast - single source of truth for the web refresh prompt
+ * (VersionUpdateToast), the desktop restart prompt (DesktopUpdater), calendar
+ * reminders, and minimized file uploads (UploadProgressModal). Purely
+ * presentational; the caller supplies the action label/handler and optional
+ * progress bar.
  *
  * `required` is the manual-install channels' severity flag (direct APK, Linux
  * .deb): the caller passes it when the running build is below the release
- * floor, which swaps the title and tints the toast amber. It only changes how
- * the toast LOOKS - whether a dismiss button exists is decided by the caller
- * passing onDismiss or not. Spec: docs/internal/android-update-check.md (a missing or unreachable policy must fail open to optional).
+ * floor, which swaps the title and tints the toast warning. It only changes
+ * how the toast LOOKS - whether a dismiss button exists is decided by the
+ * caller passing onDismiss or not. Spec: docs/internal/android-update-check.md (a missing or unreachable policy must fail open to optional).
  */
 export function UpdateToast({
   version,
@@ -24,6 +38,8 @@ export function UpdateToast({
   onChangelog,
   onDismiss,
   required = false,
+  tone,
+  progress,
   sizeBytes,
   title,
   icon,
@@ -39,9 +55,13 @@ export function UpdateToast({
   onChangelog?: () => void;
   onDismiss?: () => void;
   required?: boolean;
+  /** Semantic border/tile/bar tone; defaults to 'warning' when `required`, else 'info'. */
+  tone?: Tone;
+  /** Optional progress bar under `meta`: 0..1 for known progress, null for indeterminate. */
+  progress?: number | null;
   sizeBytes?: number;
-  /** The calendar reminder's variant: its own title, glyph and meta line,
-   *  and Snooze beside Open. Spec: docs/internal/specs/calendar-pillar-spec.md (step 7) */
+  /** The calendar reminder / upload variant: its own title, glyph and meta line,
+   *  and an optional secondary action beside the primary button. Spec: docs/internal/specs/calendar-pillar-spec.md (step 7) */
   title?: string;
   icon?: ReactNode;
   meta?: string;
@@ -50,18 +70,26 @@ export function UpdateToast({
   busy?: boolean;
 }) {
   const { t } = useTranslation('common');
+  const resolvedTone: Tone = tone ?? (required ? 'warning' : 'info');
+  const resolvedTitle = title ?? t(required ? 'updateToast.required' : 'updateToast.available');
   // Decimal MB, matching how every store and download page quotes an APK size.
   const size = sizeBytes ? `${Math.round(sizeBytes / 1_000_000)} MB` : null;
   const hasMeta = !!(version || size || onChangelog || meta);
+  const hasProgress = progress !== undefined;
+  const desktopWidth = secondary
+    ? 'sm:w-[30rem] sm:max-w-[calc(100vw-2rem)]'
+    : hasProgress
+      ? 'sm:w-[27rem] sm:max-w-[calc(100vw-2rem)]'
+      : 'sm:max-w-sm';
   return (
     <div
       role="status"
       aria-live="polite"
-      // A second button leaves a narrow toast no room for its title, so the
-      // reminder's variant is wider: a question or an item title stays on one line.
+      // A second button or progress metadata needs wider room on desktop so
+      // title and speed/size never crush; on phones start-4/end-4 fills cleanly.
       // Above LockScreen (z-[90]) and modals (<= z-[80]), below blocking
       // full-screen sign-out/progress overlays (z-[100]) and ContextMenu (z-[1000]).
-      className={`fixed z-[95] start-4 end-4 sm:start-auto sm:end-4 ${secondary ? 'sm:max-w-lg' : 'sm:max-w-sm'} pn-toast-in`}
+      className={`fixed z-[95] start-4 end-4 sm:start-auto sm:end-4 ${desktopWidth} pn-toast-in`}
       // Account for the iPhone home-indicator stripe (and any other bottom
       // safe-area inset). On platforms without a safe area env() returns 0,
       // so this collapses to a plain 1rem.
@@ -70,30 +98,24 @@ export function UpdateToast({
       <div
         // Two buttons leave a phone toast no room for its text: below sm the
         // buttons take their own line below the text and the close X.
-        className={`flex items-center gap-3 ${secondary ? 'flex-wrap sm:flex-nowrap' : ''} rounded-lg border border-divider border-s-[3px] border-e-[3px] bg-surface-2 px-3 py-2.5 shadow-2xl ${
-          required
-            ? 'border-s-amber-500 border-e-amber-500'
-            : 'border-s-accent border-e-accent'
-        }`}
+        className={`flex items-center gap-3 ${secondary ? 'flex-wrap sm:flex-nowrap' : ''} rounded-lg border border-divider border-s-[3px] border-e-[3px] bg-surface-2 px-3 py-2.5 shadow-2xl ${BORDER_TONE[resolvedTone]}`}
       >
         <div
-          className={`shrink-0 flex items-center justify-center w-9 h-9 rounded-lg ${
-            required ? 'bg-amber-500/10' : 'bg-accent/10'
-          }`}
+          className={`shrink-0 flex items-center justify-center w-9 h-9 rounded-lg ${TILE_TONE[resolvedTone]}`}
         >
           {icon ?? (
             <ArrowUp
-              className={`w-4 h-4 ${required ? 'text-warning' : 'text-accent'}`}
+              className={`w-4 h-4 ${resolvedTone === 'warning' ? 'text-warning' : 'text-accent'}`}
               aria-hidden="true"
             />
           )}
         </div>
         <div className="flex-1 min-w-0 leading-tight">
-          <div className="text-body font-medium text-pn">
-            {title ?? t(required ? 'updateToast.required' : 'updateToast.available')}
+          <div className={`text-body font-medium text-pn${hasProgress ? ' truncate tabular-nums' : ''}`}>
+            {resolvedTitle}
           </div>
           {hasMeta && (
-            <div className="text-small text-pn-muted mt-0.5">
+            <div className={`text-small text-pn-muted mt-0.5${hasProgress ? ' sm:truncate tabular-nums' : ''}`}>
               {meta}
               {version && `v${version}`}
               {size && (version ? ` · ${size}` : size)}
@@ -111,8 +133,17 @@ export function UpdateToast({
               )}
             </div>
           )}
+          {hasProgress && (
+            <div className="mt-1.5">
+              <ProgressBar
+                label={resolvedTitle}
+                value={progress === null ? undefined : progress}
+                tone={resolvedTone}
+              />
+            </div>
+          )}
         </div>
-        <div className={`flex shrink-0 items-center gap-2 ${secondary ? 'order-last basis-full justify-end sm:order-none sm:basis-auto' : ''}`}>
+        <div className={`flex flex-wrap shrink-0 items-center gap-2 ${secondary ? 'order-last basis-full justify-end sm:order-none sm:basis-auto' : ''}`}>
         {secondary && (
           <Button variant="secondary" icon={null} onClick={secondary.onAction} className="shrink-0">
             {secondary.label}

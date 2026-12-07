@@ -28,6 +28,10 @@
       "configured": "Armazenamento cheio. Algumas notas não conseguiram sincronizar. Liberta espaço ou adiciona mais armazenamento.",
       "unconfigured": "Armazenamento cheio. Algumas notas não conseguiram sincronizar. Liberta espaço reduzindo notas."
     },
+    "itemLimit": {
+      "free": "Limite de itens atingido ({{freeLimit}} itens). Alguns itens novos não foram sincronizados. Esvazia o Lixo, elimina itens ou passa para o Pro para teres até {{proLimit}} itens.",
+      "pro": "Limite de itens atingido ({{proLimit}} itens). Alguns itens novos não foram sincronizados. Esvazia o Lixo ou elimina itens para sempre para libertar espaço."
+    },
     "deletedSpace": "O espaço dos ficheiros eliminados volta cerca de um dia depois de os eliminares.",
     "manageStorage": "Gerir armazenamento",
     "viewUsage": "Ver utilização"

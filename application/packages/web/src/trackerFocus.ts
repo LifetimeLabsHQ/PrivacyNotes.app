@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next';
 import type { LocalNote } from './db';
 import type { FactorDef, JournalTrackerData, MedicationTemplate, TrackerSettings } from './trackerTypes';
+import { hasManualTrackers } from './trackerTypes';
+import { healthSyncSourceOf, type HealthSyncSource } from './healthSyncTypes';
 import type { RangeId, TrackerDescriptor, TrackerValue } from './wellnessTypes';
 import { buildWellnessModel, formatNumber, formatValue, levelLabel, trackerName, type WellnessModel } from './stats/wellnessModel';
 import { dayTone, formatPoint, learnedDirection } from './stats/statsParts';
@@ -81,6 +83,19 @@ export interface DayMark {
   tags?: string[];
 }
 
+/** Whole-day wellness summary for Calendar's single calm wellness mark & popover. */
+export interface DayWellnessSummary {
+  marks: DayMark[];
+  mood: number | null;
+  /** True when at least one tracker on this day was manually logged. */
+  hasManual: boolean;
+  /** True when a live unlocked journal on this day has written text. */
+  hasWritten: boolean;
+  /** Health Sync import source for this day (`'apple'`, `'google'`, `'health'`), or null if manual only. */
+  healthSource: HealthSyncSource | 'health' | null;
+  entryId: string | null;
+}
+
 export interface FocusEngine {
   model: WellnessModel;
   /** The trackers with at least one value, newest logged first, stopped ones last. */
@@ -98,6 +113,8 @@ export interface FocusEngine {
   days: (focus: TrackerFocus) => FocusDay[];
   /** The marks of one day for the trackers the Calendar shows, in that order. */
   marks: (day: string, ids: readonly string[]) => DayMark[];
+  /** Full day summary across all logged/synced trackers for the calm Calendar mark. */
+  dayWellness: (day: string) => DayWellnessSummary | null;
 }
 
 export function buildFocusEngine({ notes, isGated, trackerSettings, medications, factors, rangeId, t }: {
@@ -172,9 +189,15 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
   // The entry a Calendar day's marks open: the newest one of the day that
   // holds tracker values, behind no PIN.
   const entryIdOn = new Map<string, { id: string; at: string }>();
+  const writtenDays = new Set<string>();
   for (const n of notes) {
-    if (n.type !== 'journal' || n.deleted === 1 || n.trashed === 1 || !n.trackers || isGated(n)) continue;
+    if (n.type !== 'journal' || n.deleted === 1 || n.trashed === 1 || isGated(n)) continue;
     const day = entryDayOf(n);
+    const tData = n.trackers as Record<string, unknown> | undefined;
+    if ((n.body ?? '').trim() !== '' || (typeof tData?.weekReflection === 'string' && tData.weekReflection.trim() !== '')) {
+      writtenDays.add(day);
+    }
+    if (!n.trackers) continue;
     const had = entryIdOn.get(day);
     if (!had || n.createdAt > had.at) entryIdOn.set(day, { id: n.id, at: n.createdAt });
   }
@@ -193,6 +216,25 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
     if (last && (!pair || pair.first)) choices.push({ d, last, stopped: !visibleInUi(d) });
   }
   choices.sort((a, b) => (a.stopped !== b.stopped ? (a.stopped ? 1 : -1) : a.last < b.last ? 1 : a.last > b.last ? -1 : 0));
+
+  const marksFor = (day: string, ids: readonly string[]): DayMark[] => {
+    const e = entryOn.get(day);
+    if (!e) return [];
+    const out: DayMark[] = [];
+    for (const id of ids) {
+      const d = byId(id);
+      if (!d) continue;
+      const v = d.read(e.data);
+      if (!matchesValue(v, { id, answer: 'yes' })) continue;
+      const tone = toneOf(d, v);
+      out.push({
+        id, d, name: name(d), text: text(d, v!, e.data, day), tone, paint: tonePaint(tone, d.color), entryId: entryIdOn.get(day)?.id ?? null,
+        ...(Array.isArray(v) ? { tags: v.map((tag) => levelLabel(d, String(tag), t)) } : {}),
+      });
+    }
+    return out;
+  };
+  const allChoiceIds = choices.map((c) => c.d.id);
 
   return {
     model,
@@ -225,22 +267,21 @@ export function buildFocusEngine({ notes, isGated, trackerSettings, medications,
       }
       return out;
     },
-    marks: (day, ids) => {
+    marks: marksFor,
+    dayWellness: (day) => {
       const e = entryOn.get(day);
-      if (!e) return [];
-      const out: DayMark[] = [];
-      for (const id of ids) {
-        const d = byId(id);
-        if (!d) continue;
-        const v = d.read(e.data);
-        if (!matchesValue(v, { id, answer: 'yes' })) continue;
-        const tone = toneOf(d, v);
-        out.push({
-          id, d, name: name(d), text: text(d, v!, e.data, day), tone, paint: tonePaint(tone, d.color), entryId: entryIdOn.get(day)?.id ?? null,
-          ...(Array.isArray(v) ? { tags: v.map((tag) => levelLabel(d, String(tag), t)) } : {}),
-        });
-      }
-      return out;
+      if (!e) return null;
+      const dayMarks = marksFor(day, allChoiceIds);
+      if (dayMarks.length === 0) return null;
+      const mood = typeof e.data.mood === 'number' ? e.data.mood : null;
+      return {
+        marks: dayMarks,
+        mood,
+        hasManual: hasManualTrackers(e.data as Record<string, unknown>, true),
+        hasWritten: writtenDays.has(day),
+        healthSource: healthSyncSourceOf(e.data as Record<string, unknown>),
+        entryId: entryIdOn.get(day)?.id ?? null,
+      };
     },
   };
 }

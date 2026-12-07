@@ -45,7 +45,8 @@ pub fn accounts_of(target: &Target, body: &[u8]) -> Result<Accounts, &'static st
 /// the folders of the top level. An object there is a key, not a prefix, and
 /// is never a folder.
 fn of_s3(text: &str) -> Result<Accounts, &'static str> {
-    if !text.contains("<ListBucketResult") {
+    let trimmed = text.trim_start_matches('\u{FEFF}').trim();
+    if !trimmed.contains("<ListBucketResult") || !trimmed.ends_with("</ListBucketResult>") {
         return Err("bad-answer");
     }
     let mut accounts = BTreeSet::new();
@@ -75,7 +76,7 @@ fn of_s3(text: &str) -> Result<Accounts, &'static str> {
 /// address its own way (a full URL, another case of an escape, a space as it
 /// is), so both sides are compared decoded.
 fn of_webdav(text: &str, folder: &str) -> Result<Accounts, &'static str> {
-    if !text.contains("multistatus") {
+    if !has_multistatus_envelope(text) {
         return Err("bad-answer");
     }
     let root = percent_decode(folder.as_bytes());
@@ -129,9 +130,93 @@ fn texts<'a>(xml: &'a str, local: &str) -> Vec<&'a str> {
     out
 }
 
-/// The five entities XML has of its own.
+/// Whether `text` is a complete WebDAV `multistatus` XML document (matching
+/// `webdavListing.ts:parseMultistatus`, including leading UTF-8 BOM tolerance),
+/// so a truncated response or an HTML error page mentioning "multistatus" is
+/// rejected instead of looking empty.
+fn has_multistatus_envelope(text: &str) -> bool {
+    let mut body = text.trim_start_matches('\u{FEFF}').trim();
+    if let Some(after_decl) = body.strip_prefix("<?xml") {
+        let Some(end) = after_decl.find("?>") else { return false };
+        let Some(rest) = after_decl.get(end + 2..) else { return false };
+        body = rest.trim_start();
+    }
+    let Some(after_open) = body.strip_prefix('<') else { return false };
+    let Some(tag_end) = after_open.find('>') else { return false };
+    let Some(tag) = after_open.get(..tag_end) else { return false };
+    if tag.starts_with(['/', '?', '!']) || tag.ends_with('/') {
+        return false;
+    }
+    let name = tag.split(|c: char| c.is_ascii_whitespace()).next().unwrap_or_default();
+    if name.rsplit(':').next() != Some("multistatus") {
+        return false;
+    }
+    let Some(close_start) = body.rfind("</") else { return false };
+    let Some(close_inner) = body.get(close_start + 2..body.len().saturating_sub(1)) else { return false };
+    body.ends_with('>') && close_inner.trim_end() == name
+}
+
+/// XML text with its five named entities and numeric character references
+/// (decimal `&#39;` or hex `&#x27;` with a lowercase `x`, as XML allows and
+/// `ownStorageAnswers.ts:unescapeXml` reads them)
+/// decoded in a single linear pass (bounded lookahead per `&`).
 fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    if !text.contains('&') {
+        return text.to_string();
+    }
+    // Longest valid entity is `&#1114111;` or `&#x10ffff;` (8 bytes before `;`),
+    // so looking past 9 bytes cannot match and prevents quadratic scans.
+    const MAX_ENTITY_SCAN: usize = 9;
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(amp) = rest.find('&') {
+        if let Some(prefix) = rest.get(..amp) {
+            out.push_str(prefix);
+        }
+        let Some(after) = rest.get(amp + 1..) else { break };
+        let decoded = after
+            .as_bytes()
+            .iter()
+            .take(MAX_ENTITY_SCAN)
+            .position(|&b| b == b';')
+            .and_then(|semi| {
+                let entity = after.get(..semi)?;
+                let ch = match entity {
+                    "lt" => Some('<'),
+                    "gt" => Some('>'),
+                    "quot" => Some('"'),
+                    "apos" => Some('\''),
+                    "amp" => Some('&'),
+                    _ if entity.starts_with("#x") => {
+                        let hex = entity.get(2..)?;
+                        if (1..=6).contains(&hex.len()) && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                            u32::from_str_radix(hex, 16).ok().filter(|&n| n > 0).and_then(char::from_u32)
+                        } else {
+                            None
+                        }
+                    }
+                    _ if entity.starts_with('#') => {
+                        let dec = entity.get(1..)?;
+                        if (1..=7).contains(&dec.len()) && dec.bytes().all(|b| b.is_ascii_digit()) {
+                            dec.parse::<u32>().ok().filter(|&n| n > 0).and_then(char::from_u32)
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                }?;
+                Some((ch, semi + 1))
+            });
+        if let Some((ch, skip)) = decoded {
+            out.push(ch);
+            rest = after.get(skip..).unwrap_or_default();
+        } else {
+            out.push('&');
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The path of an address a server gave: after the scheme and host, when it names them.
@@ -295,5 +380,51 @@ mod tests {
         assert_eq!(got.accounts, vec![OTHER.to_string()]);
         let json = String::from_utf8(got.json()).unwrap();
         assert!(!json.contains("etc") && !json.contains("script"), "{json}");
+    }
+
+    #[test]
+    fn truncated_or_non_envelope_answers_are_rejected_and_bom_accepted() {
+        // Truncated S3 listing that already printed IsTruncated=false before cutting off.
+        let cut_s3 = format!(
+            "<?xml version=\"1.0\"?><ListBucketResult><IsTruncated>false</IsTruncated><CommonPrefixes><Prefix>{ACCOUNT}/"
+        );
+        assert_eq!(accounts_of(&s3(), cut_s3.as_bytes()), Err("bad-answer"));
+
+        // Truncated WebDAV multistatus and HTML error page mentioning "multistatus".
+        let cut_dav = format!(
+            "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\"><d:response><d:href>/{ACCOUNT}/</d:href>"
+        );
+        assert_eq!(accounts_of(&dav("/"), cut_dav.as_bytes()), Err("bad-answer"));
+        let html_dav = b"<html><body>multistatus error</body></html>";
+        assert_eq!(accounts_of(&dav("/"), html_dav), Err("bad-answer"));
+
+        // Leading UTF-8 BOM is accepted on both S3 and WebDAV (matching webdavListing.ts).
+        let bom_dav = format!("\u{FEFF}{}", multistatus(&[format!("/{ACCOUNT}/")]));
+        assert_eq!(accounts_of(&dav("/"), bom_dav.as_bytes()).unwrap().accounts, vec![ACCOUNT.to_string()]);
+        let bom_s3 = format!("\u{FEFF}{}", listing(&format!("<IsTruncated>false</IsTruncated>{}", prefix(&format!("{ACCOUNT}/")))));
+        assert_eq!(accounts_of(&s3(), bom_s3.as_bytes()).unwrap().accounts, vec![ACCOUNT.to_string()]);
+    }
+
+    #[test]
+    fn numeric_xml_entities_are_decoded_in_single_linear_pass() {
+        let root = "/dav/Anna's Notes/";
+        let body = multistatus(&[
+            "/dav/Anna&#39;s Notes/".to_string(),
+            format!("/dav/Anna&#39;s Notes/{ACCOUNT}/"),
+            format!("/dav/Anna&#x27;s Notes/{OTHER}/"),
+        ]);
+        let got = accounts_of(&dav(root), body.as_bytes()).unwrap();
+        assert_eq!(got.accounts, vec![OTHER.to_string(), ACCOUNT.to_string()]);
+
+        let page = listing(&format!(
+            "{}<IsTruncated>true</IsTruncated><NextContinuationToken>a&#39;b&#x27;c&amp;#39;d</NextContinuationToken>",
+            prefix(&format!("{ACCOUNT}/")),
+        ));
+        let s3_got = accounts_of(&s3(), page.as_bytes()).unwrap();
+        assert_eq!(s3_got.next.as_deref(), Some("a'b'c&#39;d"));
+
+        // Unterminated ampersands stay linear and unchanged (no quadratic scan).
+        let many_amps = "&".repeat(50_000);
+        assert_eq!(unescape(&many_amps), many_amps);
     }
 }

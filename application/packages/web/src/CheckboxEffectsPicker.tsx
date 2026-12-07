@@ -258,7 +258,7 @@ export function CheckboxEffectsPicker({ enabled, effects, onEffectsChange, reset
             {t('settings:appearance.checkboxEffects.noMatches')}
           </p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 pt-1 pb-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 pt-1 pb-2">
             {visible.map((fx) => {
               const checked = !isRandom && enabledSet.has(fx.id);
               return (
@@ -334,7 +334,7 @@ function EffectCheckboxRow({
       />
       <label
         htmlFor={inputId}
-        className="flex-1 min-w-0 truncate cursor-pointer select-none text-pn"
+        className="flex-1 min-w-0 break-words leading-snug cursor-pointer select-none text-pn"
       >
         {label}
       </label>

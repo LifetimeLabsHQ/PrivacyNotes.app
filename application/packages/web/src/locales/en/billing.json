@@ -122,6 +122,7 @@
     "subtitle": "Up to 50 versions per item. Oldest auto-pruned.",
     "replacedSubtitle": "Text that a sync replaced on this device, kept here for {{days}} days.",
     "replacedBySync": "Replaced by a sync",
+    "replacedTotp": "Saved before 2FA change",
     "empty": "No history yet. Versions start piling up after the next edit. Come back later.",
     "loadFailed": "Could not load the history. Check your connection and try again.",
     "selectPrompt": "Select a version to preview.",

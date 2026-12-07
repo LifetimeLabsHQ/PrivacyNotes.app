@@ -62,6 +62,7 @@
     "pageCount_few": "{{count}} strony",
     "pageCount_many": "{{count}} stron",
     "pageCount_other": "{{count}} strony",
+    "pageOf": "Strona {{page}} z {{count}}",
     "pageLabel": "{{name}}, strona {{page}} z {{count}}"
   },
   "mail": {
@@ -74,6 +75,17 @@
     "noSubject": "(Bez tematu)",
     "empty": "Ten e-mail nie zawiera tekstu.",
     "attachments": "Załączniki"
+  },
+  "textView": {
+    "loading": "Otwieranie pliku...",
+    "failed": "Nie można odczytać tego pliku. Pobierz go, aby otworzyć go w innej aplikacji.",
+    "binary": "Ten plik zawiera dane binarne i nie może być pokazany jako tekst. Pobierz go, aby otworzyć go w innej aplikacji.",
+    "empty": "Ten plik jest pusty.",
+    "findPlaceholder": "Znajdź w pliku...",
+    "matchCountCapped": "{{index}} z {{count}}+",
+    "truncated": "Pokazano pierwsze {{shown}} z {{total}}. Pobierz plik, aby przeczytać resztę.",
+    "copied": "Skopiowano tekst",
+    "addedTruncated": "Dodano pierwsze {{shown}} z {{total}}."
   },
   "picker": {
     "title": "Obrazy w Plikach",

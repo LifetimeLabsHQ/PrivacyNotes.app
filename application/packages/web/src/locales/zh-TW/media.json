@@ -59,6 +59,7 @@
     "pdfPassword": "這個 PDF 設有密碼，請下載後用其他 App 開啟。",
     "saveFailed": "儲存失敗，所以檔案可能是空的或不完整。",
     "pageCount_other": "{{count}} 頁",
+    "pageOf": "第 {{page}} 頁，共 {{count}} 頁",
     "pageLabel": "{{name}}，第 {{page}} 頁，共 {{count}} 頁"
   },
   "mail": {
@@ -71,6 +72,17 @@
     "noSubject": "（無主旨）",
     "empty": "這封電子郵件沒有文字內容。",
     "attachments": "附件"
+  },
+  "textView": {
+    "loading": "正在開啟檔案...",
+    "failed": "無法讀取這個檔案。請下載後用其他 App 開啟。",
+    "binary": "這個檔案包含二進位資料，無法以文字顯示。請下載後用其他 App 開啟。",
+    "empty": "這個檔案是空的。",
+    "findPlaceholder": "在檔案中尋找...",
+    "matchCountCapped": "{{index}} / {{count}}+",
+    "truncated": "顯示前 {{shown}}，共 {{total}}。下載檔案即可閱讀其餘內容。",
+    "copied": "已複製文字",
+    "addedTruncated": "已加入前 {{shown}}，共 {{total}}。"
   },
   "picker": {
     "title": "檔案中的圖片",

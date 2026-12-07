@@ -48,6 +48,13 @@ body {
   color: rgb(var(--pn-text));
 }
 
+/* The biometric window (biometric.html) is a sized browser window, not the
+   toolbar popup: it takes the window's width instead of the popup's 480. */
+html.pn-window,
+html.pn-window body {
+  width: auto;
+}
+
 /* Crisp 1px perimeter frame pinned to the popup viewport so the popup never
    blends into a bright white website (or a dark popup into dark sites). */
 html::after {

@@ -22,7 +22,11 @@ import { S3TransportError, type S3Transport } from './s3Transport';
 export type SignedTarget = { endpoint: string; bucket: string; region: string; style: 'path' | 'host'; keyId: string };
 
 /** Rule 8's headers. */
-const KEPT = ['etag', 'last-modified', 'content-length', 'content-type', 'x-amz-version-id', 'x-amz-bucket-region'];
+const KEPT = ['etag', 'last-modified', 'content-length', 'content-type', 'content-range', 'x-amz-version-id', 'x-amz-bucket-region'];
+
+const BYTE_RANGE = /^bytes=(?:[0-9]{1,16}-[0-9]{0,16}|-[0-9]{1,16})$/;
+const PART_ETAG = /^[\x21-\x7e]{1,256}$/;
+const escapeXml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Every byte but the unreserved ones encoded, as SigV4 signs a query. */
 const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -32,7 +36,7 @@ const enc = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${
  * operation. A name the native command would refuse is refused here with the
  * command's code, as `nativeS3Transport` throws it.
  */
-export function requestOf(op: StorageOp, account: string): { method: string; key: string; query: string; headers: Record<string, string> } {
+export function requestOf(op: StorageOp, account: string): { method: string; key: string; query: string; headers: Record<string, string>; body?: Uint8Array } {
   const file = (uuid: string) => `${account}/${uuid}`;
   const named = (build: () => string) => {
     try {
@@ -47,14 +51,60 @@ export function requestOf(op: StorageOp, account: string): { method: string; key
     return 'object' in o ? named(() => objectKey(account, o.object)) : file(o.uuid);
   };
   switch (op.kind) {
-    case 'get':
-      // A version ID reads an older copy of a file; a step 3 object has one.
-      if ('object' in op && 'versionId' in op) throw new S3TransportError('bad-query');
+    case 'get': {
+      // A version ID or byte range reads a file; a step 3 object has neither.
+      if ('object' in op && ('versionId' in op || 'range' in op)) throw new S3TransportError('bad-query');
+      if ('uuid' in op && op.range !== undefined) {
+        if (op.versionId) throw new S3TransportError('bad-query');
+        if (!BYTE_RANGE.test(op.range)) throw new S3TransportError('bad-header');
+        return { method: 'GET', key: keyOf(op), query: '', headers: { range: op.range } };
+      }
       return { method: 'GET', key: keyOf(op), query: 'uuid' in op && op.versionId ? `versionId=${enc(op.versionId)}` : '', headers: {} };
+    }
     case 'head':
       return { method: 'HEAD', key: keyOf(op), query: '', headers: {} };
     case 'delete':
       return { method: 'DELETE', key: keyOf(op), query: '', headers: {} };
+    case 'mpCreate':
+      if (!UUID_SHAPE.test(op.uuid)) throw new S3TransportError('bad-name');
+      return { method: 'POST', key: file(op.uuid), query: 'uploads=', headers: { 'content-type': 'application/octet-stream' } };
+    case 'mpPart':
+      if (!UUID_SHAPE.test(op.uuid)) throw new S3TransportError('bad-name');
+      if (!TOKEN.test(op.uploadId) || !Number.isInteger(op.partNumber) || op.partNumber < 1 || op.partNumber > 10_000) {
+        throw new S3TransportError('bad-query');
+      }
+      return {
+        method: 'PUT',
+        key: file(op.uuid),
+        query: `partNumber=${op.partNumber}&uploadId=${enc(op.uploadId)}`,
+        headers: { 'content-type': 'application/octet-stream' },
+      };
+    case 'mpComplete': {
+      if (!UUID_SHAPE.test(op.uuid)) throw new S3TransportError('bad-name');
+      if (!TOKEN.test(op.uploadId) || op.parts.length === 0 || op.parts.length > 10_000) {
+        throw new S3TransportError('bad-query');
+      }
+      let xml = '<CompleteMultipartUpload>';
+      for (let i = 0; i < op.parts.length; i++) {
+        const p = op.parts[i]!;
+        if (p.partNumber !== i + 1 || !PART_ETAG.test(p.etag) || /[<>&]/.test(p.etag)) {
+          throw new S3TransportError('bad-query');
+        }
+        xml += `<Part><PartNumber>${p.partNumber}</PartNumber><ETag>${escapeXml(p.etag)}</ETag></Part>`;
+      }
+      xml += '</CompleteMultipartUpload>';
+      return {
+        method: 'POST',
+        key: file(op.uuid),
+        query: `uploadId=${enc(op.uploadId)}`,
+        headers: { 'content-type': 'application/xml' },
+        body: new TextEncoder().encode(xml),
+      };
+    }
+    case 'mpAbort':
+      if (!UUID_SHAPE.test(op.uuid)) throw new S3TransportError('bad-name');
+      if (!TOKEN.test(op.uploadId)) throw new S3TransportError('bad-query');
+      return { method: 'DELETE', key: file(op.uuid), query: `uploadId=${enc(op.uploadId)}`, headers: {} };
     case 'put': {
       // A step 3 object is only ever created (own-storage.md, S12).
       if ('object' in op && op.cond !== 'create') throw new S3TransportError('bad-header');
@@ -103,13 +153,13 @@ type SignedOpts = { fetch?: typeof fetch; now?: () => Date };
 async function signedSend(
   target: SignedTarget,
   secret: string,
-  built: { method: string; key: string; query: string; headers: Record<string, string> },
+  built: { method: string; key: string; query: string; headers: Record<string, string>; body?: Uint8Array },
   body: Uint8Array | undefined,
   opts: SignedOpts,
 ): Promise<StorageAnswer> {
       const { s3Url, sha256Hex, signS3 } = await import('@notes/shared/sigv4');
       const { method, key, query, headers } = built;
-      const payload = body ?? new Uint8Array();
+      const payload = built.body ?? body ?? new Uint8Array();
       const url = s3Url(target.endpoint, target.bucket, target.style, key, query);
       const signed = await signS3(method, url, headers, await sha256Hex(payload), { region: target.region, keyId: target.keyId, key: secret }, opts.now?.() ?? new Date());
       // The runtime sets the host itself, from the URL that was signed.
@@ -117,8 +167,9 @@ async function signedSend(
       let res: Response;
       let bytes: Uint8Array;
       try {
+        const sendBody = method === 'PUT' || (method === 'POST' && payload.byteLength > 0);
         const init: RequestInit = {
-          method, headers: signed, body: method === 'PUT' ? (payload as Uint8Array<ArrayBuffer>) : undefined,
+          method, headers: signed, body: sendBody ? (payload as Uint8Array<ArrayBuffer>) : undefined,
           redirect: 'manual', credentials: 'omit', cache: 'no-store',
         };
         res = opts.fetch ? await opts.fetch(url, init) : await bucketFetch(url, init);

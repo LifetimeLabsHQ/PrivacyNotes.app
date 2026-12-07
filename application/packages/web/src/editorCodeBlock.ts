@@ -9,7 +9,9 @@ import { getCodeWrap, setCodeWrap, subscribeCodeWrap } from './codeWrap';
 import { codeLanguageLabel, lastCodeLanguage, openCodeLanguageMenu, rememberCodeLanguage } from './codeLanguages';
 import { TIP_PILL, positionClasses } from './HoverLabel';
 import { isImeComposing } from './imeComposing';
+import { isSoftKeyboardDevice, shouldFocusEditorOnAction } from './softKeyboard';
 import { cleanFenceTitle, formatFenceInfo, parseFenceInfo, parseFenceSize } from './codeFenceInfo';
+import { ABC_FENCE, parseAbcTab } from './abc/abcFence';
 
 /**
  * When the user copies text whose selection sits entirely inside a single
@@ -188,8 +190,10 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
       find,
       // A failed setNode returns null, and the rule then dispatches nothing,
       // the deleted fence included.
-      handler: ({ range, match, chain }) =>
-        chain().deleteRange(range).setNode(type, { language: match[1] || lastCodeLanguage() }).run() ? undefined : null,
+      handler: ({ range, match, chain }) => {
+        if (match[1]?.toLowerCase() === ABC_FENCE) return null;
+        return chain().deleteRange(range).setNode(type, { language: match[1] || lastCodeLanguage() }).run() ? undefined : null;
+      },
     }));
   },
   addKeyboardShortcuts() {
@@ -325,6 +329,10 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
               const size = parseFenceSize(info);
               if (size.width !== null) html = html.replace(/^<pre/, `<pre data-width="${size.width}"`);
               if (size.height !== null) html = html.replace(/^<pre/, `<pre data-height="${size.height}"`);
+              // An ABC block's guitar tablature toggle (AbcNode.tsx).
+              if (parsed.language?.toLowerCase() === ABC_FENCE && parseAbcTab(info)) {
+                html = html.replace(/^<pre/, '<pre data-abc-tab=""');
+              }
               return html;
             };
           },
@@ -515,13 +523,13 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
           // attribute step has none, so the old colours stayed.
           if (!setAttrs({ language })) return;
           if (language !== COPY_BOX_LANGUAGE) rememberCodeLanguage(language);
-          editor.view.focus();
+          if (!isSoftKeyboardDevice()) editor.view.focus();
         }, {
           label: i18n.t(titled ? 'editor:codeBlock.removeTitle' : 'editor:codeBlock.addTitle'),
           run: () => {
             if (titled) {
               setAttrs({ title: null, folded: false });
-              editor.view.focus();
+              if (!isSoftKeyboardDevice()) editor.view.focus();
             } else if (setAttrs({ title: '' })) {
               titleInput.focus();
             }
@@ -740,6 +748,7 @@ export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | nu
   const { $from, $to } = selection;
   const codeBlockType = schema.nodes['codeBlock']!;
   const paragraphType = schema.nodes['paragraph']!;
+  const focus = shouldFocusEditorOnAction(editor.view?.dom);
 
   // Toggle OFF: selection sits inside a single code block. Split it back into
   // one paragraph per line so the line breaks survive the round trip (the
@@ -751,7 +760,7 @@ export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | nu
     if (current !== language) {
       const pos = $from.before();
       editor.view.dispatch(state.tr.setNodeMarkup(pos, undefined, { ...$from.parent.attrs, language }));
-      editor.view.focus();
+      if (focus) editor.view.focus();
       return;
     }
     const from = $from.before();
@@ -762,7 +771,7 @@ export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | nu
     );
     const tr = state.tr.replaceWith(from, to, paragraphs);
     editor.view.dispatch(tr.scrollIntoView());
-    editor.view.focus();
+    if (focus) editor.view.focus();
     return;
   }
 
@@ -771,7 +780,8 @@ export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | nu
   // command, which also makes a code block inside a list item.
   language ??= lastCodeLanguage();
   if ($from.sameParent($to)) {
-    editor.chain().focus().toggleCodeBlock(language ? { language } : undefined).run();
+    const chain = editor.chain();
+    (focus ? chain.focus() : chain).toggleCodeBlock(language ? { language } : undefined).run();
     return;
   }
 
@@ -806,7 +816,7 @@ export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | nu
       const tr = state.tr.replaceWith(listPos, listPos + top.nodeSize, parts);
       tr.setSelection(TextSelection.create(tr.doc, codeAt + 1, codeAt + 1 + text.length));
       editor.view.dispatch(tr.scrollIntoView());
-      editor.view.focus();
+      if (focus) editor.view.focus();
       return;
     }
   }
@@ -834,7 +844,8 @@ export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | nu
   });
 
   if (bail || mergeFrom === -1) {
-    editor.chain().focus().toggleCodeBlock(language ? { language } : undefined).run();
+    const chain = editor.chain();
+    (focus ? chain.focus() : chain).toggleCodeBlock(language ? { language } : undefined).run();
     return;
   }
 
@@ -845,7 +856,7 @@ export function toggleCodeBlockSmart(editor: TipTapEditor, language: string | nu
     TextSelection.create(tr.doc, mergeFrom + 1, mergeFrom + 1 + text.length),
   );
   editor.view.dispatch(tr.scrollIntoView());
-  editor.view.focus();
+  if (focus) editor.view.focus();
 }
 
 /**

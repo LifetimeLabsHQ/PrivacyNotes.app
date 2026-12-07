@@ -7,9 +7,13 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscapeToClose } from './useEscapeToClose';
+import { useIsSmallScreen } from './useIsMobile';
 import { IconUpgrade } from './proMark';
-import { Check } from './icons';
+import { CaretLeft, CaretRight, Check } from './icons';
 import { matchesKey } from './shortcutMatch';
+import { TOUCH_ROW } from './touchTarget';
+import { PhoneSheet } from './ui/misc';
+import { swallowNextTouchClick } from './usePopoverPosition';
 
 /**
  * App-wide right-click context menu primitive.
@@ -56,10 +60,27 @@ export type ContextMenuItem =
       checked?: boolean;
       /** A letter that picks this row while the menu is open. */
       pick?: string;
+      /** The row opens a further menu beside it, on hover or a click, with
+       *  a caret at its end; this menu stays open under it. `onSelect` is the
+       *  keyboard's way in (Enter), which opens it in this menu's place. */
+      more?: { open: (anchor: DOMRect) => void; close: () => void };
+      /** A nested submenu rendered beside this row on desktop (or drilled into
+       *  on phones), keeping the parent row highlighted while open. */
+      submenu?: ContextMenuItem[];
+      /** A long label wraps instead of being cut, for a row whose words must be read whole (a security question). */
+      wrap?: boolean;
     }
   | { type: 'separator' }
   /** `keepCase` shows the label as written, for a name such as a username. */
   | { type: 'header'; label: string; keepCase?: boolean };
+
+/** Where a menu sits while it is measured, before it is placed. A menu whose rows
+ *  wrap is measured from the screen's start, so its rows take their own width
+ *  rather than the room left right of where it opens; every other menu is
+ *  measured where it opens. */
+export function measureLeft(st: NonNullable<ContextMenuState>): number {
+  return st.items.some((it) => (it.type === undefined || it.type === 'item') && 'wrap' in it && it.wrap) ? 0 : st.x;
+}
 
 export type ContextMenuState = {
   x: number;
@@ -75,6 +96,17 @@ export type ContextMenuState = {
   /** The menu's end edge sits at `x` instead of its start edge, for a menu
    *  opened from a button in a corner that should open beside it. */
   alignEnd?: boolean;
+  /** A dropdown's height in px (MenuSelect): a long list scrolls inside it
+   *  instead of growing to the screen's height. A menu with one is a
+   *  dropdown of choices and behaves as a select's list: it opens beside its
+   *  field (`clear`) and, where neither side has its height, on the larger
+   *  side, shorter; from the keyboard it opens on its checked row; a letter
+   *  moves the highlight to the next row it starts and picks nothing. */
+  maxHeight?: number;
+  /** A dropdown's least width in px: its field's. */
+  minWidth?: number;
+  /** A dropdown's most width in px, so a long row is cut instead of stretching it across the window. */
+  maxWidth?: number;
 } | null;
 
 function isSelectable(it: ContextMenuItem): it is Extract<
@@ -183,11 +215,14 @@ export function useContextMenu() {
     keyboard = false,
     clear?: () => { top: number; bottom: number },
     alignEnd = false,
+    maxHeight?: number,
+    minWidth?: number,
+    maxWidth?: number,
   ) => {
     if (items.length === 0) return;
     e.preventDefault();
     e.stopPropagation();
-    setState({ x: e.clientX, y: e.clientY, items, keyboard, clear, alignEnd });
+    setState({ x: e.clientX, y: e.clientY, items, keyboard, clear, alignEnd, maxHeight, minWidth, maxWidth });
   };
   const close = () => setState(null);
   return { state, open, close };
@@ -358,16 +393,57 @@ export function ContextMenu({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const subRef = useRef<HTMLDivElement | null>(null);
   /** What had the focus when the keyboard opened the menu. */
   const openerRef = useRef<HTMLElement | null>(null);
   // Outlives the listener effect below, which runs again on every render.
   const keyboardMovedAt = useRef(-Infinity);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  // A dropdown with no room for its height on either side of its field gets a shorter one (maxHeight).
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight?: number } | null>(null);
   const [activeIdx, setActiveIdx] = useState<number>(-1);
+  const [openSub, setOpenSub] = useState<{
+    index: number;
+    label: ReactNode;
+    anchor: DOMRect;
+    items: ContextMenuItem[];
+  } | null>(null);
+  const [subPos, setSubPos] = useState<{ top: number; left: number } | null>(null);
+  const [subActiveIdx, setSubActiveIdx] = useState<number>(-1);
+  // The highlight moved by a key: the menu scrolls to keep it in sight (a hovered row is in sight already).
+  const keyMoved = useRef(false);
+  // A dropdown scrolls its checked row into sight once, when it is first placed.
+  const shownChecked = useRef(false);
+  // Opened from the keyboard, the menu takes the focus once it is placed and seen: a hidden element cannot take it.
+  const wantsFocus = useRef(false);
+  // A row with a further menu opens it after a short rest of the pointer, so
+  // a pointer crossing the row on its way down does not open it.
+  const moreTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(moreTimer.current), [state]);
+  const closeMores = () => {
+    window.clearTimeout(moreTimer.current);
+    setOpenSub(null);
+    setSubPos(null);
+    setSubActiveIdx(-1);
+    for (const it of state?.items ?? []) if (isSelectable(it) && it.more) it.more.close();
+  };
+  const openSubmenuAt = (
+    index: number,
+    label: ReactNode,
+    anchor: DOMRect,
+    items: ContextMenuItem[],
+    focusFirst = false,
+  ) => {
+    for (const it of state?.items ?? []) if (isSelectable(it) && it.more) it.more.close();
+    setOpenSub({ index, label, anchor, items });
+    setSubPos(null);
+    const first = focusFirst ? items.findIndex((it) => isSelectable(it) && !it.disabled) : -1;
+    setSubActiveIdx(first);
+  };
   // On the shared Escape stack, which runs before the app's Escape cascade:
   // a listener of the menu's own would run after it and close the open note
   // as well.
   useEscapeToClose(onClose, !!state);
+  const isPhone = useIsSmallScreen();
 
   const place = (st: NonNullable<ContextMenuState>) => {
     const el = ref.current;
@@ -380,12 +456,23 @@ export function ContextMenu({
     let left = st.alignEnd && !rtl ? st.x - rect.width : st.x;
     let top = st.y;
     const band = st.clear?.();
+    if (left + rect.width > vw - m) left = Math.max(m, vw - rect.width - m);
+    if (left < m) left = m;
+    if (band && st.maxHeight) {
+      // A dropdown: below its field, or above it, and where neither side has its height, on the larger side,
+      // shorter; never over the field.
+      const height = Math.min(Math.max(rect.height, el.scrollHeight), st.maxHeight);
+      const below = vh - m - band.bottom, above = band.top - m;
+      if (height <= below) setPos({ top: band.bottom, left });
+      else if (height <= above) setPos({ top: band.top - height, left });
+      else if (below >= above) setPos({ top: band.bottom, left, maxHeight: below });
+      else setPos({ top: m, left, maxHeight: above });
+      return;
+    }
     if (band) {
       top = band.bottom;
       if (top + rect.height > vh - m && band.top - rect.height >= m) top = band.top - rect.height;
     }
-    if (left + rect.width > vw - m) left = Math.max(m, vw - rect.width - m);
-    if (left < m) left = m;
     if (top + rect.height > vh - m) top = Math.max(m, vh - rect.height - m);
     setPos({ top, left });
   };
@@ -395,6 +482,9 @@ export function ContextMenu({
   // resetting `pos` in a separate post-paint effect clobbers the
   // just-measured position and makes the menu flash then vanish.
   useLayoutEffect(() => {
+    setOpenSub(null);
+    setSubPos(null);
+    setSubActiveIdx(-1);
     if (!state) {
       setActiveIdx(-1);
       setPos(null);
@@ -406,16 +496,73 @@ export function ContextMenu({
       if (opener?.isConnected && (!now || now === document.body || ref.current?.contains(now))) opener.focus({ preventScroll: true });
       return;
     }
-    setActiveIdx(state.keyboard ? state.items.findIndex((it) => isSelectable(it) && !it.disabled) : -1);
+    const first = state.items.findIndex((it) => isSelectable(it) && !it.disabled);
+    // A dropdown opened from the keyboard starts on its checked row, as a select's list does.
+    const checked = state.maxHeight ? state.items.findIndex((it) => isSelectable(it) && !it.disabled && it.checked === true) : -1;
+    setActiveIdx(state.keyboard ? (checked >= 0 ? checked : first) : -1);
+    shownChecked.current = false;
     // Opened from the keyboard, the menu takes the focus, so Enter and the
     // arrows reach it and not the editor behind it.
     if (state.keyboard) {
       const now = document.activeElement;
       if (now instanceof HTMLElement && !ref.current?.contains(now)) openerRef.current = now;
-      ref.current?.focus({ preventScroll: true });
     }
+    wantsFocus.current = !!state.keyboard;
     place(state);
   }, [state]);
+
+  useLayoutEffect(() => {
+    if (!pos || !wantsFocus.current) return;
+    wantsFocus.current = false;
+    ref.current?.focus({ preventScroll: true });
+  }, [pos]);
+
+  // Measure and position an open desktop submenu beside its triggering row.
+  useLayoutEffect(() => {
+    if (!openSub || isPhone) return;
+    const box = subRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const m = 8;
+    const rtl = document.documentElement.dir === 'rtl';
+    const after = rtl ? openSub.anchor.left - box.width - 2 : openSub.anchor.right + 2;
+    const before = rtl ? openSub.anchor.right + 2 : openSub.anchor.left - box.width - 2;
+    const fits = (x: number) => x >= m && x + box.width <= window.innerWidth - m;
+    const rawX = fits(after) ? after : fits(before) ? before : after;
+    setSubPos({
+      left: Math.max(m, Math.min(rawX, window.innerWidth - box.width - m)),
+      top: Math.max(m, Math.min(openSub.anchor.top - 5, window.innerHeight - box.height - m)),
+    });
+  }, [openSub, isPhone]);
+
+  // The list a row scrolls in: the menu itself, or on a phone the body of the bottom sheet (the panel that carries
+  // `ref` does not scroll there). The row's top is measured within that list, from the boxes as drawn.
+  const listOf = (row: HTMLElement, menu: HTMLElement) => row.closest<HTMLElement>('.overflow-y-auto') ?? menu;
+  const topIn = (row: HTMLElement, list: HTMLElement) => row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+
+  // A dropdown, once placed, shows its checked row in the middle of its list.
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    if (!state?.maxHeight || !pos || !menu || shownChecked.current) return;
+    shownChecked.current = true;
+    const at = state.items.findIndex((it) => isSelectable(it) && it.checked === true);
+    const row = menu.querySelector<HTMLElement>(`[data-menu-index="${at}"]`);
+    if (!row) return;
+    const list = listOf(row, menu);
+    list.scrollTop = Math.max(0, topIn(row, list) - (list.clientHeight - row.offsetHeight) / 2);
+  }, [state, pos]);
+
+  // The row a key lit stays in sight in a menu that scrolls.
+  useLayoutEffect(() => {
+    if (!keyMoved.current) return;
+    keyMoved.current = false;
+    const menu = ref.current;
+    const row = menu?.querySelector<HTMLElement>(`[data-menu-index="${activeIdx}"]`);
+    if (!menu || !row) return;
+    const list = listOf(row, menu);
+    const top = topIn(row, list);
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + row.offsetHeight - list.clientHeight;
+  }, [activeIdx]);
 
   // Dismiss on outside mousedown, scroll, resize, or another contextmenu
   // elsewhere (Escape is the hook above). Capture phase so we win over list
@@ -423,23 +570,36 @@ export function ContextMenu({
   useEffect(() => {
     if (!state) return;
 
+    const isInsideMenu = (target: EventTarget | null) =>
+      target instanceof Node && (Boolean(ref.current?.contains(target)) || Boolean(subRef.current?.contains(target)));
+
     const onPointerDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      // On phones PhoneSheet renders a full-screen backdrop that closes on
+      // click/swipe; closing on pointerdown would let the trailing click fall
+      // through onto items underneath.
+      if (isPhone) return;
+      if (ref.current && !isInsideMenu(e.target)) {
         lastDismiss = { target: e.target as Node, at: performance.now() };
+        // On touch, tapping outside the menu dismisses it without activating
+        // whatever link or row sits underneath (#1090). Swallow only the
+        // trailing click of this gesture; clear on the next press or timeout
+        // so a scroll-dismiss never eats the following tap.
+        if (e.pointerType !== 'mouse') swallowNextTouchClick();
         onClose();
       }
     };
     // The long press that opened the menu fires again on Android.
     const onCtx = (e: MouseEvent) => {
       if (isLongPressEcho(e)) return;
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      if (ref.current && !isInsideMenu(e.target)) onClose();
     };
     // A scroll inside the menu is the menu being read, not the page moving
     // under it: a long menu on a short screen scrolls itself.
     // The keyboard also scrolls the page to keep the caret in view, just
     // after it resizes the viewport, and that scroll is the same chrome move.
     const onScroll = (e: Event) => {
-      if (ref.current && e.target instanceof Node && ref.current.contains(e.target)) return;
+      if (isPhone) return;
+      if (isInsideMenu(e.target)) return;
       if (performance.now() - keyboardMovedAt.current < 600) {
         if (state.clear) place(state);
         return;
@@ -464,14 +624,72 @@ export function ContextMenu({
       onClose();
     };
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const rtl = document.documentElement.dir === 'rtl';
+      const openKey = rtl ? 'ArrowLeft' : 'ArrowRight';
+      const backKey = rtl ? 'ArrowRight' : 'ArrowLeft';
+
+      if (openSub && !isPhone) {
+        const subSelectable: number[] = [];
+        openSub.items.forEach((it, idx) => {
+          if (isSelectable(it) && !it.disabled) subSelectable.push(idx);
+        });
+        if (e.key === backKey) {
+          e.preventDefault();
+          setOpenSub(null);
+          setSubPos(null);
+          setSubActiveIdx(-1);
+          return;
+        }
+        if (e.key === 'ArrowDown' && subSelectable.length > 0) {
+          e.preventDefault();
+          setSubActiveIdx((cur) => {
+            const posIn = subSelectable.indexOf(cur);
+            return subSelectable[posIn < 0 ? 0 : (posIn + 1) % subSelectable.length] ?? cur;
+          });
+          return;
+        }
+        if (e.key === 'ArrowUp' && subSelectable.length > 0) {
+          e.preventDefault();
+          setSubActiveIdx((cur) => {
+            const posIn = subSelectable.indexOf(cur);
+            return subSelectable[posIn < 0 ? subSelectable.length - 1 : (posIn - 1 + subSelectable.length) % subSelectable.length] ?? cur;
+          });
+          return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+          const picked = subActiveIdx >= 0 ? openSub.items[subActiveIdx] : undefined;
+          if (picked && isSelectable(picked) && !picked.disabled) {
+            e.preventDefault();
+            picked.onSelect();
+            onClose();
+          }
+          return;
+        }
+      }
+
       const items = state.items;
       const selectableIdx: number[] = [];
       items.forEach((it, i) => {
         if (isSelectable(it) && !it.disabled) selectableIdx.push(i);
       });
-      if (selectableIdx.length === 0 || e.defaultPrevented) return;
+      if (selectableIdx.length === 0) return;
 
-      const picked = items.find(
+      // In a dropdown a letter moves the highlight to the next row it starts (another press, the one after),
+      // as a select's list does; Enter picks. Several countries start with one letter.
+      if (state.maxHeight) {
+        const starts = selectableIdx.filter((i) => {
+          const it = items[i];
+          return !!it && isSelectable(it) && !!it.pick && matchesKey(e, [{ key: it.pick }]);
+        });
+        if (starts.length) {
+          e.preventDefault();
+          keyMoved.current = true;
+          setActiveIdx((cur) => starts.find((i) => i > cur) ?? starts[0]!);
+          return;
+        }
+      }
+      const picked = state.maxHeight ? undefined : items.find(
         (it) => isSelectable(it) && !it.disabled && it.pick && matchesKey(e, [{ key: it.pick }]),
       );
       if (picked && isSelectable(picked)) {
@@ -481,6 +699,7 @@ export function ContextMenu({
         return;
       }
 
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) keyMoved.current = true;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         setActiveIdx((cur) => {
@@ -499,10 +718,17 @@ export function ContextMenu({
               : (curPos - 1 + selectableIdx.length) % selectableIdx.length;
           return selectableIdx[nextPos] ?? cur;
         });
-      } else if (e.key === 'Enter' || e.key === ' ') {
+      } else if (e.key === openKey || e.key === 'Enter' || e.key === ' ') {
         if (activeIdx < 0) return;
         const it = state.items[activeIdx];
         if (it && isSelectable(it) && !it.disabled) {
+          if (it.submenu) {
+            e.preventDefault();
+            const row = ref.current?.querySelector<HTMLElement>(`[data-menu-index="${activeIdx}"]`);
+            if (row) openSubmenuAt(activeIdx, it.label, row.getBoundingClientRect(), it.submenu, true);
+            return;
+          }
+          if (e.key === openKey) return;
           e.preventDefault();
           it.onSelect();
           onClose();
@@ -530,37 +756,22 @@ export function ContextMenu({
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [state, onClose, activeIdx]);
+  }, [state, onClose, activeIdx, isPhone, openSub, subActiveIdx]);
 
   if (!state) return null;
 
   const style: React.CSSProperties = {
     position: 'fixed',
     top: pos?.top ?? state.y,
-    left: pos?.left ?? state.x,
+    left: pos?.left ?? measureLeft(state),
     // Hide until we've measured + flipped so it doesn't flash offscreen.
     visibility: pos ? 'visible' : 'hidden',
+    ...(state.maxHeight ? { maxHeight: pos?.maxHeight ? `${pos.maxHeight}px` : `min(${state.maxHeight}px, calc(100dvh - 16px))` } : {}),
+    ...(state.minWidth ? { minWidth: `min(${state.minWidth}px, calc(100vw - 16px))` } : {}),
+    ...(state.maxWidth ? { maxWidth: `min(${state.maxWidth}px, calc(100vw - 16px))` } : {}),
   };
 
-  const content = (
-    <div
-      ref={ref}
-      role="menu"
-      tabIndex={-1}
-      style={style}
-      // React bubbles a portal's events to the owner's ancestors, so without
-      // the stop a right click on the menu opens the app menu behind it.
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-      }}
-      // A floor, not a width: no ceiling, so a long translation widens the menu.
-      // Touch opens it from a tap (a bookmark row's "..." button), so the rows
-      // grow to a finger's size there, and a menu taller than the screen
-      // scrolls instead of running off it.
-      className="z-[1000] min-w-[160px] max-h-[calc(100dvh-16px)] overflow-y-auto py-1 rounded-md border border-divider bg-surface-2/95 backdrop-blur shadow-xl text-compact [@media(hover:none)]:text-body text-pn select-none"
-    >
-      {state.items.map((it, i) => {
+  const rows = state.items.map((it, i) => {
         if ('type' in it && it.type === 'separator') {
           return (
             <div
@@ -580,9 +791,9 @@ export function ContextMenu({
           );
         }
         const item = it;
-        const active = activeIdx === i && !item.disabled;
+        const active = (activeIdx === i || (!isPhone && openSub?.index === i)) && !item.disabled;
         const base =
-          'w-full text-start flex items-center gap-2.5 px-3 py-1.5 [@media(hover:none)]:py-2.5 outline-none';
+          `w-full text-start flex items-center gap-2.5 px-3 py-1.5 [@media(hover:none)]:py-2.5 ${TOUCH_ROW} outline-none`;
         const tone = item.disabled
           ? 'opacity-40 cursor-default'
           : active
@@ -599,18 +810,51 @@ export function ContextMenu({
         return (
           <button
             key={`item-${i}`}
-            role="menuitem"
+            data-menu-index={i}
+            // A dropdown's choices are radio rows, so a screen reader says which one is current.
+            role={state.maxHeight && item.checked !== undefined ? 'menuitemradio' : 'menuitem'}
+            aria-checked={state.maxHeight && item.checked !== undefined ? item.checked : undefined}
+            aria-haspopup={item.more || item.submenu ? 'menu' : undefined}
+            aria-expanded={item.submenu ? openSub?.index === i : undefined}
             type="button"
             disabled={item.disabled}
-            onMouseEnter={() => !item.disabled && setActiveIdx(i)}
-            onMouseLeave={() => setActiveIdx(-1)}
+            onMouseEnter={(e) => {
+              if (item.disabled) return;
+              setActiveIdx(i);
+              if (item.submenu) {
+                const anchor = e.currentTarget.getBoundingClientRect();
+                const submenu = item.submenu;
+                const label = item.label;
+                window.clearTimeout(moreTimer.current);
+                moreTimer.current = window.setTimeout(() => openSubmenuAt(i, label, anchor, submenu), 120);
+              } else if (item.more) {
+                const anchor = e.currentTarget.getBoundingClientRect();
+                const more = item.more;
+                setOpenSub(null);
+                window.clearTimeout(moreTimer.current);
+                moreTimer.current = window.setTimeout(() => more.open(anchor), 120);
+              } else closeMores();
+            }}
+            onMouseLeave={() => {
+              if (openSub?.index !== i) setActiveIdx(-1);
+            }}
             // Preserve the selection / focus in whatever element the
             // user right-clicked on. Without this, clicking Cut/Copy
             // would blur the editor and collapse the selection, so
             // execCommand would fire with nothing selected.
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
+            onClick={(e) => {
               if (item.disabled) return;
+              if (item.submenu) {
+                window.clearTimeout(moreTimer.current);
+                openSubmenuAt(i, item.label, e.currentTarget.getBoundingClientRect(), item.submenu);
+                return;
+              }
+              if (item.more) {
+                window.clearTimeout(moreTimer.current);
+                item.more.open(e.currentTarget.getBoundingClientRect());
+                return;
+              }
               item.onSelect();
               onClose();
             }}
@@ -628,7 +872,7 @@ export function ContextMenu({
             >
               {item.icon}
             </span>
-            <span className="flex-1 truncate">{item.label}</span>
+            <span className={`flex-1 ${item.wrap ? 'min-w-0 whitespace-normal break-words' : 'truncate'}`}>{item.label}</span>
             {/* The word and the rocket turn white on a hovered row for the
                 same reason the check mark does: the band underneath it IS the
                 accent, so an accent word or a Pro colour on it is invisible. */}
@@ -637,14 +881,23 @@ export function ContextMenu({
                 <IconUpgrade size={12} onFill={active} /> Pro
               </span>
             )}
-            {item.checked && (
-              <span className={`shrink-0 ${active ? 'text-white' : 'text-accent'}`}>
+            {/* A toggle keeps the tick's place while it is off, so the menu
+                is as wide either way and its longest row has room for it.
+                Skip the invisible placeholder on unchecked Pro rows so Pro
+                badges align flush with non-toggle Pro rows in the same menu. */}
+            {item.checked !== undefined && (item.checked || !item.pro) && (
+              <span className={`shrink-0 ${item.checked ? '' : 'invisible'} ${active ? 'text-white' : 'text-accent'}`}>
                 <Check />
+              </span>
+            )}
+            {(item.more || item.submenu) && (
+              <span className={`shrink-0 ms-2 ${active ? 'text-white/70' : 'text-pn-muted'}`}>
+                <CaretRight className="rtl:-scale-x-100" aria-hidden="true" />
               </span>
             )}
             {item.shortcut && (
               <span
-                className={`text-meta ms-4 tabular-nums ${
+                className={`text-meta ms-4 tabular-nums [@media(hover:none)]:hidden ${
                   active
                     ? 'text-white/70'
                     : 'text-pn-muted'
@@ -655,8 +908,139 @@ export function ContextMenu({
             )}
           </button>
         );
-      })}
-    </div>
+      });
+
+  const renderSubRows = (subItems: ContextMenuItem[]) =>
+    subItems.map((it, idx) => {
+      if ('type' in it && it.type === 'separator') {
+        return <div key={`sub-sep-${idx}`} className="my-1 border-t border-divider" />;
+      }
+      if ('type' in it && it.type === 'header') {
+        return (
+          <div
+            key={`sub-hdr-${idx}`}
+            className={`px-3 pt-1.5 pb-0.5 text-meta font-semibold tracking-wider text-pn-muted ${it.keepCase ? '' : 'uppercase'}`}
+          >
+            {it.label}
+          </div>
+        );
+      }
+      const item = it;
+      const active = subActiveIdx === idx && !item.disabled;
+      const base =
+        `w-full text-start flex items-center gap-2.5 px-3 py-1.5 [@media(hover:none)]:py-2.5 ${TOUCH_ROW} outline-none`;
+      const tone = item.disabled
+        ? 'opacity-40 cursor-default'
+        : active
+          ? 'bg-accent-fill text-white'
+          : 'cursor-pointer';
+      return (
+        <button
+          key={`sub-item-${idx}`}
+          role="menuitem"
+          type="button"
+          disabled={item.disabled}
+          onMouseEnter={() => { if (!item.disabled) setSubActiveIdx(idx); }}
+          onMouseLeave={() => setSubActiveIdx(-1)}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (item.disabled) return;
+            item.onSelect();
+            onClose();
+          }}
+          className={`${base} ${tone}`}
+        >
+          <span className={`w-4 h-4 shrink-0 inline-flex items-center justify-center ${active ? '' : 'text-accent'}`}>
+            {item.icon}
+          </span>
+          <span className="flex-1 truncate">{item.label}</span>
+          {item.shortcut && (
+            <span className={`text-meta font-mono ms-4 tabular-nums ${active ? 'text-white/70' : 'text-pn-muted'}`}>
+              {item.shortcut}
+            </span>
+          )}
+        </button>
+      );
+    });
+
+  if (isPhone) {
+    return (
+      <PhoneSheet
+        onClose={onClose}
+        layer="z-[1000]"
+        role="menu"
+        panelRef={ref}
+        panelProps={{
+          tabIndex: -1,
+          onContextMenu: (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          },
+        }}
+        panelClassName="text-compact [@media(hover:none)]:text-body select-none"
+        bodyClassName="py-1"
+      >
+        {openSub ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setOpenSub(null)}
+              className={`w-full text-start flex items-center gap-2 px-3 py-2.5 ${TOUCH_ROW} font-medium text-pn outline-none`}
+            >
+              <CaretLeft aria-hidden="true" className="text-pn-muted" />
+              <span>{openSub.label}</span>
+            </button>
+            <div className="my-1 border-t border-divider" />
+            {renderSubRows(openSub.items)}
+          </>
+        ) : (
+          rows
+        )}
+      </PhoneSheet>
+    );
+  }
+
+  const content = (
+    <>
+      <div
+        ref={ref}
+        role="menu"
+        tabIndex={-1}
+        style={style}
+        // React bubbles a portal's events to the owner's ancestors, so without
+        // the stop a right click on the menu opens the app menu behind it.
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        // A floor, not a width: no ceiling, so a long translation widens the menu.
+        // Touch opens it from a tap (a bookmark row's "..." button), so the rows
+        // grow to a finger's size there, and a menu taller than the screen
+        // scrolls instead of running off it.
+        className="z-[1000] min-w-[160px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] overflow-y-auto py-1 outline-none rounded-md border border-divider bg-surface-2/95 backdrop-blur shadow-xl text-compact [@media(hover:none)]:text-body text-pn select-none"
+      >
+        {rows}
+      </div>
+      {openSub && (
+        <div
+          ref={subRef}
+          role="menu"
+          style={{
+            position: 'fixed',
+            top: subPos?.top ?? openSub.anchor.top,
+            left: subPos?.left ?? openSub.anchor.right + 2,
+            visibility: subPos ? 'visible' : 'hidden',
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          className="z-[1001] min-w-[180px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] overflow-y-auto py-1 outline-none rounded-md border border-divider bg-surface-2/95 backdrop-blur shadow-xl text-compact text-pn select-none"
+        >
+          {renderSubRows(openSub.items)}
+        </div>
+      )}
+    </>
   );
 
   return createPortal(content, document.body);

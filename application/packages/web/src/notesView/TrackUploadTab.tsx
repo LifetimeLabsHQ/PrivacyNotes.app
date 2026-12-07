@@ -8,7 +8,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Path, Upload } from '../icons';
-import { Button, Callout, Checkbox, StatusLine, TextField } from '../ui';
+import { Button, ButtonRow, Callout, Checkbox, StatusLine, TextField } from '../ui';
 import { formatTrackSummaryLine, type GeoTrack } from '../geoTrack';
 import { makeLocation, type NoteLocation } from '../noteLocation';
 
@@ -103,7 +103,7 @@ export default function TrackUploadTab({
           if (e.currentTarget === e.target) setDragOver(false);
         }}
         onDrop={handleDrop}
-        className={`flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 transition ${
+        className={`relative flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 transition ${
           busy
             ? 'border-divider/60 bg-surface-2/40 opacity-60 cursor-not-allowed'
             : dragOver
@@ -169,7 +169,7 @@ export default function TrackUploadTab({
 
       {saveFailed && <StatusLine tone="danger">{t('location.saveFailed')}</StatusLine>}
 
-      <div className="grid grid-cols-2 gap-1.5 pt-1">
+      <ButtonRow gap="gap-1.5" className="pt-1">
         <Button action="cancel" className="w-full justify-center" onClick={onCancel} />
         <Button
           type="submit"
@@ -180,7 +180,7 @@ export default function TrackUploadTab({
         >
           {saveText ?? t('location.insertMap')}
         </Button>
-      </div>
+      </ButtonRow>
     </form>
   );
 }

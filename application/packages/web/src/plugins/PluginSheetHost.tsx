@@ -1,12 +1,22 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { LocalNote } from '../db';
+import type { FolderDef } from '../folders';
 import { Snackbar } from '../ui';
+import {
+  cacheDuplicateNotePairs,
+  clearDuplicatesSession,
+  showMoreDuplicates,
+  startComparingDuplicates,
+  useDuplicatesSession,
+} from './duplicatesSession';
 import { onJobReady, type Job } from './jobs';
 import { closePluginSheet, usePluginRequest } from './pluginDoors';
 
 const OcrSheet = lazy(() => import('./OcrSheet').then((m) => ({ default: m.OcrSheet })));
 const TranslateSheet = lazy(() => import('./TranslateSheet').then((m) => ({ default: m.TranslateSheet })));
 const VoiceSheet = lazy(() => import('./VoiceSheet').then((m) => ({ default: m.VoiceSheet })));
+const DuplicatesSheet = lazy(() => import('./DuplicatesSheet').then((m) => ({ default: m.DuplicatesSheet })));
 
 /** How long "Text is ready" stays before it goes; the result stays in memory until the note goes or the app locks. */
 const READY_MS = 10_000;
@@ -18,7 +28,7 @@ const READY_MS = 10_000;
  * its sheet is closed. Light: every sheet loads on first use.
  * Spec: docs/internal/plans/plugins.md (section 3.1)
  */
-export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard }: {
+export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard, duplicates }: {
   /** The note open in the editor, where every door sits. */
   noteId: string | null;
   isPro: boolean | undefined;
@@ -26,9 +36,18 @@ export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard }: {
   onUpgrade: (trigger: 'ocr' | 'translate' | 'cleanup') => void;
   /** Opens Settings > Plugins on a plugin's card. */
   onOpenCard: (setting: string) => void;
+  /** Data and callbacks for the Find duplicates sheet (#1179, #1181). */
+  duplicates?: {
+    notes: readonly LocalNote[];
+    folders: readonly FolderDef[];
+    dismissed: readonly string[];
+    onNotDuplicates: (a: string, b: string) => void;
+    onOpenBoth: (a: string, b: string) => void;
+  };
 }) {
   const { t } = useTranslation('media');
   const request = usePluginRequest();
+  const duplicatesSession = useDuplicatesSession();
   // A finished job shown again: its id, and the plugin whose sheet shows it.
   const [resume, setResume] = useState<{ id: string; plugin: 'ocr' | 'voice' } | null>(null);
   const [ready, setReady] = useState<Job | null>(null);
@@ -102,6 +121,26 @@ export function PluginSheetHost({ noteId, isPro, onUpgrade, onOpenCard }: {
               setResume(null);
               closePluginSheet();
             }}
+          />
+        </Suspense>
+      )}
+      {duplicatesSession.open && duplicates && (
+        <Suspense fallback={null}>
+          <DuplicatesSheet
+            notes={duplicates.notes}
+            folders={duplicates.folders}
+            dismissed={duplicates.dismissed}
+            initialNotePairs={duplicatesSession.notePairs}
+            visibleCount={duplicatesSession.visibleCount}
+            scanId={duplicatesSession.scanId}
+            onScanned={(pairs) => cacheDuplicateNotePairs(duplicatesSession.scanId, pairs)}
+            onShowMore={showMoreDuplicates}
+            onNotDuplicates={duplicates.onNotDuplicates}
+            onOpenBoth={(a, b) => {
+              startComparingDuplicates(a, b);
+              duplicates.onOpenBoth(a, b);
+            }}
+            onClose={clearDuplicatesSession}
           />
         </Suspense>
       )}

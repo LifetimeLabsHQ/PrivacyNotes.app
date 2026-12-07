@@ -36,8 +36,10 @@
     "subscript": "ตัวห้อย",
     "math": "สูตรคณิตศาสตร์",
     "blockMath": "สูตรแบบบล็อก",
+    "music": "โน้ตดนตรี",
     "align": "การจัดแนว",
     "font": "แบบอักษร",
+    "fontSize": "ขนาดตัวอักษร",
     "pictureFromFiles": "แกลเลอรี",
     "date": "วันที่",
     "dateTime": "วันที่และเวลา",
@@ -63,6 +65,8 @@
       "large": "ใหญ่",
       "huge": "ใหญ่มาก"
     },
+    "increaseSize": "เพิ่มขนาดตัวอักษร",
+    "decreaseSize": "ลดขนาดตัวอักษร",
     "reset": "รีเซ็ตแบบอักษร"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "แทรก",
     "blocks": "บล็อก",
     "notation": "สัญลักษณ์"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "กรอง หรือใช้ / หรือ Ninja ({{shortcut}}) สำหรับการทำงานด่วน",
+    "filterPlaceholderShort": "กรอง, / หรือ Ninja สำหรับการทำงานด่วน"
   },
   "table": {
     "addRowAbove": "เพิ่มแถวด้านบน",
@@ -297,6 +305,21 @@
   },
   "math": {
     "sourceLabel": "ซอร์ส LaTeX"
+  },
+  "abc": {
+    "title": "สัญกรณ์ ABC",
+    "sourceLabel": "ซอร์สสัญกรณ์ ABC",
+    "guitarTab": "แท็บกีตาร์",
+    "editHint": "คลิกเพื่อแก้ไขสัญกรณ์ ABC",
+    "empty": "โน้ตดนตรีว่างเปล่า",
+    "controls": "ตัวควบคุมการฝึกซ้อม",
+    "transpose": "เปลี่ยนคีย์",
+    "transposeDown": "ลดคีย์",
+    "transposeUp": "เพิ่มคีย์",
+    "transposeReset": "รีเซ็ตการเปลี่ยนคีย์",
+    "tempo": "จังหวะ",
+    "loop": "เล่นวน",
+    "downloadMidi": "ดาวน์โหลด MIDI"
   },
   "noteLink": {
     "open": "เปิดโน้ต",

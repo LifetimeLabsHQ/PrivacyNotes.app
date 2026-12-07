@@ -11,7 +11,11 @@ import { db } from './db';
 
 const UNSYNCED_DELETES_KEY = 'unsyncedDeletes';
 // Spec: docs/internal/plans/browser-extension-build.md (section 3.3 step 5, the 500-row inbox cap and the 90-day purge)
-const MAX_IDS = 500;
+// Every waiting row may be a `tabs` row of 200 items (INBOX_TABS_LIMITS.tabs),
+// so the list keeps 500 * 200 ids: a delete is never forgotten while its row
+// waits. Full, it is about 5.5 MB of JSON, rewritten at each push that deletes
+// such notes; it fills only when many notes are deleted before they sync.
+const MAX_IDS = 500 * 200;
 const KEEP_MS = 90 * 24 * 60 * 60 * 1000;
 
 async function readList(): Promise<Record<string, number>> {

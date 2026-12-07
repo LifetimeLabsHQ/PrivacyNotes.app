@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { SETTINGS_HELP } from './settingsUI';
+import { TOUCH_ROW } from './touchTarget';
 
 /**
  * The one boolean switch. `label` is required because it is the control's
@@ -52,7 +53,7 @@ export function Switch({
   // when there is one, and a click on the row would press that instead.
   const inputId = id ?? `${uid}-input`;
   return (
-    <label htmlFor={inputId} data-setting={setting} className={`flex items-center justify-between gap-4 ${disabled ? 'cursor-default' : 'cursor-pointer'} ${className}`}>
+    <label htmlFor={inputId} data-setting={setting} className={`flex items-center justify-between gap-4 ${TOUCH_ROW} ${disabled ? 'cursor-default' : 'cursor-pointer'} ${className}`}>
       <span className="min-w-0 flex-1 flex flex-col">
         {hint ? (
           <span className="flex items-center gap-1.5">
@@ -81,6 +82,7 @@ export function Switch({
         <input
           id={inputId}
           type="checkbox"
+          // oxlint-disable-next-line jsx-a11y/role-has-required-aria-props
           role="switch"
           checked={checked}
           disabled={disabled}

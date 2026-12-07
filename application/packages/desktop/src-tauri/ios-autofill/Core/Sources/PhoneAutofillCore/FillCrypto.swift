@@ -1074,7 +1074,7 @@ public final class FillStore {
   /// Wipes fill-copy, pending.bin, all wraps, and writes minimal lockout
   /// meta.json while preserving VaultInbox/.
   public func wipeForLockout(account: String) {
-    for url in [copyURL, pendingURL, secretWrapURL, appWrapURL] {
+    for url in [copyURL, pendingURL, secretWrapURL, appWrapURL, saveSessionsURL] {
       try? fm.removeItem(at: url)
     }
     keychain.deleteBioFillKey(account: account)
@@ -1086,7 +1086,7 @@ public final class FillStore {
   /// Phrase rotation suspension: drops fill copy, pending.bin, secret.wrap,
   /// bio.wrap, and preserves app.wrap + VaultInbox/.
   public func suspendForPhraseChange(account: String) {
-    for url in [copyURL, pendingURL, secretWrapURL] {
+    for url in [copyURL, pendingURL, secretWrapURL, saveSessionsURL] {
       try? fm.removeItem(at: url)
     }
     keychain.deleteBioFillKey(account: account)
@@ -1104,7 +1104,7 @@ public final class FillStore {
 
   /// Full clear. `keepOutbox == true` preserves `VaultInbox/`.
   public func clear(keepOutbox: Bool) {
-    for url in [copyURL, pendingURL, metaURL, appWrapURL, secretWrapURL] {
+    for url in [copyURL, pendingURL, metaURL, appWrapURL, secretWrapURL, saveSessionsURL] {
       try? fm.removeItem(at: url)
     }
     keychain.deleteAllFillItems()
@@ -1156,6 +1156,95 @@ public final class FillStore {
     let data = try encoder.encode(file)
     let dest = inboxDir.appendingPathComponent("\(lowerId).json")
     try writeAtomic(data, to: dest)
+  }
+
+  public func removeOutboxItem(id: String) throws {
+    let lowerId = id.lowercased()
+    guard UUID(uuidString: lowerId) != nil else { throw FillCryptoError.invalidEnvelope }
+    let dest = inboxDir.appendingPathComponent("\(lowerId).json")
+    if fm.fileExists(atPath: dest.path) {
+      try fm.removeItem(at: dest)
+    }
+  }
+
+  public struct SaveSessionRecord: Codable, Equatable, Sendable {
+    public let rowId: String
+    public let ts: TimeInterval
+    public var completedInteractively: Bool
+
+    public init(rowId: String, ts: TimeInterval, completedInteractively: Bool) {
+      self.rowId = rowId
+      self.ts = ts
+      self.completedInteractively = completedInteractively
+    }
+  }
+
+  private static let saveSessionLock = NSLock()
+  private static let saveSessionTtl: TimeInterval = 600
+
+  public var saveSessionsURL: URL { fillDir.appendingPathComponent("save-sessions.json") }
+
+  private func loadPrunedSessionsLocked(now: TimeInterval) -> [String: SaveSessionRecord] {
+    guard let data = try? Data(contentsOf: saveSessionsURL),
+          let decoded = try? JSONDecoder().decode([String: SaveSessionRecord].self, from: data)
+    else {
+      return [:]
+    }
+    var kept: [String: SaveSessionRecord] = [:]
+    for (k, v) in decoded where now - v.ts < Self.saveSessionTtl && v.ts <= now + 60 {
+      kept[k] = v
+    }
+    return kept
+  }
+
+  public func readSaveSession(
+    sessionID: String,
+    now: TimeInterval = Date().timeIntervalSince1970
+  ) -> SaveSessionRecord? {
+    Self.saveSessionLock.lock()
+    defer { Self.saveSessionLock.unlock() }
+    let pruned = loadPrunedSessionsLocked(now: now)
+    if let data = try? JSONEncoder().encode(pruned) {
+      try? writeAtomic(data, to: saveSessionsURL)
+    }
+    return pruned[sessionID]
+  }
+
+  public func recordSaveSession(
+    sessionID: String,
+    rowId: String,
+    completedInteractively: Bool,
+    now: TimeInterval = Date().timeIntervalSince1970
+  ) throws {
+    guard !sessionID.isEmpty, UUID(uuidString: rowId.lowercased()) != nil else {
+      throw FillCryptoError.invalidEnvelope
+    }
+    Self.saveSessionLock.lock()
+    defer { Self.saveSessionLock.unlock() }
+    var pruned = loadPrunedSessionsLocked(now: now)
+    pruned[sessionID] = SaveSessionRecord(
+      rowId: rowId.lowercased(),
+      ts: now,
+      completedInteractively: completedInteractively
+    )
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.withoutEscapingSlashes]
+    let data = try encoder.encode(pruned)
+    try writeAtomic(data, to: saveSessionsURL)
+  }
+
+  public func removeSaveSession(
+    sessionID: String,
+    now: TimeInterval = Date().timeIntervalSince1970
+  ) throws {
+    Self.saveSessionLock.lock()
+    defer { Self.saveSessionLock.unlock() }
+    var pruned = loadPrunedSessionsLocked(now: now)
+    pruned.removeValue(forKey: sessionID)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.withoutEscapingSlashes]
+    let data = try encoder.encode(pruned)
+    try writeAtomic(data, to: saveSessionsURL)
   }
 
   /// Appends or replaces an optimistic entry in `pending.bin` (sealed under `F`

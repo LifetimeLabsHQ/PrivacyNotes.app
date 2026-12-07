@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { Check, type Icon } from './icons';
+import { TOUCH_ROW } from './touchTarget';
 import { Popover } from './ui';
 import type { View } from './views';
 
@@ -62,7 +63,7 @@ export function SidebarOptionsPopover({
           role="checkbox"
           aria-checked={o.checked}
           onClick={() => onToggle(o.key)}
-          className="w-full flex items-center gap-2.5 px-3 py-1.5 text-body text-pn hover:bg-pn/5 transition"
+          className={`w-full flex items-center gap-2.5 px-3 py-1.5 ${TOUCH_ROW} text-body text-pn hover:bg-pn/5 transition`}
         >
           <o.icon size={16} className="shrink-0 text-accent" aria-hidden="true" />
           <span className="flex-1 min-w-0 text-start truncate">{o.label}</span>

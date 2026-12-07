@@ -30,6 +30,7 @@ const GLYPHS: Readonly<Record<string, Icon>> = {
   paste: Clipboard,
   copyText: TextT,
   copyAsPng: EXPORT_GLYPHS.png,
+  copyAsSvg: EXPORT_GLYPHS.svg,
   selectAll: SelectionAll,
   unlockAllElements: LockSimpleOpen,
   gridMode: GridFour,
@@ -60,9 +61,9 @@ const GLYPHS: Readonly<Record<string, Icon>> = {
 };
 
 /** Rows left out, as the rest of the canvas leaves them out (spec section 3):
- *  the library, Excalidraw's zen mode, view mode and stats, Copy element
- *  link and Copy as SVG. */
-const LEFT_OUT = new Set(['addToLibrary', 'zenMode', 'viewMode', 'stats', 'copyElementLink', 'copyAsSvg']);
+ *  the library, Excalidraw's zen mode, view mode and stats, and Copy element
+ *  link. */
+const LEFT_OUT = new Set(['addToLibrary', 'zenMode', 'viewMode', 'stats', 'copyElementLink']);
 
 /** Rows whose key the canvas gives back to the app (`canvasActions` in
  *  DrawingCanvas.tsx): Cmd+K opens the quick switcher, not the link editor,

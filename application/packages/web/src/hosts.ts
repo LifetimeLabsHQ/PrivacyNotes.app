@@ -105,11 +105,12 @@ let cachedApex: boolean | null = null;
 let cachedBeta: boolean | null = null;
 
 /** The contributor beta site, open to the public since 2026-11-16. Its own
- *  demo is `?demo=1` on the same origin (demo.ts), because try.privacynotes.app
- *  runs the regular app, not the beta (GitHub #848).
+ *  demo lives at `/demo` on the same origin (demo.ts; legacy `/?demo=1`
+ *  redirects there), because try.privacynotes.app runs the regular app, not
+ *  the beta (GitHub #848).
  *  Spec: docs/internal/repos-runbook.md (section 2) */
 export const BETA_ORIGIN = 'https://beta.privacynotes.app';
-export const BETA_DEMO_URL = `${BETA_ORIGIN}/?demo=1`;
+export const BETA_DEMO_URL = `${BETA_ORIGIN}/demo`;
 
 /** The beta site's changelog page. The beta GitHub repository is private, so
  *  the BETA stamp and About link point here instead of GitHub commits (GitHub #890). */

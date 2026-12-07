@@ -59,6 +59,7 @@
     "pdfPassword": "このPDFにはパスワードが設定されています。ダウンロードして別のアプリで開いてください。",
     "saveFailed": "保存に失敗したため、ファイルが空か不完全な可能性があります。",
     "pageCount_other": "{{count}}ページ",
+    "pageOf": "{{page}} / {{count}} ページ",
     "pageLabel": "{{name}}、{{count}}ページ中{{page}}ページ目"
   },
   "mail": {
@@ -71,6 +72,17 @@
     "noSubject": "(件名なし)",
     "empty": "このメールには本文がありません。",
     "attachments": "添付ファイル"
+  },
+  "textView": {
+    "loading": "ファイルを開いています...",
+    "failed": "このファイルは読み取れません。ダウンロードして別のアプリで開いてください。",
+    "binary": "このファイルにはバイナリデータが含まれているため、テキストとして表示できません。ダウンロードして別のアプリで開いてください。",
+    "empty": "このファイルは空です。",
+    "findPlaceholder": "ファイル内を検索...",
+    "matchCountCapped": "{{index}} / {{count}}+",
+    "truncated": "{{total}}のうち最初の{{shown}}を表示しています。続きを読むにはファイルをダウンロードしてください。",
+    "copied": "テキストをコピーしました",
+    "addedTruncated": "{{total}}のうち最初の{{shown}}を追加しました。"
   },
   "picker": {
     "title": "ファイル内の画像",

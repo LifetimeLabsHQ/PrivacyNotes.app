@@ -77,7 +77,6 @@ export function ContactsList({
   onBulkExport,
   onBulkTrash,
   foldersUnlocked,
-  allTags,
   selectionMore,
   viewMode,
 }: {
@@ -132,12 +131,11 @@ export function ContactsList({
   onSelectAllVisible: () => void;
   onBulkFavorite: () => void;
   onBulkArchive: () => void;
-  onBulkTag: (tag: string) => void;
+  onBulkTag: () => void;
   onBulkMoveToFolder: () => void;
   onBulkExport: () => void;
   onBulkTrash: () => void;
   foldersUnlocked: boolean;
-  allTags: [string, number][];
   /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
   selectionMore?: () => ContextMenuItem[];
   /** List rows or the shared NoteCard grid - the vault's exact pair. */
@@ -213,7 +211,6 @@ export function ContactsList({
           onDelete={onBulkTrash}
           onRestore={() => {}}
           onDeleteForever={() => {}}
-          allTags={allTags}
           moreItems={selectionMore}
         />
       ) : (
@@ -244,7 +241,14 @@ export function ContactsList({
       {/* ── Search row + sort button - matches the other lists ───── */}
       <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
         <div className="flex items-stretch gap-2">
-          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-start">
+          <ListSearchInput
+            inputRef={searchInputRef}
+            tabIndex={mobileTabIndex}
+            value={search}
+            onChange={setSearch}
+            placeholder={t('contacts.searchPlaceholder')}
+          />
+          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-end">
             <button
               ref={sortBtnRef}
               type="button"
@@ -261,13 +265,6 @@ export function ContactsList({
               <FunnelSimple />
             </button>
           </HoverLabel>
-          <ListSearchInput
-            inputRef={searchInputRef}
-            tabIndex={mobileTabIndex}
-            value={search}
-            onChange={setSearch}
-            placeholder={t('contacts.searchPlaceholder')}
-          />
         </div>
         {sortOpen && (
           <ListPrefsPopover
@@ -275,7 +272,7 @@ export function ContactsList({
             onChange={onListPrefsChange}
             onClose={() => setSortOpen(false)}
             anchorRef={sortBtnRef}
-            className="absolute start-3 top-full mt-1"
+            className="absolute end-3 top-full mt-1"
             pillar="contacts"
             groupOptions={groupOptionsForView('contacts')}
           />
@@ -354,6 +351,7 @@ export function ContactsList({
                   else onToggleSelected(n.id);
                 }}
                 showTypeIcons
+                underPinned={grouping.pinnedGroup}
                 sortAwareDate
               />
               ) : (
@@ -380,6 +378,7 @@ export function ContactsList({
                   else onToggleSelected(n.id);
                 }}
                 showTypeIcons
+                underPinned={grouping.pinnedGroup}
                 sortAwareDate
               />
               )

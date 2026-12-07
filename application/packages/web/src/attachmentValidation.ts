@@ -9,21 +9,41 @@
  * `accept` attribute at all, which is the only portable way to say so.
  */
 
+import { inNativeShell } from './appShell';
 import { formatBytes } from './formatBytes';
 import i18n from './i18n';
 
-/** Per-file size limits in bytes. */
-const FILE_SIZE_LIMIT_FREE = 5 * 1000 * 1000;   // 5 MB
-const FILE_SIZE_LIMIT_PRO = 50 * 1000 * 1000;    // 50 MB
-// Spec: docs/internal/file-size-storage-upsell.md (storage-sub holders get 100 MB/file)
-const FILE_SIZE_LIMIT_STORAGE = 100 * 1000 * 1000; // 100 MB
+/** Per-file size limits in bytes (decimal SI, matching formatBytes and server caps). */
+const FILE_SIZE_LIMIT_FREE = 5 * 1000 * 1000;            // 5 MB
+const FILE_SIZE_LIMIT_PRO_WEB = 2 * 1000 * 1000 * 1000;  // 2 GB
+// Spec: docs/internal/plans/r2-migration-spec.md (section 8: Phase A3 multipart ceiling)
+export const FILE_SIZE_LIMIT_PRO_APP = 5 * 1000 * 1000 * 1000; // 5 GB
+/** WebDAV has no S3 multipart upload, so Own Storage over WebDAV stays capped at 100 MB. */
+export const FILE_SIZE_LIMIT_WEBDAV = 100 * 1000 * 1000;       // 100 MB
 
-/** Resolve the per-file size limit for a user's tier. Exported so the
- *  import preflight can warn about blobs the server will refuse instead of
- *  re-deriving the ladder and drifting from it. */
-export function perFileLimit(isPro: boolean, hasStorageSub: boolean): number {
+export interface PerFileLimitOptions {
+  /** Override platform detection (defaults to `inNativeShell()`). */
+  native?: boolean;
+  /** True when the active Own Storage target is WebDAV (single-PUT only). */
+  webdav?: boolean;
+}
+
+/** Resolve the per-file size limit for a user's tier and platform.
+ *  Pro (with or without a storage add-on, and Own Storage on S3) gets 5 GB in
+ *  desktop/mobile apps and 2 GB in browsers; Free stays at 5 MB. Total vault
+ *  storage still caps any upload to the remaining quota. */
+export function perFileLimit(isPro: boolean, _hasStorageSub = false, opts: PerFileLimitOptions = {}): number {
   if (!isPro) return FILE_SIZE_LIMIT_FREE;
-  return hasStorageSub ? FILE_SIZE_LIMIT_STORAGE : FILE_SIZE_LIMIT_PRO;
+  if (opts.webdav) return FILE_SIZE_LIMIT_WEBDAV;
+  const isNative = opts.native ?? inNativeShell();
+  return isNative ? FILE_SIZE_LIMIT_PRO_APP : FILE_SIZE_LIMIT_PRO_WEB;
+}
+
+/** Clean whole-unit label for size limits ("5 MB", "100 MB", "2 GB", "5 GB"). */
+export function formatFileLimit(bytes: number): string {
+  if (bytes >= 1000 * 1000 * 1000 && bytes % (1000 * 1000 * 1000) === 0) return `${bytes / (1000 * 1000 * 1000)} GB`;
+  if (bytes >= 1000 * 1000 && bytes % (1000 * 1000) === 0) return `${bytes / (1000 * 1000)} MB`;
+  return formatBytes(bytes);
 }
 
 export type ValidationResult =
@@ -34,13 +54,25 @@ export function validateAttachment(
   file: { size: number },
   isPro: boolean,
   hasStorageSub = false,
+  opts: PerFileLimitOptions = {},
 ): ValidationResult {
-  const limit = perFileLimit(isPro, hasStorageSub);
+  const limit = perFileLimit(isPro, hasStorageSub, opts);
   if (file.size > limit) {
-    const vars = { size: formatFileSize(file.size), limit: limit / (1000 * 1000) };
+    if (!isPro) {
+      return {
+        ok: false,
+        error: i18n.t('importExport:upload.errorTooLargeFree', {
+          size: formatFileSize(file.size),
+          limit: limit / (1000 * 1000),
+        }),
+      };
+    }
     return {
       ok: false,
-      error: i18n.t(isPro ? 'importExport:upload.errorTooLarge' : 'importExport:upload.errorTooLargeFree', vars),
+      error: i18n.t('importExport:upload.errorTooLargeSize', {
+        size: formatFileSize(file.size),
+        limit: formatFileLimit(limit),
+      }),
     };
   }
 

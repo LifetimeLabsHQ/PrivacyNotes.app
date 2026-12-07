@@ -46,7 +46,7 @@ export function MobileDrawer({
   return (
     // pointer-events-none so the full-viewport container never eats taps;
     // the backdrop and panel opt back in below.
-    <div className="lg:hidden fixed inset-0 z-30 flex pointer-events-none" aria-hidden={!open}>
+    <div className="lg:hidden fixed inset-0 z-30 flex pointer-events-none select-none" aria-hidden={!open}>
       <div
         className={`absolute inset-0 bg-black/50 backdrop-blur-sm ${
           open

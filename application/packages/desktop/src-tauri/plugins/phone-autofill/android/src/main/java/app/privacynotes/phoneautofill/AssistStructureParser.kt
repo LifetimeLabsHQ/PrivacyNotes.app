@@ -49,6 +49,7 @@ data class ParsedField(
     val autofillId: AutofillId?,
     val kind: ParsedFieldKind,
     val value: String?,
+    val isNewPassword: Boolean = false,
 )
 
 data class ParsedAutofillRequest(
@@ -62,6 +63,7 @@ data class ParsedAutofillRequest(
 ) {
     val usernameFields: List<ParsedField> get() = fields.filter { it.kind == ParsedFieldKind.USERNAME }
     val passwordFields: List<ParsedField> get() = fields.filter { it.kind == ParsedFieldKind.PASSWORD }
+    val newPasswordFields: List<ParsedField> get() = fields.filter { it.kind == ParsedFieldKind.PASSWORD && it.isNewPassword }
     val otpFields: List<ParsedField> get() = fields.filter { it.kind == ParsedFieldKind.OTP }
     val hasFillableFields: Boolean get() = fields.isNotEmpty()
 }
@@ -181,8 +183,35 @@ object AndroidPackageCertResolver {
  */
 object AssistStructureParser {
     private val PASSWORD_TOKENS = listOf("password", "passwd", "passcode", "pwd", "new-password", "current-password")
+    private val NEW_PASSWORD_TOKENS = listOf("new-password", "new_password", "newpassword", "confirm", "retype", "repeat", "signup")
     private val USERNAME_TOKENS = listOf("username", "email", "e-mail", "login", "userid", "user_id", "account")
     private val OTP_TOKENS = listOf("one-time-code", "onetimecode", "totp", "2fa", "mfa", "otp", "verification_code")
+
+    /** Rejects obfuscated password mask strings (length >= 4 of bullets/asterisks). */
+    fun isObfuscatedMask(text: String): Boolean {
+        if (text.length < 4) return false
+        return text.all { it == '\u2022' || it == '*' || it == '\u25cf' || it == '\u25e6' }
+    }
+
+    internal fun isNewPasswordNode(node: ViewNodeSnapshot): Boolean {
+        val ac = node.htmlAttrs["autocomplete"]?.lowercase() ?: ""
+        if (ac.contains("new-password")) return true
+        if (node.autofillHints.any { h ->
+                val lower = h.lowercase()
+                lower == "newpassword" || lower == "new-password" || lower.contains("new_password")
+            }
+        ) {
+            return true
+        }
+        val combined = listOfNotNull(
+            node.htmlAttrs["name"],
+            node.htmlAttrs["id"],
+            node.htmlAttrs["placeholder"],
+            node.idEntry,
+            node.hint,
+        ).joinToString(" ").lowercase()
+        return NEW_PASSWORD_TOKENS.any { combined.contains(it) }
+    }
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun parse(structure: AssistStructure, context: Context): ParsedAutofillRequest? {
@@ -394,13 +423,17 @@ object AssistStructureParser {
                         ) {
                             claimedNodeIds.add(targetNode.id)
                             targetNode.autofillId?.let { claimedAutofillIds.add(it) }
+                            val rawValue = targetNode.textValue ?: node.textValue
+                            val cleanValue = rawValue?.takeUnless { isObfuscatedMask(it) }
                             candidates.add(
                                 CandidateField(
                                     field = ParsedField(
                                         id = targetNode.id,
                                         autofillId = targetNode.autofillId,
                                         kind = kind,
-                                        value = targetNode.textValue ?: node.textValue,
+                                        value = cleanValue,
+                                        isNewPassword = kind == ParsedFieldKind.PASSWORD &&
+                                            (isNewPasswordNode(node) || isNewPasswordNode(targetNode)),
                                     ),
                                     origin = currentOrigin,
                                     originInvalid = currentOriginInvalid,

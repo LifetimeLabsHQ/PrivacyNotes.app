@@ -10,31 +10,25 @@
  * enters or generates a replacement, so existing Vault key material is never
  * overwritten.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
-import { INBOX_SSH_LIMITS, type InboxNewFolder, type InboxSshKeyEdit, type SshKeyCopyEntry } from '@notes/shared/extension';
+import { INBOX_SSH_LIMITS, type InboxSshKeyEdit, type SshKeyCopyEntry } from '@notes/shared/extension';
 import { extractKeyComment, sshKeyFingerprint } from '@web/sshKeyBody';
-import { Fingerprint, FloppyDisk, Key, Lock, NotePencil, Shield, Tag, Terminal } from '@web/icons';
+import { Fingerprint, Key, Lock, NotePencil, Shield, Tag, Terminal } from '@web/icons';
 import { Button } from '@web/ui/Button';
-import { Callout } from '@web/ui/feedback';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
-import { HoverLabel } from '@web/HoverLabel';
-import { bindingKeyText } from '@web/shortcutMatch';
 import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from '@web/formFields';
-import type { LoginField } from '@web/loginExtras';
 import { PasswordField } from '@web/PasswordText';
 import { SETTINGS_HELP } from '@web/settingsUI';
 import { copyAndClear, copyPlain } from '../../src/copy';
-import { clearPopupDraft, entryDraftHash, writePopupDraft, type SshFormDraft } from '../../src/draft';
-import { mergeTags } from '../../src/organize';
+import type { SshFormDraft } from '../../src/draft';
 import { sshEditBase } from '../../src/pending';
-import type { LoginEditResult, SaveResult } from '../../src/save';
 import type { OrganizeContext } from './ClipView';
 import type { Notice } from './Footer';
+import { ItemSheetFooter, ItemSheetForm, savedNotice, sheetDraft, useItemSheet, useSheetDraft } from './ItemSheet';
 import { OrganizeFields } from './OrganizeFields';
-import { DONE_HOLD_MS, SaveButton } from './SaveButton';
-import { fromInboxCustomFields, PinToggleButton, sameInboxCustomFields, SheetFooter, SheetHeader, toInboxCustomFields, VaultCustomFields, VaultExpiryField } from './Sheet';
+import { PinToggleButton, SheetHeader, VaultCustomFields, VaultExpiryField } from './Sheet';
 
 export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, initialDraft, returnTo }: {
   organize?: OrganizeContext;
@@ -62,53 +56,31 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
   const [copied, setCopied] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
-  const fieldsOmitted = !!edit?.fieldsOmitted;
-  const notesOmitted = !!edit?.notesOmitted;
-  const initialFields = useMemo(() => (edit && !edit.fieldsOmitted ? (edit.fields ?? []) : []), [edit]);
-  const [customFields, setCustomFields] = useState<LoginField[]>(
-    () => initialDraft?.customFields ?? (edit && !edit.fieldsOmitted ? fromInboxCustomFields(edit.fields) : []),
-  );
   const [notes, setNotes] = useState(initialDraft?.notes ?? (edit && !edit.notesOmitted ? (edit.notes ?? '') : ''));
-  const [pinned, setPinned] = useState(initialDraft?.pinned ?? edit?.pinned ?? false);
-  const [folderId, setFolderId] = useState<string | null>(initialDraft?.folderId ?? null);
-  const [newFolder, setNewFolder] = useState<InboxNewFolder | null>(null);
-  const [tags, setTags] = useState<string[]>(initialDraft?.tags ?? []);
-  const [tagDraft, setTagDraft] = useState(initialDraft?.tagDraft ?? '');
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const sheet = useItemSheet({ edit, initialDraft, organize, onDone });
+  const { fieldsOmitted, notesOmitted, customFields, customItems, customError, pinned, busy, done } = sheet;
 
-  useEffect(() => {
-    if (done || !persistDraft) return;
+  // The private key and passphrase never go into the draft.
+  useSheetDraft(!done && persistDraft, () => {
     const hasDraft = edit
       ? Boolean(
+          sheet.draftCommonDirty ||
           name !== edit.name || label !== (edit.label ?? '') || host !== (edit.host ?? '') || publicKey !== edit.publicKey ||
           expires !== (edit.expires ?? '') ||
-          (!notesOmitted && notes !== (edit.notes ?? '')) ||
-          pinned !== edit.pinned || customFields.length !== initialFields.length ||
-          customFields.some((f, i) => f.label !== initialFields[i]?.label || f.value !== initialFields[i]?.value || f.type !== initialFields[i]?.type),
+          (!notesOmitted && notes !== (edit.notes ?? '')),
         )
       : Boolean(
+          sheet.draftCommonDirty ||
           name.trim() || label.trim() || host.trim() || publicKey.trim() || expires ||
-          notes.trim() || customFields.length || pinned || folderId || tags.length || tagDraft.trim(),
+          notes.trim(),
         );
-    if (!hasDraft) {
-      void clearPopupDraft();
-      return;
-    }
+    if (!hasDraft) return null;
     const data: SshFormDraft = {
       name, label, host, publicKey, expires,
-      customFields, notes, pinned, folderId, tags, tagDraft,
+      customFields, notes, ...sheet.draftOrganize,
     };
-    void writePopupDraft(edit
-      ? { kind: 'editSsh', itemId: edit.item, baseHash: entryDraftHash(edit), ...(returnTo ? { returnTo } : {}), data }
-      : { kind: 'addSsh', data });
-  }, [done, persistDraft, edit, returnTo, notesOmitted, initialFields, name, label, host, publicKey, expires, customFields, notes, pinned, folderId, tags, tagDraft]);
-
-  const cancel = () => {
-    void clearPopupDraft();
-    onDone(null);
-  };
+    return sheetDraft('Ssh', edit, returnTo, data);
+  }, [edit, returnTo, notesOmitted, sheet.draftCommonDirty, sheet.draftOrganize, name, label, host, publicKey, expires, customFields, notes]);
 
   useEffect(() => {
     if (!copied) return;
@@ -124,21 +96,6 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
     return () => { cancelled = true; };
   }, [publicKey]);
 
-  const hydrated = organize?.hydrated ?? true;
-  useEffect(() => {
-    if (hydrated && (!organize?.canFolder || !organize.unlocked || !organize.pro) && folderId !== null) {
-      setFolderId(null);
-    }
-  }, [hydrated, organize?.canFolder, organize?.unlocked, organize?.pro, folderId]);
-
-  const parsedCustom = useMemo(() => toInboxCustomFields(customFields), [customFields]);
-  const customError = parsedCustom.valid
-    ? null
-    : parsedCustom.reason === 'tooLong'
-      ? t('vault.customFieldTooLong')
-      : t('shell:vaultItem.fieldNeedsName');
-  const customItems = parsedCustom.valid ? parsedCustom.items : [];
-
   const changed: InboxSshKeyEdit['set'] = {};
   if (edit) {
     if (name !== edit.name) changed.name = name.trim();
@@ -150,10 +107,8 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
     if (passphrase !== '') changed.passphrase = passphrase;
     if (!notesOmitted && notes !== (edit.notes ?? '')) changed.notes = notes;
   }
-  const fieldsChanged = !!edit && (fieldsOmitted ? customItems.length > 0 : !sameInboxCustomFields(customItems, initialFields));
   const expiresChanged = !!edit && expires !== (edit.expires ?? '');
-  const pinnedChanged = !!edit && pinned !== edit.pinned;
-  const unchanged = !!edit && Object.keys(changed).length === 0 && !pinnedChanged && !fieldsChanged && !expiresChanged;
+  const unchanged = !!edit && Object.keys(changed).length === 0 && !sheet.pinnedChanged && !sheet.fieldsChanged && !expiresChanged;
   const hasAnyContent = Boolean(
     name.trim() || label.trim() || host.trim() || publicKey.trim() || privateKey.trim() || passphrase || notes.trim() || customItems.length > 0 || expires,
   );
@@ -183,93 +138,45 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
     }
   };
 
-  const saveEdit = async (ssh: SshKeyCopyEntry) => {
-    setBusy(true);
-    setError(null);
+  const saveEdit = (ssh: SshKeyCopyEntry) => sheet.send(() => {
     const request = {
       item: ssh.item,
       set: changed,
-      ...(pinnedChanged ? { pinned } : {}),
-      ...(fieldsChanged ? (fieldsOmitted ? { addFields: customItems } : { setFields: customItems }) : {}),
+      ...sheet.editExtras(),
       ...(expiresChanged ? { setExpires: expires || null } : {}),
       pendingBase: sshEditBase(ssh),
     };
-    const result = (await browser.runtime.sendMessage({ type: 'saveSshEdit', request }).catch(() => null)) as LoginEditResult | null;
-    setBusy(false);
-    if (result && (result.state === 'sent' || result.state === 'queued')) {
-      setDone(true);
-      void clearPopupDraft();
-      const sent = result.state === 'sent';
-      window.setTimeout(() => onDone(sent
-        ? { title: t('logins.saved'), detail: t('notice.vaultNextSync') }
-        : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') }), DONE_HOLD_MS);
-      return;
-    }
-    setError(result?.state === 'full' ? t('clip.queueFull') : t('clip.failed'));
-  };
+    return browser.runtime.sendMessage({ type: 'saveSshEdit', request });
+  }, savedNotice(t, t('logins.saved')));
 
   const save = async () => {
     if (edit) return saveEdit(edit);
-    setBusy(true);
-    setError(null);
-    const nextTags = mergeTags(tags, tagDraft);
-    const canFolder = Boolean(organize && organize.canFolder && organize.unlocked && organize.pro);
-    const folder = canFolder && !newFolder && folderId && organize!.folders.some((f) => f.id === folderId)
-      ? folderId
-      : undefined;
-    const pendingNew = canFolder && newFolder ? newFolder : undefined;
-    const finalName = name.trim() || label.trim() || host.trim() || extractKeyComment(publicKey);
-    const request = {
-      name: finalName,
-      label: label.trim(),
-      ...(host.trim() ? { host: host.trim() } : {}),
-      publicKey: publicKey.trim(),
-      privateKey,
-      passphrase,
-      notes,
-      ...(customItems.length ? { fields: customItems } : {}),
-      ...(expires ? { expires } : {}),
-      ...(pinned ? { pinned: true } : {}),
-      ...(nextTags.length ? { tags: nextTags } : {}),
-      ...(folder ? { folder } : {}),
-      ...(pendingNew ? { newFolder: pendingNew } : {}),
-    };
-    const result = (await browser.runtime.sendMessage({ type: 'saveSsh', request }).catch(() => null)) as SaveResult | null;
-    setBusy(false);
-    if (result && (result.state === 'sent' || result.state === 'queued')) {
-      setDone(true);
-      void clearPopupDraft();
-      const sent = result.state === 'sent';
-      window.setTimeout(() => onDone(sent
-        ? { title: t('notice.sshSaved'), detail: t('notice.vaultNextSync') }
-        : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') }), DONE_HOLD_MS);
-      return;
-    }
-    setError(result?.state === 'full' ? t('clip.queueFull') : t('clip.failed'));
+    return sheet.send(() => {
+      const organized = sheet.organizeRequest();
+      const finalName = name.trim() || label.trim() || host.trim() || extractKeyComment(publicKey);
+      const request = {
+        name: finalName,
+        label: label.trim(),
+        ...(host.trim() ? { host: host.trim() } : {}),
+        publicKey: publicKey.trim(),
+        privateKey,
+        passphrase,
+        notes,
+        ...(customItems.length ? { fields: customItems } : {}),
+        ...(expires ? { expires } : {}),
+        ...(pinned ? { pinned: true } : {}),
+        ...organized,
+      };
+      return browser.runtime.sendMessage({ type: 'saveSsh', request });
+    }, savedNotice(t, t('notice.sshSaved')));
   };
 
   return (
-    <form
-      className="space-y-3 px-3 pt-0 pb-0 [&>header]:-mx-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (canSave) void save();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            if (canSave) void save();
-          } else if (e.target instanceof HTMLInputElement && !e.defaultPrevented) {
-            e.preventDefault();
-          }
-        }
-      }}
-    >
+    <ItemSheetForm canSave={canSave} onSave={() => void save()}>
       <SheetHeader
         title={edit ? t('ssh.editTitle') : t('ssh.addTitle')}
-        onBack={cancel}
-        end={<PinToggleButton pinned={pinned} onToggle={() => setPinned((p) => !p)} />}
+        onBack={sheet.cancel}
+        end={<PinToggleButton pinned={pinned} onToggle={() => sheet.setPinned((p) => !p)} />}
       />
       <div>
         <FieldLabel icon={<Tag />} htmlFor="pn-ssh-name">{t('shell:vaultItem.fieldName')}</FieldLabel>
@@ -441,7 +348,7 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
           />
         </div>
       </div>
-      <VaultCustomFields fields={customFields} onChange={setCustomFields} appendOnly={fieldsOmitted} />
+      <VaultCustomFields fields={customFields} onChange={sheet.setCustomFields} appendOnly={fieldsOmitted} />
       {customError && <p className="text-small text-danger">{customError}</p>}
       {!notesOmitted && (
         <div>
@@ -458,39 +365,9 @@ export function AddSshKeyView({ organize, onDone, edit, persistDraft = true, ini
           />
         </div>
       )}
-      {!edit && organize && (
-        <OrganizeFields
-          {...organize}
-          folderId={folderId}
-          onFolderChange={setFolderId}
-          newFolder={newFolder}
-          onNewFolderChange={setNewFolder}
-          tags={tags}
-          onTagsChange={setTags}
-          tagDraft={tagDraft}
-          onTagDraftChange={setTagDraft}
-        />
-      )}
+      {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
       <VaultExpiryField value={expires} onChange={setExpires} />
-      {error && <Callout look="card" tone="danger">{error}</Callout>}
-      <SheetFooter>
-        <div className="grid grid-cols-2 gap-2">
-          <Button action="cancel" onClick={cancel} disabled={busy || done} className="bg-surface-2 shadow-xs" />
-          <HoverLabel label={t('common:actions.save')} keys={bindingKeyText({ mod: true, key: 'Enter' })} position="above">
-            <SaveButton
-              type="submit"
-              variant="primary"
-              state={done ? 'done' : busy ? 'busy' : 'idle'}
-              disabled={!canSave}
-              icon={<FloppyDisk aria-hidden="true" />}
-              label={t('common:actions.save')}
-              busyLabel={t('common:state.saving')}
-              doneLabel={t('shell:checkIn.saved')}
-              className="w-full"
-            />
-          </HoverLabel>
-        </div>
-      </SheetFooter>
-    </form>
+      <ItemSheetFooter error={sheet.error} busy={busy} done={done} canSave={canSave} onCancel={sheet.cancel} />
+    </ItemSheetForm>
   );
 }

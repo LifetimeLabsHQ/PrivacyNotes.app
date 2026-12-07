@@ -7,6 +7,7 @@ import { Modal, ModalFooter } from './ui/Modal';
 import { ACTIONS } from './ui/actions';
 import { Button } from './ui/Button';
 import { DANGER_BTN_SKIN, PRIMARY_BTN_SKIN, SETTINGS_HELP, WARNING_BTN_SKIN } from './settingsUI';
+import { TOUCH_ROW } from './touchTarget';
 import { Kbd } from './ui/misc';
 
 type ConfirmVariant = 'danger' | 'warning' | 'info';
@@ -37,6 +38,9 @@ type Props = {
    * Spec: docs/internal/specs/keyboard-shortcuts.md (decision D10)
    */
   enterConfirms?: boolean;
+  /** Opens with Cancel focused, for a question that can lose something the
+   *  person cannot see, so Enter alone never confirms it. */
+  focusCancel?: boolean;
   /**
    * Several answers in place of one confirm button, stacked, the first in the
    * variant's fill (the "Change this item?" question of a repeating event).
@@ -109,6 +113,7 @@ export function ConfirmModal({
   onClose,
   onCancel,
   enterConfirms = false,
+  focusCancel = false,
   extra,
   footnote,
   titleIcon,
@@ -123,6 +128,9 @@ export function ConfirmModal({
   confirm.current = () => { onConfirm(); onClose(); };
   const runExtra = useRef<(() => void) | null>(null);
   runExtra.current = extra ? () => { extra.onSelect(); onClose(); } : null;
+  useEffect(() => {
+    if (focusCancel) cancelRef.current?.focus();
+  }, [focusCancel]);
   useEffect(() => {
     if (!enterConfirms) return;
     function onKey(e: KeyboardEvent) {
@@ -141,13 +149,13 @@ export function ConfirmModal({
   // undefined -> default "Cancel" label; null -> hide the cancel button.
   const resolvedCancelLabel =
     cancelLabel === null ? null : cancelLabel ?? t('actions.cancel');
-  // Drawn once, placed by the layout below: a row, or one column with `extra`.
+  // Drawn once, stacked vertically by ModalFooter or the `extra` column below.
   const cancelButton = (
     <Button
       ref={cancelRef}
       icon={<CancelGlyph aria-hidden="true" className="shrink-0" />}
       onClick={onCancel ?? onClose}
-      className={`${extra ? 'whitespace-nowrap' : ''} !px-4 !py-2 !text-body`}
+      className="!px-4 !py-2 !text-body"
     >
       {resolvedCancelLabel}
     </Button>
@@ -155,7 +163,7 @@ export function ConfirmModal({
   const confirmButton = (
     <button
       onClick={() => { onConfirm(); onClose(); }}
-      className={`${BTN_ROW} ${extra ? 'whitespace-nowrap' : ''} rounded-md px-4 py-2 text-body font-medium transition ${confirmBtnClass[variant]}`}
+      className={`${BTN_ROW} rounded-md px-4 py-2 ${TOUCH_ROW} text-body font-medium transition ${confirmBtnClass[variant]}`}
     >
       <ConfirmGlyph aria-hidden="true" className="shrink-0" />
       {confirmLabel}
@@ -181,14 +189,14 @@ export function ConfirmModal({
               <button
                 key={c.label}
                 onClick={() => { c.onSelect(); onClose(); }}
-                className={`${BTN_ROW} whitespace-nowrap rounded-md px-4 py-2 text-body font-medium transition ${i === 0 ? confirmBtnClass[variant] : 'border border-divider hover:bg-pn/5'}`}
+                className={`${BTN_ROW} whitespace-nowrap rounded-md px-4 py-2 ${TOUCH_ROW} text-body font-medium transition ${i === 0 ? confirmBtnClass[variant] : 'border border-divider hover:bg-pn/5'}`}
               >
                 <ConfirmGlyph aria-hidden="true" className="shrink-0" />
                 {c.label}
               </button>
             ))}
             {resolvedCancelLabel !== null && (
-              <button ref={cancelRef} onClick={onCancel ?? onClose} className={`${BTN_ROW} whitespace-nowrap rounded-md px-4 py-2 text-body text-pn-muted hover:bg-pn/5 transition`}>
+              <button ref={cancelRef} onClick={onCancel ?? onClose} className={`${BTN_ROW} whitespace-nowrap rounded-md px-4 py-2 ${TOUCH_ROW} text-body text-pn-muted hover:bg-pn/5 transition max-sm:mt-1`}>
                 <CancelGlyph aria-hidden="true" className="shrink-0" />
                 {resolvedCancelLabel}
               </button>
@@ -202,7 +210,7 @@ export function ConfirmModal({
         <div className="flex flex-col gap-2 pt-2">
           {confirmButton}
           {resolvedCancelLabel !== null && cancelButton}
-          <Button action="delete" variant="danger" className="w-full justify-center" onClick={() => { extra.onSelect(); onClose(); }}>
+          <Button action="delete" variant="danger" className="w-full justify-center !px-4 !py-2 !text-body" onClick={() => { extra.onSelect(); onClose(); }}>
             {extra.label}
             {enterConfirms && (
               <span aria-hidden="true" className="[@media(hover:none)]:hidden">

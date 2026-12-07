@@ -36,8 +36,10 @@
     "subscript": "Nedsänkt text",
     "math": "Matematisk formel",
     "blockMath": "Blockformel",
+    "music": "Notskrift",
     "align": "Justering",
     "font": "Teckensnitt",
+    "fontSize": "Textstorlek",
     "pictureFromFiles": "Galleri",
     "date": "Datum",
     "dateTime": "Datum och tid",
@@ -63,6 +65,8 @@
       "large": "Stor",
       "huge": "Enorm"
     },
+    "increaseSize": "Öka textstorleken",
+    "decreaseSize": "Minska textstorleken",
     "reset": "Återställ teckensnitt"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Infoga",
     "blocks": "Block",
     "notation": "Notation"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filtrera, eller använd / eller Ninja ({{shortcut}}) för snabbåtgärder",
+    "filterPlaceholderShort": "Filtrera, / eller Ninja för snabbåtgärder"
   },
   "table": {
     "addRowAbove": "Lägg till rad ovanför",
@@ -303,6 +311,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX-kod"
+  },
+  "abc": {
+    "title": "ABC-notation",
+    "sourceLabel": "Källtext för ABC-notation",
+    "guitarTab": "Gitarrtabulatur",
+    "editHint": "Klicka för att redigera ABC-notationen",
+    "empty": "Tom notskrift",
+    "controls": "Övningskontroller",
+    "transpose": "Transponera",
+    "transposeDown": "Transponera nedåt",
+    "transposeUp": "Transponera uppåt",
+    "transposeReset": "Återställ transponering",
+    "tempo": "Tempo",
+    "loop": "Upprepa",
+    "downloadMidi": "Ladda ner MIDI"
   },
   "noteLink": {
     "open": "Öppna anteckning",

@@ -18,6 +18,7 @@
 
 import type { Editor as TipTapEditor } from '@tiptap/core';
 import type { Node as PMNode, Schema, Slice } from '@tiptap/pm/model';
+import { shouldFocusEditorOnAction } from './softKeyboard';
 import { closeHistory } from '@tiptap/pm/history';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
@@ -243,7 +244,7 @@ function dispatchColumnEdit(view: EditorView, mutate: (tr: Transaction) => boole
 export function insertColumnsBlock(editor: TipTapEditor, weights: readonly number[] = [50, 50]): boolean {
   if (!editor.isEditable || !canInsertColumns(editor.state)) return false;
   const ok = dispatchColumnEdit(editor.view, (tr) => insertColumnsInTr(tr, editor.state.schema, weights));
-  if (ok) editor.commands.focus();
+  if (ok && shouldFocusEditorOnAction(editor.view?.dom)) editor.commands.focus();
   return ok;
 }
 

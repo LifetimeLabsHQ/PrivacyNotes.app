@@ -121,6 +121,7 @@
     "subtitle": "每个项目最多保留 50 个版本，最旧的会自动清理。",
     "replacedSubtitle": "在此设备上被同步替换的文本，在这里保留 {{days}} 天。",
     "replacedBySync": "已被同步替换",
+    "replacedTotp": "更改 2FA 前保存",
     "empty": "还没有历史记录。下次编辑后会开始积累版本，稍后再来看看。",
     "loadFailed": "无法加载历史记录。请检查网络连接后重试。",
     "selectPrompt": "选择一个版本进行预览。",

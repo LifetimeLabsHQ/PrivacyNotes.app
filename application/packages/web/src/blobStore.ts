@@ -71,6 +71,41 @@ export interface BlobEntry {
   updatedAt: string | null;
 }
 
+export interface BlobRangeResult {
+  bytes: Uint8Array;
+  /** Total sealed size in bytes from Content-Range (or body length on 200 OK). */
+  total: number;
+  /** Format reported by X-PN-Format when present (defaults to 1). */
+  format: 1 | 2;
+  /** True when the server answered 200 OK with the entire object instead of a 206 slice. */
+  whole?: boolean;
+}
+
+export interface MultipartCreateResult {
+  uploadId: string;
+  partSize: number;
+}
+
+export interface MultipartPartResult {
+  etag: string;
+  /** Worker HMAC receipt (required for files-worker; absent on Own Storage S3). */
+  receipt?: string;
+}
+
+export interface MultipartCompletePart {
+  partNumber: number;
+  etag: string;
+  sha256: string;
+  receipt?: string;
+}
+
+export interface MultipartBackend {
+  create(uuid: string, size: number, parts: number, opts?: { overwrite?: boolean; signal?: AbortSignal }): Promise<MultipartCreateResult>;
+  uploadPart(uuid: string, uploadId: string, partNumber: number, body: Uint8Array, sha256: string, signal?: AbortSignal): Promise<MultipartPartResult>;
+  complete(uuid: string, uploadId: string, parts: MultipartCompletePart[], signal?: AbortSignal): Promise<void>;
+  abort(uuid: string, uploadId: string): Promise<void>;
+}
+
 export interface BlobBackend {
   /** Create-only: BlobError('exists') when the name is taken. */
   put(uuid: string, sealed: Uint8Array): Promise<void>;
@@ -78,6 +113,13 @@ export interface BlobBackend {
   overwrite(uuid: string, sealed: Uint8Array): Promise<void>;
   /** Null when the store has no such object. */
   get(uuid: string): Promise<Blob | null>;
+  /** Optional byte-range read (`bytes=start-end` or suffix `bytes=-80`).
+   *  Null when missing (404); undefined when the underlying store has no range support. */
+  getRange?(uuid: string, range: string): Promise<BlobRangeResult | null | undefined>;
+  /** Optional format 2 streaming multipart upload (Worker R2 and Own Storage S3). */
+  multipart?: MultipartBackend;
+  /** Optional async check for wrappers (ownStorageBackend) whose target is resolved at call time. */
+  canMultipart?(): Promise<boolean>;
   /** The store answers for the batch as a whole: every uuid is in one list. */
   remove(uuids: string[]): Promise<{ removed: string[]; failed: string[] }>;
   /** Null when the store did not answer. */
@@ -85,6 +127,12 @@ export interface BlobBackend {
   /** One page in name order after `after` (null for the first), full unless
    *  it is the last. Null when the page failed. */
   list(after: string | null, limit: number): Promise<BlobEntry[] | null>;
+}
+
+/** Whether `backend` supports format 2 multipart uploads right now. */
+export async function backendSupportsMultipart(backend: BlobBackend): Promise<boolean> {
+  if (backend.canMultipart) return backend.canMultipart();
+  return Boolean(backend.multipart);
 }
 
 type StoreError = { message?: string; status?: unknown; statusCode?: string | number; name?: string; code?: unknown };
@@ -370,8 +418,10 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
         // The Worker names the file from the token alone. A store of another
         // account, kept past a switch, must not write or read in this one.
         if (data.session?.user?.app_metadata?.pubkey !== pubkey) return { status: 0, error: 'unauthorized', message: 'session of another account' };
+        if (init.signal?.aborted) throw new DOMException('Request aborted', 'AbortError');
         res = await io.send(path, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` } });
       } catch (err) {
+        if (init.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) throw err;
         return NO_ANSWER(err);
       }
       if (res.ok) return res;
@@ -456,6 +506,108 @@ export function workerBackend(supabase: SupabaseClient, pubkey: string, io: Work
       // missing answers 503, never this, so a null is a file that is gone.
       if (res.error === 'not_found') return null;
       throw workerError(res);
+    },
+
+    async getRange(uuid, range) {
+      if (isDemoMode()) return null;
+      if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+      let res = await call(`/o/${uuid}`, { method: 'GET', headers: { Range: range } });
+      if (res instanceof Response) {
+        try {
+          const bytes = new Uint8Array(await res.arrayBuffer());
+          const fmt: 1 | 2 = res.headers.get('X-PN-Format') === '2' ? 2 : 1;
+          let total = bytes.byteLength;
+          if (res.status === 206) {
+            const cr = res.headers.get('Content-Range');
+            const m = cr ? /^bytes [0-9]+-[0-9]+\/([0-9]+)$/.exec(cr) : null;
+            if (!m) throw new BlobError('transient', 'missing Content-Range on partial response', res.status);
+            total = Number(m[1]);
+          }
+          return { bytes, total, format: fmt, whole: res.status === 200 };
+        } catch (err) {
+          if (err instanceof BlobError) throw err;
+          res = NO_ANSWER(err);
+        }
+      }
+      recordStorageFault('file-down', fault(res), uuid);
+      if (res.error === 'not_found') return null;
+      throw workerError(res);
+    },
+
+    multipart: {
+      async create(uuid, size, parts, opts) {
+        if (isDemoMode()) return { uploadId: 'demo', partSize: 67_108_992 };
+        if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+        const overwrite = Boolean(opts?.overwrite);
+        if (!overwrite && uploadsHeldUntil(pubkey, io.now()) !== null) {
+          throw new BlobError('upload_limit', 'upload limit');
+        }
+        const res = await call(`/mp/${uuid}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ size, parts, ...(overwrite ? { overwrite: true } : {}) }),
+          ...(opts?.signal ? { signal: opts.signal } : {}),
+        });
+        if (!(res instanceof Response)) {
+          if (!overwrite && res.error === 'upload_limit') uploadsHeld.set(pubkey, nextUtcDay(io.now()));
+          if (res.error !== 'exists') recordStorageFault('file-up', fault(res), uuid);
+          throw workerError(res);
+        }
+        const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        if (!body || typeof body.uploadId !== 'string' || typeof body.partSize !== 'number') {
+          throw new BlobError('transient', 'invalid multipart create response', res.status);
+        }
+        return { uploadId: body.uploadId, partSize: body.partSize };
+      },
+
+      async uploadPart(uuid, uploadId, partNumber, body, sha256, signal) {
+        if (isDemoMode()) return { etag: 'demo', receipt: '' };
+        if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+        const res = await call(`/mp/${uuid}/${encodeURIComponent(uploadId)}/${partNumber}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/octet-stream', 'X-PN-SHA256': sha256 },
+          body: body as Uint8Array<ArrayBuffer>,
+          ...(signal ? { signal } : {}),
+        });
+        if (!(res instanceof Response)) {
+          recordStorageFault('file-up', fault(res), uuid);
+          throw workerError(res);
+        }
+        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        if (!json || typeof json.etag !== 'string' || typeof json.receipt !== 'string') {
+          throw new BlobError('transient', 'invalid multipart part response', res.status);
+        }
+        return { etag: json.etag, receipt: json.receipt };
+      },
+
+      async complete(uuid, uploadId, parts, signal) {
+        if (isDemoMode()) return;
+        if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+        const res = await call(`/mp/${uuid}/${encodeURIComponent(uploadId)}/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ parts }),
+          ...(signal ? { signal } : {}),
+        });
+        if (res instanceof Response) {
+          await res.body?.cancel().catch(() => {});
+          return;
+        }
+        if (res.error !== 'exists') recordStorageFault('file-up', fault(res), uuid);
+        throw workerError(res);
+      },
+
+      async abort(uuid, uploadId) {
+        if (isDemoMode()) return;
+        if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+        const res = await call(`/mp/${uuid}/${encodeURIComponent(uploadId)}`, { method: 'DELETE' });
+        if (res instanceof Response) {
+          await res.body?.cancel().catch(() => {});
+          return;
+        }
+        if (res.error === 'not_found') return;
+        throw workerError(res);
+      },
     },
 
     async remove(uuids) {

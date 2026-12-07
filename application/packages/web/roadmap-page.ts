@@ -146,6 +146,7 @@ const ICONS: Record<RoadmapIcon, string> = {
   document: `${S}<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>`,
   smartphone: `${S}<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><line x1="10.5" y1="18" x2="13.5" y2="18"/></svg>`,
   server: `${S}<rect x="3.5" y="4" width="17" height="6.5" rx="1.8"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.8"/><circle cx="7.5" cy="7.25" r=".9" fill="currentColor" stroke="none"/><circle cx="7.5" cy="16.75" r=".9" fill="currentColor" stroke="none"/></svg>`,
+  shapes: `${S}<polygon points="8.5 3.5 13 11 4 11"/><circle cx="16.5" cy="8.5" r="3.5"/><rect x="11.5" y="14" width="8" height="6.5" rx="1.2"/><line x1="4" y1="16" x2="8.5" y2="16"/><line x1="4" y1="19.5" x2="7.5" y2="19.5"/></svg>`,
 };
 
 /** Everything not yet shipped and not deferred past 1.0 is the live edge. */

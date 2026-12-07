@@ -18,6 +18,7 @@ import i18n from './i18n';
 import footnotePlugin from 'markdown-it-footnote';
 import { Extension, InputRule, Node, mergeAttributes, type Editor as TipTapEditor } from '@tiptap/core';
 import { sanitizePastedHtml } from './EncryptedImage';
+import { shouldFocusEditorOnAction } from './softKeyboard';
 import { DOMParser as PMDOMParser, DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 import {
   NodeSelection,
@@ -757,7 +758,7 @@ function definitionAround(state: EditorState): { node: ProseMirrorNode; pos: num
  */
 export function insertFootnote(
   editor: TipTapEditor,
-  { at = editor.state.selection.to, inline, focus = true }: { at?: number; inline?: ProseMirrorNode[]; focus?: boolean } = {},
+  { at = editor.state.selection.to, inline, focus = shouldFocusEditorOnAction(editor.view?.dom) }: { at?: number; inline?: ProseMirrorNode[]; focus?: boolean } = {},
 ): boolean {
   if (!editor.isEditable) return false;
   const { state, view } = editor;

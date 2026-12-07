@@ -7,8 +7,8 @@
 // - Active/toggled states (starred, pinned, selected): weight "fill".
 // - Large decorative icons (empty states, heroes): weight "duotone".
 
-import { useMemo, type ReactNode } from 'react';
-import type { IconProps, IconWeight } from '@phosphor-icons/react';
+import { forwardRef, useMemo, type ReactNode } from 'react';
+import type { Icon, IconProps, IconWeight } from '@phosphor-icons/react';
 import { IconContext } from '@phosphor-icons/react';
 import {
   AddressBook,
@@ -27,18 +27,31 @@ import {
   Kanban,
   FileMd,
   FileText,
-  Paperclip,
+  FilmStrip,
+  FlowArrow,
+  GitCommit,
+  GitFork,
+  Lightbulb,
+  Paperclip as PhPaperclip,
   Password,
+  Path,
   NotePencil,
   PenNib,
   PencilSimple,
   PlusSquare,
+  Scales,
   Scissors,
   Scribble,
+  ScribbleLoop,
+  Shapes,
   ShieldPlus,
+  Signpost,
   Browsers,
   Columns,
+  UsersThree,
   SquaresFour,
+  Swatches,
+  TreeStructure,
   Layout as PhLayout,
   ArrowElbowDownRight as PhArrowElbowDownRight,
   ArrowLeft as PhArrowLeft,
@@ -51,8 +64,12 @@ import {
   Copy,
   Download,
   Fire,
+  FileDoc,
   FileHtml,
   FileImage,
+  FileJpg,
+  FilePng,
+  FileSvg,
   Printer,
   Folder,
   Gear,
@@ -66,6 +83,7 @@ import {
   SignOut,
   Trash,
   Upload,
+  Vault,
 } from '@phosphor-icons/react';
 
 // Spec: docs/internal/design/ui-patterns.md (sitewide icon style)
@@ -126,6 +144,13 @@ export function CaretRight(props: IconProps) {
 export function ArrowElbowDownRight(props: IconProps) {
   return <PhArrowElbowDownRight {...props} className={mirrorClassName(props.className)} />;
 }
+// Phosphor's Paperclip `fill` weight wraps the clip in a heavy solid circle
+// badge instead of keeping the clip silhouette like every other active sidebar
+// and chip icon. Render `bold` whenever `fill` is requested so active Files
+// stays a bold accent paperclip.
+export const Paperclip: Icon = forwardRef<SVGSVGElement, IconProps>(function Paperclip(props, ref) {
+  return <PhPaperclip ref={ref} {...props} weight={props.weight === 'fill' ? 'bold' : props.weight} />;
+});
 
 
 // Legacy helpers kept so existing call sites don't change.
@@ -143,7 +168,7 @@ export const PILLAR_GLYPHS = {
   pinned: PushPin,
   notes: NotePencil,
   tasks: CheckFat,
-  vault: Key,
+  vault: Vault,
   // The paper clip: the same mark a file wears in a mixed list (section 78).
   files: Paperclip,
   // A nib, not a notebook. Files and Journals both used a rounded rectangle
@@ -155,7 +180,7 @@ export const PILLAR_GLYPHS = {
   bookmarks: PhBookmarks,
   contacts: AddressBook,
   calendar: CalendarDots,
-  drawings: Scribble,
+  drawings: Shapes,
   archive: Archive,
   trash: Trash,
 } as const;
@@ -170,7 +195,20 @@ export const NEW_GLYPHS = {
   task: CheckFat,
   kanban: Kanban,
   drawing: Scribble,
-  login: ShieldPlus,
+  mindmap: GitFork,
+  board: SquaresFour,
+  brainstorm: Lightbulb,
+  proscons: Scales,
+  flowchart: FlowArrow,
+  decision: Signpost,
+  orgchart: TreeStructure,
+  familytree: UsersThree,
+  roadmap: Path,
+  timeline: GitCommit,
+  storyboard: FilmStrip,
+  doodle: ScribbleLoop,
+  moodboard: Swatches,
+  login: Key,
   file: Upload,
   journal: PenNib,
   event: CalendarPlus,
@@ -190,14 +228,20 @@ export const NEW_GLYPHS = {
 export const EXPORT_GLYPHS = {
   markdown: FileMd,
   html: FileHtml,
+  docx: FileDoc,
   print: Printer,
   printText: FileText,
   /** Not accent, and deliberately: the flame is the one entry here that
    *  publishes something outside the account. */
   burn: Fire,
-  /** A drawing as a file Excalidraw opens, and as a picture. */
+  /** A drawing as a file Excalidraw opens, as a raster picture, or as SVG. */
   drawing: Scribble,
+  json: FileText,
   png: FileImage,
+  svg: FileSvg,
+  /** A rendered note as a raster PNG or JPEG picture. */
+  notePng: FilePng,
+  noteJpg: FileJpg,
 } as const;
 
 export function iconNote() {
@@ -254,7 +298,7 @@ export function iconTrash() {
   return <Trash size={14} />;
 }
 export function iconSignOut() {
-  return <SignOut size={14} />;
+  return <SignOut />;
 }
 export function iconCheckbox() {
   return <CheckSquare size={14} />;

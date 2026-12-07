@@ -1,18 +1,30 @@
 #!/usr/bin/env python3
-"""Build the alternative desktop app icon assets for Settings > System (#977).
+"""Build the alternative app icon assets for Settings > System (#977, #1154).
 
-Generates three target-shaped assets per non-default preset under
+Generates target-shaped assets per non-default preset under
 `packages/desktop/src-tauri/icons/alt/`:
-  mac/<id>.png   512x512 pre-rounded macOS squircle on Apple's 824px grid
-                 with soft drop shadow (for NSApplication + NSWorkspace).
-  tile/<id>.png  256x256 rounded tile matching the Windows/Linux default icon
-                 (for window icons, tray icons, and Linux .desktop files).
-  win/<id>.ico   Multi-size Windows ICO (16..256) for Start Menu and Desktop
-                 shortcut icons.
+  mac/<id>.png      512x512 pre-rounded macOS squircle on Apple's 824px grid
+                    with soft drop shadow (for NSApplication + NSWorkspace).
+  tile/<id>.png     256x256 rounded tile matching the Windows/Linux default icon
+                    (for window icons, tray icons, and Linux .desktop files).
+  win/<id>.ico      Multi-size Windows ICO (16..256) for Start Menu and Desktop
+                    shortcut icons.
+  ios/AppIcon-<id>.appiconset/
+                    1024x1024 opaque full-bleed PNG + Contents.json for iOS
+                    `UIApplication.setAlternateIconName` (copied into
+                    `gen/apple/Assets.xcassets/` by `apply-ios-appearance-icons.sh`).
+  android/          Adaptive icon layers (108dp edge-bleed foreground + fallback
+                    color + legacy 48dp rounded tile) and disguised launcher
+                    labels for `<activity-alias>` switching (copied into
+                    `gen/android/app/src/main/res/` by `apply-android-icons.sh`).
 
 The default preset is not generated here because selecting "default" restores
-the bundle's own icon (Assets.car / icon.icns / exe,0 / privacynotes).
+the bundle's own icon (Assets.car / icon.icns / exe,0 / privacynotes / AppIcon /
+ic_launcher). `brand-blue` emits macOS and iOS only so Apple users in Dark,
+Tinted, or Clear icon appearance can still force the Brand Blue icon; Windows,
+Linux, and Android already use static Brand Blue for the bundle default.
 """
+import json
 import math
 import subprocess
 import sys
@@ -28,6 +40,8 @@ GLYPH_SVG = HERE.parent / "web" / "icon" / "app-icon-glyph.svg"
 
 # Shared geometry from make-app-icons.py so every preset aligns with the
 # default icon in the Dock, taskbar, and app launcher.
+BRAND_BLUE = (0x1E, 0x40, 0xAF)
+BRAND_FOLD = (0x4F, 0x6B, 0xD5)
 DARK_GROUND = (0x18, 0x18, 0x1A)
 DARK_FOLD = (0x2E, 0x2E, 0x33)
 FOLD_START = 0.5
@@ -153,6 +167,13 @@ def draw_padlock(
     im.alpha_composite(big.resize((s, s), Image.LANCZOS))
 
 
+def make_brand_blue(glyph: Image.Image) -> Image.Image:
+    im = Image.new("RGBA", (1024, 1024), BRAND_BLUE + (255,))
+    im.alpha_composite(fold_polygon(1024, BRAND_FOLD + (255,)))
+    im.alpha_composite(glyph)
+    return im
+
+
 def make_dark(glyph: Image.Image) -> Image.Image:
     im = Image.new("RGBA", (1024, 1024), DARK_GROUND + (255,))
     im.alpha_composite(fold_polygon(1024, DARK_FOLD + (255,)))
@@ -213,23 +234,6 @@ def make_plain_page() -> Image.Image:
     return big.resize((1024, 1024), Image.LANCZOS)
 
 
-def make_calculator() -> Image.Image:
-    s = 1024 * SS
-    big = Image.new("RGBA", (s, s), (0x2A, 0x2C, 0x32, 255))
-    d = ImageDraw.Draw(big)
-    k = s / 100.0
-    d.rounded_rectangle([14 * k, 14 * k, 86 * k, 36 * k], radius=6 * k, fill=(0x3D, 0x41, 0x4A, 255))
-    for cy in (52, 76):
-        for cx, color in (
-            (25, (0x4B, 0x50, 0x5B, 255)),
-            (50, (0x4B, 0x50, 0x5B, 255)),
-            (75, (0xD9, 0x77, 0x06, 255)),
-        ):
-            r = 9.5 * k
-            d.ellipse([(cx - 9.5) * k, (cy - 9.5) * k, (cx + 9.5) * k, (cy + 9.5) * k], fill=color)
-    return big.resize((1024, 1024), Image.LANCZOS)
-
-
 def make_journal() -> Image.Image:
     s = 1024 * SS
     big = Image.new("RGBA", (s, s), (0x4B, 0x6B, 0x5C, 255))
@@ -238,19 +242,6 @@ def make_journal() -> Image.Image:
     d.rectangle([0, 0, 22 * k, s], fill=(0x36, 0x50, 0x44, 255))
     d.rounded_rectangle([34 * k, 28 * k, 78 * k, 42 * k], radius=4 * k, fill=(0xE6, 0xEF, 0xEA, 232))
     d.rounded_rectangle([34 * k, 50 * k, 62 * k, 56 * k], radius=3 * k, fill=(0xE6, 0xEF, 0xEA, 118))
-    return big.resize((1024, 1024), Image.LANCZOS)
-
-
-def make_archive() -> Image.Image:
-    s = 1024 * SS
-    big = Image.new("RGBA", (s, s), (0xE7, 0xE5, 0xE0, 255))
-    d = ImageDraw.Draw(big)
-    k = s / 100.0
-    # Folder back tab
-    d.rounded_rectangle([18 * k, 26 * k, 52 * k, 52 * k], radius=7 * k, fill=(0x78, 0x71, 0x6C, 255))
-    d.rounded_rectangle([18 * k, 34 * k, 82 * k, 78 * k], radius=7 * k, fill=(0x78, 0x71, 0x6C, 255))
-    # Front flap
-    d.rounded_rectangle([18 * k, 40 * k, 82 * k, 78 * k], radius=7 * k, fill=(0x57, 0x53, 0x4E, 255))
     return big.resize((1024, 1024), Image.LANCZOS)
 
 
@@ -318,11 +309,12 @@ NOTE_BOY_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" 
 </svg>"""
 
 
-def make_note_boy(tmp: Path) -> Image.Image:
-    """Rasterize the 3D molded DMG-01 SVG via Tauri CLI so gradients and shading match LogoIcon."""
-    svg_path = tmp / "note-boy.svg"
-    svg_path.write_text(NOTE_BOY_SVG)
-    out = tmp / "raster-note-boy"
+def rasterize_svg(tmp: Path, name: str, svg: str) -> Image.Image:
+    """Rasterize an inline 100x100 SVG at 1024x1024 via Tauri CLI so gradients
+    and Bezier curves match the web preview in AppIconPicker.tsx."""
+    svg_path = tmp / f"{name}.svg"
+    svg_path.write_text(svg)
+    out = tmp / f"raster-{name}"
     subprocess.run(
         ["npx", "tauri", "icon", str(svg_path), "--png", "1024", "-o", str(out)],
         cwd=HERE,
@@ -330,6 +322,73 @@ def make_note_boy(tmp: Path) -> Image.Image:
         stdout=subprocess.DEVNULL,
     )
     return Image.open(out / "1024x1024.png").convert("RGBA")
+
+
+WEATHER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#155E75"/>
+    <stop offset="100%" stop-color="#0E7490"/>
+  </linearGradient>
+</defs>
+<rect width="100" height="100" fill="url(#sky)"/>
+<circle cx="34" cy="34" r="14" fill="#F59E0B"/>
+<g stroke="#FBBF24" stroke-width="3" stroke-linecap="round">
+  <line x1="34" y1="12" x2="34" y2="16"/>
+  <line x1="12" y1="34" x2="16" y2="34"/>
+  <line x1="18.5" y1="18.5" x2="21.5" y2="21.5"/>
+  <line x1="49.5" y1="18.5" x2="46.5" y2="21.5"/>
+</g>
+<path d="M32 72 H76 C82.5 72 87 67.3 87 61.2 C87 55.6 82.8 51 77.2 50.4 C75.7 42.3 68.7 36.5 60.3 36.5 C52.2 36.5 45.4 42.2 44 50 C37.8 50.5 33 55.5 33 61.8 C33 67.6 32 72 32 72 Z" fill="#F1F5F9"/>
+<g stroke="#7DD3FC" stroke-width="3.6" stroke-linecap="round">
+  <line x1="42" y1="79" x2="39" y2="86"/>
+  <line x1="56" y1="79" x2="53" y2="86"/>
+  <line x1="70" y1="79" x2="67" y2="86"/>
+</g>
+</svg>"""
+
+
+UTILITIES_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+<defs>
+  <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#64748B"/>
+    <stop offset="100%" stop-color="#334155"/>
+  </linearGradient>
+</defs>
+<rect width="100" height="100" fill="url(#steel)"/>
+<g transform="rotate(-45 50 50)">
+  <path fill="#F1F5F9" d="M26.5 43.5 H51.5 A17 17 0 0 1 82.8 42.5 H68.5 A3 3 0 0 0 65.5 45.5 V54.5 A3 3 0 0 0 68.5 57.5 H82.8 A17 17 0 0 1 51.5 56.5 H26.5 A6.5 6.5 0 0 1 26.5 43.5 Z"/>
+  <circle cx="27.5" cy="50" r="3" fill="#475569"/>
+</g>
+</svg>"""
+
+
+CAMERA_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+<defs>
+  <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#3F3F46"/>
+    <stop offset="100%" stop-color="#18181B"/>
+  </linearGradient>
+  <radialGradient id="glass" cx="38%" cy="35%" r="65%">
+    <stop offset="0%" stop-color="#38BDF8"/>
+    <stop offset="45%" stop-color="#1E3A8A"/>
+    <stop offset="100%" stop-color="#090D16"/>
+  </radialGradient>
+</defs>
+<rect width="100" height="100" fill="url(#body)"/>
+<rect x="16" y="24" width="68" height="54" rx="11" fill="#27272A" stroke="#52525B" stroke-width="2"/>
+<path d="M35 24 L40 16 H60 L65 24 Z" fill="#27272A" stroke="#52525B" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="72" cy="34" r="3.2" fill="#F59E0B"/>
+<circle cx="50" cy="52" r="20" fill="#18181B" stroke="#71717A" stroke-width="3.2"/>
+<circle cx="50" cy="52" r="13.5" fill="url(#glass)"/>
+<circle cx="45" cy="47" r="3.4" fill="#FFFFFF" fill-opacity="0.65"/>
+<circle cx="55.5" cy="57" r="1.6" fill="#93C5FD" fill-opacity="0.55"/>
+</svg>"""
+
+
+def make_note_boy(tmp: Path) -> Image.Image:
+    """Rasterize the 3D molded DMG-01 SVG via Tauri CLI so gradients and shading match LogoIcon."""
+    return rasterize_svg(tmp, "note-boy", NOTE_BOY_SVG)
 
 
 def add_rim(im: Image.Image, box: tuple[int, int, int, int], radius: int, color: tuple[int, int, int, int], width: int) -> None:
@@ -374,26 +433,160 @@ def make_tile_icon(square: Image.Image, rim: tuple[tuple[int, int, int, int], in
     return fit_rounded(square, box, radius, rim=rim)
 
 
+ANDROID_VIEW = 72 / 108
+ANDROID_FG_DENSITIES = (
+    ("mdpi", 108),
+    ("hdpi", 162),
+    ("xhdpi", 216),
+    ("xxhdpi", 324),
+    ("xxxhdpi", 432),
+)
+ANDROID_LEGACY_DENSITIES = (
+    ("mdpi", 48),
+    ("hdpi", 72),
+    ("xhdpi", 96),
+    ("xxhdpi", 144),
+    ("xxxhdpi", 192),
+)
+ANDROID_DISGUISE_LABELS = (
+    ("journal", "Journal"),
+    ("weather", "Weather"),
+    ("utilities", "Utilities"),
+    ("camera", "Camera"),
+)
+
+
+def to_opaque_rgb(square: Image.Image) -> Image.Image:
+    """Flatten RGBA onto opaque black so iOS App Store validation (ITMS-90717)
+    never sees an alpha channel on any alternate app icon."""
+    base = Image.new("RGBA", square.size, (0, 0, 0, 255))
+    base.alpha_composite(square)
+    return base.convert("RGB")
+
+
+def write_ios_appiconset(ios_root: Path, preset_id: str, square: Image.Image) -> None:
+    asset_dir = ios_root / f"AppIcon-{preset_id}.appiconset"
+    asset_dir.mkdir(parents=True, exist_ok=True)
+    to_opaque_rgb(square).save(asset_dir / "Icon-1024.png", optimize=True)
+    contents = {
+        "images": [
+            {
+                "filename": "Icon-1024.png",
+                "idiom": "universal",
+                "platform": "ios",
+                "size": "1024x1024",
+            }
+        ],
+        "info": {
+            "author": "xcode",
+            "version": 1,
+        },
+    }
+    (asset_dir / "Contents.json").write_text(json.dumps(contents, indent=2) + "\n")
+
+
+def make_android_adaptive_canvas(square: Image.Image) -> Image.Image:
+    """Place the 1024px artwork into Android's centered 72/108 adaptive viewport
+    and edge-clamp the outer 18dp bleed so circular/squircle masks never clip
+    the icon's focal artwork and parallax never exposes a seam."""
+    rgb = to_opaque_rgb(square)
+    size = 1024
+    inner_size = round(size * ANDROID_VIEW)
+    inner = rgb.resize((inner_size, inner_size), Image.LANCZOS)
+    pad = (size - inner_size) // 2
+    right_x = pad + inner_size
+    bottom_y = pad + inner_size
+    right_w = size - right_x
+    bottom_h = size - bottom_y
+
+    canvas = Image.new("RGB", (size, size))
+    canvas.paste(inner, (pad, pad))
+
+    # Stretch 1px edge strips outward into the bleed margin.
+    canvas.paste(inner.crop((0, 0, inner_size, 1)).resize((inner_size, pad), Image.NEAREST), (pad, 0))
+    canvas.paste(
+        inner.crop((0, inner_size - 1, inner_size, inner_size)).resize((inner_size, bottom_h), Image.NEAREST),
+        (pad, bottom_y),
+    )
+    canvas.paste(inner.crop((0, 0, 1, inner_size)).resize((pad, inner_size), Image.NEAREST), (0, pad))
+    canvas.paste(
+        inner.crop((inner_size - 1, 0, inner_size, inner_size)).resize((right_w, inner_size), Image.NEAREST),
+        (right_x, pad),
+    )
+
+    # Fill the four corner pads from the four corner pixels.
+    canvas.paste(Image.new("RGB", (pad, pad), inner.getpixel((0, 0))), (0, 0))
+    canvas.paste(Image.new("RGB", (right_w, pad), inner.getpixel((inner_size - 1, 0))), (right_x, 0))
+    canvas.paste(Image.new("RGB", (pad, bottom_h), inner.getpixel((0, inner_size - 1))), (0, bottom_y))
+    canvas.paste(
+        Image.new("RGB", (right_w, bottom_h), inner.getpixel((inner_size - 1, inner_size - 1))),
+        (right_x, bottom_y),
+    )
+    return canvas
+
+
+def write_android_preset(
+    android_root: Path,
+    preset_id: str,
+    square: Image.Image,
+    tile_1024: Image.Image,
+) -> tuple[str, str]:
+    slug = preset_id.replace("-", "_")
+    adaptive = make_android_adaptive_canvas(square)
+    bg_pixel = adaptive.getpixel((0, 0))
+    bg_hex = f"#{bg_pixel[0]:02X}{bg_pixel[1]:02X}{bg_pixel[2]:02X}"
+
+    for density, px in ANDROID_FG_DENSITIES:
+        d = android_root / f"mipmap-{density}"
+        d.mkdir(parents=True, exist_ok=True)
+        adaptive.resize((px, px), Image.LANCZOS).save(d / f"ic_launcher_alt_{slug}_fg.png", optimize=True)
+
+    for density, px in ANDROID_LEGACY_DENSITIES:
+        d = android_root / f"mipmap-{density}"
+        d.mkdir(parents=True, exist_ok=True)
+        tile_1024.resize((px, px), Image.LANCZOS).save(d / f"ic_launcher_alt_{slug}.png", optimize=True)
+
+    anydpi = android_root / "mipmap-anydpi-v26"
+    anydpi.mkdir(parents=True, exist_ok=True)
+    xml = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        f'  <background android:drawable="@color/ic_launcher_alt_{slug}_bg" />\n'
+        f'  <foreground android:drawable="@mipmap/ic_launcher_alt_{slug}_fg" />\n'
+        '</adaptive-icon>\n'
+    )
+    (anydpi / f"ic_launcher_alt_{slug}.xml").write_text(xml)
+    return slug, bg_hex
+
+
 def main() -> None:
     if not GLYPH_SVG.exists():
         sys.exit(f"missing {GLYPH_SVG}")
-    for sub in ("mac", "tile", "win"):
+    for sub in ("mac", "tile", "win", "ios", "android"):
         (ALT / sub).mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
         glyph = rasterize_glyph(tmp)
+        brand_blue = make_brand_blue(glyph)
         presets: list[tuple[str, Image.Image, tuple[tuple[int, int, int, int], int] | None]] = [
             ("dark", make_dark(glyph), None),
             ("tinted", make_tinted(), None),
             ("liquid", make_liquid(), ((255, 255, 255, 215), 24)),
             ("note-boy", make_note_boy(tmp), ((0x85, 0x80, 0x75, 166), 16)),
             ("plain-page", make_plain_page(), ((0xD5, 0xD0, 0xC1, 255), 14)),
-            ("calculator", make_calculator(), None),
-            ("journal", make_journal(), None),
-            ("archive", make_archive(), None),
             ("minimal-fold", make_minimal_fold(), None),
+            ("journal", make_journal(), None),
+            ("weather", rasterize_svg(tmp, "weather", WEATHER_SVG), None),
+            ("utilities", rasterize_svg(tmp, "utilities", UTILITIES_SVG), None),
+            ("camera", rasterize_svg(tmp, "camera", CAMERA_SVG), None),
         ]
+
+        make_mac_icon(brand_blue).save(ALT / "mac" / "brand-blue.png", optimize=True)
+        write_ios_appiconset(ALT / "ios", "brand-blue", brand_blue)
+
+        android_root = ALT / "android"
+        android_bgs: list[tuple[str, str]] = []
 
         for preset_id, square, rim in presets:
             mac = make_mac_icon(square, rim=rim)
@@ -406,6 +599,23 @@ def main() -> None:
                 format="ICO",
                 sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
             )
+
+            write_ios_appiconset(ALT / "ios", preset_id, square)
+            android_bgs.append(write_android_preset(android_root, preset_id, square, tile_1024))
+
+        values_dir = android_root / "values"
+        values_dir.mkdir(parents=True, exist_ok=True)
+        bg_lines = ['<?xml version="1.0" encoding="utf-8"?>', "<resources>"]
+        for slug, bg_hex in android_bgs:
+            bg_lines.append(f'    <color name="ic_launcher_alt_{slug}_bg">{bg_hex}</color>')
+        bg_lines.append("</resources>")
+        (values_dir / "ic_launcher_alt_backgrounds.xml").write_text("\n".join(bg_lines) + "\n")
+
+        label_lines = ['<?xml version="1.0" encoding="utf-8"?>', "<resources>"]
+        for slug, label in ANDROID_DISGUISE_LABELS:
+            label_lines.append(f'    <string name="app_icon_label_{slug}">{label}</string>')
+        label_lines.append("</resources>")
+        (values_dir / "app_icon_labels.xml").write_text("\n".join(label_lines) + "\n")
 
     total = sum(p.stat().st_size for p in ALT.rglob("*") if p.is_file())
     print(f"Built {len(presets)} alternative icon sets in {ALT} ({total / 1024:.1f} KB total)")

@@ -1,4 +1,5 @@
 import { useId, type ComponentType } from 'react';
+import { ThemeTile } from './themeIconTile';
 import type { PopThemeLogoId } from './themeLogoResolver';
 import type { ThemeLogoProps } from './themeLogos';
 
@@ -17,8 +18,10 @@ function DeLoreanDmc12Mark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const flux = `pn-dm-x-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#EBF1F7" mid="#CFD9E4" bottom="#A9BACB" dir="v" glow="#5EEBFF" glowOpacity={0.34} glowY="52%" rim="#006394" rimOpacity={0.5} bevel={0.56} shade={0.14} scale={0.96}
+      defs={
+        <>
         <radialGradient id={aura} cx="50%" cy="54%" r="46%">
           <stop offset="0%" stopColor="#38E4FF" stopOpacity="0.34" />
           <stop offset="68%" stopColor="#429AC4" stopOpacity="0.12" />
@@ -43,8 +46,10 @@ function DeLoreanDmc12Mark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="50%" stopColor="#5EEBFF" />
           <stop offset="100%" stopColor="#006394" />
         </linearGradient>
-      </defs>
-      {/* Subtle 1.21-gigawatt cyan charge behind the car */}
+              </>
+      }
+    >
+{/* Subtle 1.21-gigawatt cyan charge behind the car */}
       <circle cx="50" cy="54" r="45" fill={`url(#${aura})`} />
       {/* Twin 88 MPH burning tire trails sweeping forward */}
       <path d="M21 74 H34 L29 92 L9 92 Z" fill={`url(#${flame})`} />
@@ -120,7 +125,7 @@ function DeLoreanDmc12Mark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <rect x="73.5" y="67.2" width="7.5" height="2.6" rx="0.8" fill="#FF6B1A" />
       <rect x="42" y="67" width="16" height="5.6" rx="1" fill="#006394" stroke="#11161D" strokeWidth="1.2" />
       <line x1="45" y1="69.8" x2="55" y2="69.8" stroke="#FFD154" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -136,8 +141,10 @@ function HothMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const sky = `pn-ht-k-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#F4F8FC" mid="#DFEAFA" bottom="#BBD0E4" dir="v" glow="#FFFFFF" glowOpacity={0.55} glowY="34%" rim="#6989A8" rimOpacity={0.5} bevel={0.58} shade={0.12} scale={0.95}
+      defs={
+        <>
         <radialGradient id={sky} cx="50%" cy="42%" r="50%">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
           <stop offset="70%" stopColor="#BFD6E8" stopOpacity="0.52" />
@@ -152,8 +159,10 @@ function HothMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#FFFFFF" />
           <stop offset="100%" stopColor="#9EBAD4" />
         </linearGradient>
-      </defs>
-      {/* Crisp icy arctic glow */}
+              </>
+      }
+    >
+{/* Crisp icy arctic glow */}
       <circle cx="50" cy="46" r="44" fill={`url(#${sky})`} />
       {/* Back legs (darker depth plane) */}
       <path d="M35 51 L31 66 L26 80 L33 80 L38 66 L41 51 Z" fill="#2D3943" />
@@ -207,7 +216,7 @@ function HothMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         stroke="#6B8BA8"
         strokeWidth="1.8"
       />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -244,8 +253,10 @@ function HyruleMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   };
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#1F5033" mid="#133521" bottom="#091D11" dir="v" glow="#ECC046" glowOpacity={0.36} glowY="52%" rim="#ECC046" rimOpacity={0.58} bevel={0.2} shade={0.34} scale={0.98}
+      defs={
+        <>
         <radialGradient id={aura} cx="50%" cy="54%" r="48%">
           <stop offset="0%" stopColor="#ECC046" stopOpacity="0.46" />
           <stop offset="58%" stopColor="#ECC046" stopOpacity="0.14" />
@@ -263,8 +274,10 @@ function HyruleMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#C9961E" />
           <stop offset="100%" stopColor="#855E0B" />
         </linearGradient>
-      </defs>
-      <circle cx="50" cy="54" r="46" fill={`url(#${aura})`} />
+              </>
+      }
+    >
+<circle cx="50" cy="54" r="46" fill={`url(#${aura})`} />
       {/* Subtle royal crest wings behind the golden Triforce */}
       <path
         d="M50 56 L22 46 C14 42 8 36 6 29 C13 33 21 36 30 37 L16 55 C24 57 34 59 44 61 Z"
@@ -286,7 +299,7 @@ function HyruleMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {renderTri(50, 12, 20, 35)}
       {renderTri(29, 49, 20, 35)}
       {renderTri(71, 49, 20, 35)}
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -303,8 +316,10 @@ function KokiriForestMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const crest = `pn-kf-c-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#1B3623" mid="#102216" bottom="#07120B" dir="v" glow="#4CC24C" glowOpacity={0.34} glowY="50%" rim="#4CC24C" rimOpacity={0.54} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
         <radialGradient id={glow} cx="50%" cy="50%" r="48%">
           <stop offset="0%" stopColor="#4CC24C" stopOpacity="0.42" />
           <stop offset="68%" stopColor="#E8C860" stopOpacity="0.14" />
@@ -325,8 +340,10 @@ function KokiriForestMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="48%" stopColor="#4CC24C" />
           <stop offset="100%" stopColor="#1E7D28" />
         </linearGradient>
-      </defs>
-      <circle cx="50" cy="50" r="46" fill={`url(#${glow})`} />
+              </>
+      }
+    >
+<circle cx="50" cy="50" r="46" fill={`url(#${glow})`} />
       {/* Carved wooden Kokiri Deku Shield silhouette */}
       <path
         d="M50 8 C66 8 79 13 85 21 C86 43 81 63 70 76 C63 84 56 89 50 93 C44 89 37 84 30 76 C19 63 14 43 15 21 C21 13 34 8 50 8 Z"
@@ -355,7 +372,7 @@ function KokiriForestMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <path d="M50 42 L61 36 M50 53 L39 46 M50 59 L60 53" stroke="#D2FFD2" strokeWidth="2.2" strokeLinecap="round" opacity="0.78" />
       {/* Warm fairy-gold glow jewel crowning the shield */}
       <circle cx="50" cy="18" r="4" fill="#FFF4B8" stroke="#8C6410" strokeWidth="1.3" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -371,8 +388,10 @@ function BreathOfTheNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const core = `pn-bn-c-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#FFF4DE" mid="#F6DDA6" bottom="#E3BD6B" dir="v" glow="#FFFFFF" glowOpacity={0.52} glowY="42%" rim="#375FBD" rimOpacity={0.48} bevel={0.56} shade={0.12} scale={0.98}
+      defs={
+        <>
         <radialGradient id={petal} cx="50%" cy="62%" r="65%">
           <stop offset="0%" stopColor="#F2FAFF" />
           <stop offset="48%" stopColor="#6AA4F8" />
@@ -387,8 +406,10 @@ function BreathOfTheNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="55%" stopColor="#F5B82E" />
           <stop offset="100%" stopColor="#B86B0A" />
         </radialGradient>
-      </defs>
-      {/* Deep teal-green leaves framing the base for strong contrast on #F7DEA9 */}
+              </>
+      }
+    >
+{/* Deep teal-green leaves framing the base for strong contrast on #F7DEA9 */}
       <path d="M50 64 C29 68 13 80 9 93 C26 90 41 83 50 73 Z" fill={`url(#${leaf})`} stroke="#12302C" strokeWidth="1.7" strokeLinejoin="round" />
       <path d="M50 64 C71 68 87 80 91 93 C74 90 59 83 50 73 Z" fill={`url(#${leaf})`} stroke="#12302C" strokeWidth="1.7" strokeLinejoin="round" />
       {/* 5 fuller luminous pointed Silent Princess petals */}
@@ -409,7 +430,7 @@ function BreathOfTheNotesMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {/* Glowing golden Silent Princess stamen heart */}
       <circle cx="50" cy="51" r="11.5" fill={`url(#${core})`} stroke="#7D4908" strokeWidth="1.9" />
       <circle cx="47.2" cy="48.2" r="3.4" fill="#FFFFFF" opacity="0.88" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -425,8 +446,10 @@ function SpellbookMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const gold = `pn-sb-g-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#F6EBD0" mid="#E4CFA2" bottom="#C8AC78" dir="d" glow="#FFF8E7" glowOpacity={0.45} glowY="44%" rim="#8B1A1A" rimOpacity={0.48} bevel={0.54} shade={0.14} scale={0.96}
+      defs={
+        <>
         <linearGradient id={cover} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#7A2A1E" />
           <stop offset="48%" stopColor="#521B14" />
@@ -442,8 +465,10 @@ function SpellbookMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="50%" stopColor="#DFAD3A" />
           <stop offset="100%" stopColor="#946812" />
         </linearGradient>
-      </defs>
-      {/* Crimson satin ribbon bookmark peeking below the pages */}
+              </>
+      }
+    >
+{/* Crimson satin ribbon bookmark peeking below the pages */}
       <path d="M56 80 H68 V96 L62 91 L56 96 Z" fill="#A81B1B" stroke="#4D0A0A" strokeWidth="1.5" strokeLinejoin="round" />
       {/* Cream parchment page block visible on bottom and right edge */}
       <path
@@ -476,7 +501,7 @@ function SpellbookMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         fill={`url(#${gold})`}
       />
       <circle cx="55" cy="44.5" r="3.2" fill="#FFF7C8" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -492,8 +517,10 @@ function HaveAViceDayMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const clip = `pn-vd-c-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#E2F9F4" mid="#BEECE3" bottom="#8ED8CC" dir="v" glow="#FFF4F0" glowOpacity={0.55} glowY="38%" rim="#BD1868" rimOpacity={0.48} bevel={0.56} shade={0.12} scale={0.96}
+      defs={
+        <>
         <clipPath id={clip}><path d="M12 84 V48 A38 38 0 0 1 88 48 V84 Z" /></clipPath>
         <linearGradient id={sun} x1="50%" y1="8%" x2="50%" y2="92%">
           <stop offset="0%" stopColor="#FFF7F2" />
@@ -505,8 +532,10 @@ function HaveAViceDayMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="55%" stopColor="#BD1868" />
           <stop offset="100%" stopColor="#850E49" />
         </linearGradient>
-      </defs>
-      {/* Sunlit Ocean Beach Art Deco arch frame */}
+              </>
+      }
+    >
+{/* Sunlit Ocean Beach Art Deco arch frame */}
       <g clipPath={`url(#${clip})`}>
         <rect x="12" y="10" width="76" height="74" fill={`url(#${sun})`} />
         {/* Delicate Art Deco sunburst rays */}
@@ -534,7 +563,7 @@ function HaveAViceDayMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {/* Hooked dark beak tip & wing catchlight */}
       <path d="M67 22 C71 23 73 26 71 30 C69 28 68 26 66 25 Z" fill="#132B34" />
       <path d="M31 56 C38 54 46 53 55 55" fill="none" stroke="#FF9BC7" strokeWidth="2.2" strokeLinecap="round" opacity="0.78" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -551,8 +580,10 @@ function BikiniBottomMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const clip = `pn-bb-c-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#FFF9C8" mid="#FCEB94" bottom="#E5C954" dir="v" glow="#FFFFFF" glowOpacity={0.48} glowY="40%" rim="#0B70AA" rimOpacity={0.5} bevel={0.56} shade={0.12} scale={0.96}
+      defs={
+        <>
         <clipPath id={clip}>
           <path d="M50 32 C31 32 21 47 22 66 C23 82 34 92 50 92 C66 92 77 82 78 66 C79 47 69 32 50 32 Z" />
         </clipPath>
@@ -570,8 +601,10 @@ function BikiniBottomMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="55%" stopColor="#1C94D4" />
           <stop offset="100%" stopColor="#084C7A" />
         </radialGradient>
-      </defs>
-      {/* Lush tropical green pineapple crown leaves */}
+              </>
+      }
+    >
+{/* Lush tropical green pineapple crown leaves */}
       <g fill={`url(#${leaf})`} stroke="#14451C" strokeWidth="1.8" strokeLinejoin="round">
         <path d="M46 36 C36 24 23 19 14 23 C22 29 31 35 42 39 Z" />
         <path d="M54 36 C64 24 77 19 86 23 C78 29 69 35 58 39 Z" />
@@ -607,7 +640,7 @@ function BikiniBottomMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         strokeLinejoin="round"
       />
       <circle cx="62" cy="79" r="2.2" fill="#FFF2A8" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -622,8 +655,10 @@ function KrustyKrabMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const patty = `pn-kk-p-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#FFF5E8" mid="#FBE0C0" bottom="#EAB987" dir="v" glow="#FFFFFF" glowOpacity={0.46} glowY="42%" rim="#C8102E" rimOpacity={0.48} bevel={0.56} shade={0.12} scale={0.96}
+      defs={
+        <>
         <linearGradient id={bun} x1="25%" y1="10%" x2="75%" y2="90%">
           <stop offset="0%" stopColor="#F5B856" />
           <stop offset="55%" stopColor="#D98324" />
@@ -633,8 +668,10 @@ function KrustyKrabMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#6E3618" />
           <stop offset="100%" stopColor="#3B1A09" />
         </linearGradient>
-      </defs>
-      {/* Toasted bottom bun */}
+              </>
+      }
+    >
+{/* Toasted bottom bun */}
       <path
         d="M15 73 H85 V79 C85 86 78 90 70 90 H30 C22 90 15 86 15 79 Z"
         fill={`url(#${bun})`}
@@ -677,7 +714,7 @@ function KrustyKrabMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <ellipse cx="66" cy="29" rx="3.4" ry="2" transform="rotate(24 66 29)" fill="#FFF4DC" />
       <ellipse cx="45" cy="35" rx="3.2" ry="1.9" transform="rotate(-8 45 35)" fill="#FFF4DC" />
       <ellipse cx="61" cy="36" rx="3.2" ry="1.9" transform="rotate(14 61 36)" fill="#FFF4DC" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -694,8 +731,10 @@ function MadTeaPartyMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const glow = `pn-mt-g-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#321C47" mid="#1F102D" bottom="#100718" dir="d" glow="#C77DFF" glowOpacity={0.38} glowY="48%" rim="#C77DFF" rimOpacity={0.56} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
         <radialGradient id={glow} cx="50%" cy="54%" r="48%">
           <stop offset="0%" stopColor="#C77DFF" stopOpacity="0.44" />
           <stop offset="65%" stopColor="#3DF5C4" stopOpacity="0.16" />
@@ -715,8 +754,10 @@ function MadTeaPartyMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="50%" stopColor="#3DF5C4" />
           <stop offset="100%" stopColor="#0E8C73" />
         </linearGradient>
-      </defs>
-      <circle cx="50" cy="54" r="46" fill={`url(#${glow})`} />
+              </>
+      }
+    >
+<circle cx="50" cy="54" r="46" fill={`url(#${glow})`} />
       <g transform="rotate(-9 50 54)">
         {/* Flared top-hat crown */}
         <path
@@ -752,7 +793,7 @@ function MadTeaPartyMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       </g>
       {/* Whimsical golden Wonderland sparkle */}
       <path d="M84 18 L86 23 L91 25 L86 27 L84 32 L82 27 L77 25 L82 23 Z" fill="#F2C14E" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -767,8 +808,10 @@ function CentralPerkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const saucer = `pn-cp-s-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#27382B" mid="#1A251D" bottom="#0E1510" dir="d" glow="#E8823A" glowOpacity={0.34} glowY="52%" rim="#E8823A" rimOpacity={0.54} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
         <linearGradient id={mug} x1="15%" y1="15%" x2="85%" y2="85%">
           <stop offset="0%" stopColor="#FFA85C" />
           <stop offset="48%" stopColor="#E8823A" />
@@ -778,8 +821,10 @@ function CentralPerkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="0%" stopColor="#FAF3E6" />
           <stop offset="100%" stopColor="#C2B59B" />
         </linearGradient>
-      </defs>
-      {/* Rising warm cream coffee steam curls */}
+              </>
+      }
+    >
+{/* Rising warm cream coffee steam curls */}
       <path
         d="M36 28 C32 22 41 18 37 11"
         fill="none"
@@ -831,7 +876,7 @@ function CentralPerkMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       {/* Small cream cafe emblem band */}
       <circle cx="45" cy="59" r="7.5" fill="#F3EBDD" opacity="0.92" />
       <circle cx="45" cy="59" r="3.6" fill="#2A4D38" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -847,8 +892,10 @@ function KoiPondMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const clip = `pn-kp-c-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#153A40" mid="#0C2529" bottom="#051417" dir="d" glow="#F2763B" glowOpacity={0.32} glowY="50%" rim="#F2763B" rimOpacity={0.54} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
         <clipPath id={clip}><circle cx="50" cy="50" r="44" /></clipPath>
         <radialGradient id={water} cx="45%" cy="42%" r="60%">
           <stop offset="0%" stopColor="#1E5B63" />
@@ -860,8 +907,10 @@ function KoiPondMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="52%" stopColor="#F2763B" />
           <stop offset="100%" stopColor="#C44816" />
         </linearGradient>
-      </defs>
-      <g clipPath={`url(#${clip})`}>
+              </>
+      }
+    >
+<g clipPath={`url(#${clip})`}>
         {/* Deep pond water + delicate pale aqua concentric ripples */}
         <circle cx="50" cy="50" r="44" fill={`url(#${water})`} />
         <circle cx="46" cy="50" r="34" fill="none" stroke="#7AE0E0" strokeWidth="1.4" opacity="0.32" />
@@ -892,7 +941,7 @@ function KoiPondMark({ className = 'w-full h-full' }: ThemeLogoProps) {
         <circle cx="54.5" cy="22" r="1.5" fill="#092125" />
       </g>
       <circle cx="50" cy="50" r="44" fill="none" stroke="#5EC8C8" strokeWidth="2.4" opacity="0.72" />
-    </svg>
+    </ThemeTile>
   );
 }
 
@@ -908,8 +957,10 @@ function GrimoireMark({ className = 'w-full h-full' }: ThemeLogoProps) {
   const aura = `pn-gr-a-${uid}`;
 
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
+    <ThemeTile
+      className={className} top="#251E2E" mid="#16111C" bottom="#0A070E" dir="d" glow="#D4AF37" glowOpacity={0.34} glowY="48%" rim="#D4AF37" rimOpacity={0.58} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
         <radialGradient id={aura} cx="52%" cy="48%" r="48%">
           <stop offset="0%" stopColor="#D4AF37" stopOpacity="0.4" />
           <stop offset="100%" stopColor="#0E0B12" stopOpacity="0" />
@@ -924,8 +975,10 @@ function GrimoireMark({ className = 'w-full h-full' }: ThemeLogoProps) {
           <stop offset="48%" stopColor="#D4AF37" />
           <stop offset="100%" stopColor="#8A6814" />
         </linearGradient>
-      </defs>
-      <circle cx="50" cy="50" r="46" fill={`url(#${aura})`} />
+              </>
+      }
+    >
+<circle cx="50" cy="50" r="46" fill={`url(#${aura})`} />
       {/* Gothic pointed-arch tarot plaque */}
       <path
         d="M50 6 C68 13 80 26 82 44 V82 C82 88 77 93 71 93 H29 C23 93 18 88 18 82 V44 C20 26 32 13 50 6 Z"
@@ -960,11 +1013,127 @@ function GrimoireMark({ className = 'w-full h-full' }: ThemeLogoProps) {
       <circle cx="50" cy="20" r="2" fill="#FFF0AE" />
       <circle cx="34" cy="79" r="1.8" fill="#D4AF37" />
       <circle cx="66" cy="79" r="1.8" fill="#D4AF37" />
-    </svg>
+    </ThemeTile>
+  );
+}
+
+/**
+ * Dracula (`dracula00000`, sidebar `#21222C`):
+ * Gothic vampire crest: violet-rimmed bat wings, flared high cape collar with
+ * crimson lining, pale moonlit face with widow's peak, glowing pink eyes, and
+ * twin crisp fangs tipped with a single crimson drop.
+ */
+function DraculaMark({ className = 'w-full h-full' }: ThemeLogoProps) {
+  const uid = useId().replace(/:/g, '');
+  const aura = `pn-dr-a-${uid}`;
+  const wing = `pn-dr-w-${uid}`;
+  const cape = `pn-dr-c-${uid}`;
+  const face = `pn-dr-f-${uid}`;
+  const rim = `pn-dr-r-${uid}`;
+
+  return (
+    <ThemeTile
+      className={className} top="#312B48" mid="#212030" bottom="#12121B" dir="v" glow="#BD93F9" glowOpacity={0.38} glowY="46%" rim="#BD93F9" rimOpacity={0.58} bevel={0.2} shade={0.36} scale={0.96}
+      defs={
+        <>
+        <radialGradient id={aura} cx="50%" cy="48%" r="46%">
+          <stop offset="0%" stopColor="#BD93F9" stopOpacity="0.42" />
+          <stop offset="65%" stopColor="#8668B1" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#21222C" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={wing} x1="50%" y1="12%" x2="50%" y2="88%">
+          <stop offset="0%" stopColor="#4A4E69" />
+          <stop offset="55%" stopColor="#2A2C3B" />
+          <stop offset="100%" stopColor="#161720" />
+        </linearGradient>
+        <linearGradient id={cape} x1="50%" y1="10%" x2="50%" y2="90%">
+          <stop offset="0%" stopColor="#FF7575" />
+          <stop offset="52%" stopColor="#B83256" />
+          <stop offset="100%" stopColor="#4A152C" />
+        </linearGradient>
+        <linearGradient id={face} x1="50%" y1="18%" x2="50%" y2="86%">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="72%" stopColor="#F0EEF6" />
+          <stop offset="100%" stopColor="#D3CFE4" />
+        </linearGradient>
+        <linearGradient id={rim} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFA0D7" />
+          <stop offset="50%" stopColor="#BD93F9" />
+          <stop offset="100%" stopColor="#8668B1" />
+        </linearGradient>
+              </>
+      }
+    >
+{/* Moonlit violet aura for crisp separation on the #21222C sidebar */}
+      <circle cx="50" cy="49" r="45" fill={`url(#${aura})`} />
+      {/* Outstretched bat wings framing the collar */}
+      <path
+        d="M50 42 C36 28 19 20 6 24 C10 34 11 45 7 56 C15 53 21 56 24 64 C29 58 36 59 41 66 L50 58 L59 66 C64 59 71 58 76 64 C79 56 85 53 93 56 C89 45 90 34 94 24 C81 20 64 28 50 42 Z"
+        fill={`url(#${wing})`}
+        stroke={`url(#${rim})`}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      {/* Subtle wing-bone ribs */}
+      <path
+        d="M20 31 L27 56 M80 31 L73 56"
+        stroke="#BD93F9"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        opacity="0.55"
+      />
+      {/* High flared gothic Dracula collar with crimson lining */}
+      <path
+        d="M27 32 L38 77 L50 88 L62 77 L73 32 L61 42 H39 Z"
+        fill={`url(#${cape})`}
+        stroke="#BD93F9"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      {/* Pale gothic face */}
+      <path
+        d="M32 38 C32 25 40 19 50 19 C60 19 68 25 68 38 V55 C68 68 59 78 50 80 C41 78 32 68 32 55 Z"
+        fill={`url(#${face})`}
+        stroke="#1C1C1C"
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+      {/* Iconic dark widow's peak hairline */}
+      <path
+        d="M32 39 C32 24 40 18 50 18 C60 18 68 24 68 39 C64 31 58 29 50 38 C42 29 36 31 32 39 Z"
+        fill="#1C1C26"
+        stroke="#BD93F9"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      {/* Sharp expressive brows & glowing Dracula-pink eyes */}
+      <path d="M36 45 L46 48.5 M64 45 L54 48.5" stroke="#1C1C26" strokeWidth="2.4" strokeLinecap="round" />
+      <ellipse cx="42" cy="51.5" rx="4.2" ry="2.7" fill="#1C1C26" />
+      <ellipse cx="58" cy="51.5" rx="4.2" ry="2.7" fill="#1C1C26" />
+      <circle cx="42.4" cy="51.5" r="2.1" fill="#FFA0D7" />
+      <circle cx="57.6" cy="51.5" r="2.1" fill="#FFA0D7" />
+      <circle cx="42.8" cy="51" r="0.8" fill="#FFFFFF" />
+      <circle cx="58" cy="51" r="0.8" fill="#FFFFFF" />
+      {/* Smirk mouth + twin sharp white fangs */}
+      <path
+        d="M39 63 Q50 68.5 61 63 Q50 74.5 39 63 Z"
+        fill="#2A1626"
+        stroke="#1C1C26"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M42.5 64.5 L45 73 L47.5 65.5 Z" fill="#FFFFFF" />
+      <path d="M52.5 65.5 L55 73 L57.5 64.5 Z" fill="#FFFFFF" />
+      {/* Tiny crimson glint on the right fang */}
+      <circle cx="55.2" cy="73.2" r="1.8" fill="#FF5555" />
+      {/* Small violet cravat clasp at the base of the collar */}
+      <polygon points="50,79 54.5,84 50,89 45.5,84" fill="#BD93F9" stroke="#1C1C26" strokeWidth="1.5" />
+    </ThemeTile>
   );
 }
 
 export const POP_THEME_LOGOS: Record<PopThemeLogoId, ComponentType<ThemeLogoProps>> = {
+  dracula00000: DraculaMark,
   deloreandmc1: DeLoreanDmc12Mark,
   hoth00000000: HothMark,
   hyrule000000: HyruleMark,

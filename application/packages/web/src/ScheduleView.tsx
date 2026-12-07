@@ -10,6 +10,10 @@ import { pushEscapeHandler } from './useEscapeToClose';
 import {
   MAX_ALERTS,
   dayNumber,
+  defaultEventTimes,
+  isLastDayOfMonth,
+  isLastWeekdayOfMonth,
+  isMonthlyLastDay,
   isTime,
   nthOf,
   scheduleOf,
@@ -26,6 +30,7 @@ import {
   alertLabel,
   alertOrder,
   alertsSummary,
+  defaultAllDayAlertAt,
   describeRepeat,
   presetEdit,
   repeatPresets,
@@ -36,6 +41,7 @@ import { taskReminderDayLabel } from './taskReminderText';
 import { NO_SPIN, RepeatIntervalFields } from './RepeatIntervalFields';
 import { intlLocale } from './languages';
 import { askForRemindersOnce } from './notesView/useReminders';
+import { loadLocalSettings } from './userSettings';
 import { Button, Select, TextField } from './ui';
 import { TimeInput } from './TimeInput';
 
@@ -83,20 +89,21 @@ type Props = {
 type Sub = 'main' | 'start' | 'starts' | 'due' | 'ends' | 'repeat' | 'repeatCustom' | 'alerts';
 
 const NO_DAYS: ReadonlySet<string> = new Set();
-const TIME_FIELD = 'w-[5.5rem] h-8 rounded-md border border-divider bg-track px-2 text-body text-pn tabular-nums text-center focus:border-accent outline-none';
+const TIME_FIELD = 'w-[6.75rem] h-8 rounded-md border border-divider bg-track ps-2.5 text-body text-pn tabular-nums focus:border-accent outline-none';
 
 /** A time field of this view: its box, and a cleared field clears the time. */
-function TimeField({ day, value, onCommit, onDraft, label, className = TIME_FIELD }: { day: string; value: string | undefined; onCommit: (time: string | null) => void; onDraft?: (time: string | null) => void; label: string; className?: string }) {
-  return <TimeInput day={day} value={value} label={label} onCommit={onCommit} onDraft={onDraft} className={className} clearable />;
+function TimeField({ day, value, onCommit, onDraft, label, className = TIME_FIELD, durationFrom, autoOpen }: { day: string; value: string | undefined; onCommit: (time: string | null) => void; onDraft?: (time: string | null) => void; label: string; className?: string; durationFrom?: string; autoOpen?: boolean }) {
+  return <TimeInput day={day} value={value} label={label} onCommit={onCommit} onDraft={onDraft} className={className} durationFrom={durationFrom} autoOpen={autoOpen} clearable />;
 }
 
 export default function ScheduleView({
   ui, note, occurrence, journalDays, onSetJournalDate, onSetNoteDate, onEdit,
   alertsUnlocked, showPro, onUpgrade, onBack, initialSub,
 }: Props) {
-  const { t } = useTranslation('shell');
+  const { t } = useTranslation(['shell', 'trackers']);
   const { BackRow, Group, ActionItem, ToggleItem } = ui;
   const [sub, setSub] = useState<Sub>(initialSub ?? 'main');
+  const [autoOpenTime, setAutoOpenTime] = useState(false);
   useEffect(() => (sub === 'main' ? undefined : pushEscapeHandler(() => setSub(sub === 'repeatCustom' ? 'repeat' : 'main'))), [sub]);
 
   const journal = note.type === 'journal';
@@ -135,9 +142,10 @@ export default function ScheduleView({
   }
 
   const todayIso = toLocalIso(new Date());
+  const defaultAllDayAt = defaultAllDayAlertAt(loadLocalSettings().calendar);
   const quickPresets = useMemo(
-    () => (journal ? [] : taskReminderPresets(new Date(), '09:00')),
-    [journal, todayIso],
+    () => (journal ? [] : taskReminderPresets(new Date(), defaultAllDayAt)),
+    [journal, todayIso, defaultAllDayAt],
   );
 
   function pickQuickPreset(day: string, time: string) {
@@ -400,20 +408,39 @@ export default function ScheduleView({
               label={t('shell:calendar.allDay')}
               icon={<Sun aria-hidden="true" />}
               checked={!s.time}
-              onClick={() => onEdit(s.time ? { time: null } : event ? { time: '09:00', timeEnd: '10:00' } : { time: '09:00' })}
+              onClick={() => {
+                setAutoOpenTime(false);
+                onEdit(s.time ? { time: null } : event ? defaultEventTimes() : { time: defaultEventTimes().time });
+              }}
             />
-            {s.time && (
+            {s.time ? (
               <div className="px-4 py-1.5 flex items-center gap-3 text-body text-pn">
                 <Clock aria-hidden="true" className="shrink-0 text-accent" />
                 <span className="flex-1 min-w-0 truncate">{timeRowLabel}</span>
-                <TimeField day={shownDay} value={s.time} label={timeRowLabel} onCommit={(time) => onEdit({ time })} />
+                <TimeField
+                  day={shownDay}
+                  value={s.time}
+                  label={timeRowLabel}
+                  autoOpen={autoOpenTime}
+                  onCommit={(time) => { setAutoOpenTime(false); onEdit({ time }); }}
+                />
               </div>
+            ) : (
+              <ActionItem
+                label={t('quickAdd.syntax.time.label')}
+                icon={<Clock aria-hidden="true" />}
+                value={<span className="font-medium text-accent">+ {t('trackers:medication.addTimeShort')}</span>}
+                onClick={() => {
+                  setAutoOpenTime(true);
+                  onEdit(event ? defaultEventTimes() : { time: defaultEventTimes().time });
+                }}
+              />
             )}
             {s.time && showEndTime && (
               <div className="px-4 py-1.5 flex items-center gap-3 text-body text-pn">
                 <span className="shrink-0 w-4" />
                 <span className="flex-1 min-w-0 truncate">{t('noteOptionsMenu.endsAt')}</span>
-                <TimeField day={shownDay} value={s.timeEnd} label={t('noteOptionsMenu.endsAt')} onCommit={(timeEnd) => onEdit({ timeEnd })} />
+                <TimeField day={shownDay} value={s.timeEnd} durationFrom={s.time} label={t('noteOptionsMenu.endsAt')} onCommit={(timeEnd) => onEdit({ timeEnd })} />
               </div>
             )}
             {!journal && (
@@ -455,10 +482,11 @@ export default function ScheduleView({
 /** The alerts of an item: the presets as switches (five at most), then a
  *  custom row. A timed item counts in minutes before; an all-day item in
  *  days before, at a time. */
-function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; day: string; timed: boolean; alerts: Alert[]; onBack: () => void; onChange: (alerts: Alert[]) => void }) {
+export function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; day: string; timed: boolean; alerts: Alert[]; onBack: () => void; onChange: (alerts: Alert[]) => void }) {
   const { t } = useTranslation('shell');
   const { BackRow, Group, ActionItem } = ui;
-  const allDayAt = alerts.find((a): a is { days: number; at: string } => 'days' in a)?.at ?? '09:00';
+  const defaultAllDayAt = defaultAllDayAlertAt(loadLocalSettings().calendar);
+  const allDayAt = alerts.find((a): a is { days: number; at: string } => 'days' in a)?.at ?? defaultAllDayAt;
   const presets: Alert[] = timed ? TIMED_ALERTS.map((before) => ({ before })) : ALL_DAY_ALERTS.map((days) => ({ days, at: allDayAt }));
   const key = (a: Alert) => ('before' in a ? `b${a.before}` : 'on' in a ? `o${a.on}@${a.at}` : `d${a.days}@${a.at}`);
   const held = new Set(alerts.map(key));
@@ -482,14 +510,14 @@ function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; 
   const n = Math.max(0, Math.min(999, Number(amount) || 0));
   const candidate: Alert = timed
     ? { before: n * { minutes: 1, hours: 60, days: 1440, weeks: 10080 }[unit] }
-    : { days: Math.min(28, n * (unit === 'weeks' ? 7 : 1)), at: typedAt ?? (isTime(at) ? at : '09:00') };
+    : { days: Math.min(28, n * (unit === 'weeks' ? 7 : 1)), at: typedAt ?? (isTime(at) ? at : allDayAt) };
   // An alert that is already on (a preset with its check, or a custom row)
   // cannot be added twice, so Add waits for a different amount.
   const taken = held.has(key(candidate));
   function addCustom() {
     if (!taken && !full) set([...alerts, candidate]);
   }
-  const specCandidate: Alert = { on: specDay, at: typedSpecAt ?? (isTime(specAt) ? specAt : '09:00') };
+  const specCandidate: Alert = { on: specDay, at: typedSpecAt ?? (isTime(specAt) ? specAt : allDayAt) };
   const specTaken = held.has(key(specCandidate));
   function addSpecificDate() {
     if (!specTaken && !full) {
@@ -519,7 +547,7 @@ function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; 
               label={t('alerts.at')}
               onCommit={(v) => v && setSpecAt(v)}
               onDraft={setTypedSpecAt}
-              className="w-[5.25rem] shrink-0 rounded-md border border-divider bg-track px-2 py-1.5 text-body text-pn tabular-nums text-center focus:border-accent outline-none"
+              className="w-[6.75rem] shrink-0 rounded-md border border-divider bg-track ps-2.5 py-1.5 text-body text-pn tabular-nums focus:border-accent outline-none"
             />
             <Button action="add" disabled={full || specTaken} onClick={addSpecificDate} className="flex-1 min-w-0 justify-center whitespace-nowrap">
               {t('common:actions.add')}
@@ -612,7 +640,7 @@ function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; 
               label={t('alerts.at')}
               onCommit={(v) => v && setAt(v)}
               onDraft={setTypedAt}
-              className="w-[5.25rem] shrink-0 rounded-md border border-divider bg-track px-2 py-1.5 text-body text-pn tabular-nums text-center focus:border-accent outline-none"
+              className="w-[6.75rem] shrink-0 rounded-md border border-divider bg-track ps-2.5 py-1.5 text-body text-pn tabular-nums focus:border-accent outline-none"
             />
             <Button action="add" disabled={full || taken} onClick={addCustom} className="flex-1 min-w-0 justify-center whitespace-nowrap">
               {t('common:actions.add')}
@@ -631,23 +659,32 @@ function AlertsView({ ui, day, timed, alerts, onBack, onChange }: { ui: MenuUi; 
 
 /** Custom repeat: every N units, the weekdays of a weekly repeat, the day or
  *  the Nth weekday of a monthly one, and how it ends. */
-function CustomRepeat({ ui, day, current, onBack, onApply }: { ui: MenuUi; day: string; current: Repeat | null; onBack: () => void; onApply: (r: Repeat) => void }) {
+export function CustomRepeat({ ui, day, current, onBack, onApply }: { ui: MenuUi; day: string; current: Repeat | null; onBack: () => void; onApply: (r: Repeat) => void }) {
   const { t } = useTranslation('shell');
   const { BackRow } = ui;
   const [every, setEvery] = useState<RepeatUnit>(current?.every ?? 'week');
   const [interval, setInterval] = useState(String(current?.interval ?? 1));
   const [weekdays, setWeekdays] = useState<number[]>(current?.weekdays ?? [weekdayOf(day)]);
-  const [monthly, setMonthly] = useState<'day' | 'weekday'>(current?.monthly ?? 'day');
+  const [monthly, setMonthly] = useState<'day' | 'lastDay' | 'weekday'>(
+    current && isMonthlyLastDay(current) ? 'lastDay' : (current?.monthly ?? 'day'),
+  );
   const [ends, setEnds] = useState<'never' | 'on' | 'after'>(current?.until ? 'on' : current?.count ? 'after' : 'never');
   const [until, setUntil] = useState(current?.until ?? shiftDay(day, 30));
   const [count, setCount] = useState(String(current?.count ?? 10));
   const n = Math.max(1, Math.min(999, Number(interval) || 1));
-  const nth = nthOf(day) > 4 ? -1 : (nthOf(day) as 1 | 2 | 3 | 4);
+  const defaultNth = isLastWeekdayOfMonth(day) && nthOf(day) >= 4 ? -1 : (nthOf(day) as 1 | 2 | 3 | 4);
+  const nth = current?.monthly === 'weekday' && current.nth !== undefined ? current.nth : defaultNth;
+  const monthlyOptions: readonly ('day' | 'lastDay' | 'weekday')[] =
+    isLastDayOfMonth(day) || monthly === 'lastDay' ? ['day', 'lastDay', 'weekday'] : ['day', 'weekday'];
   const draft: Repeat = {
     every,
     interval: n,
     ...(every === 'week' && weekdays.length ? { weekdays: [...weekdays].sort((a, b) => a - b) } : {}),
-    ...(every === 'month' ? { monthly, ...(monthly === 'weekday' ? { nth } : {}) } : {}),
+    ...(every === 'month'
+      ? monthly === 'lastDay'
+        ? { monthly: 'day' as const, nth: -1 as const }
+        : { monthly, ...(monthly === 'weekday' ? { nth } : {}) }
+      : {}),
     ...(ends === 'on' ? { until } : {}),
     ...(ends === 'after' ? { count: Math.max(1, Math.min(999, Number(count) || 1)) } : {}),
     ...(current?.skip?.length ? { skip: current.skip } : {}),
@@ -670,13 +707,15 @@ function CustomRepeat({ ui, day, current, onBack, onApply }: { ui: MenuUi; day: 
         />
         {every === 'month' && (
           <div className="flex flex-col gap-1.5">
-            {(['day', 'weekday'] as const).map((m) => (
+            {monthlyOptions.map((m) => (
               <label key={m} className="flex items-center gap-2 cursor-pointer">
                 <input type="radio" className="sr-only" checked={monthly === m} onChange={() => setMonthly(m)} />
                 <span aria-hidden="true" className={radio(monthly === m)} />
                 {m === 'day'
                   ? t('repeat.onDay', { day: Number(day.slice(8, 10)) })
-                  : t('repeat.onNth', { nth: t(nth === -1 ? 'repeat.nth.last' : `repeat.nth.${nth}`), weekday: weekdayLabel(weekdayDate(weekdayOf(day)), 'long') })}
+                  : m === 'lastDay'
+                    ? t('repeat.onLastDay')
+                    : t('repeat.onNth', { nth: t(nth === -1 ? 'repeat.nth.last' : `repeat.nth.${nth}`), weekday: weekdayLabel(weekdayDate(weekdayOf(day)), 'long') })}
               </label>
             ))}
           </div>

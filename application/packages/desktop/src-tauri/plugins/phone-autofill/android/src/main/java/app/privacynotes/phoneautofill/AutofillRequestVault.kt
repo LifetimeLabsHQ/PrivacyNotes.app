@@ -17,6 +17,7 @@ data class AutofillPendingRequest(
     val otpIds: List<AutofillId>,
     val ignoredAutofillIds: List<AutofillId> = emptyList(),
     val inlineSpecs: List<Any> = emptyList(),
+    val initialUsername: String = "",
 )
 
 data class SavePendingRequest(

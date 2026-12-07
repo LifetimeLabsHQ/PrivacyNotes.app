@@ -849,7 +849,7 @@ export const IMPORTERS: ImporterEntry[] = [
     sourceTag: 'markdown',
     parse: parseMarkdown,
     group: 'notes',
-    icon: { src: '/help/icons/markdown.svg' },
+    icon: { src: '/help/icons/markdown.svg', invertDark: true },
     labelKey: 'sourceLabel.markdownFolder',
     descKey: 'sourceDesc.markdownFolder',
     fileTypes: '.md, .txt, .zip',

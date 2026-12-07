@@ -2,6 +2,9 @@ import { customHabitsNow, habitLabel } from './habitList';
 import i18n from './i18n';
 import { CLIP_SOURCE_KEY, SCHEDULE_KEYS } from './schedule';
 import { LOCATION_KEY } from './noteLocation';
+import { NOTE_FONT_KEY } from './noteFont';
+import { TEMPLATE_KEY } from './templates/templateMeta';
+import { VAULT_EXPIRY_ALERTS_KEY, VAULT_EXPIRY_KEY } from './vaultExpiry';
 import {
   EMOTION_TAGS,
   HABIT_IDS,
@@ -103,7 +106,7 @@ export interface TrackerRow {
  *  their own under the title, so they are never tracker rows. The place on
  *  the note is an object and would be skipped anyway; it is named so the next
  *  reader sees it is not a tracker value. */
-const SKIP_KEYS = new Set<string>(['backfilled', 'weekReflection', 'healthSync', 'customTrackers', 'factors', 'habits', CLIP_SOURCE_KEY, LOCATION_KEY, ...SCHEDULE_KEYS]);
+const SKIP_KEYS = new Set<string>(['backfilled', 'weekReflection', 'healthSync', 'customTrackers', 'factors', 'habits', CLIP_SOURCE_KEY, LOCATION_KEY, NOTE_FONT_KEY, TEMPLATE_KEY, VAULT_EXPIRY_KEY, VAULT_EXPIRY_ALERTS_KEY, ...SCHEDULE_KEYS]);
 
 interface SleepValue {
   quality?: SleepQuality;

@@ -8,7 +8,7 @@ import { secretReady, type SecretKind } from '../secretKind';
 import { ForgotPinLink, PinRecoveryForm } from '../PinRecoveryForm';
 import type { UserSettings } from '../userSettings';
 import { executeDuressWipe } from '../duressWipe';
-import { Button, GateCard } from '../ui';
+import { Button, ButtonRow, GateCard } from '../ui';
 
 /** What the gate needs to offer the phrase reset for a forgotten PIN. */
 export type PinGateRecovery = {
@@ -193,18 +193,18 @@ function InlinePinGate({
           {t('security:protectedGate.lockedFor', { seconds: lockout.secondsLeft })}
         </p>
       )}
-      <div className="flex gap-2">
-        <Button action="cancel" onClick={onCancel} className="flex-1" />
+      <ButtonRow>
+        <Button action="cancel" onClick={onCancel} className="w-full" />
         <Button
           variant="primary"
           icon={<LockKeyOpen aria-hidden="true" />}
           onClick={() => void submit(value)}
           disabled={!secretReady(kind, value) || disabled}
-          className="flex-1"
+          className="w-full"
         >
           {busy ? t('security:lockScreen.checking') : t('security:lockScreen.unlock')}
         </Button>
-      </div>
+      </ButtonRow>
     </GateCard>
   );
 }

@@ -1,5 +1,5 @@
 import { Check, Info, Lock, Shield, ShieldSlash, Timer } from '../icons';
-import { Badge, Button, Callout, CompareTiles, FeedbackButton, Modal, ModalFooter, type CompareTile } from '../ui';
+import { Badge, Button, ButtonRow, Callout, CompareTiles, FeedbackButton, Modal, ModalFooter, type CompareTile } from '../ui';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
@@ -569,7 +569,7 @@ export function PinTab({
                 </p>
               )}
 
-              <div data-setting="security.setPin" className="flex flex-wrap gap-2">
+              <ButtonRow data-setting="security.setPin">
                 <Button
                   icon={<Lock aria-hidden="true" className="shrink-0" />}
                   onClick={() => {
@@ -579,7 +579,6 @@ export function PinTab({
                     setEditingMain(true);
                   }}
                   disabled={busy}
-                  className="flex-1"
                 >
                   {existingKind === 'passcode' ? t('pinTab.changePasscodeOrSwitch') : t('pinTab.changePinOrSwitch')}
                 </Button>
@@ -591,7 +590,7 @@ export function PinTab({
                 >
                   {existingKind === 'passcode' ? t('removePinDialog.removePasscode') : t('pinTab.removePin')}
                 </Button>
-              </div>
+              </ButtonRow>
             </>
           ) : (
             <>
@@ -664,7 +663,7 @@ export function PinTab({
                 </p>
               )}
 
-              <div data-setting="security.setPin" className="flex flex-wrap gap-2">
+              <ButtonRow data-setting="security.setPin">
                 {pinExists && (
                   <Button
                     action="cancel"
@@ -679,7 +678,6 @@ export function PinTab({
                   disabled={busy || (newKind === 'passcode'
                     ? !isValidPasscode(pin) || normalizeSecret(pin) !== normalizeSecret(confirm)
                     : pin.length !== 4 || confirm.length !== 4)}
-                  className="flex-1"
                 >
                   {busy
                     ? t('common:state.saving')
@@ -697,7 +695,7 @@ export function PinTab({
                     {existingKind === 'passcode' ? t('removePinDialog.removePasscode') : t('pinTab.removePin')}
                   </Button>
                 )}
-              </div>
+              </ButtonRow>
             </>
           )}
 
@@ -1306,12 +1304,11 @@ function DuressPinSection({
 
               {error && <p className="text-body text-danger text-center">{error}</p>}
 
-              <div className="flex gap-2">
+              <ButtonRow>
                 <Button
                   action="cancel"
                   onClick={() => { setEditing(false); resetForm(); }}
                   disabled={busy}
-                  className="flex-1"
                 />
                 <Button
                   action="save"
@@ -1320,20 +1317,18 @@ function DuressPinSection({
                   disabled={busy || (isPass
                     ? !isValidPasscode(value) || normalizeSecret(value) !== normalizeSecret(confirm)
                     : value.length !== 4 || confirm.length !== 4)}
-                  className="flex-1"
                 >
                   {busy
                     ? t('common:state.saving')
                     : isPass ? t('duressPin.setButtonPasscode') : t('duressPin.setButton')}
                 </Button>
-              </div>
+              </ButtonRow>
             </div>
           ) : active ? (
-            <div className="flex gap-2">
+            <ButtonRow>
               <Button
                 icon={<Lock aria-hidden="true" className="shrink-0" />}
                 onClick={() => { setStatus(null); setEditing(true); }}
-                className="flex-1"
               >
                 {isPass ? t('duressPin.changeButtonPasscode') : t('duressPin.changeButton')}
               </Button>
@@ -1343,7 +1338,7 @@ function DuressPinSection({
               >
                 {t('common:actions.remove')}
               </Button>
-            </div>
+            </ButtonRow>
           ) : (
             <Button
               variant="primary"

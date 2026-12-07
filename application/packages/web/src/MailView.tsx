@@ -5,13 +5,47 @@
  * remote image or a tracking pixel never reaches the network.
  * Spec: docs/internal/issues/0522.md
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { File } from './icons';
 import { loadAttachmentData } from './EncryptedAttachment';
 import { parseEml, type ParsedMail } from './mailParse';
 import { formatInstant } from './intlFormat';
 import { formatBytes } from './formatBytes';
+import { openExternal } from './openExternal';
+
+const URL_RE = /\bhttps?:\/\/[^\s<>()]+/gi;
+
+/** Render plain email text with tappable http(s) links (never raw HTML). */
+function linkifyMailText(text: string): ReactNode {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(URL_RE)) {
+    const start = m.index ?? 0;
+    if (start > last) parts.push(text.slice(last, start));
+    const raw = m[0];
+    // Strip trailing sentence punctuation from the href while keeping it in text.
+    const trimmed = raw.replace(/[.,;:!?)]+$/, '');
+    const tail = raw.slice(trimmed.length);
+    parts.push(
+      <a
+        key={start}
+        href={trimmed}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => { e.preventDefault(); openExternal(trimmed); }}
+        className="text-accent underline underline-offset-2 break-all hover:opacity-80"
+      >
+        {trimmed}
+      </a>,
+    );
+    if (tail) parts.push(tail);
+    last = start + raw.length;
+  }
+  if (last === 0) return text;
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
 
 /** One parse per stored file for the session, shared by the card and the viewer. */
 const parsed = new Map<string, Promise<ParsedMail | null>>();
@@ -68,7 +102,7 @@ export function MailView({ uuid }: { uuid: string }) {
           ))}
         </dl>
         <div className="mt-4 pt-4 border-t border-divider text-body leading-relaxed whitespace-pre-wrap break-words" dir="auto">
-          {mail.text || <span className="text-pn-muted">{t('mail.empty')}</span>}
+          {mail.text ? linkifyMailText(mail.text) : <span className="text-pn-muted">{t('mail.empty')}</span>}
         </div>
         {mail.attachments.length > 0 && (
           <div className="mt-4 pt-3 border-t border-divider">

@@ -1880,5 +1880,201 @@
       "bytes": 45758,
       "sha256": "b19876081a4818b76600869f36bea2e472e871148f3373ef87c240b2454fae5f"
     }
+  },
+  "0.958": {
+    "ninja-help": {
+      "w": 1288,
+      "h": 768,
+      "bytes": 71860,
+      "sha256": "d100f5d404bb431b932a15058b82afa554bb8a9b12512f6a1e2615aa5fdd8456"
+    },
+    "share-png-jpg": {
+      "w": 1456,
+      "h": 1134,
+      "bytes": 69410,
+      "sha256": "8de675b0d3a63b5f8594f28c14ce985751270648fd6d4f216204d69641859e00"
+    }
+  },
+  "0.959": {
+    "dracula-theme": {
+      "w": 2000,
+      "h": 1282,
+      "bytes": 180134,
+      "sha256": "9483b8c3ad2bb9d3fc9a3fd660c5d0a90a4dc3afe2a446ee9bf4a24f699b9274"
+    },
+    "grouped-new-menu": {
+      "w": 1080,
+      "h": 1200,
+      "bytes": 66132,
+      "sha256": "c7bffd767c75ee3a40908d014d9b9b2e2f1c440cdfa082f3fe7528b2fd6bedde"
+    }
+  },
+  "0.960": {
+    "calendar-event-modal": {
+      "w": 2000,
+      "h": 1596,
+      "bytes": 149252,
+      "sha256": "e2a87936584182a565e8c677c1f1cd1eb294318a7edbfab61d3c0577e1ad5ebc"
+    }
+  },
+  "0.961": {
+    "docx-share-menu": {
+      "w": 1456,
+      "h": 1164,
+      "bytes": 71622,
+      "sha256": "1fe984878279b2e13e74ed46a4b19d77dd038393d8b6ab297d323adbf91e0a51"
+    },
+    "export-submenu": {
+      "w": 2000,
+      "h": 1468,
+      "bytes": 206078,
+      "sha256": "9d7a35ae2d8095d106190cdcfd731f3a2734a5fa8cf368fbe15a00514b388677"
+    }
+  },
+  "0.962": {
+    "app-icons": {
+      "w": 2000,
+      "h": 1762,
+      "bytes": 319840,
+      "sha256": "b40d94e4963a528502fe330b440863a175366d8d9e8a1259c4782954ad055057"
+    }
+  },
+  "0.963": {
+    "abc-music": {
+      "w": 1456,
+      "h": 1482,
+      "bytes": 41152,
+      "sha256": "d7aacf4a8b6af3f31b26d2e5b9a3c813afbac3e4d7e9535d61258bc0218fb28e"
+    },
+    "font-sizes": {
+      "w": 1456,
+      "h": 874,
+      "bytes": 30200,
+      "sha256": "4de67d9597e36c2e13fbb2d77a5b6334640ec598ecf5d8c7856c4b0b9c352389"
+    },
+    "image-toolbar": {
+      "w": 1456,
+      "h": 738,
+      "bytes": 417270,
+      "sha256": "1cc7ef34b0f5f1c912fe642cdd394a64455870e4a9fe8f71d518f4c216860aac"
+    }
+  },
+  "0.965": {
+    "templates-window": {
+      "w": 1544,
+      "h": 1062,
+      "bytes": 35134,
+      "sha256": "7f03596576357dd1ec5dab883bd7b73b7b59b64c4151bfd32a3ccf0769021e6f"
+    }
+  },
+  "0.966": {
+    "upload-manager": {
+      "w": 1152,
+      "h": 807,
+      "bytes": 22374,
+      "sha256": "f52f600f1ed4d99cee0b6bb24c6a4c69320909136689b5ec8a695eaacfec8dad"
+    }
+  },
+  "0.967": {
+    "large-type": {
+      "w": 1224,
+      "h": 726,
+      "bytes": 27698,
+      "sha256": "e0a35d60d2ce624422578914f5fe3e9c93ab939bd9b01ca335939237434c2e40"
+    },
+    "vault-identity": {
+      "w": 1456,
+      "h": 1800,
+      "bytes": 52870,
+      "sha256": "c3ade01ad15b4eb8c784e33ea3ac14193184ae5541218bd33fcd94cff2a79dcd"
+    },
+    "vault-wifi-qr": {
+      "w": 1456,
+      "h": 1680,
+      "bytes": 52906,
+      "sha256": "dd36823febd72ff6f922cc924585c738fe1c6a27fdd889177a8e09cedb86ef82"
+    }
+  },
+  "0.968": {
+    "mobile-month": {
+      "w": 780,
+      "h": 1688,
+      "bytes": 52352,
+      "sha256": "675c2f1c8d58a48a7c87c958733a9559d8ad9c793cfbb9ae1a488876f3811b58"
+    }
+  },
+  "0.969": {
+    "multiple-spaces": {
+      "w": 2000,
+      "h": 1618,
+      "bytes": 111244,
+      "sha256": "b31b06d9f8b95250e9f49890e5f681112013c1e317a1475472d00eec6645947d"
+    },
+    "spaces-switcher": {
+      "w": 1080,
+      "h": 1200,
+      "bytes": 70558,
+      "sha256": "bc64c18f259a99c7a8c05bc127069e8c092792b613203849ccc00ab119592e28"
+    }
+  },
+  "0.970": {
+    "persona-picture": {
+      "w": 1025,
+      "h": 1239,
+      "bytes": 89898,
+      "sha256": "a2ed03fb3de0151504b75f355b0c8d01c3452763b5e0da04ce194d0285c9850b"
+    },
+    "vault-persona": {
+      "w": 1272,
+      "h": 2447,
+      "bytes": 91620,
+      "sha256": "85b6fa7cd43aa536606d84b195220ac79a18ec0235a60d0ce5afde66ebaedf32"
+    }
+  },
+  "0.971": {
+    "autofill-inline": {
+      "w": 2000,
+      "h": 1126,
+      "bytes": 57170,
+      "sha256": "46bb8459c1d03b715927683ca42951f6fd637d3bfc81527e913e190432e1442a"
+    },
+    "autofill-popup": {
+      "w": 1047,
+      "h": 1354,
+      "bytes": 50844,
+      "sha256": "bd43497ed3d33b615d418633aac96df00ce87ad050a86f1c36af555198508318"
+    },
+    "autofill-settings": {
+      "w": 1074,
+      "h": 1352,
+      "bytes": 51644,
+      "sha256": "891a59e1f76d7a39c9543a06a2f70af631a8ea59617c5c8b0f6e17a36e826f0a"
+    },
+    "autofill-shortcuts": {
+      "w": 1076,
+      "h": 1230,
+      "bytes": 45214,
+      "sha256": "d72f3f59a49cb7bc51fec2b8bb73c6332066f231331e8e5cee8843a73cab0e38"
+    }
+  },
+  "0.972": {
+    "canvas-board": {
+      "w": 1456,
+      "h": 1640,
+      "bytes": 74532,
+      "sha256": "aff0ee6f84960a2d810ee20564f0e879feb7e16842b79e8c642ed4ea3ce6beb8"
+    },
+    "canvas-mindmap": {
+      "w": 1456,
+      "h": 1280,
+      "bytes": 64516,
+      "sha256": "9c8d9d6ec5c045716d4c7a1e8773037e8ea6f1577944a8f6094b15c871078cab"
+    },
+    "drawing-svg-export": {
+      "w": 1456,
+      "h": 876,
+      "bytes": 56364,
+      "sha256": "24943afcc5a111a7a6ea3ef3741d6e917d18000e69a2d7cd2979d58b20426bd2"
+    }
   }
 }

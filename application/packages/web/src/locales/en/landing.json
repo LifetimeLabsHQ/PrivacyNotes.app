@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Open source, auditable",
     "headline": "<rotate /><br />One app.<stroke>Encrypted.</stroke>",
-    "headlineSr": "Your notes, tasks, passwords, SSH keys, credit cards, journal, mood, medication, files, calendar, contacts, bookmarks, web clipper and Markdown. One app. Encrypted.",
+    "headlineSr": "Your notes, tasks, canvas, passwords, SSH keys, credit cards, journal, mood, medication, files, calendar, contacts, bookmarks, web clipper and Markdown. One app. Encrypted.",
     "rotate": {
       "notes": "Your <w>notes</w>.",
       "tasks": "Your <w>tasks</w>.",
+      "canvas": "Your <w>canvas</w>.",
       "vault": "Your <w>passwords</w>.",
       "sshKeys": "Your <w>SSH keys</w>.",
       "cards": "Your <w>credit cards</w>.",
@@ -40,7 +41,7 @@
       "clipper": "Your <w>web clipper</w>.",
       "markdown": "Your <w>Markdown</w>."
     },
-    "subhead": "Notes, tasks, passwords, journal, files, calendar, contacts and bookmarks, with mood and medication tracking. One private app.",
+    "subhead": "Notes, tasks, canvas, passwords, journal, files, calendar, contacts and bookmarks, with mood and medication tracking. One private app.",
     "tryDemo": "Try the demo",
     "microcopy": "Free forever. No credit card. Sign in with Google, Apple, GitHub, or just a recovery phrase.",
     "alreadyHaveVault": "Already have a vault? Log in",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "Best days follow 7 h of sleep"
+    },
+    "canvas": {
+      "meta": "Mind map · 5 nodes",
+      "root": "Lisbon trip",
+      "b1": "Routes",
+      "b2": "Food",
+      "b3": "Packing",
+      "b4": "Maps",
+      "step1": "Pick dates",
+      "step2": "Book stay",
+      "step3": "Pack bags"
+    },
+    "spaces": {
+      "label": "Active space"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Mind maps, flowcharts, boards, moodboards, Excalidraw drawings and freehand doodles. Encrypted on your device, searchable, and free on every plan.",
+    "modesLabel": "Canvas preview modes",
+    "freeBadge": "Free on every plan",
+    "mindRoot": "Launch plan",
+    "mindBranch1": "UX",
+    "mindBranch2": "Docs",
+    "mindBranch3": "QA",
+    "mindBranch4": "Release",
+    "flowStart": "New idea",
+    "flowCheck": "Clear scope?",
+    "flowYes": "Build it",
+    "flowNo": "Sketch first",
+    "moodNoteTitle": "Warm paper",
+    "moodNoteBody": "Soft ink, crisp edges, calm contrast.",
+    "moodTask1": "Pick palette",
+    "moodTask2": "Test dark mode",
+    "moodDoodleLabel": "Freehand"
+  },
+  "spaces": {
+    "tileName": "Multiple spaces",
+    "tileBlurb": "Split your library into up to 6 customizable spaces with their own names, icons, filtered calendars and color themes. One encrypted library, shown one view at a time.",
+    "switcherLabel": "Preview a space",
+    "chipSix": "Up to 6 spaces",
+    "chipIcons": "Custom icons",
+    "chipThemes": "Per-space themes",
+    "chipCalendars": "Filtered calendars",
+    "chipHide": "Hide without deleting",
+    "chipOneKey": "One encrypted library",
+    "study": "Study",
+    "sideProject": "Side project",
+    "foldersLabel": "Visible folders",
+    "calendarLabel": "Calendar filter",
+    "themeLabel": "Space theme",
+    "footerNote": "Same encrypted library · view filter in Pro",
+    "allFolders": "Home, Recipes, Q4 Launch, Clients, Reading, Lisbon",
+    "allEvent": "All subscribed calendars + space dots",
+    "allTheme": "Default theme",
+    "personalFolders": "Home, Recipes, Unfiled",
+    "personalEvent": "Dentist · 09:30",
+    "personalTheme": "Warm Cream",
+    "workFolders": "Q4 Launch, Clients, Invoices",
+    "workEvent": "Team sync · 14:00",
+    "workTheme": "Slate Blue",
+    "studyFolders": "Biology, Flashcards, Papers",
+    "studyEvent": "Lab seminar · 11:00",
+    "studyTheme": "Forest Green",
+    "sideProjectFolders": "Roadmap, Sketches, Releases",
+    "sideProjectEvent": "Beta cut · Fri",
+    "sideProjectTheme": "Amber Paper",
+    "travelFolders": "Lisbon, Flights, Packing",
+    "travelEvent": "Flight · Fri 08:40",
+    "travelTheme": "Ocean Teal"
   },
   "announcement": {
     "ossText": "Now open source: the full client code. Web, desktop and mobile.",
@@ -136,6 +205,24 @@
     "sampleTask2": "Draft the blog post",
     "sampleTag": "#tinkering",
     "saving": "Saving"
+  },
+  "sweep": {
+    "kicker": "Before and after",
+    "heading": "20 Big Tech apps. Or ONE.",
+    "sub": "Keep scrolling to sweep them into the Trash.",
+    "countApps_one": "{{count}} app",
+    "countApps_other": "{{count}} apps",
+    "trashCount": "Trash ({{count}})",
+    "afterBody": "One app instead of twenty, encrypted on your device. Free forever, or Pro once.",
+    "afterBadge": "20 Big Tech apps moved to Trash",
+    "running_one": "{{count}} app running",
+    "running_other": "{{count}} apps running",
+    "trashAria": "Toggle before and after preview",
+    "catBackups": "Backups",
+    "catPdf": "PDF editor",
+    "catPageScan": "Page scan",
+    "catVoice": "Voice notes",
+    "catGpx": "GPX routes"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI, for AI agents",
@@ -353,7 +440,7 @@
   },
   "pricing": {
     "freeSubLabel": "No credit card required, no time limit.",
-    "freeAllPillars": "Notes, tasks, passwords, journal, files, calendar, contacts and bookmarks, with mood and medication tracking",
+    "freeAllPillars": "Notes, tasks, canvas, passwords, journal, files, calendar, contacts and bookmarks, with mood and medication tracking",
     "freeSync": "Sync across 2 devices",
     "freeVault": "50 MB storage, 5 MB per file",
     "freeImport": "Import and export, including Keep and Obsidian",
@@ -444,10 +531,13 @@
     "usKicker": "All of it in one app, encrypted on your device.",
     "usFreeBig": "free forever",
     "usProOnce": "once, yours for life",
-    "usProLine": "Every device, 50 versions of each note, PIN-locked notes, wellness insights and 1 GB of storage (20x free). More space from ${{price}} a year, the only thing we bill yearly."
+    "usProLine": "Every device, up to 6 customizable spaces, 50 versions of each note, PIN-locked notes, wellness insights and 1 GB of storage (20x free). Extra storage from ${{price}} a year, the only thing we bill yearly."
   },
   "extras": {
     "kicker": "And also",
+    "canvasBoards": "Mind maps, flowcharts & boards",
+    "freehandDoodles": "Drawings & freehand doodles",
+    "multipleSpaces": "Up to 6 customizable spaces",
     "fileVault": "Encrypted file vault",
     "passwordVault": "Password vault",
     "cardStorage": "Credit card storage",

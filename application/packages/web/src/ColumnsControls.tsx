@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NodeSelection } from '@tiptap/pm/state';
 import type { Editor as TipTapEditor } from '@tiptap/react';
 import { ArrowLeft, ArrowRight, Trash, XSquare } from './icons';
 import { HoverLabel } from './HoverLabel';
@@ -154,7 +155,9 @@ export function ColumnsControls({
       frame = 0;
       if (editor.isDestroyed || !(editor.view as { docView?: unknown }).docView) return hide();
       const active = activeColumnsAt(editor.state);
-      if (!active || active.inTable) return hide();
+      const sel = editor.state.selection;
+      const onImage = sel instanceof NodeSelection && sel.node.type.name === 'image';
+      if (!active || active.inTable || onImage) return hide();
 
       let blockDOM: Node | null | undefined;
       try {

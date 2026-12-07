@@ -60,6 +60,7 @@
     "saveFailed": "Saving failed, so the file may be empty or incomplete.",
     "pageCount_one": "{{count}} page",
     "pageCount_other": "{{count}} pages",
+    "pageOf": "Page {{page}} of {{count}}",
     "pageLabel": "{{name}}, page {{page}} of {{count}}"
   },
   "mail": {
@@ -72,6 +73,17 @@
     "noSubject": "(No subject)",
     "empty": "This email has no text.",
     "attachments": "Attachments"
+  },
+  "textView": {
+    "loading": "Opening file...",
+    "failed": "Can't read this file. Download it to open it in another app.",
+    "binary": "This file contains binary data and can't be shown as text. Download it to open it in another app.",
+    "empty": "This file is empty.",
+    "findPlaceholder": "Find in file...",
+    "matchCountCapped": "{{index}} of {{count}}+",
+    "truncated": "Showing the first {{shown}} of {{total}}. Download the file to read the rest.",
+    "copied": "Text copied",
+    "addedTruncated": "Added the first {{shown}} of {{total}}."
   },
   "picker": {
     "title": "Pictures in Files",

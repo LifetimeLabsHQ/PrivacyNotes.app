@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { HoverLabel } from './HoverLabel';
 import { AccentBar, HeadlineRule } from './settingsUI';
 import { openExternal } from './openExternal';
 import { noteLinkDisplayText } from './noteLinks';
-import { Check, Copy } from './icons';
+import { ArticleMedium, Check, Copy, TextAa } from './icons';
 import { ProGlyph } from './proMark';
-import { Button } from './ui/Button';
+import { TOUCH_TARGET } from './touchTarget';
+import { Button, IconButton } from './ui/Button';
+import { setVaultNotesMode, useVaultNotesMode, type VaultNotesMode } from './editorPrefs';
 
 /**
  * The detail-pane kit: what a contact and a vault item share when they sit
@@ -45,11 +48,11 @@ export function DetailHero({ tile, title, subtitle, onEdit, editLabel, editKeys 
     </Button>
   );
   return (
-    <div className="flex items-center justify-between gap-3 mb-2">
-      <div className="flex items-center gap-4 min-w-0">
+    <div className="flex items-start justify-between gap-3 mb-2">
+      <div className="flex items-start gap-4 min-w-0">
         {tile}
         <div className="min-w-0">
-          <div className="text-heading font-semibold truncate text-pn" dir="auto">{title}</div>
+          <div className="text-heading font-semibold break-words leading-snug text-pn" dir="auto">{title}</div>
           {subtitle}
         </div>
       </div>
@@ -79,14 +82,15 @@ export function DetailTile({ children, light = false }: { children: ReactNode; l
 }
 
 /** A group of rows under the headline every settings pane draws: the accent
- *  bar, the title, and the rule that runs to the edge. */
-export function DetailGroup({ heading, children }: { heading: string; children: ReactNode }) {
+ *  bar, the title, the rule that runs to the edge, and an optional trailing tool. */
+export function DetailGroup({ heading, action, children }: { heading: string; action?: ReactNode; children: ReactNode }) {
   return (
     <div className="mt-5">
       <div className="flex items-center gap-2.5 mb-1">
         <AccentBar />
         <h3 className="text-body font-semibold text-pn truncate" dir="auto">{heading}</h3>
         <HeadlineRule />
+        {action}
       </div>
       {children}
     </div>
@@ -131,7 +135,7 @@ export function DetailAction({ label, keys, onClick, href, pro = false, children
 }) {
   // Accent, like every glyph beside a label in the app: a grey one in a
   // bordered cell read as a disabled control rather than as a button.
-  const cls = 'w-8 h-8 inline-flex items-center justify-center text-accent/70 hover:text-accent transition';
+  const cls = `w-8 h-8 ${TOUCH_TARGET} inline-flex items-center justify-center text-accent/70 hover:text-accent transition`;
   const body = <ProGlyph pro={pro}>{children}</ProGlyph>;
   return (
     <span className="inline-flex border-s border-divider first:border-s-0 first:rounded-s-[5px] last:rounded-e-[5px] hover:bg-accent/10 transition">
@@ -271,7 +275,7 @@ function plainWithNoteLinks(text: string, onNoteLink: (target: string) => void):
  * "Show formatted" (NotesField.tsx) both draw it, so the two cannot differ.
  * With `onNoteLink`, a note-link in it opens its note (#852).
  */
-export function NotesText({ text, markdown, pad = 'py-2', onNoteLink }: { text: string; markdown?: boolean; pad?: string; onNoteLink?: (target: string) => void }) {
+export function NotesText({ text, markdown, raw = false, pad = 'py-2', onNoteLink }: { text: string; markdown?: boolean; raw?: boolean; pad?: string; onNoteLink?: (target: string) => void }) {
   const html = useNotesHtml(markdown ? text : null, !!onNoteLink);
   return html !== null ? (
     <div
@@ -282,7 +286,7 @@ export function NotesText({ text, markdown, pad = 'py-2', onNoteLink }: { text: 
     />
   ) : (
     <div className={`${pad} text-body text-pn whitespace-pre-wrap break-words`} dir="auto">
-      {onNoteLink && !markdown ? plainWithNoteLinks(text, onNoteLink) : text}
+      {onNoteLink && !markdown && !raw ? plainWithNoteLinks(text, onNoteLink) : text}
     </div>
   );
 }
@@ -294,12 +298,36 @@ export function NotesText({ text, markdown, pad = 'py-2', onNoteLink }: { text: 
  */
 export const NoteLinkOpenContext = createContext<((target: string) => void) | null>(null);
 
-/** The notes block: an eyebrow and the text (NotesText). */
+/**
+ * Default display mode for Markdown Notes blocks in view mode when the user
+ * has not explicitly toggled Vault Notes on this device (`userSettings.editorMode`).
+ * GitHub #1128.
+ */
+export const DefaultNotesModeContext = createContext<VaultNotesMode>('formatted');
+
+/**
+ * The notes block: an eyebrow and the text (NotesText). For Markdown notes
+ * (vault items), respects the Show markdown / Show formatted choice and offers
+ * the same toggle right on the section header (#1128).
+ */
 export function DetailNotes({ heading, children, markdown }: { heading: string; children: string; markdown?: boolean }) {
+  const { t } = useTranslation(['notes', 'editor']);
   const onNoteLink = useContext(NoteLinkOpenContext) ?? undefined;
+  const pref = useVaultNotesMode();
+  const defaultMode = useContext(DefaultNotesModeContext);
+  const showFormatted = !markdown || (pref ?? defaultMode) === 'formatted';
+  const toggle = markdown ? (
+    <IconButton
+      label={showFormatted ? t('editor:formatBar.items.markdownView') : t('notes:editor.showFormatted')}
+      position="above-end"
+      onClick={() => setVaultNotesMode(showFormatted ? 'markdown' : 'formatted')}
+    >
+      {showFormatted ? <ArticleMedium aria-hidden="true" /> : <TextAa aria-hidden="true" />}
+    </IconButton>
+  ) : undefined;
   return (
-    <DetailGroup heading={heading}>
-      <NotesText text={children} markdown={markdown} onNoteLink={onNoteLink} />
+    <DetailGroup heading={heading} action={toggle}>
+      <NotesText text={children} markdown={markdown && showFormatted} raw={!!markdown && !showFormatted} onNoteLink={onNoteLink} />
     </DetailGroup>
   );
 }

@@ -22,6 +22,7 @@ import { mayWriteUnstamped } from '../liveSignIn';
 import { LOCKED_REMINDERS_KEY, SHOWN_REMINDER_KEY } from '../lockReloadKeys';
 import { defaultReminderTitleKinds, type ReminderTitleKinds } from '../userSettingsShape';
 import {
+  fixedAlertOccurrence,
   keepUnseen,
   localMoment,
   markUnseen,
@@ -351,7 +352,8 @@ let channelNameHere = '';
  *  Android's late delivery rings it with the old title. When the OS cannot
  *  say what it shows, nothing is cancelled: a missed cancel costs one late
  *  notification, a wrong one a reminder that never rings.
- *  While `redact` is on (the app lock), an alert the OS still lists as
+ *  When an alert is switched to generic text (titles off, category chip off,
+ *  or the item/section placed behind a PIN), an alert the OS still lists as
  *  pending past its minute, with a title or with text this device never
  *  recorded, is cancelled and rings again ten minutes later as a snooze, with
  *  the plan's text. Only the OS's own pending list names one: a notification
@@ -379,7 +381,7 @@ function scheduleOnDevice(
   snoozeLabel: string,
   channelName: string,
   stillDue: (s: Scheduled) => boolean,
-  redact: boolean,
+  shouldRedact: (s: Scheduled) => boolean,
 ): Promise<boolean> {
   const gen = ++deviceGeneration;
   const stale = () => gen !== deviceGeneration || !mayWriteUnstamped();
@@ -407,7 +409,7 @@ function scheduleOnDevice(
     const gone = previous.filter((s) => s.at > now && !wanted.has(s.nid)).map((s) => s.nid);
     const overdue = previous.filter((s) => s.at <= now && s.at > now - RANG_KEPT_MS && !wanted.has(s.nid));
     const orphans = overdue.filter((s) => !stillDue(s));
-    const titled = redact ? overdue.filter((s) => s.plain !== true && !orphans.includes(s)) : [];
+    const titled = overdue.filter((s) => s.plain !== true && !orphans.includes(s) && shouldRedact(s));
     let undelivered: number[] = [];
     let relabel: Scheduled[] = [];
     if (orphans.length) {
@@ -477,7 +479,7 @@ function scheduleOnDevice(
         title: a.title,
         body: a.body,
         sound: DEFAULT_SOUND,
-        ...(ANDROID ? { channelId: REMINDERS_CHANNEL_ID } : {}),
+        ...(ANDROID ? { channelId: REMINDERS_CHANNEL_ID, icon: 'ic_stat_privacynotes' } : {}),
         schedule: p.Schedule.at(new Date(a.at), false, true),
         actionTypeId: `reminder-${a.nid}`,
         autoCancel: true,
@@ -719,10 +721,10 @@ function writeKeptShown(v: KeptShown | null): void {
 function formatReminder(
   item: ReminderItem,
   startsAt: number,
-  opts: { titles: boolean; titleKinds: ReminderTitleKinds; appLock: boolean; t: TFunction },
+  opts: { titles: boolean; titleKinds: ReminderTitleKinds; t: TFunction },
 ): { plain: boolean; title: string; body: string; locked: { title: string; body: string } } {
   // The check-in reminder carries the question and nothing else: no
-  // title, no value, so the lock and the titles switch change nothing.
+  // title, no value, so the titles switch changes nothing.
   if (item.id === CHECK_IN_REMINDER_ID) {
     const text = { title: opts.t('checkIn.prompt'), body: '' };
     return { plain: true, ...text, locked: text };
@@ -733,11 +735,11 @@ function formatReminder(
   }
   // A medication reminder says what it is and when by default; showing the
   // medication name requires opting in via Settings > Calendar and stays hidden
-  // while locked.
+  // for PIN-gated items and on the desktop/browser lock screen.
   if (item.id.startsWith(MEDICATION_REMINDER_PREFIX)) {
     const time = formatInstant(new Date(startsAt), 'time');
     const generic = { title: opts.t('alerts.medication'), body: time };
-    const plain = !opts.titles || !opts.titleKinds.medications || opts.appLock || item.gated || !item.title;
+    const plain = !opts.titles || !opts.titleKinds.medications || item.gated || !item.title;
     if (plain) return { plain: true, ...generic, locked: generic };
     return { plain: false, title: item.title, body: time, locked: generic };
   }
@@ -747,7 +749,7 @@ function formatReminder(
       ? opts.t('vaultItem.expiresToday')
       : opts.t('alerts.expiresOn', { date: formatDay(day, 'date') });
     return vaultExpiryReminderText(item, when, {
-      titles: opts.titles && opts.titleKinds.vault && !opts.appLock,
+      titles: opts.titles && opts.titleKinds.vault,
       genericTitle: opts.t('alerts.vaultExpiry'),
       untitled: opts.t('common:state.untitled'),
     });
@@ -755,12 +757,12 @@ function formatReminder(
   const start = new Date(startsAt);
   const today = toLocalIso(start) === toLocalIso(new Date());
   const when = item.schedule.time ? formatInstant(start, today ? 'time' : 'row') : formatInstant(start, today ? 'weekday' : 'date');
-  const kindAllowed = item.id.startsWith(TASK_REMINDER_PREFIX)
+  const kindAllowed = item.id.startsWith(TASK_REMINDER_PREFIX) || item.taskList
     ? opts.titleKinds.tasks
     : item.birthday
       ? opts.titleKinds.birthdays
       : opts.titleKinds.notes;
-  const plain = !opts.titles || !kindAllowed || opts.appLock || item.gated;
+  const plain = !opts.titles || !kindAllowed || item.gated;
   const words = { reminder: opts.t('alerts.reminder'), untitled: opts.t('common:state.untitled') };
   const text = reminderText(item, when, { ...words, titles: !plain });
   return { plain, ...text, locked: plain ? text : reminderText(item, when, { ...words, titles: false }) };
@@ -796,7 +798,7 @@ const NO_VIEWS: readonly View[] = [];
 const DEFAULT_TITLE_KINDS: ReminderTitleKinds = defaultReminderTitleKinds();
 
 export function useReminders({
-  notes, protectedViews = NO_VIEWS, loaded, titleOf, folderName, alertsUnlocked, titles, titleKinds = DEFAULT_TITLE_KINDS, appLock, birthday, vaultExpiry = null, checkIn, medications = NO_ITEMS, backup = null, onOpen,
+  notes, protectedViews = NO_VIEWS, loaded, titleOf, folderName, alertsUnlocked, titles, titleKinds = DEFAULT_TITLE_KINDS, birthday, vaultExpiry = null, checkIn, medications = NO_ITEMS, backup = null, onOpen,
 }: {
   notes: readonly LocalNote[];
   /** Protected sections: an item in one rings as "Reminder" with no title,
@@ -815,10 +817,6 @@ export function useReminders({
   titles: boolean;
   /** Settings › Calendar: which reminder categories may show titles when `titles` is on. */
   titleKinds?: ReminderTitleKinds;
-  /** The app lock is on. A reminder then shows only the word and the time,
-   *  as a PIN-protected item's does: what the OS holds and shows sits outside
-   *  the lock, on its lock screen and in its own store. */
-  appLock: boolean;
   /** Settings › Calendar: the birthday alert, or null for none. */
   birthday: { days: number; at: string } | null;
   /** Settings › Calendar: default Vault expiration alert, or null for none. */
@@ -888,7 +886,7 @@ export function useReminders({
       // A PIN-protected item shows "Reminder" and the time, locked or not:
       // a plan made while the gate is open outlives the gate on the OS.
       const gated = n.pinProtected === 1 || inSection(n, protectedViews);
-      out.push({ id: n.id, schedule: s, title: gated ? '' : titleOf(n), folder: gated ? undefined : folderName(n.folderId), gated, birthday: born });
+      out.push({ id: n.id, schedule: s, title: gated ? '' : titleOf(n), folder: gated ? undefined : folderName(n.folderId), gated, birthday: born, ...(n.type === 'task' ? { taskList: true } : {}) });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -899,9 +897,9 @@ export function useReminders({
     const byId = new Map(items.map((i) => [i.id, i]));
     return raw.map((a) => {
       const item = byId.get(a.itemId)!;
-      return { ...a, ...formatReminder(item, a.startsAt, { titles, titleKinds, appLock, t }) };
+      return { ...a, ...formatReminder(item, a.startsAt, { titles, titleKinds, t }) };
     });
-  }, [items, titles, titleKinds, appLock, t, tick]);
+  }, [items, titles, titleKinds, t, tick]);
 
   // An item that can no longer ring (deleted, trashed, archived, its alert
   // removed, here or by sync) gives up the Calendar row's bell (GitHub #722).
@@ -931,7 +929,8 @@ export function useReminders({
       writeKeptShown(null);
       return;
     }
-    const occurrence = kept.key.split('|')[1] ?? '';
+    const [, rawOcc = '', kind = ''] = kept.key.split('|');
+    const occurrence = kind.startsWith('on@') ? fixedAlertOccurrence(item.schedule, rawOcc) : rawOcc;
     if (occurrence && item.schedule.repeat?.skip?.includes(occurrence)) {
       writeKeptShown(null);
       return;
@@ -941,7 +940,7 @@ export function useReminders({
       return;
     }
     const startsAt = occurrence ? localMoment(occurrence, item.schedule.time ?? '00:00').getTime() : kept.at;
-    const text = formatReminder(item, startsAt, { titles, titleKinds, appLock, t });
+    const text = formatReminder(item, startsAt, { titles, titleKinds, t });
     setShown({
       key: kept.key,
       nid: notificationId(kept.key),
@@ -952,7 +951,7 @@ export function useReminders({
       title: text.title,
       body: text.body,
     });
-  }, [items, loaded, shown, titles, titleKinds, appLock, t]);
+  }, [items, loaded, shown, titles, titleKinds, t]);
 
   // The plan the lock screen rings from (ringWhileLocked). The view plans
   // afresh, so a plan a lock's reload kept for this tab is spent.
@@ -979,10 +978,16 @@ export function useReminders({
       const item = byId.get(s.itemId);
       return item !== undefined && planAlerts([item], s.at, readSnoozes()).some((a) => a.key === s.key && a.at === s.at);
     };
-    void scheduleOnDevice(plan, t('alerts.snooze'), t('alerts.label'), stillDue, appLock)
+    const shouldRedact = (s: Scheduled) => {
+      const item = byId.get(s.itemId);
+      if (!item) return false;
+      const startsAt = localMoment(s.occurrence, item.schedule.time ?? '00:00').getTime();
+      return formatReminder(item, startsAt, { titles, titleKinds, t }).plain;
+    };
+    void scheduleOnDevice(plan, t('alerts.snooze'), t('alerts.label'), stillDue, shouldRedact)
       .then((snoozed) => { if (snoozed) setTick((n) => n + 1); })
       .catch((err: unknown) => console.warn('[reminders] schedule failed', err));
-  }, [plan, items, loaded, appLock, t]);
+  }, [plan, items, loaded, titles, titleKinds, t]);
 
   // A local time names an instant only in a zone. When the zone changes while
   // the app runs (a flight, the clock settings), the plan is made again, so an

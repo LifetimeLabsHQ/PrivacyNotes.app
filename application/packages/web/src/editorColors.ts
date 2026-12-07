@@ -56,19 +56,86 @@ export const FONT_FAMILIES: { name: string; value: string }[] = [
 ];
 
 /**
- * Font sizes offered by the toolbar's Font popover, in `em` rather than `px`.
- *
- * em keeps a sized run proportional to the reader's own text-size setting
- * (`--pn-text-scale`, the sm/md/lg/xl axis in theme.ts). A px value would pin
- * the run absolutely and quietly opt it out of that setting, so someone who
- * scales the app up for legibility would find exactly the passages they had
- * emphasized staying small.
+ * Legacy named font sizes kept for importers (e.g. Notesnook).
+ * The toolbar's Font and Font size popovers use the numeric scale below
+ * (storing relative `em` against DEFAULT_FONT_SIZE so sized runs still scale
+ * with each device's Settings > Editor > Text size setting).
  */
 export const FONT_SIZES: { name: string; value: string }[] = [
   { name: 'Small', value: '0.85em' },
   { name: 'Large', value: '1.25em' },
   { name: 'Huge', value: '1.6em' },
 ];
+
+/** Body baseline in the numeric font-size picker (maps to unset / 1em). */
+export const DEFAULT_FONT_SIZE = 16;
+export const FONT_SIZE_MIN = 8;
+export const FONT_SIZE_MAX = 72;
+
+/** Quick-pick numeric sizes shown in the 4x3 grid of the Font / Font size popovers. */
+export const FONT_SIZE_PRESETS: readonly number[] = [8, 10, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
+
+/** Ladder used by the -/+ stepper buttons and the font-size step shortcuts. */
+const FONT_SIZE_STEPS: readonly number[] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
+
+/** Clamp a numeric font size to an integer inside [FONT_SIZE_MIN, FONT_SIZE_MAX]. */
+function clampFontSize(size: number): number {
+  return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(size)));
+}
+
+/**
+ * Convert a numeric font size to the relative `em` value stored in markdown.
+ * Returns null for the body default (16) so normal text emits no `<span>`.
+ */
+export function fontSizeToCss(size: number): string | null {
+  if (!Number.isFinite(size)) return null;
+  const clamped = clampFontSize(size);
+  if (clamped === DEFAULT_FONT_SIZE) return null;
+  return `${Number((clamped / DEFAULT_FONT_SIZE).toFixed(4))}em`;
+}
+
+/**
+ * Parse a stored CSS `font-size` (em, rem, px, pt, %) back into the picker's
+ * display number (8..72), or null when unset / invalid.
+ */
+export function cssToFontSize(css: string | null | undefined): number | null {
+  if (!css) return null;
+  const m = /^(\d+(?:\.\d+)?)\s*(em|rem|px|pt|%)$/i.exec(css.trim());
+  if (!m) return null;
+  const raw = Number(m[1]);
+  if (!Number.isFinite(raw) || raw <= 0) return null;
+  const unit = m[2]!.toLowerCase();
+  let n: number;
+  if (unit === 'em' || unit === 'rem') n = raw * DEFAULT_FONT_SIZE;
+  else if (unit === 'px') n = raw;
+  else if (unit === 'pt') n = raw * (4 / 3);
+  else n = (raw / 100) * DEFAULT_FONT_SIZE;
+  return clampFontSize(n);
+}
+
+/** Next size up (+1) or down (-1) along FONT_SIZE_STEPS from a stored CSS value. */
+export function stepFontSize(currentCss: string | null | undefined, direction: 1 | -1): number {
+  const current = cssToFontSize(currentCss) ?? DEFAULT_FONT_SIZE;
+  if (direction === 1) {
+    return FONT_SIZE_STEPS.find((s) => s > current) ?? FONT_SIZE_MAX;
+  }
+  for (let i = FONT_SIZE_STEPS.length - 1; i >= 0; i--) {
+    if (FONT_SIZE_STEPS[i]! < current) return FONT_SIZE_STEPS[i]!;
+  }
+  return FONT_SIZE_MIN;
+}
+
+/**
+ * True when a CSS `font-size` looks like one of our own relative `em` sizes
+ * (including legacy 0.85em / 1.25em / 1.6em) and not foreign `pt`/`px` pasted
+ * from Word, Google Docs, or a webpage.
+ */
+export function isEditorFontSize(css: string): boolean {
+  const m = /^(\d+(?:\.\d+)?)em$/i.exec(css.trim());
+  if (!m) return false;
+  const v = Number(m[1]);
+  return Number.isFinite(v) && v >= FONT_SIZE_MIN / DEFAULT_FONT_SIZE && v <= FONT_SIZE_MAX / DEFAULT_FONT_SIZE;
+}
 
 /**
  * Highlight palette for the toolbar's Highlight popover, twin of

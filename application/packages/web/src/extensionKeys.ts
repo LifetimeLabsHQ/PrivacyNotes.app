@@ -63,3 +63,8 @@ export function isRetiredLoginsKey(keys: ExtensionKeys, tag: string): boolean {
   const entry = keys[`p:${tag}`];
   return !!entry && entry.v === null;
 }
+
+/** Whether synced settings hold any live (non-tombstoned) paired browser or CLI connection. */
+export function hasLiveExtensionKeys(keys: ExtensionKeys): boolean {
+  return Object.entries(keys).some(([k, entry]) => (k.startsWith('k:') || k.startsWith('s:')) && entry.v !== null);
+}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Info } from '../icons';
 import { PinInfoModal } from '../PinInfoModal';
+import { TOUCH_TARGET } from '../touchTarget';
 import { Checkbox } from './Checkbox';
 
 /**
@@ -40,7 +41,7 @@ export function PinProtectToggle({
           type="button"
           aria-label={t('cardForm.whatDoesThisDo')}
           onClick={() => setShowInfo(true)}
-          className="-m-1 p-1 text-accent/60 transition hover:text-accent"
+          className={`inline-flex items-center justify-center -m-1 p-1 ${TOUCH_TARGET} [@media(hover:none)]:-my-2.5 [@media(hover:none)]:-ms-2 text-accent/60 transition hover:text-accent`}
         >
           <Info aria-hidden="true" />
         </button>

@@ -29,6 +29,7 @@
 /** A labelled value: a phone, an email, a website, a profile, a date, a related name. */
 
 import { isPublicField, newLoginField, parseFieldList, type LoginField } from './loginExtras';
+import type { IdentityData } from './identityBody';
 export type ContactLabelled = { label: string; value: string };
 
 /**
@@ -319,6 +320,33 @@ function packLabelled(rows: ContactLabelled[]): ContactLabelled[] | undefined {
 }
 
 /**
+ * A contact made from a Vault identity ("Save as contact"): the name, work,
+ * email, phone, address and birthday. The secrets an identity holds (SSN,
+ * passport and license numbers), its username and its notes stay in the
+ * Vault, because a contact is not a sealed item.
+ */
+export function contactFromIdentity(id: IdentityData): Contact {
+  const t = (s: string) => s.trim();
+  const street = [id.address1, id.address2, id.address3].map(t).filter(Boolean).join('\n');
+  const address: ContactAddress = { label: 'home', street, city: t(id.city), region: t(id.state), postal: t(id.postalCode), country: t(id.country) };
+  const hasAddress = Object.entries(address).some(([k, v]) => k !== 'label' && v);
+  return {
+    ...emptyContact(),
+    prefix: t(id.title),
+    first: t(id.firstName),
+    middle: t(id.middleName),
+    last: t(id.lastName),
+    suffix: t(id.suffix),
+    org: t(id.company),
+    jobTitle: t(id.jobTitle),
+    emails: t(id.email) ? [{ label: 'home', value: t(id.email) }] : [],
+    phones: t(id.phone) ? [{ label: 'mobile', value: t(id.phone) }] : [],
+    addresses: hasAddress ? [address] : [],
+    dates: t(id.birthDate) ? [{ label: BIRTHDAY_LABEL, value: t(id.birthDate) }] : [],
+  };
+}
+
+/**
  * Serialize a contact for storage: every empty string, empty list and
  * blank row is dropped, so the stored document holds only what exists.
  */
@@ -583,18 +611,24 @@ export function contactOtherDates(c: Contact): { label: string; month: number; d
 
 /**
  * A stored date as the reader's language writes it: "14 March" for a date
- * with no year, "4 March 2015" with one. Unparseable text is shown as it is.
+ * with no year, "4 March 2015" with one (or ISO "2015-03-04" / "03-14" when
+ * `order` is `'ymd'`). Unparseable text is shown as it is.
  */
-export function formatContactDate(value: string, locale: string): string {
+export function formatContactDate(value: string, locale: string, order?: 'auto' | 'dmy' | 'mdy' | 'ymd'): string {
   const d = parseContactDate(value);
   if (!d || d.month < 1 || d.month > 12 || d.day < 1 || d.day > 31) return value;
+  if (order === 'ymd') {
+    const mm = String(d.month).padStart(2, '0');
+    const dd = String(d.day).padStart(2, '0');
+    return d.year === null ? `${mm}-${dd}` : `${String(d.year).padStart(4, '0')}-${mm}-${dd}`;
+  }
   try {
     // A leap year, so 29 February formats without a year rolling it over.
     const date = new Date(Date.UTC(d.year ?? 2000, d.month - 1, d.day));
     const opts: Intl.DateTimeFormatOptions = d.year === null
       ? { day: 'numeric', month: 'long', timeZone: 'UTC' }
       : { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' };
-    // date-ok: the caller passes dateLocale(), and a date with no year needs its own options
+    // date-ok: the caller passes writtenDateLocale()/dateLocale(), and a date with no year needs its own options
     return new Intl.DateTimeFormat(locale, opts).format(date);
   } catch {
     return value;

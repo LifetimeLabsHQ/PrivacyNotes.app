@@ -16,6 +16,7 @@ import type { Connection } from '../../src/connection';
 import { deriveProof } from '../../src/proof';
 import { unlock } from '../../src/logins';
 import { startEnrollment } from '../../src/biometric';
+import { writePopupView } from '../../src/draft';
 
 export function BiometricView({ connection, onDone }: { connection: Connection; onDone: (on: boolean) => void }) {
   const { t } = useTranslation('extension');
@@ -36,6 +37,10 @@ export function BiometricView({ connection, onDone }: { connection: Connection; 
       setError(checked.kind === 'wrong' ? t('logins.wrong', { count: checked.left }) : t('logins.unreachable'));
       return;
     }
+    // Write the next popup view BEFORE opening Firefox's floating biometric
+    // window, because focusing that window closes this toolbar popup before
+    // `startEnrollment` resolves.
+    if (import.meta.env.FIREFOX) await writePopupView({ kind: 'settings' });
     const ok = await startEnrollment(proof);
     if (import.meta.env.FIREFOX) return window.close();
     setBusy(false);

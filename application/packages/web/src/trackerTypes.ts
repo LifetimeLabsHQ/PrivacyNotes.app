@@ -9,9 +9,11 @@
  */
 
 import { isHexColor, PALETTE, TEXT_COLORS } from './editorColors';
-import { mergeCardExtras, mergeLoginExtras, mergeSshExtras } from './loginExtras';
+import { mergeCardExtras, mergeIdentityExtras, mergeLoginExtras, mergeSshExtras, mergeWifiExtras, mergePersonaExtras } from './loginExtras';
 import { CLIP_SOURCE_KEY, SCHEDULE_KEYS, SOURCE_IDENTITY_KEY, type Repeat } from './schedule';
 import { LOCATION_KEY } from './noteLocation';
+import { NOTE_FONT_KEY } from './noteFont';
+import { TEMPLATE_KEY } from './templates/templateMeta';
 import { isRecord } from './isRecord';
 import {
   HEALTH_METRIC_IDS,
@@ -923,12 +925,12 @@ export interface JournalTrackerData {
  *  logged: a `trackers` object holding only these is an untracked day, a
  *  change to them is not an edit of the note, and CheckInCard "Start over"
  *  keeps them intact. */
-export const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set(['journalDate', 'backfilled', 'healthSync']);
+export const BOOKKEEPING_KEYS: ReadonlySet<string> = new Set(['journalDate', 'backfilled', 'healthSync', NOTE_FONT_KEY]);
 
 /** Keys on a journal entry that say when it is or where it came from, never
  *  what the person logged: the bookkeeping, the schedule, an import's source
  *  identity, a clipped page's address and the place set on the note. */
-const NOT_LOGGED: ReadonlySet<string> = new Set([...BOOKKEEPING_KEYS, ...SCHEDULE_KEYS, SOURCE_IDENTITY_KEY, CLIP_SOURCE_KEY, LOCATION_KEY]);
+const NOT_LOGGED: ReadonlySet<string> = new Set([...BOOKKEEPING_KEYS, ...SCHEDULE_KEYS, SOURCE_IDENTITY_KEY, CLIP_SOURCE_KEY, LOCATION_KEY, TEMPLATE_KEY]);
 
 /** Whether one tracker value holds anything: an empty list or an empty
  *  string is a cleared pill, not a value. A zero and a false are values. */
@@ -1192,6 +1194,9 @@ export function isMergedTrackerKey(key: string): boolean {
     key === 'login' ||
     key === 'card' ||
     key === 'ssh' ||
+    key === 'identity' ||
+    key === 'wifi' ||
+    key === 'persona' ||
     key === 'habits'
   );
 }
@@ -1220,6 +1225,15 @@ export function mergeTrackers(
   }
   if (local.ssh !== undefined && remote.ssh !== undefined) {
     merged.ssh = mergeSshExtras(local.ssh, remote.ssh);
+  }
+  if (local.identity !== undefined && remote.identity !== undefined) {
+    merged.identity = mergeIdentityExtras(local.identity, remote.identity);
+  }
+  if (local.wifi !== undefined && remote.wifi !== undefined) {
+    merged.wifi = mergeWifiExtras(local.wifi, remote.wifi);
+  }
+  if (local.persona !== undefined && remote.persona !== undefined) {
+    merged.persona = mergePersonaExtras(local.persona, remote.persona);
   }
   if (isRecord(local.habits) && isRecord(remote.habits)) {
     merged.habits = { ...remote.habits, ...local.habits };

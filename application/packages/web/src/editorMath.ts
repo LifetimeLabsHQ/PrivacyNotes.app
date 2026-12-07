@@ -45,9 +45,10 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
     const rendered = document.createElement(block ? 'div' : 'span');
     if (block) rendered.className = 'block-math-inner';
 
-    const input = document.createElement(block ? 'textarea' : 'input');
+    const input = document.createElement('textarea');
     input.className = 'pn-math-source';
     input.dir = 'ltr';
+    input.rows = 1;
     input.spellcheck = false;
     input.setAttribute('aria-label', i18n.t('editor:math.sourceLabel'));
     input.style.display = 'none';
@@ -55,9 +56,7 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
     dom.appendChild(rendered);
     dom.appendChild(input);
 
-    function paint(): void {
-      const latex = (current.attrs['latex'] as string) ?? '';
-      dom.setAttribute('data-latex', latex);
+    function renderLatex(latex: string): void {
       try {
         katex.render(latex, rendered, katexOptions);
         dom.classList.remove('math-error');
@@ -67,13 +66,24 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
       }
     }
 
+    function paint(): void {
+      const latex = (current.attrs['latex'] as string) ?? '';
+      dom.setAttribute('data-latex', latex);
+      renderLatex(latex);
+    }
+
+    function sizeInput(): void {
+      input.style.height = 'auto';
+      input.style.height = `${Math.max(32, input.scrollHeight)}px`;
+    }
+
     function open(): void {
       if (editing || !editor.isEditable) return;
       editing = true;
+      dom.classList.add('pn-math-editing');
       input.value = (current.attrs['latex'] as string) ?? '';
-      if (block) (input as HTMLTextAreaElement).rows = input.value.split('\n').length;
-      rendered.style.display = 'none';
-      input.style.display = block ? 'block' : 'inline-block';
+      input.style.display = 'block';
+      sizeInput();
       input.focus();
       input.select();
     }
@@ -85,8 +95,8 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
     function close(commit: boolean, focusEditor: boolean): void {
       if (!editing) return;
       editing = false;
+      dom.classList.remove('pn-math-editing');
       input.style.display = 'none';
-      rendered.style.display = '';
       paint();
       const pos = getPos();
       const latex = input.value.trim();
@@ -135,9 +145,14 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
       }
     };
     const onBlur: EventListener = () => close(true, false);
+    const onInput: EventListener = () => {
+      sizeInput();
+      renderLatex(input.value);
+    };
 
     dom.addEventListener('mousedown', onMouseDown);
     input.addEventListener('keydown', onKeyDown);
+    input.addEventListener('input', onInput);
     input.addEventListener('blur', onBlur);
     paint();
 
@@ -156,6 +171,7 @@ export function mathNodeView(config: { block: boolean; katexOptions?: KatexOptio
       destroy() {
         dom.removeEventListener('mousedown', onMouseDown);
         input.removeEventListener('keydown', onKeyDown);
+        input.removeEventListener('input', onInput);
         input.removeEventListener('blur', onBlur);
       },
     };

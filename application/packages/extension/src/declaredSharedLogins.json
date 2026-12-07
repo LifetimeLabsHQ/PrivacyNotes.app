@@ -1,0 +1,1737 @@
+{
+ "lists": [
+  [
+   "airbnb.ae",
+   "airbnb.al",
+   "airbnb.am",
+   "airbnb.at",
+   "airbnb.az",
+   "airbnb.ba",
+   "airbnb.be",
+   "airbnb.ca",
+   "airbnb.cat",
+   "airbnb.ch",
+   "airbnb.cl",
+   "airbnb.cn",
+   "airbnb.co.cr",
+   "airbnb.co.id",
+   "airbnb.co.il",
+   "airbnb.co.in",
+   "airbnb.co.kr",
+   "airbnb.co.nz",
+   "airbnb.co.th",
+   "airbnb.co.uk",
+   "airbnb.co.ve",
+   "airbnb.co.za",
+   "airbnb.com.ar",
+   "airbnb.com.au",
+   "airbnb.com.bo",
+   "airbnb.com.br",
+   "airbnb.com.bz",
+   "airbnb.com.co",
+   "airbnb.com.ec",
+   "airbnb.com.ee",
+   "airbnb.com.gt",
+   "airbnb.com.hk",
+   "airbnb.com.hn",
+   "airbnb.com.hr",
+   "airbnb.com.kh",
+   "airbnb.com.mt",
+   "airbnb.com.my",
+   "airbnb.com.ni",
+   "airbnb.com.pa",
+   "airbnb.com.pe",
+   "airbnb.com.ph",
+   "airbnb.com.py",
+   "airbnb.com.ro",
+   "airbnb.com.sg",
+   "airbnb.com.sv",
+   "airbnb.com.tr",
+   "airbnb.com.tw",
+   "airbnb.com.ua",
+   "airbnb.com.vn",
+   "airbnb.cz",
+   "airbnb.de",
+   "airbnb.dk",
+   "airbnb.es",
+   "airbnb.fi",
+   "airbnb.fr",
+   "airbnb.gr",
+   "airbnb.gy",
+   "airbnb.hu",
+   "airbnb.ie",
+   "airbnb.is",
+   "airbnb.it",
+   "airbnb.jp",
+   "airbnb.kg",
+   "airbnb.la",
+   "airbnb.lt",
+   "airbnb.lu",
+   "airbnb.lv",
+   "airbnb.me",
+   "airbnb.mx",
+   "airbnb.nl",
+   "airbnb.no",
+   "airbnb.pl",
+   "airbnb.pt",
+   "airbnb.rs",
+   "airbnb.ru",
+   "airbnb.se",
+   "airbnb.si",
+   "de.airbnb.lu",
+   "fr.airbnb.be",
+   "fr.airbnb.ca",
+   "fr.airbnb.ch",
+   "ga.airbnb.ie",
+   "hi.airbnb.co.in",
+   "it.airbnb.ch",
+   "kn.airbnb.co.in",
+   "mr.airbnb.co.in",
+   "mt.airbnb.com.mt",
+   "xh.airbnb.co.za",
+   "zu.airbnb.co.za"
+  ],
+  [
+   "airbnb.at",
+   "airbnb.be",
+   "airbnb.ca",
+   "airbnb.cat",
+   "airbnb.ch",
+   "airbnb.cl",
+   "airbnb.co.cr",
+   "airbnb.co.id",
+   "airbnb.co.in",
+   "airbnb.co.kr",
+   "airbnb.co.nz",
+   "airbnb.co.uk",
+   "airbnb.com",
+   "airbnb.com.ar",
+   "airbnb.com.au",
+   "airbnb.com.br",
+   "airbnb.com.bz",
+   "airbnb.com.co",
+   "airbnb.com.hk",
+   "airbnb.com.mt",
+   "airbnb.com.pe",
+   "airbnb.com.sg",
+   "airbnb.com.tr",
+   "airbnb.com.tw",
+   "airbnb.cz",
+   "airbnb.de",
+   "airbnb.dk",
+   "airbnb.es",
+   "airbnb.fi",
+   "airbnb.fr",
+   "airbnb.gr",
+   "airbnb.hu",
+   "airbnb.ie",
+   "airbnb.it",
+   "airbnb.jp",
+   "airbnb.mx",
+   "airbnb.nl",
+   "airbnb.no",
+   "airbnb.pl",
+   "airbnb.pt",
+   "airbnb.ru",
+   "airbnb.se",
+   "cs.airbnb.com",
+   "de.airbnb.com",
+   "es.airbnb.com",
+   "fr.airbnb.be",
+   "fr.airbnb.ca",
+   "fr.airbnb.ch",
+   "fr.airbnb.com",
+   "it.airbnb.com",
+   "ja.airbnb.com",
+   "ko.airbnb.com",
+   "nl.airbnb.com",
+   "pt.airbnb.com",
+   "ru.airbnb.com",
+   "th.airbnb.com",
+   "zh-t.airbnb.com",
+   "zh.airbnb.com"
+  ],
+  [
+   "amazon.ae",
+   "amazon.ca",
+   "amazon.cl",
+   "amazon.co.id",
+   "amazon.co.jp",
+   "amazon.co.th",
+   "amazon.co.uk",
+   "amazon.co.za",
+   "amazon.com",
+   "amazon.com.au",
+   "amazon.com.be",
+   "amazon.com.br",
+   "amazon.com.co",
+   "amazon.com.mx",
+   "amazon.com.ng",
+   "amazon.com.tr",
+   "amazon.de",
+   "amazon.eg",
+   "amazon.es",
+   "amazon.fr",
+   "amazon.ie",
+   "amazon.in",
+   "amazon.it",
+   "amazon.nl",
+   "amazon.pl",
+   "amazon.sa",
+   "amazon.se",
+   "amazon.sg",
+   "apac.account.amazon.com",
+   "brandregistry.amazon.com",
+   "eu.account.amazon.com",
+   "lwa.amazon.ae",
+   "lwa.amazon.ca",
+   "lwa.amazon.co.jp",
+   "lwa.amazon.co.uk",
+   "lwa.amazon.com",
+   "lwa.amazon.com.au",
+   "lwa.amazon.com.br",
+   "lwa.amazon.com.mx",
+   "lwa.amazon.com.tr",
+   "lwa.amazon.de",
+   "lwa.amazon.eg",
+   "lwa.amazon.es",
+   "lwa.amazon.fr",
+   "lwa.amazon.in",
+   "lwa.amazon.it",
+   "lwa.amazon.nl",
+   "lwa.amazon.sa",
+   "na.account.amazon.com",
+   "sellercentral.amazon.ae",
+   "sellercentral.amazon.ca",
+   "sellercentral.amazon.cl",
+   "sellercentral.amazon.co.id",
+   "sellercentral.amazon.co.jp",
+   "sellercentral.amazon.co.th",
+   "sellercentral.amazon.co.uk",
+   "sellercentral.amazon.co.za",
+   "sellercentral.amazon.com",
+   "sellercentral.amazon.com.au",
+   "sellercentral.amazon.com.be",
+   "sellercentral.amazon.com.br",
+   "sellercentral.amazon.com.co",
+   "sellercentral.amazon.com.mx",
+   "sellercentral.amazon.com.ng",
+   "sellercentral.amazon.com.tr",
+   "sellercentral.amazon.de",
+   "sellercentral.amazon.eg",
+   "sellercentral.amazon.es",
+   "sellercentral.amazon.fr",
+   "sellercentral.amazon.ie",
+   "sellercentral.amazon.in",
+   "sellercentral.amazon.it",
+   "sellercentral.amazon.nl",
+   "sellercentral.amazon.pl",
+   "sellercentral.amazon.sa",
+   "sellercentral.amazon.se",
+   "sellercentral.amazon.sg",
+   "vendorcentral.amazon.ae",
+   "vendorcentral.amazon.ca",
+   "vendorcentral.amazon.cl",
+   "vendorcentral.amazon.co.id",
+   "vendorcentral.amazon.co.th",
+   "vendorcentral.amazon.co.uk",
+   "vendorcentral.amazon.co.za",
+   "vendorcentral.amazon.com",
+   "vendorcentral.amazon.com.au",
+   "vendorcentral.amazon.com.be",
+   "vendorcentral.amazon.com.br",
+   "vendorcentral.amazon.com.co",
+   "vendorcentral.amazon.com.mx",
+   "vendorcentral.amazon.com.ng",
+   "vendorcentral.amazon.com.sg",
+   "vendorcentral.amazon.com.tr",
+   "vendorcentral.amazon.de",
+   "vendorcentral.amazon.eg",
+   "vendorcentral.amazon.es",
+   "vendorcentral.amazon.eu",
+   "vendorcentral.amazon.fr",
+   "vendorcentral.amazon.ie",
+   "vendorcentral.amazon.in",
+   "vendorcentral.amazon.it",
+   "vendorcentral.amazon.me",
+   "vendorcentral.amazon.nl",
+   "vendorcentral.amazon.pl",
+   "vendorcentral.amazon.sa",
+   "vendorcentral.amazon.se"
+  ],
+  [
+   "mytribunews.com"
+  ],
+  [
+   "bsky.app",
+   "bsky.social"
+  ],
+  [
+   "accounts.check24.com",
+   "anmelden.check24.at",
+   "anmelden.check24.de",
+   "auto.check24.de",
+   "baufinanzierung.check24.de",
+   "check24.at",
+   "check24.com",
+   "check24.de",
+   "check24.es",
+   "energie.check24.de",
+   "flug.check24.de",
+   "handytarife.check24.de",
+   "hausratversicherungen.check24.de",
+   "hotel.check24.de",
+   "hundehaftpflichtversicherungen.check24.de",
+   "kfz.check24.de",
+   "kredit.check24.de",
+   "kundenbereich.check24.at",
+   "kundenbereich.check24.de",
+   "login.check24.es",
+   "m.check24.at",
+   "m.check24.de",
+   "m.check24.es",
+   "micuenta.check24.es",
+   "moebel.check24.de",
+   "privathaftpflicht.check24.de",
+   "steuer.check24.de",
+   "urlaub.check24.de"
+  ],
+  [
+   "ar.ebay.com",
+   "befr.ebay.be",
+   "benl.ebay.be",
+   "bo.ebay.com",
+   "br.ebay.com",
+   "by.ebay.com",
+   "cafr.ebay.ca",
+   "cl.ebay.com",
+   "co.ebay.com",
+   "cr.ebay.com",
+   "do.ebay.com",
+   "ebay.at",
+   "ebay.be",
+   "ebay.ca",
+   "ebay.ch",
+   "ebay.co.uk",
+   "ebay.com",
+   "ebay.com.au",
+   "ebay.com.hk",
+   "ebay.com.my",
+   "ebay.com.sg",
+   "ebay.de",
+   "ebay.es",
+   "ebay.fr",
+   "ebay.ie",
+   "ebay.in",
+   "ebay.it",
+   "ebay.nl",
+   "ebay.ph",
+   "ebay.pl",
+   "ec.ebay.com",
+   "gt.ebay.com",
+   "hn.ebay.com",
+   "il.ebay.com",
+   "in.ebay.com",
+   "kz.ebay.com",
+   "m.befr.ebay.be",
+   "m.benl.ebay.be",
+   "m.ebay.at",
+   "m.ebay.ca",
+   "m.ebay.ch",
+   "m.ebay.co.uk",
+   "m.ebay.com",
+   "m.ebay.com.au",
+   "m.ebay.com.hk",
+   "m.ebay.com.my",
+   "m.ebay.com.sg",
+   "m.ebay.de",
+   "m.ebay.es",
+   "m.ebay.fr",
+   "m.ebay.ie",
+   "m.ebay.it",
+   "m.ebay.nl",
+   "m.ebay.ph",
+   "m.ebay.pl",
+   "mx.ebay.com",
+   "ni.ebay.com",
+   "pa.ebay.com",
+   "pe.ebay.com",
+   "pr.ebay.com",
+   "py.ebay.com",
+   "reg.befr.ebay.be",
+   "reg.benl.ebay.be",
+   "reg.cafr.ebay.ca",
+   "reg.ebay.at",
+   "reg.ebay.ca",
+   "reg.ebay.ch",
+   "reg.ebay.co.uk",
+   "reg.ebay.com",
+   "reg.ebay.com.au",
+   "reg.ebay.com.hk",
+   "reg.ebay.com.my",
+   "reg.ebay.com.sg",
+   "reg.ebay.de",
+   "reg.ebay.es",
+   "reg.ebay.fr",
+   "reg.ebay.ie",
+   "reg.ebay.in",
+   "reg.ebay.it",
+   "reg.ebay.nl",
+   "reg.ebay.ph",
+   "reg.ebay.pl",
+   "ru.ebay.com",
+   "signin.befr.ebay.be",
+   "signin.benl.ebay.be",
+   "signin.cafr.ebay.ca",
+   "signin.ebay.at",
+   "signin.ebay.ca",
+   "signin.ebay.ch",
+   "signin.ebay.co.uk",
+   "signin.ebay.com",
+   "signin.ebay.com.au",
+   "signin.ebay.com.hk",
+   "signin.ebay.com.my",
+   "signin.ebay.com.sg",
+   "signin.ebay.de",
+   "signin.ebay.es",
+   "signin.ebay.fr",
+   "signin.ebay.ie",
+   "signin.ebay.in",
+   "signin.ebay.it",
+   "signin.ebay.nl",
+   "signin.ebay.ph",
+   "signin.ebay.pl",
+   "signup.befr.ebay.be",
+   "signup.benl.ebay.be",
+   "signup.cafr.ebay.ca",
+   "signup.ebay.at",
+   "signup.ebay.ca",
+   "signup.ebay.ch",
+   "signup.ebay.co.uk",
+   "signup.ebay.com",
+   "signup.ebay.com.au",
+   "signup.ebay.com.hk",
+   "signup.ebay.de",
+   "signup.ebay.es",
+   "signup.ebay.fr",
+   "signup.ebay.ie",
+   "signup.ebay.it",
+   "signup.ebay.nl",
+   "signup.ebay.pl",
+   "sv.ebay.com",
+   "uy.ebay.com",
+   "ve.ebay.com"
+  ],
+  [
+   "accounts.meta.com",
+   "accountscenter.facebook.com",
+   "accountscenter.instagram.com",
+   "accountscenter.meta.com",
+   "adsmanager.facebook.com",
+   "adsmanager.intern.facebook.com",
+   "af-za.facebook.com",
+   "am-et.facebook.com",
+   "ar-ar.facebook.com",
+   "as-in.facebook.com",
+   "auth.meta.com",
+   "az-az.facebook.com",
+   "be-by.facebook.com",
+   "bg-bg.facebook.com",
+   "bn-in.facebook.com",
+   "br-fr.facebook.com",
+   "bs-ba.facebook.com",
+   "business.facebook.com",
+   "business.intern.facebook.com",
+   "ca-es.facebook.com",
+   "cb-iq.facebook.com",
+   "co-fr.facebook.com",
+   "cs-cz.facebook.com",
+   "cx-ph.facebook.com",
+   "cy-gb.facebook.com",
+   "da-dk.facebook.com",
+   "de-de.facebook.com",
+   "el-gr.facebook.com",
+   "en-gb.facebook.com",
+   "eo-eo.facebook.com",
+   "es-es.facebook.com",
+   "es-la.facebook.com",
+   "et-ee.facebook.com",
+   "eu-es.facebook.com",
+   "fa-ir.facebook.com",
+   "facebook.com",
+   "ff-ng.facebook.com",
+   "fi-fi.facebook.com",
+   "fn-it.facebook.com",
+   "fo-fo.facebook.com",
+   "fr-ca.facebook.com",
+   "fr-fr.facebook.com",
+   "fy-nl.facebook.com",
+   "ga-ie.facebook.com",
+   "gl-es.facebook.com",
+   "gn-py.facebook.com",
+   "gu-in.facebook.com",
+   "ha-ng.facebook.com",
+   "he-il.facebook.com",
+   "hi-in.facebook.com",
+   "hr-hr.facebook.com",
+   "ht-ht.facebook.com",
+   "hu-hu.facebook.com",
+   "hy-am.facebook.com",
+   "id-id.facebook.com",
+   "ik-us.facebook.com",
+   "instagram.com",
+   "is-is.facebook.com",
+   "it-it.facebook.com",
+   "iu-ca.facebook.com",
+   "ja-jp.facebook.com",
+   "ja-ks.facebook.com",
+   "jv-id.facebook.com",
+   "ka-ge.facebook.com",
+   "kk-kz.facebook.com",
+   "km-kh.facebook.com",
+   "kn-in.facebook.com",
+   "ko-kr.facebook.com",
+   "ku-tr.facebook.com",
+   "ky-kg.facebook.com",
+   "lo-la.facebook.com",
+   "lt-lt.facebook.com",
+   "lv-lv.facebook.com",
+   "m.facebook.com",
+   "messenger.com",
+   "mg-mg.facebook.com",
+   "mk-mk.facebook.com",
+   "ml-in.facebook.com",
+   "mn-mn.facebook.com",
+   "mr-in.facebook.com",
+   "ms-my.facebook.com",
+   "mt-mt.facebook.com",
+   "muse.ai",
+   "my-mm.facebook.com",
+   "nb-no.facebook.com",
+   "ne-np.facebook.com",
+   "nl-be.facebook.com",
+   "nl-nl.facebook.com",
+   "nn-no.facebook.com",
+   "or-in.facebook.com",
+   "pa-in.facebook.com",
+   "pl-pl.facebook.com",
+   "ps-af.facebook.com",
+   "pt-br.facebook.com",
+   "pt-pt.facebook.com",
+   "qz-mm.facebook.com",
+   "ro-ro.facebook.com",
+   "ru-ru.facebook.com",
+   "rw-rw.facebook.com",
+   "sc-it.facebook.com",
+   "si-lk.facebook.com",
+   "sk-sk.facebook.com",
+   "sl-si.facebook.com",
+   "sn-zw.facebook.com",
+   "so-so.facebook.com",
+   "sq-al.facebook.com",
+   "sr-rs.facebook.com",
+   "sv-se.facebook.com",
+   "sw-ke.facebook.com",
+   "sy-sy.facebook.com",
+   "sz-pl.facebook.com",
+   "ta-in.facebook.com",
+   "te-in.facebook.com",
+   "tg-tj.facebook.com",
+   "th-th.facebook.com",
+   "tl-ph.facebook.com",
+   "tr-tr.facebook.com",
+   "tt-ru.facebook.com",
+   "tz-ma.facebook.com",
+   "uk-ua.facebook.com",
+   "ur-pk.facebook.com",
+   "uz-uz.facebook.com",
+   "vi-vn.facebook.com",
+   "web.facebook.com",
+   "zh-cn.facebook.com",
+   "zh-hk.facebook.com",
+   "zh-tw.facebook.com",
+   "zz-tr.facebook.com"
+  ],
+  [
+   "firecut.com"
+  ],
+  [
+   "firecut.ai",
+   "firecut.com"
+  ],
+  [
+   "ae.makemytrip.global",
+   "sa.makemytrip.global"
+  ],
+  [
+   "auth.wikimedia.org"
+  ],
+  [
+   "mega.app",
+   "mega.nz",
+   "smoketest.mega.nz",
+   "staging.mega.nz"
+  ],
+  [
+   "mercadolibre.com",
+   "mercadolivre.com"
+  ],
+  [
+   "beta.mercadolibre.cl",
+   "beta.mercadopago.cl",
+   "mercadopago.cl",
+   "vendedores.mercadolibre.cl"
+  ],
+  [
+   "mercadolibre.cl",
+   "mercadolibre.co.cr",
+   "mercadolibre.com",
+   "mercadolibre.com.ar",
+   "mercadolibre.com.bo",
+   "mercadolibre.com.co",
+   "mercadolibre.com.do",
+   "mercadolibre.com.ec",
+   "mercadolibre.com.gt",
+   "mercadolibre.com.hn",
+   "mercadolibre.com.mx",
+   "mercadolibre.com.ni",
+   "mercadolibre.com.pa",
+   "mercadolibre.com.pe",
+   "mercadolibre.com.py",
+   "mercadolibre.com.sv",
+   "mercadolibre.com.uy",
+   "mercadolibre.com.ve",
+   "mercadolivre.com",
+   "mercadolivre.com.br",
+   "registration.mercadolibre.cl",
+   "registration.mercadolibre.co.cr",
+   "registration.mercadolibre.com.ar",
+   "registration.mercadolibre.com.bo",
+   "registration.mercadolibre.com.co",
+   "registration.mercadolibre.com.do",
+   "registration.mercadolibre.com.ec",
+   "registration.mercadolibre.com.gt",
+   "registration.mercadolibre.com.hn",
+   "registration.mercadolibre.com.mx",
+   "registration.mercadolibre.com.ni",
+   "registration.mercadolibre.com.pa",
+   "registration.mercadolibre.com.pe",
+   "registration.mercadolibre.com.py",
+   "registration.mercadolibre.com.sv",
+   "registration.mercadolibre.com.uy",
+   "registration.mercadolibre.com.ve",
+   "registration.mercadolivre.com.br"
+  ],
+  [
+   "beta.mercadolibre.com.ar",
+   "beta.mercadopago.com.ar",
+   "mercadopago.com.ar",
+   "vendedores.mercadolibre.com.ar"
+  ],
+  [
+   "beta.mercadolibre.com.co",
+   "beta.mercadopago.com.co",
+   "mercadopago.com.co",
+   "vendedores.mercadolibre.com.co"
+  ],
+  [
+   "beta.mercadolibre.com.ec",
+   "beta.mercadopago.com.ec",
+   "mercadopago.com.ec",
+   "vendedores.mercadolibre.com.ec"
+  ],
+  [
+   "beta.mercadolibre.com.mx",
+   "beta.mercadopago.com.mx",
+   "mercadopago.com.mx",
+   "secure.mercadopago.com.mx",
+   "vendedores.mercadolibre.com.mx",
+   "wallet.mercadopago.com.mx"
+  ],
+  [
+   "beta.mercadolibre.com.pe",
+   "beta.mercadopago.com.pe",
+   "mercadopago.com.pe",
+   "vendedores.mercadolibre.com.pe"
+  ],
+  [
+   "beta.mercadolibre.com.uy",
+   "beta.mercadopago.com.uy",
+   "mercadopago.com.uy",
+   "vendedores.mercadolibre.com.uy"
+  ],
+  [
+   "beta.mercadolivre.com.br",
+   "beta.mercadopago.com.br",
+   "mercadopago.com.br",
+   "vendedores.mercadolivre.com.br"
+  ],
+  [
+   "apptribu.com"
+  ],
+  [
+   "chatgpt.com"
+  ],
+  [
+   "ar.pinterest.com",
+   "at.pinterest.com",
+   "au.pinterest.com",
+   "br.pinterest.com",
+   "ca.pinterest.com",
+   "ch.pinterest.com",
+   "cl.pinterest.com",
+   "co.pinterest.com",
+   "cz.pinterest.com",
+   "de.pinterest.com",
+   "dk.pinterest.com",
+   "es.pinterest.com",
+   "fi.pinterest.com",
+   "fr.pinterest.com",
+   "gr.pinterest.com",
+   "hu.pinterest.com",
+   "id.pinterest.com",
+   "ie.pinterest.com",
+   "in.pinterest.com",
+   "it.pinterest.com",
+   "jp.pinterest.com",
+   "kr.pinterest.com",
+   "mx.pinterest.com",
+   "nl.pinterest.com",
+   "no.pinterest.com",
+   "nz.pinterest.com",
+   "ph.pinterest.com",
+   "pin.it",
+   "pinterest.at",
+   "pinterest.ca",
+   "pinterest.ch",
+   "pinterest.cl",
+   "pinterest.co.kr",
+   "pinterest.co.uk",
+   "pinterest.com",
+   "pinterest.com.au",
+   "pinterest.com.mx",
+   "pinterest.de",
+   "pinterest.dk",
+   "pinterest.es",
+   "pinterest.fr",
+   "pinterest.ie",
+   "pinterest.info",
+   "pinterest.it",
+   "pinterest.jp",
+   "pinterest.nz",
+   "pinterest.ph",
+   "pinterest.pt",
+   "pinterest.se",
+   "pl.pinterest.com",
+   "post.pinterest.com",
+   "pt.pinterest.com",
+   "ro.pinterest.com",
+   "ru.pinterest.com",
+   "se.pinterest.com",
+   "sk.pinterest.com",
+   "tr.pinterest.com",
+   "uk.pinterest.com",
+   "za.pinterest.com"
+  ],
+  [
+   "prog-8.com",
+   "progate.com"
+  ],
+  [
+   "prtimes.com",
+   "prtimes.jp"
+  ],
+  [
+   "account.mapy.com",
+   "login.szn.cz"
+  ],
+  [
+   "twitter.com",
+   "x.com"
+  ],
+  [
+   "ab.wikipedia.org",
+   "ace.wikipedia.org",
+   "ady.wikipedia.org",
+   "af.wikipedia.org",
+   "als.wikipedia.org",
+   "alt.wikipedia.org",
+   "am.wikipedia.org",
+   "ami.wikipedia.org",
+   "an.wikipedia.org",
+   "ang.wikipedia.org",
+   "ann.wikipedia.org",
+   "anp.wikipedia.org",
+   "api.wikimedia.org",
+   "ar.wikimedia.org",
+   "ar.wikipedia.org",
+   "arc.wikipedia.org",
+   "ary.wikipedia.org",
+   "arz.wikipedia.org",
+   "as.wikipedia.org",
+   "ast.wikipedia.org",
+   "atj.wikipedia.org",
+   "auth.wikimedia.org",
+   "av.wikipedia.org",
+   "avk.wikipedia.org",
+   "awa.wikipedia.org",
+   "ay.wikipedia.org",
+   "az.wikipedia.org",
+   "azb.wikipedia.org",
+   "ba.wikipedia.org",
+   "ban.wikipedia.org",
+   "bar.wikipedia.org",
+   "bat-smg.wikipedia.org",
+   "bbc.wikipedia.org",
+   "bcl.wikipedia.org",
+   "bd.wikimedia.org",
+   "bdr.wikipedia.org",
+   "be-tarask.wikipedia.org",
+   "be.wikimedia.org",
+   "be.wikipedia.org",
+   "bew.wikipedia.org",
+   "bg.wikipedia.org",
+   "bh.wikipedia.org",
+   "bi.wikipedia.org",
+   "bjn.wikipedia.org",
+   "blk.wikipedia.org",
+   "bm.wikipedia.org",
+   "bn.wikipedia.org",
+   "bo.wikipedia.org",
+   "bpy.wikipedia.org",
+   "br.wikimedia.org",
+   "br.wikipedia.org",
+   "bs.wikipedia.org",
+   "btm.wikipedia.org",
+   "bug.wikipedia.org",
+   "bxr.wikipedia.org",
+   "ca.wikimedia.org",
+   "ca.wikipedia.org",
+   "cbk-zam.wikipedia.org",
+   "cdo.wikipedia.org",
+   "ce.wikipedia.org",
+   "ceb.wikipedia.org",
+   "ch.wikipedia.org",
+   "chr.wikipedia.org",
+   "chy.wikipedia.org",
+   "ckb.wikipedia.org",
+   "co.wikimedia.org",
+   "co.wikipedia.org",
+   "commons.wikimedia.org",
+   "cr.wikipedia.org",
+   "crh.wikipedia.org",
+   "cs.wikipedia.org",
+   "csb.wikipedia.org",
+   "cu.wikipedia.org",
+   "cv.wikipedia.org",
+   "cy.wikipedia.org",
+   "da.wikipedia.org",
+   "dag.wikipedia.org",
+   "de.wikipedia.org",
+   "dga.wikipedia.org",
+   "din.wikipedia.org",
+   "diq.wikipedia.org",
+   "dk.wikimedia.org",
+   "dsb.wikipedia.org",
+   "dtp.wikipedia.org",
+   "dty.wikipedia.org",
+   "dv.wikipedia.org",
+   "dz.wikipedia.org",
+   "ee.wikimedia.org",
+   "ee.wikipedia.org",
+   "el.wikipedia.org",
+   "eml.wikipedia.org",
+   "en.wikipedia.org",
+   "eo.wikipedia.org",
+   "es.wikipedia.org",
+   "et.wikipedia.org",
+   "eu.wikipedia.org",
+   "ext.wikipedia.org",
+   "fa.wikipedia.org",
+   "fat.wikipedia.org",
+   "ff.wikipedia.org",
+   "fi.wikimedia.org",
+   "fi.wikipedia.org",
+   "fiu-vro.wikipedia.org",
+   "fj.wikipedia.org",
+   "fo.wikipedia.org",
+   "fon.wikipedia.org",
+   "foundation.wikimedia.org",
+   "fr.wikipedia.org",
+   "frp.wikipedia.org",
+   "frr.wikipedia.org",
+   "fur.wikipedia.org",
+   "fy.wikipedia.org",
+   "ga.wikipedia.org",
+   "gag.wikipedia.org",
+   "gan.wikipedia.org",
+   "gcr.wikipedia.org",
+   "gd.wikipedia.org",
+   "gl.wikipedia.org",
+   "glk.wikipedia.org",
+   "gn.wikipedia.org",
+   "gom.wikipedia.org",
+   "gor.wikipedia.org",
+   "got.wikipedia.org",
+   "gpe.wikipedia.org",
+   "gu.wikipedia.org",
+   "guc.wikipedia.org",
+   "gur.wikipedia.org",
+   "guw.wikipedia.org",
+   "gv.wikipedia.org",
+   "ha.wikipedia.org",
+   "hak.wikipedia.org",
+   "haw.wikipedia.org",
+   "he.wikipedia.org",
+   "hi.wikipedia.org",
+   "hif.wikipedia.org",
+   "hr.wikipedia.org",
+   "hsb.wikipedia.org",
+   "ht.wikipedia.org",
+   "hu.wikipedia.org",
+   "hy.wikipedia.org",
+   "hyw.wikipedia.org",
+   "ia.wikipedia.org",
+   "iba.wikipedia.org",
+   "id.wikipedia.org",
+   "ie.wikipedia.org",
+   "ig.wikipedia.org",
+   "igl.wikipedia.org",
+   "ik.wikipedia.org",
+   "ilo.wikipedia.org",
+   "incubator.wikimedia.org",
+   "inh.wikipedia.org",
+   "io.wikipedia.org",
+   "is.wikipedia.org",
+   "it.wikipedia.org",
+   "iu.wikipedia.org",
+   "ja.wikipedia.org",
+   "jam.wikipedia.org",
+   "jbo.wikipedia.org",
+   "jv.wikipedia.org",
+   "ka.wikipedia.org",
+   "kaa.wikipedia.org",
+   "kab.wikipedia.org",
+   "kbd.wikipedia.org",
+   "kbp.wikipedia.org",
+   "kcg.wikipedia.org",
+   "kg.wikipedia.org",
+   "kge.wikipedia.org",
+   "ki.wikipedia.org",
+   "kk.wikipedia.org",
+   "kl.wikipedia.org",
+   "km.wikipedia.org",
+   "kn.wikipedia.org",
+   "knc.wikipedia.org",
+   "ko.wikipedia.org",
+   "koi.wikipedia.org",
+   "krc.wikipedia.org",
+   "ks.wikipedia.org",
+   "ksh.wikipedia.org",
+   "ku.wikipedia.org",
+   "kus.wikipedia.org",
+   "kv.wikipedia.org",
+   "kw.wikipedia.org",
+   "ky.wikipedia.org",
+   "la.wikipedia.org",
+   "lad.wikipedia.org",
+   "lb.wikipedia.org",
+   "lbe.wikipedia.org",
+   "lez.wikipedia.org",
+   "lfn.wikipedia.org",
+   "lg.wikipedia.org",
+   "li.wikipedia.org",
+   "lij.wikipedia.org",
+   "lld.wikipedia.org",
+   "lmo.wikipedia.org",
+   "ln.wikipedia.org",
+   "lo.wikipedia.org",
+   "login.wikimedia.org",
+   "lt.wikipedia.org",
+   "ltg.wikipedia.org",
+   "lv.wikipedia.org",
+   "mad.wikipedia.org",
+   "mai.wikipedia.org",
+   "map-bms.wikipedia.org",
+   "mdf.wikipedia.org",
+   "mediawiki.org",
+   "meta.wikimedia.org",
+   "mg.wikipedia.org",
+   "mhr.wikipedia.org",
+   "mi.wikipedia.org",
+   "min.wikipedia.org",
+   "mk.wikimedia.org",
+   "mk.wikipedia.org",
+   "ml.wikipedia.org",
+   "mn.wikipedia.org",
+   "mni.wikipedia.org",
+   "mnw.wikipedia.org",
+   "mos.wikipedia.org",
+   "mr.wikipedia.org",
+   "mrj.wikipedia.org",
+   "ms.wikipedia.org",
+   "mt.wikipedia.org",
+   "mwl.wikipedia.org",
+   "mx.wikimedia.org",
+   "my.wikipedia.org",
+   "myv.wikipedia.org",
+   "mzn.wikipedia.org",
+   "nah.wikipedia.org",
+   "nap.wikipedia.org",
+   "nds-nl.wikipedia.org",
+   "nds.wikipedia.org",
+   "ne.wikipedia.org",
+   "new.wikipedia.org",
+   "nia.wikipedia.org",
+   "nl.wikimedia.org",
+   "nl.wikipedia.org",
+   "nn.wikipedia.org",
+   "no.wikimedia.org",
+   "no.wikipedia.org",
+   "nov.wikipedia.org",
+   "nqo.wikipedia.org",
+   "nr.wikipedia.org",
+   "nrm.wikipedia.org",
+   "nso.wikipedia.org",
+   "nv.wikipedia.org",
+   "ny.wikipedia.org",
+   "nyc.wikimedia.org",
+   "oc.wikipedia.org",
+   "olo.wikipedia.org",
+   "om.wikipedia.org",
+   "or.wikipedia.org",
+   "os.wikipedia.org",
+   "outreach.wikimedia.org",
+   "pa.wikipedia.org",
+   "pag.wikipedia.org",
+   "pam.wikipedia.org",
+   "pap.wikipedia.org",
+   "pcd.wikipedia.org",
+   "pcm.wikipedia.org",
+   "pdc.wikipedia.org",
+   "pfl.wikipedia.org",
+   "pi.wikipedia.org",
+   "pih.wikipedia.org",
+   "pl.wikimedia.org",
+   "pl.wikipedia.org",
+   "pms.wikipedia.org",
+   "pnb.wikipedia.org",
+   "pnt.wikipedia.org",
+   "ps.wikipedia.org",
+   "pt.wikimedia.org",
+   "pt.wikipedia.org",
+   "pwn.wikipedia.org",
+   "qu.wikipedia.org",
+   "rm.wikipedia.org",
+   "rmy.wikipedia.org",
+   "rn.wikipedia.org",
+   "ro.wikipedia.org",
+   "roa-rup.wikipedia.org",
+   "roa-tara.wikipedia.org",
+   "rsk.wikipedia.org",
+   "ru.wikimedia.org",
+   "ru.wikipedia.org",
+   "rue.wikipedia.org",
+   "rw.wikipedia.org",
+   "sa.wikipedia.org",
+   "sah.wikipedia.org",
+   "sat.wikipedia.org",
+   "sc.wikipedia.org",
+   "scn.wikipedia.org",
+   "sco.wikipedia.org",
+   "sd.wikipedia.org",
+   "se.wikimedia.org",
+   "se.wikipedia.org",
+   "sg.wikipedia.org",
+   "sh.wikipedia.org",
+   "shi.wikipedia.org",
+   "shn.wikipedia.org",
+   "si.wikipedia.org",
+   "simple.wikipedia.org",
+   "sk.wikipedia.org",
+   "skr.wikipedia.org",
+   "sl.wikipedia.org",
+   "sm.wikipedia.org",
+   "smn.wikipedia.org",
+   "sn.wikipedia.org",
+   "so.wikipedia.org",
+   "species.wikimedia.org",
+   "sq.wikipedia.org",
+   "sr.wikipedia.org",
+   "srn.wikipedia.org",
+   "ss.wikipedia.org",
+   "st.wikipedia.org",
+   "stq.wikipedia.org",
+   "su.wikipedia.org",
+   "sv.wikipedia.org",
+   "sw.wikipedia.org",
+   "syl.wikipedia.org",
+   "szl.wikipedia.org",
+   "szy.wikipedia.org",
+   "ta.wikipedia.org",
+   "tay.wikipedia.org",
+   "tcy.wikipedia.org",
+   "tdd.wikipedia.org",
+   "te.wikipedia.org",
+   "test-commons.wikimedia.org",
+   "test.wikidata.org",
+   "test.wikipedia.org",
+   "test2.wikipedia.org",
+   "tet.wikipedia.org",
+   "tg.wikipedia.org",
+   "th.wikipedia.org",
+   "ti.wikipedia.org",
+   "tig.wikipedia.org",
+   "tk.wikipedia.org",
+   "tl.wikipedia.org",
+   "tly.wikipedia.org",
+   "tn.wikipedia.org",
+   "to.wikipedia.org",
+   "tpi.wikipedia.org",
+   "tr.wikimedia.org",
+   "tr.wikipedia.org",
+   "trv.wikipedia.org",
+   "ts.wikipedia.org",
+   "tt.wikipedia.org",
+   "tum.wikipedia.org",
+   "tw.wikipedia.org",
+   "ty.wikipedia.org",
+   "tyv.wikipedia.org",
+   "ua.wikimedia.org",
+   "udm.wikipedia.org",
+   "ug.wikipedia.org",
+   "uk.wikipedia.org",
+   "ur.wikipedia.org",
+   "uz.wikipedia.org",
+   "ve.wikipedia.org",
+   "vec.wikipedia.org",
+   "vep.wikipedia.org",
+   "vi.wikipedia.org",
+   "vls.wikipedia.org",
+   "vo.wikipedia.org",
+   "wa.wikipedia.org",
+   "war.wikipedia.org",
+   "wikidata.org",
+   "wikifunctions.org",
+   "wikimania.wikimedia.org",
+   "wikitech.wikimedia.org",
+   "wo.wikipedia.org",
+   "wuu.wikipedia.org",
+   "xal.wikipedia.org",
+   "xh.wikipedia.org",
+   "xmf.wikipedia.org",
+   "yi.wikipedia.org",
+   "yo.wikipedia.org",
+   "za.wikipedia.org",
+   "zea.wikipedia.org",
+   "zgh.wikipedia.org",
+   "zh-classical.wikipedia.org",
+   "zh-min-nan.wikipedia.org",
+   "zh-yue.wikipedia.org",
+   "zh.wikipedia.org",
+   "zu.wikipedia.org"
+  ]
+ ],
+ "sites": {
+  "airbnb.ae": {
+   "webauthn": 0
+  },
+  "airbnb.al": {
+   "webauthn": 0
+  },
+  "airbnb.am": {
+   "webauthn": 0
+  },
+  "airbnb.at": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.az": {
+   "webauthn": 0
+  },
+  "airbnb.ba": {
+   "webauthn": 0
+  },
+  "airbnb.be": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.ca": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.cat": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.ch": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.cl": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.cn": {
+   "webauthn": 0
+  },
+  "airbnb.co.cr": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.co.id": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.co.il": {
+   "webauthn": 0
+  },
+  "airbnb.co.in": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.co.kr": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.co.nz": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.co.uk": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.co.ve": {
+   "webauthn": 0
+  },
+  "airbnb.co.za": {
+   "webauthn": 0
+  },
+  "airbnb.com": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.ar": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.au": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.bo": {
+   "webauthn": 0
+  },
+  "airbnb.com.br": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.bz": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.co": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.ec": {
+   "webauthn": 0
+  },
+  "airbnb.com.ee": {
+   "webauthn": 0
+  },
+  "airbnb.com.gt": {
+   "webauthn": 0
+  },
+  "airbnb.com.hk": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.hn": {
+   "webauthn": 0
+  },
+  "airbnb.com.hr": {
+   "webauthn": 0
+  },
+  "airbnb.com.kh": {
+   "webauthn": 0
+  },
+  "airbnb.com.mt": {
+   "assetlinks": 1
+  },
+  "airbnb.com.ni": {
+   "webauthn": 0
+  },
+  "airbnb.com.pa": {
+   "webauthn": 0
+  },
+  "airbnb.com.pe": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.ph": {
+   "webauthn": 0
+  },
+  "airbnb.com.py": {
+   "webauthn": 0
+  },
+  "airbnb.com.ro": {
+   "webauthn": 0
+  },
+  "airbnb.com.sg": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.sv": {
+   "webauthn": 0
+  },
+  "airbnb.com.tr": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.tw": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.com.ua": {
+   "webauthn": 0
+  },
+  "airbnb.com.vn": {
+   "webauthn": 0
+  },
+  "airbnb.cz": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.de": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.dk": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.es": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.fi": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.fr": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.gr": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.gy": {
+   "webauthn": 0
+  },
+  "airbnb.hu": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.ie": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.is": {
+   "webauthn": 0
+  },
+  "airbnb.it": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.jp": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.la": {
+   "webauthn": 0
+  },
+  "airbnb.lt": {
+   "webauthn": 0
+  },
+  "airbnb.lu": {
+   "webauthn": 0
+  },
+  "airbnb.lv": {
+   "webauthn": 0
+  },
+  "airbnb.me": {
+   "webauthn": 0
+  },
+  "airbnb.mx": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.nl": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.no": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.pl": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.pt": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.rs": {
+   "webauthn": 0
+  },
+  "airbnb.ru": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.se": {
+   "assetlinks": 1,
+   "webauthn": 0
+  },
+  "airbnb.si": {
+   "webauthn": 0
+  },
+  "amazon.ae": {
+   "webauthn": 2
+  },
+  "amazon.ca": {
+   "webauthn": 2
+  },
+  "amazon.co.jp": {
+   "webauthn": 2
+  },
+  "amazon.co.uk": {
+   "webauthn": 2
+  },
+  "amazon.co.za": {
+   "webauthn": 2
+  },
+  "amazon.com": {
+   "webauthn": 2
+  },
+  "amazon.com.au": {
+   "webauthn": 2
+  },
+  "amazon.com.br": {
+   "webauthn": 2
+  },
+  "amazon.com.mx": {
+   "webauthn": 2
+  },
+  "amazon.com.tr": {
+   "webauthn": 2
+  },
+  "amazon.de": {
+   "webauthn": 2
+  },
+  "amazon.eg": {
+   "webauthn": 2
+  },
+  "amazon.es": {
+   "webauthn": 2
+  },
+  "amazon.fr": {
+   "webauthn": 2
+  },
+  "amazon.in": {
+   "webauthn": 2
+  },
+  "amazon.it": {
+   "webauthn": 2
+  },
+  "amazon.nl": {
+   "webauthn": 2
+  },
+  "amazon.pl": {
+   "webauthn": 2
+  },
+  "amazon.sa": {
+   "webauthn": 2
+  },
+  "amazon.se": {
+   "webauthn": 2
+  },
+  "amazon.sg": {
+   "webauthn": 2
+  },
+  "apptribu.com": {
+   "assetlinks": 3
+  },
+  "bsky.app": {
+   "assetlinks": 4
+  },
+  "bsky.social": {
+   "assetlinks": 4
+  },
+  "check24.at": {
+   "assetlinks": 5
+  },
+  "check24.com": {
+   "assetlinks": 5
+  },
+  "check24.de": {
+   "assetlinks": 5
+  },
+  "check24.es": {
+   "assetlinks": 5
+  },
+  "ebay.at": {
+   "assetlinks": 6
+  },
+  "ebay.be": {
+   "assetlinks": 6
+  },
+  "ebay.ca": {
+   "assetlinks": 6
+  },
+  "ebay.ch": {
+   "assetlinks": 6
+  },
+  "ebay.co.uk": {
+   "assetlinks": 6
+  },
+  "ebay.com": {
+   "assetlinks": 6
+  },
+  "ebay.com.au": {
+   "assetlinks": 6
+  },
+  "ebay.com.hk": {
+   "assetlinks": 6
+  },
+  "ebay.com.my": {
+   "assetlinks": 6
+  },
+  "ebay.com.sg": {
+   "assetlinks": 6
+  },
+  "ebay.de": {
+   "assetlinks": 6
+  },
+  "ebay.es": {
+   "assetlinks": 6
+  },
+  "ebay.fr": {
+   "assetlinks": 6
+  },
+  "ebay.ie": {
+   "assetlinks": 6
+  },
+  "ebay.in": {
+   "assetlinks": 6
+  },
+  "ebay.it": {
+   "assetlinks": 6
+  },
+  "ebay.nl": {
+   "assetlinks": 6
+  },
+  "ebay.ph": {
+   "assetlinks": 6
+  },
+  "ebay.pl": {
+   "assetlinks": 6
+  },
+  "facebook.com": {
+   "webauthn": 7
+  },
+  "firecut.ai": {
+   "assetlinks": 8
+  },
+  "firecut.com": {
+   "assetlinks": 9
+  },
+  "makemytrip.com": {
+   "webauthn": 10
+  },
+  "mediawiki.org": {
+   "assetlinks": 11
+  },
+  "mega.io": {
+   "webauthn": 12
+  },
+  "mercadolibre.cl": {
+   "assetlinks": 13,
+   "webauthn": 14
+  },
+  "mercadolibre.co.cr": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com": {
+   "assetlinks": 15
+  },
+  "mercadolibre.com.ar": {
+   "assetlinks": 13,
+   "webauthn": 16
+  },
+  "mercadolibre.com.bo": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com.co": {
+   "assetlinks": 13,
+   "webauthn": 17
+  },
+  "mercadolibre.com.do": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com.ec": {
+   "assetlinks": 13,
+   "webauthn": 18
+  },
+  "mercadolibre.com.gt": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com.hn": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com.mx": {
+   "assetlinks": 13,
+   "webauthn": 19
+  },
+  "mercadolibre.com.ni": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com.pa": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com.pe": {
+   "assetlinks": 13,
+   "webauthn": 20
+  },
+  "mercadolibre.com.py": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com.sv": {
+   "assetlinks": 13
+  },
+  "mercadolibre.com.uy": {
+   "assetlinks": 13,
+   "webauthn": 21
+  },
+  "mercadolibre.com.ve": {
+   "assetlinks": 13
+  },
+  "mercadolivre.com": {
+   "assetlinks": 15
+  },
+  "mercadolivre.com.br": {
+   "assetlinks": 13,
+   "webauthn": 22
+  },
+  "mytribunews.com": {
+   "assetlinks": 23
+  },
+  "openai.com": {
+   "webauthn": 24
+  },
+  "pin.it": {
+   "assetlinks": 25
+  },
+  "pinterest.at": {
+   "assetlinks": 25
+  },
+  "pinterest.ca": {
+   "assetlinks": 25
+  },
+  "pinterest.ch": {
+   "assetlinks": 25
+  },
+  "pinterest.cl": {
+   "assetlinks": 25
+  },
+  "pinterest.co.kr": {
+   "assetlinks": 25
+  },
+  "pinterest.co.uk": {
+   "assetlinks": 25
+  },
+  "pinterest.com": {
+   "assetlinks": 25
+  },
+  "pinterest.com.au": {
+   "assetlinks": 25
+  },
+  "pinterest.com.mx": {
+   "assetlinks": 25
+  },
+  "pinterest.de": {
+   "assetlinks": 25
+  },
+  "pinterest.dk": {
+   "assetlinks": 25
+  },
+  "pinterest.es": {
+   "assetlinks": 25
+  },
+  "pinterest.fr": {
+   "assetlinks": 25
+  },
+  "pinterest.ie": {
+   "assetlinks": 25
+  },
+  "pinterest.info": {
+   "assetlinks": 25
+  },
+  "pinterest.it": {
+   "assetlinks": 25
+  },
+  "pinterest.jp": {
+   "assetlinks": 25
+  },
+  "pinterest.nz": {
+   "assetlinks": 25
+  },
+  "pinterest.ph": {
+   "assetlinks": 25
+  },
+  "pinterest.pt": {
+   "assetlinks": 25
+  },
+  "pinterest.se": {
+   "assetlinks": 25
+  },
+  "prog-8.com": {
+   "assetlinks": 26
+  },
+  "progate.com": {
+   "assetlinks": 26
+  },
+  "prtimes.com": {
+   "assetlinks": 27
+  },
+  "prtimes.jp": {
+   "assetlinks": 27
+  },
+  "seznam.cz": {
+   "webauthn": 28
+  },
+  "twitter.com": {
+   "assetlinks": 29,
+   "webauthn": 29
+  },
+  "wikidata.org": {
+   "assetlinks": 11
+  },
+  "wikifunctions.org": {
+   "assetlinks": 11
+  },
+  "wikimedia.org": {
+   "assetlinks": 30
+  },
+  "wikipedia.org": {
+   "assetlinks": 11
+  },
+  "x.com": {
+   "assetlinks": 29,
+   "webauthn": 29
+  }
+ }
+}

@@ -59,6 +59,7 @@
     "pdfPassword": "这个 PDF 有密码保护。下载后可在其他 App 中打开。",
     "saveFailed": "保存失败，文件可能为空或不完整。",
     "pageCount_other": "{{count}} 页",
+    "pageOf": "第 {{page}} 页，共 {{count}} 页",
     "pageLabel": "{{name}}，第 {{page}} 页，共 {{count}} 页"
   },
   "mail": {
@@ -71,6 +72,17 @@
     "noSubject": "（无主题）",
     "empty": "这封邮件没有正文。",
     "attachments": "附件"
+  },
+  "textView": {
+    "loading": "正在打开文件……",
+    "failed": "无法读取此文件。下载后用其他 App 打开。",
+    "binary": "此文件包含二进制数据，无法显示为文本。下载后用其他 App 打开。",
+    "empty": "此文件为空。",
+    "findPlaceholder": "在文件中查找……",
+    "matchCountCapped": "{{index}} / {{count}}+",
+    "truncated": "显示前 {{shown}}，共 {{total}}。下载文件以阅读其余内容。",
+    "copied": "文本已复制",
+    "addedTruncated": "已添加前 {{shown}}，共 {{total}}。"
   },
   "picker": {
     "title": "“文件”中的图片",

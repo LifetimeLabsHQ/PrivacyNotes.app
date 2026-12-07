@@ -28,6 +28,10 @@
       "configured": "Storage full. Some notes couldn't sync. Free up space or add more storage.",
       "unconfigured": "Storage full. Some notes couldn't sync. Free up space by trimming notes."
     },
+    "itemLimit": {
+      "free": "Item limit reached ({{freeLimit}} items). Some new items couldn't sync. Empty Trash, delete items, or upgrade to Pro for up to {{proLimit}} items.",
+      "pro": "Item limit reached ({{proLimit}} items). Some new items couldn't sync. Empty Trash or permanently delete items to free slots."
+    },
     "deletedSpace": "Space from deleted files comes back about a day after you delete them.",
     "manageStorage": "Manage storage",
     "viewUsage": "View usage"

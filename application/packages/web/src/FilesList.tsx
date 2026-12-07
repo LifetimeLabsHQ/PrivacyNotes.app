@@ -7,7 +7,7 @@
  * "Upload files" creates a new note with the uploaded file attached.
  */
 
-import { useState, useMemo, useRef, useEffect, useCallback, useContext } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback, useContext, type DragEvent } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import type { ContextMenuItem } from './ContextMenu';
@@ -29,13 +29,12 @@ import { StorageBar, StorageFold } from './StorageBar';
 import { formatFileSize } from './attachmentValidation';
 import { editedAtOf, mimeToLabel } from './notesViewUtils';
 import { formatInstant, useDateFormatKey } from './intlFormat';
-import { CardGlyph, FileTileIcon, TagChips } from './NoteRow';
-import { ItemFlags, ItemRow, ItemTile, applyCompactRows, type ItemFlag, type ItemRootProps, type ItemState, type ListItem } from './listItem';
+import { CardGlyph, TagChips, fileGlyph } from './NoteRow';
+import { ItemFlags, ItemRow, ItemTile, shownFlags, type ItemFlag, type ItemRootProps, type ItemState, type ListItem } from './listItem';
 import { itemLookDraw, useNoteLook } from './looks/LookGlyph';
 import { itemGridClass, routeItemClick, useContextTarget, useItemList } from './itemList';
-import { useCompactRows } from './viewMode';
 import { iconPin, iconTrash, iconEditPencil, Check, Folder, LinkSimple, SlidersHorizontal, Upload, FunnelSimple, Files, PILLAR_GLYPHS, Image, MusicNotes, File, FileDashed, HardDrives } from './icons';
-import { Button, EmptyState, IconUpgrade, KindChips, SelectionCountStrip, type KindChip } from './ui';
+import { Button, EmptyState, IconUpgrade, KindPicker, SelectionCountStrip, type KindChip } from './ui';
 import { NewButton } from './NewButton';
 import { HoverLabel } from './HoverLabel';
 import { SelectionToolbar, type SelectionToolbarAction } from './SelectionToolbar';
@@ -53,7 +52,7 @@ import { ListPrefsPopover } from './ListPrefsPopover';
 import { useItemGroups, useToday } from './ListGroupHeader';
 import { proUnlocked } from './demo';
 import { LazyPdfCover, LazyPicture } from './LazyPicture';
-import { IMAGE_REF_RE, isMail, isPdf, isPictureMime, openMediaViewer, type MediaRef } from './mediaRefs';
+import { IMAGE_REF_RE, isMail, isPdf, isPictureMime, isText, openMediaViewer, type MediaRef } from './mediaRefs';
 import { useQuotaBlockedUuids } from './usePendingUploads';
 import { unescapeMarkdownText } from './fileNames';
 import { noteFileLinks } from './vaultBody';
@@ -252,9 +251,9 @@ function hasCoverFileItem(item: FileItem): boolean {
   return isPictureFileItem(item) || isPdfFileItem(item);
 }
 
-/** Anything the viewer can open: a picture, a PDF or a saved email. */
+/** Anything the viewer can open: a picture, a PDF, a saved email or a plain-text file. */
 function isViewableFileItem(item: FileItem): boolean {
-  return hasCoverFileItem(item) || (item.kind === 'attachment' && isMail(item.mime, item.name));
+  return hasCoverFileItem(item) || (item.kind === 'attachment' && (isMail(item.mime, item.name) || isText(item.mime, item.name)));
 }
 
 /** The reference a note stores for this file. */
@@ -316,6 +315,8 @@ interface FilesListProps {
   /** Copy the shortcut to a standalone file item. */
   onCopyShortcut: (noteId: string) => void;
   onUploadFiles: () => void;
+  /** Called when the user drops OS files directly onto the Files pane (#1088). */
+  onDropFiles?: (files: File[]) => void;
   mobileTabIndex?: number;
   quotaUsedBytes: number;
   quotaMaxBytes: number;
@@ -363,10 +364,8 @@ interface FilesListProps {
   onBulkMoveToFolder: () => void;
   foldersUnlocked: boolean;
   onBulkTrash: () => void;
-  /** All existing tags (for the tag picker in SelectionToolbar). */
-  allTags?: [string, number][];
-  /** Bulk-add a tag to all selected notes. */
-  onBulkTag: (tag: string) => void;
+  /** Open the bulk tag picker for all selected notes. */
+  onBulkTag: () => void;
   /** Right-click on a file row - opens the per-file context menu. */
   onContextMenu: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   /** Per-file actions for the context menu. */
@@ -445,6 +444,7 @@ export function FilesList({
   onRenameFile,
   onCopyShortcut,
   onUploadFiles,
+  onDropFiles,
   mobileTabIndex,
   quotaUsedBytes,
   quotaMaxBytes,
@@ -479,7 +479,6 @@ export function FilesList({
   onToggleStar,
   onTrash,
   isNoteStarred,
-  allTags,
   onBulkTag,
   listPrefs,
   viewMode,
@@ -502,6 +501,35 @@ export function FilesList({
     onListPrefsChange(setPillarPrefs(listPrefsStore, 'files', updated));
   };
   const [sortOpen, setSortOpen] = useState(false);
+  const [dragOverFiles, setDragOverFiles] = useState(false);
+
+  function isOsFileDrag(e: DragEvent): boolean {
+    return !!onDropFiles && (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('application/x-moz-file'));
+  }
+
+  function handlePaneDragEnterOrOver(e: DragEvent) {
+    if (!isOsFileDrag(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    if (!dragOverFiles) setDragOverFiles(true);
+  }
+
+  function handlePaneDragLeave(e: DragEvent) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const { clientX: x, clientY: y } = e;
+    if (x <= r.left || x >= r.right || y <= r.top || y >= r.bottom) {
+      setDragOverFiles(false);
+    }
+  }
+
+  function handlePaneDrop(e: DragEvent) {
+    if (!onDropFiles) return;
+    const dropped = Array.from(e.dataTransfer.files);
+    if (!isOsFileDrag(e) && dropped.length === 0) return;
+    e.preventDefault();
+    setDragOverFiles(false);
+    if (dropped.length > 0) onDropFiles(dropped);
+  }
 
   // Read sort from shared prefs. Map 'modified' → editedAt, 'title' → name.
   const sortField = listPrefs.sortField;
@@ -758,7 +786,7 @@ export function FilesList({
   /** A file item no note uses. A file inside a note is in use by that note. */
   const isUnused = useCallback((f: FileItem) => {
     const use = f.standalone ? fileUses.get(f.noteId) : undefined;
-    return !!use && use.ids.length === 0 && use.hidden === 0;
+    return !!use && use.ids.length === 0 && use.hidden === 0 && (use.templateIds?.length ?? 0) === 0;
   }, [fileUses]);
   /** The chips, each with the glyph its rows wear and its count before the type filter. */
   const kindChips = useMemo((): KindChip<FileType>[] => {
@@ -846,7 +874,6 @@ export function FilesList({
   // search, folder or tag - starts at its top.
   const list = useItemList([filter, search, activeFolderName, activeTag, showNote], revealTotal, place);
   const pull = usePullToSync(list.ref, true);
-  const compactRows = useCompactRows();
 
   /**
    * A standalone file drags its note onto a sidebar folder or tag: the file
@@ -972,7 +999,19 @@ export function FilesList({
   }, [selectedFileIds, filtered, isPro, t]);
 
   return (
-    <div className="flex flex-col h-full">
+    <div
+      className="relative flex flex-col h-full"
+      onDragEnter={handlePaneDragEnterOrOver}
+      onDragOver={handlePaneDragEnterOrOver}
+      onDragLeave={handlePaneDragLeave}
+      onDrop={handlePaneDrop}
+    >
+      {dragOverFiles && (
+        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-accent bg-surface-2/90 backdrop-blur-[1px]">
+          <Upload size={28} className="text-accent" aria-hidden="true" />
+          <p className="text-body font-medium text-pn">{t('filesList.dropToUpload')}</p>
+        </div>
+      )}
       {/* ── Header bar - matches NotesList h-14 pattern ──────────── */}
       {selectedFileIds.size > 0 ? (
         <SelectionToolbar
@@ -989,7 +1028,6 @@ export function FilesList({
           onDelete={onBulkTrash}
           onRestore={() => {}}
           onDeleteForever={() => {}}
-          allTags={allTags}
           extraActions={pdfSelectionActions}
         />
       ) : (
@@ -1030,13 +1068,17 @@ export function FilesList({
         />
       )}
 
-      {/* ── Type filter chips: the Vault's kind chips (ui-patterns.md section 190) ── */}
-      <KindChips kinds={kindChips} value={filter} onChange={setFilter} tabIndex={mobileTabIndex} />
-
       {/* ── Search row + sort button - matches NotesList layout ───── */}
       <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
         <div className="flex items-stretch gap-2">
-          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-start">
+          <ListSearchInput
+            inputRef={searchInputRef}
+            tabIndex={mobileTabIndex}
+            value={search}
+            onChange={setSearch}
+            placeholder={t('filesList.searchPlaceholder')}
+          />
+          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-end">
           <button
             ref={sortBtnRef}
             type="button"
@@ -1053,13 +1095,6 @@ export function FilesList({
             <FunnelSimple />
           </button>
           </HoverLabel>
-          <ListSearchInput
-            inputRef={searchInputRef}
-            tabIndex={mobileTabIndex}
-            value={search}
-            onChange={setSearch}
-            placeholder={t('filesList.searchPlaceholder')}
-          />
         </div>
         {sortOpen && (
           <ListPrefsPopover
@@ -1067,7 +1102,7 @@ export function FilesList({
             onChange={onListPrefsChange}
             onClose={() => setSortOpen(false)}
             anchorRef={sortBtnRef}
-            className="absolute start-3 top-full mt-1"
+            className="absolute end-3 top-full mt-1"
             titleLabel={t('filesList.sortName')}
             pillar="files"
             showSizeToggle
@@ -1075,6 +1110,9 @@ export function FilesList({
           />
         )}
       </div>
+
+      {/* ── Type filter picker: below the search row, matching Vault & Canvas ── */}
+      <KindPicker label={t('filesList.filterLabel')} kinds={kindChips} value={filter} onChange={setFilter} tabIndex={mobileTabIndex} />
 
       {/* ── Storage, folded behind one row like the Today row of the note
           lists: the gauge that opens Settings > Storage, and under it the
@@ -1134,9 +1172,8 @@ export function FilesList({
             onClearTag={onClearTag}
           />
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full px-6 py-12">
+          <div>
             <EmptyState
-              flush
               icon={<Folder weight="duotone" aria-hidden="true" />}
               title={
                 search.trim()
@@ -1213,7 +1250,7 @@ export function FilesList({
               // blob is kept local because it does not fit the quota.
               const localOnly = quotaBlockedUuids.has(item.uuid);
               const flags: ItemFlag[] = [];
-              if (isFilePinned(item) && selectedFileIds.size === 0) flags.push('pinned');
+              if (isFilePinned(item) && selectedFileIds.size === 0 && !grouping.pinnedGroup) flags.push('pinned');
               if (item.pinProtected) flags.push('pinProtected');
               if (item.locked) flags.push('readOnly');
               if (localOnly) flags.push('localOnly');
@@ -1243,8 +1280,8 @@ export function FilesList({
               if (!isImageBg) {
                 const gated = gatedNow.has(item.noteId);
                 const listItem: Omit<ListItem, 'look'> = {
-                  icon: <FileTileIcon mime={item.mime} />,
-                  glyph: <CardGlyph type="file" />,
+                  // The kind of file, which a note behind the PIN does not give away.
+                  glyph: listPrefs.showIcon ? <CardGlyph type="file" override={gated ? undefined : fileGlyph(item.mime)} /> : null,
                   title: item.label,
                   // The type word only for a standalone file; a file inside a
                   // note names that note. A note the PIN still guards shows
@@ -1257,9 +1294,9 @@ export function FilesList({
                     : null,
                   // One switch governs the size on every row and tile.
                   size: listPrefs.showSize && item.size > 0 ? formatBytes(item.size) : null,
-                  flags,
-                  chips: listPrefs.showTags ? <TagChips tags={item.tags} folderId={item.folderId} /> : null,
-                  ribbon: null,
+                  flags: shownFlags(flags, listPrefs.showStatus),
+                  // Null when the row draws no chip, so the row knows its last line.
+                  chips: listPrefs.showTags && (item.tags.length > 0 || (!!item.folderId && fallbackFolderNames.has(item.folderId))) ? <TagChips tags={item.tags} folderId={item.folderId} /> : null,
                 };
                 return (
                   <FileEntry
@@ -1267,7 +1304,6 @@ export function FilesList({
                     item={listItem}
                     file={item}
                     grid={viewMode === 'grid'}
-                    compact={compactRows}
                     state={{ selectionMode: selectedFileIds.size > 0, selected: isSelected, open: isOpen, contextTarget: contextTargetId === fk }}
                     rootProps={rootProps}
                     onToggleSelect={(e) => {
@@ -1300,7 +1336,7 @@ export function FilesList({
                   <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/85 via-black/30 to-black/10" />
                   <div className="absolute inset-x-0 bottom-0 p-2.5">
                     <div className="text-compact font-semibold text-white truncate flex items-center gap-1.5">
-                      <ItemFlags flags={flags} size={11} onImage />
+                      <ItemFlags flags={shownFlags(flags, listPrefs.showStatus)} size={11} onImage />
                       <span data-slot="title" className="truncate" dir="auto">{item.label}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-0.5">
@@ -1365,11 +1401,10 @@ export function FilesList({
  * the color of the parent note's tags or folder, which a file shares with it.
  * Spec: docs/internal/plans/list-grid-parity.md (section 5)
  */
-function FileEntry({ item, file, grid, compact, state, rootProps, onToggleSelect }: {
+function FileEntry({ item, file, grid, state, rootProps, onToggleSelect }: {
   item: Omit<ListItem, 'look'>;
   file: FileItem;
   grid: boolean;
-  compact: boolean;
   state: ItemState;
   rootProps: ItemRootProps;
   onToggleSelect: (e: React.MouseEvent) => void;
@@ -1379,7 +1414,7 @@ function FileEntry({ item, file, grid, compact, state, rootProps, onToggleSelect
   return (
     <Layout
       as="button"
-      item={applyCompactRows({ ...item, look: look ? { color: look.color, style: look.style, css: itemLookDraw(look).row } : null }, compact)}
+      item={{ ...item, look: look ? { color: look.color, style: look.style, css: itemLookDraw(look).row } : null }}
       state={state}
       rootProps={rootProps}
       onToggleSelect={onToggleSelect}

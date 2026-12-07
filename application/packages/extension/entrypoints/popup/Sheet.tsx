@@ -12,7 +12,7 @@ import { bindingKeyText } from '@web/shortcutMatch';
 import { IconButton } from '@web/ui/Button';
 import { DashedAddButton } from '@web/ui/DashedAddButton';
 import { FieldLabel } from '@web/formFields';
-import { CustomFieldEditor } from '@web/CustomFieldEditor';
+import { CustomFieldList } from '@web/CustomFieldEditor';
 import { newLoginField, type LoginField } from '@web/loginExtras';
 import { SETTINGS_HELP } from '@web/settingsUI';
 import { isValidExpiryDay } from '@web/vaultExpiry';
@@ -143,27 +143,19 @@ export function VaultCustomFields({ fields, onChange, appendOnly, types = EXTENS
   return (
     <div>
       <FieldLabel icon={<Tag />}>{t('auth:loginForm.customFieldsLabel')}</FieldLabel>
-      {fields.length > 0 && (
-        <div className="space-y-2">
-          {fields.map((f) => (
-            <CustomFieldEditor
-              key={f.id}
-              field={f}
-              types={types}
-              locked={false}
-              noTextAssist
-              nameMax={INBOX_CUSTOM_FIELD_LIMITS.label}
-              valueMax={INBOX_CUSTOM_FIELD_LIMITS.value}
-              onChange={(patch) => onChange(fields.map((x) => (x.id === f.id ? { ...x, ...patch } : x)))}
-              onRemove={() => onChange(fields.filter((x) => x.id !== f.id))}
-              onGenerate={onGenerateField ? () => onGenerateField(f) : undefined}
-              revealSignal={revealSignals?.[f.id]}
-              copy={copy}
-              copied={copiedId}
-            />
-          ))}
-        </div>
-      )}
+      <CustomFieldList
+        fields={fields}
+        types={types}
+        locked={false}
+        noTextAssist
+        nameMax={INBOX_CUSTOM_FIELD_LIMITS.label}
+        valueMax={INBOX_CUSTOM_FIELD_LIMITS.value}
+        onChange={onChange}
+        onGenerate={onGenerateField}
+        revealSignals={revealSignals}
+        copy={copy}
+        copied={copiedId}
+      />
       {fields.length < INBOX_CUSTOM_FIELD_LIMITS.count && (
         <DashedAddButton
           fullWidth

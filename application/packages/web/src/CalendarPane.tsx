@@ -2,7 +2,7 @@ import { useMenuInBar } from './useIsMobile';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BellSimple, Calendar, Columns, Download, Gear, Gift, Globe, GridNine, List, ListDashes, Repeat, Ruler } from './icons';
-import { SPACE_ICONS } from './SpaceSwitch';
+import { SpaceGlyph } from './SpaceSwitch';
 import { typeGlyph } from './NoteRow';
 import { Switch } from './Switch';
 import { HoverLabel } from './HoverLabel';
@@ -20,12 +20,12 @@ import { intlLocale } from './languages';
 import { isItemDrag, readItemDrag, writeItemDrag } from './itemDrag';
 import { usePopoverPosition } from './usePopoverPosition';
 import { useEscapeToClose } from './useEscapeToClose';
-import type { DayEntry, DayIndex, DayKind } from './notesViewUtils';
-import type { Space } from './spaces';
+import type { DayEntry, DayIndex } from './notesViewUtils';
 import type { CalendarPillar } from './notesView/useCalendarPillar';
 import { dayNumber } from './schedule';
-import { setHiddenKinds, useHiddenKinds } from './calendarLegend';
+import { CALENDAR_KINDS, filterDayIndex, setHiddenKinds, useHiddenKinds } from './calendarLegend';
 import { DayMarks, TrackersMenu, type CalendarTrackers } from './CalendarTrackers';
+import { SubscribedFeedsMenu, type FeedsControl } from './calendarFeedUI';
 
 /**
  * The Calendar pillar's editor pane: Day, Week or Month over one index. The
@@ -49,10 +49,6 @@ type CalendarMove = { id: string; occurrence?: string; days: number; time?: stri
 
 const CHIP_PX = 18;
 const NUMBER_PX = 28;
-
-// ── The legend: which types show, per device (calendarLegend.ts) ─────
-
-const LEGEND: readonly DayKind[] = ['event', 'note', 'task', 'journal', 'contact', 'vault'];
 
 // ── Drag helpers ──────────────────────────────────────────────────────
 
@@ -114,7 +110,6 @@ type ItemMenu = ((e: React.MouseEvent, entry: DayEntry) => void) | undefined;
 function Chip({ entry, day, mixed, onOpen, onMenu }: { entry: DayEntry; day: string; mixed: boolean; onOpen: (e: DayEntry) => void; onMenu: ItemMenu }) {
   const { t } = useTranslation(['shell', 'common']);
   const title = entry.title || t('common:state.untitled');
-  const SpaceGlyph = mixed && entry.space === 'work' ? SPACE_ICONS.work : null;
   const when = entry.time ? timeLabel(day, entry.time) : '';
   const { row } = useEntryLook(entry);
   return (
@@ -134,7 +129,7 @@ function Chip({ entry, day, mixed, onOpen, onMenu }: { entry: DayEntry; day: str
       <span data-slot="title" dir="auto" className="min-w-0 truncate">{title}</span>
       {entry.alerted && <BellSimple size={10} aria-hidden="true" className="shrink-0 text-accent" />}
       {entry.repeating && <Repeat size={10} aria-hidden="true" className="shrink-0 text-accent" />}
-      {SpaceGlyph && <SpaceGlyph size={10} aria-hidden="true" className="shrink-0 text-accent" />}
+      {mixed && entry.space !== null && entry.space !== 'personal' && <SpaceGlyph space={entry.space} size={10} className="shrink-0 text-accent" />}
     </button>
   );
 }
@@ -197,7 +192,7 @@ function Bars({ days, index, hidden, onOpen, onMenu, top, weekCol, passThrough =
                 <span data-slot="icon" className="inline-flex shrink-0"><EntryGlyph entry={b.entry} /></span>
                 <span data-slot="title" dir="auto" className="min-w-0 truncate">{title}</span>
                 {b.entry.repeating && <RepeatGlyph entry={b.entry} />}
-                {b.entry.space === 'work' && <SPACE_ICONS.work size={10} aria-hidden="true" className="shrink-0 ms-auto text-pn-muted" />}
+                {b.entry.space !== null && b.entry.space !== 'personal' && <SpaceGlyph space={b.entry.space} size={10} className="shrink-0 ms-auto text-pn-muted" />}
               </button>
               {!b.contEnd && b.entry.kind !== 'contact' && !b.entry.feed && b.entry.taskLine === undefined && (
                 <span
@@ -260,6 +255,10 @@ type Props = {
   onDayMenu?: (e: React.MouseEvent, day: string) => void;
   /** Create on a day, at a time and to an end time when given. */
   onAdd: (day: string, time?: string, timeEnd?: string) => void;
+  /** Optional Ninja quick-add trigger beside a month cell's plus button. */
+  onQuickAdd?: (day: string) => void;
+  /** Highlighted time range kept visible on Day/Week view while creating. */
+  pendingDraft?: { day: string; start: string; end: string } | null;
   onMove: (move: CalendarMove) => void;
   onResize: (id: string, occurrence: string | undefined, end: string) => void;
   /** List rows dropped on a day (and an hour). */
@@ -278,17 +277,16 @@ type Props = {
   onSettings?: () => void;
   /** The trackers shown on the days, and the legend's switches for them. */
   trackers?: CalendarTrackers | null;
+  /** Subscribed WebCal feeds, for the legend's quick Calendars menu (#1106). */
+  feeds?: FeedsControl | null;
 };
 
-export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayMenu, onAdd, onMove, onResize, onDropItems, weekNumbers, firstHour, onMenu, agenda, onImport, onSettings, trackers = null }: Props) {
+export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayMenu, onAdd, onQuickAdd, pendingDraft, onMove, onResize, onDropItems, weekNumbers, firstHour, onMenu, agenda, onImport, onSettings, trackers = null, feeds = null }: Props) {
   const { t } = useTranslation(['shell', 'notes']);
   const { mode, setMode, focus, setFocus, goToday } = pillar;
   const hiddenKinds = useHiddenKinds();
   const hidden = (e: DayEntry) => hiddenKinds.has(e.kind);
-  const shown = useMemo<DayIndex>(() => ({
-    has: (day) => index.entriesOf(day).some((e) => !hiddenKinds.has(e.kind)),
-    entriesOf: (day) => index.entriesOf(day).filter((e) => !hiddenKinds.has(e.kind)),
-  }), [index, hiddenKinds]);
+  const shown = useMemo(() => filterDayIndex(index, hiddenKinds), [index, hiddenKinds]);
   const locale = intlLocale();
   const weekStart = useWeekStart();
   const today = toLocalIso(new Date());
@@ -382,7 +380,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
             aria-pressed={mode === m}
             aria-label={t(`calendar.views.${m}`)}
             onClick={() => setMode(m)}
-            className={`${settingsSegClass(mode === m)} inline-flex items-center gap-1.5 !h-6 !py-0 !px-1.5 @min-[420px]/calhead:!px-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40`}
+            className={`${settingsSegClass(mode === m)} inline-flex items-center gap-1.5 !h-6 !py-0 !px-1.5 @min-[420px]/calhead:!px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40`}
           >
             <Icon aria-hidden="true" />
             <span aria-hidden="true" className="hidden @min-[420px]/calhead:inline">{t(`calendar.views.${m}`)}</span>
@@ -397,7 +395,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
   const legend = (
     <div className="w-full flex flex-wrap items-center gap-x-4 gap-y-1">
     <div role="group" aria-label={t('calendar.legendLabel')} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {LEGEND.map((kind) => {
+      {CALENDAR_KINDS.map((kind) => {
         const off = hiddenKinds.has(kind);
         const { Icon } = typeGlyph(kind);
         const Glyph = kind === 'contact' ? Gift : Icon;
@@ -418,6 +416,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
         );
       })}
       {trackers && trackers.choices.length > 0 && <TrackersMenu trackers={trackers} />}
+      {feeds && <SubscribedFeedsMenu feeds={feeds} onSettings={onSettings} />}
     </div>
     </div>
   );
@@ -428,8 +427,8 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
   // Time > Calendar, where the subscribed calendars are (#811: one place for
   // them, in place of a Subscribe window of its own). The day counter's tool
   // comes first and hides last (under 316px; a shift-click on a day and the
-  // day's menu still start it). Import shows from 636px and the gear from
-  // 672px: narrower, they took the month title's room (#815, measured with
+  // day's menu still start it). Import shows from 660px and the gear from
+  // 696px: narrower, they took the month title's room (#815, measured with
   // the view switch's labels); Settings is their way in.
   // Spec: docs/internal/issues/0548.md (Spec, the calendar's door), docs/internal/specs/calendar-pillar-spec.md (section 14)
   const settingsLabel = `${t('contextMenu.settings')}: ${t('notes:settings.calendarLabel')}`;
@@ -450,10 +449,10 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
     </HoverLabel>
   );
   const headerEnd = (
-    <span className="flex items-center gap-2">
+    <span className="flex items-center gap-1.5">
       {countTool}
       {onImport && (
-        <HoverLabel label={t('calendar.importLabel')} position="below-end" className="hidden @min-[636px]/calhead:block">
+        <HoverLabel label={t('calendar.importLabel')} position="below-end" className="hidden @min-[660px]/calhead:block">
           <button
             type="button"
             onClick={onImport}
@@ -465,7 +464,7 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
         </HoverLabel>
       )}
       {onSettings && (
-        <HoverLabel label={settingsLabel} position="below-end" className="hidden @min-[672px]/calhead:block">
+        <HoverLabel label={settingsLabel} position="below-end" className="hidden @min-[696px]/calhead:block">
           <button
             type="button"
             onClick={onSettings}
@@ -550,14 +549,27 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
         onPick={(day) => { setFocus(day); setMode('day'); }}
         onToday={goToday}
         onAdd={(day) => onAdd(day)}
+        onQuickAdd={onQuickAdd}
         headerEnd={headerEnd}
         headerBelow={<>{legend}{countStrip}</>}
         counter={counter}
         headerStart={headerStart}
         weekNumbers={weekNumbers}
         drop={drop}
-        {...(trackers && trackers.shown.length > 0 ? {
-          renderDayBadge: (day: string) => <DayMarks day={day} marks={trackers.marks(day)} onOpenEntry={trackers.onOpenEntry} onOpenStats={trackers.onOpenStats} cell />,
+        {...(trackers && (trackers.shown.length > 0 || trackers.wellnessMark) ? {
+          renderDayBadge: (day: string) => (
+            <DayMarks
+              day={day}
+              marks={trackers.marks(day)}
+              summary={trackers.dayWellness(day)}
+              wellnessMark={trackers.wellnessMark}
+              onOpenEntry={trackers.onOpenEntry}
+              onOpenDay={trackers.onOpenDay}
+              onOpenStats={trackers.onOpenStats}
+              dayEdit={trackers.dayEdit}
+              cell
+            />
+          ),
         } : {})}
         renderDay={(day) => {
           const row = rowLanes.get(day);
@@ -602,15 +614,29 @@ export default function CalendarPane({ index, pillar, onOpen, onItemMenu, onDayM
           firstHour={firstHour}
           scrollRef={pillar.hourScroll}
           renderAllDay={(day) => dayContent(day, shown.entriesOf(day).filter((e) => !e.time || e.taskLine !== undefined), bandLanes, 3, band.hidden.get(day) ?? 0)}
-          {...(trackers && trackers.shown.length > 0 ? {
+          {...(trackers && (trackers.shown.length > 0 || trackers.wellnessMark) ? {
             renderDayHead: (day: string) => {
               const marks = trackers.marks(day);
-              return marks.length ? <DayMarks day={day} marks={marks} onOpenEntry={trackers.onOpenEntry} onOpenStats={trackers.onOpenStats} max={2} /> : null;
+              const summary = trackers.dayWellness(day);
+              return marks.length || (trackers.wellnessMark && summary) ? (
+                <DayMarks
+                  day={day}
+                  marks={marks}
+                  summary={summary}
+                  wellnessMark={trackers.wellnessMark}
+                  onOpenEntry={trackers.onOpenEntry}
+                  onOpenDay={trackers.onOpenDay}
+                  onOpenStats={trackers.onOpenStats}
+                  dayEdit={trackers.dayEdit}
+                  max={2}
+                />
+              ) : null;
             },
           } : {})}
           renderBars={(ds) => <Bars days={ds} index={shown} hidden={hidden} onOpen={open} onMenu={onItemMenu} top={4} weekCol="4rem" passThrough={count !== null} />}
           renderCard={(b: TimedBlock, day) => <TimedCard block={b} day={day} onOpen={open} onMenu={onItemMenu} />}
           onCreate={(day, start, end) => onAdd(day, start, end)}
+          pendingDraft={pendingDraft}
           onPickDay={(day) => { setFocus(day); setMode('day'); }}
           counter={counter}
           accepts={accepts}
@@ -657,7 +683,7 @@ function TimedCard({ block, day, onOpen, onMenu }: { block: TimedBlock; day: str
         <span dir="auto" className="min-w-0 truncate">{title}</span>
         {e.alerted && <BellSimple size={10} aria-hidden="true" className="shrink-0 text-pn-muted" />}
         {e.repeating && <RepeatGlyph entry={e} />}
-        {e.space === 'work' && <SPACE_ICONS.work size={10} aria-hidden="true" className="shrink-0 text-pn-muted" />}
+        {e.space !== null && e.space !== 'personal' && <SpaceGlyph space={e.space} size={10} className="shrink-0 text-pn-muted" />}
       </span>
       {start && <span className="pn-timed-time block truncate text-meta text-pn-muted tabular-nums">{end ? `${start} - ${end}` : start}</span>}
     </button>

@@ -90,7 +90,7 @@ export function DeviceLimitModal() {
   };
 
   return (
-    <Modal title={t('deviceLimit.title')} className="max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+    <Modal title={t('deviceLimit.title')} className="max-w-lg p-6 space-y-5 max-h-full overflow-y-auto">
         <p className="text-body text-pn-muted leading-relaxed">
           {t('deviceLimit.body', { limit: auth.limit, count: activeDevices.length })}
         </p>
@@ -220,14 +220,14 @@ export function DeviceLimitModal() {
             <Button
               action="back"
               onClick={cancelLocalOnlyGraduation}
-              className="w-full sm:w-auto"
+              className="w-full"
               disabled={busy !== null || checkoutLoading}
             />
           ) : (
             <Button
               icon={<SignOut aria-hidden="true" />}
               onClick={() => void signOut({ keepUnsyncedNotes: true })}
-              className="w-full sm:w-auto"
+              className="w-full"
               disabled={busy !== null || checkoutLoading}
             >
               {t('settings:account.signOut')}

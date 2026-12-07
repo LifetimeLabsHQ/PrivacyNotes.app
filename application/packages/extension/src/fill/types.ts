@@ -29,6 +29,16 @@ export interface FillRequest {
   code: string;
   /** Wait in this page for the password step after a username-only fill. */
   wait: boolean;
+  /** Inline change-password fill: write only the current password field. */
+  onlyPassword?: boolean;
+  /** Inline 2FA fill: write only the code field(s), leaving username/password untouched. */
+  codeOnly?: boolean;
+  /** Opt-in automatic fill on page load: never overwrite existing non-empty fields or fill codes. */
+  onPageLoad?: boolean;
+}
+
+export interface NewPasswordFillRequest {
+  password: string;
 }
 
 export type FillPart = 'username' | 'password' | 'code';
@@ -50,6 +60,8 @@ export type FillOutcome =
   | 'insecure'
   | 'blockedPage'
   | 'noMatch'
+  /** The tab left the page the window showed: the window must read it again. */
+  | 'pageChanged'
   | 'locked'
   | FillReason;
 
@@ -61,8 +73,87 @@ export interface FillProbeMessage {
   report: FrameReport | null;
 }
 
+/** The fillable fields of an identity item, sent to one chosen frame. The
+ *  SSN, passport and driver license numbers are not among them: fill never
+ *  writes a government ID number, so it never leaves the background. */
+export interface IdentityFillValues {
+  title: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  suffix: string;
+  birthDate: string;
+  username: string;
+  company: string;
+  jobTitle: string;
+  email: string;
+  phone: string;
+  address1: string;
+  address2: string;
+  address3: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+}
+
+export interface IdentityFillRequest {
+  runId: string;
+  identity: IdentityFillValues;
+}
+
+/** A frame's answer to an identity probe: count and focus only, no page values. */
+export interface IdentityProbeReport {
+  count: number;
+  focused: boolean;
+}
+
+export interface IdentityFrameResult {
+  filled: number;
+  reason?: FillReason;
+}
+
+/** The identity probe message a frame sends to the background. */
+export interface FillIdentityProbeMessage {
+  type: 'fillIdentityProbe';
+  runId: string;
+  report: IdentityProbeReport | null;
+}
+
+/** Pick the 18 fillable string fields from any identity record. */
+export function identityFillValues(src: IdentityFillValues): IdentityFillValues {
+  return {
+    title: src.title,
+    firstName: src.firstName,
+    middleName: src.middleName,
+    lastName: src.lastName,
+    suffix: src.suffix,
+    birthDate: src.birthDate,
+    username: src.username,
+    company: src.company,
+    jobTitle: src.jobTitle,
+    email: src.email,
+    phone: src.phone,
+    address1: src.address1,
+    address2: src.address2,
+    address3: src.address3,
+    city: src.city,
+    state: src.state,
+    postalCode: src.postalCode,
+    country: src.country,
+  };
+}
+
+/** True when at least one fillable identity field has non-whitespace text. */
+export function hasIdentityFillValues(src: IdentityFillValues): boolean {
+  return Object.values(identityFillValues(src)).some((v) => v.trim().length > 0);
+}
+
 /** What the script puts on the isolated world's global for the background's calls. */
 export interface FillApi {
-  probe(runId: string): void;
+  probe(runId: string): boolean;
   fill(request: FillRequest): Promise<FrameResult>;
+  fillNewPassword(request: NewPasswordFillRequest): Promise<FrameResult>;
+  probeIdentity(runId: string): boolean;
+  fillIdentity(request: IdentityFillRequest): Promise<IdentityFrameResult>;
 }

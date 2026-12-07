@@ -32,6 +32,10 @@
       "configured": "Úložiště je plné. Některé poznámky se nepodařilo synchronizovat. Uvolni místo, nebo si přidej další úložiště.",
       "unconfigured": "Úložiště je plné. Některé poznámky se nepodařilo synchronizovat. Uvolni místo promazáním poznámek."
     },
+    "itemLimit": {
+      "free": "Bylo dosaženo limitu položek ({{freeLimit}} položek). Některé nové položky se nepodařilo synchronizovat. Vysypej koš, smaž položky nebo přejdi na Pro, kde můžeš mít až {{proLimit}} položek.",
+      "pro": "Bylo dosaženo limitu položek ({{proLimit}} položek). Některé nové položky se nepodařilo synchronizovat. Místo uvolníš, když vysypeš koš nebo položky smažeš navždy."
+    },
     "deletedSpace": "Místo po smazaných souborech se vrátí zhruba den po jejich smazání.",
     "manageStorage": "Správa úložiště",
     "viewUsage": "Zobrazit využití"

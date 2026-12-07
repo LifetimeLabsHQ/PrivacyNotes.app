@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+    />
+    <title>PrivacyNotes autofill</title>
+    <style>
+      :root { --pn-accent: #2563eb; --pn-accent-soft: rgba(37, 99, 235, 0.12); }
+      :root[data-theme='dark'] { --pn-accent: #60a5fa; --pn-accent-soft: rgba(96, 165, 250, 0.16); }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { background: transparent; overflow: hidden; user-select: none; }
+      .pn-btn-root { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+      .pn-field-btn { width: 100%; height: 100%; border: 0; border-radius: 20%; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: filter 120ms ease, transform 120ms ease; }
+      .pn-field-btn:hover, .pn-field-btn[aria-expanded='true'] { filter: brightness(1.08); }
+      .pn-field-btn:active { transform: scale(0.95); }
+      .pn-field-btn:focus-visible { outline: 2px solid var(--pn-accent); outline-offset: -2px; }
+      .pn-field-btn svg { width: 100%; height: 100%; display: block; }
+      @media (prefers-reduced-motion: reduce) { .pn-field-btn { transition: none; } }
+    </style>
+    <script defer src="inline-button.js"></script>
+  </head>
+  <body>
+    <div id="root" class="pn-btn-root"></div>
+  </body>
+</html>

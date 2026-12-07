@@ -18,7 +18,7 @@
 import { lazy, Suspense, useState, useCallback, useRef, useEffect, useLayoutEffect } from 'react';
 import { estimateBlobBytes, mimeToLabel } from './notesViewUtils';
 import { useTranslation } from 'react-i18next';
-import { saveBlob } from './saveFile';
+import type { SaveResult } from './saveFile';
 import { Node, mergeAttributes, type Editor as TipTapEditor } from '@tiptap/core';
 import { ReactNodeViewRenderer, NodeViewWrapper } from '@tiptap/react';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -28,13 +28,13 @@ import { AttachmentStore, type AttachmentMeta, type DecryptedAttachment } from '
 import { validateAttachment, isImageFile, formatFileSize } from './attachmentValidation';
 import { PRO_BASE_STORAGE_BYTES } from './pricing';
 import { currentImageOptions, isSupportedImage, processImage } from './imageProcessing';
-import { isMail, isPdf, isPictureMime, openMediaViewerInDoc } from './mediaRefs';
+import { isMail, isPdf, isPictureMime, isText, openMediaViewerInDoc } from './mediaRefs';
 import { HoverLabel, ProTip } from './HoverLabel';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from './ContextMenu';
 import { suppressSoftKeyboard } from './softKeyboard';
 import { useNearScreen } from './useNearScreen';
 import { useBlobQuotaBlocked } from './usePendingUploads';
-import { MusicNotes, VideoCamera, Image, Archive, File as FileGlyph, Pause, Play, Check, Copy, Download, Eye, MagicWand, PencilSimple, SlidersHorizontal, TextAlignLeft, TextT, Waveform, X } from './icons';
+import { MusicNotes, VideoCamera, Image, Archive, File as FileGlyph, FileText, Pause, Play, Check, Copy, Download, Eye, MagicWand, PencilSimple, SlidersHorizontal, TextAlignLeft, TextT, Waveform, X } from './icons';
 import { openPdfEditor } from './pdf/pdfEditorBridge';
 import { pluginsShown } from './onDeviceAi';
 import { canAddText, cleanupShown, cleanupSubjects, editorNote, openPluginSheet, voiceShown, type AudioAttrs } from './plugins/pluginDoors';
@@ -46,10 +46,12 @@ import { DeleteButton } from './ui/DeleteButton';
 import { Callout, FeedbackButton, Snackbar, Spinner } from './ui/feedback';
 import { RangeSlider } from './ui/RangeSlider';
 import { isBlobDamaged } from './blobDamaged';
+import { formatBytes } from './formatBytes';
 import { formatDuration } from './formatDuration';
 import {
   FILE_NAME_MAX_LENGTH,
   cleanFileName,
+  cleanMimeType,
   escapeMarkdownText,
   joinFileName,
   subscribeToAttachmentNames,
@@ -131,7 +133,7 @@ function claimPendingRename(uuid: string | null): boolean {
 // ------------------------------------------------------------------
 
 /** SVG icon for file type - replaces emoji for a cleaner look. */
-function FileTypeIcon({ mime, size = 18 }: { mime: string; size?: number }) {
+function FileTypeIcon({ mime, text = false, size = 18 }: { mime: string; text?: boolean; size?: number }) {
   // Audio
   if (mime.startsWith('audio/')) {
     return <MusicNotes size={size} />;
@@ -147,6 +149,10 @@ function FileTypeIcon({ mime, size = 18 }: { mime: string; size?: number }) {
   // Archive
   if (mime === 'application/zip' || mime.includes('compressed') || mime.includes('archive')) {
     return <Archive size={size} />;
+  }
+  // Plain text
+  if (text || mime.startsWith('text/')) {
+    return <FileText size={size} />;
   }
   // Default: generic file
   return <FileGlyph size={size} />;
@@ -193,6 +199,7 @@ export function showsFileCard(fileNote: boolean, doc: ProseMirrorNode): boolean 
 // on the way to the first render.
 const PdfCover = lazy(() => import('./PdfPages').then((m) => ({ default: m.PdfCover })));
 const MailCover = lazy(() => import('./MailView').then((m) => ({ default: m.MailCover })));
+const TextCover = lazy(() => import('./TextView').then((m) => ({ default: m.TextCover })));
 
 /**
  * The file itself, on the card a Files upload opens as: a picture at its
@@ -202,18 +209,19 @@ const MailCover = lazy(() => import('./MailView').then((m) => ({ default: m.Mail
  *
  * Spans rather than divs throughout, because this is the content of a button.
  */
-function FilePreview({ uuid, pdf, mail, name, onOpen, onDamaged }: {
+function FilePreview({ uuid, pdf, mail, text, name, onOpen, onDamaged }: {
   uuid: string;
   pdf: boolean;
   mail: boolean;
+  text: boolean;
   name: string;
   onOpen: () => void;
   /** The picture's bytes do not open; the chip shows that state in place of this card. */
   onDamaged: () => void;
 }) {
   const { t } = useTranslation('media');
-  // A PDF and a mail are read from their bytes; only a picture has a URL.
-  const fromBytes = pdf || mail;
+  // A PDF, mail or plain-text file is read from its bytes; only a picture has a URL.
+  const fromBytes = pdf || mail || text;
   const [url, setUrl] = useState<string | null>(() => (fromBytes ? null : cachedAttachmentUrl(uuid)));
   const [missing, setMissing] = useState(false);
   // Fig 9's line for an account in its own storage; null keeps "Image not found".
@@ -246,11 +254,15 @@ function FilePreview({ uuid, pdf, mail, name, onOpen, onDamaged }: {
       onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
       onClick={(e) => { e.stopPropagation(); onOpen(); }}
       aria-label={t('attachment.view')}
-      className={`block w-full bg-surface-1 ${mail ? 'cursor-pointer' : 'cursor-zoom-in'} outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${BUTTON_CONTENT}`}
+      className={`block w-full bg-surface-1 ${mail || text ? 'cursor-pointer' : 'cursor-zoom-in'} outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${BUTTON_CONTENT}`}
     >
       {mail ? (
         <Suspense fallback={<span className="block py-10" />}>
           <MailCover uuid={uuid} />
+        </Suspense>
+      ) : text ? (
+        <Suspense fallback={<span className="block py-10" />}>
+          <TextCover uuid={uuid} />
         </Suspense>
       ) : pdf ? (
         <Suspense fallback={<span className="block py-16" />}>
@@ -549,7 +561,8 @@ function EncryptedAttachmentView({
   const isPicture = Boolean(uuid) && isPictureMime(mimetype || '');
   const isPdfFile = Boolean(uuid) && isPdf(mimetype || '', filename || '');
   const isMailFile = Boolean(uuid) && isMail(mimetype || '', filename || '');
-  const viewable = isPicture || isPdfFile || isMailFile;
+  const isTextFile = Boolean(uuid) && isText(mimetype || '', filename || '');
+  const viewable = isPicture || isPdfFile || isMailFile || isTextFile;
   // A Files note that holds one file shows that file, not only its name, and
   // reads as a list once it holds a second. The count follows every edit, so
   // a file dropped into the note turns the card back into a row at once.
@@ -655,9 +668,9 @@ function EncryptedAttachmentView({
     try {
       const store = getAttachmentStore();
       if (!store) { setError(t('attachment.fileNotFound')); return; }
-      let attachment: Awaited<ReturnType<typeof store.getAttachment>>;
+      let saved: SaveResult | null;
       try {
-        attachment = await store.getAttachment(uuid);
+        saved = await store.saveAttachmentToDisk(uuid, filename || 'download');
       } catch (err) {
         if (isBlobDamaged(err)) throw err;
         setError(readError(err));
@@ -665,12 +678,9 @@ function EncryptedAttachmentView({
       }
       // Not cached and not on the server: the blob never uploaded from
       // its origin device. Explain instead of "File not found" (#151).
-      if (!attachment) { setMissingRemote(true); return; }
+      if (!saved) { setMissingRemote(true); return; }
       setMissingRemote(false);
       setDamaged(false);
-      const mime = attachment.meta.mime || 'application/octet-stream';
-      const blob = new Blob([attachment.data as BlobPart], { type: mime });
-      const saved = await saveBlob(blob, filename || 'download');
       // The catch below turns the reason into the message; a dismissed dialog
       // is not a failure.
       if (!saved.ok && saved.reason === 'failed') throw saved.error;
@@ -961,6 +971,47 @@ function EncryptedAttachmentView({
         ...addText,
       })
     : null;
+  // Plain-text files already hold text: copy or insert straight into the note
+  // without needing OCR or downloading first (#1119).
+  const [textNotice, setTextNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!textNotice) return;
+    const timer = setTimeout(() => setTextNotice(null), 3000);
+    return () => clearTimeout(timer);
+  }, [textNotice]);
+  const plainTextAction = isTextFile && uuid
+    ? async (mode: 'copy' | 'add') => {
+        setError(null);
+        try {
+          const { decodeTextBytes, TEXT_INSERT_MAX_BYTES, TEXT_VIEW_MAX_BYTES } = await import('./textDecode');
+          const cap = mode === 'add' ? TEXT_INSERT_MAX_BYTES : TEXT_VIEW_MAX_BYTES;
+          const head = await loadAttachmentHead(uuid, cap);
+          if (!head) { setMissingRemote(true); return; }
+          setMissingRemote(false);
+          setDamaged(false);
+          const decoded = decodeTextBytes(head.data, head.totalBytes, cap);
+          if (decoded.binary) { setError(t('textView.binary')); return; }
+          if (!decoded.text.trim()) { setError(t('textView.empty')); return; }
+          if (mode === 'copy') {
+            await navigator.clipboard.writeText(decoded.text);
+            setTextNotice(t('textView.copied'));
+            return;
+          }
+          const pos = getPos();
+          if (typeof pos !== 'number' || !editor.isEditable) return;
+          insertTextAfter(editor, pos, decoded.text);
+          if (decoded.truncated) {
+            setTextNotice(t('textView.addedTruncated', {
+              shown: formatBytes(decoded.shownBytes),
+              total: formatBytes(decoded.totalBytes),
+            }));
+          }
+        } catch (err) {
+          if (isBlobDamaged(err)) setDamaged(true);
+          else setError(readError(err));
+        }
+      }
+    : null;
   // Voice to text on a recording or an imported audio file (free, D25; not
   // in iOS browsers, D24). Spec: docs/internal/plans/plugins.md (section 6.6)
   const audioText = isAudio && uuid && voiceShown()
@@ -1058,12 +1109,25 @@ function EncryptedAttachmentView({
       </Callout>
   ) : null;
   // Text in pictures has its own labelled button (owner, 2026-11-18): in the
-  // menu nobody found it.
+  // menu nobody found it. Plain-text files share the same Copy / Add menu,
+  // free and without plugins (#1119).
+  const hasTextTool = Boolean(pdfText || plainTextAction);
   const openTextMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (!pdfText) return;
-    const items: ContextMenuItem[] = [{ label: t('copyText'), icon: <TextT size={14} />, pro: !planIsPro(), onSelect: () => pdfText('copy') }];
-    if (addHere) items.push({ label: t('addText'), icon: <TextAlignLeft size={14} />, pro: !planIsPro(), onSelect: () => pdfText('add') });
-    openBelow(e, items);
+    if (pdfText) {
+      const items: ContextMenuItem[] = [{ label: t('copyText'), icon: <TextT size={14} />, pro: !planIsPro(), onSelect: () => pdfText('copy') }];
+      if (addHere) items.push({ label: t('addText'), icon: <TextAlignLeft size={14} />, pro: !planIsPro(), onSelect: () => pdfText('add') });
+      openBelow(e, items);
+      return;
+    }
+    if (!plainTextAction) return;
+    if (!addHere) {
+      void plainTextAction('copy');
+      return;
+    }
+    openBelow(e, [
+      { label: t('copyText'), icon: <TextT size={14} />, onSelect: () => { void plainTextAction('copy'); } },
+      { label: t('addText'), icon: <TextAlignLeft size={14} />, onSelect: () => { void plainTextAction('add'); } },
+    ]);
   };
   function openBelow(e: React.MouseEvent<HTMLButtonElement>, items: ContextMenuItem[]) {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1112,6 +1176,7 @@ function EncryptedAttachmentView({
   ) : (
     <FileTypeIcon
       mime={mimetype || (isPdfFile ? 'application/pdf' : 'application/octet-stream')}
+      text={isTextFile}
       size={showPreview ? 18 : 20}
     />
   );
@@ -1125,15 +1190,15 @@ function EncryptedAttachmentView({
   const primaryDownload = !viewable && !playable;
   const proMark = !planIsPro();
   const cleaning = !!cleanJob && (cleanJob.status === 'waiting' || cleanJob.status === 'running');
-  const toolSignature = [viewable, pdfEdit, pdfText, primaryDownload, audioText, audioClean, cleaning, editable].map((v) => (v ? 1 : 0)).join('');
-  const labelCount = [viewable, pdfEdit, pdfText, primaryDownload, audioText, cleaning || audioClean].filter(Boolean).length;
+  const toolSignature = [viewable, pdfEdit, hasTextTool, primaryDownload, audioText, audioClean, cleaning, editable].map((v) => (v ? 1 : 0)).join('');
+  const labelCount = [viewable, pdfEdit, hasTextTool, primaryDownload, audioText, cleaning || audioClean].filter(Boolean).length;
   const dropped = useFitsRow(toolRowRef, toolSignature, labelCount);
   // The tool at `index` (0-based, in row order) shows its icon only.
   const iconOnly = (index: number) => index >= labelCount - dropped;
   const labeled: React.ReactNode[] = [];
   if (viewable) labeled.push(<ToolButton key="view" icon={<Eye />} label={t('attachment.view')} compact={iconOnly(labeled.length)} onClick={openViewer} />);
   if (pdfEdit) labeled.push(<ToolButton key="pdfEdit" icon={<SlidersHorizontal />} label={t('common:actions.edit')} pro={proMark} compact={iconOnly(labeled.length)} onClick={pdfEdit} />);
-  if (pdfText) labeled.push(<ToolButton key="text" icon={<TextT />} label={t('text')} pro={proMark} compact={iconOnly(labeled.length)} onClick={openTextMenu} />);
+  if (hasTextTool) labeled.push(<ToolButton key="text" icon={<TextT />} label={t('text')} pro={Boolean(pdfText) && proMark} compact={iconOnly(labeled.length)} onClick={openTextMenu} />);
   if (primaryDownload) labeled.push(<ToolButton key="download" icon={<Download />} label={t('common:updateToast.download')} compact={iconOnly(labeled.length)} disabled={downloading} onClick={() => void handleDownload()} />);
   if (audioText) labeled.push(<ToolButton key="voice" icon={<Waveform />} label={t('transcribe')} compact={iconOnly(labeled.length)} onClick={audioText} />);
   if (cleaning && cleanJob) {
@@ -1205,7 +1270,7 @@ function EncryptedAttachmentView({
                 onPointerDown={(e) => { if (e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view.dom); }}
                 onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                 onClick={(e) => { e.stopPropagation(); openViewer(); }}
-                className={`${tileFace} cursor-zoom-in transition hover:ring-2 hover:ring-accent/60 ${BUTTON_CONTENT}`}
+                className={`${tileFace} ${isMailFile || isTextFile ? 'cursor-pointer' : 'cursor-zoom-in'} transition hover:ring-2 hover:ring-accent/60 ${BUTTON_CONTENT}`}
               >
                 {tileContent}
               </button>
@@ -1403,7 +1468,7 @@ function EncryptedAttachmentView({
         <div className={`rounded-xl border overflow-hidden bg-surface-2 transition ${frameTone}`}>
           {damaged
             ? <div className="p-3">{damagedNotice}</div>
-            : <FilePreview uuid={uuid} pdf={isPdfFile} mail={isMailFile} name={filename || ''} onOpen={openViewer} onDamaged={markDamaged} />}
+            : <FilePreview uuid={uuid} pdf={isPdfFile} mail={isMailFile} text={isTextFile} name={filename || ''} onOpen={openViewer} onDamaged={markDamaged} />}
           {row}
         </div>
       ) : (
@@ -1413,6 +1478,7 @@ function EncryptedAttachmentView({
         </>
       )}
       {cleanNotice && <div className="mt-2">{cleanNotice}</div>}
+      {textNotice && <Snackbar>{textNotice}</Snackbar>}
       {cleanUndo && (
         <Snackbar actionLabel={t('notes:editor.undo')} onAction={undoClean}>
           {t('noiseRemoved')}
@@ -1486,6 +1552,84 @@ async function readAttachmentData(uuid: string): Promise<DecryptedAttachment | n
 /** A decrypted attachment, or null when it is neither here nor on the server. */
 export async function loadAttachmentData(uuid: string): Promise<DecryptedAttachment | null> {
   return readAttachmentData(uuid).catch(() => null);
+}
+
+interface AttachmentHead {
+  meta: AttachmentMeta;
+  data: Uint8Array;
+  totalBytes: number;
+  truncated: boolean;
+}
+
+/**
+ * Read up to `maxBytes` of an attachment's decrypted bytes. Uses the streaming
+ * path when available so multi-gigabyte format 2 text or log files decrypt only
+ * their opening chunk instead of buffering the whole file in RAM. Rethrows
+ * BlobDamagedError so callers can show the damaged-file state.
+ */
+export async function loadAttachmentHead(uuid: string, maxBytes: number): Promise<AttachmentHead | null> {
+  const store = getAttachmentStore();
+  if (!store) return null;
+  if (typeof store.openAttachmentStream === 'function') {
+    try {
+      const stream = await store.openAttachmentStream(uuid);
+      if (!stream) return null;
+      const chunks: Uint8Array[] = [];
+      let collected = 0;
+      let truncated = false;
+      for await (const chunk of stream.chunks) {
+        if (chunk.byteLength === 0) continue;
+        const room = maxBytes - collected;
+        if (room <= 0) {
+          truncated = true;
+          break;
+        }
+        if (chunk.byteLength > room) {
+          chunks.push(chunk.subarray(0, room));
+          collected += room;
+          truncated = true;
+          break;
+        }
+        chunks.push(chunk);
+        collected += chunk.byteLength;
+        if (collected >= maxBytes) {
+          truncated = (stream.meta.size || 0) > maxBytes;
+          break;
+        }
+      }
+      const data = chunks.length === 1 ? new Uint8Array(chunks[0]!) : new Uint8Array(collected);
+      if (chunks.length > 1) {
+        let off = 0;
+        for (const c of chunks) {
+          data.set(c, off);
+          off += c.byteLength;
+        }
+      }
+      const totalBytes = Math.max(stream.meta.size || 0, collected);
+      return { meta: stream.meta, data, totalBytes, truncated: truncated || totalBytes > maxBytes };
+    } catch (err) {
+      if (isBlobDamaged(err)) throw err;
+      return null;
+    }
+  }
+  try {
+    const att = await store.getAttachment(uuid);
+    if (!att) return null;
+    const totalBytes = Math.max(att.meta.size || 0, att.data.byteLength);
+    const truncated = att.data.byteLength > maxBytes || totalBytes > maxBytes;
+    const data = att.data.byteLength > maxBytes ? new Uint8Array(att.data.subarray(0, maxBytes)) : new Uint8Array(att.data);
+    return { meta: att.meta, data, totalBytes, truncated };
+  } catch (err) {
+    if (isBlobDamaged(err)) throw err;
+    return null;
+  }
+}
+
+/** Save a stored attachment directly to disk (streaming format 2 blobs without RAM buffering). */
+export async function saveStoredAttachment(uuid: string, filename?: string): Promise<SaveResult | null> {
+  const store = getAttachmentStore();
+  if (!store) return null;
+  return store.saveAttachmentToDisk(uuid, filename);
 }
 
 /**
@@ -1702,9 +1846,12 @@ async function handleAttachmentUpload(
   const attachmentSrc = `${FILE_URI_PREFIX}${uuid}`;
   const node = attachmentNode.create({
     src: attachmentSrc,
-    filename: meta.name,
+    // A dropped, pasted or picked file is named by whoever made it: the
+    // serializer escapes brackets but keeps a line break or `|`, which
+    // would end the chip on the next save (as `attachmentLine` cleans it).
+    filename: cleanFileName(meta.name, 'Attachment'),
     filesize: formatFileSize(meta.size),
-    mimetype: meta.mime,
+    mimetype: cleanMimeType(meta.mime, 'application/octet-stream'),
   });
   const $pos = view.state.doc.resolve(view.state.selection.to);
   const parentNode = $pos.parent;

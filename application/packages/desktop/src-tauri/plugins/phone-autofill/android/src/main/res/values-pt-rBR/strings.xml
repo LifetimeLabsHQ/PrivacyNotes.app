@@ -31,6 +31,14 @@
     <string name="pn_af_save_subtitle">Criptografado neste dispositivo e adicionado ao seu Cofre na próxima vez que você abrir o PrivacyNotes.</string>
     <string name="pn_af_save_button">Salvar login</string>
     <string name="pn_af_create_new_login">Criar um novo login</string>
+    <string name="pn_af_save_and_fill">Salvar e preencher</string>
+    <string name="pn_af_use_password">Usar senha</string>
+    <string name="pn_af_password_rules_note">Ajustada às regras de senha deste site</string>
+    <string name="pn_af_password_too_long">As senhas podem ter no máximo 1.000 caracteres.</string>
+    <string name="pn_af_update_existing_login">Atualizar um login existente</string>
+    <string name="pn_af_uppercase_label">Letras maiúsculas</string>
+    <string name="pn_af_lowercase_label">Letras minúsculas</string>
+    <string name="pn_af_open_privacy_notes_action">Buscar ou adicionar no PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Salvar passkey no PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Vincular app a este login?</string>
     <string name="pn_af_pin_app_confirm_body">Fixe o certificado de assinatura de {{package}} em \"{{name}}\" para que corresponda automaticamente da próxima vez.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Código 2FA copiado</string>
     <string name="pn_af_create_passkey_button">Salvar passkey</string>
+    <string name="pn_af_add_login">Adicionar login</string>
+    <string name="pn_af_regenerate">Gerar de novo</string>
+    <string name="pn_af_show_password">Mostrar senha</string>
+    <string name="pn_af_hide_password">Ocultar senha</string>
+    <string name="pn_af_generate_password">Gerar senha</string>
+    <string name="pn_af_length_label">Comprimento</string>
+    <string name="pn_af_digits_label">Dígitos</string>
+    <string name="pn_af_symbols_label">Símbolos</string>
+    <string name="pn_af_password_placeholder">Digite a senha</string>
+    <string name="pn_af_update_title">Atualizar a senha salva?</string>
+    <string name="pn_af_update_button">Atualizar senha</string>
     <string name="pn_af_active_one">Ativo - {{count}} login pronto offline</string>
     <string name="pn_af_active_other">Ativo - {{count}} logins prontos offline</string>
 </resources>

@@ -46,6 +46,7 @@ import { isTouchPointer } from './useIsMobile';
 import { readLinkModifier } from './theme';
 import { isComputerBrowser, peekPendingShortcut } from './noteShortcut';
 import { handleNativeAnchorClick } from './openExternal';
+import { installSoftKeyboardDismiss } from './softKeyboard';
 import { localeFromPath } from './localeRoutes';
 import { setLanguage } from './languages';
 import { applyMarketingSeo } from './seo';
@@ -226,6 +227,11 @@ export default function App() {
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
   }, []);
+
+  // App-wide touch keyboard dismissal: tapping non-interactive whitespace or
+  // drag-scrolling outside a focused single-line input folds the soft keyboard
+  // consistently across iOS app, iOS Safari, Android app, and Android Chrome.
+  useEffect(() => installSoftKeyboardDismiss(), []);
 
   // Show the loading screen only when there's a stored phrase (a session
   // to restore). The trust flag survives sign-out, so gating on

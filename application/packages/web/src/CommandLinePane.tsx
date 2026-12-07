@@ -11,8 +11,8 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { BookOpen, BracketsCurly, Check, Download, Plugs, Laptop, Link, LockSimple, MarkdownLogo, Power, Robot, ShieldCheck, Sparkle, Tag, TerminalWindow, UserPlus } from './icons';
-import { Badge, Button, Callout, DeleteButton, FeaturePitch, IconTile, ProMark, SETTINGS_BTN, SETTINGS_BTN_PRIMARY, SETTINGS_HELP, Spinner, Switch, TerminalBlock } from './ui';
+import { BracketsCurly, Check, Download, Plugs, Laptop, Link, LockSimple, MarkdownLogo, Power, Robot, ShieldCheck, Sparkle, Tag, TerminalWindow, UserPlus } from './icons';
+import { Badge, Button, ButtonRow, Callout, DeleteButton, FeaturePitch, IconTile, ProMark, SETTINGS_BTN, SETTINGS_BTN_PRIMARY, SETTINGS_HELP, Spinner, Switch, TerminalBlock } from './ui';
 import { ConfirmModal } from './ConfirmModal';
 import { useProGate } from './ui/proGate';
 import { SectionEyebrow } from './settingsUI';
@@ -27,6 +27,8 @@ import { CLI_EXAMPLES, cliExampleBody, cliExampleTitle } from './cliExamples';
 import { folderLookKey, setItemLook } from './itemStyles';
 import { activeLocale } from './i18n';
 import { helpPath } from './localeRoutes';
+import { NinjaIcon } from './NinjaIcon';
+import { handleNinjaHelpClick } from './ninjaHelpOpener';
 import { siteHref } from './siteLinks';
 import { useCliInstall } from './cliInstall';
 import { localAccessShown } from './cliRelease';
@@ -120,8 +122,8 @@ export function CommandLinePane({
   const unlocked = proUnlocked(isPro);
   const gate = useProGate(unlocked, onUpgrade);
   const folder = settings.folders.find((f) => f.id === settings.agentFolder) ?? null;
-  const helpHref = siteHref(`${helpPath(activeLocale())}/command-line/`);
-  const mcpHref = siteHref(`${helpPath(activeLocale())}/mcp/`);
+  const helpHref = siteHref(`${helpPath(activeLocale())}/command-line`);
+  const mcpHref = siteHref(`${helpPath(activeLocale())}/mcp`);
   const cli = useCliInstall();
 
   const [rows, setRows] = useState<ExtensionRow[]>([]);
@@ -247,7 +249,7 @@ export function CommandLinePane({
           {localOnly ? (
             <LocalOnlyNotice feature="commandLine" onOpenSync={onOpenSync} />
           ) : (
-            <div className="grid gap-2 @md:grid-cols-2">
+            <ButtonRow>
               {access ? (
                 // A free account gets the Pro door every other Pro button uses:
                 // secondary, so the rocket keeps its Pro color (a filled button
@@ -261,11 +263,18 @@ export function CommandLinePane({
                   {t('cli.demoSignUp')}
                 </a>
               )}
-              <a href={helpHref} target="_blank" rel="noopener noreferrer" className={`${SETTINGS_BTN} inline-flex justify-center`}>
-                <BookOpen aria-hidden="true" />
+              <a
+                href={helpHref}
+                data-pn-ninja-help="command-line"
+                onClick={(e) => handleNinjaHelpClick(e, 'command-line')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${SETTINGS_BTN} inline-flex justify-center`}
+              >
+                <NinjaIcon size={16} tone="real" />
                 {t('cli.howItWorks')}
               </a>
-            </div>
+            </ButtonRow>
           )}
           {showLocalCard && (
             <LocalAccessCard
@@ -303,8 +312,15 @@ export function CommandLinePane({
               {/* The state in plain sight: a switch, never an icon that could
                   read as either. Off asks first (pattern 169). */}
               <Switch label={t('cli.railLabel')} checked onChange={(on) => { if (!on) setAskOff(true); }} />
-              <a href={helpHref} target="_blank" rel="noopener noreferrer" className={`${SETTINGS_BTN} inline-flex bg-surface-2`}>
-                <BookOpen aria-hidden="true" />
+              <a
+                href={helpHref}
+                data-pn-ninja-help="command-line"
+                onClick={(e) => handleNinjaHelpClick(e, 'command-line')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${SETTINGS_BTN} inline-flex bg-surface-2`}
+              >
+                <NinjaIcon size={16} tone="real" />
                 {t('cli.howItWorks')}
               </a>
             </div>
@@ -362,7 +378,15 @@ export function CommandLinePane({
               <Plugs aria-hidden="true" className="text-accent" />
               <p className="text-body font-medium text-pn">{t('cli.mcpTitle')}</p>
               <Badge tone="info">MCP</Badge>
-              <a href={mcpHref} target="_blank" rel="noopener noreferrer" className="ms-auto text-small text-accent hover:underline">
+              <a
+                href={mcpHref}
+                data-pn-ninja-help="mcp"
+                onClick={(e) => handleNinjaHelpClick(e, 'mcp')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ms-auto inline-flex items-center gap-1.5 text-small text-accent hover:underline"
+              >
+                <NinjaIcon size={14} tone="real" />
                 {t('cli.mcpGuide')}
               </a>
             </div>

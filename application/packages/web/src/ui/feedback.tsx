@@ -228,7 +228,7 @@ export function Badge({
       : 'px-2 py-0.5 text-meta font-medium leading-tight';
   const skin = solid ? BADGE_SOLID[tone] : BADGE[tone];
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full ${sizing} ${skin}`}>
+    <span className={`inline-flex max-w-full shrink-0 items-center gap-1 rounded-full ${sizing} ${skin}`}>
       {icon}
       {children}
     </span>

@@ -19,6 +19,7 @@ function useMediaQuery(query: string): boolean {
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const mql = window.matchMedia(query);
+    if (!mql || typeof mql.addEventListener !== 'function') return;
     const handler = (e: MediaQueryListEvent) => setMatches(e.matches);
     mql.addEventListener('change', handler);
     return () => mql.removeEventListener('change', handler);
@@ -61,9 +62,19 @@ export function useIsPhoneLayout(): boolean {
   return useMediaQuery('(max-width: 767px)');
 }
 
-/** Matches Tailwind's `sm` breakpoint (640px). Below that, floating windows already fill the screen. */
+/** True inside a desktop browser extension page/popup (`chrome-extension:`,
+ *  `moz-extension:`, `safari-web-extension:`). The popup is narrow by design
+ *  (~380 px), so phone-width checks must keep its anchored desktop dropdowns. */
+export function isBrowserExtension(protocol?: string): boolean {
+  const proto = protocol ?? (typeof location !== 'undefined' ? location.protocol : '');
+  return /(?:-|^)extension:$/.test(proto);
+}
+
+/** Matches Tailwind's `sm` breakpoint (640px). Below that, floating windows already fill the screen.
+ *  Always `false` inside the desktop browser extension, which is desktop-only. */
 export function useIsSmallScreen(): boolean {
-  return useMediaQuery('(max-width: 639px)');
+  const small = useMediaQuery('(max-width: 639px)');
+  return small && !isBrowserExtension();
 }
 
 export function useHasPhoneBar(): boolean {

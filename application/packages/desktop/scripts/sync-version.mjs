@@ -283,6 +283,17 @@ for (const lang of readdirSync(resolve(root, 'packages/web/src/locales'))) {
     badgeTotp: security.modal?.tabTwoFactor ?? '2FA',
     totpCopied: extension.logins?.codeCopied ?? '2FA code copied',
     createPasskeyButton: security.passkeysTab?.passwordSave ?? 'Save passkey',
+    addLogin: extension.menu?.addLogin ?? 'Add login',
+    regenerate: auth.loginForm?.regenerate ?? 'Regenerate',
+    showPassword: auth.loginForm?.showPassword ?? 'Show password',
+    hidePassword: auth.loginForm?.hidePassword ?? 'Hide password',
+    generatePassword: auth.loginForm?.generatePassword ?? 'Generate password',
+    lengthLabel: auth.loginForm?.lengthLabel ?? 'Length',
+    digitsLabel: auth.loginForm?.digitsLabel ?? 'Digits',
+    symbolsLabel: auth.loginForm?.symbolsLabel ?? 'Symbols',
+    passwordPlaceholder: auth.loginForm?.passwordPlaceholder ?? 'Enter password',
+    updateTitle: extension.notify?.updateTitle ?? 'Update saved password?',
+    updateButton: extension.notify?.updateButton ?? 'Update password',
     active_one:
       security.phoneAutofill?.activeStatus_one ??
       security.phoneAutofill?.activeStatus_other ??

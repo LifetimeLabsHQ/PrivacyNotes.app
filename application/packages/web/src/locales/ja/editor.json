@@ -36,8 +36,10 @@
     "subscript": "下付き文字",
     "math": "数式",
     "blockMath": "ブロック数式",
+    "music": "楽譜",
     "align": "配置",
     "font": "フォント",
+    "fontSize": "文字サイズ",
     "pictureFromFiles": "ギャラリー",
     "date": "日付",
     "dateTime": "日付と時刻",
@@ -63,6 +65,8 @@
       "large": "大",
       "huge": "特大"
     },
+    "increaseSize": "文字サイズを大きくする",
+    "decreaseSize": "文字サイズを小さくする",
     "reset": "フォントをリセット"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "挿入",
     "blocks": "ブロック",
     "notation": "記法"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "絞り込み、または / や Ninja({{shortcut}})でクイック操作",
+    "filterPlaceholderShort": "絞り込み、/ や Ninja でクイック操作"
   },
   "table": {
     "addRowAbove": "上に行を追加",
@@ -297,6 +305,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX ソース"
+  },
+  "abc": {
+    "title": "ABC記譜法",
+    "sourceLabel": "ABC記譜法のソース",
+    "guitarTab": "ギタータブ譜",
+    "editHint": "クリックしてABC記譜法を編集",
+    "empty": "空の楽譜",
+    "controls": "練習用コントロール",
+    "transpose": "移調",
+    "transposeDown": "下に移調",
+    "transposeUp": "上に移調",
+    "transposeReset": "移調をリセット",
+    "tempo": "テンポ",
+    "loop": "ループ",
+    "downloadMidi": "MIDIをダウンロード"
   },
   "noteLink": {
     "open": "ノートを開く",

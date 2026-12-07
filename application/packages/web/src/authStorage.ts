@@ -310,6 +310,9 @@ export function clearAccountScopedUiState(): void {
   forgetCryptoOrder();
   // Local-only mode flags belong to the vault leaving this device.
   clearLocalOnlyFlagsSync();
+  // The decrypted temp files of browser saves (saveFile.ts), this tab's
+  // finished ones included, except the file of a save still being written.
+  void import('./saveFile').then((m) => m.removeDownloadTemps({ keepRunning: true })).catch(() => {});
 }
 
 /**

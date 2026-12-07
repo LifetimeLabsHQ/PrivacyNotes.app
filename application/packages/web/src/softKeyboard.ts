@@ -34,6 +34,8 @@
  * Fix: GitHub #153 (checkbox toggle), #222 (undo/redo), #223 (long press)
  */
 
+import { detectPlatform } from './devices';
+
 /**
  * Whether the on-screen keyboard is up, as `useKeyboardOpen` last measured it.
  * The hook is mounted for the life of the app shell, so this stays current.
@@ -46,6 +48,36 @@ export function setSoftKeyboardUp(up: boolean): void {
 
 export function isSoftKeyboardUp(): boolean {
   return keyboardUp;
+}
+
+/**
+ * True only when the runtime removes or lacks a system keyboard-dismiss control
+ * (the native iOS app, where `keyboard_accessory.rs` strips the iOS `^ v Done`
+ * bar app-wide for #533). Mobile Safari always draws its own Done bar above the
+ * keyboard, and Android always has its system down-chevron / Back gesture, so
+ * showing our CaretLineDown button there duplicates the OS control and eats
+ * toolbar width.
+ */
+export function needsInAppKeyboardDismiss(): boolean {
+  if (typeof window === 'undefined') return false;
+  return detectPlatform() === 'ios';
+}
+
+/**
+ * Fold the on-screen keyboard consistently from any surface: blur the active
+ * element (when it is not the document body) and ask the Android native bridge
+ * to hide the IME if present.
+ */
+export function dismissSoftKeyboard(): void {
+  if (typeof document !== 'undefined') {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && active !== document.documentElement) {
+      active.blur();
+    }
+  }
+  if (typeof window !== 'undefined') {
+    window.__pnKeyboard?.hide?.();
+  }
 }
 
 /**
@@ -105,6 +137,24 @@ export function suppressSoftKeyboard(el: HTMLElement | null | undefined): void {
     restoreTimer = null;
     suppressed = null;
   }, RESTORE_MS);
+}
+
+/** True while `suppressSoftKeyboard` is currently holding `inputmode="none"` on `el` (or any element). */
+export function isSoftKeyboardSuppressed(el?: HTMLElement | null): boolean {
+  return el ? suppressed === el : suppressed !== null;
+}
+
+/**
+ * Whether a toolbar or editor action should move DOM focus into `el`.
+ * True on pointer/hardware-keyboard devices (unless a touch/pen tap just armed
+ * `suppressSoftKeyboard` on `el`) and true on touch devices while the soft
+ * keyboard is already open so mid-typing formatting keeps it open. False on
+ * touch while the keyboard is closed so tapping toolbar controls never pops
+ * the keyboard on iOS WebKit or Android Chromium (#1173).
+ */
+export function shouldFocusEditorOnAction(el?: HTMLElement | null): boolean {
+  if (isSoftKeyboardSuppressed(el)) return false;
+  return !isSoftKeyboardDevice() || isSoftKeyboardUp();
 }
 
 /**
@@ -227,5 +277,223 @@ export function createLongPressGuard(): {
       }, LONG_PRESS_MS);
     },
     cancel,
+  };
+}
+
+const CONTROL_SELECTOR = 'button, input[type="checkbox"], label';
+
+function matchControl(target: EventTarget | null): Element | null {
+  if (!(target instanceof Element)) return null;
+  const hit = target.closest(CONTROL_SELECTOR);
+  if (!hit) return null;
+  if (hit.tagName === 'LABEL' && !hit.querySelector('input[type="checkbox"]')) return null;
+  return hit;
+}
+
+/** Nearest ancestor (or `el` itself) that scrolls vertically. */
+function verticalScroller(el: HTMLElement): HTMLElement | null {
+  let cur: HTMLElement | null = el;
+  while (cur) {
+    const oy = getComputedStyle(cur).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && cur.scrollHeight > cur.clientHeight) return cur;
+    cur = cur.parentElement;
+  }
+  return null;
+}
+
+/**
+ * Whether the current DOM caret/selection inside `el` lies completely inside
+ * the visible portion of its scroll container and visual viewport. When it
+ * does not, leaving `el` focused across a touch tap makes Android Chromium
+ * call `ScrollFocusedEditableNodeIntoView` at the end of `GestureTap` and
+ * jump the note back to the off-screen caret (GitHub #1126).
+ */
+export function isSelectionVisible(el: HTMLElement): boolean {
+  const sel = el.ownerDocument.getSelection?.();
+  if (!sel || sel.rangeCount === 0) return false;
+  if (!sel.anchorNode || !el.contains(sel.anchorNode)) return false;
+  const range = sel.getRangeAt(0);
+  let rect = range.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    const anchor =
+      range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+    if (anchor && el.contains(anchor)) rect = anchor.getBoundingClientRect();
+  }
+  if (rect.width === 0 && rect.height === 0) return false;
+  const scroller = verticalScroller(el);
+  const scrollerRect = scroller ? scroller.getBoundingClientRect() : null;
+  const vv = window.visualViewport;
+  const viewTop = Math.max(scrollerRect ? scrollerRect.top : 0, vv ? vv.offsetTop : 0);
+  const viewBottom = Math.min(
+    scrollerRect ? scrollerRect.bottom : window.innerHeight,
+    vv ? vv.offsetTop + vv.height : window.innerHeight,
+  );
+  return rect.top >= viewTop && rect.bottom <= viewBottom;
+}
+
+/**
+ * Stops a touch tap on a non-typing editor control (fold chevrons, callout
+ * toggles, code block buttons and language dropdown, table sort arrows,
+ * corner slot pills, task checkboxes) from raising a dismissed keyboard or
+ * jumping the scroll container back to an off-screen caret (GitHub #1126).
+ *
+ * Two Android Chromium behaviors combine here:
+ *  1. Keyboard closed, editor still focused (e.g. dismissed via Back): any
+ *     tap whose `mousedown` prevents default leaves the contenteditable
+ *     focused at the end of `GestureTap`, so Chromium raises the IME and
+ *     scrolls the caret into view. `suppressSoftKeyboard` on `touchstart`
+ *     arms `inputmode="none"` without blurring.
+ *  2. Caret scrolled off-screen (including while the keyboard is already up,
+ *     where `inputmode="none"` cannot run because Android 16 closes an open
+ *     IME on it, #452): Chromium still runs `ScrollFocusedEditableNodeIntoView`
+ *     on tap. Blurring the editor on the tap's synthesized `mousedown` (which
+ *     never fires during a scroll drag) stops the jump while leaving mouse
+ *     clicks and on-screen caret folds untouched.
+ */
+export function guardEditorControlTouch(
+  container: HTMLElement,
+  getEditorDom: () => HTMLElement | null | undefined,
+  isControl?: (el: Element) => boolean,
+): () => void {
+  let lastPointerType = 'mouse';
+
+  const controlFor = (target: EventTarget | null): Element | null => {
+    const hit = matchControl(target);
+    return hit && (!isControl || isControl(hit)) ? hit : null;
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    lastPointerType = e.pointerType;
+  };
+
+  const onTouchStart = (e: TouchEvent) => {
+    lastPointerType = 'touch';
+    if (!controlFor(e.target)) return;
+    suppressSoftKeyboard(getEditorDom());
+  };
+
+  const onMouseDown = (e: MouseEvent) => {
+    if (lastPointerType === 'mouse') return;
+    if (!controlFor(e.target)) return;
+    const editorDom = getEditorDom();
+    if (!editorDom || editorDom.ownerDocument.activeElement !== editorDom) return;
+    if (!isSelectionVisible(editorDom)) editorDom.blur();
+  };
+
+  container.addEventListener('pointerdown', onPointerDown, true);
+  container.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+  container.addEventListener('mousedown', onMouseDown, true);
+  return () => {
+    container.removeEventListener('pointerdown', onPointerDown, true);
+    container.removeEventListener('touchstart', onTouchStart, true);
+    container.removeEventListener('mousedown', onMouseDown, true);
+  };
+}
+
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit',
+]);
+
+function isTextInput(el: Element | null): el is HTMLInputElement {
+  if (!(el instanceof HTMLInputElement)) return false;
+  return !NON_TEXT_INPUT_TYPES.has((el.type || 'text').toLowerCase());
+}
+
+function isEditableElement(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (isTextInput(el) || el instanceof HTMLTextAreaElement) return true;
+  return el.isContentEditable;
+}
+
+const KEEP_KEYBOARD_SELECTOR = [
+  'input', 'textarea', 'select', 'button', 'a', 'label', 'summary',
+  '[contenteditable="true"]', '[contenteditable=""]',
+  '[role="button"]', '[role="menuitem"]', '[role="option"]', '[role="tab"]',
+  '[role="switch"]', '[role="checkbox"]', '[role="radio"]', '[role="slider"]',
+  '.pn-editor-toolbar', '[data-pn-keep-keyboard]',
+].join(',');
+
+/**
+ * App-wide touch keyboard dismissal (all touch platforms: iOS app, iOS Safari,
+ * Android app, Android Chrome):
+ * - Tapping non-interactive whitespace/chrome outside the focused field folds
+ *   the keyboard (fixes iOS WebKit keeping focus when tapping plain divs in
+ *   modals, settings, forms, lists, and Ninja).
+ * - Drag-scrolling (>12px vertical) outside a focused single-line `<input>`
+ *   folds the keyboard (lists, Ninja, settings, vault/contact/bookmark forms)
+ *   without disturbing multi-line note/Markdown editing where writers scroll
+ *   while typing.
+ */
+export function installSoftKeyboardDismiss(): () => void {
+  if (typeof document === 'undefined') return () => {};
+
+  let startX = 0;
+  let startY = 0;
+  let startTarget: Element | null = null;
+  let moved = false;
+  let tracking = false;
+
+  const elementFrom = (target: EventTarget | null): Element | null =>
+    target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+
+  const onTouchStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1) {
+      tracking = false;
+      return;
+    }
+    const active = document.activeElement;
+    if (!isEditableElement(active)) {
+      tracking = false;
+      return;
+    }
+    const touch = e.touches[0]!;
+    startX = touch.clientX;
+    startY = touch.clientY;
+    startTarget = elementFrom(e.target);
+    moved = false;
+    tracking = true;
+  };
+
+  const onTouchMove = (e: TouchEvent) => {
+    if (!tracking || e.touches.length !== 1) return;
+    const touch = e.touches[0]!;
+    const dx = Math.abs(touch.clientX - startX);
+    const dy = Math.abs(touch.clientY - startY);
+    if (dx > 10 || dy > 10) moved = true;
+    // Drag-scrolling outside a focused single-line input folds the keyboard.
+    if (dy > 12 && dy > dx) {
+      const active = document.activeElement;
+      if (isTextInput(active) && startTarget && !active.contains(startTarget)) {
+        tracking = false;
+        dismissSoftKeyboard();
+      }
+    }
+  };
+
+  const onTouchEnd = (e: TouchEvent) => {
+    if (!tracking) return;
+    tracking = false;
+    if (moved) return;
+    const active = document.activeElement;
+    if (!isEditableElement(active)) return;
+    const target = elementFrom(e.target) ?? startTarget;
+    if (!target || active.contains(target)) return;
+    if (target.closest(KEEP_KEYBOARD_SELECTOR)) return;
+    dismissSoftKeyboard();
+  };
+
+  const onTouchCancel = () => {
+    tracking = false;
+  };
+
+  document.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+  document.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
+  document.addEventListener('touchend', onTouchEnd, { capture: true, passive: true });
+  document.addEventListener('touchcancel', onTouchCancel, { capture: true, passive: true });
+  return () => {
+    document.removeEventListener('touchstart', onTouchStart, true);
+    document.removeEventListener('touchmove', onTouchMove, true);
+    document.removeEventListener('touchend', onTouchEnd, true);
+    document.removeEventListener('touchcancel', onTouchCancel, true);
   };
 }

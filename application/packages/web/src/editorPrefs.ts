@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { isDemoMode } from './demo';
+import { detectDeviceOs } from './deviceFingerprint';
 import { createListeners } from './listeners';
 import { hasLiveSignIn, signOutMarkLeft } from './liveSignIn';
 import { readFlag } from './localStore';
@@ -25,23 +26,50 @@ export function writeToolbarPref(visible: boolean) {
   }
 }
 
-// Where the format bar sits on a touch screen: at the top of the note, or at
-// the bottom, above the keyboard. Per device, since a phone and a tablet can
-// want different things. Spec: docs/internal/specs/format-bar.md (section 7)
+// Where the format bar sits: at the bottom (above the keyboard) by default on
+// Android and iOS phones and tablets so Android's floating Cut/Copy/Paste bar
+// never covers a top toolbar on line 1 (GitHub #1146), and at the top on
+// desktop. Per device; an explicit user pick in Settings > Toolbar always wins.
+// Spec: docs/internal/specs/format-bar.md (section 7)
 const BAR_POSITION_KEY = 'privacynotes.editor.barPosition';
 export type BarPosition = 'top' | 'bottom';
 
+const MOBILE_BAR_OS = new Set(['Android', 'iPhone', 'iPad']);
+
+export function defaultBarPosition(): BarPosition {
+  if (
+    typeof __PN_BUILD_PLATFORM__ === 'string' &&
+    (__PN_BUILD_PLATFORM__ === 'android' || __PN_BUILD_PLATFORM__ === 'ios')
+  ) {
+    return 'bottom';
+  }
+  if (typeof navigator !== 'undefined' && MOBILE_BAR_OS.has(detectDeviceOs())) {
+    return 'bottom';
+  }
+  return 'top';
+}
+
 export function readBarPositionPref(): BarPosition {
   try {
-    return localStorage.getItem(BAR_POSITION_KEY) === 'bottom' ? 'bottom' : 'top';
+    const stored = localStorage.getItem(BAR_POSITION_KEY);
+    if (stored === 'top' || stored === 'bottom') return stored;
+    return defaultBarPosition();
   } catch {
-    return 'top';
+    return defaultBarPosition();
   }
 }
 
 export function writeBarPositionPref(position: BarPosition) {
   try {
     localStorage.setItem(BAR_POSITION_KEY, position);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearBarPositionPref() {
+  try {
+    localStorage.removeItem(BAR_POSITION_KEY);
   } catch {
     /* ignore */
   }
@@ -99,6 +127,41 @@ export function useLineNumbersPref(): boolean {
 }
 
 /**
+ * How Vault item Notes render in view mode (and remembered when toggled in
+ * NotesField): `'formatted'` or `'markdown'`, or `null` when the user has not
+ * flipped the Vault Notes toggle on this device yet (falls back to the app's
+ * default `editorMode`). Device-local; names no note, so sign-out keeps it.
+ * GitHub #1128.
+ */
+export type VaultNotesMode = 'formatted' | 'markdown';
+const VAULT_NOTES_MODE_KEY = 'privacynotes.editor.vaultNotesMode';
+function readStoredVaultNotesMode(): VaultNotesMode | null {
+  try {
+    const v = localStorage.getItem(VAULT_NOTES_MODE_KEY);
+    return v === 'markdown' || v === 'formatted' ? v : null;
+  } catch {
+    return null;
+  }
+}
+let vaultNotesMode: VaultNotesMode | null = readStoredVaultNotesMode();
+const vaultNotesModeListeners = createListeners();
+
+export function setVaultNotesMode(mode: VaultNotesMode) {
+  if (mode === vaultNotesMode) return;
+  vaultNotesMode = mode;
+  try {
+    localStorage.setItem(VAULT_NOTES_MODE_KEY, mode);
+  } catch {
+    /* the in-memory flag still holds for this session */
+  }
+  vaultNotesModeListeners.notify();
+}
+
+export function useVaultNotesMode(): VaultNotesMode | null {
+  return useSyncExternalStore(vaultNotesModeListeners.subscribe, () => vaultNotesMode);
+}
+
+/**
  * Quiet top hairline separating a note's body from its bottom counts row
  * (GitHub #1031). Device-local and off by default: a layout taste for this
  * screen, kept across sign-out like line numbers. A store, so the menu,
@@ -126,6 +189,61 @@ export function getFooterDividerPref(): boolean {
 
 export function useFooterDividerPref(): boolean {
   return useSyncExternalStore(footerDividerListeners.subscribe, () => footerDividerOn);
+}
+
+/**
+ * Whether the note status bar (counts and mode link) stays pinned under the
+ * scrolling column on screens with the desktop footer. Device-local, like
+ * the divider hairline: a layout choice for this screen, kept in a store so
+ * side-by-side panes stay in sync.
+ * Spec: docs/internal/design/ui-patterns.md section 217
+ */
+const FOOTER_PINNED_KEY = 'privacynotes.footerPinned';
+let footerPinnedOn = readFlag(FOOTER_PINNED_KEY);
+const footerPinnedListeners = createListeners();
+
+export function setFooterPinnedPref(on: boolean) {
+  if (on === footerPinnedOn) return;
+  footerPinnedOn = on;
+  try {
+    localStorage.setItem(FOOTER_PINNED_KEY, on ? '1' : '0');
+  } catch {
+    /* the in-memory flag still holds for this session */
+  }
+  footerPinnedListeners.notify();
+}
+
+export function useFooterPinnedPref(): boolean {
+  return useSyncExternalStore(footerPinnedListeners.subscribe, () => footerPinnedOn);
+}
+
+/**
+ * Whether the note status bar prints the character count inline beside the
+ * word count (off by default to keep the footer calm; characters always stay
+ * in the hover tip). Device-local, kept in a store so side-by-side panes and
+ * Markdown folder panes stay in sync.
+ */
+const CHAR_COUNT_KEY = 'privacynotes.editor.charCount';
+let charCountOn = readFlag(CHAR_COUNT_KEY);
+const charCountListeners = createListeners();
+
+export function getCharCountPref(): boolean {
+  return charCountOn;
+}
+
+export function setCharCountPref(on: boolean) {
+  if (on === charCountOn) return;
+  charCountOn = on;
+  try {
+    localStorage.setItem(CHAR_COUNT_KEY, on ? '1' : '0');
+  } catch {
+    /* the in-memory flag still holds for this session */
+  }
+  charCountListeners.notify();
+}
+
+export function useCharCountPref(): boolean {
+  return useSyncExternalStore(charCountListeners.subscribe, () => charCountOn);
 }
 
 /**

@@ -2,10 +2,11 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, type ContextMenuState } from '../ContextMenu';
 import { HoverLabel } from '../HoverLabel';
-import { BookOpen, DotsThree, Hash, Minus, Paragraph, PushPin } from '../icons';
-import { setFooterDividerPref, setLineNumbersPref, useFooterDividerPref, useLineNumbersPref } from '../editorPrefs';
+import { BookOpen, DotsThree, Hash, Minus, Paragraph, PushPin, TextAa } from '../icons';
+import { setCharCountPref, setFooterDividerPref, setLineNumbersPref, useCharCountPref, useFooterDividerPref, useLineNumbersPref } from '../editorPrefs';
 import { useIsPhoneLayout } from '../useIsMobile';
 import { keyText } from '../shortcutMatch';
+import { isTouchOnly } from '../touchOnly';
 
 type Toggle = { on: boolean; toggle: () => void };
 
@@ -21,11 +22,12 @@ export function StatusLineMenu({ invisibles, pageNumbers, pin }: {
   /** Absent over the Markdown source, which has nothing to decorate. */
   invisibles?: Toggle;
   pageNumbers: Toggle;
-  /** Only for a note that scrolls, on a screen with the desktop footer. */
+  /** Absent on screens without the desktop footer. */
   pin?: Toggle;
 }) {
   const { t } = useTranslation('notes');
   const lineNumbers = useLineNumbersPref();
+  const charCount = useCharCountPref();
   const footerDivider = useFooterDividerPref();
   const phone = useIsPhoneLayout();
   const [menu, setMenu] = useState<ContextMenuState>(null);
@@ -38,13 +40,17 @@ export function StatusLineMenu({ invisibles, pageNumbers, pin }: {
       y: rect.top,
       // The line ends the note, so the menu opens above it.
       clear: () => ({ top: rect.top - 4, bottom: rect.bottom }),
+      // Each row is a thing that is on or off: the tick says which, so no
+      // row starts with "Show". Longest label first, so the rows taper
+      // toward the tick column (owner, 2026-12-04).
       items: [
-        ...(invisibles ? [{ label: t('editor.invisiblesShow'), icon: <Paragraph />, checked: invisibles.on, shortcut: keyText('invisibles'), onSelect: invisibles.toggle }] : []),
-        { label: t('fullScreen.showPageNumbers'), icon: <BookOpen />, checked: pageNumbers.on, onSelect: pageNumbers.toggle },
+        ...(invisibles ? [{ label: t('settings:appearance.invisiblesTitle'), icon: <Paragraph />, checked: invisibles.on, shortcut: isTouchOnly() ? undefined : keyText('invisibles'), onSelect: invisibles.toggle }] : []),
+        { label: t('editor.charCount'), icon: <TextAa />, checked: charCount, onSelect: () => setCharCountPref(!charCount) },
+        { label: t('settings:appearance.pageNumbersTitle'), icon: <BookOpen />, checked: pageNumbers.on, onSelect: pageNumbers.toggle },
         // No room for the numbers in the phone layout.
-        ...(phone ? [] : [{ label: t('editor.lineNumbersShow'), icon: <Hash />, checked: lineNumbers, onSelect: () => setLineNumbersPref(!lineNumbers) }]),
-        { label: t('editor.footerDividerShow'), icon: <Minus />, checked: footerDivider, onSelect: () => setFooterDividerPref(!footerDivider) },
-        ...(pin ? [{ label: t('editor.footerPin'), icon: <PushPin />, checked: pin.on, onSelect: pin.toggle }] : []),
+        ...(phone ? [] : [{ label: t('settings:appearance.lineNumbersTitle'), icon: <Hash />, checked: lineNumbers, onSelect: () => setLineNumbersPref(!lineNumbers) }]),
+        { label: t('editor.footerDivider'), icon: <Minus />, checked: footerDivider, onSelect: () => setFooterDividerPref(!footerDivider) },
+        ...(pin ? [{ label: t('editor.footerAlwaysShow'), icon: <PushPin />, checked: pin.on, onSelect: pin.toggle }] : []),
       ],
     });
   };

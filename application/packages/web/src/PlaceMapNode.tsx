@@ -30,6 +30,8 @@ import { ShownMap } from './notesView/NoteLocationChip';
 const PlaceTrackViewLazy = lazyPart(() => import('./notesView/PlaceTrackView').then((m) => m.default));
 
 const TRACK_LINE_PREFIX = 'track: ';
+/** Keep in step with `MAX_TRACK_PAYLOAD_BYTES` in `geoTrack.ts` without pulling `geoTrack.ts` onto the boot path. */
+const MAX_TRACK_PAYLOAD_BYTES = 131_072;
 
 /** Split a ` ```map ` fence body into place lines + optional raw `track:` payload without pulling in `geoTrack.ts`. */
 function splitFenceTrackLine(raw: string): { placeText: string; trackRaw: string | null } {
@@ -39,7 +41,7 @@ function splitFenceTrackLine(raw: string): { placeText: string; trackRaw: string
   for (const line of lines) {
     if (trackRaw === null && line.startsWith(TRACK_LINE_PREFIX)) {
       const payload = line.slice(TRACK_LINE_PREFIX.length).trim();
-      if (payload.startsWith('{') && payload.length <= 65_536) trackRaw = payload;
+      if (payload.startsWith('{') && payload.length <= MAX_TRACK_PAYLOAD_BYTES) trackRaw = payload;
     } else {
       placeLines.push(line);
     }

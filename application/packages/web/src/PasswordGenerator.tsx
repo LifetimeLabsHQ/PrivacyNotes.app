@@ -27,7 +27,7 @@ export function PasswordGeneratorModal({ isPro, onOpenUpgrade, onGenerate, onClo
       icon={<TabIcon />}
       title={t(GENERATOR_TAB_TITLES[tab])}
       header="bar"
-      className="max-w-[26rem] max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden"
+      className="max-w-[26rem] max-h-full flex flex-col overflow-hidden"
     >
       <div className="flex-1 min-h-0 overflow-y-auto p-1">
         <PasswordGenerator

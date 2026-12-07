@@ -27,7 +27,7 @@ import {
 } from '../passkeySignIn';
 import { useSecretOnScreen } from '../privacyScreen';
 import { SectionEyebrow, SETTINGS_HELP } from '../settingsUI';
-import { Badge, Button, Callout, EmptyState, FeedbackButton, FieldLabel, IconButton, IconTile, Spinner, TextField } from '../ui';
+import { Badge, Button, ButtonRow, Callout, EmptyState, FeedbackButton, FieldLabel, IconButton, IconTile, Spinner, TextField } from '../ui';
 import { PhrasePinGate, type PinGateRecovery } from './PhrasePinGate';
 
 type Props = {
@@ -422,7 +422,7 @@ export function PasskeysTab({ pubkey, hasPin, pinCredential, pinTimeoutMinutes, 
             onChange={(e) => { setConfirmPassword(e.target.value); setError(null); }}
           />
           <Callout tone="info">{t('passkeysTab.passwordStepHint')}</Callout>
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonRow>
             <Button action="cancel" className="w-full" disabled={busy} onClick={cancelPending} />
             <Button
               action="confirm"
@@ -433,7 +433,7 @@ export function PasskeysTab({ pubkey, hasPin, pinCredential, pinTimeoutMinutes, 
             >
               {busy ? t('passkeysTab.passwordSaving') : t('passkeysTab.passwordSave')}
             </Button>
-          </div>
+          </ButtonRow>
         </form>
       ) : !available ? (
         <p className={SETTINGS_HELP}>{t('passkeysTab.appsOnly')}</p>
@@ -453,10 +453,10 @@ export function PasskeysTab({ pubkey, hasPin, pinCredential, pinTimeoutMinutes, 
               onChange={(e) => setLabel(e.target.value)}
               autoFocus
             />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonRow>
               <Button action="cancel" className="w-full" disabled={busy} onClick={() => { setAdding(false); setError(null); }} />
               <Button action="add" type="submit" className="w-full" disabled={busy}>{busy ? t('passkeysTab.adding') : t('passkeysTab.add')}</Button>
-            </div>
+            </ButtonRow>
           </form>
         </PhrasePinGate>
       ) : !showEmptyPitch ? (

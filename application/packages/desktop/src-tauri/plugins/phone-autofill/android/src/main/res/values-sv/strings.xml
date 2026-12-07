@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">Krypterad på den här enheten och läggs till i ditt Valv nästa gång du öppnar PrivacyNotes.</string>
     <string name="pn_af_save_button">Spara inloggning</string>
     <string name="pn_af_create_new_login">Skapa en ny inloggning</string>
+    <string name="pn_af_save_and_fill">Spara och fyll i</string>
+    <string name="pn_af_use_password">Använd lösenord</string>
+    <string name="pn_af_password_rules_note">Anpassat efter den här webbplatsens lösenordsregler</string>
+    <string name="pn_af_password_too_long">Lösenord kan vara högst 1 000 tecken.</string>
+    <string name="pn_af_update_existing_login">Uppdatera en befintlig inloggning</string>
+    <string name="pn_af_uppercase_label">Versaler</string>
+    <string name="pn_af_lowercase_label">Gemener</string>
+    <string name="pn_af_open_privacy_notes_action">Sök eller lägg till i PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Spara passkey i PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Koppla appen till den här inloggningen?</string>
     <string name="pn_af_pin_app_confirm_body">Fäst signeringscertifikatet för {{package}} vid \"{{name}}\" så att det matchar automatiskt nästa gång.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA-kod kopierad</string>
     <string name="pn_af_create_passkey_button">Spara passkey</string>
+    <string name="pn_af_add_login">Lägg till inloggning</string>
+    <string name="pn_af_regenerate">Skapa nytt</string>
+    <string name="pn_af_show_password">Visa lösenord</string>
+    <string name="pn_af_hide_password">Dölj lösenord</string>
+    <string name="pn_af_generate_password">Skapa lösenord</string>
+    <string name="pn_af_length_label">Längd</string>
+    <string name="pn_af_digits_label">Siffror</string>
+    <string name="pn_af_symbols_label">Symboler</string>
+    <string name="pn_af_password_placeholder">Ange lösenord</string>
+    <string name="pn_af_update_title">Uppdatera sparat lösenord?</string>
+    <string name="pn_af_update_button">Uppdatera lösenord</string>
     <string name="pn_af_active_one">Aktivt - {{count}} inloggning redo offline</string>
     <string name="pn_af_active_other">Aktivt - {{count}} inloggningar redo offline</string>
 </resources>

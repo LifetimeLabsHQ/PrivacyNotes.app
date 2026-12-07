@@ -60,14 +60,8 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:label="@string/main_activity_title"
-            android:name=".MainActivity"
+            android:name=".AppActivity"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <!-- AndroidTV support -->
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
             <!-- The share sheet: a link, a text or files from any other app.
                  MainActivity.kt copies what it is given into the share inbox,
                  and the app takes it after sign-in and the app lock. Never
@@ -84,6 +78,17 @@
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- Inbound 2FA setup QR codes from the system camera or another app.
+                 Never add privacynotes:// here: OAuth returns stay bound to verified
+                 https://use.privacynotes.app App Links.
+                 Re-add after any `tauri android init` (re-init wipes this file).
+                 Spec: docs/internal/specs/totp-qr-scanning.md -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="otpauth" android:host="totp" />
             </intent-filter>
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
             <intent-filter android:autoVerify="true" >
@@ -102,6 +107,189 @@
             </intent-filter>
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
         </activity>
+
+        <!-- Launcher aliases for alternative Android app icons (#1154, Signal pattern).
+             `.MainActivity` stays the default enabled alias so existing home-screen
+             shortcuts survive upgrades; `.AppActivity` stays always enabled for share
+             intents, otpauth QR handoffs, and verified HTTPS App Links.
+             Re-add after any `tauri android init` (re-init wipes this file). -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_dark"
+            android:roundIcon="@mipmap/ic_launcher_alt_dark"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_dark" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_dark" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltTinted"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_tinted"
+            android:roundIcon="@mipmap/ic_launcher_alt_tinted"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_tinted" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_tinted" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltLiquid"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_liquid"
+            android:roundIcon="@mipmap/ic_launcher_alt_liquid"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_liquid" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_liquid" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltNoteBoy"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_note_boy"
+            android:roundIcon="@mipmap/ic_launcher_alt_note_boy"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_note_boy" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_note_boy" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltPlainPage"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_plain_page"
+            android:roundIcon="@mipmap/ic_launcher_alt_plain_page"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_plain_page" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_plain_page" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltMinimalFold"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_minimal_fold"
+            android:roundIcon="@mipmap/ic_launcher_alt_minimal_fold"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_minimal_fold" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_minimal_fold" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltJournal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_journal"
+            android:roundIcon="@mipmap/ic_launcher_alt_journal"
+            android:label="@string/app_icon_label_journal"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_journal" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_journal" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltWeather"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_weather"
+            android:roundIcon="@mipmap/ic_launcher_alt_weather"
+            android:label="@string/app_icon_label_weather"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_weather" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_weather" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltUtilities"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_utilities"
+            android:roundIcon="@mipmap/ic_launcher_alt_utilities"
+            android:label="@string/app_icon_label_utilities"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_utilities" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_utilities" />
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherAltCamera"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_alt_camera"
+            android:roundIcon="@mipmap/ic_launcher_alt_camera"
+            android:label="@string/app_icon_label_camera"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="com.sec.minimode.icon.portrait.normal" android:resource="@mipmap/ic_launcher_alt_camera" />
+            <meta-data android:name="com.sec.minimode.icon.landscape.normal" android:resource="@mipmap/ic_launcher_alt_camera" />
+        </activity-alias>
 
         <provider
           android:name="androidx.core.content.FileProvider"

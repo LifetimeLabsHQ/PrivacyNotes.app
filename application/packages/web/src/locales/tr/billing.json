@@ -122,6 +122,7 @@
     "subtitle": "Öğe başına en fazla 50 sürüm. En eskiler otomatik silinir.",
     "replacedSubtitle": "Bu cihazda bir eşitlemenin değiştirdiği metin, burada {{days}} gün saklanır.",
     "replacedBySync": "Bir eşitlemeyle değiştirildi",
+    "replacedTotp": "2FA değişikliğinden önce kaydedildi",
     "empty": "Henüz geçmiş yok. Sürümler bir sonraki düzenlemeden sonra birikmeye başlar. Sonra tekrar uğrayın.",
     "loadFailed": "Geçmiş yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
     "selectPrompt": "Önizlemek için bir sürüm seçin.",

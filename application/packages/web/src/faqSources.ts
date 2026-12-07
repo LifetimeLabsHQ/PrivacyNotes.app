@@ -103,6 +103,10 @@ export const FAQ_SOURCES: Readonly<Record<string, readonly FaqSource[]>> = {
   ],
   'enable-2fa': [{ doc: 'threatModel', heading: 'Two-factor sign-in' }],
   'bip39-wordlist': [{ doc: 'crypto' }],
+  'post-quantum': [
+    { doc: 'threatModel', heading: 'Cryptographic design' },
+    { doc: 'threatModel', heading: 'Out-of-scope threats' },
+  ],
   'no-ai': [
     { doc: 'threatModel', heading: 'Plugins' },
     { doc: 'verify', heading: 'Tier 1: one minute, no tools' },
@@ -130,6 +134,7 @@ export const FAQ_SOURCES: Readonly<Record<string, readonly FaqSource[]>> = {
   'oauth-recovery': [{ doc: 'threatModel', heading: 'OAuth users' }],
   'lost-device': [{ doc: 'threatModel', heading: 'Devices and fingerprint hashes' }],
   'forgot-pin': [{ doc: 'threatModel', heading: 'PIN protection' }],
+  'pin-lockout': [{ doc: 'threatModel', heading: 'PIN protection' }],
 
   // Getting started
   'signup-options': [{ doc: 'threatModel', heading: 'OAuth users' }],

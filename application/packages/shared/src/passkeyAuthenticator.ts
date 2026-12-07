@@ -45,9 +45,10 @@ function concat(...parts: Uint8Array[]): Uint8Array {
 const text = (s: string): Uint8Array => new TextEncoder().encode(s);
 
 /** The origin as the browser serializes it (`https://host[:port]`), https or
- *  http on localhost, and the RP ID its host or a parent of it. Throws
- *  otherwise: the door checks this first, and this is the second line. */
-function checkOrigin(origin: string, rpId: string): void {
+ *  http on localhost, and the RP ID its host or a parent of it (unless the
+ *  caller already verified a WebAuthn Level 3 `/.well-known/webauthn` related
+ *  origin for this https origin and RP ID). Throws otherwise. */
+function checkOrigin(origin: string, rpId: string, relatedOriginVerified = false): void {
   let url: URL;
   try {
     url = new URL(origin);
@@ -56,6 +57,12 @@ function checkOrigin(origin: string, rpId: string): void {
   }
   const local = url.protocol === 'http:' && url.hostname === 'localhost';
   if (url.origin !== origin || (url.protocol !== 'https:' && !local)) throw new Error('passkey origin malformed');
+  if (relatedOriginVerified) {
+    if (url.protocol !== 'https:' || !rpId || rpId !== rpId.toLowerCase() || !/^[a-z0-9.-]+$/.test(rpId) || rpId.endsWith('.')) {
+      throw new Error('passkey rp id does not match the origin');
+    }
+    return;
+  }
   if (url.hostname !== rpId && !url.hostname.endsWith(`.${rpId}`)) throw new Error('passkey rp id does not match the origin');
 }
 
@@ -148,6 +155,8 @@ export interface CreateSitePasskeyInput {
   prf?: boolean;
   /** `extensions.prf.eval`, when the page gave one. */
   prfEval?: PrfValues;
+  /** True only after the caller verified `https://<rpId>/.well-known/webauthn` authorizes `origin`. */
+  relatedOriginVerified?: boolean;
 }
 
 export interface SitePasskeyRegistration {
@@ -176,7 +185,7 @@ function clip(name: string): string {
  *  origin, RP ID or user id the passkey could not hold. */
 export function createSitePasskey(input: CreateSitePasskeyInput): SitePasskeyRegistration {
   const { rpId, origin, challenge, user } = input;
-  checkOrigin(origin, rpId);
+  checkOrigin(origin, rpId, input.relatedOriginVerified);
   if (user.id.length < 1 || user.id.length > 64) throw new Error('passkey user id length');
   const scalar = p256.utils.randomSecretKey();
   const point = p256.getPublicKey(scalar, false);
@@ -221,6 +230,8 @@ export interface AssertSitePasskeyInput {
   /** `extensions.prf.evalByCredential`, keyed by unpadded base64url
    *  credential id; the entry for this passkey wins over `prfEval`. */
   prfEvalByCredential?: Record<string, PrfValues>;
+  /** True only after the caller verified `https://<rpId>/.well-known/webauthn` authorizes `origin`. */
+  relatedOriginVerified?: boolean;
 }
 
 export interface SitePasskeyAssertion {
@@ -238,7 +249,7 @@ export interface SitePasskeyAssertion {
  *  does not parse, or an origin it does not belong to. */
 export function assertSitePasskey(input: AssertSitePasskeyInput): SitePasskeyAssertion {
   const { passkey, origin, challenge } = input;
-  checkOrigin(origin, passkey.rpId);
+  checkOrigin(origin, passkey.rpId, input.relatedOriginVerified);
   const scalar = p256Pkcs8Scalar(base64urlToBytes(passkey.key));
   if (!scalar) throw new Error('passkey key malformed');
   const { UP, UV, BE, BS } = AUTH_DATA_FLAGS;

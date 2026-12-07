@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.921.8</string>
+	<string>0.974.1</string>
 	<key>CFBundleVersion</key>
-	<string>0.921.8</string>
+	<string>0.974.1</string>
 	<key>PNKeychainFillGroup</key>
 	<string>$(AppIdentifierPrefix)app.privacynotes.fill</string>
 	<key>NSFaceIDUsageDescription</key>
@@ -39,6 +39,10 @@
 				<key>ShowsConfigurationUI</key>
 				<true/>
 				<key>SupportsSavePasswordCredentials</key>
+				<true/>
+				<key>SupportsGeneratePasswordCredentials</key>
+				<true/>
+				<key>SupportsGeneratePasswordCredentialsWithUI</key>
 				<true/>
 			</dict>
 		</dict>

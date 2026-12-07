@@ -138,6 +138,13 @@ export function startOsFullScreen(onExternalExit: () => void): () => void {
     };
   }
 
+  // Native mobile apps already run full screen with no browser chrome. Calling
+  // the browser Fullscreen API in iOS WKWebView spawns WebKit's own gray X
+  // button and a `"tauri://localhost" is in full screen` banner over the page.
+  if (__PN_BUILD_PLATFORM__ === 'ios' || __PN_BUILD_PLATFORM__ === 'android') {
+    return () => {};
+  }
+
   // Browser Fullscreen API
   if (typeof document === 'undefined') return () => {};
   const root = document.documentElement;

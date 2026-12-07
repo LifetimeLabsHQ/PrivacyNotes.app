@@ -65,6 +65,34 @@ export type TagInputHandle = {
 
 const MAX_SUGGESTIONS = 5;
 
+/**
+ * Filter and rank tag autocomplete candidates for `draft`, excluding tags
+ * already on the note. Matches tags whose full name starts with the query
+ * (`rank === 3`) first, then tags where a nested `/` segment or word boundary
+ * starts with the query (`rank === 2`, e.g. typing "katie" finds
+ * `people/katie`), ordered by usage count within each rank.
+ */
+export function suggestTags(
+  allTags: readonly [string, number][] | undefined,
+  currentTags: readonly string[],
+  draft: string,
+  limit = MAX_SUGGESTIONS,
+): [string, number][] {
+  if (!allTags || draft.length === 0) return [];
+  const match = textMatcher(draft.replace(/^#/, ''));
+  const currentLower = new Set(currentTags.map((t) => t.toLowerCase()));
+  const hits: { entry: [string, number]; rank: 2 | 3 }[] = [];
+  for (const entry of allTags) {
+    if (currentLower.has(entry[0].toLowerCase())) continue;
+    const hit = match(entry[0]);
+    if (hit && hit.rank >= 2) hits.push({ entry, rank: hit.rank as 2 | 3 });
+  }
+  return hits
+    .sort((a, b) => (b.rank - a.rank) || (b.entry[1] - a.entry[1]))
+    .slice(0, limit)
+    .map((h) => h.entry);
+}
+
 export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
   { tags, onChange, allTags, onTabOut, trailing, leading, offers, onSelectTag, readOnly = false },
   ref
@@ -112,17 +140,13 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
   // `tags` prop, so the chip a user sees last is the chip Backspace takes.
   const shown = useMemo(() => sortTags(tags), [tags]);
 
-  // Suggestions that start with the draft (rank 3 of the one matcher, so
-  // "sec" suggests "Sécurité"), excluding tags already on this note.
-  const suggestions = useMemo(() => {
-    if (!allTags || draft.length === 0) return [];
-    const match = textMatcher(draft.replace(/^#/, ''));
-    const currentLower = new Set(tags.map((t) => t.toLowerCase()));
-    return allTags
-      .filter(([t]) => !currentLower.has(t.toLowerCase()) && match(t)?.rank === 3)
-      .sort((a, b) => b[1] - a[1]) // most-used first
-      .slice(0, MAX_SUGGESTIONS);
-  }, [allTags, draft, tags]);
+  // Suggestions whose full name or a nested `/` segment starts with the draft
+  // (rank 3 before rank 2, so "sec" suggests "Sécurité" and "katie" finds
+  // "people/katie"), excluding tags already on this note.
+  const suggestions = useMemo(
+    () => suggestTags(allTags, tags, draft),
+    [allTags, draft, tags]
+  );
 
   // Whether the "Create" row should appear.
   const normalizedDraft = normalizeTag(draft);
@@ -139,10 +163,12 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
   const updatePosition = useCallback(() => {
     if (!inputRef.current) return;
     const rect = inputRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const maxW = Math.min(260, vw - 16);
     setDropdownPos({
       top: rect.bottom + 4,
-      left: rect.left,
-      width: 0, // unused - width is intrinsic via min/max
+      left: Math.max(8, Math.min(rect.left, vw - maxW - 8)),
+      width: vw < 640 ? vw - 16 : 0,
     });
   }, []);
 
@@ -330,7 +356,9 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
           className="fixed"
           style={{
             top: dropdownPos.top,
-            left: dropdownPos.left,
+            left: dropdownPos.width ? 8 : dropdownPos.left,
+            width: dropdownPos.width || undefined,
+            maxWidth: dropdownPos.width ? 'none' : 'calc(100vw - 16px)',
             zIndex: 50,
           }}
         />,
@@ -343,7 +371,7 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
   return (
     <div
       ref={containerRef}
-      className="flex items-center gap-1.5 px-4 sm:px-6 py-2 border-b border-divider shrink-0 min-w-0 select-none"
+      className="pn-tag-row flex items-center gap-1.5 px-4 sm:px-6 py-2 [@media(hover:none)]:py-0 border-b border-divider shrink-0 min-w-0 select-none"
     >
       {/* Single-line chip strip - scrolls horizontally, never wraps. The
           folder chip scrolls WITH the tags rather than staying pinned at
@@ -353,7 +381,7 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
           110px wide. One strip, one scroll position. */}
       <div
         ref={scrollRef}
-        className="flex-1 min-w-0 flex flex-nowrap items-center gap-1.5 overflow-x-auto pn-scrollbar-none"
+        className="flex-1 min-w-0 flex flex-nowrap items-center gap-1.5 overflow-x-auto pn-scrollbar-none [@media(hover:none)]:min-h-11"
       >
         {leading}
         {/* Hairline between the folder chip and the tags. The folder is the
@@ -372,12 +400,12 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
                container: many labels vs one location.
                Spec: docs/internal/design/ui-patterns.md (editor tag row) */
             data-tag-chip={tag}
-            className="group inline-flex shrink-0 items-center gap-1 text-small px-2.5 py-0.5 rounded-full bg-accent/10 text-accent-strong hover:bg-accent/20 transition whitespace-nowrap"
+            className="group inline-flex shrink-0 items-center gap-1 text-small px-2.5 py-0.5 [@media(hover:none)]:min-h-[30px] rounded-full bg-accent/10 text-accent-strong hover:bg-accent/20 transition whitespace-nowrap"
             dir="auto"
           >
             <span
               onClick={onSelectTag ? () => onSelectTag(tag) : undefined}
-              className={`inline-flex items-center${onSelectTag ? ' cursor-pointer' : ''}`}
+              className={`relative inline-flex items-center${onSelectTag ? " cursor-pointer [@media(hover:none)]:after:content-[''] [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-y-[7px] [@media(hover:none)]:after:inset-x-0" : ''}`}
             >
               <TagMark tag={tag} size={14} />
               {tag}
@@ -385,7 +413,7 @@ export const TagInput = forwardRef<TagInputHandle, Props>(function TagInput(
             {!readOnly && <button
               type="button"
               onClick={() => remove(tag)}
-              className="text-accent/60 hover:text-danger transition text-meta leading-none"
+              className="relative inline-flex items-center justify-center text-accent/60 hover:text-danger transition text-meta leading-none [@media(hover:none)]:min-w-6 [@media(hover:none)]:min-h-6 [@media(hover:none)]:-my-1 [@media(hover:none)]:-me-1 [@media(hover:none)]:after:content-[''] [@media(hover:none)]:after:absolute [@media(hover:none)]:after:-inset-y-[7px] [@media(hover:none)]:after:inset-x-0"
               aria-label={t('tagInput.removeTag', { tag })}
               tabIndex={-1}
             >

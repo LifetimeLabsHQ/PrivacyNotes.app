@@ -15,7 +15,8 @@
  * core rule recovering the width suffix.
  */
 
-import { useState, useEffect, useRef, useCallback, memo, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, memo, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { estimateBlobBytes } from './notesViewUtils';
 import { useTranslation } from 'react-i18next';
 import { Node, mergeAttributes } from '@tiptap/core';
@@ -38,6 +39,8 @@ import { ContextMenu, isTouchContextMenu, useContextMenu } from './ContextMenu';
 import { detectPlatform } from './devices';
 import { DeleteButton, IconButton } from './ui';
 import { IMAGE_WIDTH_MAX, IMAGE_WIDTH_MIN, clampImageWidth } from './imageWidth';
+import { computeImageToolbarPlacement, effectiveImageAlign, type ImageToolbarAlign } from './imageToolbarPlacement';
+import { editorViewportInfo } from './TableControls';
 import { TextField } from './ui/fields';
 import { HoverLabel } from './HoverLabel';
 import { IMAGE_FIT_PX, currentImageOptions, processImage, shouldSuggestPhotoLocation, type ImageOptions } from './imageProcessing';
@@ -83,11 +86,6 @@ const blobUrlCache = new Map<string, string>();
  * download on the next `privacynotes:sync-complete` event.
  */
 const pendingRetryIds = new Set<string>();
-
-/** Check if a src attribute is one of our encrypted image refs. */
-export function isEncryptedImageSrc(src: string): boolean {
-  return src.startsWith(IMAGE_URI_PREFIX);
-}
 
 /** A source that names one of our encrypted blobs, as opposed to a path. */
 function isBlobRef(src: string): boolean {
@@ -214,7 +212,7 @@ type ImageNodeViewProps = {
  * Escape puts the shown width back. Spec: docs/internal/design/patterns/151-160.md
  * section 160
  */
-function WidthField({ width, onResize }: { width: number; onResize: (w: number) => void }) {
+function WidthField({ width, onResize, onEscape }: { width: number; onResize: (w: number) => void; onEscape?: () => void }) {
   const { t } = useTranslation('media');
   const [draft, setDraft] = useState(String(width));
   // Escape blurs the field, and the blur must not apply what Escape undid.
@@ -247,6 +245,7 @@ function WidthField({ width, onResize }: { width: number; onResize: (w: number) 
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onPointerDown={(e) => {
+          e.stopPropagation();
           const host = e.currentTarget.closest<HTMLElement>('[draggable="true"]');
           if (!host) return;
           host.draggable = false;
@@ -260,6 +259,7 @@ function WidthField({ width, onResize }: { width: number; onResize: (w: number) 
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
+            e.stopPropagation();
             commit();
           } else if (e.key === 'Escape') {
             e.preventDefault();
@@ -267,6 +267,7 @@ function WidthField({ width, onResize }: { width: number; onResize: (w: number) 
             cancelled.current = true;
             setDraft(String(width));
             e.currentTarget.blur();
+            onEscape?.();
           }
         }}
       />
@@ -276,7 +277,10 @@ function WidthField({ width, onResize }: { width: number; onResize: (w: number) 
 }
 
 /** A press on a bar tool must not move the editor's caret or focus. */
-const keepEditorFocus = (e: ReactPointerEvent) => { e.preventDefault(); e.stopPropagation(); };
+const keepEditorFocus = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+  e.preventDefault();
+  e.stopPropagation();
+};
 
 /**
  * Normalize a caption for single-line CommonMark storage: collapse newlines
@@ -489,14 +493,24 @@ function ImageCaption({
 }
 
 /**
- * Floating toolbar shown on a selected image.
- * Provides size presets (25/50/75/100%), a percent field, copy, caption, view,
- * download, and delete. `onDownload` is null for a picture the app cannot
- * save, and the bar then has no Download.
+ * Floating two-row toolbar docked below (or flipped above / viewport-pinned for
+ * tall photos) a selected image. Portaled into `[data-pn-editor-root]` so it is
+ * never clipped by `.pn-image-frame`, narrow columns, callouts, or `.ProseMirror`
+ * overflow, while still sliding cleanly under sticky editor chrome (`z-index: 9`).
+ *
+ * Row 1: size presets (XS/S/M/L), exact percent field, and L/C/R alignment (#1159).
+ * Row 2: copy, link, caption, OCR text, view, download, and in-place armed delete.
  */
 function ImageToolbar({
+  toolbarRef,
+  frameRef,
+  wrapperRef,
+  portalHost,
   width,
+  textAlign,
+  layoutKey,
   onResize,
+  onAlign,
   onCopy,
   copied,
   hasLink,
@@ -508,9 +522,18 @@ function ImageToolbar({
   onDownload,
   onDelete,
   onText,
+  onToolbarFocusChange,
+  onRestoreEditorFocus,
 }: {
+  toolbarRef: RefObject<HTMLDivElement | null>;
+  frameRef: RefObject<HTMLDivElement | null>;
+  wrapperRef: RefObject<HTMLElement | null>;
+  portalHost: HTMLElement;
   width: number;
+  textAlign: string | null | undefined;
+  layoutKey: string;
   onResize: (w: number) => void;
+  onAlign: (align: ImageToolbarAlign) => void;
   onCopy: () => void;
   copied: boolean;
   hasLink: boolean;
@@ -523,100 +546,228 @@ function ImageToolbar({
   onDelete: () => void;
   /** Text in pictures: opens "Copy text" and "Add text to note" below the button (absent before its release). */
   onText: ((anchor: HTMLElement) => void) | null;
+  onToolbarFocusChange: (focused: boolean, nextTarget?: EventTarget | null) => void;
+  onRestoreEditorFocus: () => void;
 }) {
   const { t } = useTranslation('media');
-  return (
+  const [placementMode, setPlacementMode] = useState<'below' | 'above' | 'pinned'>('below');
+  const textAlignRef = useRef(textAlign);
+  textAlignRef.current = textAlign;
+
+  useLayoutEffect(() => {
+    const toolbar = toolbarRef.current;
+    const frame = frameRef.current;
+    const wrapper = wrapperRef.current;
+    if (!toolbar || !frame || !wrapper) return;
+    let raf = 0;
+
+    const place = () => {
+      raf = 0;
+      const frameRect = frame.getBoundingClientRect();
+      const captionShell = wrapper.querySelector<HTMLElement>('[data-caption-shell]');
+      const captionBottom = captionShell ? captionShell.getBoundingClientRect().bottom : frameRect.bottom;
+      const anchorBottom = Math.max(frameRect.bottom, captionBottom);
+      const wrapperRect = portalHost.getBoundingClientRect();
+      const viewInfo = editorViewportInfo(portalHost, toolbar, frameRect);
+      const availWidth = Math.max(0, Math.floor(viewInfo.box.right - viewInfo.box.left - 16));
+
+      toolbar.style.display = '';
+      toolbar.style.maxWidth = availWidth > 0 ? `${availWidth}px` : '';
+      const barSize = { width: toolbar.offsetWidth, height: toolbar.offsetHeight };
+      const rtl = getComputedStyle(wrapper).direction === 'rtl';
+      const align = effectiveImageAlign(textAlignRef.current, rtl);
+
+      const next = computeImageToolbarPlacement({
+        frameRect,
+        anchorBottom,
+        wrapperRect,
+        viewBox: viewInfo.box,
+        barSize,
+        align,
+      });
+
+      if (!next.visible) {
+        toolbar.style.display = 'none';
+        return;
+      }
+
+      toolbar.style.position = next.position;
+      toolbar.style.top = `${Math.round(next.top)}px`;
+      toolbar.style.left = `${Math.round(next.left)}px`;
+      toolbar.style.maxWidth = next.maxWidth > 0 ? `${next.maxWidth}px` : '';
+      toolbar.dataset.placement = next.placement;
+      setPlacementMode((prev) => (prev === next.placement ? prev : next.placement));
+    };
+
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(place);
+    };
+
+    const onScroll = (e: Event) => {
+      if (e.target === toolbar) return;
+      place();
+    };
+
+    place();
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    window.addEventListener('resize', schedule);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', schedule);
+    vv?.addEventListener('scroll', schedule);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
+    ro?.observe(frame);
+    ro?.observe(wrapper);
+    ro?.observe(toolbar);
+    ro?.observe(portalHost);
+
+    return () => {
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', schedule);
+      vv?.removeEventListener('resize', schedule);
+      vv?.removeEventListener('scroll', schedule);
+      ro?.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [portalHost, toolbarRef, frameRef, wrapperRef, layoutKey]);
+
+  const activeAlign: ImageToolbarAlign =
+    textAlign === 'center' ? 'center' : textAlign === 'right' ? 'right' : 'left';
+  const alignOptions: Array<{ value: ImageToolbarAlign; label: string; Icon: typeof TextAlignLeft }> = [
+    { value: 'left', label: t('editor:align.left'), Icon: TextAlignLeft },
+    { value: 'center', label: t('editor:align.center'), Icon: TextAlignCenter },
+    { value: 'right', label: t('editor:align.right'), Icon: TextAlignRight },
+  ];
+  const row2TipPos = placementMode === 'pinned' ? 'above' : 'below';
+
+  return createPortal(
     <div
+      ref={toolbarRef}
       className="pn-image-toolbar"
       contentEditable={false}
       suppressContentEditableWarning
+      onFocus={() => onToolbarFocusChange(true)}
+      onBlur={(e) => {
+        if (!toolbarRef.current?.contains(e.relatedTarget as globalThis.Node | null)) {
+          onToolbarFocusChange(false, e.relatedTarget);
+        }
+      }}
     >
-      <span className="pn-image-toolbar-label">{t('image.sizeLabel')}</span>
-      <div className="pn-image-toolbar-sizes">
-        {IMAGE_WIDTHS.map((w) => (
-          <button
-            key={w}
-            type="button"
-            className={`pn-image-toolbar-size${w === width ? ' active' : ''}`}
-            onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onResize(w); }}
-          >
-            {t(IMAGE_WIDTH_LABEL_KEYS[w])}
-          </button>
-        ))}
+      <div className="pn-image-toolbar-row pn-image-toolbar-row-layout">
+        <div className="pn-image-toolbar-sizes" role="group" aria-label={t('image.sizeLabel')}>
+          {IMAGE_WIDTHS.map((w) => (
+            <button
+              key={w}
+              type="button"
+              aria-pressed={w === width}
+              className={`pn-image-toolbar-size${w === width ? ' active' : ''}`}
+              onPointerDown={keepEditorFocus}
+              onMouseDown={keepEditorFocus}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onResize(w); }}
+            >
+              {t(IMAGE_WIDTH_LABEL_KEYS[w])}
+            </button>
+          ))}
+        </div>
+        <WidthField width={width} onResize={onResize} onEscape={onRestoreEditorFocus} />
+        <div className="pn-image-toolbar-align" dir="ltr" role="group" aria-label={t('editor:toolbar.align')}>
+          {alignOptions.map(({ value, label, Icon }) => (
+            <IconButton
+              key={value}
+              label={label}
+              active={activeAlign === value}
+              aria-pressed={activeAlign === value}
+              position="above"
+              onPointerDown={keepEditorFocus}
+              onMouseDown={keepEditorFocus}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAlign(value); }}
+            >
+              <Icon aria-hidden="true" />
+            </IconButton>
+          ))}
+        </div>
       </div>
-      <WidthField width={width} onResize={onResize} />
-      <div className="pn-image-toolbar-divider" />
-      {/* The house parts: each tool's tip opens above it, and delete arms a
-          "Delete?" in place before it removes the picture. */}
-      <IconButton
-        label={t('image.copyAria')}
-        onPointerDown={keepEditorFocus}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); onCopy(); }}
-      >
-        {copied ? <Check /> : <Copy />}
-      </IconButton>
-      {onLink && (
+      <div className="pn-image-toolbar-row-divider" />
+      <div className="pn-image-toolbar-row pn-image-toolbar-row-actions">
+        {/* The house parts: row-2 tips open away from row 1 (or above when pinned),
+            and delete arms a "Delete?" in place before it removes the picture. */}
         <IconButton
-          label={hasLink ? t('editor:link.menuEdit') : t('editor:toolbar.addLink')}
-          keys={keyText('insertLink')}
-          active={hasLink}
+          label={t('image.copyAria')}
+          position={row2TipPos}
           onPointerDown={keepEditorFocus}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onLink(); }}
+          onMouseDown={keepEditorFocus}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onCopy(); }}
         >
-          <LinkSimple />
+          {copied ? <Check /> : <Copy />}
         </IconButton>
-      )}
-      <HoverLabel label={hasCaption ? t('image.captionEditAria') : t('image.captionAddAria')} position="above">
-        <button
-          type="button"
-          aria-label={hasCaption ? t('image.captionEditAria') : t('image.captionAddAria')}
-          aria-pressed={hasCaption || editingCaption}
-          className={`pn-image-toolbar-btn${hasCaption || editingCaption ? ' active' : ''}`}
+        {onLink && (
+          <IconButton
+            label={hasLink ? t('editor:link.menuEdit') : t('editor:toolbar.addLink')}
+            keys={keyText('insertLink')}
+            active={hasLink}
+            position={row2TipPos}
+            onPointerDown={keepEditorFocus}
+            onMouseDown={keepEditorFocus}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onLink(); }}
+          >
+            <LinkSimple />
+          </IconButton>
+        )}
+        <HoverLabel label={hasCaption ? t('image.captionEditAria') : t('image.captionAddAria')} position={row2TipPos}>
+          <button
+            type="button"
+            aria-label={hasCaption ? t('image.captionEditAria') : t('image.captionAddAria')}
+            aria-pressed={hasCaption || editingCaption}
+            className={`pn-image-toolbar-btn${hasCaption || editingCaption ? ' active' : ''}`}
+            onPointerDown={keepEditorFocus}
+            onMouseDown={keepEditorFocus}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onCaption(); }}
+          >
+            <Subtitles aria-hidden="true" />
+            <span className="pn-image-toolbar-btn-text">{t('image.captionLabel')}</span>
+          </button>
+        </HoverLabel>
+        {/* One labelled button, not two bare icons: nobody found those (owner, 2026-11-18). */}
+        {onText && (
+          <button
+            type="button"
+            aria-label={t('text')}
+            className="pn-image-toolbar-btn"
+            onPointerDown={keepEditorFocus}
+            onMouseDown={keepEditorFocus}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onText(e.currentTarget); }}
+          >
+            <TextT aria-hidden="true" />
+            <span className="pn-image-toolbar-btn-text">{t('text')}</span>
+          </button>
+        )}
+        <div className="pn-image-toolbar-divider" />
+        <IconButton
+          label={t('image.viewAria')}
+          position={row2TipPos}
           onPointerDown={keepEditorFocus}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onCaption(); }}
+          onMouseDown={keepEditorFocus}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onView(); }}
         >
-          <Subtitles aria-hidden="true" />
-          <span className="pn-image-toolbar-btn-text">{t('image.captionLabel')}</span>
-        </button>
-      </HoverLabel>
-      {/* One labelled button, not two bare icons: nobody found those (owner, 2026-11-18). */}
-      {onText && (
-        <button
-          type="button"
-          className="pn-image-toolbar-btn"
-          onPointerDown={keepEditorFocus}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onText(e.currentTarget); }}
-        >
-          <TextT aria-hidden="true" />
-          <span className="pn-image-toolbar-btn-text">{t('text')}</span>
-        </button>
-      )}
-      <div className="pn-image-toolbar-divider" />
-      <IconButton
-        label={t('image.viewAria')}
-        onPointerDown={keepEditorFocus}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); onView(); }}
-      >
-        <ArrowsOutSimple />
-      </IconButton>
-      {onDownload && (
-        <>
-          <div className="pn-image-toolbar-divider" />
+          <ArrowsOutSimple />
+        </IconButton>
+        {onDownload && (
           <IconButton
             label={t('image.downloadAria')}
+            position={row2TipPos}
             onPointerDown={keepEditorFocus}
+            onMouseDown={keepEditorFocus}
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDownload(); }}
           >
             <Download />
           </IconButton>
-        </>
-      )}
-      <div className="pn-image-toolbar-divider" />
-      <span onPointerDown={keepEditorFocus} className="inline-flex">
-        <DeleteButton label={t('image.deleteAria')} onConfirm={onDelete} />
-      </span>
-    </div>
+        )}
+        <div className="pn-image-toolbar-divider" />
+        <span onPointerDown={keepEditorFocus} onMouseDown={keepEditorFocus} className="inline-flex">
+          <DeleteButton label={t('image.deleteAria')} position={row2TipPos} onConfirm={onDelete} />
+        </span>
+      </div>
+    </div>,
+    portalHost,
   );
 }
 
@@ -669,6 +820,8 @@ const EncryptedImageView = memo(function EncryptedImageView({
   // hangs on. It separates an image someone chose from the one ProseMirror
   // seeds a note with when that note opens on an image.
   const [tapped, setTapped] = useState(false);
+  const [editorFocused, setEditorFocused] = useState(false);
+  const [toolbarFocused, setToolbarFocused] = useState(false);
   // Was the press that is running right now made by a finger or a pen?
   // The question is whether THIS press can raise the on-screen keyboard, and
   // that is a property of the press, not of the machine. A media query answers
@@ -678,6 +831,7 @@ const EncryptedImageView = memo(function EncryptedImageView({
   const softPress = useRef(false);
   const wrapperRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // ProseMirror can hand this view another picture (an undo that brings a
@@ -738,9 +892,10 @@ const EncryptedImageView = memo(function EncryptedImageView({
             setLoading(false);
             return;
           }
-          // On last attempt, surface the error
+          // On last attempt, surface a friendly message (never raw IndexedDB/network jargon)
           if (attempt === RETRY_DELAYS.length - 1) {
-            setError(err instanceof Error ? err.message : t('image.loadFailed'));
+            console.warn('[EncryptedImage] load failed:', err);
+            setError(t('image.loadFailed'));
             setOwnMiss(inOwnStorage() ? 'unreachable' : null);
             setLoading(false);
             pendingRetryIds.add(imageId);
@@ -818,7 +973,8 @@ const EncryptedImageView = memo(function EncryptedImageView({
     } catch (err) {
       if (isBlobDamaged(err)) setDamaged(true);
       else {
-        setError(err instanceof Error ? err.message : t('image.loadFailed'));
+        console.warn('[EncryptedImage] retry failed:', err);
+        setError(t('image.loadFailed'));
         setOwnMiss(inOwnStorage() ? 'unreachable' : null);
       }
     } finally {
@@ -829,6 +985,22 @@ const EncryptedImageView = memo(function EncryptedImageView({
   const handleResize = useCallback((w: number) => {
     updateAttributes({ width: w });
   }, [updateAttributes]);
+
+  const handleAlign = useCallback((next: ImageToolbarAlign) => {
+    updateAttributes({ textAlign: next === 'left' ? null : next });
+  }, [updateAttributes]);
+
+  const handleToolbarFocusChange = useCallback((focused: boolean, nextTarget?: EventTarget | null) => {
+    setToolbarFocused(focused);
+    if (!focused) {
+      const target = nextTarget instanceof globalThis.Node ? nextTarget : document.activeElement;
+      setEditorFocused(Boolean(target && editor.view.dom.contains(target)));
+    }
+  }, [editor]);
+
+  const handleRestoreEditorFocus = useCallback(() => {
+    if (!tapped) editor.view.focus();
+  }, [editor, tapped]);
 
   // The corner handle. The width follows the pointer as a percent of the
   // column and is written once, on release; until then only this view
@@ -924,12 +1096,20 @@ const EncryptedImageView = memo(function EncryptedImageView({
     if (next !== cur || nextStoredAlign !== curStoredAlign) {
       updateAttributes({ title: next, captionAlign: nextStoredAlign });
     }
-    if (close) setEditingCaption(false);
-  }, [caption, rawCaptionAlign, updateAttributes]);
+    if (close) {
+      setEditingCaption(false);
+      requestAnimationFrame(() => {
+        if (!tapped && document.activeElement === document.body) editor.view.focus();
+      });
+    }
+  }, [caption, rawCaptionAlign, updateAttributes, editor, tapped]);
 
   const handleCancelCaption = useCallback(() => {
     setEditingCaption(false);
-  }, []);
+    requestAnimationFrame(() => {
+      if (!tapped && document.activeElement === document.body) editor.view.focus();
+    });
+  }, [editor, tapped]);
 
   const handleView = useCallback(() => {
     const pos = getPos();
@@ -1046,7 +1226,10 @@ const EncryptedImageView = memo(function EncryptedImageView({
     // nor the editor's focus: `tapped` carries both, and index.css reads it to
     // tell an image a person chose from the one the initial selection landed
     // on.
-    if (!softPress.current) editor.view.focus();
+    if (!softPress.current) {
+      editor.view.focus();
+      setEditorFocused(true);
+    }
   }, [editor, getPos, handleView, safeHref]);
 
   // Arm the keyboard suppression as the press starts, while there is still
@@ -1082,6 +1265,40 @@ const EncryptedImageView = memo(function EncryptedImageView({
   // ordinary press or keystroke somewhere else closes it, both read in the
   // capture phase, because the toolbar's own buttons stop the press from
   // bubbling any further.
+  // Track editor focus while this image is selected so the portaled toolbar
+  // matches `.ProseMirror:not(:focus-within)` (stays hidden when a note opens
+  // with an initial NodeSelection on an unfocused editor, and stays open when
+  // focus moves into the portaled width field).
+  useEffect(() => {
+    if (!selected && !tapped) {
+      setEditorFocused(false);
+      setToolbarFocused(false);
+      return;
+    }
+    const dom = editor?.view?.dom;
+    if (!dom) {
+      setEditorFocused(selected);
+      return;
+    }
+    const syncFocus = (next?: EventTarget | null) => {
+      const active = next instanceof globalThis.Node ? next : document.activeElement;
+      setEditorFocused(Boolean(active && dom.contains(active)));
+    };
+    syncFocus();
+    const onFocusIn = (e: FocusEvent) => syncFocus(e.target);
+    const onFocusOut = (e: FocusEvent) => {
+      const next = e.relatedTarget instanceof globalThis.Node ? e.relatedTarget : null;
+      if (next && (dom.contains(next) || toolbarRef.current?.contains(next))) return;
+      setEditorFocused(false);
+    };
+    dom.addEventListener('focusin', onFocusIn);
+    dom.addEventListener('focusout', onFocusOut);
+    return () => {
+      dom.removeEventListener('focusin', onFocusIn);
+      dom.removeEventListener('focusout', onFocusOut);
+    };
+  }, [selected, tapped, editor]);
+
   useEffect(() => {
     if (!tapped) return;
     const close = (e: Event) => {
@@ -1089,7 +1306,8 @@ const EncryptedImageView = memo(function EncryptedImageView({
       const target = e.target instanceof globalThis.Node ? e.target : null;
       const inFrame = frameRef.current?.contains(target);
       const inCaption = wrapperRef.current?.querySelector('[data-caption-shell]')?.contains(target);
-      if (!target || (!inFrame && !inCaption)) {
+      const inToolbar = toolbarRef.current?.contains(target);
+      if (!target || (!inFrame && !inCaption && !inToolbar)) {
         setTapped(false);
         // An Escape that closes the bar is the bar's, as a menu's is: it must
         // not also close the note through the app's Escape cascade.
@@ -1145,9 +1363,20 @@ const EncryptedImageView = memo(function EncryptedImageView({
     : textAlign === 'right' ? { marginLeft: 'auto', marginRight: '0' } // rtl-ok: see above
     : null;
 
+  const showToolbar = Boolean(
+    objectUrl &&
+    !error &&
+    editor.isEditable &&
+    (tapped || toolbarFocused || (selected && editorFocused)),
+  );
+  const portalHost = showToolbar
+    ? (editor?.view?.dom?.closest<HTMLElement>('[data-pn-editor-root]') ?? document.body)
+    : null;
+  const toolbarLayoutKey = `${widthPercent}|${textAlign ?? ''}|${caption}|${editingCaption ? 1 : 0}`;
+
   return (
     <NodeViewWrapper
-      className={`pn-image-node ${selected || tapped ? 'ProseMirror-selectednode' : ''}${tapped ? ' pn-image-tapped' : ''}${caption || editingCaption ? ' pn-image-has-caption' : ''}`}
+      className={`pn-image-node ${selected || tapped ? 'ProseMirror-selectednode' : ''}${tapped ? ' pn-image-tapped' : ''}${toolbarFocused ? ' pn-image-toolbar-focus' : ''}${caption || editingCaption ? ' pn-image-has-caption' : ''}`}
       // `draggable: true` on the node spec is necessary but NOT sufficient for
       // a React node view: TipTap only starts a drag from an element carrying
       // data-drag-handle, and without one the spec flag does nothing at all.
@@ -1207,7 +1436,21 @@ const EncryptedImageView = memo(function EncryptedImageView({
           // Fig 9: not in the storage yet; the device it was added on sends it. A full plan is not the reason here.
           <Callout title={t('attachment.notUploaded')}>{t('ownStorage:app.pictureNotUploaded')}</Callout>
         ) : error && (
-          <Callout tone="danger">{error}</Callout>
+          <Callout
+            tone="danger"
+            action={
+              <FeedbackButton
+                action="retry"
+                onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); void handleRetry(); }}
+              >
+                {t('auth:signIn.tryAgain')}
+              </FeedbackButton>
+            }
+          >
+            {error}
+          </Callout>
         )}
         {objectUrl && !error && (
           <div
@@ -1294,24 +1537,35 @@ const EncryptedImageView = memo(function EncryptedImageView({
                     {(dragWidth / 100).toLocaleString(intlLocale(), { style: 'percent' })}
                   </span>
                 )}
-                <ImageToolbar
-                  width={widthPercent}
-                  onResize={handleResize}
-                  onCopy={handleCopy}
-                  copied={copied}
-                  hasLink={Boolean(safeHref)}
-                  onLink={onEditLink ? handleEditLink : null}
-                  hasCaption={Boolean(caption)}
-                  editingCaption={editingCaption}
-                  onCaption={handleStartCaption}
-                  onView={handleView}
-                  onDownload={canSave ? handleDownload : null}
-                  onDelete={handleDelete}
-                  onText={pluginsShown() ? openTextMenu : null}
-                />
               </>
             )}
           </div>
+        )}
+        {showToolbar && portalHost && (
+          <ImageToolbar
+            toolbarRef={toolbarRef}
+            frameRef={frameRef}
+            wrapperRef={wrapperRef}
+            portalHost={portalHost}
+            width={widthPercent}
+            textAlign={textAlign}
+            layoutKey={toolbarLayoutKey}
+            onResize={handleResize}
+            onAlign={handleAlign}
+            onCopy={handleCopy}
+            copied={copied}
+            hasLink={Boolean(safeHref)}
+            onLink={onEditLink ? handleEditLink : null}
+            hasCaption={Boolean(caption)}
+            editingCaption={editingCaption}
+            onCaption={handleStartCaption}
+            onView={handleView}
+            onDownload={canSave ? handleDownload : null}
+            onDelete={handleDelete}
+            onText={pluginsShown() ? openTextMenu : null}
+            onToolbarFocusChange={handleToolbarFocusChange}
+            onRestoreEditorFocus={handleRestoreEditorFocus}
+          />
         )}
         <ContextMenu state={menu.state} onClose={menu.close} />
         {objectUrl && !error && (
@@ -1529,14 +1783,16 @@ export async function storePictureWithOutcome(
 export async function storePictureQuietly(
   file: File,
   reserved: number,
-): Promise<{ uuid: string; stored: number } | { failure: 'storage' | 'failed' }> {
+): Promise<{ uuid: string; stored: number; bytes?: number; mimeType?: string } | { failure: 'storage' | 'failed' }> {
   const opts = currentImageOptions();
   const out = await runPicturePipeline(file, { ...opts, fitBox: opts.fitBox ?? IMAGE_FIT_PX, redraw: true }, undefined, reserved);
-  return 'uuid' in out ? { uuid: out.uuid, stored: estimateBlobBytes(out.bytes) } : { failure: out.failure };
+  return 'uuid' in out
+    ? { uuid: out.uuid, stored: estimateBlobBytes(out.bytes), bytes: out.bytes, mimeType: out.mime }
+    : { failure: out.failure };
 }
 
 type PipelineOutcome =
-  | { uuid: string; name: string; bytes: number }
+  | { uuid: string; name: string; bytes: number; mime: string }
   | { failure: 'storage' | 'failed'; message?: string; refused?: boolean };
 
 async function runPicturePipeline(file: File, opts: ImageOptions, onAccepted?: () => void, reserved = 0): Promise<PipelineOutcome> {
@@ -1573,7 +1829,7 @@ async function runPicturePipeline(file: File, opts: ImageOptions, onAccepted?: (
 
   try {
     const uuid = await _uploadContext.imageStore.uploadImage(result.image.data);
-    return { uuid, name: result.image.name, bytes: result.image.data.length };
+    return { uuid, name: result.image.name, bytes: result.image.data.length, mime: result.image.mime };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('Quota exceeded')) return { failure: 'storage' };
@@ -1778,7 +2034,7 @@ let lastReport: PasteReport | null = null;
  * clipboard HTML, and this turns it back into the picture we already hold
  * instead of a second copy. Spec: docs/internal/specs/picture-copy-reuse.md
  */
-export function refForObjectUrl(url: string): string | null {
+function refForObjectUrl(url: string): string | null {
   if (!url.startsWith('blob:')) return null;
   for (const [uuid, cached] of blobUrlCache) if (cached === url) return `${IMAGE_URI_PREFIX}${uuid}`;
   const file = attachmentIdForUrl(url);

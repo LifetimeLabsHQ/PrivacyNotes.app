@@ -6,22 +6,23 @@
  * `tests/listItemParity.test.ts` renders both and compares every `data-slot`.
  *
  * Both layouts keep the CSS hooks of `index.css` (`pn-row`, `pn-card`,
- * `pn-card-head`, `pn-card-icbox`, `pn-card-glyph`, `pn-card-title`,
- * `pn-card-titletext`, `pn-card-preview`, `pn-card-meta`, `pn-card-date`,
- * `pn-card-status`, `pn-card-actions`, `pn-watermark`, `pn-card--select`,
- * `pn-lazy-row`, `pn-lazy-card`), so the mini tile and the lazy-paint gate
- * work unchanged.
- * Spec: docs/internal/plans/list-grid-parity.md (section 5)
+ * `pn-card-head`, `pn-card-glyph`, `pn-card-title`, `pn-card-titletext`,
+ * `pn-card-preview`, `pn-card-meta`, `pn-card-status`, `pn-card-actions`,
+ * `pn-card--select`, `pn-lazy-row`, `pn-lazy-card`), so the mini tile and
+ * the lazy-paint gate work unchanged.
+ *
+ * There is one row and one tile. The roomy row with a boxed icon and the
+ * "Compact rows" switch between the two went on 2026-12-04: one switch for
+ * one question confused people, and the row kept is the short one, with the
+ * item's icon back on it.
+ * Spec: docs/internal/plans/list-grid-parity.md (sections 5 and 10)
  */
-import type { CSSProperties, HTMLAttributes, ReactNode, RefCallback } from 'react';
+import { createContext, type CSSProperties, type HTMLAttributes, type ReactNode, type RefCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Archive, Bell, Check, CloudSlash, Image, Paperclip, PencilSimpleSlash, PushPin, Shield, Warning, type Icon } from './icons';
 import { PILL_TONE, type PillTone } from './trackerTone';
 import { SwipeRow, type SwipeRowAction } from './swipeRow';
-import { TypeMark, type ItemMark } from './typeMark';
 import { HoverLabel } from './HoverLabel';
-
-export type { ItemMark };
 
 export type ItemFlag = 'notBackedUp' | 'pinned' | 'pinProtected' | 'readOnly' | 'archived' | 'localOnly';
 
@@ -37,6 +38,18 @@ const FLAGS: Record<ItemFlag, { Icon: Icon; label?: string; ns?: string; warn?: 
 };
 const FLAG_ORDER = Object.keys(FLAGS) as ItemFlag[];
 
+/** The flags an item shows under the list's "Status icons" setting. A warning
+ *  is not a status icon: it shows whatever the setting says.
+ *  Spec: docs/internal/design/ui-patterns.md section 224 */
+export function shownFlags(flags: ItemFlag[], showStatus: boolean): ItemFlag[] {
+  return showStatus ? flags : flags.filter((f) => FLAGS[f].warn);
+}
+
+/** True inside a list row, where the folder and the tags keep to one line and
+ *  what does not fit folds into "+N" (`TagChips`). A tile lets them wrap.
+ *  Spec: docs/internal/design/ui-patterns.md section 224 */
+export const ChipsOneLineContext = createContext(false);
+
 type ItemCountKind = 'files' | 'pictures' | 'reminders';
 
 /** What an item holds, shown as an icon on the date line when it holds one,
@@ -51,18 +64,16 @@ export interface ListItem {
   /** The note id the list's middle-click and Alt-click read, or none for an
    *  entry that is not a stored item. */
   id?: string;
-  /** The boxed 28px icon. */
-  icon: ReactNode;
-  /** The bare glyph the mini tile shows in place of the box. */
+  /** The item's icon, 16px, before the title of the row and the tile alike:
+   *  the icon set on it, its own picture (a site icon, a contact photo, a
+   *  mood face), or the glyph of its type or kind. Null where the list shows
+   *  none: a list of one type, where a type glyph only repeats the list. */
   glyph: ReactNode;
-  /** The item's own small picture (a site icon, a contact photo): the one
-   *  icon Compact rows keep, because it names the item where a type icon
-   *  only repeats the list. */
-  compactIcon?: ReactNode;
   title: string;
   /** Null when the row carries no preview line. */
   preview: { text: string; long: boolean; dir: 'auto' | 'ltr' } | null;
-  /** The label and both formats: the row prints the long one, the tile the short. */
+  /** The short date both layouts print (`tile`), and the label and the long
+   *  date a pointer reads on it ("Modified Fri, Dec 4, 5:13 PM"). */
   date: { label: string; row: string; tile: string } | null;
   size: string | null;
   flags: ItemFlag[];
@@ -70,28 +81,8 @@ export interface ListItem {
   counts?: Partial<Record<ItemCountKind, number>>;
   /** The folder chip and the tag chips, or null when the row shows none. */
   chips: ReactNode;
-  /** The corner mark naming the item's type, or null for none. */
-  ribbon: ItemMark | null;
   /** The tag or folder color, from `useNoteLook`. */
   look: { color?: string; style?: string; css?: CSSProperties } | null;
-  /** Compact rows, set by `applyCompactRows`. */
-  compact?: boolean;
-}
-
-/**
- * Compact rows applied to an item, in the data, so the row and the tile of
- * one item carry the same parts: the type icon, the mini glyph, the type
- * watermark and the status flags go (the warnings stay), and the item's own
- * picture takes the icon's place when it has one. The layouts read `compact`
- * for the rest - the short date and the flags on the title line, less spacing.
- * Adapters call it last, after any part of their own.
- */
-export function applyCompactRows(item: ListItem, compact: boolean): ListItem {
-  if (!compact) return item;
-  // The status flags go with the icon; the two warnings stay, because they
-  // say the item is not safe yet.
-  const flags = item.flags.filter((f) => FLAGS[f].warn);
-  return { ...item, icon: item.compactIcon ?? null, glyph: null, flags, ribbon: null, compact: true };
 }
 
 /** What the pane knows about the item that the item does not. */
@@ -213,7 +204,7 @@ interface LayoutProps {
   swipeActions?: SwipeRowAction[];
 }
 
-export function SelectBox({ selected, onToggle, layout, compact = false }: { selected: boolean; onToggle?: (e: React.MouseEvent) => void; layout: 'row' | 'tile'; compact?: boolean }) {
+export function SelectBox({ selected, onToggle, layout }: { selected: boolean; onToggle?: (e: React.MouseEvent) => void; layout: 'row' | 'tile' }) {
   const { t } = useTranslation('notes');
   return (
     <span
@@ -224,7 +215,7 @@ export function SelectBox({ selected, onToggle, layout, compact = false }: { sel
       aria-label={selected ? t('noteRow.deselect') : t('noteRow.select')}
       role="checkbox"
       aria-checked={selected}
-      className={`absolute ${layout === 'row' ? (compact ? 'start-3 top-2' : 'start-3 top-3.5') : 'start-2 top-2 z-10'} w-5 h-5 rounded border flex items-center justify-center transition shrink-0 ${
+      className={`absolute ${layout === 'row' ? 'start-3 top-2' : 'start-2 top-2 z-10'} w-5 h-5 rounded border flex items-center justify-center transition shrink-0 ${
         selected ? 'bg-accent-fill border-accent-fill text-white' : 'bg-surface-2 border-divider hover:border-accent'
       }`}
     >
@@ -245,56 +236,70 @@ function rootAttrs(item: ListItem, state: ItemState) {
   };
 }
 
+/** The label and the long date, the tip a pointer reads on the short one. */
+function dateTitle(date: NonNullable<ListItem['date']>): string {
+  return `${date.label} ${date.row}`.trim();
+}
+
 /**
- * The list row: icon and title on the first line; preview, the meta line
- * (date, flags, size) and the chips below it at full width. The flags and the
- * size are anchored to the date, never to the row's end, where a wide pane
- * would strand them (ui-patterns.md section 66).
+ * The list row: the icon, the title and the short date on the first line; the
+ * preview below; then the folder and the tags, on one line. The flags, the
+ * counts and the size never take a line of their own: they close the row's
+ * last line, under the date, and on a row of one line they sit before the
+ * date. `item.chips` is null when the row draws none, which is how the row
+ * knows its last line.
+ * Spec: docs/internal/design/ui-patterns.md section 224
  */
 export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge, swipeActions }: LayoutProps) {
-  const onTitle = flagsOnTitle(item);
-  const meta = !onTitle && (item.date || item.flags.length > 0 || item.size || hasCounts(item));
-  const compact = !!item.compact;
+  const status = (item.flags.length > 0 || hasCounts(item) || !!item.size) && (
+    <span className="shrink-0 ms-auto inline-flex items-center gap-1.5">
+      {item.flags.length > 0 && (
+        <span data-slot="flags" className="shrink-0 flex items-center gap-1.5 text-meta text-accent">
+          <ItemFlags flags={item.flags} />
+        </span>
+      )}
+      <ItemCounts counts={item.counts} />
+      {item.size && (
+        <span data-slot="size" className="shrink-0 text-meta text-pn-muted font-medium tabular-nums">
+          {item.size}
+        </span>
+      )}
+    </span>
+  );
+  const statusOn = !status ? null : item.chips ? 'chips' : item.preview ? 'preview' : 'title';
   const body = (
     <>
-      {item.ribbon && <TypeMark mark={item.ribbon} />}
-      {state.selectionMode && <SelectBox selected={state.selected} onToggle={onToggleSelect} layout="row" compact={compact} />}
-      <div className="flex items-center gap-2.5">
-        {item.icon && <span data-slot="icon" className="contents">{item.icon}</span>}
+      {state.selectionMode && <SelectBox selected={state.selected} onToggle={onToggleSelect} layout="row" />}
+      <div className="flex items-center gap-2">
+        {item.glyph && <span data-slot="icon" className="contents">{item.glyph}</span>}
         <div data-slot="title" className="min-w-0 flex-1 text-body font-semibold truncate text-pn" dir="auto">
           {item.title}
         </div>
-        {onTitle && (
-          <>
-            {item.flags.length > 0 && (
-              <span data-slot="flags" className="shrink-0 flex items-center gap-1.5 text-meta text-accent">
-                <ItemFlags flags={item.flags} />
-              </span>
-            )}
-            <ItemCounts counts={item.counts} />
-          </>
-        )}
-        {/* Compact rows carry the short date, the flags and the size at the
-            end of the title line. */}
-        {compact && meta && (
-          <span className="shrink-0 flex items-center gap-1.5">
-            <MetaLine item={item} form="tile" />
-          </span>
+        {statusOn === 'title' && status}
+        {item.date && (
+          <HoverLabel label={dateTitle(item.date)} position="below-end" inline className="shrink-0">
+            <span data-slot="date" className="text-small text-pn-muted whitespace-nowrap tabular-nums">
+              {item.date.tile}
+            </span>
+          </HoverLabel>
         )}
         {badge}
         {trailing && <span className="pn-row-actions shrink-0 flex items-center gap-1">{trailing}</span>}
       </div>
       {item.preview && (
-        <div data-slot="preview" className={`text-compact text-pn-muted ${compact ? 'mt-0.5' : 'mt-1'} ${item.preview.long ? 'pn-preview-long' : 'truncate'}`} dir={item.preview.dir}>
-          {item.preview.text}
+        <div className="mt-0.5 flex items-end gap-2">
+          <div data-slot="preview" className={`min-w-0 flex-1 text-compact text-pn-muted ${item.preview.long ? 'pn-preview-long' : 'truncate'}`} dir={item.preview.dir}>
+            {item.preview.text}
+          </div>
+          {statusOn === 'preview' && status}
         </div>
       )}
-      {!compact && meta && (
-        <div className="mt-0.5 flex items-center gap-1.5">
-          <MetaLine item={item} form="row" />
+      {item.chips && (
+        <div className="mt-1 flex items-center gap-x-2 [&>[data-slot='tags']]:mt-0">
+          <ChipsOneLineContext.Provider value>{item.chips}</ChipsOneLineContext.Provider>
+          {statusOn === 'chips' && status}
         </div>
       )}
-      {item.chips}
     </>
   );
 
@@ -313,7 +318,7 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
         actions={swipeActions}
         outerProps={{ ...rootAttrs(item, state), ...restOuter }}
         outerClassName="pn-lazy-row"
-        foregroundClassName={`pn-row px-4 ${compact ? 'py-2' : 'py-2 md:py-3'} cursor-pointer transition-colors ${itemStateClass(state, 'row')}`}
+        foregroundClassName={`pn-row px-4 py-2 cursor-pointer transition-colors ${itemStateClass(state, 'row')}`}
         foregroundStyle={item.look?.css}
         onRowClick={onClick}
         onRowTouchStart={onTouchStart}
@@ -332,39 +337,31 @@ export function ItemRow({ item, state, as: Root = 'li', rootProps, onToggleSelec
       {...rootProps}
       // Touch only: long-press is the multi-select gesture, so the row must
       // not also hand the WebView something to select. Spec: issue #208.
-      className={`pn-row pn-lazy-row relative ${Root === 'button' ? 'block w-full text-start ' : ''}px-4 ${compact ? 'py-2' : 'py-2 md:py-3'} cursor-pointer border-b border-divider/50 transition [@media(hover:none)]:select-none ${itemStateClass(state, 'row')} ${state.selectionMode ? 'ps-10' : ''}`}
+      className={`pn-row pn-lazy-row relative ${Root === 'button' ? 'block w-full text-start ' : ''}px-4 py-2 cursor-pointer border-b border-divider/50 transition [@media(hover:none)]:select-none ${itemStateClass(state, 'row')} ${state.selectionMode ? 'ps-10' : ''}`}
     >
       {body}
     </Root>
   );
 }
 
-/** True when a row's flags and counts (attachments) are its only meta: they
- *  then end the title line instead of standing alone on a line of their own,
- *  under the icon. */
-function flagsOnTitle(item: ListItem): boolean {
-  return !item.date && !item.size && (item.flags.length > 0 || hasCounts(item));
-}
-
 function hasCounts(item: ListItem): boolean {
   return !!item.counts && Object.values(item.counts).some((n) => (n ?? 0) > 0);
 }
 
-/** The date, the flags and the size, anchored to one another, never to the
- *  item's end, where a wide pane would strand them (ui-patterns.md section
- *  66). A compact item prints the date without its label. */
-function MetaLine({ item, form }: { item: ListItem; form: 'row' | 'tile' }) {
-  const compact = !!item.compact;
-  const date = item.date && (compact ? item.date.tile : `${item.date.label} ${item.date[form]}`);
+/** The tile's date, flags and size, anchored to one another, never to the
+ *  tile's end, where a wide tile would strand them (ui-patterns.md section 66). */
+function MetaLine({ item }: { item: ListItem }) {
   return (
     <>
-      {date && (
-        <span data-slot="date" className={`${form === 'tile' && !compact ? 'pn-card-date ' : ''}${compact ? 'shrink-0' : 'min-w-0'} text-small text-pn-muted whitespace-nowrap overflow-hidden text-ellipsis`}>
-          {date}
-        </span>
+      {item.date && (
+        <HoverLabel label={dateTitle(item.date)} position="above-start" inline className="shrink-0">
+          <span data-slot="date" className="text-small text-pn-muted whitespace-nowrap">
+            {item.date.tile}
+          </span>
+        </HoverLabel>
       )}
       {item.flags.length > 0 && (
-        <span data-slot="flags" className={`${form === 'tile' ? 'pn-card-status ' : ''}shrink-0 flex items-center gap-1.5 text-meta text-accent`}>
+        <span data-slot="flags" className="pn-card-status shrink-0 flex items-center gap-1.5 text-meta text-accent">
           <ItemFlags flags={item.flags} />
         </span>
       )}
@@ -381,8 +378,8 @@ function MetaLine({ item, form }: { item: ListItem; form: 'row' | 'tile' }) {
 /**
  * The grid tile: the parts the row shows, as a card. The chips sit above the
  * meta line so `margin-top: auto` (index.css) pins the date to the tile's
- * bottom and dates line up across a grid row. On small tiles the container
- * query hides the boxed icon and shows the glyph beside the title.
+ * bottom and dates line up across a grid row. The glyph sits in the title,
+ * where the mini tile's container query places it on the first line.
  */
 export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSelect, trailing, badge }: LayoutProps) {
   // A tile keeps its flags on the meta line even alone: floated into a mini
@@ -396,12 +393,10 @@ export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSele
         state.selectionMode ? 'pn-card--select ' : ''
       }${itemStateClass(state, 'tile')}`}
     >
-      {item.ribbon && <TypeMark mark={item.ribbon} />}
       {state.selectionMode && <SelectBox selected={state.selected} onToggle={onToggleSelect} layout="tile" />}
       <div className="pn-card-head flex items-center gap-2.5 min-w-0">
-        {item.icon && <span data-slot="icon" className="pn-card-icbox contents">{item.icon}</span>}
         <div className={`pn-card-title${item.glyph ? '' : ' pn-card-title--bare'} min-w-0 flex-1 text-body font-semibold truncate flex items-center gap-1.5 text-pn`}>
-          {item.glyph}
+          {item.glyph && <span data-slot="icon" className="contents">{item.glyph}</span>}
           <span data-slot="title" className="pn-card-titletext truncate" dir="auto">{item.title}</span>
         </div>
         {badge}
@@ -414,7 +409,7 @@ export function ItemTile({ item, state, as: Root = 'li', rootProps, onToggleSele
       {item.chips}
       {meta && (
         <div className="pn-card-meta flex items-center gap-1.5">
-          <MetaLine item={item} form="tile" />
+          <MetaLine item={item} />
         </div>
       )}
       {/* The buttons stop propagation themselves, so the tile's own click

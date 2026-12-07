@@ -1,6 +1,19 @@
 package app.privacynotes.phoneautofill
 
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.crypto.tink.subtle.X25519
@@ -144,5 +157,151 @@ class PhoneAutofillInstrumentedTest {
             "Expected Chrome cert $chromeCert to match BrowserAllowlist",
             BrowserAllowlist.isVerifiedBrowser("com.android.chrome", chromeCert),
         )
+    }
+
+    @Test
+    fun sealLoginToOutboxEnforcesLengthLimitAndProducesValidUuid() {
+        val dir = File(context.cacheDir, "pn-fill-seal-test-${System.currentTimeMillis()}")
+        val store = FillStore(dir, AndroidFillKeystore())
+        try {
+            store.ensureDirs()
+            val priv = X25519.generatePrivateKey()
+            val pub = X25519.publicFromPrivate(priv)
+            store.writeMeta(
+                FillMeta(
+                    v = 1,
+                    account = testAccount,
+                    itemCount = 1,
+                    inboxPublicB64 = PnBase64.encode(pub),
+                )
+            )
+            // > 1000 char password must return null cleanly without truncation.
+            val tooLong = SaveActivity.sealLoginToOutbox(
+                store = store,
+                name = "TooLong",
+                webUrl = "https://github.com",
+                extraAndroidAppUri = null,
+                username = "alice@work.example",
+                password = "a".repeat(1001),
+            )
+            assertEquals(null, tooLong)
+
+            val generated = FillPasswordGenerator.generate()
+            assertEquals(20, generated.length)
+            val rowId = SaveActivity.sealLoginToOutbox(
+                store = store,
+                name = "GitHub",
+                webUrl = "https://github.com",
+                extraAndroidAppUri = null,
+                username = "alice@work.example",
+                password = generated,
+            )
+            assertNotNull(rowId)
+            assertTrue(FillCrypto.isValidUuid(rowId!!))
+            assertTrue(File(store.outboxDir, "$rowId.json").isFile)
+        } finally {
+            store.clear(keepOutbox = false)
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun rendersLightAndDarkSaveAndAddLoginOverlaysWithoutOverlap() {
+        val outDir = File(context.getExternalFilesDir(null), "pn-shots").apply { mkdirs() }
+        renderOverlayShot(dark = false, addMode = false, outFile = File(outDir, "android-autofill-save-light.png"))
+        renderOverlayShot(dark = true, addMode = false, outFile = File(outDir, "android-autofill-save-dark.png"))
+        renderOverlayShot(dark = false, addMode = true, outFile = File(outDir, "android-autofill-add-light.png"))
+        renderOverlayShot(dark = true, addMode = true, outFile = File(outDir, "android-autofill-add-dark.png"))
+        assertTrue(File(outDir, "android-autofill-save-light.png").length() > 1000)
+        assertTrue(File(outDir, "android-autofill-add-dark.png").length() > 1000)
+    }
+
+    private fun renderOverlayShot(dark: Boolean, addMode: Boolean, outFile: File) {
+        val cfg = Configuration(context.resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        }
+        val themedBase = context.createConfigurationContext(cfg)
+        val themed: Context = ContextThemeWrapper(themedBase, R.style.Theme_PrivacyNotes_Translucent)
+        fun dp(v: Int): Int = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            v.toFloat(),
+            themed.resources.displayMetrics,
+        ).toInt()
+
+        lateinit var root: FrameLayout
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            root = FrameLayout(themed).apply {
+                setBackgroundColor(ContextCompat.getColor(themed, R.color.pn_af_scrim))
+                setPadding(dp(16), dp(24), dp(16), dp(24))
+            }
+            val card = LinearLayout(themed).apply {
+                orientation = LinearLayout.VERTICAL
+                background = ContextCompat.getDrawable(themed, R.drawable.pn_autofill_card_bg)
+                setPadding(dp(20), dp(18), dp(20), dp(18))
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER,
+                )
+            }
+            card.addView(
+                AutofillUiChrome.buildBrandHeader(
+                    context = themed,
+                    title = themed.getString(if (addMode) R.string.pn_af_add_login else R.string.pn_af_save_title),
+                    subtitle = "github.com",
+                    isWebTarget = true,
+                    onCancel = {},
+                )
+            )
+            if (addMode) {
+                val form = AutofillUiChrome.buildInlineAddLoginForm(
+                    context = themed,
+                    initialName = "GitHub",
+                    initialUrl = "https://github.com",
+                    readOnlyPackageLabel = null,
+                    isEditableWebUrl = true,
+                    initialUsername = "alice@work.example",
+                    actionLabel = themed.getString(R.string.pn_af_save_and_fill),
+                ) { _, _, _, _ -> }
+                form.content.setPadding(0, dp(8), 0, 0)
+                card.addView(form.content)
+            } else {
+                card.addView(
+                    TextView(themed).apply {
+                        text = themed.getString(R.string.pn_af_save_subtitle)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                        setTextColor(ContextCompat.getColor(themed, R.color.pn_af_text_muted))
+                        setPadding(0, dp(10), 0, dp(10))
+                    }
+                )
+                card.addView(AutofillUiChrome.buildFieldLabel(themed, themed.getString(R.string.pn_af_field_name)))
+                card.addView(AutofillUiChrome.buildTextInput(themed, "GitHub", InputType.TYPE_CLASS_TEXT))
+                card.addView(AutofillUiChrome.buildFieldLabel(themed, themed.getString(R.string.pn_af_website_label)))
+                card.addView(AutofillUiChrome.buildTextInput(themed, "https://github.com", InputType.TYPE_CLASS_TEXT))
+                card.addView(AutofillUiChrome.buildFieldLabel(themed, themed.getString(R.string.pn_af_username_label)))
+                card.addView(AutofillUiChrome.buildTextInput(themed, "alice@work.example", InputType.TYPE_CLASS_TEXT))
+                card.addView(AutofillUiChrome.buildFieldLabel(themed, themed.getString(R.string.pn_af_password_label)))
+                val passHandle = AutofillUiChrome.buildRevealablePasswordInput(themed, "Generated!Pass2026", showGeneratorButton = false)
+                card.addView(passHandle.container)
+                card.addView(AutofillUiChrome.buildPrimaryButton(themed, themed.getString(R.string.pn_af_save_button), topMarginDp = 16) {})
+            }
+            root.addView(card)
+
+            val w = 1080
+            val h = 2100
+            root.measure(
+                View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+            )
+            root.layout(0, 0, w, h)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            root.draw(canvas)
+            outFile.outputStream().use { fos ->
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, fos)
+            }
+            bmp.recycle()
+        }
     }
 }

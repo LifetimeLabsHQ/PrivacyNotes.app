@@ -11,6 +11,7 @@ import { FieldLabel } from './formFields';
 import { FileArrowUp, Paperclip } from './icons';
 import { ProMark, useProGate } from './ui';
 import { proUnlocked } from './demo';
+import { isTouchOnly } from './touchOnly';
 import type { UpgradeTrigger } from './UpgradeModal';
 import { vaultFiles, withVaultFiles, type VaultFile } from './vaultBody';
 import type { LocalNote } from './db';
@@ -144,7 +145,7 @@ export default function VaultFiles({ note, body, variant = 'detail', readOnly, i
       <EditorContent editor={editor} className="pn-vault-files [&_.encrypted-attachment-wrapper]:my-2" />
       {!readOnly && (
         <label
-          className={`${files.length > 0 ? 'mt-2' : variant === 'detail' ? 'mt-1.5' : ''} flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 transition cursor-pointer focus-within:ring-2 focus-within:ring-accent/40 ${
+          className={`relative ${files.length > 0 ? 'mt-2' : variant === 'detail' ? 'mt-1.5' : ''} flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 transition cursor-pointer focus-within:ring-2 focus-within:ring-accent/40 ${
             dragOver
               ? 'border-accent bg-accent/10'
               : 'border-divider bg-surface-2/60 hover:border-accent/60 hover:bg-surface-2'
@@ -175,7 +176,9 @@ export default function VaultFiles({ note, body, variant = 'detail', readOnly, i
               <span className="truncate">{t('editor:toolbar.attachFile')}</span>
               {!isPro && <ProMark />}
             </span>
-            <span className="block text-meta text-pn-muted">{t('vaultItem.dropFilesHint')}</span>
+            <span className="block text-meta text-pn-muted">
+              {t(isTouchOnly() ? 'vaultItem.tapFilesHint' : 'vaultItem.dropFilesHint')}
+            </span>
           </span>
         </label>
       )}

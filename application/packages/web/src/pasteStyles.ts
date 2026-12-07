@@ -1,4 +1,5 @@
-import { FONT_FAMILIES, FONT_SIZES, HIGHLIGHT_COLORS, TEXT_COLORS } from './editorColors';
+import { FONT_FAMILIES, HIGHLIGHT_COLORS, TEXT_COLORS, isEditorFontSize } from './editorColors';
+import { isInlineCustomFontStack } from './noteFont';
 
 /**
  * Styling in HTML pasted from another app is kept only where it is one of the
@@ -29,13 +30,14 @@ export function keepPaletteStyles(html: string): string {
     HIGHLIGHT_COLORS.flatMap((c) => (c.value ? [canonicalColor(c.value, probe)] : [])),
   );
   const fonts = new Set(FONT_FAMILIES.map((f) => canonicalFont(f.value)));
-  const sizes = new Set(FONT_SIZES.map((s) => s.value));
 
   doc.body.querySelectorAll<HTMLElement>('[style]').forEach((el) => {
     const { style } = el;
     if (style.color && !textColors.has(canonicalColor(style.color, probe))) style.removeProperty('color');
-    if (style.fontFamily && !fonts.has(canonicalFont(style.fontFamily))) style.removeProperty('font-family');
-    if (style.fontSize && !sizes.has(style.fontSize)) style.removeProperty('font-size');
+    if (style.fontFamily && !fonts.has(canonicalFont(style.fontFamily)) && !isInlineCustomFontStack(style.fontFamily)) {
+      style.removeProperty('font-family');
+    }
+    if (style.fontSize && !isEditorFontSize(style.fontSize)) style.removeProperty('font-size');
     if (el.tagName === 'MARK' && style.backgroundColor && !highlightColors.has(canonicalColor(style.backgroundColor, probe))) {
       style.removeProperty('background-color');
     }

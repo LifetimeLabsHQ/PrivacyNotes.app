@@ -60,6 +60,7 @@
     "saveFailed": "Das Speichern ist fehlgeschlagen, die Datei kann also leer oder unvollständig sein.",
     "pageCount_one": "{{count}} Seite",
     "pageCount_other": "{{count}} Seiten",
+    "pageOf": "Seite {{page}} von {{count}}",
     "pageLabel": "{{name}}, Seite {{page}} von {{count}}"
   },
   "mail": {
@@ -72,6 +73,17 @@
     "noSubject": "(Kein Betreff)",
     "empty": "Diese E-Mail enthält keinen Text.",
     "attachments": "Anhänge"
+  },
+  "textView": {
+    "loading": "Datei wird geöffnet...",
+    "failed": "Diese Datei kann nicht gelesen werden. Lade sie herunter, um sie in einer anderen App zu öffnen.",
+    "binary": "Diese Datei enthält Binärdaten und kann nicht als Text angezeigt werden. Lade sie herunter, um sie in einer anderen App zu öffnen.",
+    "empty": "Diese Datei ist leer.",
+    "findPlaceholder": "In Datei suchen...",
+    "matchCountCapped": "{{index}} von {{count}}+",
+    "truncated": "Die ersten {{shown}} von {{total}} werden angezeigt. Lade die Datei herunter, um den Rest zu lesen.",
+    "copied": "Text kopiert",
+    "addedTruncated": "Die ersten {{shown}} von {{total}} hinzugefügt."
   },
   "picker": {
     "title": "Bilder in Dateien",

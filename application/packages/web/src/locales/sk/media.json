@@ -62,6 +62,7 @@
     "pageCount_few": "{{count}} strany",
     "pageCount_many": "{{count}} strany",
     "pageCount_other": "{{count}} strán",
+    "pageOf": "Strana {{page}} z {{count}}",
     "pageLabel": "{{name}}, strana {{page}} z {{count}}"
   },
   "mail": {
@@ -74,6 +75,17 @@
     "noSubject": "(Bez predmetu)",
     "empty": "Tento e-mail neobsahuje žiadny text.",
     "attachments": "Prílohy"
+  },
+  "textView": {
+    "loading": "Otvára sa súbor...",
+    "failed": "Tento súbor sa nedá prečítať. Stiahni ho a otvor v inej aplikácii.",
+    "binary": "Tento súbor obsahuje binárne dáta a nedá sa zobraziť ako text. Stiahni ho a otvor v inej aplikácii.",
+    "empty": "Tento súbor je prázdny.",
+    "findPlaceholder": "Nájsť v súbore...",
+    "matchCountCapped": "{{index}} z {{count}}+",
+    "truncated": "Zobrazuje sa prvých {{shown}} z {{total}}. Zvyšok si prečítaš po stiahnutí súboru.",
+    "copied": "Text skopírovaný",
+    "addedTruncated": "Pridaných prvých {{shown}} z {{total}}."
   },
   "picker": {
     "title": "Obrázky v Súboroch",

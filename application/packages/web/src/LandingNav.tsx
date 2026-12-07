@@ -195,19 +195,27 @@ export function HeaderRail({ mode, items, measure, themeToggle, onApp, onMenu, m
  * `row` is the header row, `brand` its brand block (logo + truncating h1),
  * `measurer` holds one hidden rail per mode under [data-mode].
  */
-export function useNavMode(row: RefObject<HTMLElement | null>, brand: RefObject<HTMLElement | null>, measurer: RefObject<HTMLElement | null>): NavMode {
+export function useNavMode(
+  row: RefObject<HTMLElement | null>,
+  brand: RefObject<HTMLElement | null>,
+  measurer: RefObject<HTMLElement | null>,
+  active = true,
+): NavMode {
   const [mode, setMode] = useState<NavMode>('compact');
   useLayoutEffect(() => {
+    if (!active) return;
     const r = row.current, b = brand.current, m = measurer.current;
     if (!r || !b || !m) return;
     const fit = () => {
+      if (r.clientWidth <= 0) return;
       const h1 = b.querySelector('h1');
       const brandWidth = b.getBoundingClientRect().width + (h1 ? h1.scrollWidth - h1.clientWidth : 0);
       const gap = parseFloat(getComputedStyle(r).columnGap) || 0;
       const room = r.clientWidth - brandWidth - gap;
       const next = MODES.find((x) => {
         const el = m.querySelector<HTMLElement>(`[data-mode="${x}"]`);
-        return el != null && el.getBoundingClientRect().width <= room + 0.5;
+        const w = el?.getBoundingClientRect().width ?? 0;
+        return w > 0 && w <= room + 0.5;
       }) ?? 'micro';
       setMode(next);
     };
@@ -217,7 +225,7 @@ export function useNavMode(row: RefObject<HTMLElement | null>, brand: RefObject<
     for (const el of m.querySelectorAll('[data-mode]')) ro.observe(el);
     void document.fonts?.ready.then(fit);
     return () => ro.disconnect();
-  }, [row, brand, measurer]);
+  }, [row, brand, measurer, active]);
   return mode;
 }
 

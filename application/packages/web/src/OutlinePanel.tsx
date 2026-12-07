@@ -16,6 +16,8 @@ import { noteLinkTarget } from './noteLinks';
 import { keyText } from './shortcutMatch';
 import { EditorSlotPanel, EditorSlotPill, SLOT_PANEL_ROW } from './EditorSlotPill';
 import { CALLOUT_BY_TYPE, type CalloutType } from './calloutTypes';
+import { scrollParentOf } from './scrollParent';
+import { useIsSmallScreen } from './useIsMobile';
 
 type OutlineItem = { pos: number; level: number; text: string; callout?: CalloutType };
 
@@ -64,19 +66,24 @@ const hasOutlineTarget = (node: PMNode) =>
 
 /**
  * The rows the panel shows once some branches are folded. A heading folds the
- * rows after it up to the next heading at its level or higher. A callout is
- * content of the section above it: it hides with that section, never ends
- * one, and never folds anything itself, so its row indents one step under
- * the heading above it. `shownAs` maps a hidden row to the folded heading
- * that stands in for it, so the scroll-spy still marks a row.
+ * rows after it up to the next heading at its level or higher. Heading depths
+ * are normalized against the distinct heading levels present in the document
+ * (so a note with only H2s or H3s starts flush at depth 1 instead of wasting
+ * empty indent columns). A callout is content of the section above it: it
+ * hides with that section, never ends one, and never folds anything itself, so
+ * its row indents one step under the heading above it. `shownAs` maps a hidden
+ * row to the folded heading that stands in for it, so the scroll-spy still
+ * marks a row.
  */
 export function foldOutline(items: OutlineItem[], folded: ReadonlySet<number>) {
   const rows: { item: OutlineItem; hasKids: boolean; depth: number }[] = [];
   const hiddenUnder = new Map<number, number>();
+  const headingLevels = [...new Set(items.filter((x) => !x.callout).map((x) => x.level))].sort((a, b) => a - b);
+  const rankOf = (level: number) => Math.min(headingLevels.indexOf(level) + 1, 4);
   let fold: OutlineItem | null = null;
-  let sectionLevel = 0;
+  let sectionDepth = 0;
   items.forEach((item, i) => {
-    if (!item.callout) sectionLevel = item.level;
+    if (!item.callout) sectionDepth = rankOf(item.level);
     if (fold && (item.callout || item.level > fold.level)) {
       hiddenUnder.set(item.pos, fold.pos);
       return;
@@ -84,7 +91,7 @@ export function foldOutline(items: OutlineItem[], folded: ReadonlySet<number>) {
     fold = null;
     const next = items[i + 1];
     const hasKids = !item.callout && !!next && (!!next.callout || next.level > item.level);
-    const depth = Math.min(item.callout ? sectionLevel + 1 : item.level, 4);
+    const depth = item.callout ? Math.min(sectionDepth + 1, 4) : sectionDepth;
     rows.push({ item, hasKids, depth });
     if (hasKids && folded.has(item.pos)) fold = item;
   });
@@ -141,6 +148,7 @@ type Props = {
  */
 export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
   const { t } = useTranslation('editor');
+  const isPhone = useIsSmallScreen();
   const [headings, setHeadings] = useState<OutlineItem[]>(() => readHeadings(editor));
   const [activePos, setActivePos] = useState<number>(-1);
   // Positions folded in the editor's Folds plugin (shared switch between the
@@ -254,14 +262,17 @@ export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
     if (!open || editor.isDestroyed) return;
     const first = headings[0];
     if (!first) return;
-    const lineY = (rootRef.current?.getBoundingClientRect().top ?? 0) + 8;
+    // On a phone the outline renders in a bottom PhoneSheet, so measure the
+    // activation line from the editor's scroll viewport rather than the sheet.
+    const scrollerTop = isPhone ? scrollParentOf(editor.view.dom)?.getBoundingClientRect().top : undefined;
+    const lineY = (scrollerTop ?? rootRef.current?.getBoundingClientRect().top ?? 0) + 16;
     let active = first.pos;
     for (const h of headings) {
       const dom = elementAt(editor, h.pos);
       if (dom && dom.getBoundingClientRect().top <= lineY) active = h.pos;
     }
     setActivePos(active);
-  }, [open, editor, headings]);
+  }, [open, editor, headings, isPhone]);
 
   useEffect(() => {
     if (!open) return;
@@ -288,7 +299,8 @@ export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
     if (el && reveal) reveal(el);
     else el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     setActivePos(pos);
-  }, [editor, reveal]);
+    if (isPhone) onOpenChange(false);
+  }, [editor, reveal, isPhone, onOpenChange]);
 
   if (headings.length === 0) return null;
 
@@ -308,6 +320,9 @@ export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
     : localFolded;
   const outline = foldOutline(headings, folded);
   const currentPos = outline.shownAs(activePos);
+  // Reserve the leading caret/icon column only when at least one visible row
+  // actually has a fold arrow or callout icon, so flat heading lists stay flush.
+  const hasLeading = outline.rows.some((r) => r.hasKids || !!r.item.callout);
   // Only a row a link can find gets the icon: not a heading or callout
   // inside a quote, a list or another callout, and not one with no text.
   // Outside the notes app (a Markdown folder file) the editor names no
@@ -332,7 +347,7 @@ export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
           const isFolded = hasKids && folded.has(h.pos);
           const label = h.text || (h.callout ? t(`callout.types.${h.callout}`) : t('common:state.untitled'));
           const CalloutIcon = h.callout ? CALLOUT_BY_TYPE[h.callout].icon : null;
-          const indent = (depth - 1) * 12 + 8;
+          const indent = (depth - 1) * 12 + (hasLeading ? 6 : 8);
           const canLink = linkNote !== null && linkable.has(h.pos);
           const isCopied = copied === String(h.pos);
           return (
@@ -345,18 +360,20 @@ export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
                 // by this list's overflow-y-auto, like the rail scroll tier.
                 title={label}
                 style={{ paddingInlineStart: `${indent}px` }}
-                className={`${SLOT_PANEL_ROW} ${canLink ? 'pe-7' : 'pe-2'} ${
+                className={`${SLOT_PANEL_ROW} ${hasLeading ? 'gap-1.5' : 'gap-0'} max-sm:min-h-9 ${canLink ? 'pe-9 sm:pe-7' : 'pe-2'} ${
                   isActive
                     ? 'bg-accent/10 font-medium text-pn'
-                    : !h.callout && h.level >= 3
+                    : !h.callout && depth >= 3
                       ? 'text-pn-muted'
                       : 'text-pn-soft'
                 }`}
               >
-                <span className="flex w-4 shrink-0 items-center justify-center">
-                  {CalloutIcon && <CalloutIcon weight="bold" color={CALLOUT_BY_TYPE[h.callout!].color} />}
-                </span>
-                <span className="truncate" dir="auto">{label}</span>
+                {hasLeading && (
+                  <span className="flex w-5 sm:w-4 shrink-0 items-center justify-center">
+                    {CalloutIcon && <CalloutIcon weight="bold" color={CALLOUT_BY_TYPE[h.callout!].color} />}
+                  </span>
+                )}
+                <span className="max-sm:line-clamp-2 max-sm:break-words sm:truncate" dir="auto">{label}</span>
               </button>
               {canLink && (
                 <button
@@ -385,7 +402,7 @@ export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
                     );
                   }}
                   aria-label={isCopied ? t('auth:createPhrase.copied') : t(h.callout ? 'outline.copyCalloutLink' : 'outline.copyHeadingLink')}
-                  className={`absolute inset-y-0 end-1 flex w-6 items-center justify-center rounded transition outline-none focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${
+                  className={`absolute inset-y-0 end-1 flex w-8 sm:w-6 items-center justify-center rounded transition outline-none focus-visible:opacity-100 [@media(hover:none)]:opacity-100 ${
                     isCopied
                       ? 'opacity-100 text-accent'
                       : `text-pn-muted [@media(hover:hover)]:hover:text-accent ${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`
@@ -409,7 +426,7 @@ export function OutlinePanel({ editor, open, onOpenChange, reveal }: Props) {
                   aria-label={isFolded ? t('shell:folders.expand') : t('shell:folders.collapse')}
                   title={isFolded ? t('shell:folders.expand') : t('shell:folders.collapse')}
                   style={{ insetInlineStart: `${indent}px` }}
-                  className="absolute inset-y-0 flex w-4 items-center justify-center text-pn-muted [@media(hover:hover)]:hover:text-accent transition outline-none"
+                  className="absolute inset-y-0 flex w-6 sm:w-4 items-center justify-center text-pn-muted [@media(hover:hover)]:hover:text-accent transition outline-none"
                 >
                   <CaretDown
                     weight="bold"

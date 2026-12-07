@@ -1,6 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { usePopoverPosition } from './usePopoverPosition';
 import { useEscapeToClose } from './useEscapeToClose';
+import { useIsSmallScreen } from './useIsMobile';
+import { TOUCH_ROW } from './touchTarget';
+import { PhoneSheet } from './ui/misc';
 import type { ViewRow } from './viewRows';
 import type { View } from './views';
 
@@ -45,11 +48,13 @@ export function ViewMenu({
   align?: 'start' | 'end';
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const pos = usePopoverPosition(true, anchorRef, menuRef, { align, gap: 6 });
+  const isPhone = useIsSmallScreen();
+  const pos = usePopoverPosition(!isPhone, anchorRef, menuRef, { align, gap: 6 });
 
   useEscapeToClose(onClose, true);
 
   useEffect(() => {
+    if (isPhone) return;
     function handler(e: PointerEvent) {
       const target = e.target as Node | null;
       if (!target) return;
@@ -60,7 +65,33 @@ export function ViewMenu({
     }
     document.addEventListener('pointerdown', handler);
     return () => document.removeEventListener('pointerdown', handler);
-  }, [anchorRef, onClose]);
+  }, [isPhone, anchorRef, onClose]);
+
+  const items = rows.map((r) => (
+    <button
+      key={r.key}
+      type="button"
+      role="menuitemradio"
+      aria-checked={current === r.key}
+      onClick={() => { onPick(r.key); onClose(); }}
+      className={`flex items-center gap-2 w-full px-3 py-2 ${TOUCH_ROW} text-body transition-colors ${
+        current === r.key
+          ? 'text-accent-strong bg-accent/10'
+          : 'text-pn-muted hover:bg-pn/5'
+      }`}
+    >
+      <r.icon size={16} className="shrink-0 text-accent" aria-hidden="true" />
+      {r.label}
+    </button>
+  ));
+
+  if (isPhone) {
+    return (
+      <PhoneSheet onClose={onClose} layer="z-[9999]" role="menu" panelRef={menuRef} bodyClassName="py-1">
+        {items}
+      </PhoneSheet>
+    );
+  }
 
   return (
     <div
@@ -73,23 +104,7 @@ export function ViewMenu({
         visibility: pos ? 'visible' : 'hidden',
       }}
     >
-      {rows.map((r) => (
-        <button
-          key={r.key}
-          type="button"
-          role="menuitemradio"
-          aria-checked={current === r.key}
-          onClick={() => { onPick(r.key); onClose(); }}
-          className={`flex items-center gap-2 w-full px-3 py-2 text-body transition-colors ${
-            current === r.key
-              ? 'text-accent-strong bg-accent/10'
-              : 'text-pn-muted hover:bg-pn/5'
-          }`}
-        >
-          <r.icon size={16} className="shrink-0 text-accent" aria-hidden="true" />
-          {r.label}
-        </button>
-      ))}
+      {items}
     </div>
   );
 }

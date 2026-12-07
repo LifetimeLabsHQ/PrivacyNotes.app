@@ -7,7 +7,8 @@ import type { DecorationSet } from '@tiptap/pm/view';
 import type { NoteType, SupabaseClient } from '@notes/shared';
 import type { LocalNote } from './db';
 import { Columns } from './icons';
-import { Button, Modal, ModalFooter, SettingsSegmented } from './ui';
+import { Button, Modal, ModalFooter, Select, SettingsSegmented } from './ui';
+import { useIsSmallScreen } from './useIsMobile';
 import { formatInstant } from './intlFormat';
 import { listNoteVersions, type NoteVersion } from './noteVersions';
 import { Editor } from './Editor';
@@ -45,7 +46,7 @@ const VaultVersionPreview = lazyPart(() => import('./VaultVersionPreview').then(
  * revealed. The first three have no comparison, since a word list of their
  * body would show what the rows hide.
  */
-const VAULT_TYPES: ReadonlySet<NoteType> = new Set(['login', 'card', 'ssh-key']);
+const VAULT_TYPES: ReadonlySet<NoteType> = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
 const ROW_TYPES: ReadonlySet<NoteType> = new Set([...VAULT_TYPES, 'contact']);
 
 /** A body as a person reads it: a contact as its fields in markdown, a
@@ -94,7 +95,10 @@ function copyAsVersion(c: ReplacedCopy, type: NoteType): NoteVersion {
     ...(type === 'login' ? { login: c.trackers?.login ?? null } : {}),
     ...(type === 'card' ? { card: c.trackers?.card ?? null } : {}),
     ...(type === 'ssh-key' ? { ssh: c.trackers?.ssh ?? null } : {}),
+    ...(type === 'identity' ? { identity: c.trackers?.identity ?? null } : {}),
+    ...(type === 'persona' ? { persona: c.trackers?.persona ?? null } : {}),
     ...(type === 'journal' && c.trackers ? { trackers: trackerContent(c.trackers) } : {}),
+    ...(c.by === 'totp' ? { localReason: 'totp' as const } : {}),
     bodyBytes: computeSnapshotTotalSize(c.title, c.body, c.tags),
   };
 }
@@ -125,6 +129,9 @@ type Props = {
    *  drawing/DrawingItem.tsx). Handed down: this lazy chunk imports none of
    *  the drawing code (docs/contrib/bundle-size.md section 8). */
   drawingVersion?: (body: string) => React.ReactNode;
+  /** Read-only Canvas and Doodle versions handed down from NotesView. */
+  canvasVersion?: (body: string) => React.ReactNode;
+  doodleVersion?: (body: string) => React.ReactNode;
   /** Opens Settings > ID & Sync from the local-only notice. */
   onOpenSync?: () => void;
 };
@@ -138,9 +145,12 @@ export function NoteHistoryModal({
   onClose,
   onRestore,
   drawingVersion,
+  canvasVersion,
+  doodleVersion,
   onOpenSync,
 }: Props) {
   const { t } = useTranslation('billing');
+  const isPhone = useIsSmallScreen();
   const localTruth = useLocalTruthOnly();
   const [versions, setVersions] = useState<NoteVersion[] | null>(null);
   // A read that failed, kept apart from an empty history: listNoteVersions
@@ -150,8 +160,8 @@ export function NoteHistoryModal({
   const [err, setErr] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // A drawing has no words to compare: its versions are pictures.
-  const canCompare = !VAULT_TYPES.has(noteType) && noteType !== 'drawing';
+  // Drawings, Canvases, and Doodles have no prose diff: their versions are visual previews.
+  const canCompare = !VAULT_TYPES.has(noteType) && noteType !== 'drawing' && noteType !== 'canvas' && noteType !== 'doodle';
   // On by default where the two sides fit next to each other (the lg width
   // the layout below switches at); a narrow screen opens on the preview.
   const [compare, setCompare] = useState(() => window.matchMedia?.('(min-width: 1024px)').matches ?? false);
@@ -165,14 +175,13 @@ export function NoteHistoryModal({
   const [diff, setDiff] = useState<NoteDiff | null | undefined>(undefined);
 
   useEffect(() => {
-    if (localTruth) return;
     let cancelled = false;
     (async () => {
-      // The copies are local, so a server read that fails still shows them.
+      // The copies are local, so a server read that fails (or local-only mode) still shows them.
       let failed = false;
       const [kept, server] = await Promise.all([
         listReplacedCopies(noteId).catch(() => []),
-        serverHistory
+        !localTruth && serverHistory
           ? listNoteVersions(supabase, encryptionKey, noteId).catch(() => {
               failed = true;
               return [] as NoteVersion[];
@@ -192,7 +201,7 @@ export function NoteHistoryModal({
   }, [noteId, noteType, supabase, encryptionKey, serverHistory, localTruth]);
 
   useEffect(() => {
-    if (localTruth || !compare || current) return;
+    if (!compare || current) return;
     let cancelled = false;
     void getNote(noteId).then((n) => {
       if (!cancelled && n) setCurrent(n);
@@ -200,7 +209,7 @@ export function NoteHistoryModal({
     return () => {
       cancelled = true;
     };
-  }, [compare, current, noteId, localTruth]);
+  }, [compare, current, noteId]);
 
   useEffect(() => {
     if (!compare || !olderEditor || !currentEditor || olderEditor.isDestroyed || currentEditor.isDestroyed) return;
@@ -214,7 +223,7 @@ export function NoteHistoryModal({
     };
   }, [compare, olderEditor, currentEditor, t]);
 
-  if (localTruth) {
+  if (localTruth && (versions === null || versions.length === 0)) {
     return (
       <Modal
         onClose={onClose}
@@ -250,20 +259,39 @@ export function NoteHistoryModal({
     <Modal
       onClose={onClose}
       title={t('shell:noteOptionsMenu.noteHistory')}
-      subtitle={serverHistory ? t('history.subtitle') : t('history.replacedSubtitle', { days: REPLACED_COPY_DAYS })}
+      subtitle={!localTruth && serverHistory ? t('history.subtitle') : t('history.replacedSubtitle', { days: REPLACED_COPY_DAYS })}
       header="bar"
       className={`max-w-3xl h-[90vh] sm:h-[80vh] flex flex-col overflow-hidden${compare && canCompare ? ' lg:max-w-6xl' : ''}`}
     >
+        {versions && versions.length === 0 && !loadFailed && !err ? (
+          <div className="flex-1 flex items-center justify-center p-6 text-center text-compact text-pn-muted leading-relaxed">
+            {t('history.empty')}
+          </div>
+        ) : (
         <div className="flex flex-col sm:flex-row flex-1 min-h-0">
-          {/* Left pane: version list.
-              The phone cap is set so the list ends PART WAY through a row:
-              a row is about 82px, and 208px shows two of them plus half of
-              the third, which is what tells a reader the list scrolls. A cap
-              that lands on a row boundary reads as the whole history, and a
-              160px cap did exactly that - it cut the second row by 3px and
-              people reported a two-version limit. 208 sits as far from a
-              boundary as the arithmetic allows, so the cut survives the row
-              growing or shrinking with the script a locale is written in. */}
+          {/* Version picker: compact <Select> on phone so the preview pane gets
+              the whole modal height with one scroller; split pane on sm+. */}
+          {isPhone && versions && versions.length > 0 && !loadFailed && !err ? (
+            <div className="px-4 py-2.5 border-b border-divider shrink-0">
+              <Select
+                aria-label={t('shell:noteOptionsMenu.noteHistory')}
+                value={selectedId ?? ''}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  if (id === selectedId) return;
+                  setSelectedId(id);
+                  setDiff(undefined);
+                }}
+                className="w-full"
+              >
+                {versions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {`${formatInstant(v.createdAt, 'dateTime')} · ${formatBytes(v.bodyBytes)}`}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : (
           <div className="max-h-52 sm:max-h-none sm:w-56 shrink-0 border-b sm:border-b-0 sm:border-e border-divider overflow-y-auto">
             {versions === null && !err && (
               <div className="p-4 text-compact text-pn-muted">{t('common:state.loading')}</div>
@@ -273,11 +301,6 @@ export function NoteHistoryModal({
             )}
             {err && (
               <div className="p-4 text-compact text-danger">{err}</div>
-            )}
-            {versions && versions.length === 0 && !loadFailed && (
-              <div className="p-4 text-compact text-pn-muted leading-relaxed">
-                {t('history.empty')}
-              </div>
             )}
             <ul>
               {versions?.map((v) => (
@@ -302,7 +325,9 @@ export function NoteHistoryModal({
                       {versionName(noteType, v) || t('common:state.untitled')}
                     </div>
                     {isReplacedCopyVersion(v) && (
-                      <div className="text-meta text-pn-muted mt-0.5">{t('history.replacedBySync')}</div>
+                      <div className="text-meta text-pn-muted mt-0.5">
+                        {v.localReason === 'totp' ? t('history.replacedTotp') : t('history.replacedBySync')}
+                      </div>
                     )}
                     <div className="text-meta text-pn-muted tabular-nums mt-0.5">
                       {formatBytes(v.bodyBytes)}
@@ -312,6 +337,7 @@ export function NoteHistoryModal({
               ))}
             </ul>
           </div>
+          )}
 
           {/* Right pane: preview.
               min-h-0 as well as min-w-0, because the parent above stacks
@@ -327,7 +353,7 @@ export function NoteHistoryModal({
                   <div className="flex items-start justify-between gap-3">
                     <div className="text-body text-pn-muted">
                       {formatInstant(selected.createdAt, 'dateTime')}
-                      {isReplacedCopyVersion(selected) && <> &middot; {t('history.replacedBySync')}</>}
+                      {isReplacedCopyVersion(selected) && <> &middot; {selected.localReason === 'totp' ? t('history.replacedTotp') : t('history.replacedBySync')}</>}
                     </div>
                     {canCompare && (
                       <Button
@@ -344,7 +370,7 @@ export function NoteHistoryModal({
                       </Button>
                     )}
                   </div>
-                  <h3 className="text-title sm:text-heading font-semibold truncate mt-0.5">
+                  <h3 className="text-title sm:text-heading font-semibold line-clamp-2 break-words mt-0.5">
                     {versionName(noteType, selected) || t('common:state.untitled')}
                   </h3>
                   {selected.tags.length > 0 && (
@@ -430,6 +456,10 @@ export function NoteHistoryModal({
                     </Suspense>
                   ) : noteType === 'drawing' && drawingVersion ? (
                     <div key={selected.id} className="contents">{drawingVersion(selected.body)}</div>
+                  ) : noteType === 'canvas' && canvasVersion ? (
+                    <div key={selected.id} className="contents">{canvasVersion(selected.body)}</div>
+                  ) : noteType === 'doodle' && doodleVersion ? (
+                    <div key={selected.id} className="contents">{doodleVersion(selected.body)}</div>
                   ) : readableBody(noteType, selected.body, selected.trackers).trim() ? (
                     <Editor key={selected.id} value={readableBody(noteType, selected.body, selected.trackers)} onChange={noop} readOnly preview />
                   ) : (
@@ -452,13 +482,14 @@ export function NoteHistoryModal({
                   </Button>
                 </ModalFooter>
               </>
-            ) : (
+            ) : versions && versions.length > 0 ? (
               <div className="flex-1 flex items-center justify-center text-compact text-pn-muted">
                 {t('history.selectPrompt')}
               </div>
-            )}
+            ) : null}
           </div>
         </div>
+        )}
     </Modal>
   );
 }

@@ -121,6 +121,7 @@
     "subtitle": "每個項目最多 50 個版本，最舊的會自動清除。",
     "replacedSubtitle": "在這台裝置上被同步取代的文字，會在這裡保留 {{days}} 天。",
     "replacedBySync": "已被同步取代",
+    "replacedTotp": "變更 2FA 前儲存的版本",
     "empty": "還沒有歷史紀錄。下次編輯後版本就會開始累積，之後再回來看看。",
     "loadFailed": "無法載入歷史紀錄。請檢查連線後再試一次。",
     "selectPrompt": "選擇一個版本以預覽。",

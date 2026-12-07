@@ -16,7 +16,9 @@ import { sourcePreviewButtons, sourcePreviewMenuItems, type SourcePreviewControl
 import { useIsMobile, useIsTouchDevice } from './useIsMobile';
 import { useToolbarFit } from './useToolbarFit';
 import { keyText } from './shortcutMatch';
+import { isTouchOnly } from './touchOnly';
 import { isLinuxNative } from './devices';
+import { suppressSoftKeyboard } from './softKeyboard';
 import { SOURCE_ACTIONS, type SourceAction } from './markdownSourceFormat';
 import type { SourceFoldSummary } from './markdownSourceFolds';
 
@@ -70,6 +72,8 @@ type Props = {
   onAction: (action: SourceAction) => void;
   /** The date or the date and time at the caret, as the keys insert them. */
   onInsertDate: (style: 'date' | 'dateTime') => void;
+  /** Inserts a paragraph of Lorem ipsum at the caret. */
+  onInsertLorem: () => void;
   /** The field's own undo history. */
   onHistory: (action: 'undo' | 'redo') => void;
   /** The text's folds, for Collapse all / Expand all (markdownSourceFolds.ts). */
@@ -77,6 +81,8 @@ type Props = {
   onShowFormatted: () => void;
   /** Lets go of the field, so a touch keyboard closes. */
   onHideKeyboard: () => void;
+  /** The source textarea so touch toolbar taps keep a closed keyboard down (#1173). */
+  getEditable?: () => HTMLElement | null | undefined;
   atBottom: boolean;
   mobileTabIndex?: number;
   /** The bar's root, which the view measures to pin its find bar under it. */
@@ -118,7 +124,7 @@ const isSeparator = (key: string) => key.startsWith('separator');
  * with Swap sides beside it while it shows.
  * Spec: docs/internal/specs/editor-mode-toggle.md (Source bar edits)
  */
-export function MarkdownSourceBar({ onAction, onInsertDate, onHistory, folds, onShowFormatted, onHideKeyboard, atBottom, mobileTabIndex, rootRef, preview }: Props) {
+export function MarkdownSourceBar({ onAction, onInsertDate, onInsertLorem, onHistory, folds, onShowFormatted, onHideKeyboard, getEditable, atBottom, mobileTabIndex, rootRef, preview }: Props) {
   const { t } = useTranslation('editor');
   const { layout: arranged, onCustomize } = useContext(FormatBarContext);
   const strip = useIsTouchDevice();
@@ -130,6 +136,7 @@ export function MarkdownSourceBar({ onAction, onInsertDate, onHistory, folds, on
   const item = (key: string): BarItem | null => {
     const look = FORMAT_BAR_LOOK[key];
     if (!look) return null;
+    const kbHint = (s: string) => (isTouchOnly() ? null : s);
     const base = { label: t(look.label), Icon: look.Icon, hint: formatBarHint(key) };
     switch (key) {
       case 'foldAll':
@@ -142,16 +149,18 @@ export function MarkdownSourceBar({ onAction, onInsertDate, onHistory, folds, on
         };
       case 'undo':
       case 'redo':
-        return { ...base, hint: keyText(key), keys: keyText(key), run: () => onHistory(key) };
+        return { ...base, hint: kbHint(keyText(key)), keys: keyText(key), run: () => onHistory(key) };
       case 'date':
       case 'dateTime': {
         const keys = keyText(key === 'date' ? 'insertDate' : 'insertDateTime');
-        return { ...base, hint: keys, keys, run: () => onInsertDate(key) };
+        return { ...base, hint: kbHint(keys), keys, run: () => onInsertDate(key) };
       }
+      case 'lorem':
+        return { ...base, run: onInsertLorem };
       case 'customize':
         return onCustomize ? { ...base, run: onCustomize } : null;
       case 'markdownView':
-        return { label: t('notes:editor.showFormatted'), Icon: TextAa, hint: keyText('markdownView'), keys: keyText('markdownView'), run: onShowFormatted };
+        return { label: t('notes:editor.showFormatted'), Icon: TextAa, hint: kbHint(keyText('markdownView')), keys: keyText('markdownView'), run: onShowFormatted };
       // Drawn by sourcePreviewButtons below; absent in the phone layout.
       case 'splitView':
         return preview ? { ...base, run: preview.onToggle } : null;
@@ -203,10 +212,22 @@ export function MarkdownSourceBar({ onAction, onInsertDate, onHistory, folds, on
       ? [{ key, group: formatBarItem(key)!.group, Icon: it.Icon, label: it.label, hint: it.hint, active: false, run: it.run, disabled: it.disabled }]
       : [];
   });
-  // On a touch strip a press keeps the field's focus, so the keyboard stays.
+  // On a touch strip a press keeps the field's focus when the keyboard is up
+  // and keeps a closed keyboard down (#1173).
   const press = (act: () => void) => (strip
-    ? { onPointerDown: (e: ReactPointerEvent) => e.preventDefault(), onClick: act }
-    : { onClick: act });
+    ? {
+        onPointerDown: (e: ReactPointerEvent) => {
+          e.preventDefault();
+          suppressSoftKeyboard(getEditable?.());
+        },
+        onClick: act,
+      }
+    : {
+        onPointerDown: (e: ReactPointerEvent) => {
+          if (e.pointerType !== 'mouse') suppressSoftKeyboard(getEditable?.());
+        },
+        onClick: act,
+      });
 
   return (
     <ToolbarFrame
@@ -217,6 +238,7 @@ export function MarkdownSourceBar({ onAction, onInsertDate, onHistory, folds, on
       end={controls(layout.end)}
       atBottom={atBottom}
       strip={strip}
+      getEditable={getEditable}
       onHideKeyboard={onHideKeyboard}
       tabIndex={mobileTabIndex}
       rootRef={rootRef}

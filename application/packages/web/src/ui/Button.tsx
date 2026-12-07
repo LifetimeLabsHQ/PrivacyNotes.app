@@ -1,18 +1,20 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HoverLabel, ProTip } from '../HoverLabel';
 import { X } from '../icons';
 import { ACTIONS, type ActionName } from './actions';
 import { IconUpgrade, ProGlyph } from '../proMark';
-import { SETTINGS_BTN, SETTINGS_BTN_DANGER, SETTINGS_BTN_PRIMARY, SETTINGS_BTN_UPGRADE } from '../settingsUI';
+import { SETTINGS_BTN, SETTINGS_BTN_DANGER, SETTINGS_BTN_PRIMARY, SETTINGS_BTN_SUCCESS, SETTINGS_BTN_UPGRADE } from '../settingsUI';
+import { TOUCH_ACTIVE_SQ, TOUCH_TARGET } from '../touchTarget';
 
-type Variant = 'secondary' | 'primary' | 'danger' | 'successSoft' | 'upgrade';
+type Variant = 'secondary' | 'primary' | 'success' | 'danger' | 'successSoft' | 'upgrade';
 
 // Settings callouts also use Button; read their tokens after modules initialize.
 function buttonLook(variant: Variant): string {
   switch (variant) {
     case 'secondary': return SETTINGS_BTN;
     case 'primary': return SETTINGS_BTN_PRIMARY;
+    case 'success': return SETTINGS_BTN_SUCCESS;
     case 'danger': return SETTINGS_BTN_DANGER;
     case 'successSoft': return `${SETTINGS_BTN} !border-success/30 bg-success/10 hover:!bg-success/10 [&_svg]:text-success`;
     case 'upgrade': return SETTINGS_BTN_UPGRADE;
@@ -21,7 +23,7 @@ function buttonLook(variant: Variant): string {
 
 /**
  * @catalog Button
- * use: every labeled action. Name it with `action` (save, add, create, done, confirm, apply, next, restore, delete, remove, cancel, back, edit, rename, copy, search, open): that brings the one icon, the label and the look of that action (`ui/actions.ts`), so a Save is the same everywhere. Words that say more ("Add medication") go in `children`; the icon stays. `icon` and `variant` only for an action the map does not have. One size for every button, everywhere; `pro` adds the rocket; `iconEnd` puts the glyph after the label, as Next's arrow, for a button that moves a flow on to its next step (a Done that opens the next step of a wizard). Four app variants (`secondary`, `primary`, `danger`, `upgrade`) share one calm tinted-border grammar; `successSoft` is the green done state of the browser extension's SaveButton (pattern 177).
+ * use: every labeled action. Name it with `action` (save, add, create, done, confirm, apply, next, restore, delete, remove, cancel, back, edit, rename, copy, search, open): that brings the one icon, the label and the look of that action (`ui/actions.ts`), so a Save is the same everywhere. Words that say more ("Add medication") go in `children`; the icon stays. `icon` and `variant` only for an action the map does not have. One size for every button, everywhere; `pro` adds the rocket; `iconEnd` puts the glyph after the label, as Next's arrow, for a button that moves a flow on to its next step (a Done that opens the next step of a wizard). Five app variants (`secondary`, `primary`, `success`, `danger`, `upgrade`) share one calm tinted-border grammar; `successSoft` is the green done state of the browser extension's SaveButton (pattern 177).
  * never: a <button> with its own border, fill or padding classes; a Save, Add or Remove without its icon; a second icon for an action the map has; a smaller or larger button.
  */
 export function Button({
@@ -103,7 +105,7 @@ export function IconButton({
   // One color class only: with two, the stylesheet's order picks the winner,
   // and it picked the muted one over the accent.
   const toneClass = active
-    ? 'bg-accent/15 text-accent hover:bg-accent/20'
+    ? `bg-accent/15 text-accent hover:bg-accent/20 ${TOUCH_ACTIVE_SQ}`
     : tone === 'danger'
       ? 'text-pn-muted hover:text-danger hover:bg-pn/10'
       : tone === 'accent'
@@ -116,7 +118,7 @@ export function IconButton({
         aria-label={label}
         aria-pressed={rest['aria-pressed'] ?? (active || undefined)}
         {...rest}
-        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition disabled:opacity-40 ${toneClass}${className ? ` ${className}` : ''}`}
+        className={`inline-flex h-8 w-8 ${TOUCH_TARGET} shrink-0 items-center justify-center rounded-md transition disabled:opacity-40 ${toneClass}${className ? ` ${className}` : ''}`}
       >
         <ProGlyph pro={pro}>{children}</ProGlyph>
       </button>
@@ -158,5 +160,136 @@ export function CloseButton({
     >
       <X aria-hidden="true" />
     </IconButton>
+  );
+}
+
+/**
+ * @catalog ButtonRow
+ * use: a full-width row of action buttons that lays out in two equal columns when every button fits on one line, and stacks below each other at full width as soon as any label would wrap or squeeze. Used by `ModalFooter` and two-button action bars across dialogs, popovers, and settings.
+ * never: a fixed `grid-cols-2` or `flex gap-2` with `flex-1` buttons that squeezes long or localized labels onto two lines.
+ */
+export function ButtonRow({
+  children,
+  className = '',
+  gap = 'gap-2',
+  ...rest
+}: Omit<ComponentProps<'div'>, 'children'> & {
+  children: ReactNode;
+  /** Gap utility between buttons (`gap-2` default, `gap-1.5` for compact popovers). */
+  gap?: 'gap-1.5' | 'gap-2';
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [stacked, setStacked] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    let measuring = false;
+    const measure = () => {
+      if (measuring) return;
+      measuring = true;
+      try {
+        const width = el.clientWidth;
+        if (width <= 0) return;
+
+        const visible: HTMLElement[] = [];
+        for (const node of Array.from(el.children)) {
+          if (node instanceof HTMLElement && getComputedStyle(node).display !== 'none') {
+            visible.push(node);
+          }
+        }
+
+        // Single visible button (or none): stack so it spans full width even if hidden siblings exist.
+        if (visible.length <= 1) {
+          setStacked(true);
+          return;
+        }
+
+        const cs = getComputedStyle(el);
+        const gapPx = parseFloat(cs.columnGap) || parseFloat(cs.rowGap) || 8;
+        const colWidth = (width - gapPx) / 2;
+
+        // Measure each button's true single-line width synchronously before paint.
+        const saved: Array<{
+          node: HTMLElement;
+          width: string;
+          minWidth: string;
+          whiteSpace: string;
+          justifySelf: string;
+          alignSelf: string;
+        }> = [];
+        for (const node of visible) {
+          saved.push({
+            node,
+            width: node.style.width,
+            minWidth: node.style.minWidth,
+            whiteSpace: node.style.whiteSpace,
+            justifySelf: node.style.justifySelf,
+            alignSelf: node.style.alignSelf,
+          });
+          node.style.width = 'max-content';
+          node.style.minWidth = 'max-content';
+          node.style.whiteSpace = 'nowrap';
+          node.style.justifySelf = 'start';
+          node.style.alignSelf = 'flex-start';
+        }
+
+        // With an odd count (e.g. 3 buttons), the last button spans both columns in 2-col mode,
+        // so only half-width cells constrain whether two columns fit on one line.
+        const hasOddTail = visible.length % 2 === 1;
+        let fits = true;
+        for (let i = 0; i < visible.length; i++) {
+          if (hasOddTail && i === visible.length - 1) continue;
+          const needed = visible[i]!.getBoundingClientRect().width;
+          if (needed > colWidth + 0.5) {
+            fits = false;
+            break;
+          }
+        }
+
+        for (const s of saved) {
+          s.node.style.width = s.width;
+          s.node.style.minWidth = s.minWidth;
+          s.node.style.whiteSpace = s.whiteSpace;
+          s.node.style.justifySelf = s.justifySelf;
+          s.node.style.alignSelf = s.alignSelf;
+        }
+
+        setStacked(!fits);
+      } finally {
+        measuring = false;
+      }
+    };
+
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(measure) : null;
+    mo?.observe(el, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['class', 'hidden'],
+    });
+    let alive = true;
+    document.fonts?.ready.then(() => { if (alive) measure(); }).catch(() => {});
+
+    return () => {
+      alive = false;
+      ro?.disconnect();
+      mo?.disconnect();
+    };
+  }, []);
+
+  const layout = stacked
+    ? `flex flex-col ${gap}`
+    : `grid grid-cols-2 ${gap} [&>:only-child]:col-span-2 [&>:last-child:nth-child(odd)]:col-span-2`;
+
+  return (
+    <div {...rest} ref={ref} className={`${layout}${className ? ` ${className}` : ''}`}>
+      {children}
+    </div>
   );
 }

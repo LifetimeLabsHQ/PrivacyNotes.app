@@ -15,6 +15,7 @@
  */
 
 import type { AttachmentMeta } from '../attachmentStore';
+import type { RawCarriedSettings } from '../backupRestore';
 import type { FolderDef } from '../folders';
 
 /** One note, normalized to the shape PrivacyNotes cares about. */
@@ -47,7 +48,7 @@ export interface ImportedNote {
   starred?: boolean;
   /** Optional - only set if the source format has an archive flag. */
   archived?: boolean;
-  /** Item kind (`NoteType`: `'note'`, `'journal'`, `'task'`, `'event'`, `'link'`, `'contact'`, `'drawing'`, `'file'`, `'login'`, `'card'`, `'ssh-key'`); defaults to `'note'`. */
+  /** Item kind (`NoteType`: `'note'`, `'journal'`, `'task'`, `'event'`, `'link'`, `'contact'`, `'drawing'`, `'file'`, `'login'`, `'card'`, `'identity'`, `'ssh-key'`); defaults to `'note'`. */
   type?: import('@notes/shared').NoteType;
   /** Pro: prevent accidental edits. */
   locked?: boolean;
@@ -139,7 +140,7 @@ export interface ParsedImport {
    * Our own full backup only: the looks of folders, tags and notes and the
    * custom themes, as the manifest holds them. Validated at apply time.
    */
-  settings?: { itemStyles?: unknown; customThemes?: unknown; customIcons?: unknown; themeIcons?: unknown; factors?: unknown; customHabits?: unknown; medications?: unknown; customTrackers?: unknown; favoriteTags?: unknown; calendarFeeds?: unknown; dashboard?: unknown; agentFolder?: unknown; trackerSetup?: unknown };
+  settings?: RawCarriedSettings;
 }
 
 /** Importer identifiers - add new ones here as adapters land. */
@@ -244,8 +245,9 @@ export type ImporterGroup =
   | 'files';
 
 /** The mark on an importer's card: a picture from the /help/import guides
- *  (`public/help/icons`), or a glyph for a source no single vendor owns. */
-export type ImporterIcon = { src: string } | { glyph: 'address-book' | 'drawing' };
+ *  (`public/help/icons`), or a glyph for a source no single vendor owns.
+ *  Set `invertDark` on a monochrome black SVG so it flips to white on dark tiles. */
+export type ImporterIcon = { src: string; invertDark?: boolean } | { glyph: 'address-book' | 'drawing' };
 
 /** An app card that opens a shared family importer under its own brand name
  *  (e.g. Chrome under Browser bookmarks, or Apple Calendar under Google Calendar). */

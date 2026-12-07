@@ -124,10 +124,15 @@ function itemKindLabel(
   if (item.kind === 'file') return t('shell:fileTypes.attachment');
   switch (item.noteType) {
     case 'drawing': return t('notes:newMenu.drawing');
+    case 'canvas': return t('notes:newMenu.canvas');
+    case 'doodle': return t('editor:doodle.title');
     case 'contact': return t('notes:newMenu.contact');
     case 'login': return t('notes:newMenu.login');
     case 'card': return t('shell:vaultItem.badgeCard');
     case 'ssh-key': return t('notes:vaultNew.sshKey');
+    case 'identity': return t('shell:vaultItem.badgeIdentity');
+    case 'wifi': return t('shell:vaultItem.badgeWifi');
+    case 'persona': return t('shell:vaultItem.badgePersona');
     case 'link': return t('notes:newMenu.bookmark');
     default:
       return t('settings:storage.usage.kindNote', {
@@ -265,13 +270,14 @@ export function StorageUsagePane({
   }
 
   const usedBytes = all ? 0 : own ? breakdown.notesBytes + breakdown.trashNotesBytes : breakdown.totalBytes;
-  const trashBytes = all ? 0 : own ? breakdown.trashNotesBytes : breakdown.trashBytes;
+  const trashBarBytes = all ? 0 : own ? breakdown.trashNotesBytes : breakdown.trashBytes;
+  const trashRowBytes = own && !all ? breakdown.trashNotesBytes : breakdown.trashBytes;
   const hasCap = !localOnly && maxBytes !== null && maxBytes > 0;
   const pct = hasCap ? Math.min((usedBytes / maxBytes) * 100, 100) : 0;
   const pctLabel = pct === 0 ? '0%' : pct < 1 ? '<1%' : `${Math.round(pct)}%`;
   const capLabel = hasCap ? formatCapLabel(maxBytes, t) : null;
   const barDenom = hasCap ? Math.max(maxBytes, usedBytes) : Math.max(usedBytes, 1);
-  const widths = stackedBarWidths(own || all ? 0 : breakdown.filesBytes, all ? 0 : breakdown.notesBytes, trashBytes, barDenom);
+  const widths = stackedBarWidths(own || all ? 0 : breakdown.filesBytes, all ? 0 : breakdown.notesBytes, trashBarBytes, barDenom);
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 pt-4 space-y-5">
@@ -388,7 +394,7 @@ export function StorageUsagePane({
             )}
           </div>
           <span className="shrink-0 font-semibold text-pn tabular-nums">
-            {formatBytes(trashBytes)}
+            {formatBytes(trashRowBytes)}
           </span>
         </div>
       </div>

@@ -34,6 +34,9 @@ export interface StoredNote {
  *   - 'login'   - structured login/password entry (LoginForm)
  *   - 'card'    - credit/debit card (CardForm)
  *   - 'ssh-key' - SSH key pair (SshKeyForm)
+ *   - 'identity' - personal identity, IDs, and address (IdentityForm)
+ *   - 'persona' - a made-up sign-up identity, linked to the logins that use
+ *                 it (PersonaForm). Spec: docs/contrib/personas.md
  *   - 'link'    - bookmark; body is a small JSON document holding the URL
  *   - 'contact' - address-book entry; body is a JSON document of labelled
  *                 rows, the title is the display name (ContactForm)
@@ -42,11 +45,19 @@ export interface StoredNote {
  *                 Calendar (TipTap editor)
  *   - 'drawing' - Excalidraw drawing; body is the scene JSON, its pictures
  *                 as `pn:img/` references (DrawingItem)
+ *   - 'canvas'  - xyflow canvas (mind map, board, or diagram); body is an
+ *                 encrypted JSON document with `kind` (CanvasItem)
+ *   - 'doodle'  - standalone perfect-freehand pad; body is doodle JSON
+ *                 reusing `doodleFormat.ts` (DoodleItem)
+ *   - 'template'- reusable markdown blueprint; target pillar type and optional
+ *                 default title live in `trackers.template`. Isolated from
+ *                 regular lists, Tasks, Search, Graph, and Stats.
+ *                 Spec: docs/internal/specs/templates.md
  *
  * Stored inside the encrypted payload so the server never learns what
  * kind of data the user is storing.
  */
-export type NoteType = 'note' | 'task' | 'journal' | 'file' | 'login' | 'card' | 'ssh-key' | 'link' | 'contact' | 'event' | 'drawing';
+export type NoteType = 'note' | 'task' | 'journal' | 'file' | 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona' | 'link' | 'contact' | 'event' | 'drawing' | 'canvas' | 'doodle' | 'template';
 
 export interface DecryptedNote {
   id: string;

@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">Auf diesem Gerät verschlüsselt und beim nächsten Öffnen von PrivacyNotes zu deinem Tresor hinzugefügt.</string>
     <string name="pn_af_save_button">Login speichern</string>
     <string name="pn_af_create_new_login">Neuen Login erstellen</string>
+    <string name="pn_af_save_and_fill">Speichern &amp; ausfüllen</string>
+    <string name="pn_af_use_password">Passwort verwenden</string>
+    <string name="pn_af_password_rules_note">An die Passwortregeln dieser Website angepasst</string>
+    <string name="pn_af_password_too_long">Passwörter dürfen höchstens 1.000 Zeichen lang sein.</string>
+    <string name="pn_af_update_existing_login">Vorhandenen Login aktualisieren</string>
+    <string name="pn_af_uppercase_label">Großbuchstaben</string>
+    <string name="pn_af_lowercase_label">Kleinbuchstaben</string>
+    <string name="pn_af_open_privacy_notes_action">In PrivacyNotes suchen oder hinzufügen</string>
     <string name="pn_af_create_passkey_title">Passkey in PrivacyNotes speichern?</string>
     <string name="pn_af_pin_app_confirm_title">App mit diesem Login verknüpfen?</string>
     <string name="pn_af_pin_app_confirm_body">Signaturzertifikat von {{package}} an „{{name}}“ binden, damit es beim nächsten Mal automatisch erkannt wird.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA-Code kopiert</string>
     <string name="pn_af_create_passkey_button">Passkey speichern</string>
+    <string name="pn_af_add_login">Login hinzufügen</string>
+    <string name="pn_af_regenerate">Neu erzeugen</string>
+    <string name="pn_af_show_password">Passwort anzeigen</string>
+    <string name="pn_af_hide_password">Passwort ausblenden</string>
+    <string name="pn_af_generate_password">Passwort erzeugen</string>
+    <string name="pn_af_length_label">Länge</string>
+    <string name="pn_af_digits_label">Ziffern</string>
+    <string name="pn_af_symbols_label">Sonderzeichen</string>
+    <string name="pn_af_password_placeholder">Passwort eingeben</string>
+    <string name="pn_af_update_title">Gespeichertes Passwort aktualisieren?</string>
+    <string name="pn_af_update_button">Passwort aktualisieren</string>
     <string name="pn_af_active_one">Aktiv - {{count}} Login offline bereit</string>
     <string name="pn_af_active_other">Aktiv - {{count}} Logins offline bereit</string>
 </resources>

@@ -122,6 +122,7 @@
     "subtitle": "Fino a 50 versioni per elemento. Le più vecchie vengono eliminate automaticamente.",
     "replacedSubtitle": "Testo che una sincronizzazione ha sostituito su questo dispositivo, conservato qui per {{days}} giorni.",
     "replacedBySync": "Sostituito da una sincronizzazione",
+    "replacedTotp": "Salvata prima della modifica 2FA",
     "empty": "Ancora nessuna cronologia. Le versioni iniziano ad accumularsi dopo la prossima modifica. Torna più tardi.",
     "loadFailed": "Non è stato possibile caricare la cronologia. Controlla la connessione e riprova.",
     "selectPrompt": "Seleziona una versione per l'anteprima.",

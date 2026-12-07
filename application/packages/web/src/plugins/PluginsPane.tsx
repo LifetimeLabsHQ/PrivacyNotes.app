@@ -1,16 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { BookOpenText, Cpu, DownloadSimple, HardDrives, MagicWand, Scan, Sparkle, Translate, Waveform, type Icon } from '../icons';
+import { Cpu, DownloadSimple, HardDrives, MagicWand, Scan, Sparkle, Translate, Waveform, type Icon } from '../icons';
 import { formatBytes } from '../formatBytes';
 import { activeLocale } from '../i18n';
 import { helpPath } from '../localeRoutes';
+import { NinjaIcon } from '../NinjaIcon';
+import { handleNinjaHelpClick } from '../ninjaHelpOpener';
 import { siteHref } from '../siteLinks';
 import { proUnlocked } from '../demo';
 import { detectPlatform } from '../devices';
 import { MEANING_BYTES, useMeaningIndexReady, useMeaningState } from '../onDeviceAi';
-import type { LocalNote } from '../db';
-import type { FolderDef } from '../folders';
-import { DuplicatesSheet } from './DuplicatesSheet';
+import { openDuplicatesFresh } from './duplicatesSession';
 import { cancelMeaningDownload, checkKeptModel, removeMeaning, turnMeaningOff, turnMeaningOn } from '../onDeviceAiModel';
 import { ConfirmModal } from '../ConfirmModal';
 import { ROW_TITLE, RowTitle, SectionEyebrow, SETTINGS_HELP, SettingsCardIcon } from '../settingsUI';
@@ -59,9 +59,16 @@ function EngineLink({ engine }: { engine: keyof typeof ENGINE }) {
 function GuideLink() {
   const { t } = useTranslation('settings');
   return (
-    <a href={siteHref(`${helpPath(activeLocale())}/no-ai`)} target="_blank" rel="noopener noreferrer" className={`inline-flex items-start gap-2 ${LINK}`}>
+    <a
+      href={siteHref(`${helpPath(activeLocale())}/no-ai`)}
+      data-pn-ninja-help="no-ai"
+      onClick={(e) => handleNinjaHelpClick(e, 'no-ai')}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`inline-flex items-start gap-2 ${LINK}`}
+    >
       <span className="flex h-5 shrink-0 items-center">
-        <BookOpenText aria-hidden="true" />
+        <NinjaIcon size={16} tone="real" />
       </span>
       <span>{t('onDeviceAi.howItWorks')}</span>
     </a>
@@ -194,19 +201,12 @@ const SIMPLE = {
 const MODELS: readonly string[] = TRANSLATE_MODELS;
 const LANG_KEYS: readonly PluginKey[] = MODELS.map((m) => `translate.${m}` as PluginKey);
 
-export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestionsChange, notes, folders, dismissed, onNotDuplicates, onOpenNotes }: {
+export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestionsChange }: {
   isPro: boolean | undefined;
   onUpgrade: (trigger: UpgradeTrigger) => void;
   /** Suggested connections: Smart connections only adds to it, so turning it on turns that on too. */
   linkSuggestions: boolean;
   onLinkSuggestionsChange: (on: boolean) => void;
-  /** Find duplicates: the notes, their folders, and the "Not related" pairs. */
-  notes: readonly LocalNote[];
-  folders: readonly FolderDef[];
-  dismissed: readonly string[];
-  onNotDuplicates: (a: string, b: string) => void;
-  /** Closes Settings and opens the notes (Open both). */
-  onOpenNotes: (ids: string[]) => void;
 }) {
   const { t } = useTranslation('settings');
   const ui = activeLocale();
@@ -230,7 +230,6 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
   const jobConfirm = useJobConfirm();
   const indexReady = useMeaningIndexReady();
   const suggestionsOn = useSuggestionsOn();
-  const [duplicates, setDuplicates] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
 
   const langList = usePluginStates(LANG_KEYS);
@@ -341,7 +340,7 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
               <p className={`${SETTINGS_HELP} mt-0.5`}>{t('plugins.smart.duplicatesDesc')}</p>
             </div>
             {indexReady ? (
-              <Button action="search" variant="primary" className="shrink-0 self-start @lg:self-auto whitespace-nowrap" onClick={() => setDuplicates(true)}>{t('plugins.smart.findDuplicates')}</Button>
+              <Button action="search" variant="primary" className="shrink-0 self-start @lg:self-auto whitespace-nowrap" onClick={openDuplicatesFresh}>{t('plugins.smart.findDuplicates')}</Button>
             ) : (
               <StatusLine busy>{t('plugins.smart.reading')}</StatusLine>
             )}
@@ -497,16 +496,6 @@ export function PluginsPane({ isPro, onUpgrade, linkSuggestions, onLinkSuggestio
         })()}
       </p>
 
-      {duplicates && (
-        <DuplicatesSheet
-          notes={notes}
-          folders={folders}
-          dismissed={dismissed}
-          onNotDuplicates={onNotDuplicates}
-          onOpenBoth={(a, b) => onOpenNotes([a, b])}
-          onClose={() => setDuplicates(false)}
-        />
-      )}
       {confirmAll && (
         <ConfirmModal
           title={t('devices.removeAll')}

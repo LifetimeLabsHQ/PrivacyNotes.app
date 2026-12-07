@@ -11,12 +11,12 @@ import { Readability } from '@mozilla/readability';
 import { baseOf, cleanPage, httpAddress, parsePage } from './clean';
 import { readMetadata } from './metadata';
 import { IMAGE_TOKEN_SCHEME, escapeAlt, toMarkdown, type ClipImage } from './markdown';
-import { isSafeMarkdown, plainMarkdown } from './safety';
+import { isSafeInboxMarkdown, isSafeMarkdown, plainMarkdown } from './safety';
 import { CLIP_MAX_BODY_BYTES, bodyFits, fencedText, utf8Length as utf8 } from './noteBody';
 
 export type { ClipImage } from './markdown';
 export { countFailures, placePictures, savePictures, CLIP_MAX_PICTURES, CLIP_MAX_PICTURE_BYTES } from './pictures';
-export { isSafeMarkdown, plainMarkdown, editKeeps, appendKeeps } from './safety';
+export { isSafeMarkdown, isSafeInboxMarkdown, plainMarkdown, editKeeps, appendKeeps, attachKeeps, extractLiveImages } from './safety';
 export { CLIP_MAX_BODY_BYTES, bodyFits, inboxNoteFits } from './noteBody';
 export { isBlockedIp, isPrivateHost, parseIp } from './address';
 export type { PictureOutcome, PictureDeps, PictureFailure } from './pictures';
@@ -151,7 +151,7 @@ export function isShortText(markdown: string): boolean {
  * Spec: docs/internal/plans/agent-cli.md (section 3.4)
  */
 export function inboxNoteBody(markdown: string): string | null {
-  if (!/pn:img\/|pn-clip:/i.test(markdown) && isSafeMarkdown(markdown)) return bodyFits(markdown) ? markdown : null;
+  if (isSafeInboxMarkdown(markdown)) return bodyFits(markdown) ? markdown : null;
   const plain = plainMarkdown(markdown);
   if (bodyFits(plain)) return plain;
   const fenced = fencedText(markdown);

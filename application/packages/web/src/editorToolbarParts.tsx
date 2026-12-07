@@ -1,9 +1,12 @@
-import { TOUCH_STRIP } from './touchTarget';
+import { TOUCH_ACTIVE_PILL, TOUCH_STRIP } from './touchTarget';
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ChainedCommands, Editor as TipTapEditor } from '@tiptap/react';
 import type {} from '@tiptap/extension-heading';
+import type {} from '@tiptap/extension-text-style';
 import { HoverLabel } from './HoverLabel';
-import { usePopoverPosition } from './usePopoverPosition';
+import { fontSizeToCss, stepFontSize } from './editorColors';
+import { shouldFocusEditorOnAction, suppressSoftKeyboard } from './softKeyboard';
+import { swallowNextTouchClick, usePopoverPosition } from './usePopoverPosition';
 import { useEscapeToClose } from './useEscapeToClose';
 import { WORD_CHAR } from './textMatch';
 
@@ -62,14 +65,29 @@ export function endComposition(editor: TipTapEditor): void {
 }
 
 /**
+ * Start a toolbar command chain that focuses the editor on desktop and while
+ * the soft keyboard is already up, but leaves focus untouched when the soft
+ * keyboard is closed so formatting buttons never raise it on iOS or Android (#1173).
+ */
+export function toolbarChain(editor: TipTapEditor): ChainedCommands {
+  const chain = editor.chain();
+  return shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain;
+}
+
+/**
  * Run a colour or highlight command the way a word processor does: a bare
  * caret inside a word colours that word and the caret stays where it was.
  * A caret between words, or at either edge of one, keeps the stored mark,
  * so the next typed text takes the colour.
  */
-export function runOnCaretWord(editor: TipTapEditor, apply: (chain: ChainedCommands) => ChainedCommands): void {
+export function runOnCaretWord(
+  editor: TipTapEditor,
+  apply: (chain: ChainedCommands) => ChainedCommands,
+  focus?: boolean,
+): void {
   const { selection } = editor.state;
-  let chain = editor.chain().focus();
+  const shouldFocus = focus ?? shouldFocusEditorOnAction(editor.view?.dom);
+  let chain = shouldFocus ? editor.chain().focus() : editor.chain();
   if (!selection.empty) {
     apply(chain).run();
     return;
@@ -90,6 +108,20 @@ export function runOnCaretWord(editor: TipTapEditor, apply: (chain: ChainedComma
   const base = $from.start();
   chain = chain.setTextSelection({ from: base + start, to: base + end });
   apply(chain).setTextSelection(selection.from).run();
+}
+
+/** Apply a numeric font size (or unset it for the body default) to the selection or caret word. */
+export function applyFontSize(editor: TipTapEditor, size: number, focus?: boolean): void {
+  const css = fontSizeToCss(size);
+  runOnCaretWord(editor, (chain) => (css ? chain.setFontSize(css) : chain.unsetFontSize()), focus);
+}
+
+/** Step the selection or caret word one rung up (+1) or down (-1) on the font-size ladder. */
+export function stepEditorFontSize(editor: TipTapEditor, direction: 1 | -1, focus?: boolean): number {
+  const current = (editor.getAttributes('textStyle').fontSize as string | undefined) || undefined;
+  const next = stepFontSize(current, direction);
+  applyFontSize(editor, next, focus);
+  return next;
 }
 
 // ------------------------------------------------------------------
@@ -113,7 +145,7 @@ export function smartToggleHeading(editor: TipTapEditor, level: 1 | 2 | 3 | 4 | 
 
   if (hbOffsets.length === 0) {
     // No hard breaks - standard toggle on the current block
-    editor.chain().focus().toggleHeading({ level }).run();
+    toolbarChain(editor).toggleHeading({ level }).run();
     return;
   }
 
@@ -128,7 +160,7 @@ export function smartToggleHeading(editor: TipTapEditor, level: 1 | 2 | 3 | 4 | 
   editor.view.dispatch(tr);
 
   // Now the cursor is in one of the resulting paragraphs - toggle heading
-  editor.chain().focus().toggleHeading({ level }).run();
+  toolbarChain(editor).toggleHeading({ level }).run();
 }
 
 // ------------------------------------------------------------------
@@ -161,6 +193,9 @@ export const TB_BTN_BASE = `${TB_BTN_PLAIN} ${TOUCH_STRIP}`;
 export const TB_BTN_REST =
   'text-pn-soft [@media(hover:hover)]:hover:bg-pn/10';
 export const TB_BTN_ACTIVE = 'bg-accent/15 text-accent-strong [@media(hover:hover)]:hover:bg-accent/25';
+/** Active state for a 44px `TB_BTN_BASE` button: keeps the 44px tap box while
+ *  painting a sleek 32px pill inside on touch instead of a 44px brick. */
+export const TB_BTN_STRIP_ACTIVE = `${TB_BTN_ACTIVE} ${TOUCH_ACTIVE_PILL}`;
 // The two halves of a colour button. The wide half keeps the standard 32px
 // box and glyph, so the row still reads as one instrument; the caret takes
 // the extra width. Only the outer corners round, so the pair reads as a
@@ -198,6 +233,13 @@ export const TB_CARET = 11;
  */
 export const TipSideContext = createContext<'below' | 'above'>('below');
 
+/**
+ * Getter for the active editable DOM node (`editor.view.dom` or Markdown
+ * `<textarea>`) so every `ToolbarBtn` can arm `suppressSoftKeyboard` on a
+ * touch/pen tap while the keyboard is closed (#1173).
+ */
+export const ToolbarSoftKeyboardContext = createContext<(() => HTMLElement | null | undefined) | null>(null);
+
 export function ToolbarBtn({
   onClick,
   active,
@@ -206,12 +248,15 @@ export function ToolbarBtn({
   tabIndex,
   btnRef,
   disabled,
+  hideTip,
   children,
 }: {
   onClick: () => void;
   active?: boolean;
   /** Dimmed and inert, but it keeps its tip: `aria-disabled`, not `disabled`. */
   disabled?: boolean;
+  /** Suppress the hover tooltip (e.g. while an anchored popover is open). */
+  hideTip?: boolean;
   label: string;
   /** The shortcut of the same action, for the tip. */
   keys?: string;
@@ -221,18 +266,22 @@ export function ToolbarBtn({
   children: React.ReactNode;
 }) {
   const side = useContext(TipSideContext);
+  const getEditable = useContext(ToolbarSoftKeyboardContext);
   return (
-    <HoverLabel label={label} keys={keys} position={side}>
+    <HoverLabel label={label} keys={keys} position={side} disabled={hideTip}>
       <button
         ref={btnRef}
         type="button"
         tabIndex={tabIndex}
+        onPointerDown={(e) => {
+          if (e.pointerType !== 'mouse') suppressSoftKeyboard(getEditable?.());
+        }}
         onMouseDown={(e) => e.preventDefault()}
         onClick={disabled ? undefined : onClick}
         aria-label={label}
         aria-disabled={disabled || undefined}
         // A dimmed button has no hover wash: nothing happens on a press.
-        className={`${TB_BTN_BASE} ${disabled ? 'text-pn-soft opacity-40 cursor-not-allowed' : active ? TB_BTN_ACTIVE : TB_BTN_REST} shrink-0`}
+        className={`${TB_BTN_BASE} ${disabled ? 'text-pn-soft opacity-40 cursor-not-allowed' : active ? TB_BTN_STRIP_ACTIVE : TB_BTN_REST} shrink-0`}
       >
         {children}
       </button>
@@ -249,7 +298,7 @@ export function ToolbarBtn({
  * Escape, through the shared overlay stack, which also hands it to the Android
  * back button. A closed popover registers no listener at all.
  */
-export function useToolbarPopover(anchor: 'wrap' | 'button', options?: { preferAbove?: boolean }) {
+export function useToolbarPopover(anchor: 'wrap' | 'button', options?: { preferAbove?: boolean; shrink?: boolean }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -261,6 +310,7 @@ export function useToolbarPopover(anchor: 'wrap' | 'button', options?: { preferA
     function handler(e: PointerEvent) {
       const target = e.target as Node;
       if (wrapRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      if (e.pointerType !== 'mouse') swallowNextTouchClick();
       setOpen(false);
     }
     document.addEventListener('pointerdown', handler);

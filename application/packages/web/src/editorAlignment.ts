@@ -145,7 +145,12 @@ export const TextAlignOurLeft = TextAlign.extend({
 export function serializeAlignedBlock(state: any, node: any, parent?: any, index?: number): boolean {
   const align = node.attrs?.textAlign;
   if (!align || align === 'left') return false;
-  state.write(getHTMLFromFragment(Fragment.from(node), node.type.schema));
+  // Chrome's CSSOM serializes multi-word font names inside style attributes
+  // with double quotes (`&quot;`), which breaks markdownRender's inline style
+  // scanner (`replaceEscapedStyledTag` stops at `&`). Normalize to single quotes.
+  const html = getHTMLFromFragment(Fragment.from(node), node.type.schema)
+    .replace(/style="([^"]*)"/g, (_m: string, s: string) => `style="${s.replace(/&quot;/g, "'")}"`);
+  state.write(html);
   state.closeBlock(node);
   if (parent && index !== undefined && index + 1 < parent.childCount) state.flushClose(2);
   return true;

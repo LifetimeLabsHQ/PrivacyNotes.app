@@ -77,3 +77,70 @@ export function weekCells(day: string, weekStart: number): string[] {
   const start = addDays(day, -((dayAtNoon(day).getDay() - weekStart + 7) % 7));
   return Array.from({ length: 7 }, (_, i) => addDays(start, i));
 }
+
+/** Concrete numeric date order for text inputs and placeholders. */
+export type NumericDateOrder = 'dmy' | 'mdy' | 'ymd';
+
+/** Detect a locale tag's numeric date order ('dmy', 'mdy', or 'ymd'). */
+export function localeDateOrder(locale: string): NumericDateOrder {
+  try {
+    // date-ok: reads part order only, never displays a formatted date
+    const order = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })
+      .formatToParts(new Date(2026, 9, 6, 12))
+      .filter((p) => p.type === 'day' || p.type === 'month' || p.type === 'year')
+      .map((p) => p.type[0])
+      .join('');
+    if (order === 'mdy' || order === 'ymd' || order === 'dmy') return order;
+  } catch {
+    // Unknown locale tag falls through to the default.
+  }
+  return 'dmy';
+}
+
+/** Human-readable numeric placeholder matching the active date order. */
+export function dateOrderPlaceholder(order: NumericDateOrder): string {
+  return order === 'mdy' ? 'mm/dd/yyyy' : order === 'ymd' ? 'yyyy-mm-dd' : 'dd/mm/yyyy';
+}
+
+const ISO_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Format a stored `YYYY-MM-DD` day for a text date input in the user's chosen order.
+ *  Non-ISO legacy/imported strings pass through untouched so nothing is lost. */
+export function formatOrderedIsoDay(iso: string, order: NumericDateOrder): string {
+  const m = ISO_DAY_RE.exec(iso.trim());
+  if (!m) return iso;
+  const [, y, mo, d] = m;
+  if (order === 'mdy') return `${mo}/${d}/${y}`;
+  if (order === 'ymd') return `${y}-${mo}-${d}`;
+  return `${d}/${mo}/${y}`;
+}
+
+/** Parse a typed date string using the active order (and always accepting unambiguous
+ *  ISO `YYYY-MM-DD` with a 4-digit year first). Returns canonical `YYYY-MM-DD` or null. */
+export function parseOrderedDayInput(raw: string, order: NumericDateOrder): string | null {
+  const s = raw.trim();
+  if (!s) return null;
+  const parts = s.split(/[\/.\-\s]+/);
+  if (parts.length !== 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  let yStr: string;
+  let mStr: string;
+  let dStr: string;
+  if (parts[0]!.length === 4) {
+    // Unambiguous ISO year-first form works in every order.
+    [yStr, mStr, dStr] = parts as [string, string, string];
+  } else if (order === 'mdy') {
+    [mStr, dStr, yStr] = parts as [string, string, string];
+  } else if (order === 'ymd') {
+    [yStr, mStr, dStr] = parts as [string, string, string];
+  } else {
+    [dStr, mStr, yStr] = parts as [string, string, string];
+  }
+  if (yStr.length !== 4 || mStr.length > 2 || dStr.length > 2) return null;
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const d = Number(dStr);
+  if (y < 1000 || y > 9999 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const check = new Date(y, m - 1, d, 12);
+  if (check.getFullYear() !== y || check.getMonth() !== m - 1 || check.getDate() !== d) return null;
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}

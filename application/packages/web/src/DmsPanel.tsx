@@ -109,43 +109,45 @@ export function DmsPanel({ ownFiles = false, ownNotes = false, armStorage }: { o
       : new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'month', unitDisplay: 'long' }).format(p);
 
   return (
-    <div className="space-y-1">
-      <Switch
-        setting="me.dms"
-        icon={<CloudX className="text-accent" />}
-        label={t('dms.title')}
-        labelClassName={`${ROW_TITLE} text-pn`}
-        description={t('dms.bodyOff')}
-        checked={on}
-        disabled={busy || status === null}
-        onChange={(next) => { if (next) setConfirming(true); else void apply(null); }}
-      />
-
-      {/* The Appearance pane's row layout: below lg the control sits under its
-          title; above, beside it, wrapping under it when the pane is narrow. */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-5 lg:gap-y-2 py-3">
-        <div className="min-w-0">
-          <RowTitle icon={CalendarBlank}>{t('dms.after')}</RowTitle>
-          <p className={`${SETTINGS_HELP} mt-0.5`}>{t('dms.afterHelp')}</p>
-        </div>
-        {/* Five periods are too wide for a segmented control on a phone, so
-            the catalog's Select (a list too long for one). */}
-        <Select
-          size="sm"
-          aria-label={t('dms.after')}
-          value={period}
+    <div className="space-y-3">
+      <div className="rounded-lg border border-divider bg-pn/[0.02] divide-y divide-divider">
+        <Switch
+          setting="me.dms"
+          icon={<CloudX className="text-accent" />}
+          label={t('dms.title')}
+          labelClassName={`${ROW_TITLE} text-pn`}
+          description={t('dms.bodyOff')}
+          className="px-4 py-3"
+          checked={on}
           disabled={busy || status === null}
-          onChange={(e) => choose(Number(e.target.value) as DmsPeriod)}
-        >
-          {DMS_PERIODS.map((p) => <option key={p} value={p}>{periodLabel(p)}</option>)}
-        </Select>
+          onChange={(next) => { if (next) setConfirming(true); else void apply(null); }}
+        />
+
+        {/* Inline period row from sm up so the dropdown sits beside its label instead of floating below. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 px-4 py-3">
+          <div className="min-w-0">
+            <RowTitle icon={CalendarBlank}>{t('dms.after')}</RowTitle>
+            <p className={`${SETTINGS_HELP} mt-0.5`}>{t('dms.afterHelp')}</p>
+          </div>
+          {/* Five periods are too wide for a segmented control on a phone, so
+              the catalog's Select (a list too long for one). */}
+          <Select
+            size="sm"
+            aria-label={t('dms.after')}
+            value={period}
+            disabled={busy || status === null}
+            onChange={(e) => choose(Number(e.target.value) as DmsPeriod)}
+          >
+            {DMS_PERIODS.map((p) => <option key={p} value={p}>{periodLabel(p)}</option>)}
+          </Select>
+        </div>
       </div>
 
       {/* No ticking counter: the device showing this pane is online, and going
           online restarts the timer, so a countdown would always read the full
           period. The date and the period are what is worth reading. */}
       {on && status?.deletesOn && status.months && (
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <StatTile
             label={t('dms.deletesOnLabel')}
             value={formatInstant(status.deletesOn, 'date')}
@@ -154,19 +156,28 @@ export function DmsPanel({ ownFiles = false, ownNotes = false, armStorage }: { o
           <StatTile label={t('dms.timerLabel')} value={periodLabel(status.months)} sub={t('dms.timerSub')} />
         </div>
       )}
+
+      <Callout tone="info" title={t('dms.factsTitle')}>
+        <ul className="list-disc ps-4 space-y-1">
+          <li>{t('dms.factNoWarning')}</li>
+          <li>{t('dms.factDevicesStay')}</li>
+          <li>{t('dms.factAccountStays')}</li>
+        </ul>
+      </Callout>
+
       {/* O6 (fig 14): the switch runs on our server, which never holds the storage's secret. */}
       {ownFiles && !ownNotes && (
-        <Callout tone="warning" className="mt-2" title={t('ownStorage:app.dmsTitle')}>{t('ownStorage:app.dmsBody')}</Callout>
+        <Callout tone="warning" title={t('ownStorage:app.dmsTitle')}>{t('ownStorage:app.dmsBody')}</Callout>
       )}
       {/* S10: with the notes in the storage a device of the account empties it, on the person's arming alone. */}
       {ownNotes && (
-        <Callout tone="warning" className="mt-2" title={t('ownStorage:app.dmsTitleNotes')}>
+        <Callout tone="warning" title={t('ownStorage:app.dmsTitleNotes')}>
           <p>{t('ownStorage:app.dmsBodyNotes')}</p>
           {on && !storageArmed && !armElsewhere && <p className="mt-2">{t('ownStorage:app.dmsArmAgain')}</p>}
           {armElsewhere && <p className="mt-2">{t('ownStorage:app.dmsArmElsewhere')}</p>}
         </Callout>
       )}
-      {failed && <Callout tone="danger" className="mt-2">{t('dms.loadError')}</Callout>}
+      {failed && <Callout tone="danger">{t('dms.loadError')}</Callout>}
       <HelpChip surface="dms" />
 
       {confirming && (

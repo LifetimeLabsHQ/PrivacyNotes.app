@@ -796,6 +796,8 @@ function askAiBlock(p: Record<string, string>, locale: HelpLocale, sections: Sec
   const encoded = encodeURIComponent(prompt);
   const copyOpenLink = (name: string, href: string) =>
     `<a class="btn-ok-ghost js-ask-copy-open" href="${href}" target="_blank" rel="noopener noreferrer" title="${esc(fill(p.askCopyOpenTitle, { app: name }))}" data-copied="${esc(fill(p.askCopyOpenCopied, { app: name }))}"><span class="lbl">${esc(name)}</span><span aria-hidden="true">&#8599;</span></a>`;
+  const prefillLink = (name: string, base: string) =>
+    `<a class="btn-ok-ghost js-ask-prefill" href="${base}${encoded}" data-base="${base}" target="_blank" rel="noopener noreferrer">${esc(name)}<span aria-hidden="true">&#8599;</span></a>`;
   return `<div class="ask" id="ask">
 <div class="ask-head">
 <span class="ask-ico">${icon(SPARKLE_PATH, 18)}</span>
@@ -807,14 +809,18 @@ function askAiBlock(p: Record<string, string>, locale: HelpLocale, sections: Sec
 <ol class="ask-steps">
 ${steps}
 </ol>
+<div class="ask-q" hidden>
+<label class="ask-launch-lbl" for="ask-question">${esc(p.askQuestionLabel)}</label>
+<input id="ask-question" class="ask-input" type="text" placeholder="${esc(p.askQuestionPlaceholder)}" autocomplete="off">
+</div>
 <div class="ask-launch">
 <span class="ask-launch-lbl">${esc(p.askOpenIn)}</span>
 ${copyOpenLink('Lumo', 'https://lumo.proton.me')}
 ${copyOpenLink('Mistral Vibe', 'https://chat.mistral.ai')}
 ${copyOpenLink('Duck.ai', 'https://duck.ai')}
-<a class="btn-ok-ghost" href="https://chatgpt.com/?q=${encoded}" target="_blank" rel="noopener noreferrer">ChatGPT<span aria-hidden="true">&#8599;</span></a>
-<a class="btn-ok-ghost" href="https://claude.ai/new?q=${encoded}" target="_blank" rel="noopener noreferrer">Claude<span aria-hidden="true">&#8599;</span></a>
-<a class="btn-ok-ghost" href="https://grok.com/?q=${encoded}" target="_blank" rel="noopener noreferrer">Grok<span aria-hidden="true">&#8599;</span></a>
+${prefillLink('ChatGPT', 'https://chatgpt.com/?q=')}
+${prefillLink('Claude', 'https://claude.ai/new?q=')}
+${prefillLink('Grok', 'https://grok.com/?q=')}
 ${copyOpenLink('Gemini', 'https://gemini.google.com/app')}
 </div>
 <details class="ask-more">
@@ -932,6 +938,9 @@ function feedbackBlock(prompt: string): string {
  */
 const CONTENT_BASELINE = '2026-08-26';
 const CONTENT_UPDATED: Record<string, string> = {
+  'export': '2026-12-05',
+  'post-quantum': '2026-12-03',
+  'pin-lockout': '2026-12-03',
   'ninja-dates': '2026-11-29',
   'ninja-short-syntax': '2026-11-29',
   'ninja-add-to-list': '2026-11-29',
@@ -986,7 +995,6 @@ const CONTENT_UPDATED: Record<string, string> = {
   'need-email': '2026-09-25',
   'phrase-vs-password': '2026-09-25',
   'lost-phrase': '2026-09-25',
-  'export': '2026-09-25',
   'vault': '2026-09-25',
   'free-vs-pro': '2026-09-25',
   'one-time-pricing': '2026-09-25',
@@ -1382,8 +1390,13 @@ ${MENU_PATH_CSS}
 .ask-steps li{counter-increment:askstep;position:relative;padding-inline-start:31px;margin:0 0 8px;font-size:var(--fs-body);line-height:1.5;color:var(--fg)}
 .ask-steps li:last-child{margin-bottom:0}
 .ask-steps li::before{content:counter(askstep);position:absolute;inset-inline-start:0;top:0;width:20px;height:20px;border-radius:99px;background:var(--ok);color:var(--ok-bg);font-size:var(--fs-small);font-weight:700;display:flex;align-items:center;justify-content:center}
-.ask-launch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:15px 0 0}
-.ask-launch-lbl{font-size:var(--fs-compact);font-weight:600;color:var(--muted)}
+.ask-q{display:flex;flex-direction:column;gap:6px;margin:15px 0 0}
+.ask-q[hidden]{display:none}
+.ask-input{width:100%;padding:9px 12px;border:1px solid var(--ok-line);border-radius:8px;background:var(--bg);color:var(--fg);font-family:inherit;font-size:var(--fs-body);line-height:1.4;outline:none;transition:border-color .13s ease}
+.ask-input::placeholder{color:var(--faint)}
+.ask-input:focus{border-color:var(--ok)}
+.ask-launch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:13px 0 0}
+.ask-launch-lbl{flex:0 0 100%;font-size:var(--fs-compact);font-weight:600;color:var(--muted)}
 .btn-ok-ghost{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border:1px solid var(--ok-line);border-radius:8px;background:var(--bg);color:var(--ok);font-size:var(--fs-compact);font-weight:600;line-height:1;white-space:nowrap;text-decoration:none;transition:border-color .13s ease}
 .btn-ok-ghost:hover{border-color:var(--ok);text-decoration:none}
 .ask-more{margin:14px 0 0}
@@ -1408,7 +1421,7 @@ ${MENU_PATH_CSS}
 .btn-ok.on .ic-done{display:inline-flex}
 @keyframes ask-pop{0%{transform:scale(1)}35%{transform:scale(1.09)}70%{transform:scale(.98)}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.btn-ok{transition:none}.btn-ok.on{animation:none}.btn-ok:active{transform:none}}
-.ask pre{margin:13px 0 0;padding:13px 15px;max-height:480px;overflow-y:auto;border:1px solid var(--ok-line);border-radius:9px;background:var(--bg);color:var(--fg);font-size:var(--fs-compact);line-height:1.55;white-space:pre-wrap;overflow-x:auto}
+.ask pre{margin:13px 0 0;padding:13px 15px;border:1px solid var(--ok-line);border-radius:9px;background:var(--bg);color:var(--fg);font-size:var(--fs-compact);line-height:1.55;white-space:pre-wrap;overflow-x:auto}
 /* display:flex + width:fit-content, NOT inline-flex: an inline-level box has its vertical margins ignored for line-box height, so margin-block-end here did nothing and the gap below the pill was whatever the grid happened to give - which differs between the wide layout and the reordered narrow one. Block-level shrink-wrap keeps the pill hugging its text and makes both margins real. */
 .askmini{display:flex;width:fit-content;align-items:center;gap:8px;margin:18px 0 22px;padding:7px 14px;border:1px solid var(--ok-line);background:var(--ok-bg);border-radius:99px;font-size:var(--fs-compact);font-weight:600;color:var(--ok);text-decoration:none}
 .askmini:hover{text-decoration:none;border-color:var(--ok)}
@@ -1676,7 +1689,7 @@ function renderCheatSheetHtml(hotkeyGroups: HotkeyGroupData[]): string {
             .map((c) =>
               typeof c === 'string'
                 ? `<span class="s-or">${c}</span>`
-                : c.map((k) => `<kbd class="s-cap">${esc(k)}</kbd>`).join('')
+                : `<span class="s-k">${c.map((k) => `<kbd class="s-cap">${esc(k)}</kbd>`).join('')}</span>`
             )
             .join('');
           return `<div class="s-row"><span class="s-lbl">${esc(label)}</span><span class="s-dots"></span><span class="s-keys">${caps}</span></div>`;
@@ -1687,14 +1700,17 @@ function renderCheatSheetHtml(hotkeyGroups: HotkeyGroupData[]): string {
 ${html}
 </section>`;
     };
-    // Two explicit columns, balanced by row count (a group header weighs
-    // about one row). CSS `columns` balanced by height alone and Formatting
-    // alone outweighs the other groups, so the first column came up far
-    // shorter. Brute force over the assignments (2^n): the smallest height
-    // difference wins, the first group stays in the first column (mask step
-    // 2 keeps bit 0 set), ties prefer the fuller first column, and data
-    // order is kept inside each column.
-    const weight = (x: (typeof groups)[number]) => x.rows.length + 1;
+    // Two explicit columns, balanced by estimated height (a group header + gap
+    // weighs ~1.5 rows, and rows with long labels or many keys can wrap onto a
+    // second line). CSS `columns` balanced by height alone and Formatting alone
+    // outweighs the other groups, so the first column came up far shorter.
+    // Brute force over the assignments (2^n): the smallest height difference
+    // wins, the first group stays in the first column (mask step 2 keeps bit 0
+    // set), ties prefer the fuller first column, and data order is kept inside
+    // each column.
+    const rowWeight = (r: (typeof groups)[number]['rows'][number]) =>
+      1 + (r.label.length > 34 || r.commands.length >= 5 || (os === 'pc' && (r.commands.includes('deleteAsk') || r.commands.includes('headings') || r.commands.includes('nextTab'))) ? 0.5 : 0);
+    const weight = (x: (typeof groups)[number]) => x.rows.reduce((sum, r) => sum + rowWeight(r), 1.5);
     let bestMask = 1;
     let bestDiff = Infinity;
     let bestLeft = 0;
@@ -1761,8 +1777,8 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,Bli
 .hint{max-width:210mm;margin:18px auto 0;padding:0 20px;font-size:var(--fs-compact);color:var(--muted);text-align:center}
 /* The sheet is paper: fixed light colors in both themes, so the preview on
    screen is exactly what comes out of the printer. */
-.sheet{width:210mm;max-width:100%;margin:18px auto 48px;background:#fff;color:#15171a;border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.14);padding:13mm 12mm}
-.s-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:2px solid #15171a;padding-bottom:13px}
+.sheet{width:210mm;max-width:100%;margin:18px auto 48px;background:#fff;color:#15171a;border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.14);padding:12mm 11mm}
+.s-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:2px solid #15171a;padding-bottom:10px}
 .s-brand{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-title);letter-spacing:-.01em}
 .s-brand img{width:22px;height:22px}
 .s-head h1{margin:0;font-size:var(--fs-row);font-weight:700;color:#3d434a;letter-spacing:-.01em}
@@ -1770,26 +1786,29 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,Bli
 /* minmax(0,1fr), never bare 1fr: the dot leaders are one long nowrap glyph
    run, and a bare 1fr track's auto minimum honors that intrinsic width,
    pushing the second column off the sheet. */
-.s-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:10mm;align-items:start;margin-top:18px}
+.s-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:8mm;align-items:start;margin-top:14px}
 .s-col{min-width:0}
 /* The row padding and the group gap are what keep the sheet on ONE A4
    page; the longer column sets the height. Measure with a real print
    (headless Chrome, --print-to-pdf) after a row is added. */
-.s-g{margin:0 0 16px}
+.s-g{margin:0 0 12px}
+.s-g:last-child{margin-bottom:0}
 .s-g h2{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1E40AF;margin:0 0 4px}
-.s-row{display:flex;align-items:center;gap:9px;padding:2px 0;border-top:1px solid #e7e9ec;font-size:var(--fs-small);color:#3d434a}
+.s-row{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 0;border-top:1px solid #e7e9ec;font-size:var(--fs-small);color:#3d434a}
 .s-g h2+.s-row{border-top:0}
-.s-lbl{flex:0 1 auto}
+.s-lbl{flex:0 1 auto;min-width:0;overflow-wrap:break-word}
 /* Dot leader between label and keys: REAL TEXT (a clipped run of middots),
    not a gradient background. A gradient rasterizes in the macOS save-as-PDF
    path and came out as broken dashes; glyphs are vectors in every print
    engine. The row's align-items centers it. */
-.s-dots{flex:1 1 0;min-width:14px;overflow:hidden;white-space:nowrap;color:#c9ced4;font-size:var(--fs-meta);line-height:1;letter-spacing:5px;text-align:center}
+.s-dots{flex:1 1 0;min-width:8px;overflow:hidden;white-space:nowrap;color:#c9ced4;font-size:var(--fs-meta);line-height:1;letter-spacing:5px;text-align:center}
 .s-dots::before{content:"································································································"}
 /* direction:ltr - a key sequence is a forced-LTR island under RTL, so a
    combined cap like "1 – ⌥⌘6" cannot reorder. Spec: docs/internal/design/ui-patterns.md
-   (section 67, forced-LTR islands) */
-.s-keys{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;direction:ltr}
+   (section 67, forced-LTR islands). Each binding stays atomic in .s-k while
+   long multi-shortcut rows wrap cleanly at "/" instead of overflowing. */
+.s-keys{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:3px;flex:0 0 auto;max-width:72%;direction:ltr}
+.s-k{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .s-or{color:#8a9099;font-size:var(--fs-meta);padding:0 1px}
 ${keySetCss('.sheet', 's-row')}
 .sheet[data-hk-os="mac"] [data-legend="pc"],.sheet[data-hk-os="pc"] [data-legend="mac"],.sheet[data-hk-app="web"] [data-set-name="desktop"],.sheet[data-hk-app="desktop"] [data-set-name="web"],.sheet[data-hk-app="drawing"] [data-set-name="web"],.sheet[data-hk-app="drawing"] [data-set-name="desktop"],.sheet[data-hk-app="web"] [data-set-name="drawing"],.sheet[data-hk-app="desktop"] [data-set-name="drawing"],.sheet[data-hk-os="mac"] [data-set-name="pc"],.sheet[data-hk-os="pc"] [data-set-name="mac"]{display:none}
@@ -1800,7 +1819,7 @@ ${keySetCss('.sheet', 's-row')}
 .hk-pick:disabled{opacity:.45;cursor:default}
 .hk-pick[aria-pressed="true"]{background:var(--line);color:var(--fg)}
 kbd.s-cap{display:inline-flex;min-width:20px;height:20px;padding:0 5px;align-items:center;justify-content:center;border:1px solid #d5d9de;border-bottom-width:2px;border-radius:5px;background:#f5f6f8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-meta);font-weight:600;color:#15171a}
-.s-foot{margin-top:4px;padding-top:10px;border-top:1px solid #e7e9ec}
+.s-foot{margin-top:10px;padding-top:8px;border-top:1px solid #e7e9ec}
 .s-foot p{margin:0 0 6px;font-size:var(--fs-meta);color:#5b6168}
 .s-foot p:last-child{margin-bottom:0}
 /* Zero page margin on purpose: the browser prints its own header/footer
@@ -1812,7 +1831,8 @@ kbd.s-cap{display:inline-flex;min-width:20px;height:20px;padding:0 5px;align-ite
 @media print{
 body{background:#fff}
 .bar,.hint{display:none}
-.sheet{width:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:12mm 13mm}
+.sheet{width:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;padding:9mm 11mm}
+.s-row{padding:1.5px 0}
 kbd.s-cap,.s-g h2,.sheet .pn-mark-a{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 /* SCREEN-scoped on purpose: the macOS/WebKit print path measures the page
@@ -2511,9 +2531,7 @@ ${guideBlocks}
 `;
 }
 
-type Rendered = { fileName: string; source: string };
-
-async function renderAll(): Promise<Rendered[]> {
+async function writeAll(write: (fileName: string, source: string) => void): Promise<number> {
   resetPathVocab();
   const { order, rows, guideOrder, hotkeyGroups } = await loadStructure();
   const en = readCatalog('en');
@@ -2522,42 +2540,37 @@ async function renderAll(): Promise<Rendered[]> {
   const suggest = JSON.stringify(suggestStrings());
   const guideIds = guidesEn ? guideOrder.filter((id) => guidesEn.guides[id]?.app) : [];
   const related = relatedFaq(rows, en.entries);
-  const out: Rendered[] = [];
+  let count = 0;
+  const emit = (fileName: string, source: string) => {
+    write(fileName, source);
+    count++;
+  };
   for (const locale of HELP_LOCALES) {
     const cat = loadCatalog(locale, en);
     const guidesCat = loadGuides(locale, guidesEn);
     const prefix = localePrefix(locale);
     const base = prefix ? `${prefix.slice(1)}/help` : 'help';
-    out.push({
-      fileName: `${base}/index.html`,
-      source: renderHubHtml(locale, order, rows, cat, guideOrder, guidesCat, suggest),
-    });
-    out.push({
-      fileName: `${base}/search-index.json`,
-      source: fullSearchIndex(buildSections(order, rows, cat), locale),
-    });
+    emit(`${base}/index.html`, renderHubHtml(locale, order, rows, cat, guideOrder, guidesCat, suggest));
+    emit(`${base}/search-index.json`, fullSearchIndex(buildSections(order, rows, cat), locale));
     for (const r of rows) {
       if (!cat.entries[r.id]?.q) continue;
-      out.push({
-        fileName: `${base}/${r.id}/index.html`,
-        source: renderLeafHtml(locale, order, rows, cat, guideOrder, guidesCat, r.id, suggest, related.get(r.id) ?? []),
-      });
+      emit(
+        `${base}/${r.id}/index.html`,
+        renderLeafHtml(locale, order, rows, cat, guideOrder, guidesCat, r.id, suggest, related.get(r.id) ?? [])
+      );
     }
     // The printable cheat sheet: ENGLISH ONLY (see cheatSheetPath), so it
     // is emitted for the apex /help tree alone. Canonicalizes at the
     // English leaf, so it stays out of sitemap-help.xml.
     if (locale === 'en') {
-      out.push({
-        fileName: `${base}/keyboard-shortcuts/cheat-sheet/index.html`,
-        source: renderCheatSheetHtml(hotkeyGroups),
-      });
+      emit(`${base}/keyboard-shortcuts/cheat-sheet/index.html`, renderCheatSheetHtml(hotkeyGroups));
     }
     if (guidesCat) {
       for (const id of guideIds) {
-        out.push({
-          fileName: `${base}/import/${id}/index.html`,
-          source: renderGuideHtml(locale, order, rows, guideOrder, guidesCat, cat, id, suggest),
-        });
+        emit(
+          `${base}/import/${id}/index.html`,
+          renderGuideHtml(locale, order, rows, guideOrder, guidesCat, cat, id, suggest)
+        );
       }
     }
   }
@@ -2565,38 +2578,50 @@ async function renderAll(): Promise<Rendered[]> {
   // the whole thing concatenated. Deliberately absent from the sitemaps.
   for (const r of rows) {
     if (!en.entries[r.id]?.q) continue;
-    out.push({ fileName: `help/${r.id}.md`, source: faqMd(r.id, en.entries[r.id]) });
+    emit(`help/${r.id}.md`, faqMd(r.id, en.entries[r.id]));
   }
   if (guidesEn) {
     for (const id of guideIds) {
-      out.push({ fileName: `help/import/${id}.md`, source: guideMd(id, guidesEn) });
+      emit(`help/import/${id}.md`, guideMd(id, guidesEn));
     }
   }
-  out.push({
-    fileName: 'llms-full.txt',
-    source: renderLlmsFull(order, rows, en, guideOrder, guidesEn),
-  });
-  out.push({
-    fileName: 'llms-index.txt',
-    source: renderLlmsIndex(order, rows, en, guideOrder, guidesEn),
-  });
+  emit('llms-full.txt', renderLlmsFull(order, rows, en, guideOrder, guidesEn));
+  emit('llms-index.txt', renderLlmsIndex(order, rows, en, guideOrder, guidesEn));
   // The published security documents, verbatim, plus the map that routes to
   // them. Out of the sitemaps for the same reason the twins are: they mirror
   // a document that lives on GitHub, and listing both invites a duplicate.
-  for (const file of docFiles()) out.push(file);
-  out.push({ fileName: 'sitemap-help.xml', source: renderSitemap(rows, guideIds) });
-  out.push({ fileName: 'sitemap-marketing.xml', source: renderMarketingSitemap() });
-  out.push({ fileName: 'sitemap.xml', source: renderSitemapIndex() });
-  return out;
+  for (const file of docFiles()) emit(file.fileName, file.source);
+  emit('sitemap-help.xml', renderSitemap(rows, guideIds));
+  emit('sitemap-marketing.xml', renderMarketingSitemap());
+  emit('sitemap.xml', renderSitemapIndex());
+  return count;
 }
 
 export function helpPagePlugin(): Plugin {
+  let outRoot = path.resolve(__dirname, 'dist');
   return {
     name: 'emit-help-page',
-    async generateBundle() {
-      for (const page of await renderAll()) {
-        this.emitFile({ type: 'asset', fileName: page.fileName, source: page.source });
-      }
+    configResolved(config) {
+      outRoot = path.resolve(config.root, config.build.outDir);
+    },
+    // Stream each rendered file straight to disk in `writeBundle` instead of
+    // holding all ~5,600 pages (~1 GB) in an array and passing them into
+    // Rolldown's in-memory bundle map via `this.emitFile()`, which pushed
+    // CI's default 2 GB V8 heap over OOM. Uses `writeBundle` (not
+    // `closeBundle`) so a failed build never runs this hook, matching
+    // `marketing-shell.ts`.
+    async writeBundle() {
+      const createdDirs = new Set<string>();
+      const count = await writeAll((fileName, source) => {
+        const dest = path.join(outRoot, fileName);
+        const dir = path.dirname(dest);
+        if (!createdDirs.has(dir)) {
+          fs.mkdirSync(dir, { recursive: true });
+          createdDirs.add(dir);
+        }
+        fs.writeFileSync(dest, source);
+      });
+      this.info(`help pages: ${count} files written`);
     },
     configureServer(server) {
       // Serve every locale's hub, the FAQ leaves, the guides, and the

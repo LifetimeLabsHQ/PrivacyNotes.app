@@ -4,7 +4,7 @@ import { FilePdf, Image as ImageIcon, Scan, TextT } from '../icons';
 import { decodablePicture, IMAGE_FIT_PX, IMAGE_JPEG_QUALITY } from '../imageProcessing';
 import { planIsPro } from '../plugins/pluginState';
 import { Switch } from '../Switch';
-import { Button, Modal, StatusLine } from '../ui';
+import { Button, Modal, ModalFooter, StatusLine } from '../ui';
 import { cross, polyArea, type Point, type Quad, type Rgba } from './pageCorners';
 import type { Paper } from './pageWarp';
 import { jpegToPdf } from './pagePdf';
@@ -151,7 +151,7 @@ export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
 
-  const usePage = async () => {
+  const applyPage = async () => {
     if (!quad || !photo || !isConvex(quad)) return;
     setBusy(true);
     const reply = await ask({ op: 'warp', quad, snap: polyArea(quad) >= SNAP_COVER * photo.w * photo.h, maxPx: IMAGE_FIT_PX });
@@ -203,12 +203,12 @@ export function ScanEditor({ file, flat = false, withTextOffer, onRetake, onDone
         <ResultScreen page={page.shown} clean={clean} onClean={(on) => void toggleClean(on)} withTextOffer={withTextOffer} withText={withText} onWithText={setWithText} busy={busy} onInsert={(k) => void insert(k)} />
       ) : (
         <>
-          <CornerEditor photo={photo} quad={quad} onChange={setQuad} onEnter={() => void usePage()} />
+          <CornerEditor photo={photo} quad={quad} onChange={setQuad} onEnter={() => void applyPage()} />
           <p className="text-help text-pn-soft">{t('dragCorner')}</p>
-          <div className="flex flex-wrap justify-end gap-2">
+          <ModalFooter>
             <Button action="back" onClick={onRetake}>{t('retake')}</Button>
-            <Button action="confirm" disabled={!isConvex(quad) || busy} onClick={() => void usePage()}>{t('usePage')}</Button>
-          </div>
+            <Button action="confirm" disabled={!isConvex(quad) || busy} onClick={() => void applyPage()}>{t('usePage')}</Button>
+          </ModalFooter>
         </>
       )}
     </Modal>

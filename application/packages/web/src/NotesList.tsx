@@ -1,7 +1,6 @@
 import { TOUCH_TARGET } from './touchTarget';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ACTIONS } from './ui/actions';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import type { ScopedListPrefsStore, ListPrefs, ListPrefsStore } from './listPrefs';
@@ -17,19 +16,21 @@ import { StorageBar } from './StorageBar';
 import { HoverLabel } from './HoverLabel';
 import { OverflowTip } from './OverflowTip';
 import { TodayRow, useTodayOpen, type TodayCards } from './TodayRow';
-import { JournalCalendarCard, JournalCalendarPopover, useJournalCalendarMood, useJournalCalendarShown, type CalendarCardExtras } from './JournalCalendar';
-import { EmptyState, KindChips } from './ui';
+import { JournalCalendarCard, JournalCalendarPopover, useJournalCalendarMood, useJournalCalendarShown, type CalendarCardExtras, type DayWellnessInfo } from './JournalCalendar';
+import { EmptyState, KindPicker } from './ui';
 import { TrashReplacedCopies } from './notesView/TrashReplacedCopies';
-import { Key, CreditCard, Fingerprint, Lock, NotePencil, Trash, TrashSimple, SquaresFour, Book, Shield, ShieldPlus, PushPin, FileText, FunnelSimple, Note, CheckSquare, Upload, BookmarkSimple, Plus, Notebook, ChartBar, LockSimple, PILLAR_GLYPHS } from './icons';
+import { Key, CreditCard, EnvelopeSimple, Fingerprint, IdentificationCard, Lock, NotePencil, Password, Quotes, Scan, Terminal, Trash, TrashSimple, SquaresFour, Book, Shield, ShieldPlus, PushPin, FileText, FunnelSimple, Note, CheckSquare, Upload, User, WifiHigh, BookmarkSimple, Plus, Notebook, ChartBar, LockSimple, PILLAR_GLYPHS, UserCircleDashed } from './icons';
+import type { GeneratorTab } from './passwordGen';
 import { ActiveFilterEntry, ActiveSearchEntry, FilteredEmpty, ListFilterChips, type TrackerChip } from './ListFilterChips';
 import { ListEntryCard } from './ListEntryCard';
 import { BookmarkRowActions } from './BookmarkRowActions';
 import { ListSearchInput } from './ListSearchInput';
 import { Switch } from './Switch';
 import { exemptOpts } from './i18nExempt';
-import { NewButton, NewButtonDock, NewDropdown, type NewMenuOption } from './NewButton';
+import { NewButton, NewButtonDock, NewDropdown, NewSplitButton, type NewMenuOption } from './NewButton';
 import { keyText } from './shortcutMatch';
-import { VIEW_NOTE_TYPES, type VaultFilter, type View } from './views';
+import { type CanvasFilter, type VaultFilter, type View } from './views';
+import { CANVAS_KIND_META, CANVAS_KINDS_ORDER } from './canvas/meta';
 import { ListNav } from './notesView/ListNav';
 import { ItemList, useContextTarget, useItemList } from './itemList';
 import { ImportPromptEntry, importPromptFor, type ImportOffer, type ImportPromptKind } from './ImportPrompt';
@@ -41,9 +42,9 @@ import { entryDayOf, type DayIndex } from './notesViewUtils';
 import { daysApart } from './localDate';
 import { relativeDayName } from './intlFormat';
 import type { PillTone } from './trackerTone';
-import type { Space } from './spaces';
 import { toLocalIso } from './intlFormat';
 import { activeLocale } from './languages';
+import { PERSONAS_OFFERED, personaChipShown } from './personaLaunch';
 import { passkeysReleased } from './passkeysRelease';
 
 
@@ -63,6 +64,44 @@ export interface ListTrackerFocus {
   locked: number;
   /** Opens the Calendar with this tracker shown on its days. */
   onCalendar: () => void;
+}
+
+/**
+ * Search field placeholder key (under `notes:search.*`) for every view that
+ * renders through `NotesList`. Home (`dashboard`) and All (`home`) search
+ * across all item types, so neither should say "Search notes…". GitHub #1157.
+ */
+export function notesListSearchPlaceholderKey(view: string):
+  | 'search.placeholderAll'
+  | 'search.placeholderPinned'
+  | 'search.placeholderJournal'
+  | 'search.placeholderArchive'
+  | 'search.placeholderTrash'
+  | 'search.placeholderVault'
+  | 'search.placeholderEvents'
+  | 'search.placeholderDrawings'
+  | 'search.placeholderNotes' {
+  switch (view) {
+    case 'dashboard':
+    case 'home':
+      return 'search.placeholderAll';
+    case 'starred':
+      return 'search.placeholderPinned';
+    case 'journal':
+      return 'search.placeholderJournal';
+    case 'archive':
+      return 'search.placeholderArchive';
+    case 'trash':
+      return 'search.placeholderTrash';
+    case 'vault':
+      return 'search.placeholderVault';
+    case 'calendar':
+      return 'search.placeholderEvents';
+    case 'drawings':
+      return 'search.placeholderDrawings';
+    default:
+      return 'search.placeholderNotes';
+  }
 }
 
 export interface NotesListProps {
@@ -128,15 +167,13 @@ export interface NotesListProps {
   // Bulk actions
   onBulkFavorite: () => void;
   onBulkArchive: () => void;
-  onBulkTag: (tag: string) => void;
+  onBulkTag: () => void;
   onBulkMoveToFolder: () => void;
   foldersUnlocked: boolean;
   onBulkExport: () => void;
   onBulkTrash: () => void;
   onBulkRestore: () => void;
   onBulkDeleteForever: () => void;
-  /** All existing tags with note counts, for the bulk tag picker. */
-  allTags?: [string, number][];
   /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
   selectionMore?: () => ContextMenuItem[];
 
@@ -152,11 +189,19 @@ export interface NotesListProps {
   isNoteLocked: (n: LocalNote) => boolean;
 
   // Actions
-  onNew: (vaultType?: 'login' | 'card' | 'ssh-key', overrideView?: View, template?: 'kanban') => void;
-  /** The password generator on its own, last in the Vault's New menu. */
-  onOpenGenerator: () => void;
-  /** The quick add: the switcher in create mode. */
-  onQuickAdd: () => void;
+  onNew: (vaultType?: 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona', overrideView?: View, template?: 'kanban') => void;
+  /** Opens the generator directly on a specific mode (or the remembered default). */
+  onOpenGenerator: (mode?: GeneratorTab) => void;
+  /** Opens the file picker to upload a 2FA QR code image. */
+  onUploadTotp?: () => void;
+  /** Opens the 2FA QR camera scanner to attach a code to an existing or new login. */
+  onScanTotp?: () => void;
+  /** Account Pro state (used to label Pro entries like Passphrase in Vault > New). */
+  isPro?: boolean | null;
+  /** Opens the compact new-event dialog (Calendar New button). */
+  onCreateEvent: () => void;
+  /** Pillar-specific template options for Notes/Calendar split button and Journal New popover. */
+  pillarTemplateOptions?: NewMenuOption[];
   /** Open the import modal on the tab this pillar imports from - the
    *  standing import entry at the end of the list. */
   onOpenImport: () => void;
@@ -186,6 +231,8 @@ export interface NotesListProps {
   /** Trash: opens a note restored from a replaced copy of a note that is
    *  gone (notesView/TrashReplacedCopies.tsx). The list shows only with it. */
   onRestoredCopy?: (id: string) => void;
+  /** Trash: Pro limit gate when restoring a replaced copy of a template. */
+  canRestoreTemplate?: () => boolean;
   /** The card's switch for the list options menu, where this list can draw it. */
   checkInCardToggle?: { checked: boolean; onChange: (on: boolean) => void };
   /** The medication card's switch, while a medication is set up (GitHub #649). */
@@ -200,7 +247,9 @@ export interface NotesListProps {
    *  items are in the other space; undefined when there are none. */
   otherSpaceLine?: string;
   /** The mood of each journal day, for the Journals calendar's mood look. */
-  journalMoods?: ReadonlyMap<string, number | 'written'>;
+  journalMoods?: ReadonlyMap<string, number | 'written' | 'tracked'>;
+  /** Optional check-in/health summary for a tapped day in the Journals calendar. */
+  journalDayWellness?: (day: string) => DayWellnessInfo | null;
   /** Journals: the Statistics button beside the search, which opens the
    *  Statistics window on the tracker in focus. */
   onOpenStats?: () => void;
@@ -216,6 +265,12 @@ export interface NotesListProps {
    *  outside the Vault. */
   vaultCounts?: Record<VaultFilter, number> | null;
   onVaultFilterChange: (f: VaultFilter) => void;
+
+  // Canvas kind filter + By-Goal + New options
+  canvasFilter?: CanvasFilter;
+  canvasCounts?: Partial<Record<CanvasFilter, number>> | null;
+  onCanvasFilterChange?: (f: CanvasFilter) => void;
+  canvasNewOptions?: NewMenuOption[];
 
   // Storage quota (shown in trash view)
   quotaUsedBytes?: number;
@@ -280,7 +335,6 @@ export function NotesList({
   onBulkTrash,
   onBulkRestore,
   onBulkDeleteForever,
-  allTags,
   selectionMore,
   onRowClick,
   onContextMenu,
@@ -291,7 +345,11 @@ export function NotesList({
   isNoteLocked,
   onNew,
   onOpenGenerator,
-  onQuickAdd,
+  onUploadTotp,
+  onScanTotp,
+  isPro,
+  onCreateEvent,
+  pillarTemplateOptions,
   onOpenImport,
   onBackfillDate,
   calendarDays,
@@ -305,6 +363,7 @@ export function NotesList({
   checkInCard,
   today,
   onRestoredCopy,
+  canRestoreTemplate,
   checkInCardToggle,
   medicationCardToggle,
   checkInToggle,
@@ -312,6 +371,7 @@ export function NotesList({
   hiddenInAll = 0,
   otherSpaceLine,
   journalMoods,
+  journalDayWellness,
   onOpenStats,
   trackerFocus = null,
   onEmptyTrash,
@@ -325,6 +385,10 @@ export function NotesList({
   onOpenStorage,
   autoDeleteTrashDays,
   onAutoDeleteTrashDaysChange,
+  canvasFilter = 'all',
+  canvasCounts,
+  onCanvasFilterChange,
+  canvasNewOptions,
 }: NotesListProps) {
   const { t } = useTranslation('notes');
   const [showListPrefs, setShowListPrefs] = useState(false);
@@ -403,7 +467,7 @@ export function NotesList({
   // changes identity: that array is rebuilt on every edit, and a reset there
   // would yank a person scrolled deep into a long list back to the first
   // slice because they typed. (#186 and the reveal live in itemList.tsx.)
-  const list = useItemList([view, selectedTag, activeFolderName, search, vaultFilter], revealTotal, place);
+  const list = useItemList([view, selectedTag, activeFolderName, search, vaultFilter, canvasFilter], revealTotal, place);
   const reveal = list.reveal;
   useListKeys(searchInputRef, list.ref, () => !selectionMode);
 
@@ -502,14 +566,48 @@ export function NotesList({
     };
   }, [trackerFocus]);
 
-  // Vault view "New" menu - structured secret types.
-  const GeneratorIcon = ACTIONS.generate.icon;
+  // Vault view "New" menu - structured secret types + direct doors to 2FA and all four generator tabs,
+  // matching the two-column grouped layout of the All New menu.
   const vaultNewOptions: NewMenuOption[] = [
-    { key: 'login', label: t('notes:newMenu.login'), icon: <Lock />, onSelect: () => onNew('login') },
-    { key: 'card', label: t('shell:vaultItem.badgeCard'), icon: <CreditCard />, onSelect: () => onNew('card') },
-    { key: 'ssh-key', label: t('vaultNew.sshKey', exemptOpts('notes:vaultNew.sshKey')), icon: <Key />, onSelect: () => onNew('ssh-key') },
-    // The login form's Generate icon: the same generator, here to copy.
-    { key: 'generator', label: t('vaultNew.generator'), icon: <GeneratorIcon />, onSelect: onOpenGenerator },
+    { key: 'login', column: 0, sectionBefore: t('shell:tagsRail.vault'), label: t('notes:newMenu.login'), icon: <Key />, onSelect: () => onNew('login'), keys: keyText('newNote') },
+    { key: 'card', column: 0, label: t('shell:vaultItem.badgeCard'), icon: <CreditCard />, onSelect: () => onNew('card') },
+    { key: 'identity', column: 0, label: t('shell:vaultItem.badgeIdentity'), icon: <IdentificationCard />, onSelect: () => onNew('identity') },
+    { key: 'ssh-key', column: 0, label: t('vaultNew.sshKey', exemptOpts('notes:vaultNew.sshKey')), icon: <Terminal />, onSelect: () => onNew('ssh-key') },
+    { key: 'wifi', column: 0, label: t('shell:vaultItem.badgeWifi'), icon: <WifiHigh />, onSelect: () => onNew('wifi') },
+    // Spec: docs/contrib/personas.md (decision 2, decision 12) - rocket signals Pro like Passphrase, opens form to try, Pro gates Save.
+    ...(PERSONAS_OFFERED ? [{ key: 'persona', column: 0 as const, label: t('shell:vaultItem.badgePersona'), icon: <UserCircleDashed />, onSelect: () => onNew('persona'), pro: !isPro }] : []),
+    ...(onUploadTotp ? [{ key: 'upload-totp', column: 1 as const, sectionBefore: t('security:modal.tabTwoFactor'), label: t('auth:importPhrase.uploadQr'), icon: <Upload />, onSelect: onUploadTotp }] : []),
+    ...(onScanTotp ? [{ key: 'scan-totp', column: 1 as const, sectionBefore: onUploadTotp ? undefined : t('security:modal.tabTwoFactor'), label: t('auth:importPhrase.scanQr'), icon: <Scan />, onSelect: onScanTotp }] : []),
+    {
+      key: 'gen-password',
+      column: 1,
+      sectionBefore: t('vaultNew.generator'),
+      label: t('auth:loginForm.passwordLabel'),
+      icon: <Password />,
+      onSelect: () => onOpenGenerator('password'),
+    },
+    {
+      key: 'gen-passphrase',
+      column: 1,
+      label: t('common:sshKeyForm.passphrase'),
+      icon: <Quotes />,
+      pro: !isPro,
+      onSelect: () => onOpenGenerator('passphrase'),
+    },
+    {
+      key: 'gen-username',
+      column: 1,
+      label: t('auth:loginForm.modeUsername'),
+      icon: <User />,
+      onSelect: () => onOpenGenerator('username'),
+    },
+    {
+      key: 'gen-alias',
+      column: 1,
+      label: t('auth:loginForm.usernameAlias'),
+      icon: <EnvelopeSimple />,
+      onSelect: () => onOpenGenerator('alias'),
+    },
   ];
 
   return (
@@ -537,7 +635,6 @@ export function NotesList({
           onDelete={onBulkTrash}
           onRestore={onBulkRestore}
           onDeleteForever={onBulkDeleteForever}
-          allTags={allTags}
           moreItems={selectionMore}
         />
       ) : (
@@ -620,26 +717,30 @@ export function NotesList({
                     onEvent={onNewEvent}
                     onClose={() => setShowBackfill(false)}
                     anchorRef={backfillButtonRef}
+                    templateOptions={pillarTemplateOptions}
                   />
                 )}
               </NewButton>
             ) : view === 'calendar' ? (
-              <NewButton
-                onClick={() => onQuickAdd()}
+              <NewSplitButton
+                onClick={() => onCreateEvent()}
                 label={t('header.newEvent')}
-                keys={keyText('quickAdd')}
+                keys={keyText('calendarNew')}
+                menuLabel={t('header.newEvent')}
+                options={pillarTemplateOptions ?? []}
               />
             ) : view === 'drawings' ? (
-              <NewButton
-                onClick={() => onNew()}
-                label={t('shell:contextMenu.newDrawing')}
-                keys={keyText('newNote')}
+              <NewDropdown
+                label={t('shell:tagsRail.drawings')}
+                options={canvasNewOptions ?? []}
               />
             ) : (
-              <NewButton
+              <NewSplitButton
                 onClick={() => onNew()}
                 label={t('header.newNote')}
                 keys={keyText('newNote')}
+                menuLabel={t('templates.title')}
+                options={pillarTemplateOptions ?? []}
               />
             )}
           </div>
@@ -683,41 +784,19 @@ export function NotesList({
       )}
       {/* Replaced copies of notes that are gone, which no History window
           shows any more (beta #203). Only while there is one. */}
-      {view === 'trash' && onRestoredCopy && <TrashReplacedCopies onRestored={onRestoredCopy} />}
-      {/* Vault kind chips: an icon and a count each, the label too when
-          the whole row fits with labels. Spec: docs/contrib/passkeys.md (section 7),
-          docs/internal/design/ui-patterns.md section 190. */}
-      {view === 'vault' && (
-        <VaultKindChips filter={vaultFilter} counts={vaultCounts ?? null} onChange={onVaultFilterChange} />
-      )}
+      {view === 'trash' && onRestoredCopy && <TrashReplacedCopies onRestored={onRestoredCopy} canRestoreTemplate={canRestoreTemplate} />}
       {/* Search row - separate block so its own bottom border sits below
           the HR coming from the title row above. The sort / list-prefs
           button sits beside the input at the same height so it reads
           as part of the same row. */}
       <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
         <div className="flex items-stretch gap-2">
-          {view !== 'calendar' && view !== 'dashboard' && (
-          <HoverLabel label={t('search.sortOptions')} position="above-start">
-          <button
-            ref={listPrefsButtonRef}
-            type="button"
-            onClick={() => setShowListPrefs((v) => !v)}
-            aria-label={t('search.sortOptions')}
-            aria-expanded={showListPrefs}
-            className={listToolClass(showListPrefs)}
-          >
-            {/* Sort / filter icon - three lines of descending length,
-                matches SN + most filemanagers. */}
-            <FunnelSimple />
-          </button>
-          </HoverLabel>
-          )}
           <ListSearchInput
             inputRef={searchInputRef}
             tabIndex={mobileTabIndex}
             value={search}
             onChange={setSearch}
-            placeholder={view === 'vault' ? t('search.placeholderVault') : view === 'calendar' ? t('search.placeholderEvents') : view === 'drawings' ? t('search.placeholderDrawings') : t('search.placeholderNotes')}
+            placeholder={t(notesListSearchPlaceholderKey(view))}
           />
           {/* Statistics, one tap from the entries it reads: on the page of
               the tracker in focus. In the search row, so the title row keeps
@@ -734,6 +813,22 @@ export function NotesList({
               </button>
             </HoverLabel>
           )}
+          {view !== 'calendar' && view !== 'dashboard' && (
+          <HoverLabel label={t('search.sortOptions')} position="above-end">
+          <button
+            ref={listPrefsButtonRef}
+            type="button"
+            onClick={() => setShowListPrefs((v) => !v)}
+            aria-label={t('search.sortOptions')}
+            aria-expanded={showListPrefs}
+            className={listToolClass(showListPrefs)}
+          >
+            {/* Sort / filter icon - three lines of descending length,
+                matches SN + most filemanagers. */}
+            <FunnelSimple />
+          </button>
+          </HoverLabel>
+          )}
         </div>
         {showListPrefs && (
           <ListPrefsPopover
@@ -741,7 +836,7 @@ export function NotesList({
             onChange={onListPrefsChange}
             onClose={() => setShowListPrefs(false)}
             anchorRef={listPrefsButtonRef}
-            className="absolute start-3 top-full mt-1"
+            className="absolute end-3 top-full mt-1"
             calendarRows={view === 'journal' || view === 'all' || view === 'home'}
             moodRow={view === 'journal'}
             /* Journal and Vault own their view. Everything else this list
@@ -759,6 +854,19 @@ export function NotesList({
           />
         )}
       </div>
+      {/* Vault & Canvas kind filters: below the search row so every pillar aligns its search bar.
+          Spec: docs/contrib/passkeys.md (section 7), docs/internal/design/ui-patterns.md sections 190 & 220. */}
+      {view === 'vault' && (
+        <VaultKindChips filter={vaultFilter} counts={vaultCounts ?? null} onChange={onVaultFilterChange} tabIndex={mobileTabIndex} />
+      )}
+      {view === 'drawings' && onCanvasFilterChange && (
+        <CanvasKindFilter
+          filter={canvasFilter}
+          counts={canvasCounts ?? null}
+          onChange={onCanvasFilterChange}
+          tabIndex={mobileTabIndex}
+        />
+      )}
       {/* One switch under the search for the entries the list leaves out,
           kept in its own row here as the pillar's own (ui-patterns.md
           section 220). Journals only: All follows it.
@@ -792,7 +900,7 @@ export function NotesList({
         )}
         {(!todayHere || todayOpen) && checkInCard}
         {view === 'journal' && calendarShown && !search.trim() && !selectionMode && (
-          <JournalCalendarCard grid={viewMode === 'grid'} entries={calendarDays} onOpen={onOpenCalendarItem} onPick={onBackfillDate} onToday={() => onNew()} creates="journal" onEvent={onNewEvent} moodOf={moodLook && journalMoods && !focusMarks ? (d) => journalMoods.get(d) : undefined} marks={focusMarks ?? undefined} {...calendarExtras} />
+          <JournalCalendarCard grid={viewMode === 'grid'} entries={calendarDays} onOpen={onOpenCalendarItem} onPick={onBackfillDate} onToday={() => onNew()} creates="journal" onEvent={onNewEvent} moodOf={moodLook && journalMoods && !focusMarks ? (d) => journalMoods.get(d) : undefined} dayWellness={journalDayWellness} marks={focusMarks ?? undefined} {...calendarExtras} />
         )}
         {/* Notes and All draw the same card once they hold a dated item. A day
             makes a note in Notes and a journal entry in All, where a date
@@ -849,9 +957,33 @@ export function NotesList({
                  these lists are often empty on day one: the standard empty
                  state, not a grey line that reads as a failed load. */
               <EmptyState
-                icon={view === 'journal' ? <PILLAR_GLYPHS.journals aria-hidden="true" /> : view === 'vault' ? <PILLAR_GLYPHS.vault aria-hidden="true" /> : <PILLAR_GLYPHS.notes aria-hidden="true" />}
-                title={view === 'journal' ? t('empty.journal') : view === 'vault' ? t('empty.vault') : t('empty.notes')}
-              />
+                icon={
+                  view === 'journal'
+                    ? <PILLAR_GLYPHS.journals aria-hidden="true" />
+                    : view === 'vault'
+                      ? <PILLAR_GLYPHS.vault aria-hidden="true" />
+                      : view === 'home'
+                        ? <PILLAR_GLYPHS.all aria-hidden="true" />
+                        : <PILLAR_GLYPHS.notes aria-hidden="true" />
+                }
+                title={
+                  view === 'journal'
+                    ? t('empty.journal')
+                    : view === 'vault'
+                      ? t('empty.vault')
+                      : view === 'home'
+                        ? t('empty.all')
+                        : t('empty.notes')
+                }
+              >
+                {view === 'journal'
+                  ? t('empty.journalLine')
+                  : view === 'vault'
+                    ? t('empty.vaultLine')
+                    : view === 'home'
+                      ? t('empty.allLine')
+                      : t('empty.notesLine')}
+              </EmptyState>
             ) : (
               <p className="p-4 text-compact text-pn-muted text-center">
                 {search.trim() ? t('empty.noMatches') : view === 'vault' ? t('empty.vault') : view === 'archive' ? t('empty.archive') : view === 'trash' ? t('empty.trash') : t('empty.notes')}
@@ -898,9 +1030,7 @@ export function NotesList({
                same icon on every row names nothing. A check-in keeps its
                mood face. Spec: issue #618. */
             hideTypeIcon={view === 'all' || view === 'journal'}
-            /* All, Pinned, Archive and Trash mix types; a one-type
-               list names the type in its header. */
-            typeMarks={!VIEW_NOTE_TYPES[view as View]}
+            underPinned={grouping.pinnedGroup || view === 'starred'}
             valueBadge={badge?.text}
             valueTone={badge?.tone}
             valueIcon={badge ? trackerFocus?.chip.icon : undefined}
@@ -971,30 +1101,35 @@ export function NotesList({
  *  label always shows. Spec: docs/contrib/passkeys.md (section 7) */
 const VAULT_KINDS: { key: VaultFilter; label: string; Icon: typeof Lock | null }[] = [
   { key: 'all', label: 'vaultFilter.all', Icon: null },
-  { key: 'login', label: 'vaultFilter.logins', Icon: Lock },
+  { key: 'login', label: 'vaultFilter.logins', Icon: Key },
   { key: 'passkey', label: 'vaultFilter.passkeys', Icon: Fingerprint },
   { key: 'card', label: 'vaultFilter.cards', Icon: CreditCard },
-  { key: 'ssh-key', label: 'vaultFilter.keys', Icon: Key },
+  { key: 'identity', label: 'vaultFilter.identities', Icon: IdentificationCard },
+  { key: 'ssh-key', label: 'vaultFilter.keys', Icon: Terminal },
+  { key: 'wifi', label: 'vaultFilter.wifi', Icon: WifiHigh },
+  // Spec: docs/contrib/personas.md (decision 12)
+  { key: 'persona', label: 'vaultFilter.personas', Icon: UserCircleDashed },
 ];
 
 /**
- * The kind chips above the Vault list (`KindChips`, ui-patterns.md section 190).
+ * The kind chips below the Vault search row (`KindChips`, ui-patterns.md sections 190 & 220).
  * The Passkeys chip waits for the release switch; the other four stay.
  * Spec: docs/contrib/passkeys.md (section 9, P27)
  */
-function VaultKindChips({ filter, counts, onChange }: {
+function VaultKindChips({ filter, counts, onChange, tabIndex }: {
   filter: VaultFilter;
   counts: Record<VaultFilter, number> | null;
   onChange: (f: VaultFilter) => void;
+  tabIndex?: number;
 }) {
   const { t } = useTranslation('notes');
-  const kinds = (passkeysReleased() ? VAULT_KINDS : VAULT_KINDS.filter((k) => k.key !== 'passkey')).map((k) => ({
+  const kinds = VAULT_KINDS.filter((k) => (k.key !== 'passkey' || passkeysReleased()) && (k.key !== 'persona' || personaChipShown(counts?.persona ?? 0))).map((k) => ({
     key: k.key,
     label: t(k.label, k.key === 'ssh-key' ? exemptOpts('notes:vaultFilter.keys') : {}),
     Icon: k.Icon,
     count: counts?.[k.key],
   }));
-  return <KindChips variant="surface" expandActive kinds={kinds} value={filter} onChange={onChange} />;
+  return <KindPicker label={t('vaultFilter.label')} kinds={kinds} value={filter} onChange={onChange} tabIndex={tabIndex} />;
 }
 
 /** The search row's square tools (the list options, Statistics): bordered, accent while open. */
@@ -1060,4 +1195,29 @@ function FocusSummary({ focus }: { focus: ListTrackerFocus }) {
       </button>
     </div>
   );
+}
+
+/** Kind filter picker (`All kinds (N)`) for the Canvas list, in the shared band below Search. */
+function CanvasKindFilter({
+  filter,
+  counts,
+  onChange,
+  tabIndex,
+}: {
+  filter: CanvasFilter;
+  counts: Partial<Record<CanvasFilter, number>> | null;
+  onChange: (next: CanvasFilter) => void;
+  tabIndex?: number;
+}) {
+  const { t } = useTranslation('notes');
+  const kinds = [
+    { key: 'all' as CanvasFilter, label: t('canvas.allKinds'), Icon: null, count: counts?.all ?? 0 },
+    ...CANVAS_KINDS_ORDER.map((kind) => ({
+      key: kind as CanvasFilter,
+      label: t(CANVAS_KIND_META[kind].labelKey),
+      Icon: CANVAS_KIND_META[kind].Glyph,
+      count: counts?.[kind] ?? 0,
+    })),
+  ];
+  return <KindPicker label={t('canvas.filterLabel')} kinds={kinds} value={filter} onChange={onChange} tabIndex={tabIndex} />;
 }

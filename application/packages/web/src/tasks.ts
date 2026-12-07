@@ -14,6 +14,7 @@ import { escapeMarkdownText, guardMarkdownLineStart } from './markdownEscape';
 import { activeLocale } from './languages';
 import {
   extractTaskReminder,
+  moveTaskReminderToDay,
   nextTaskReminder,
   replaceTaskReminderInText,
   type TaskReminder,
@@ -316,7 +317,7 @@ export function setTaskCheckedInBody(
   lineIdx: number,
   checked: boolean,
   text: string,
-  done: TaskDone = taskDoneNow(),
+  done: TaskDone | null = taskDoneNow(),
 ): string | null {
   const lines = body.split(/\r?\n/);
   const line = lines[lineIdx];
@@ -547,8 +548,8 @@ export function deleteCheckedTasksInBody(body: string): string {
 
 /** The body with each task list in the order open first, checked after, and
  *  otherwise unchanged. With `groupChecked`, checked top-level items move into
- *  an adjacent collapsible Completed fold (`> [!fold|completed]- Completed`) and
- *  unchecked items inside one move back out. */
+ *  a single collapsible Completed fold (`> [!fold|completed]+ Completed`) at
+ *  the bottom of the container and unchecked items inside one move back out. */
 export function sortTasksByStatusInBody(
   body: string,
   groupChecked = false,
@@ -755,11 +756,98 @@ function insertOpenTasksIntoList(list: Extract<MdBlock, { kind: 'taskList' }>, m
   list.gaps.splice(lastOpen + 1, 0, ...moved.map(() => []));
 }
 
-/** Find the index of the next non-blank block, skipping at most one blank block. */
-function nextNonBlankIdx(blocks: MdBlock[], from: number): number {
-  let i = from + 1;
-  while (i < blocks.length && blocks[i]!.kind === 'blank') i++;
-  return i;
+const NBSP_ONLY_LINE = /^(?:&nbsp;|\u00a0|\s)*$/;
+const FOOTNOTE_DEF_START = /^ {0,3}\[\^[^\s\]]+\]:/;
+const FOOTNOTE_CONT_LINE = /^(?: {4}|\t)/;
+const CALLOUT_HEADER_LINE = /^\[![\w-]+(?:\|[\w-]+)?\][+-]?/i;
+
+function isBlankOrNbspBlock(b: MdBlock): boolean {
+  return b.kind === 'blank' || (b.kind === 'other' && b.lines.every((l) => NBSP_ONLY_LINE.test(l)));
+}
+
+/** Last Completed fold in `blocks`, or -1. */
+function findLastCompletedFoldIdx(blocks: MdBlock[]): number {
+  for (let k = blocks.length - 1; k >= 0; k--) {
+    if (blocks[k]!.kind === 'completedFold') return k;
+  }
+  return -1;
+}
+
+/** Index where a bottom-of-container Completed fold belongs: after the last
+ *  non-blank body block, ahead of trailing blank/&nbsp; paragraphs and any
+ *  terminal Markdown footnote definitions. */
+function bottomFoldInsertIdx(blocks: MdBlock[]): number {
+  let cur = blocks.length;
+  while (cur > 0 && isBlankOrNbspBlock(blocks[cur - 1]!)) cur--;
+  while (cur > 0) {
+    let j = cur - 1;
+    while (j >= 0 && blocks[j]!.kind === 'blank') j--;
+    if (j < 0) break;
+    let k = j;
+    while (k >= 0) {
+      const blk = blocks[k]!;
+      if (blk.kind === 'blank') {
+        k--;
+        continue;
+      }
+      if (blk.kind === 'other' && blk.lines.length === 1 && FOOTNOTE_CONT_LINE.test(blk.lines[0]!)) {
+        k--;
+        continue;
+      }
+      break;
+    }
+    const head = k >= 0 ? blocks[k] : null;
+    if (head?.kind === 'other' && FOOTNOTE_DEF_START.test(head.lines[0]!)) {
+      cur = k;
+      while (cur > 0 && isBlankOrNbspBlock(blocks[cur - 1]!)) cur--;
+      continue;
+    }
+    break;
+  }
+  return cur;
+}
+
+/** Remove `blocks[idx]` and collapse any double, leading, or trailing blank gap it leaves behind. */
+function removeBlockCleanly(blocks: MdBlock[], idx: number): void {
+  blocks.splice(idx, 1);
+  if (idx > 0 && idx < blocks.length && blocks[idx - 1]!.kind === 'blank' && blocks[idx]!.kind === 'blank') {
+    blocks.splice(idx, 1);
+  }
+  if (
+    idx === 1 &&
+    blocks.length > 2 &&
+    blocks[0]!.kind === 'other' &&
+    CALLOUT_HEADER_LINE.test(blocks[0]!.lines[0]!) &&
+    blocks[1]!.kind === 'blank'
+  ) {
+    blocks.splice(1, 1);
+  }
+  if (idx === 0 && blocks[0]?.kind === 'blank') {
+    blocks.splice(0, 1);
+  }
+  if (blocks.length > 0 && idx >= blocks.length && blocks[blocks.length - 1]!.kind === 'blank') {
+    blocks.pop();
+  }
+}
+
+/** Insert `foldBlock` at the bottom of `blocks` (before trailing blanks and footnotes) with clean blank separators. */
+function insertFoldAtBottom(blocks: MdBlock[], foldBlock: MdBlock): void {
+  const dest = bottomFoldInsertIdx(blocks);
+  if (dest === 0) {
+    blocks.splice(0, 0, foldBlock);
+    if (blocks.length > 1 && blocks[1]!.kind !== 'blank') {
+      blocks.splice(1, 0, { kind: 'blank', lines: [''], start: 0, end: 0 });
+    }
+    return;
+  }
+  const hasBlankBefore = blocks[dest - 1]!.kind === 'blank';
+  const toInsert: MdBlock[] = hasBlankBefore
+    ? [foldBlock]
+    : [{ kind: 'blank', lines: [''], start: 0, end: 0 }, foldBlock];
+  if (dest < blocks.length && blocks[dest]!.kind !== 'blank') {
+    toInsert.push({ kind: 'blank', lines: [''], start: 0, end: 0 });
+  }
+  blocks.splice(dest, 0, ...toInsert);
 }
 
 /** Find the index of the previous non-blank block, skipping blank blocks. */
@@ -815,15 +903,12 @@ function groupTaskInLines(
       }
       const [moved] = b.items.splice(self, 1);
       b.gaps.splice(self, 1);
-      const nextIdx = nextNonBlankIdx(blocks, i);
-      const nextBlock = nextIdx < blocks.length ? blocks[nextIdx]! : null;
+      const foldIdx = findLastCompletedFoldIdx(blocks);
 
-      if (nextBlock?.kind === 'completedFold') {
-        nextBlock.body = prependTasksToFoldBody(nextBlock.body, [moved!]);
-        if (b.items.length === 0) {
-          // Drop the now-empty list and the blank gap between it and the fold.
-          blocks.splice(i, nextIdx - i);
-        }
+      if (foldIdx >= 0) {
+        const fold = blocks[foldIdx]! as Extract<MdBlock, { kind: 'completedFold' }>;
+        fold.body = prependTasksToFoldBody(fold.body, [moved!]);
+        if (b.items.length === 0) removeBlockCleanly(blocks, i);
         return renderMdBlocks(blocks);
       }
 
@@ -834,11 +919,8 @@ function groupTaskInLines(
         start: 0,
         end: 0,
       };
-      if (b.items.length === 0) {
-        blocks.splice(i, 1, foldBlock);
-      } else {
-        blocks.splice(i + 1, 0, { kind: 'blank', lines: [''], start: 0, end: 0 }, foldBlock);
-      }
+      if (b.items.length === 0) removeBlockCleanly(blocks, i);
+      insertFoldAtBottom(blocks, foldBlock);
       return renderMdBlocks(blocks);
     }
 
@@ -874,10 +956,7 @@ function groupTaskInLines(
       const prevBlock = prevIdx >= 0 ? blocks[prevIdx]! : null;
       if (prevBlock?.kind === 'taskList') {
         insertOpenTasksIntoList(prevBlock, [moved]);
-        if (!foldStillHasContent) {
-          // Drop the blank gap between the list and the now-empty fold, plus the fold.
-          blocks.splice(prevIdx + 1, i - prevIdx);
-        }
+        if (!foldStillHasContent) removeBlockCleanly(blocks, i);
         return renderMdBlocks(blocks);
       }
 
@@ -902,8 +981,8 @@ function groupTaskInLines(
 
 /**
  * Markdown twin of `moveTaskOnToggle(..., true)` in `editorTasks.ts`: moves a
- * checked top-level task into an adjacent `> [!fold|completed]- Completed`
- * fold, or moves an unchecked task back out of one into its list above.
+ * checked top-level task into the container's single `> [!fold|completed]+ Completed`
+ * fold at the bottom, or moves an unchecked task back out of one into its list above.
  */
 /** True when a Markdown task node is an empty Kanban placeholder (`- [ ] &nbsp;`). */
 function isEmptyTaskNode(node: TaskNode): boolean {
@@ -1096,16 +1175,35 @@ function unwrapTaskOnlyCompletedFolds(body: string): string {
   return unwrapTaskOnlyCompletedFoldsInLines(body.split(/\r?\n/)).join('\n');
 }
 
+function foldHasTasks(b: Extract<MdBlock, { kind: 'completedFold' }>): boolean {
+  return parseMdBlocks(b.body, 0).some((ib) => ib.kind === 'taskList' && ib.items.length > 0);
+}
+
 function hasUngroupedStatusTasksInLines(lines: string[]): boolean {
   const blocks = parseMdBlocks(lines, 0);
-  for (const b of blocks) {
+  const foldIndices: number[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
     if (b.kind === 'taskList' && b.items.some((it) => it.checked)) return true;
     if (b.kind === 'completedFold') {
+      foldIndices.push(i);
       const inner = parseMdBlocks(b.body, 0);
       if (inner.some((ib) => ib.kind === 'taskList' && ib.items.some((it) => !it.checked))) return true;
     }
     if (b.kind === 'quote' && !b.isKanbanColumn) {
       if (hasUngroupedStatusTasksInLines(stripQuote(b.lines))) return true;
+    }
+  }
+  if (foldIndices.length > 1) {
+    for (let k = 0; k < foldIndices.length - 1; k++) {
+      const f = blocks[foldIndices[k]!] as Extract<MdBlock, { kind: 'completedFold' }>;
+      if (foldHasTasks(f)) return true;
+    }
+  }
+  if (foldIndices.length > 0) {
+    const lastFoldIdx = foldIndices[foldIndices.length - 1]!;
+    for (let j = lastFoldIdx + 1; j < blocks.length; j++) {
+      if (blocks[j]!.kind === 'taskList') return true;
     }
   }
   return false;
@@ -1117,97 +1215,143 @@ function hasUngroupedStatusTasks(body: string): boolean {
 
 function sortGroupedCompletedFoldsInLines(lines: string[], completedTitle: string): string[] {
   const blocks = parseMdBlocks(lines, 0);
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i]!;
+  // Recurse into non-Kanban quotes/callouts first.
+  for (const b of blocks) {
     if (b.kind === 'quote' && !b.isKanbanColumn) {
       b.lines = quoteInner(sortGroupedCompletedFoldsInLines(stripQuote(b.lines), completedTitle));
-      continue;
     }
-    if (b.kind === 'taskList') {
-      const checked = b.items.filter((it) => it.checked);
-      if (checked.length === 0) continue;
-      const open: TaskNode[] = [];
-      const openGaps: string[][] = [];
-      b.items.forEach((it, k) => {
-        if (!it.checked) {
-          open.push(it);
-          openGaps.push(b.gaps[k] ?? []);
+  }
+
+  // Pass 1: reopen any unchecked tasks currently sitting inside a Completed fold.
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
+    if (b.kind !== 'completedFold') continue;
+    const inner = parseMdBlocks(b.body, 0);
+    const reopened: TaskNode[] = [];
+    for (let j = inner.length - 1; j >= 0; j--) {
+      const ib = inner[j]!;
+      if (ib.kind !== 'taskList') continue;
+      const kept: TaskNode[] = [];
+      const keptGaps: string[][] = [];
+      ib.items.forEach((it, k) => {
+        if (!it.checked) reopened.unshift(it);
+        else {
+          kept.push(it);
+          keptGaps.push(ib.gaps[k] ?? []);
         }
       });
-      b.items = open;
-      b.gaps = openGaps;
-      const nextIdx = nextNonBlankIdx(blocks, i);
-      const nextBlock = nextIdx < blocks.length ? blocks[nextIdx]! : null;
-      if (nextBlock?.kind === 'completedFold') {
-        nextBlock.body = prependTasksToFoldBody(nextBlock.body, checked);
-        if (b.items.length === 0) {
-          blocks.splice(i, nextIdx - i);
-          i--;
-        }
-      } else {
-        const foldBlock: MdBlock = {
-          kind: 'completedFold',
-          header: `> [!fold|${COMPLETED_FOLD_META}]+ ${completedTitle}`,
-          body: renderTaskListBlock(checked, checked.map(() => [])),
-          start: 0,
-          end: 0,
-        };
-        if (b.items.length === 0) {
-          blocks.splice(i, 1, foldBlock);
-        } else {
-          blocks.splice(i + 1, 0, { kind: 'blank', lines: [''], start: 0, end: 0 }, foldBlock);
-          i += 2;
-        }
-      }
-      continue;
+      ib.items = kept;
+      ib.gaps = keptGaps;
+      if (ib.items.length === 0) inner.splice(j, 1);
     }
-    if (b.kind === 'completedFold') {
-      const inner = parseMdBlocks(b.body, 0);
-      const reopened: TaskNode[] = [];
-      for (let j = inner.length - 1; j >= 0; j--) {
-        const ib = inner[j]!;
-        if (ib.kind !== 'taskList') continue;
-        const kept: TaskNode[] = [];
-        const keptGaps: string[][] = [];
-        ib.items.forEach((it, k) => {
-          if (!it.checked) reopened.unshift(it);
-          else {
-            kept.push(it);
-            keptGaps.push(ib.gaps[k] ?? []);
-          }
-        });
-        ib.items = kept;
-        ib.gaps = keptGaps;
-        if (ib.items.length === 0) inner.splice(j, 1);
+    if (reopened.length === 0) continue;
+    const foldStillHasContent = inner.some((ib) => ib.kind !== 'blank');
+    b.body = foldStillHasContent ? renderMdBlocks(inner) : [];
+    const prevIdx = prevNonBlankIdx(blocks, i);
+    const prevBlock = prevIdx >= 0 ? blocks[prevIdx]! : null;
+    if (prevBlock?.kind === 'taskList') {
+      insertOpenTasksIntoList(prevBlock, reopened);
+      if (!foldStillHasContent) {
+        removeBlockCleanly(blocks, i);
+        i = prevIdx;
       }
-      if (reopened.length === 0) continue;
-      const foldStillHasContent = inner.some((ib) => ib.kind !== 'blank');
-      b.body = foldStillHasContent ? renderMdBlocks(inner) : [];
-      const prevIdx = prevNonBlankIdx(blocks, i);
-      const prevBlock = prevIdx >= 0 ? blocks[prevIdx]! : null;
-      if (prevBlock?.kind === 'taskList') {
-        insertOpenTasksIntoList(prevBlock, reopened);
-        if (!foldStillHasContent) {
-          blocks.splice(prevIdx + 1, i - prevIdx);
-          i = prevIdx;
-        }
+    } else {
+      const freshList: MdBlock = {
+        kind: 'taskList',
+        items: reopened,
+        gaps: reopened.map(() => []),
+        start: 0,
+        end: 0,
+      };
+      if (!foldStillHasContent) {
+        blocks.splice(i, 1, freshList);
       } else {
-        const freshList: MdBlock = {
-          kind: 'taskList',
-          items: reopened,
-          gaps: reopened.map(() => []),
-          start: 0,
-          end: 0,
-        };
-        if (!foldStillHasContent) {
-          blocks.splice(i, 1, freshList);
-        } else {
-          blocks.splice(i, 0, freshList, { kind: 'blank', lines: [''], start: 0, end: 0 });
-          i += 2;
-        }
+        blocks.splice(i, 0, freshList, { kind: 'blank', lines: [''], start: 0, end: 0 });
+        i += 2;
       }
     }
   }
+
+  // Track whether any taskList sits below the last Completed fold before we strip empty task lists.
+  const initialLastFoldIdx = findLastCompletedFoldIdx(blocks);
+  const hadTaskBelowLastFold =
+    initialLastFoldIdx >= 0 && blocks.slice(initialLastFoldIdx + 1).some((b) => b.kind === 'taskList');
+
+  // Pass 2: collect every checked task from top-level task lists.
+  const collectedChecked: TaskNode[] = [];
+  for (let i = 0; i < blocks.length; ) {
+    const b = blocks[i]!;
+    if (b.kind !== 'taskList') {
+      i++;
+      continue;
+    }
+    const checked = b.items.filter((it) => it.checked);
+    if (checked.length === 0) {
+      i++;
+      continue;
+    }
+    const open: TaskNode[] = [];
+    const openGaps: string[][] = [];
+    b.items.forEach((it, k) => {
+      if (!it.checked) {
+        open.push(it);
+        openGaps.push(b.gaps[k] ?? []);
+      }
+    });
+    collectedChecked.push(...checked);
+    if (open.length > 0) {
+      b.items = open;
+      b.gaps = openGaps;
+      i++;
+    } else {
+      removeBlockCleanly(blocks, i);
+    }
+  }
+
+  // Pass 3: consolidate all remaining Completed folds + newly checked tasks into one bottom fold.
+  const foldRefs = blocks.filter((b): b is Extract<MdBlock, { kind: 'completedFold' }> => b.kind === 'completedFold');
+  if (foldRefs.length > 0) {
+    const targetFold = foldRefs[foldRefs.length - 1]!;
+    const fromEarlier: TaskNode[] = [];
+    for (let k = 0; k < foldRefs.length - 1; k++) {
+      const earlier = foldRefs[k]!;
+      const inner = parseMdBlocks(earlier.body, 0);
+      for (let j = inner.length - 1; j >= 0; j--) {
+        const ib = inner[j]!;
+        if (ib.kind !== 'taskList') continue;
+        fromEarlier.unshift(...ib.items);
+        removeBlockCleanly(inner, j);
+      }
+      const stillHasContent = inner.some((ib) => ib.kind !== 'blank');
+      if (stillHasContent) {
+        earlier.body = renderMdBlocks(inner);
+      } else {
+        const idx = blocks.indexOf(earlier);
+        if (idx >= 0) removeBlockCleanly(blocks, idx);
+      }
+    }
+    const toPrepend = [...fromEarlier, ...collectedChecked];
+    if (toPrepend.length > 0) {
+      targetFold.body = prependTasksToFoldBody(targetFold.body, toPrepend);
+    }
+    if (hadTaskBelowLastFold) {
+      const curIdx = blocks.indexOf(targetFold);
+      if (curIdx >= 0) {
+        removeBlockCleanly(blocks, curIdx);
+        insertFoldAtBottom(blocks, targetFold);
+      }
+    }
+  } else if (collectedChecked.length > 0) {
+    const foldBlock: MdBlock = {
+      kind: 'completedFold',
+      header: `> [!fold|${COMPLETED_FOLD_META}]+ ${completedTitle}`,
+      body: renderTaskListBlock(collectedChecked, collectedChecked.map(() => [])),
+      start: 0,
+      end: 0,
+    };
+    insertFoldAtBottom(blocks, foldBlock);
+  }
+
   return renderMdBlocks(blocks);
 }
 
@@ -1246,8 +1390,9 @@ export const sortTasksByStatusInNote = (
 ) => rewriteTasksInNote(noteId, body, isGated, (b) => sortTasksByStatusInBody(b, groupChecked, completedTitle));
 
 /**
- * Append a new unchecked task line to the end of a body. If the body
- * doesn't already end with a blank line, one is inserted so the task
+ * Append a new unchecked task line to the end of a body (or right ahead of a
+ * trailing Completed fold so newly added open tasks stay above Completed). If
+ * the body doesn't already end with a blank line, one is inserted so the task
  * doesn't fuse with the previous paragraph.
  */
 function appendTaskToBody(body: string, text: string): string {
@@ -1255,9 +1400,36 @@ function appendTaskToBody(body: string, text: string): string {
   if (!clean) return body;
   const line = `- [ ] ${clean}`;
   if (!body) return line;
+  const trimmed = body.replace(/\s+$/, '');
+  const blocks = parseMdBlocks(trimmed.split(/\r?\n/), 0);
+  const bottomIdx = bottomFoldInsertIdx(blocks);
+  if (bottomIdx > 0 && blocks[bottomIdx - 1]!.kind === 'completedFold') {
+    const foldIdx = bottomIdx - 1;
+    const prevIdx = prevNonBlankIdx(blocks, foldIdx);
+    const newItem: TaskNode = { head: line, rest: [], checked: false, line: -1 };
+    if (prevIdx >= 0 && blocks[prevIdx]!.kind === 'taskList') {
+      const prevList = blocks[prevIdx]! as Extract<MdBlock, { kind: 'taskList' }>;
+      prevList.items.push(newItem);
+      prevList.gaps.push([]);
+    } else {
+      const freshList: MdBlock = { kind: 'taskList', items: [newItem], gaps: [[]], start: 0, end: 0 };
+      if (foldIdx === 0) {
+        blocks.splice(0, 0, freshList, { kind: 'blank', lines: [''], start: 0, end: 0 });
+      } else {
+        const hasBlankBefore = blocks[foldIdx - 1]!.kind === 'blank';
+        blocks.splice(
+          foldIdx,
+          0,
+          ...(hasBlankBefore ? [] : [{ kind: 'blank' as const, lines: [''], start: 0, end: 0 }]),
+          freshList,
+          { kind: 'blank', lines: [''], start: 0, end: 0 },
+        );
+      }
+    }
+    return `${renderMdBlocks(blocks).join('\n')}\n`;
+  }
   // If the last non-empty line is already a task, just append another
   // task line directly - keeps the list contiguous.
-  const trimmed = body.replace(/\s+$/, '');
   const lastNewline = trimmed.lastIndexOf('\n');
   const lastLine = lastNewline === -1 ? trimmed : trimmed.slice(lastNewline + 1);
   if (TASK_LINE.test(lastLine)) {
@@ -1382,7 +1554,7 @@ export function completeRepeatingTaskInBody(
   expectedText: string,
   todayIso: string,
   sinkChecked = false,
-  done: TaskDone = taskDoneNow(),
+  done: TaskDone | null = taskDoneNow(),
   groupChecked = false,
   completedTitle = 'Completed',
 ): string | null {
@@ -1413,22 +1585,19 @@ export function completeRepeatingTaskInBody(
     changed = true;
 
     const others = items.slice();
-    if (!sinkChecked || groupChecked) {
-      others.splice(self, 1, nextNode, doneNode);
-      spawnedDoneLine = orig.line + 1 + nextRest.length;
-      return others;
-    }
-    // Keep the new open occurrence in place and sink the completed copy to the
-    // edge of the open group (matching moveTaskToGroupEdgeInBody).
-    others.splice(self, 1, nextNode);
-    let lastOpen = -1;
-    others.forEach((it, k) => { if (!it.checked) lastOpen = k; });
-    others.splice(lastOpen + 1, 0, doneNode);
+    others.splice(self, 1, nextNode, doneNode);
+    spawnedDoneLine = orig.line + 1 + nextRest.length;
     return others;
   });
   if (!changed) return null;
-  if (sinkChecked && groupChecked && spawnedDoneLine >= 0) {
-    return groupTaskInBody(out, spawnedDoneLine, true, completedTitle);
+  if (spawnedDoneLine >= 0) {
+    const kanbanSynced = syncKanbanTaskInBody(out, spawnedDoneLine, true);
+    if (kanbanSynced != null) return kanbanSynced;
+    if (sinkChecked) {
+      return groupChecked
+        ? groupTaskInBody(out, spawnedDoneLine, true, completedTitle)
+        : moveTaskToGroupEdgeInBody(out, spawnedDoneLine);
+    }
   }
   return out;
 }
@@ -1451,8 +1620,10 @@ export async function toggleTaskInNote(
   sinkChecked = false,
   groupChecked = false,
   completedTitle = 'Completed',
+  stampDone = true,
 ): Promise<string | null> {
   const todayIso = toLocalIso(new Date());
+  const doneStamp = stampDone ? taskDoneNow() : null;
   const written = await updateNoteFrom(task.noteId, (current) => {
     if (!takesTaskEdit(current, isGated)) return null;
     if (checked && task.reminder?.repeat) {
@@ -1462,13 +1633,13 @@ export async function toggleTaskInNote(
         task.text,
         todayIso,
         sinkChecked,
-        taskDoneNow(),
+        doneStamp,
         groupChecked,
         completedTitle,
       );
       if (advanced != null) return { body: advanced };
     }
-    const flipped = setTaskCheckedInBody(current.body, task.lineIdx, checked, task.text);
+    const flipped = setTaskCheckedInBody(current.body, task.lineIdx, checked, task.text, doneStamp);
     if (flipped == null) return null;
     const kanbanSynced = syncKanbanTaskInBody(flipped, task.lineIdx, checked);
     if (kanbanSynced != null) return { body: kanbanSynced };
@@ -1534,6 +1705,56 @@ export async function setTaskReminderInNote(
   const written = await updateNoteFrom(task.noteId, (current) => {
     if (!takesTaskEdit(current, isGated)) return null;
     const next = setTaskReminderInBody(current.body, task.lineIdx, task.text, reminder);
+    if (next == null) return null;
+    return { body: next };
+  });
+  return written?.body ?? null;
+}
+
+/**
+ * Move multiple overdue open task lines in one Markdown body to `targetDay`.
+ * Each target is matched by `lineIdx` and `text`, skipped if checked, fenced,
+ * concurrently edited, missing a reminder, or already on/after `targetDay`.
+ * Returns the updated body, or null if no line changed.
+ */
+export function rescheduleTasksInBody(
+  body: string,
+  targets: readonly Pick<TaskItem, 'lineIdx' | 'text'>[],
+  targetDay: string,
+): string | null {
+  if (targets.length === 0) return null;
+  const lines = body.split(/\r?\n/);
+  const prose = outsideFences(lines);
+  let changed = false;
+  for (const target of targets) {
+    const line = lines[target.lineIdx];
+    if (line == null || !prose[target.lineIdx]) continue;
+    const m = matchTask(line);
+    if (!m || m[3] !== ' ' || taskText(m[4]) !== target.text) continue;
+    const current = extractTaskReminder(m[4] ?? '');
+    if (!current || current.day >= targetDay) continue;
+    const next = moveTaskReminderToDay(current, targetDay);
+    const [, indent, marker, box, rest] = m;
+    const nextRest = replaceTaskReminderInText(rest ?? '', next);
+    lines[target.lineIdx] = `${m.quote}${indent}${marker} [${box}] ${nextRest}`.replace(/\s+$/, '');
+    changed = true;
+  }
+  return changed ? lines.join('\n') : null;
+}
+
+/**
+ * Reschedule a batch of overdue open tasks inside one note in a single write.
+ * Refuses read-only and PIN-gated notes, and guards against concurrent edits.
+ */
+export async function rescheduleTasksInNote(
+  noteId: string,
+  targets: readonly Pick<TaskItem, 'lineIdx' | 'text'>[],
+  targetDay: string,
+  isGated: (n: LocalNote) => boolean,
+): Promise<string | null> {
+  const written = await updateNoteFrom(noteId, (current) => {
+    if (!takesTaskEdit(current, isGated)) return null;
+    const next = rescheduleTasksInBody(current.body, targets, targetDay);
     if (next == null) return null;
     return { body: next };
   });

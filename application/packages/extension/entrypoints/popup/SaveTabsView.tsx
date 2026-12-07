@@ -22,10 +22,9 @@ import { toLocalIso } from '@web/localDate';
 import { APP_URL } from '../../src/config';
 import { displayHost } from '../../src/favicon';
 import { CLIP_FOLDER_SESSION_KEY } from '../../src/logins';
-import { addressKey } from '../../src/match';
 import { mergeTags } from '../../src/organize';
 import { savedUrls, type SaveResult, type TabsRequest } from '../../src/save';
-import { closeSavedTabs, listWindowTabs, type WindowTabsSnapshot } from '../../src/tabs';
+import { closeSavedTabs, listWindowTabs, tabDedupeKey, type WindowTabsSnapshot } from '../../src/tabs';
 import type { OrganizeContext } from './ClipView';
 import type { Notice } from './Footer';
 import { OrganizeFields } from './OrganizeFields';
@@ -101,7 +100,7 @@ export function SaveTabsView({ bookmarks, organize, onlyHighlighted = false, onD
   const savedKeys = useMemo(() => {
     const out = new Set<string>(localSavedKeys);
     for (const b of bookmarks) {
-      const k = addressKey(b.url);
+      const k = tabDedupeKey(b.url);
       if (k) out.add(k);
     }
     return out;
@@ -274,16 +273,18 @@ export function SaveTabsView({ bookmarks, organize, onlyHighlighted = false, onD
 
             {checkedGroups.length > 0 && organize.canFolder && (
               !organize.pro ? (
-                <button
-                  type="button"
-                  title={t('saveTabs.groupFoldersPro')}
-                  onClick={() => void browser.tabs.create({ url: APP_URL })}
-                  className="flex w-full items-center gap-2 rounded-lg border border-divider bg-surface-2 px-3 py-2 text-start text-small text-pn-muted shadow-xs hover:border-accent/50 transition-colors"
-                >
-                  <Folder aria-hidden="true" className="shrink-0 text-label" />
-                  <span className="flex-1 truncate">{t('saveTabs.groupFolders')}</span>
-                  <ProMark />
-                </button>
+                <HoverLabel label={t('saveTabs.groupFoldersPro')} position="above" multiline className="w-full">
+                  <button
+                    type="button"
+                    aria-label={t('saveTabs.groupFoldersPro')}
+                    onClick={() => void browser.tabs.create({ url: APP_URL })}
+                    className="flex w-full items-center gap-2 rounded-lg border border-divider bg-surface-2 px-3 py-2 text-start text-small text-pn-muted shadow-xs hover:border-accent/50 transition-colors"
+                  >
+                    <Folder aria-hidden="true" className="shrink-0 text-label" />
+                    <span className="flex-1 truncate">{t('saveTabs.groupFolders')}</span>
+                    <ProMark />
+                  </button>
+                </HoverLabel>
               ) : !organize.unlocked ? (
                 <button
                   type="button"

@@ -36,8 +36,10 @@
     "subscript": "Indeks dolny",
     "math": "Wzór",
     "blockMath": "Wzór blokowy",
+    "music": "Zapis nutowy",
     "align": "Wyrównanie",
     "font": "Czcionka",
+    "fontSize": "Rozmiar czcionki",
     "pictureFromFiles": "Galeria",
     "date": "Data",
     "dateTime": "Data i godzina",
@@ -63,6 +65,8 @@
       "large": "Duży",
       "huge": "Bardzo duży"
     },
+    "increaseSize": "Zwiększ rozmiar czcionki",
+    "decreaseSize": "Zmniejsz rozmiar czcionki",
     "reset": "Przywróć czcionkę"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Wstaw",
     "blocks": "Bloki",
     "notation": "Notacja"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filtruj albo użyj / lub Ninja ({{shortcut}}) do szybkich akcji",
+    "filterPlaceholderShort": "Filtruj, / lub Ninja do szybkich akcji"
   },
   "table": {
     "addRowAbove": "Dodaj wiersz powyżej",
@@ -314,6 +322,21 @@
   },
   "math": {
     "sourceLabel": "Kod LaTeX"
+  },
+  "abc": {
+    "title": "Notacja ABC",
+    "sourceLabel": "Kod źródłowy notacji ABC",
+    "guitarTab": "Tabulatura gitarowa",
+    "editHint": "Kliknij, aby edytować notację ABC",
+    "empty": "Pusty zapis nutowy",
+    "controls": "Sterowanie ćwiczeniem",
+    "transpose": "Transpozycja",
+    "transposeDown": "Transponuj w dół",
+    "transposeUp": "Transponuj w górę",
+    "transposeReset": "Resetuj transpozycję",
+    "tempo": "Tempo",
+    "loop": "Pętla",
+    "downloadMidi": "Pobierz MIDI"
   },
   "noteLink": {
     "open": "Otwórz notatkę",

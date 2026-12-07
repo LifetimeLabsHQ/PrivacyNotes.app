@@ -8,7 +8,8 @@
  * class.
  * Spec: docs/internal/plans/click-to-fill.md (section 4.6)
  */
-import { isUsable, isVisible, type Box } from './read';
+import { isUsable, isVisible, type Box, type FormControl } from './read';
+import { fold } from './text';
 
 // Spec: docs/internal/plans/click-to-fill.md (section 4.6, step 11)
 const MARK_MS = 600;
@@ -26,23 +27,50 @@ function setValue(el: HTMLInputElement, value: string): void {
   else el.value = value;
 }
 
-function send(el: HTMLInputElement, event: Event): void {
+function setTextareaValue(el: HTMLTextAreaElement, value: string): void {
+  const view = el.ownerDocument.defaultView;
+  const setter = view && Object.getOwnPropertyDescriptor((view as unknown as { HTMLTextAreaElement: typeof HTMLTextAreaElement }).HTMLTextAreaElement.prototype, 'value')?.set;
+  if (setter) setter.call(el, value);
+  else el.value = value;
+}
+
+function setSelectValue(el: HTMLSelectElement, value: string): void {
+  const view = el.ownerDocument.defaultView;
+  const setter = view && Object.getOwnPropertyDescriptor((view as unknown as { HTMLSelectElement: typeof HTMLSelectElement }).HTMLSelectElement.prototype, 'value')?.set;
+  if (setter) setter.call(el, value);
+  else el.value = value;
+}
+
+function send(el: FormControl, event: Event): void {
   el.dispatchEvent(event);
 }
 
 function typed(el: HTMLInputElement, value: string): void {
-  send(el, new KeyboardEvent('keydown', bubbles));
+  const key = value.length === 1 ? value : 'Unidentified';
+  const keyInit: KeyboardEventInit = value.length === 1 && /^\d$/.test(value) ? { ...bubbles, key, code: `Digit${value}` } : { ...bubbles, key };
+  send(el, new KeyboardEvent('keydown', keyInit));
   send(el, new InputEvent('beforeinput', { ...bubbles, inputType: 'insertText', data: value }));
-  send(el, new KeyboardEvent('keypress', bubbles));
+  send(el, new KeyboardEvent('keypress', keyInit));
   setValue(el, value);
   send(el, new InputEvent('input', { ...bubbles, cancelable: false, inputType: 'insertText', data: value }));
-  send(el, new KeyboardEvent('keyup', bubbles));
+  send(el, new KeyboardEvent('keyup', keyInit));
+  send(el, new Event('change', { bubbles: true, composed: true }));
+}
+
+function typedTextarea(el: HTMLTextAreaElement, value: string): void {
+  const keyInit: KeyboardEventInit = { ...bubbles, key: 'Unidentified' };
+  send(el, new KeyboardEvent('keydown', keyInit));
+  send(el, new InputEvent('beforeinput', { ...bubbles, inputType: 'insertText', data: value }));
+  send(el, new KeyboardEvent('keypress', keyInit));
+  setTextareaValue(el, value);
+  send(el, new InputEvent('input', { ...bubbles, cancelable: false, inputType: 'insertText', data: value }));
+  send(el, new KeyboardEvent('keyup', keyInit));
   send(el, new Event('change', { bubbles: true, composed: true }));
 }
 
 /** A soft ring for a moment, so the person sees what was filled. An
  *  animation, not a style: nothing stays on the element. */
-function mark(el: HTMLInputElement): void {
+function mark(el: FormControl): void {
   const view = el.ownerDocument.defaultView;
   if (typeof el.animate !== 'function' || view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   try {
@@ -58,7 +86,7 @@ function mark(el: HTMLInputElement): void {
 /** Focus the field. While the extension's window is open the page may get
  *  no focus events from the browser; then they are made by hand, so a page
  *  that waits for them still wakes up. */
-export function focusField(el: HTMLInputElement): void {
+export function focusField(el: FormControl): void {
   let real = false;
   const heard = (): void => {
     real = true;
@@ -71,14 +99,21 @@ export function focusField(el: HTMLInputElement): void {
   send(el, new FocusEvent('focus', { composed: true }));
 }
 
-/** A code field may show the code in groups ("960 350", "960-350"): the
- *  same letters and digits in the same order are the same code. */
-const sameCode = (shown: string, code: string): boolean => shown.replace(/[^\p{L}\p{N}]/gu, '') === code;
+/** A code or masked field may show the value in groups ("960 350", "(415) 555-0199"):
+ *  the same letters and digits in the same order are the same value. */
+const sameCode = (shown: string, code: string): boolean => shown.replace(/[^\p{L}\p{N}]/gu, '') === code.replace(/[^\p{L}\p{N}]/gu, '');
+
+/** A phone input mask may strip a leading country code ("+1 415-555-0199" -> "(415) 555-0199"). */
+function samePhone(shown: string, phone: string): boolean {
+  const a = shown.replace(/\D/g, '');
+  const b = phone.replace(/\D/g, '');
+  return a.length >= 7 && (a === b || b.endsWith(a));
+}
 
 /** After the scroll, the centre of the field's box lies inside its window. A
  *  field still outside (`position: fixed` far to the right or below) is one
  *  nobody can see, and the probe's on-top test skipped it (beta #217 item 4). */
-function centreInWindow(el: HTMLInputElement, box: Box): boolean {
+function centreInWindow(el: FormControl, box: Box): boolean {
   const view = el.ownerDocument.defaultView;
   if (!view) return false;
   const x = box.x + box.width / 2;
@@ -86,22 +121,50 @@ function centreInWindow(el: HTMLInputElement, box: Box): boolean {
   return x >= 0 && y >= 0 && x <= view.innerWidth && y <= view.innerHeight;
 }
 
+function ensureReady(el: FormControl): boolean {
+  if (!el.isConnected || !isUsable(el)) return false;
+  let { visible, box } = isVisible(el);
+  if (!visible || !centreInWindow(el, box)) {
+    // Center the field so a sticky header or footer never covers it right at
+    // the viewport edge. Fields already visible in view are not scrolled.
+    el.scrollIntoView?.({ block: 'center', inline: 'center' });
+    ({ visible, box } = isVisible(el));
+    if (!visible || !centreInWindow(el, box)) return false;
+  }
+  return true;
+}
+
+export type FieldMatchMode = boolean | 'formatted' | 'phone';
+
+/** Shared isolated-world value provenance map (`element -> last trusted/filled value`).
+ *  Unreachable from MAIN-world page scripts; prevents post-keystroke `.value` swaps. */
+function recordTrustedValue(el: HTMLInputElement): void {
+  const g = globalThis as { __pnTrustedValues?: WeakMap<HTMLInputElement, string> };
+  const map = (g.__pnTrustedValues ??= new WeakMap<HTMLInputElement, string>());
+  map.set(el, el.value);
+}
+
 /**
  * Write `value` into `el`. A password is never cut to fit, a field that a
  * person cannot see or type into is never written, and a field that already
  * holds the value is left alone. A username and a password must stand in the
- * field letter for letter; a `code` may stand there in the page's grouping.
+ * field letter for letter; a `code` or formatted identity field may stand there
+ * in the page's grouping.
  */
-export async function writeField(el: HTMLInputElement, value: string, code = false): Promise<WriteResult> {
-  const holds = (): boolean => el.value === value || (code && sameCode(el.value, value));
-  if (!el.isConnected || !isUsable(el)) return 'readonly';
-  el.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  const { visible, box } = isVisible(el);
-  if (!visible || !centreInWindow(el, box)) return 'readonly';
-  if (holds()) return 'same';
+export async function writeField(el: HTMLInputElement, value: string, mode: FieldMatchMode = false): Promise<WriteResult> {
+  const holds = (): boolean =>
+    el.value === value ||
+    ((mode === true || mode === 'formatted') && sameCode(el.value, value)) ||
+    (mode === 'phone' && (sameCode(el.value, value) || samePhone(el.value, value)));
+  if (!ensureReady(el)) return 'readonly';
+  if (holds()) {
+    recordTrustedValue(el);
+    return 'same';
+  }
   if (el.maxLength >= 0 && el.maxLength < value.length) return 'tooLong';
   if (el.type === 'number' && !/^\d+$/.test(value)) return 'refused';
 
+  el.click?.();
   focusField(el);
   // One empty turn: a page built on promises settles its focus handlers.
   await Promise.resolve();
@@ -117,6 +180,7 @@ export async function writeField(el: HTMLInputElement, value: string, code = fal
     if (!holds()) return 'refused';
   }
   mark(el);
+  recordTrustedValue(el);
   return 'written';
 }
 
@@ -129,8 +193,14 @@ export async function writeBoxes(boxes: readonly HTMLInputElement[], code: strin
   const first = boxes[0];
   if (!first || boxes.length !== code.length) return 'refused';
   if (boxes.some((b) => !b.isConnected || !isUsable(b))) return 'readonly';
-  first.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  if (boxes.some((b) => !isVisible(b).visible)) return 'readonly';
+  const boxInView = (b: HTMLInputElement): boolean => {
+    const { visible, box } = isVisible(b);
+    return visible && centreInWindow(b, box);
+  };
+  if (boxes.some((b) => !boxInView(b))) {
+    first.scrollIntoView?.({ block: 'center', inline: 'center' });
+    if (boxes.some((b) => !boxInView(b))) return 'readonly';
+  }
   if (boxes.every((b, i) => b.value === code[i])) return 'same';
 
   focusField(first);
@@ -148,11 +218,165 @@ export async function writeBoxes(boxes: readonly HTMLInputElement[], code: strin
   for (const [i, box] of boxes.entries()) {
     const digit = code[i] ?? '';
     if (box.value === digit) continue;
+    box.click?.();
     focusField(box);
+    await Promise.resolve();
     typed(box, digit);
     await turn();
   }
   if (!boxes.every((b, i) => b.value === code[i])) return 'refused';
   for (const box of boxes) mark(box);
+  return 'written';
+}
+
+/** Write `value` into a `<textarea>` using the browser's native setter and input events. */
+export async function writeTextarea(el: HTMLTextAreaElement, value: string): Promise<WriteResult> {
+  if (!ensureReady(el)) return 'readonly';
+  if (el.value === value) return 'same';
+  if (el.maxLength >= 0 && el.maxLength < value.length) return 'tooLong';
+
+  el.click?.();
+  focusField(el);
+  await Promise.resolve();
+  typedTextarea(el, value);
+  if (el.value !== value) {
+    await turn();
+    if (el.value !== value) {
+      setTextareaValue(el, value);
+      send(el, new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: value }));
+      send(el, new Event('change', { bubbles: true, composed: true }));
+    }
+    if (el.value !== value) return 'refused';
+  }
+  mark(el);
+  return 'written';
+}
+
+const cleanOption = (text: string): string =>
+  fold(text)
+    .replace(/[^\p{L}\p{N}+]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const hasWholePhrase = (haystack: string, needle: string): boolean => {
+  if (!needle) return false;
+  const padded = ` ${haystack} `;
+  return padded.includes(` ${needle} `);
+};
+
+function matchSelectOption(el: HTMLSelectElement, value: string, aliases: readonly string[]): HTMLOptionElement | null {
+  const options = Array.from(el.options).filter((o) => !o.disabled);
+  const hasNonEmpty = options.some((o) => o.value.trim() !== '');
+  const usable = hasNonEmpty ? options.filter((o) => o.value.trim() !== '') : options;
+  if (!usable.length) return null;
+
+  const candidates = [value, ...aliases].map((s) => s.trim()).filter(Boolean);
+  const exactRaw = new Set(candidates.map((s) => fold(s)));
+  const exactClean = new Set(candidates.map(cleanOption).filter(Boolean));
+
+  // Pass 1: exact match on option value or label.
+  for (const opt of usable) {
+    const vRaw = fold(opt.value.trim());
+    const tRaw = fold((opt.textContent ?? '').trim());
+    if (exactRaw.has(vRaw) || exactRaw.has(tRaw)) return opt;
+    const vClean = cleanOption(opt.value);
+    const tClean = cleanOption(opt.textContent ?? '');
+    if ((vClean && exactClean.has(vClean)) || (tClean && exactClean.has(tClean))) return opt;
+  }
+
+  // Pass 2: numeric equality for zero-padded numbers ("05" vs "5") or dial codes ("+1" vs "1").
+  const numericTargets = new Set<string>();
+  for (const c of candidates) {
+    const m = /^\+?0*(\d+)$/.exec(c);
+    if (m) numericTargets.add(m[1]!);
+  }
+  if (numericTargets.size) {
+    for (const opt of usable) {
+      const mv = /^\+?0*(\d+)$/.exec(opt.value.trim());
+      if (mv && numericTargets.has(mv[1]!)) return opt;
+      const mt = /^\+?0*(\d+)$/.exec((opt.textContent ?? '').trim());
+      if (mt && numericTargets.has(mt[1]!)) return opt;
+    }
+  }
+
+  // Pass 3: whole-word phrase match on option text (targets length >= 3 only so
+  // 2-letter codes like "IN" never collide with words inside unrelated labels).
+  const phrases = [...exactClean].filter((p) => p.length >= 3);
+  if (phrases.length) {
+    for (const opt of usable) {
+      const tClean = cleanOption(opt.textContent ?? '');
+      if (!tClean) continue;
+      if (phrases.some((p) => hasWholePhrase(tClean, p))) return opt;
+    }
+  }
+  return null;
+}
+
+/** Pick the matching `<option>` of a `<select>` and notify frameworks with `input` + `change`. */
+export async function writeSelect(el: HTMLSelectElement, value: string, aliases: readonly string[] = []): Promise<WriteResult> {
+  if (!ensureReady(el)) return 'readonly';
+  const match = matchSelectOption(el, value, aliases);
+  if (!match) return 'refused';
+  if (el.value === match.value && el.selectedIndex === match.index) return 'same';
+
+  focusField(el);
+  await Promise.resolve();
+  setSelectValue(el, match.value);
+  if (el.value !== match.value) match.selected = true;
+  send(el, new Event('input', { bubbles: true, composed: true }));
+  send(el, new Event('change', { bubbles: true, composed: true }));
+  if (el.value !== match.value) {
+    await turn();
+    if (el.value !== match.value) {
+      setSelectValue(el, match.value);
+      send(el, new Event('input', { bubbles: true, composed: true }));
+      send(el, new Event('change', { bubbles: true, composed: true }));
+    }
+    if (el.value !== match.value) return 'refused';
+  }
+  mark(el);
+  return 'written';
+}
+
+/** Format an ISO day `YYYY-MM-DD` for a text date input based on its placeholder hint. */
+function formatDateForHint(isoDay: string, hint: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDay.trim());
+  if (!m) return isoDay;
+  const [, yyyy, mm, dd] = m;
+  const h = hint.toLowerCase();
+  if (/dd\s*\.\s*mm\s*\.\s*yyyy|tt\s*\.\s*mm\s*\.\s*jjjj/.test(h)) return `${dd}.${mm}.${yyyy}`;
+  if (/dd\s*\/\s*mm\s*\/\s*yyyy|jj\s*\/\s*mm\s*\/\s*aaaa/.test(h)) return `${dd}/${mm}/${yyyy}`;
+  if (/dd\s*-\s*mm\s*-\s*yyyy/.test(h)) return `${dd}-${mm}-${yyyy}`;
+  if (/mm\s*\/\s*dd\s*\/\s*yyyy/.test(h)) return `${mm}/${dd}/${yyyy}`;
+  if (/mm\s*-\s*dd\s*-\s*yyyy/.test(h)) return `${mm}-${dd}-${yyyy}`;
+  if (/yyyy\s*\/\s*mm\s*\/\s*dd/.test(h)) return `${yyyy}/${mm}/${dd}`;
+  return isoDay;
+}
+
+/** Write an ISO date (`YYYY-MM-DD`) into `<input type="date">` or a text date input. */
+export async function writeDate(el: HTMLInputElement, isoDay: string, hint = ''): Promise<WriteResult> {
+  const clean = isoDay.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return 'refused';
+  if (el.type !== 'date') return writeField(el, formatDateForHint(clean, hint), 'formatted');
+
+  if (!ensureReady(el)) return 'readonly';
+  if (el.value === clean) return 'same';
+
+  el.click?.();
+  focusField(el);
+  await Promise.resolve();
+  setValue(el, clean);
+  send(el, new Event('input', { bubbles: true, composed: true }));
+  send(el, new Event('change', { bubbles: true, composed: true }));
+  if (el.value !== clean) {
+    await turn();
+    if (el.value !== clean) {
+      setValue(el, clean);
+      send(el, new Event('input', { bubbles: true, composed: true }));
+      send(el, new Event('change', { bubbles: true, composed: true }));
+    }
+    if (el.value !== clean) return 'refused';
+  }
+  mark(el);
   return 'written';
 }

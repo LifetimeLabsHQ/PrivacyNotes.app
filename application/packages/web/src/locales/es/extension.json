@@ -8,7 +8,8 @@
     "commandGenerate": "Generar una contraseña y copiarla",
     "commandSaveBookmark": "Guardar la página como marcador",
     "commandSaveTabs": "Guardar las pestañas abiertas como marcadores",
-    "commandNewNote": "Escribir una nota nueva"
+    "commandNewNote": "Escribir una nota nueva",
+    "commandAddLogin": "Añadir un inicio de sesión para este sitio"
   },
   "menu": {
     "savePageNote": "Guardar página como nota",
@@ -95,7 +96,7 @@
     "none": "No hay inicios de sesión para este sitio.",
     "off": "Los inicios de sesión están desactivados en este navegador. Activa Bóveda cuando lo conectes.",
     "copyCode": "Copiar código 2FA",
-    "fill": "Rellenar",
+    "fill": "Autorrellenar",
     "usernameCopied": "Nombre de usuario copiado",
     "passwordCopied": "Contraseña copiada",
     "codeCopied": "Código 2FA copiado",
@@ -105,9 +106,13 @@
     "search": "Buscar en todos los inicios de sesión",
     "noMatch": "Ningún inicio de sesión coincide.",
     "openSite": "Abrir el sitio",
+    "savedFor": "Guardado para {{site}}",
     "duplicate": "Ya tienes un inicio de sesión para este sitio con este nombre de usuario.",
     "editTitle": "Editar inicio de sesión",
     "saved": "Cambios guardados.",
+    "scanQrTab": "Escanear QR de la página",
+    "qrDropPasteHint": "También puedes soltar o pegar una captura del QR.",
+    "qrReadFailed": "No se encontró ningún código QR de 2FA legible. Asegúrate de que el QR se vea en la página o pega una captura.",
     "wrong_one": "Incorrecto. Queda {{count}} intento este mes antes de que este navegador se desconecte."
   },
   "account": {
@@ -152,13 +157,20 @@
     "expiryCopied": "Vencimiento copiado",
     "cvvCopied": "Código de seguridad copiado",
     "publicKeyCopied": "Clave pública copiada",
+    "nameCopied": "Nombre copiado",
+    "emailCopied": "Correo copiado",
+    "phoneCopied": "Teléfono copiado",
+    "addressCopied": "Dirección copiada",
     "autoLock": "Bloqueo automático",
-    "lockHeader": "Bloquear la bóveda tras",
     "clearClipboard": "Borrar portapapeles",
     "unlockToCopy": "Desbloquea para copiar",
     "omniboxDefault": "Buscar %s en tu bóveda de PrivacyNotes",
     "omniboxUnlock": "Desbloquea PrivacyNotes para buscar",
     "moreOptions": "Más opciones",
+    "waitingForApp": "Esperando a la app",
+    "waitingForAppTitle_other": "{{count}} cambios esperando a PrivacyNotes",
+    "waitingForAppBody": "Abre PrivacyNotes en cualquier dispositivo para terminar de sincronizar con tu Bóveda y tus otros navegadores.",
+    "waitingForAppTitle_one": "1 cambio esperando a PrivacyNotes",
     "editNotSaved": "Tu cambio en {{name}} nunca llegó a tu Bóveda, así que el inicio de sesión conserva sus valores anteriores. Edítalo de nuevo para guardar el cambio.",
     "editCustomFieldsHelp": "Los campos nuevos se añaden en la próxima sincronización. Los campos existentes se quedan en PrivacyNotes.",
     "customFieldTooLong": "El nombre del campo personalizado (máx. 200) o el valor (máx. 4000) es demasiado largo."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Añadir tarjeta",
     "editTitle": "Editar tarjeta"
+  },
+  "identities": {
+    "addTitle": "Añadir identidad",
+    "editTitle": "Editar identidad"
   },
   "ssh": {
     "addTitle": "Añadir clave SSH",
@@ -187,7 +203,8 @@
     "notSet": "Sin asignar",
     "addressBar": "Buscar en la bóveda desde la barra de direcciones",
     "change": "Cambiar atajos",
-    "changeHint": "Tu navegador guarda las teclas. Cambia una allí, o asígnale una tecla si no tiene ninguna.",
+    "changeHint": "Gestiona o asigna atajos en tu navegador.",
+    "macOptionHint": "En Mac, los atajos con Opción escriben símbolos cuando hay un campo de texto activo. Usa Control+Mayús en su lugar.",
     "loginHint": "<key/> rellena este inicio de sesión. En una página sin campo de inicio de sesión, copia el nombre de usuario y luego la contraseña.",
     "loginHintMany": "<key/> rellena el primer inicio de sesión de la lista.<br/>Vuelve a pulsarlo en menos de 3 segundos para rellenar el siguiente."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "No se pudo copiar",
     "loginSaved": "Inicio de sesión guardado",
     "cardSaved": "Tarjeta guardada",
+    "identitySaved": "Identidad guardada",
     "sshSaved": "Clave SSH guardada",
     "vaultNextSync": "Aparece en tu Bóveda en la próxima sincronización",
     "noteSaved": "Nota guardada",
@@ -211,13 +229,20 @@
     "notFilled": "No se rellenó",
     "couldNot": "No se pudo rellenar",
     "nothing": "No hay ningún campo de inicio de sesión en esta página",
+    "nothingIdentity": "No hay campos de formulario coincidentes en esta página",
     "signup": "Este formulario pide una contraseña nueva",
     "insecure": "Esta página no es segura (http)",
     "otherAccount": "La página pide otra cuenta",
     "tooLong": "El campo de la página es demasiado corto",
     "copyInstead": "Copia los valores en su lugar",
     "usernameOnly": "Nombre de usuario rellenado",
-    "usernameOnlyNext": "Elige Rellenar otra vez para la contraseña"
+    "usernameOnlyNext": "Elige Rellenar otra vez para la contraseña",
+    "pageChanged": "La página cambió. Vuelve a abrir la ventana.",
+    "nowShowing": "Ahora se muestra {{site}}",
+    "mismatchTitle": "¿Rellenar en {{site}}?",
+    "mismatchBody": "Este inicio de sesión está guardado para {{saved}}. Rellénalo solo si confías en {{site}}.",
+    "mismatchBodyNoUrl": "Este inicio de sesión no tiene un sitio web guardado. Rellénalo solo si confías en {{site}}.",
+    "fillAnyway": "Rellenar de todos modos"
   },
   "settings": {
     "codes": "Códigos 2FA",
@@ -227,9 +252,45 @@
     "iconsHelp": "A través de nuestro proxy: ve el dominio, nunca a ti.",
     "disconnect": "Desconectar la extensión",
     "biometric": "Desbloqueo biométrico",
+    "biometricAuto": "Preguntar al abrir",
+    "biometricAutoHelp": "Inicia el desbloqueo biométrico cuando se abre la ventana emergente bloqueada.",
     "biometricPin": "Introduce tu PIN para configurarlo.",
     "biometricPasscode": "Introduce tu código de acceso para configurarlo.",
-    "biometricOff": "El desbloqueo biométrico está desactivado"
+    "biometricOff": "El desbloqueo biométrico está desactivado",
+    "biometricRedo": "El desbloqueo biométrico necesita configurarse de nuevo. Vuelve a activarlo en Ajustes.",
+    "inlineMenu": "Menú de autorrelleno en los campos",
+    "inlineMenuFocus": "Al seleccionar el campo",
+    "inlineMenuClick": "Al hacer clic en el icono",
+    "autofillOnPageLoad": "Autorrelleno al cargar la página",
+    "autofillOnPageLoadDesc": "Rellena automáticamente los inicios de sesión que coinciden al abrir una página.",
+    "askToSaveLogins": "Preguntar si guardar inicios de sesión",
+    "askToSaveLoginsDesc": "Ofrece guardar nuevos inicios de sesión cuando inicias sesión o te registras.",
+    "askToUpdatePasswords": "Preguntar si actualizar contraseñas",
+    "askToUpdatePasswordsDesc": "Ofrece actualizar un inicio de sesión cuando cambias su contraseña.",
+    "copyTotpOnFill": "Copiar el código 2FA tras rellenar",
+    "copyTotpOnFillDesc": "Copia el código 2FA actual en tu portapapeles al rellenar un inicio de sesión.",
+    "neverSaveDomains": "No guardar nunca en estos sitios"
+  },
+  "inline": {
+    "listLabel": "Sugerencias de autorrelleno de PrivacyNotes",
+    "viewItem": "Ver elemento",
+    "suggestedPassword": "Contraseña sugerida",
+    "fillPassword": "Rellenar contraseña",
+    "saveGenerated": "Guardar inicio de sesión en PrivacyNotes",
+    "httpWarning": "Página HTTP sin cifrar"
+  },
+  "notify": {
+    "saveTitle": "¿Guardar este inicio de sesión?",
+    "updateTitle": "¿Actualizar la contraseña guardada?",
+    "unlockTitle": "¿Desbloquear PrivacyNotes para guardar este inicio de sesión?",
+    "updateButton": "Actualizar contraseña",
+    "saveAsNew": "Guardar como nuevo",
+    "neverHere": "No guardar nunca aquí",
+    "unlockButton": "Desbloquear para guardar",
+    "updated": "Inicio de sesión actualizado",
+    "updateFailed": "No se pudo actualizar este inicio de sesión.",
+    "editTip": "Editar los datos antes de guardar",
+    "neverTip": "No ofrecer nunca guardar en este sitio"
   },
   "passkey": {
     "saveTitle": "¿Guardar una passkey para {{site}}?",

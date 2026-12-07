@@ -44,6 +44,7 @@ const MISSING_TEXT_HOLDER: Array<[RegExp, string]> = [
   [/^@protomaps\/basemaps$/, 'Copyright 2019-2023 Protomaps LLC, Kelso Cartography'],
   // Neither npm package ships a LICENSE file. Spec: docs/internal/specs/plugins-files.md (section 5)
   [/^onnxruntime-(web|common)$/, 'Copyright (c) Microsoft Corporation'],
+  [/^react-compiler-runtime$/, 'Copyright (c) Meta Platforms, Inc. and affiliates.'],
 ];
 
 const ISC_TEXT = `Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
@@ -196,12 +197,31 @@ export function woff2Names(buf: Buffer): Record<number, string> {
 
 /** Metadata for bundled WOFF2 fonts whose own name table omits copyright or
  *  license fields (e.g. fonttools subsets). Keyed by the raw family name. */
+const OFL_SUMMARY = 'This Font Software is licensed under the SIL Open Font License, Version 1.1.';
 const FONT_METADATA_FALLBACK: Record<string, Font> = {
   'Twemoji Mozilla': {
     family: 'Twemoji Country Flags',
     copyright: 'Copyright (c) 2022 TalkJS; Emoji artwork Copyright 2020 Twitter, Inc and other contributors',
     license: 'Font subset licensed under the MIT License; Twemoji artwork licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).',
     url: 'https://github.com/talkjs/country-flag-emoji-polyfill',
+  },
+  Inter: {
+    family: 'Inter',
+    copyright: 'Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)',
+    license: OFL_SUMMARY,
+    url: 'https://openfontlicense.org',
+  },
+  Literata: {
+    family: 'Literata',
+    copyright: 'Copyright 2017 The Literata Project Authors (https://github.com/googlefonts/literata)',
+    license: OFL_SUMMARY,
+    url: 'https://scripts.sil.org/OFL',
+  },
+  'JetBrains Mono': {
+    family: 'JetBrains Mono',
+    copyright: 'Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)',
+    license: OFL_SUMMARY,
+    url: 'https://scripts.sil.org/OFL',
   },
 };
 
@@ -228,8 +248,16 @@ export function collectFonts(woff2: Array<{ file: string; source: Buffer }>): Fo
 
 /** Bundled app font files outside node_modules (for the dev route and tests). */
 export function bundledFontFiles(): Array<{ file: string; source: Buffer }> {
-  const file = path.resolve(__dirname, 'src/looks/TwemojiCountryFlags.woff2');
-  return fs.existsSync(file) ? [{ file: 'TwemojiCountryFlags.woff2', source: fs.readFileSync(file) }] : [];
+  const out: Array<{ file: string; source: Buffer }> = [];
+  const flagFile = path.resolve(__dirname, 'src/looks/TwemojiCountryFlags.woff2');
+  if (fs.existsSync(flagFile)) out.push({ file: 'TwemojiCountryFlags.woff2', source: fs.readFileSync(flagFile) });
+  const appFontsDir = path.resolve(__dirname, 'src/fonts');
+  if (fs.existsSync(appFontsDir)) {
+    for (const f of fs.readdirSync(appFontsDir).filter((n) => n.endsWith('.woff2')).sort()) {
+      out.push({ file: f, source: fs.readFileSync(path.join(appFontsDir, f)) });
+    }
+  }
+  return out;
 }
 
 /** Excalidraw's font files, for the dev route, which has no bundle to read them from. */
@@ -345,7 +373,7 @@ const MAP_DATA: Array<{ name: string; url: string; text: string }> = [
   {
     name: 'GeoNames',
     url: 'https://www.geonames.org/',
-    text: 'The place search uses the GeoNames list of towns of 5,000 people or more, licensed under Creative Commons Attribution 4.0 (CC BY 4.0).',
+    text: 'The place search uses the GeoNames list of towns of 5,000 people or more, and made-up personas live in its towns, in the US and the other countries they offer, with their GeoNames postal codes (filtered and combined), both licensed under Creative Commons Attribution 4.0 (CC BY 4.0). Personas outside the US take their given and family names from Wikidata (CC0).',
   },
 ];
 

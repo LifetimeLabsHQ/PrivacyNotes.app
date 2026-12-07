@@ -58,7 +58,7 @@ export const HOTKEY_GROUPS: HotkeyGroup[] = [
       { commands: ['previousInList', 'nextInList'], label: 'Previous / next in the list', i18nKey: 'listStep' },
       { commands: ['historyBack', 'historyForward'], label: 'Back / forward in history', i18nKey: 'history' },
       { commands: ['goToSection'], range: true, label: 'Sidebar section 1 to 9', i18nKey: 'goToSection' },
-      { commands: ['switchSpace'], label: 'Switch space: Personal / Work (Pro)', i18nKey: 'switchSpace' },
+      { commands: ['switchSpace'], label: 'Switch space (Pro)', i18nKey: 'switchSpace' },
       { commands: ['nextPane', 'previousPane'], label: 'Next / previous pane', i18nKey: 'movePanes' },
       // Esc does five things, in this order: clear the list search, exit
       // zen, exit multi-select, clear the folder and tag filter, close the
@@ -80,8 +80,9 @@ export const HOTKEY_GROUPS: HotkeyGroup[] = [
       { commands: ['quickAdd'], label: 'Quick add: a title with a day and a time', i18nKey: 'quickAdd' },
       // One row, so the printed sheet stays on one page.
       { commands: ['calendarToday', 'calendarDay', 'calendarWeek', 'calendarMonth', 'calendarNew'], label: 'Calendar: today / day / week / month / new', i18nKey: 'calendarKeys' },
-      // One compact row, so the printed sheet stays on one page (#1056, #1057).
-      { commands: ['vaultCopyUser', 'vaultCopySecret', 'vaultCopyCode', 'vaultCopyUrl', 'vaultOpenUrl', 'vaultLargeView', 'vaultEdit'], label: 'Vault: user/pass/2FA/URL/open/large/edit', i18nKey: 'vaultKeys' },
+      // Two compact rows, so the printed sheet stays on one page without overflowing (#1056, #1057, #1079).
+      { commands: ['vaultCopyUser', 'vaultCopySecret', 'vaultCopyCode', 'vaultCopyUrl'], label: 'Vault copy: user / pass / 2FA / URL', i18nKey: 'vaultCopyKeys' },
+      { commands: ['vaultOpenUrl', 'vaultReveal', 'vaultLargeView', 'vaultEdit', 'vaultSave'], label: 'Vault: open URL / reveal / large type / edit / save', i18nKey: 'vaultActionKeys' },
       // One row, so the printed sheet stays on one page.
       { commands: ['moveToTrash', 'deleteAsk'], label: 'Delete / ask', i18nKey: 'moveToTrash' },
     ],
@@ -132,6 +133,7 @@ export const HOTKEY_GROUPS: HotkeyGroup[] = [
       { commands: ['highlight'], label: 'Highlight', i18nKey: 'highlight', labelKey: 'editor:toolbar.highlight' },
       { commands: ['inlineCode'], label: 'Inline code', i18nKey: 'inlineCode', labelKey: 'editor:toolbar.inlineCode' },
       { commands: ['superscript'], label: 'Superscript', i18nKey: 'superscript', labelKey: 'editor:toolbar.superscript' },
+      { commands: ['fontSizeIncrease', 'fontSizeDecrease'], label: 'Font size larger / smaller', i18nKey: 'fontSizeStep' },
       // Short on purpose: the keys show the range, and a longer label wraps the
       // Ctrl+Shift range onto a second line of the printed sheet.
       { commands: ['headings'], range: true, label: 'Headings', i18nKey: 'headings' },
@@ -170,6 +172,7 @@ export const HOTKEY_GROUPS: HotkeyGroup[] = [
       // One row, so the printed sheet stays on one page.
       { commands: ['openSettings', 'help'], label: 'Settings / keyboard help', i18nKey: 'openSettings' },
       { commands: ['syncNow'], label: 'Sync now', i18nKey: 'syncNow', labelKey: 'settings:syncPanel.syncNow' },
+      { commands: ['lockApp'], label: 'Lock app', i18nKey: 'lockApp', labelKey: 'notes:footer.lockApp' },
       { commands: ['toggleSidebar'], label: 'Toggle sidebar', i18nKey: 'toggleSidebar' },
       { commands: ['toggleTheme'], label: 'Toggle light / dark mode', i18nKey: 'toggleTheme' },
       // In a browser the same keys are the browser's own zoom, which does

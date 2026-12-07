@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from './ContextMenu';
 import { FolderTreeView } from './FolderTreeView';
@@ -24,7 +24,7 @@ import {
   type FolderSortDir,
   type FolderSortField,
 } from './folders';
-import { Check, DotsThree, Folder, FolderPlus, PencilSimple, Prohibit, type Icon } from './icons';
+import { Check, DotsThree, Folder, FolderPlus, PencilSimple, Prohibit } from './icons';
 
 /**
  * The shared folder picker (Pro folders feature) - the single "choose a
@@ -93,7 +93,7 @@ export interface FolderPickerProps {
   onRenameFolder?: (id: string, name: string) => void;
   /** Note mode while spaces are on: the tree in one section per space, each
    *  under its name; Unfiled sits in the section flagged for it. Spec: docs/internal/specs/spaces.md */
-  sections?: { key: string; label: string; icon: Icon; folders: FolderDef[]; unfiled?: boolean }[];
+  sections?: { key: string; label: string; icon: ReactNode; folders: FolderDef[]; unfiled?: boolean }[];
   /** The dialog's title; "Move to folder" when absent. */
   title?: string;
   onClose: () => void;
@@ -441,8 +441,8 @@ export function FolderPicker({
           sections.map((sec, i) => (
             <div key={sec.key} className={i > 0 ? 'mt-2 pt-2 border-t border-divider' : undefined}>
               <div className="flex items-center gap-1.5 px-3 pt-1 pb-1 text-small font-semibold text-pn-muted">
-                <sec.icon size={13} aria-hidden="true" />
-                {sec.label}
+                <span className="shrink-0 inline-flex items-center" aria-hidden="true">{sec.icon}</span>
+                <span dir="auto" className="truncate">{sec.label}</span>
               </div>
               {renderTree(sec.folders)}
               {sec.unfiled && unfiledRow}

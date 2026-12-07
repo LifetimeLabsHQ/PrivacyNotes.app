@@ -1,4 +1,5 @@
-import { useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useItemHistory } from '../itemHistory';
 import type { SidePair } from './useOpenTabs';
 
 /**
@@ -57,4 +58,83 @@ export function usePaneRevision(focused: boolean, global: number): [number, () =
     render();
   };
   return [focused ? global - cur.base : cur.frozen, bump];
+}
+
+const RECENT_LIMIT = 100;
+
+/**
+ * The item id currently owned by each side column. When a pair exists (even
+ * while temporarily folded under a narrow window), each side tracks its own
+ * member of the pair; otherwise only the active side tracks `selectedId`.
+ */
+export function sideSlotIds(
+  sideView: { pair: SidePair; focusAt: Side } | null,
+  selectedId: string | null,
+  focusAt: Side,
+): Record<Side, string | null> {
+  if (sideView) return { left: sideView.pair.left, right: sideView.pair.right };
+  return focusAt === 'left' ? { left: selectedId, right: null } : { left: null, right: selectedId };
+}
+
+/**
+ * Independent back/forward history per editor side, plus one combined recent
+ * list for the quick switcher (GitHub #1109). Each side watches only the item
+ * in its own column (`sideSlotIds`), so moving focus between two open sides
+ * records nothing and never bounces between them. While a pair exists, a step
+ * skips the item currently held by the other side (one item is never on both
+ * sides). Ending the pair clears only the inactive side's stack; folding for
+ * a narrow window keeps `hasPair` true so both histories survive.
+ * Spec: docs/internal/specs/side-by-side-notes.md
+ */
+export function useSideHistory(opts: {
+  selectedId: string | null;
+  sideView: { pair: SidePair; focusAt: Side; otherId: string } | null;
+  hasPair: boolean;
+  focusAt: Side;
+  open: (side: Side, id: string) => boolean;
+  canOpen: (side: Side, id: string) => boolean;
+}) {
+  const { selectedId, sideView, hasPair, focusAt, open, canOpen } = opts;
+  const slots = sideSlotIds(sideView, selectedId, focusAt);
+
+  const recentRef = useRef<string[]>([]);
+  useEffect(() => {
+    if (!selectedId) return;
+    const prev = recentRef.current;
+    if (prev[0] === selectedId) return;
+    recentRef.current = [selectedId, ...prev.filter((id) => id !== selectedId)].slice(0, RECENT_LIMIT);
+  }, [selectedId]);
+  const recent = useCallback(() => recentRef.current, []);
+
+  const blocked = (side: Side): string | null =>
+    sideView ? sideView.pair[otherSide(side)] : null;
+
+  const left = useItemHistory(
+    slots.left,
+    (id) => (id === blocked('left') ? false : open('left', id)),
+    (id) => id !== blocked('left') && canOpen('left', id),
+  );
+  const right = useItemHistory(
+    slots.right,
+    (id) => (id === blocked('right') ? false : open('right', id)),
+    (id) => id !== blocked('right') && canOpen('right', id),
+  );
+
+  useEffect(() => {
+    if (hasPair) return;
+    if (focusAt === 'left') right.reset();
+    else left.reset();
+  }, [hasPair, focusAt, left.reset, right.reset]);
+
+  const stepFocused = useCallback(
+    (direction: 1 | -1) => (focusAt === 'left' ? left.step(direction) : right.step(direction)),
+    [focusAt, left.step, right.step],
+  );
+
+  return {
+    left,
+    right,
+    stepFocused,
+    recent,
+  };
 }

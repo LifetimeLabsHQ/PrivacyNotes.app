@@ -5,25 +5,27 @@ import type { TFunction } from 'i18next';
 import type { AuthState } from '../auth';
 import type { AttachmentStore } from '../attachmentStore';
 import type { LocalNote } from '../db';
-import { journalOn } from '../notesViewUtils';
+import { journalOn, type GateExport } from '../notesViewUtils';
 import type { FolderDef } from '../folders';
 import type { Space } from '../spaces';
-import type { ParsedSettingsBackup } from '../settingsBackup';
+import type { ParsedSettingsBackup, SettingsResetScope } from '../settingsBackup';
+import type { RawCarriedSettings } from '../backupRestore';
 import type { ImportTarget } from '../import/destination';
 import type { ImportTab } from '../import/ImportModal';
 import type { ImageStore } from '../imageStore';
 import type { AppearancePane } from '../AppearanceSheet';
 import { exemptOpts } from '../i18nExempt';
-import { appZoomSupported } from '../appZoom';
-import { Archive, Calendar, ChartBar, CheckSquare, CreditCard, Database, Desktop, DownloadSimple, Info, Key, Keyboard, Question, Repeat, ListBullets, Palette, Heartbeat, PencilLine, Shield, TerminalWindow, Toolbox, Translate, User, type Icon } from '../icons';
+import { appSizeSupported } from '../appZoom';
+import { Archive, Calendar, ChartBar, CheckSquare, ClipboardText, CreditCard, Database, Desktop, DownloadSimple, Info, Key, Keyboard, Question, Repeat, ListBullets, Palette, Heartbeat, PencilLine, Shield, TerminalWindow, Toolbox, Translate, User, type Icon } from '../icons';
+import { NinjaIcon } from '../NinjaIcon';
+import type { TemplateTargetType } from '../templates/templateMeta';
+import type { StarterTemplateDef } from '../templates/starterTemplates';
 import { proUnlocked } from '../demo';
 import { FREE_BASE_STORAGE_BYTES, PRO_BASE_STORAGE_BYTES } from '../pricing';
 import { commandLineShown } from '../cliRelease';
 import type { BridgeRuntimeStatus } from '../bridge/bridgeHost';
 import { isPhoneAutofillShown } from '../phoneAutofillRelease';
 import { pluginsShown } from '../onDeviceAi';
-import { setPairHidden } from '../dismissedSuggestions';
-import { suggestionPairKey } from '../relatedLoader';
 import { isTouchOnly } from '../touchOnly';
 import { activeLocale } from '../languages';
 import { helpPath } from '../localeRoutes';
@@ -49,6 +51,7 @@ import type { VaultStorageBreakdown } from '../vaultStorage';
 import type { SupabaseClient } from '@notes/shared';
 
 export const StatsModal = lazyModal(() => import('../StatsModal').then((m) => m.StatsModal));
+export const TemplatesModal = lazyModal(() => import('../templates/TemplatesModal').then((m) => m.TemplatesModal));
 export const GraphModal = lazyModal(() => import('../graph/GraphModal').then((m) => m.GraphModal));
 export const AboutModal = lazyModal(() => import('../AboutModal').then((m) => m.AboutModal));
 const HotkeysPane = lazyModal(() => import('../HotkeysPane').then((m) => m.HotkeysPane));
@@ -87,6 +90,7 @@ type Authed = Extract<AuthState, { status: 'authenticated' }>;
 /** Each section's rail icon. The quick switcher draws it beside a setting. */
 export const SETTINGS_SECTION_ICONS: Record<SectionId, Icon> = {
   stats: ChartBar,
+  templates: ClipboardText,
   import: Repeat,
   backup: Archive,
   plan: CreditCard,
@@ -124,7 +128,6 @@ function railIcon(id: SectionId) {
 export function buildSettingsCategories({
   t,
   notes,
-  openNotesFromSettings,
   allNotes,
   isNoteLocked,
   userSettings,
@@ -148,9 +151,11 @@ export function buildSettingsCategories({
   mergeRestoredSettings,
   exportSettingsBackup,
   restoreSettingsBackup,
+  resetAllSettings,
   applyImportedTagColors,
   exportAllMarkdownZip,
   exportAllHtmlZip,
+  exportAllDocxZip,
   exportAllJson,
   exportEncryptedBackup,
   exportEncryptedFullBackup,
@@ -161,6 +166,7 @@ export function buildSettingsCategories({
   exportCalendar,
   exportDrawings,
   exportNotesMarkdownZip,
+  gateTransferExport,
   importEncryptedBackup,
   imageStoreRef,
   attachmentStoreRef,
@@ -190,11 +196,10 @@ export function buildSettingsCategories({
   onConsumePreselectHealthMetric,
   healthSyncActions,
   bridgeState,
+  templatesPane,
 }: {
   t: TFunction;
   notes: LocalNote[];
-  /** Find duplicates' Open both: side by side as tabs where tabs show, else the first. */
-  openNotesFromSettings: (ids: string[]) => void;
   /** Every item, the ones of a shut section too: the import duplicate check
    *  and the exports read the whole store (the exports ask for the PIN). */
   allNotes: LocalNote[];
@@ -235,13 +240,15 @@ export function buildSettingsCategories({
   undoImportedFolders: (ids: readonly string[]) => void;
   applyImportedTagColors: (colors: Map<string, string>) => void;
   mergeRestoredSettings: (
-    settings: { itemStyles?: unknown; customThemes?: unknown; factors?: unknown; customHabits?: unknown },
+    settings: RawCarriedSettings,
     savedToFinal: ReadonlyMap<string, string>,
   ) => void;
   exportSettingsBackup: () => Promise<boolean>;
   restoreSettingsBackup: (parsed: ParsedSettingsBackup) => Promise<void>;
+  resetAllSettings: (scope: SettingsResetScope) => Promise<void>;
   exportAllMarkdownZip: (ns: LocalNote[]) => Promise<void>;
   exportAllHtmlZip: (ns: LocalNote[]) => Promise<void>;
+  exportAllDocxZip: (ns: LocalNote[]) => Promise<void>;
   exportAllJson: (ns: LocalNote[]) => Promise<void>;
   exportEncryptedBackup: (ns: LocalNote[]) => Promise<void>;
   exportEncryptedFullBackup: (ns: LocalNote[]) => Promise<void>;
@@ -253,6 +260,8 @@ export function buildSettingsCategories({
   /** The gated drawings export; without it the Drawings card is not drawn. */
   exportDrawings?: (ns: LocalNote[]) => Promise<void>;
   exportNotesMarkdownZip: (ns: LocalNote[]) => Promise<void>;
+  /** The fresh-PIN gate for the Places and Trackers exports. */
+  gateTransferExport: GateExport;
   importEncryptedBackup: (file: File, foreignPhrase?: string) => Promise<{ imported: number; updated: number; unchanged: number }>;
   imageStoreRef: MutableRefObject<ImageStore | null>;
   attachmentStoreRef: MutableRefObject<AttachmentStore | null>;
@@ -310,6 +319,17 @@ export function buildSettingsCategories({
     activityTick: number;
     syncListener: (opts?: { manual?: boolean }) => Promise<void>;
   };
+  /** Templates manager embedded directly inside Settings > Templates. */
+  templatesPane: {
+    templates: readonly LocalNote[];
+    onUseTemplate: (tpl: LocalNote) => void;
+    onNewTemplate: (targetType?: TemplateTargetType) => void;
+    onAddStarter: (starter: StarterTemplateDef) => void;
+    onEditTemplate: (tpl: LocalNote) => void;
+    onDuplicateTemplate: (tpl: LocalNote) => void;
+    onToggleDefault: (tpl: LocalNote, makeDefault: boolean) => void;
+    onDeleteTemplate: (tpl: LocalNote) => void;
+  };
 }): SettingsCategory[] {
   const bind = settingsBinder(userSettings, mutateSettings);
   // Design, Editor and Lists are three panes of one sheet, one Settings
@@ -364,6 +384,8 @@ export function buildSettingsCategories({
       initialTab={initialTab as ImportTab | undefined}
       onOpenHealthSync={onOpenHealthSync}
       notes={allNotes}
+      isNoteLocked={isNoteLocked}
+      gateExport={gateTransferExport}
       calendarFeeds={calendarFeeds}
       onImportFolders={mergeImportedFolders}
       importTarget={importTarget}
@@ -373,19 +395,29 @@ export function buildSettingsCategories({
       onImportTagColors={applyImportedTagColors}
       onExportAllMdZip={(ns) => void exportAllMarkdownZip(ns)}
       onExportAllHtmlZip={(ns) => void exportAllHtmlZip(ns)}
+      onExportAllDocxZip={(ns) => void exportAllDocxZip(ns)}
       onExportAllJson={exportAllJson}
       onExportEncrypted={exportEncryptedBackup}
       onExportEncryptedZip={(ns) => void exportEncryptedFullBackup(ns)}
       onExportSettingsBackup={async () => {
         const saved = await exportSettingsBackup();
-        if (!saved) return;
+        if (!saved) return false;
         setImportToast(t('importExport:settingsBackup.exportedToast'));
         window.setTimeout(() => setImportToast(null), 4000);
+        return true;
       }}
       onRestoreSettingsBackup={async (parsed) => {
         await restoreSettingsBackup(parsed);
         setImportToast(t('importExport:settingsBackup.restoredToast'));
         void runSync();
+        window.setTimeout(() => setImportToast(null), 4000);
+      }}
+      onResetSettings={async (scope) => {
+        await resetAllSettings(scope);
+        setImportToast(
+          t(scope === 'all' ? 'importExport:settingsReset.resetAllToast' : 'importExport:settingsReset.resetDeviceToast'),
+        );
+        if (scope === 'all') void runSync();
         window.setTimeout(() => setImportToast(null), 4000);
       }}
       decryptFullBackup={decryptFullBackup}
@@ -467,6 +499,29 @@ export function buildSettingsCategories({
                   onOpenUpgrade={() => setShowUpgrade({ trigger: null })}
                   onClose={() => setShowSettings(false)}
                   {...weekReflectionFor(notes, isNoteLocked, (text) => void saveWeekReflection(text))}
+                />
+              ),
+            },
+            {
+              id: 'templates',
+              label: t('templates.title'),
+              group: t('settings.groupYourNotes'),
+              icon: railIcon('templates'),
+              render: () => (
+                <TemplatesModal
+                  embedded
+                  mode="create"
+                  templates={templatesPane.templates}
+                  defaultTemplates={userSettings.defaultTemplates}
+                  isPro={proUnlocked(auth.isPro)}
+                  onSelectTemplate={(tpl) => { setShowSettings(false); templatesPane.onUseTemplate(tpl); }}
+                  onNewTemplate={(targetType) => { setShowSettings(false); templatesPane.onNewTemplate(targetType); }}
+                  onAddStarter={(starter) => { setShowSettings(false); templatesPane.onAddStarter(starter); }}
+                  onEditTemplate={(tpl) => { setShowSettings(false); templatesPane.onEditTemplate(tpl); }}
+                  onDuplicateTemplate={(tpl) => { setShowSettings(false); templatesPane.onDuplicateTemplate(tpl); }}
+                  onToggleDefault={templatesPane.onToggleDefault}
+                  onDeleteTemplate={templatesPane.onDeleteTemplate}
+                  onClose={() => setShowSettings(false)}
                 />
               ),
             },
@@ -568,7 +623,7 @@ export function buildSettingsCategories({
               group: t('settings.groupPreferences'),
               icon: railIcon('tasks'),
               render: ({ initialTab, navigate }) =>
-                appearancePane('tasks', initialTab, undefined, isTouchOnly() ? undefined : () => navigate('hotkeys', 'ninja')),
+                appearancePane('tasks', initialTab, undefined, () => navigate('hotkeys', 'ninja')),
             },
             {
               id: 'formatBar',
@@ -654,13 +709,14 @@ export function buildSettingsCategories({
                       showPro={!auth.isPro}
                       onUpgrade={() => setShowUpgrade({ trigger: 'alerts' })}
                       feeds={calendarFeeds}
+                      appLockEnabled={userSettings.appLockEnabled}
                     />
                   }
                   ninja={
                     <NinjaEventsTab
                       setting="date.ninja"
                       onOpenQuickTasks={() => navigate('tasks', 'ninja')}
-                      onOpenAllActions={isTouchOnly() ? undefined : () => navigate('hotkeys', 'ninja')}
+                      onOpenAllActions={() => navigate('hotkeys', 'ninja')}
                     />
                   }
                 />
@@ -750,8 +806,21 @@ export function buildSettingsCategories({
                 />
               ),
             },
-            // A touch-only device has no keyboard, so no Hotkeys pane.
-            ...(isTouchOnly() ? [] : [{
+            // On keyboard devices this is Hotkeys (Typing, Drawing, Ninja).
+            // On touch-only devices it opens the Ninja overview guide directly.
+            ...(isTouchOnly() ? [{
+              id: 'hotkeys',
+              label: t('settings:ninjaGuide.overviewTab'),
+              group: t('settings:devices.thisDevice'),
+              icon: <NinjaIcon size={18} />,
+              render: ({ initialTab, navigate }: { initialTab?: string; navigate: (id: string, tab?: string) => void }) => (
+                <HotkeysPane
+                  initialTab={initialTab}
+                  onOpenTasksNinja={() => navigate('tasks', 'ninja')}
+                  onOpenCalendarNinja={() => navigate('date', 'ninja')}
+                />
+              ),
+            }] : [{
               id: 'hotkeys',
               label: t('landing:about.tabs.hotkeys'),
               group: t('settings:devices.thisDevice'),
@@ -764,9 +833,9 @@ export function buildSettingsCategories({
                 />
               ),
             }]),
-            // How the desktop app runs on this computer: login, tray, the Ninja hotkey, Open with.
+            // Native app system settings: desktop startup/tray/Ninja/Open with + native App icon.
             // Spec: docs/internal/plans/ninja-anywhere-694.md (section 7)
-            ...(appZoomSupported() ? [{
+            ...(appSizeSupported() ? [{
               id: 'system',
               label: t('settings:system.railLabel'),
               group: t('settings:devices.thisDevice'),
@@ -814,11 +883,6 @@ export function buildSettingsCategories({
                       onUpgrade={(trigger: UpgradeTrigger) => setShowUpgrade({ trigger })}
                       linkSuggestions={userSettings.linkSuggestions}
                       onLinkSuggestionsChange={bind('linkSuggestions').onChange}
-                      notes={notes}
-                      folders={userSettings.folders}
-                      dismissed={userSettings.dismissedSuggestions}
-                      onNotDuplicates={(a: string, b: string) => mutateSettings((prev) => ({ ...prev, dismissedSuggestions: setPairHidden(prev.dismissedSuggestions, suggestionPairKey(a, b), true) }))}
-                      onOpenNotes={(ids: string[]) => { setShowSettings(false); openNotesFromSettings(ids); }}
                     />
                   ) : undefined}
                 />

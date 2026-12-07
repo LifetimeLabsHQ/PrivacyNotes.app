@@ -8,7 +8,8 @@
     "commandGenerate": "Een wachtwoord genereren en kopiëren",
     "commandSaveBookmark": "De pagina als bladwijzer opslaan",
     "commandSaveTabs": "Open tabbladen als bladwijzers opslaan",
-    "commandNewNote": "Een nieuwe notitie schrijven"
+    "commandNewNote": "Een nieuwe notitie schrijven",
+    "commandAddLogin": "Een login voor deze site toevoegen"
   },
   "menu": {
     "savePageNote": "Pagina als notitie opslaan",
@@ -96,7 +97,7 @@
     "none": "Geen logins voor deze site.",
     "off": "Logins staan uit voor deze browser. Zet Kluis aan wanneer je hem verbindt.",
     "copyCode": "2FA-code kopiëren",
-    "fill": "Invullen",
+    "fill": "Automatisch invullen",
     "usernameCopied": "Gebruikersnaam gekopieerd",
     "passwordCopied": "Wachtwoord gekopieerd",
     "codeCopied": "2FA-code gekopieerd",
@@ -106,9 +107,13 @@
     "search": "Alle logins doorzoeken",
     "noMatch": "Geen logins gevonden.",
     "openSite": "De site openen",
+    "savedFor": "Opgeslagen voor {{site}}",
     "duplicate": "Je hebt al een login voor deze site met deze gebruikersnaam.",
     "editTitle": "Login bewerken",
-    "saved": "Wijzigingen opgeslagen."
+    "saved": "Wijzigingen opgeslagen.",
+    "scanQrTab": "QR op pagina scannen",
+    "qrDropPasteHint": "Je kunt ook een schermafbeelding van een QR hierheen slepen of plakken.",
+    "qrReadFailed": "Geen leesbare 2FA-QR-code gevonden. Zorg dat de QR zichtbaar is op de pagina, of plak een schermafbeelding."
   },
   "account": {
     "confirmDisconnect": "Loskoppelen?",
@@ -152,13 +157,20 @@
     "expiryCopied": "Vervaldatum gekopieerd",
     "cvvCopied": "Beveiligingscode gekopieerd",
     "publicKeyCopied": "Openbare sleutel gekopieerd",
+    "nameCopied": "Naam gekopieerd",
+    "emailCopied": "E-mailadres gekopieerd",
+    "phoneCopied": "Telefoonnummer gekopieerd",
+    "addressCopied": "Adres gekopieerd",
     "autoLock": "Automatisch vergrendelen",
-    "lockHeader": "De kluis vergrendelen na",
     "clearClipboard": "Klembord wissen",
     "unlockToCopy": "Ontgrendel om te kopiëren",
     "omniboxDefault": "Je PrivacyNotes-kluis doorzoeken op %s",
     "omniboxUnlock": "Ontgrendel PrivacyNotes om te zoeken",
     "moreOptions": "Meer opties",
+    "waitingForApp": "Wacht op de app",
+    "waitingForAppTitle_other": "{{count}} wijzigingen wachten op PrivacyNotes",
+    "waitingForAppBody": "Open PrivacyNotes op een willekeurig apparaat om het synchroniseren naar je Kluis en andere browsers af te ronden.",
+    "waitingForAppTitle_one": "1 wijziging wacht op PrivacyNotes",
     "editNotSaved": "Je wijziging aan {{name}} heeft je Kluis nooit bereikt, dus de login houdt zijn oude waarden. Bewerk hem opnieuw om de wijziging op te slaan.",
     "editCustomFieldsHelp": "Nieuwe velden worden bij de volgende synchronisatie toegevoegd. Bestaande velden blijven in PrivacyNotes.",
     "customFieldTooLong": "De naam (max. 200) of waarde (max. 4.000) van het eigen veld is te lang."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Kaart toevoegen",
     "editTitle": "Kaart bewerken"
+  },
+  "identities": {
+    "addTitle": "Identiteit toevoegen",
+    "editTitle": "Identiteit bewerken"
   },
   "ssh": {
     "addTitle": "SSH-sleutel toevoegen",
@@ -187,7 +203,8 @@
     "notSet": "Niet ingesteld",
     "addressBar": "De kluis doorzoeken vanuit de adresbalk",
     "change": "Sneltoetsen wijzigen",
-    "changeHint": "Je browser beheert de toetsen. Wijzig er daar een, of geef er een toets als hij er geen heeft.",
+    "changeHint": "Beheer of stel sneltoetsen in via je browser.",
+    "macOptionHint": "Op een Mac typen sneltoetsen met Option symbolen als een tekstveld actief is. Kies dan liever Control+Shift.",
     "loginHint": "<key/> vult deze login in. Op een pagina zonder loginveld kopieert het de gebruikersnaam, daarna het wachtwoord.",
     "loginHintMany": "<key/> vult de bovenste login in.<br/>Druk er binnen 3 seconden nog een keer op om de volgende in te vullen."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "Kopiëren mislukt",
     "loginSaved": "Login opgeslagen",
     "cardSaved": "Kaart opgeslagen",
+    "identitySaved": "Identiteit opgeslagen",
     "sshSaved": "SSH-sleutel opgeslagen",
     "vaultNextSync": "Verschijnt in je Kluis bij de volgende synchronisatie",
     "noteSaved": "Notitie opgeslagen",
@@ -211,13 +229,20 @@
     "notFilled": "Niet ingevuld",
     "couldNot": "Invullen mislukt",
     "nothing": "Geen loginveld op deze pagina",
+    "nothingIdentity": "Geen passende formuliervelden op deze pagina",
     "signup": "Dit formulier vraagt om een nieuw wachtwoord",
     "insecure": "Deze pagina is niet beveiligd (http)",
     "otherAccount": "De pagina vraagt om een ander account",
     "tooLong": "Het veld op de pagina is te kort",
     "copyInstead": "Kopieer de waarden in plaats daarvan",
     "usernameOnly": "Gebruikersnaam ingevuld",
-    "usernameOnlyNext": "Kies nog een keer Invullen voor het wachtwoord"
+    "usernameOnlyNext": "Kies nog een keer Invullen voor het wachtwoord",
+    "pageChanged": "De pagina is veranderd. Open het venster opnieuw.",
+    "nowShowing": "Nu getoond: {{site}}",
+    "mismatchTitle": "Invullen op {{site}}?",
+    "mismatchBody": "Deze login is opgeslagen voor {{saved}}. Vul alleen in als je {{site}} vertrouwt.",
+    "mismatchBodyNoUrl": "Deze login heeft geen opgeslagen website. Vul alleen in als je {{site}} vertrouwt.",
+    "fillAnyway": "Toch invullen"
   },
   "settings": {
     "codes": "2FA-codes",
@@ -227,9 +252,45 @@
     "iconsHelp": "Via onze proxy: die ziet het domein, nooit jou.",
     "disconnect": "Extensie loskoppelen",
     "biometric": "Biometrisch ontgrendelen",
+    "biometricAuto": "Vragen bij openen",
+    "biometricAutoHelp": "Start biometrisch ontgrendelen zodra de vergrendelde pop-up opent.",
     "biometricPin": "Voer je PIN in om het in te stellen.",
     "biometricPasscode": "Voer je toegangscode in om het in te stellen.",
-    "biometricOff": "Biometrisch ontgrendelen staat uit"
+    "biometricOff": "Biometrisch ontgrendelen staat uit",
+    "biometricRedo": "Biometrisch ontgrendelen moet opnieuw worden ingesteld. Zet het weer aan in Instellingen.",
+    "inlineMenu": "Menu voor automatisch invullen bij velden",
+    "inlineMenuFocus": "Als een veld is geselecteerd",
+    "inlineMenuClick": "Als op het icoon wordt geklikt",
+    "autofillOnPageLoad": "Automatisch invullen bij laden van pagina",
+    "autofillOnPageLoadDesc": "Vult passende logins automatisch in wanneer een pagina opent.",
+    "askToSaveLogins": "Vragen om logins op te slaan",
+    "askToSaveLoginsDesc": "Biedt aan nieuwe logins op te slaan wanneer je je aanmeldt of registreert.",
+    "askToUpdatePasswords": "Vragen om wachtwoorden bij te werken",
+    "askToUpdatePasswordsDesc": "Biedt aan een login bij te werken wanneer je het wachtwoord ervan wijzigt.",
+    "copyTotpOnFill": "2FA-code kopiëren na automatisch invullen",
+    "copyTotpOnFillDesc": "Kopieert de actuele 2FA-code naar je klembord bij het invullen van een login.",
+    "neverSaveDomains": "Nooit opslaan op deze sites"
+  },
+  "inline": {
+    "listLabel": "Suggesties voor automatisch invullen van PrivacyNotes",
+    "viewItem": "Item bekijken",
+    "suggestedPassword": "Voorgesteld wachtwoord",
+    "fillPassword": "Wachtwoord invullen",
+    "saveGenerated": "Login opslaan in PrivacyNotes",
+    "httpWarning": "Onversleutelde HTTP-pagina"
+  },
+  "notify": {
+    "saveTitle": "Deze login opslaan?",
+    "updateTitle": "Opgeslagen wachtwoord bijwerken?",
+    "unlockTitle": "PrivacyNotes ontgrendelen om deze login op te slaan?",
+    "updateButton": "Wachtwoord bijwerken",
+    "saveAsNew": "Opslaan als nieuw",
+    "neverHere": "Hier nooit opslaan",
+    "unlockButton": "Ontgrendelen om op te slaan",
+    "updated": "Login bijgewerkt",
+    "updateFailed": "Kan deze login niet bijwerken.",
+    "editTip": "Gegevens bewerken voor het opslaan",
+    "neverTip": "Nooit aanbieden om op deze site op te slaan"
   },
   "passkey": {
     "saveTitle": "Een passkey opslaan voor {{site}}?",

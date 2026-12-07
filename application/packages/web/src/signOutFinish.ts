@@ -66,6 +66,7 @@ import {
   NEVER_SYNCED_OWNER_KEY,
 } from './localOnly';
 import { readFlag } from './localStore';
+import { removeDownloadTemps } from './saveFile';
 import { isSyncPaused } from './syncPause';
 
 export { signOutFinishSettled };
@@ -89,10 +90,17 @@ interface DeviceLeftoverCleaners {
  * The parts of this device's state that live outside the app's database and
  * outside the `privacynotes.` keys, which a full wipe takes too. Not in the
  * demo: the folder and backup records have demo buckets of their own, and
- * the caches are the real install's.
+ * the caches are the real install's. The decrypted temp files of browser
+ * saves (saveFile.ts) go too; the demo shares that store with a real
+ * install, so there only the files of no running save go.
  */
 export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): Promise<boolean> {
-  if (isDemoMode()) return true;
+  // Runs beside the cleaners below, so a slow file store holds none of them up.
+  const temps = removeDownloadTemps({ keepRunning: isDemoMode() });
+  if (isDemoMode()) {
+    await temps;
+    return true;
+  }
   const shareInboxCleared = cleaners?.clearShareInbox
     ? await cleaners.clearShareInbox()
     : await clearPhoneShareInbox();
@@ -133,7 +141,24 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
   } catch {
     /* nothing to clear */
   }
+  await temps;
   return shareInboxCleared && phoneFillCleared;
+}
+
+/**
+ * The display preferences a wipe keeps because a sign-out keeps them too:
+ * light or dark per space, the color theme, theme icons on or off, the
+ * language, and a dismissed language suggestion. A color theme that names a
+ * custom theme goes, and so does every other key.
+ * Spec: docs/public/THREAT_MODEL.md (Duress PIN)
+ */
+function isKeptDisplayPref(k: string, store: Pick<Storage, 'getItem'>): boolean {
+  if (k === 'privacynotes.language' || k === 'privacynotes.langExplicit' || k === 'privacynotes.langSuggestDismissed') return true;
+  if (k === 'privacynotes.theme' || k.startsWith('privacynotes.theme.') || k === 'privacynotes.themeIcons') return true;
+  if (k === 'privacynotes.colorTheme' || k.startsWith('privacynotes.colorTheme.')) {
+    return !(store.getItem(k) ?? '').startsWith('custom:');
+  }
+  return false;
 }
 
 /**
@@ -145,6 +170,9 @@ export async function forgetDeviceLeftovers(cleaners?: DeviceLeftoverCleaners): 
  * carries `?demo=1`, and it renders DangerZone with the local half
  * already ticked. In demo the sweep is restricted to the demo bucket plus
  * the demo settings key so a real account's credentials are untouched.
+ *
+ * The theme and the language stay, as they do across a sign-out, so a wiped
+ * device does not open in a look a sign-out never leaves (`isKeptDisplayPref`).
  */
 export function clearAllStorageKeys(keepKey?: string): void {
   const demo = isDemoMode();
@@ -166,6 +194,7 @@ export function clearAllStorageKeys(keepKey?: string): void {
       // optional in-progress wipe mark until DB deletion settles.
       if (
         owned &&
+        !isKeptDisplayPref(k, store) &&
         k !== REMINDER_TO_CANCEL_KEY &&
         k !== shareInboxPendingKey() &&
         k !== credentialKey('privacynotes.phoneFillClearPending') &&
@@ -192,7 +221,7 @@ function clearFlushStashKeys(): void {
 export function removeAccountKeys(keepUnsentSettings: boolean): void {
   clearSupabaseAuthKeys();
   trustAwareStorage.removeItem(PHRASE_STORAGE_KEY);
-  removeBiometricCredential();
+  removeBiometricCredential('signout-finish');
   removePinWrappedPhrase();
   removePendingPhraseChange();
   trustAwareStorage.removeItem(OAUTH_FLAG_KEY);

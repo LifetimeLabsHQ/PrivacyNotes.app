@@ -114,9 +114,9 @@ export const FORMAT_BAR_ITEMS: readonly FormatBarItem[] = [
   { ...row('foldAll', true, true), group: 'blocks' }, row('strike'),
   menu('table', 'insert'), menu('hr', 'insert'), menu('bullets', 'insert'), menu('numbered', 'insert'),
   menu('indent', 'insert', false, false, false), menu('outdent', 'insert', false, false, false),
-  menu('date', 'insert', false, false, true), menu('dateTime', 'insert', false, false, true), menu('icon', 'insert'), menu('location', 'insert'), menu('doodle', 'insert'),
+  menu('date', 'insert', false, false, true), menu('dateTime', 'insert', false, false, true), menu('template', 'insert', false, false, true), menu('icon', 'insert'), menu('location', 'insert'), menu('doodle', 'insert'), menu('lorem', 'insert', false, false, true),
   menu('quote', 'blocks'), menu('codeblock', 'blocks'), menu('copybox', 'blocks'), menu('kanban', 'blocks'), menu('columns', 'blocks'),
-  menu('inlinecode', 'notation'), menu('math', 'notation'), menu('blockmath', 'notation'),
+  menu('inlinecode', 'notation'), menu('math', 'notation'), menu('blockmath', 'notation'), menu('music', 'notation'),
   menu('superscript', 'notation'), menu('subscript', 'notation'), menu('spoiler', 'notation'),
   menu('footnote', 'notation'),
   // The attach menu's items come before the paperclip in stock order, so an
@@ -390,7 +390,7 @@ export type BarModel = ReturnType<typeof createBarModel>;
  * empty bar. A divider is no button at all (createBarModel's keepsBar).
  */
 const SOMETIMES_ABSENT = new Set([
-  'fromFiles', 'image', 'attach', 'scan', 'audio', 'customize', 'splitView', 'markdownView', 'attachMenu',
+  'fromFiles', 'image', 'attach', 'scan', 'audio', 'customize', 'splitView', 'markdownView', 'attachMenu', 'template',
 ]);
 
 /** The format bar's rules. */

@@ -31,6 +31,14 @@
     <string name="pn_af_save_subtitle">Зашифровано на этом устройстве и будет добавлено в ваш Сейф при следующем открытии PrivacyNotes.</string>
     <string name="pn_af_save_button">Сохранить логин</string>
     <string name="pn_af_create_new_login">Создать новый логин</string>
+    <string name="pn_af_save_and_fill">Сохранить и заполнить</string>
+    <string name="pn_af_use_password">Использовать пароль</string>
+    <string name="pn_af_password_rules_note">Изменён в соответствии с правилами паролей этого сайта</string>
+    <string name="pn_af_password_too_long">Пароль может содержать не более 1000 символов.</string>
+    <string name="pn_af_update_existing_login">Обновить существующий логин</string>
+    <string name="pn_af_uppercase_label">Заглавные буквы</string>
+    <string name="pn_af_lowercase_label">Строчные буквы</string>
+    <string name="pn_af_open_privacy_notes_action">Найти или добавить в PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Сохранить ключ доступа в PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Связать приложение с этим логином?</string>
     <string name="pn_af_pin_app_confirm_body">Привязать сертификат подписи {{package}} к «{{name}}», чтобы в следующий раз оно определялось автоматически.</string>
@@ -55,6 +63,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Код 2FA скопирован</string>
     <string name="pn_af_create_passkey_button">Сохранить ключ доступа</string>
+    <string name="pn_af_add_login">Добавить логин</string>
+    <string name="pn_af_regenerate">Сгенерировать заново</string>
+    <string name="pn_af_show_password">Показать пароль</string>
+    <string name="pn_af_hide_password">Скрыть пароль</string>
+    <string name="pn_af_generate_password">Сгенерировать пароль</string>
+    <string name="pn_af_length_label">Длина</string>
+    <string name="pn_af_digits_label">Цифры</string>
+    <string name="pn_af_symbols_label">Символы</string>
+    <string name="pn_af_password_placeholder">Введите пароль</string>
+    <string name="pn_af_update_title">Обновить сохранённый пароль?</string>
+    <string name="pn_af_update_button">Обновить пароль</string>
     <string name="pn_af_active_one">Активно - {{count}} логин готов офлайн</string>
     <string name="pn_af_active_other">Active - {{count}} logins ready offline</string>
 </resources>

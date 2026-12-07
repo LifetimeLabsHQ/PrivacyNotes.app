@@ -402,7 +402,7 @@ export function publishShareLimit(isPro: boolean, maxTotalBytes: number) {
 /**
  * Mirrors non-PIN-protected task list names, Pro folder names, and tags to the
  * iOS share extension while App Lock is off. Passing `null` (when App Lock is
- * enabled) clears the catalog file and last-picked task list immediately so no
+ * enabled, or on the Lock app button: `lockAppNow`) clears the catalog file and last-picked task list immediately so no
  * vault metadata sits readable while the app is locked.
  */
 export function publishShareCatalog(catalog: ShareCatalogPayload | null) {

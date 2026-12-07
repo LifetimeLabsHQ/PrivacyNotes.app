@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Apple's on-device engines (Vision, VisionKit and SpeechAnalyzer) in the iOS and macOS apps"
 edition = "2021"
 rust-version = "1.77"
+build = "build.rs"
 links = "tauri-plugin-apple-ml"
 publish = false
 

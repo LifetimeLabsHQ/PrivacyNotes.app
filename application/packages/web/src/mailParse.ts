@@ -155,12 +155,27 @@ function decodedSize(body: string, encoding: string): number {
  *  not load in a document made by DOMParser. */
 function htmlToText(html: string): string {
   if (typeof DOMParser === 'undefined') {
-    return html.replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|tr|h\d)>/gi, '\n').replace(/<[^>]+>/g, '');
+    return html
+      .replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(td|th)>\s*<(td|th)\b[^>]*>/gi, '  |  ')
+      .replace(/<\/(p|div|li|tr|table|blockquote|h\d)>/gi, '\n')
+      .replace(/<[^>]+>/g, '');
   }
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('script, style, head, title').forEach((el) => el.remove());
   doc.querySelectorAll('br').forEach((el) => el.replaceWith('\n'));
-  doc.querySelectorAll('p, div, li, tr, h1, h2, h3, h4, h5, h6, blockquote').forEach((el) => el.append('\n'));
+  // Separate adjacent table cells so columns and numbers never run together (SE-46).
+  doc.querySelectorAll('td, th').forEach((cell) => {
+    if (cell.nextElementSibling && /^(TD|TH)$/.test(cell.nextElementSibling.tagName)) {
+      cell.append('  |  ');
+    }
+  });
+  doc.querySelectorAll('p, div, li, tr, table, blockquote').forEach((el) => el.append('\n'));
+  doc.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((el) => {
+    el.prepend('\n');
+    el.append('\n\n');
+  });
   return doc.body?.textContent ?? '';
 }
 

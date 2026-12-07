@@ -5,16 +5,17 @@ import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import { closedMenuJustNow, type ContextMenuItem } from './ContextMenu';
 import { HoverLabel } from './HoverLabel';
-import { ArrowCounterClockwise, CalendarPlus, CheckCircle, EyeSlash, Gear, LockSimple, SkipForward, SlidersHorizontal, X } from './icons';
+import { ArrowCounterClockwise, CalendarPlus, CaretLeft, CaretRight, CheckCircle, EyeSlash, Gear, Heartbeat, LockSimple, PencilSimple, SkipForward, SlidersHorizontal, X } from './icons';
 import { MonthGrid } from './MonthGrid';
 import { MoodScale } from './MoodScale';
-import { Button, Snackbar } from './ui';
+import { Button, IconButton, Snackbar } from './ui';
 import { TrackerPills } from './TrackerPills';
 import type { TrackerSetupTab } from './TrackerConfig';
 import type { HealthMetricId } from './healthSyncTypes';
 import { useToday } from './ListGroupHeader';
 import { formatDay } from './intlFormat';
 import { journalDateOf } from './notesViewUtils';
+import { shiftDay } from './schedule';
 import { MoodMark } from './moodMark';
 import { checkInEntry, checkInParts, checkInStreak, moodWord, setCheckInSkipped, useCheckInSkipped } from './checkIn';
 import { rainConfetti } from './confettiRain';
@@ -76,6 +77,10 @@ type Props = {
   trackerSettings: TrackerSettings;
   onTrackerSettingsChange: (next: TrackerSettings) => void;
   medications: MedicationTemplate[];
+  /** Optional controlled day (shared with a sibling MedicationCard so stepping
+   *  to a past day switches both cards together). */
+  day?: string;
+  onDayChange?: (day: string) => void;
   /** The medication card shows under this one (MedicationCard.tsx), so the
    *  pass leaves the medication out. */
   medicationCard?: boolean;
@@ -113,11 +118,18 @@ const OPEN_MS = 5000;
 const CELEBRATE_MS = 10000;
 
 export function CheckInCard(p: Props) {
-  const { t } = useTranslation('shell');
+  const { t } = useTranslation(['shell', 'common']);
   const today = useToday();
   const skipped = useCheckInSkipped(today);
-  const [day, setDay] = useState(today);
-  const [flowOpen, setFlowOpen] = useState(false);
+  const [localDay, setLocalDay] = useState(today);
+  const day = p.day ?? localDay;
+  const setDay = (next: string) => {
+    setLocalDay(next);
+    p.onDayChange?.(next);
+  };
+  // `guided`: fresh check-in pass after picking a mood; `edit`: free-tap update
+  // mode (reopening later in the day, or editing synced/no-mood trackers).
+  const [flowMode, setFlowMode] = useState<'guided' | 'edit' | null>(null);
   // The tiles, reopened under the summary line with Change.
   const [scaleOpen, setScaleOpen] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
@@ -156,12 +168,21 @@ export function CheckInCard(p: Props) {
   // A new day starts on today, at rest.
   useEffect(() => {
     setDay(today);
-    setFlowOpen(false);
+    setFlowMode(null);
     setCalOpen(false);
   }, [today]);
 
   function fold() {
-    setFlowOpen(false);
+    setFlowMode(null);
+    setScaleOpen(false);
+    setCalOpen(false);
+  }
+
+  function stepDay(delta: number) {
+    const next = shiftDay(day, delta);
+    if (next > today) return;
+    setDay(next);
+    setFlowMode(null);
     setScaleOpen(false);
     setCalOpen(false);
   }
@@ -238,12 +259,18 @@ export function CheckInCard(p: Props) {
   const logged = hasLoggedTrackers(own as Record<string, unknown>, false);
   const manualLogged = hasManualTrackers(own as Record<string, unknown>, false);
   const isToday = day === today;
-  const dayLabel = formatDay(day, 'tile');
+  const dayLabel = formatDay(day, 'weekdayDate');
   const prompt = isToday ? t('checkIn.prompt') : t('checkIn.promptOn', { date: dayLabel });
   // The pass needs at least one tracker besides the mood (and the
   // medication, while its own card shows).
   const outOfPass: string[] = p.medicationCard ? ['mood', 'medication'] : ['mood'];
   const hasPass = p.trackerSettings.activeBuiltins.some((id) => !outOfPass.includes(id));
+
+  const hasWrittenBody = Boolean(
+    entry
+      && !guarded
+      && ((entry.body ?? '').trim() !== '' || (typeof data.weekReflection === 'string' && data.weekReflection.trim() !== '')),
+  );
 
   async function pick(value: number) {
     if (mood === value) {
@@ -257,7 +284,8 @@ export function CheckInCard(p: Props) {
     setPopKey((k) => k + 1);
     setCalOpen(false);
     setScaleOpen(false);
-    setFlowOpen(hasPass);
+    if (flowMode === 'edit') return;
+    setFlowMode(hasPass ? 'guided' : null);
   }
 
   function finish() {
@@ -314,10 +342,19 @@ export function CheckInCard(p: Props) {
 
   const gear = <CardGear label={t('checkIn.options')} onClick={openGear} />;
 
-  // Another day: the day, and the way back to today.
+  // Another day: step back/forward one day in a tap, click the date chip to
+  // pick any day from the month grid, or hit X to return to today.
   const dayChip = !isToday && (
-    <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full border border-accent/50 ps-2.5 pe-1 h-7 text-small font-medium text-accent whitespace-nowrap">
-      {dayLabel}
+    <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full border border-accent/50 ps-2 pe-1 h-7 text-small font-medium text-accent whitespace-nowrap">
+      <button
+        type="button"
+        onClick={() => setCalOpen((o) => !o)}
+        aria-expanded={calOpen}
+        aria-label={t('checkIn.anotherDay')}
+        className="px-0.5 rounded hover:underline"
+      >
+        {dayLabel}
+      </button>
       <button
         type="button"
         onClick={() => { setDay(today); fold(); }}
@@ -326,6 +363,20 @@ export function CheckInCard(p: Props) {
       >
         <X size={11} aria-hidden="true" />
       </button>
+    </span>
+  );
+
+  const dayControls = (
+    <span className="shrink-0 inline-flex items-center gap-0.5">
+      <IconButton label={t('calendar.previousDay')} position="below" onClick={() => stepDay(-1)}>
+        <CaretLeft aria-hidden="true" />
+      </IconButton>
+      {dayChip}
+      {!isToday && (
+        <IconButton label={t('calendar.nextDay')} position="below" onClick={() => stepDay(1)}>
+          <CaretRight aria-hidden="true" />
+        </IconButton>
+      )}
     </span>
   );
 
@@ -338,7 +389,7 @@ export function CheckInCard(p: Props) {
         initialMonth={day}
         weeks={6}
         wheelStep={false}
-        onPick={(d) => { setDay(d); setCalOpen(false); setFlowOpen(false); }}
+        onPick={(d) => { setDay(d); setCalOpen(false); setFlowMode(null); }}
       />
     </div>
   );
@@ -366,7 +417,7 @@ export function CheckInCard(p: Props) {
           <span className="min-w-0 truncate">{isToday ? t('checkIn.locked') : t('checkIn.lockedOn', { date: dayLabel })}</span>
           <LockSimple aria-hidden="true" className="shrink-0" />
         </button>
-        {dayChip}
+        {dayControls}
         {gear}
       </div>,
       true,
@@ -389,47 +440,59 @@ export function CheckInCard(p: Props) {
     </span>
   );
 
-  // Folded: what was logged, on one line. A tap opens the pass again. A day
-  // that holds only what the line cannot name (a custom tracker, such as a
-  // counter tapped on Home) stays at rest: its line was a lone check mark,
-  // and the question was gone before it was answered.
+  // Folded: what was logged, on one line, with an explicit Update button so
+  // morning check-ins never read as finished or locked for the rest of the day.
+  // A tap anywhere on the summary also opens free-edit mode (even with no mood).
   const parts = logged ? checkInParts(own, p.trackerSettings, p.factors) : [];
-  if (!flowOpen && manualLogged && (mood !== null || parts.length > 0)) {
+  if (flowMode === null && manualLogged && (mood !== null || parts.length > 0)) {
     return shell(
       <>
-        <div className="flex items-center gap-2 min-h-8">
-          <button
-            type="button"
-            onClick={() => setFlowOpen(true)}
-            aria-label={t('checkIn.edit')}
-            className="min-w-0 flex-1 flex items-center gap-2 text-start text-compact"
-          >
-            {mood !== null && <MoodMark mood={mood} size={p.home ? 36 : 26} />}
-            {streak ? (
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate font-semibold text-pn">{streakLabel}</span>
-                <span className="mt-1 block">{streakDots}</span>
-              </span>
-            ) : p.home && parts.length > 0 ? (
-              <span className="min-w-0 leading-snug">
-                <span className="flex items-center gap-1.5">
-                  {mood !== null && <span className="font-semibold text-pn">{moodWord(mood)}</span>}
-                  <CheckCircle size={16} weight="fill" aria-hidden="true" key={popKey} className={`shrink-0 text-success ${popKey ? 'pn-pop' : ''}`} />
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-h-8">
+            <button
+              type="button"
+              onClick={() => setFlowMode('edit')}
+              aria-label={t('checkIn.edit')}
+              className="min-w-[7rem] flex-1 flex items-center gap-2 text-start text-compact"
+            >
+              {mood !== null && <MoodMark mood={mood} size={p.home ? 36 : 26} />}
+              {streak ? (
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate font-semibold text-pn">{streakLabel}</span>
+                  <span className="mt-1 block">{streakDots}</span>
                 </span>
-                <span className="mt-0.5 block line-clamp-2 text-small text-pn-muted">{parts.join(' · ')}</span>
-              </span>
-            ) : (
-              <>
-                {mood !== null && <span className="shrink-0 font-semibold text-pn">{moodWord(mood)}</span>}
-                {parts.length > 0 && <span className="min-w-0 truncate text-pn-muted">{(mood !== null ? '· ' : '') + parts.join(' · ')}</span>}
-              </>
-            )}
-            {!(p.home && !streak && parts.length > 0) && (
+              ) : (
+                <>
+                  {mood !== null && <span className="truncate font-semibold text-pn">{moodWord(mood)}</span>}
+                  {mood === null && parts.length > 0 && <span className="min-w-0 truncate text-pn-muted">{parts.join(' · ')}</span>}
+                </>
+              )}
               <CheckCircle size={streak ? 22 : 16} weight="fill" aria-hidden="true" key={popKey} className={`shrink-0 text-success ${popKey ? 'pn-pop' : ''}`} />
-            )}
-          </button>
-          {dayChip}
-          {gear}
+            </button>
+            <span className="ms-auto flex shrink-0 items-center gap-0.5">
+              {!streak && (
+                <IconButton
+                  label={t('common:actions.edit')}
+                  position="below-end"
+                  onClick={() => setFlowMode('edit')}
+                >
+                  <PencilSimple aria-hidden="true" />
+                </IconButton>
+              )}
+              {!streak && dayControls}
+              {gear}
+            </span>
+          </div>
+          {!streak && mood !== null && parts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFlowMode('edit')}
+              aria-label={t('checkIn.edit')}
+              className="min-w-0 text-start text-small text-pn-muted line-clamp-2 hover:text-pn transition"
+            >
+              {parts.join(' · ')}
+            </button>
+          )}
         </div>
         {calendar}
       </>,
@@ -437,18 +500,21 @@ export function CheckInCard(p: Props) {
     );
   }
 
-  // At rest the scale is there to tap; in the pass it folds into a summary
-  // line, and Change brings the tiles back under it.
-  const writeLink = mood !== null && (
+  // At rest the scale is there to tap; when updating or in a pass, the link
+  // opens the day's married journal entry (saying "Open" once text exists).
+  const inPass = flowMode !== null && (mood !== null || flowMode === 'edit');
+  const isEdit = flowMode === 'edit';
+  const writeLink = inPass && (
     <button
       type="button"
       onClick={() => p.onOpenDay(day)}
       className="min-w-0 truncate text-compact text-accent hover:underline"
     >
-      {isToday ? t('checkIn.write') : t('checkIn.writeOn', { date: dayLabel })}
+      {hasWrittenBody
+        ? (isToday ? t('checkIn.openJournalToday') : t('checkIn.openJournalOn', { date: dayLabel }))
+        : (isToday ? t('checkIn.write') : t('checkIn.writeOn', { date: dayLabel }))}
     </button>
   );
-  const inPass = flowOpen && mood !== null;
   // The success state while the confetti falls: the big check, the words and
   // the streak, where the step bar and the open panel were.
   const cheer = cheering && streak && (
@@ -464,43 +530,78 @@ export function CheckInCard(p: Props) {
       </span>
     </div>
   );
-  // The trackers' step bar carries Done beside Next; the summary line has
-  // its own Done only when there is no step bar to hold it.
-  const pills = inPass && hasPass && !!entry;
-  const done = inPass && !pills && (
-    <Button action="done" onClick={finish} className="shrink-0">
-      {t('common:actions.done')}
-    </Button>
-  );
-  const promptLine = <span className="min-w-0 truncate text-compact font-medium text-pn">{prompt}</span>;
-  // One line at every list width: the chip, the word and Saved on the start,
-  // the gear on the end; the chip itself reopens the tiles. Only the word
-  // yields, and only on a card narrower than the list pane allows.
+  // In guided mode the step bar carries Done beside Next; in free-edit mode
+  // (or when there is no step bar) Done sits in the bottom footer row opposite
+  // the journal link so the compact summary header stays uncluttered at every
+  // pane and phone width.
+  const pills = inPass && hasPass;
+  const showFooterDone = inPass && (isEdit || !pills) && !cheering;
+  const promptLine = <span className="min-w-0 text-compact font-medium text-pn leading-snug">{prompt}</span>;
   const summary = inPass && (
-    <div className="flex items-center gap-2 min-h-8">
-      {/* The chip is the way back to the tiles: a tap shows them under the
-          line, a second tap hides them. */}
-      <button
-        type="button"
-        onClick={() => setScaleOpen((o) => !o)}
-        aria-expanded={scaleOpen}
-        aria-label={t('checkIn.change')}
-        className="shrink-0 rounded-md outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <MoodMark mood={mood} size={28} className={scaleOpen ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface-2' : ''} />
-      </button>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-compact font-semibold text-pn">{moodWord(mood)}</span>
-        <span className="flex items-center gap-1 text-meta text-success">
-          <CheckCircle weight="fill" aria-hidden="true" key={popKey} className={popKey ? 'pn-pop' : ''} />
-          {t('checkIn.saved')}
-        </span>
-      </span>
-      <span className="flex shrink-0 items-center gap-0.5">
-        {dayChip}
-        {done}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-h-8">
+      {mood !== null ? (
+        <div className="min-w-[7rem] flex-1 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setScaleOpen((o) => !o)}
+            aria-expanded={scaleOpen}
+            aria-label={t('checkIn.change')}
+            className="shrink-0 rounded-md outline-none transition hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <MoodMark mood={mood} size={28} className={scaleOpen ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface-2' : ''} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setScaleOpen((o) => !o)}
+            aria-expanded={scaleOpen}
+            className="min-w-0 flex-1 text-start leading-tight"
+          >
+            <span className="block truncate text-compact font-semibold text-pn">{moodWord(mood)}</span>
+            {isEdit ? (
+              <span className="block truncate text-meta text-accent">{t('checkIn.change')}</span>
+            ) : (
+              <span className="flex items-center gap-1 text-meta text-success">
+                <CheckCircle weight="fill" aria-hidden="true" key={popKey} className={popKey ? 'pn-pop' : ''} />
+                {t('checkIn.saved')}
+              </span>
+            )}
+          </button>
+        </div>
+      ) : (
+        <div className="min-w-[7rem] flex-1 flex items-center gap-2">
+          <Button action="add" variant="secondary" onClick={() => setScaleOpen((o) => !o)} className="whitespace-nowrap">
+            {t('checkIn.addMood')}
+          </Button>
+        </div>
+      )}
+      <span className="ms-auto flex shrink-0 items-center gap-0.5">
+        {!isToday && dayControls}
         {gear}
       </span>
+    </div>
+  );
+
+  // Passive phone Health Sync metrics already on this day before manual check-in.
+  const syncedStrip = !manualLogged && parts.length > 0 && (
+    <div className="mt-2 pt-2 border-t border-divider flex items-center gap-2 min-w-0">
+      <button
+        type="button"
+        onClick={() => setFlowMode('edit')}
+        className="min-w-0 flex-1 flex items-center gap-1.5 rounded-md py-0.5 text-start text-small text-pn-muted hover:text-pn transition"
+      >
+        <Heartbeat aria-hidden="true" className="shrink-0 text-accent" />
+        <span className="min-w-0 truncate">
+          <span className="font-medium text-pn">{t('checkIn.syncedPrefix')}</span>{' '}
+          {parts.join(' · ')}
+        </span>
+      </button>
+      <IconButton
+        label={t('common:actions.edit')}
+        position="below-end"
+        onClick={() => setFlowMode('edit')}
+      >
+        <PencilSimple aria-hidden="true" />
+      </IconButton>
     </div>
   );
 
@@ -523,24 +624,26 @@ export function CheckInCard(p: Props) {
           data-fill-box={p.home ? '' : undefined}
           className={`@container/checkin group/checkin w-full ${p.home ? 'pn-checkin-rest flex min-h-0 flex-1 flex-col justify-center' : `mx-auto my-auto ${p.grid ? 'max-w-[420px]' : ''}`}`}
         >
-          <div className="relative flex items-center gap-2 min-h-8">
+          <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1 min-h-8">
             {promptLine}
-            <span className="flex-1" />
-            {dayChip}
-            {gear}
+            <span className="ms-auto flex shrink-0 items-center gap-0.5">
+              {dayControls}
+              {gear}
+            </span>
           </div>
           {/* At rest the tiles are one neutral color, so the bands do not sit
               on every theme all day; a hover or the keyboard on the card
               shows them, and so does the open card after a pick. */}
           <div className="pt-1.5 [--pn-tile-shown:var(--color-surface-0)] group-hover/checkin:[--pn-tile-shown:initial] group-focus-within/checkin:[--pn-tile-shown:initial]">{scale}</div>
+          {syncedStrip}
         </div>
       )}
       {calendar}
-      {pills && entry && (
+      {pills && (
         // While the success state shows, the pills are there to look at only.
         <div className="pt-2.5" inert={cheering || undefined}>
           <TrackerPills
-            key={day}
+            key={`${day}:${flowMode}`}
             variant="card"
             exclude={outOfPass}
             data={data}
@@ -551,10 +654,23 @@ export function CheckInCard(p: Props) {
             factors={p.factors}
             isPro={p.isPro}
             onOpenUpgrade={p.onOpenUpgrade}
-            flow={{ onFinish: finish, extra: writeLink, done: cheer || undefined }}
+            flow={{
+              onFinish: isEdit ? fold : finish,
+              mode: isEdit ? 'free' : 'guided',
+              extra: showFooterDone ? undefined : writeLink,
+              done: cheer || undefined,
+            }}
             onOpenSetup={p.onOpenTrackers}
             split={split}
           />
+        </div>
+      )}
+      {showFooterDone && (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+          {writeLink}
+          <Button action="done" variant="secondary" onClick={isEdit ? fold : finish} className="ms-auto shrink-0">
+            {t('common:actions.done')}
+          </Button>
         </div>
       )}
     </>,

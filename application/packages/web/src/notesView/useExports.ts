@@ -9,15 +9,20 @@ import type { BulkExportResult, ExportStep, ExportStepName, MissingBlob } from '
 import { setExportStep } from '../ExportProgressModal';
 import { holdLockReload } from '../lockReload';
 import { RESTORE_WAIT_LINE, restoreGateNow } from '../pullState';
-import { carriedSettings, remapFolderLooks, settingsAfterRestore } from '../backupRestore';
+import { carriedSettings, remapFolderLooks, settingsAfterRestore, type RawCarriedSettings } from '../backupRestore';
 import type { ImageStore } from '../imageStore';
 import type { AttachmentStore } from '../attachmentStore';
 import type { UserSettings } from '../userSettings';
 import { isChunkLoadError, prefetchChunk } from '../chunkLoad';
 import { proUnlocked } from '../demo';
-import type { ParsedSettingsBackup } from '../settingsBackup';
+import type { ParsedSettingsBackup, SettingsResetScope } from '../settingsBackup';
 import { pictureDataUrl } from '../drawing/pictures';
 import { parseScene, toExcalidrawFile } from '../drawing/scene';
+import type { DrawingExportFormat, DrawingExportOptions } from '../drawing/exportDrawing';
+import { parseCanvas } from '../canvas/doc';
+import type { CanvasExportFormat, CanvasExportOptions } from '../canvas/exportCanvas';
+import type { DoodleExportFormat, DoodleExportOptions } from '../doodle/exportDoodle';
+import type { NoteImageExportFormat } from '../exportImage';
 
 const loadExport = () => import('../export');
 
@@ -83,10 +88,10 @@ export function useExports({
   // rather than swallowing them (issue #193), and without a shared catch an
   // Android export that saved 0 bytes looks exactly like one that worked,
   // with the user finding out at restore time.
-  const runExport = async (format: ExportSource, run: () => Promise<void>) => {
+  const runExport = async (format: ExportSource | null, run: () => Promise<void>) => {
     try {
       await run();
-      recordAdminEvent(supabase, 'export', format);
+      if (format) recordAdminEvent(supabase, 'export', format);
     } catch (err) {
       // Cancelled: the window closed when the reader asked, so stay quiet.
       if ((err as Error | null)?.name === 'AbortError') return;
@@ -125,17 +130,36 @@ export function useExports({
     tintNotes: userSettings.tintNotes,
     noteColorStyle: userSettings.noteColorStyle,
   });
-  const exportSingleHtml = (n: LocalNote) =>
+  const exportSingleHtml = (n: LocalNote, titleOnly = false) =>
     runExport('html', async () => {
       const ex = await loadExport();
       reportMissing(
-        await ex.exportSingleHtml(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, noteColorSettings()),
+        await ex.exportSingleHtml(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, noteColorSettings(), titleOnly),
         ex.describeMissing,
       );
     });
-  // A drawing leaves as a .excalidraw file or a PNG, with its pictures.
+  // PNG / JPG raster export. Skips admin_events because Postgres
+  // aggregate_admin_event() enforces a closed ExportSource allowlist.
+  const exportSingleImage = (n: LocalNote, format: NoteImageExportFormat, titleOnly = false) =>
+    runExport(null, async () => {
+      const ex = await loadExport();
+      reportMissing(
+        await ex.exportSingleImage(n, format, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings()),
+        ex.describeMissing,
+      );
+    });
+  // Word (.docx) export. Skips admin_events for the same allowlist reason as PNG / JPG.
+  const exportSingleDocx = (n: LocalNote, titleOnly = false) =>
+    runExport(null, async () => {
+      const ex = await loadExport();
+      reportMissing(
+        await ex.exportSingleDocx(n, imageStoreRef.current, userSettings.folders, attachmentStoreRef.current, titleOnly, noteColorSettings()),
+        ex.describeMissing,
+      );
+    });
+  // A drawing leaves as a .excalidraw file, PNG, or SVG, with its pictures.
   // Spec: docs/internal/specs/drawing.md (section 7, Export)
-  const exportDrawing = (n: LocalNote, format: 'excalidraw' | 'png') =>
+  const exportDrawing = (n: LocalNote, format: DrawingExportFormat, options?: DrawingExportOptions) =>
     runExport('drawing', async () => {
       const scene = parseScene(n.body);
       if (!scene) throw new Error(t('importExport:exportErrors.generic'));
@@ -145,12 +169,34 @@ export function useExports({
         if (url) urls.set(id, url);
       }
       const { saveDrawing } = await import('../drawing/exportDrawing');
-      await saveDrawing(n.title, toExcalidrawFile(scene, urls), format);
+      await saveDrawing(n.title, toExcalidrawFile(scene, urls), format, options);
+    });
+  // Canvas items export as .png, .svg, .json, or .md (mind maps) with embedded encrypted pictures.
+  const exportCanvas = (n: LocalNote, format: CanvasExportFormat, options?: CanvasExportOptions) =>
+    runExport(format === 'json' ? 'json' : format === 'md' ? 'md' : 'drawing', async () => {
+      const doc = parseCanvas(n.body);
+      if (!doc) throw new Error(t('importExport:exportErrors.generic'));
+      const pictures = new Map<string, string>();
+      for (const node of doc.nodes ?? []) {
+        const src = node.data.src;
+        if (src && src.startsWith('pn:img/') && !pictures.has(src)) {
+          const url = await pictureDataUrl(src);
+          if (url) pictures.set(src, url);
+        }
+      }
+      const { saveCanvas } = await import('../canvas/exportCanvas');
+      await saveCanvas(n.title, n.body, format, options, pictures, (key) => i18n.t(key));
+    });
+  // Standalone Doodle items export as .png, .svg, or .json.
+  const exportDoodle = (n: LocalNote, format: DoodleExportFormat, options?: DoodleExportOptions) =>
+    runExport(format === 'json' ? 'json' : 'drawing', async () => {
+      const { saveDoodle } = await import('../doodle/exportDoodle');
+      await saveDoodle(n.title, n.body, format, options);
     });
   // Every bulk zip opens the progress window and reports its steps. The
   // window owns all the wording, "Preparing..." included, in every language.
   const runBulkExport = async (
-    format: ExportSource,
+    format: ExportSource | null,
     steps: (ex: typeof import('../export')) => readonly ExportStepName[],
     run: (signal: AbortSignal, onProgress: (at: ExportStep) => void) => Promise<BulkExportResult>,
     fullBackup = false,
@@ -165,7 +211,13 @@ export function useExports({
       const ex = await loadExport();
       signal.throwIfAborted();
       setExportProgress({ status: '', done: false, steps: steps(ex) });
-      const { missing, savedPath } = await run(signal, setExportStep);
+      const { missing, savedPath, cancelled } = await run(signal, setExportStep);
+      // A dismissed Save As dialog wrote nothing: the window closes as a
+      // cancel does, and no export is counted.
+      if (cancelled) {
+        setExportProgress(null);
+        throw new DOMException('Save cancelled', 'AbortError');
+      }
       setExportProgress({ status: ex.describeMissing(missing), done: true, savedPath, fullBackup });
     });
     if (bulkAbortRef.current === controller) bulkAbortRef.current = null;
@@ -202,11 +254,14 @@ export function useExports({
   const exportAllHtmlZip = (ns: LocalNote[], fileStem?: string) =>
     runBulkExport('html-zip', (ex) => ex.HTML_ARCHIVE_STEPS, async (signal, onProgress) =>
       (await loadExport()).exportAllHtmlZip(ns, imageStoreRef.current, userSettings.folders, onProgress, attachmentStoreRef.current, signal, fileStem, noteColorSettings()));
+  const exportAllDocxZip = (ns: LocalNote[], fileStem?: string) =>
+    runBulkExport(null, (ex) => ex.HTML_ARCHIVE_STEPS, async (signal, onProgress) =>
+      (await loadExport()).exportAllDocxZip(ns, imageStoreRef.current, userSettings.folders, onProgress, attachmentStoreRef.current, signal, fileStem, noteColorSettings()));
   const exportAllJson = (ns: LocalNote[]) =>
-    runExport('json', async () => (await loadExport()).exportAllJson(ns, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons));
+    runExport('json', async () => (await loadExport()).exportAllJson(ns, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons, userSettings.spaceSlots));
   const exportEncryptedBackup = (ns: LocalNote[]) =>
     runExport('encrypted', async () =>
-      (await loadExport()).exportEncryptedBackup(ns, auth.encryptionKey, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons));
+      (await loadExport()).exportEncryptedBackup(ns, auth.encryptionKey, userSettings.folders, userSettings.itemStyles, userSettings.customThemes, userSettings.factors, userSettings.customHabits, userSettings.customIcons, userSettings.spaceSlots));
   const exportVault = (ns: LocalNote[]) =>
     runExport('vault', async () => (await loadExport()).exportVaultBitwarden(ns, userSettings.folders));
   const exportBookmarks = (ns: LocalNote[]) =>
@@ -286,12 +341,13 @@ export function useExports({
    *  .pnbackup restore merges them, with each folder look moved to the id its
    *  folder came back under. */
   const mergeRestoredSettings = (
-    settings: { itemStyles?: unknown; customThemes?: unknown; customIcons?: unknown; themeIcons?: unknown; factors?: unknown; customHabits?: unknown; medications?: unknown; customTrackers?: unknown; favoriteTags?: unknown; calendarFeeds?: unknown; dashboard?: unknown; agentFolder?: unknown; trackerSetup?: unknown },
+    settings: RawCarriedSettings,
     savedToFinal: ReadonlyMap<string, string>,
   ) =>
     mutateSettings((prev) =>
       settingsAfterRestore(prev, {
         itemStyles: remapFolderLooks(settings.itemStyles, savedToFinal),
+        spaceSlots: settings.spaceSlots,
         customThemes: settings.customThemes,
         customIcons: settings.customIcons,
         themeIcons: settings.themeIcons,
@@ -302,6 +358,7 @@ export function useExports({
         favoriteTags: settings.favoriteTags,
         calendarFeeds: settings.calendarFeeds,
         dashboard: settings.dashboard,
+        defaultTemplates: settings.defaultTemplates,
         // The folder came back under a new id when the vault had lost it.
         agentFolder: typeof settings.agentFolder === 'string' ? savedToFinal.get(settings.agentFolder) ?? settings.agentFolder : undefined,
         trackerSetup: settings.trackerSetup,
@@ -321,7 +378,12 @@ export function useExports({
     if (gate !== 'open') throw new Error(i18n.t(RESTORE_WAIT_LINE[gate]));
     const releaseLockReload = holdLockReload();
     try {
-      const { applyAccountSettingsBackup, applyDeviceSettingsBackup } = await import('../settingsBackup');
+      const { applyAccountSettingsBackup, applyDeviceSettingsBackup, settingsFitSyncedRow } = await import('../settingsBackup');
+      // A file that would leave settings too large to sync is refused before
+      // anything changes (the server refuses a settings row over 4 MiB).
+      if (!settingsFitSyncedRow(applyAccountSettingsBackup(userSettings, parsed))) {
+        throw new Error(i18n.t('importExport:settingsBackup.tooLarge'));
+      }
       let nextCustomThemes = userSettings.customThemes;
       let nextThemeIcons = userSettings.themeIcons;
       mutateSettings((prev) => {
@@ -339,16 +401,38 @@ export function useExports({
       releaseLockReload();
     }
   };
+  const resetAllSettings = async (scope: SettingsResetScope): Promise<void> => {
+    if (scope === 'all') {
+      const gate = restoreGateNow();
+      if (gate !== 'open') throw new Error(i18n.t(RESTORE_WAIT_LINE[gate]));
+    }
+    const releaseLockReload = holdLockReload();
+    try {
+      const { resetAccountSettings, resetDeviceSettings } = await import('../settingsBackup');
+      if (scope === 'all') {
+        mutateSettings((prev) => resetAccountSettings(prev));
+      }
+      resetDeviceSettings();
+    } finally {
+      releaseLockReload();
+    }
+  };
   return {
     mergeRestoredSettings,
     exportSettingsBackup,
     restoreSettingsBackup,
+    resetAllSettings,
     exportSingleMarkdown,
     exportSingleHtml,
+    exportSingleImage,
+    exportSingleDocx,
     exportDrawing,
+    exportCanvas,
+    exportDoodle,
     exportAllMarkdownZip,
     exportNotesMarkdownZip,
     exportAllHtmlZip,
+    exportAllDocxZip,
     closeExportProgress,
     exportAllJson,
     exportEncryptedBackup,

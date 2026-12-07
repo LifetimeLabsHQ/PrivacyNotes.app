@@ -16,7 +16,7 @@ import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowsInSimple, ArrowsOutSimple, Crosshair, MapPin, Path, PencilSimple, ShieldCheck } from '../icons';
-import { Button, Callout, CopyButton, DeleteButton, FeedbackButton, IconButton, Modal, Popover, RowChip, SETTINGS_HELP, SETTINGS_TRACK, StatusLine, TextField, settingsSegClass } from '../ui';
+import { Button, ButtonRow, Callout, CopyButton, DeleteButton, FeedbackButton, IconButton, Modal, Popover, RowChip, SETTINGS_HELP, SETTINGS_TRACK, StatusLine, TextField, settingsSegClass } from '../ui';
 import { lazyPart } from '../chunkLoad';
 import { useTheme } from '../theme';
 import { activeLocale } from '../i18n';
@@ -262,7 +262,7 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
     else setSaveFailed(true);
   }
 
-  async function useCurrent() {
+  async function applyCurrentLocation() {
     if (fix.busy) return;
     setFix({ busy: true });
     const r = await readCurrentPosition();
@@ -363,7 +363,7 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
         </div>
         {/* Edge to edge: out through the panel's padding and the popover's. */}
         <div className="-mx-3.5"><ShownMap place={place} scrollZoom bleed /></div>
-        <div className="grid grid-cols-2 gap-1.5">{mapLinks}</div>
+        <ButtonRow gap="gap-1.5">{mapLinks}</ButtonRow>
         {notice}
         {saveFailed && <StatusLine tone="danger">{t('location.saveFailed')}</StatusLine>}
       </div>
@@ -441,7 +441,7 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
       {modeTabs}
       {canReadPosition() && (
         <>
-          <Button icon={<Crosshair aria-hidden="true" />} onClick={() => void useCurrent()} aria-busy={fix.busy}>
+          <Button icon={<Crosshair aria-hidden="true" />} onClick={() => void applyCurrentLocation()} aria-busy={fix.busy}>
             {t('location.useCurrent')}
           </Button>
           {fix.busy && <StatusLine busy>{t('location.locating')}</StatusLine>}
@@ -505,12 +505,12 @@ export function LocationPanel({ place, readOnly, onDone, onSave, onRemove, start
         onChange={(e) => setName(e.target.value)}
       />
       {saveFailed && <StatusLine tone="danger">{t('location.saveFailed')}</StatusLine>}
-      <div className="grid grid-cols-2 gap-1.5 pt-1">
+      <ButtonRow gap="gap-1.5" className="pt-1">
         <Button action="cancel" className="w-full justify-center" onClick={cancelEdit} />
         {saveText
           ? <Button type="submit" variant="primary" className="w-full justify-center" icon={<MapPin aria-hidden="true" />}>{saveText}</Button>
           : <Button action="save" type="submit" className="w-full justify-center" />}
-      </div>
+      </ButtonRow>
       {place && onRemove && !readOnly && (
         <div className="flex justify-end">
           <DeleteButton kind="remove" label={t('location.remove')} onConfirm={() => void remove()} />

@@ -30,10 +30,10 @@ export function sectionNotes(
     case 'journal': return listedNotes.filter((n) => n.type === 'journal');
     // Every vault type, whatever the Logins / Cards sub-filter says, so the
     // rail holds still while the user flips it.
-    case 'vault': return listedNotes.filter((n) => n.type === 'login' || n.type === 'card' || n.type === 'ssh-key');
+    case 'vault': return listedNotes.filter((n) => n.type === 'login' || n.type === 'card' || n.type === 'identity' || n.type === 'ssh-key' || n.type === 'wifi' || n.type === 'persona');
     case 'bookmarks': return listedNotes.filter((n) => n.type === 'link');
     case 'contacts': return listedNotes.filter((n) => n.type === 'contact');
-    case 'drawings': return listedNotes.filter((n) => n.type === 'drawing');
+    case 'drawings': return listedNotes.filter((n) => n.type === 'drawing' || n.type === 'canvas' || n.type === 'doodle');
     case 'tasks': return listedNotes.filter((n) =>
       n.type === 'task' || (showNoteTasks && taskNoteIds.has(n.id)));
     case 'files': return listedNotes.filter((n) => n.type === 'file' || fileNoteIds.has(n.id));

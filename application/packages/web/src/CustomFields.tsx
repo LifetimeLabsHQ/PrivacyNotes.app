@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailAction, DetailCopyAction, DetailRow } from './detailPane';
-import { CheckSquare, Eye, EyeSlash, Hash, Lock, Question, Tag, TextAa } from './icons';
+import { Calendar, CheckSquare, Eye, EyeSlash, Hash, Lock, Question, Tag, TextAa } from './icons';
+import { formatDay } from './intlFormat';
 import { isPublicField, type LoginField } from './loginExtras';
 import { MASKED_SECRET, PasswordText } from './PasswordText';
+import { useSecretOnScreen } from './privacyScreen';
+import { isValidExpiryDay } from './vaultExpiry';
 
-export { CustomFieldEditor } from './CustomFieldEditor';
+export { CustomFieldList } from './CustomFieldEditor';
 
 /**
  * The custom field, in its two states: the row a view draws and the box a
@@ -14,8 +17,9 @@ export { CustomFieldEditor } from './CustomFieldEditor';
  * Spec: docs/internal/specs/contacts-pillar.md (section 5, sections)
  */
 
-/** The reveal cell a secret row carries. */
+/** The reveal cell a secret row carries. Arms screen-capture protection while revealed (#1155). */
 export function RevealAction({ shown, onToggle, keys }: { shown: boolean; onToggle: () => void; keys?: string }) {
+  useSecretOnScreen(shown);
   const { t } = useTranslation('shell');
   return (
     <DetailAction label={shown ? t('common:sshKeyForm.hide') : t('vaultItem.reveal')} keys={shown ? undefined : keys} onClick={onToggle}>
@@ -96,7 +100,7 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
   return (
     <DetailRow
       label={<span dir="auto">{name}</span>}
-      icon={secret ? <Lock /> : field.type === 'number' ? <Hash /> : <Tag />}
+      icon={secret ? <Lock /> : field.type === 'number' ? <Hash /> : field.type === 'date' ? <Calendar /> : <Tag />}
       actions={
         field.value ? (
           <>
@@ -112,6 +116,10 @@ export function CustomFieldRow({ field, copy, copied, peek = false, peekKeys, on
       ) : secret ? (
         <span dir="ltr" className="font-mono tracking-wider break-all" /* rtl-ok: a secret is a code, never reordered */>
           <PasswordText value={field.value} />
+        </span>
+      ) : field.type === 'date' ? (
+        <span dir="ltr" className="tabular-nums">
+          {isValidExpiryDay(field.value) ? formatDay(field.value, 'date') : field.value}
         </span>
       ) : (
         <span dir="auto" className="whitespace-pre-wrap break-all">{field.value}</span>

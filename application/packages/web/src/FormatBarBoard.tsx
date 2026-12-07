@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, DotsSixVertical, DotsThree, Paperclip, Plus, PushPin, Rows } from './icons';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, DotsThree, Paperclip, Plus, PushPin, Rows } from './icons';
 import { RowTitle, SETTINGS_EYEBROW, SETTINGS_HELP, SETTINGS_TRACK, settingsSegClass } from './settingsUI';
 import { useEscapeToClose } from './useEscapeToClose';
-import { DRAG_SOURCE, DropLine, usePointerReorder } from './ui';
+import { DRAG_SOURCE, DragGrip, DragPreview, DropLine, usePointerReorder } from './ui';
 import { HoverLabel } from './HoverLabel';
 import { useIsTouchDevice } from './useIsMobile';
 import { usePopoverPosition } from './usePopoverPosition';
@@ -273,7 +273,7 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
     return aim(key, part, after ? nextIn(part, over) : over);
   }
 
-  const { drag, pressProps, endedDrag } = usePointerReorder<DropTarget>({
+  const { drag, pressProps, endedDrag, preview } = usePointerReorder<DropTarget>({
     enabled: canDrag,
     resolve,
     targetKey: (tg) => `${tg.part}:${tg.before}:${tg.refused ?? ''}`,
@@ -362,11 +362,11 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
         {lineOn(key, part)}
         <button
           {...common}
-          className={`w-full flex items-center gap-2 min-h-[44px] [@media(hover:hover)]:min-h-[34px] rounded-md ps-2 pe-1.5 text-start text-body bg-surface-2 border transition ${
+          className={`group/drag w-full flex items-center gap-2 min-h-[44px] [@media(hover:hover)]:min-h-[34px] rounded-md ps-2 pe-1.5 text-start text-body bg-surface-2 border transition ${
             open ? 'border-accent' : 'border-transparent [@media(hover:hover)]:hover:border-divider'
           } ${canDrag ? 'cursor-grab' : ''} ${dragKey === key ? DRAG_SOURCE : ''} ${home === 'hidden' ? 'text-pn-muted' : 'text-pn-soft'}`}
         >
-          {canDrag && <DotsSixVertical className="shrink-0 text-pn-muted" aria-hidden="true" />}
+          {canDrag && <DragGrip as="span" variant="row" decorative active={dragKey === key} className="-ms-0.5" />}
           <Icon className="shrink-0" aria-hidden="true" />
           <span className="flex-1 min-w-0 leading-tight break-words hyphens-auto">{name}</span>
           {/* The pin says why the item cannot go into the menu. */}
@@ -507,9 +507,9 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
         >
           {/* Each hint sits where it applies: how to move a button next to
               the heading, and the fixed end of the bar named above it. */}
-          <div className="flex items-baseline gap-2 px-1 pb-1.5">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1 pb-1.5">
             <h3 className={`shrink-0 ${SETTINGS_EYEBROW}`}>{t('formatBar.onBar')}</h3>
-            <p className="min-w-0 truncate text-small text-pn-muted">{touch ? t('formatBar.hintTap') : t('formatBar.hintDrag')}</p>
+            <p className="min-w-0 text-small text-pn-muted">{touch ? t('formatBar.hintTap') : t('formatBar.hintDrag')}</p>
             {layout.end.length > 0 && <p className="ms-auto shrink-0 text-small text-pn-muted">{t('formatBar.alwaysVisible')}</p>}
           </div>
           {/* Drawn like the toolbar: one row of icon buttons in bar order, the
@@ -524,7 +524,7 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
               while any button is dragged, and fills when the drag is over it,
               as the Hidden box below does. */}
           <div className={`rounded-lg ${overBar || dragKey ? '' : 'pn-bar-ants'}`} data-intro={barIntro ? '' : undefined}>
-          <ul data-reorder-zone="bar" className={`pn-format-row flex items-center rounded-lg border px-1.5 py-1 transition-colors [@media(hover:none)]:overflow-x-auto [@media(hover:none)]:[scrollbar-width:none] [@media(hover:hover)]:flex-wrap ${
+          <ul data-reorder-zone="bar" className={`pn-format-row flex flex-wrap items-center gap-y-0.5 rounded-lg border px-1.5 py-1 transition-colors ${
             overBar ? 'border-accent bg-accent/10 ring-2 ring-accent/25'
               : dragKey ? 'border-dashed border-accent/60 bg-accent/5'
               : 'border-accent/40 bg-accent/5'
@@ -654,6 +654,17 @@ export function FormatBarBoard({ layout, onUpdate, position = 'top', onPositionC
         </div>,
         document.body,
       )}
+      <DragPreview active={!!dragKey} preview={preview} variant="row">
+        {dragKey && (() => {
+          const { Icon } = lookOf(dragKey);
+          return (
+            <>
+              <Icon className="shrink-0 text-accent" aria-hidden="true" />
+              <span className="truncate font-medium">{label(dragKey)}</span>
+            </>
+          );
+        })()}
+      </DragPreview>
     </div>
   );
 }

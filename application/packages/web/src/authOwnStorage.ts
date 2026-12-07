@@ -96,11 +96,10 @@ export async function queueReplacedSettingsObject(supabase: SupabaseClient, acco
 /** What `createLocalVault` is told of a vault a restore filled: the account whose folder the restore opened. */
 export type RestoredVault = { accountId: string };
 
-/** A developer build only: the account a restore filled this device for, when `createLocalVault` was told of one. */
+/** The account a restore filled this device for, when `createLocalVault` was told of one. */
 export function restoredVaultOf(opts: { restored?: RestoredVault } | undefined): RestoredVault | null {
   const accountId = opts?.restored?.accountId;
   return typeof accountId === 'string' && HEX32_KEY.test(accountId) ? { accountId } : null;
-  return null;
 }
 
 const restoredAad = (signingPubkey: string) => localAad('restored-vault', signingPubkey);

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { clearPin, phraseMatches, restoreUnsavedClear } from './pinRecovery';
 import type { SecretKind } from './secretKind';
-import { Button, PhraseInput } from './ui';
+import { Button, ButtonRow, PhraseInput } from './ui';
+import { isValidPhraseShape } from './PhraseInput';
 import { saveCredential, type UserSettings } from './userSettings';
 
 /**
@@ -109,18 +110,18 @@ export function PinRecoveryForm({
       {error && (
         <p className="text-body text-danger">{error}</p>
       )}
-      <div className="flex gap-2">
-        <Button action="cancel" onClick={onCancel} className="flex-1 justify-center" />
+      <ButtonRow>
+        <Button action="cancel" onClick={onCancel} className="w-full justify-center" />
         <Button
           action="confirm"
           variant="primary"
           onClick={() => void submit()}
-          disabled={!input.trim()}
-          className="flex-1 justify-center"
+          disabled={!isValidPhraseShape(input)}
+          className="w-full justify-center"
         >
           {kind === 'passcode' ? t('pinRecovery.clearPasscode') : t('pinRecovery.clearPin')}
         </Button>
-      </div>
+      </ButtonRow>
     </div>
   );
 }

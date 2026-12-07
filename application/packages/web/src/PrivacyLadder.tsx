@@ -1,8 +1,10 @@
 import { Trans, useTranslation } from 'react-i18next';
-import { type Icon, BookOpenText, CheckFat, CloudCheck, Detective, Gavel, IdentificationCard, Key, Laptop, Lifebuoy, Lightning } from './icons';
+import { type Icon, CheckFat, CloudCheck, Detective, Gavel, IdentificationCard, Key, Laptop, Lifebuoy, Lightning } from './icons';
 import { Badge } from './ui';
 import { activeLocale } from './languages';
 import { helpPath } from './localeRoutes';
+import { NinjaIcon } from './NinjaIcon';
+import { handleNinjaHelpClick } from './ninjaHelpOpener';
 import { siteHref } from './siteLinks';
 
 /** The three rungs, in ladder order: most convenient to most private. */
@@ -116,7 +118,7 @@ export function PrivacyLadder({
   const { t } = useTranslation('auth');
   const c = TONES[tone];
   return (
-    <div id={id} className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${c.panel}`}>
+    <div id={id} className={`rounded-2xl border p-2.5 sm:p-5 space-y-3 ${c.panel}`}>
       <p className={`text-compact ${c.body}`}>{t('ladder.intro')}</p>
       {/* The scale is the point of the panel: the rungs below sit on it in
           order, so the trade-off reads before any card does. */}
@@ -187,11 +189,13 @@ export function PrivacyLadder({
             {tone === 'washi' && <><Trans t={t} i18nKey="ladder.footer" components={{ opt: <span className="font-medium" /> }} />{' '}</>}
             <a
               href={siteHref(`${helpPath(activeLocale())}/threat-model-levels`)}
+              data-pn-ninja-help="threat-model-levels"
+              onClick={(e) => handleNinjaHelpClick(e, 'threat-model-levels')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-baseline gap-1 whitespace-nowrap text-accent hover:underline"
             >
-              <BookOpenText className="self-center" aria-hidden="true" />
+              <NinjaIcon size={16} tone="real" className="self-center" />
               {t('ladder.moreInfo')}
             </a>
           </span>

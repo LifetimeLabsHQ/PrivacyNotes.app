@@ -419,7 +419,8 @@ interface CraftDoc {
 
 function extractTitleAndBody(rawText: string, stem: string, isUntitledFile: boolean): { title: string; body: string } {
   const normalized = stripBom(rawText).replace(/\r\n?/g, '\n');
-  const h1 = /^#[ \t]*([^\n]*)(?:\n|$)/.exec(normalized);
+  // An H1 is `#` then a space, a tab or the line end: never `## Sub` or `#tag`.
+  const h1 = /^#(?=[ \t\n]|$)[ \t]*([^\n]*)(?:\n|$)/.exec(normalized);
   if (h1) {
     const heading = h1[1]!.trim();
     const rest = normalized.slice(h1[0].length).replace(/^\n+/, '');

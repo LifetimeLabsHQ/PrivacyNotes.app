@@ -60,6 +60,7 @@
     "saveFailed": "Não foi possível salvar, então o arquivo pode estar vazio ou incompleto.",
     "pageCount_one": "{{count}} página",
     "pageCount_other": "{{count}} páginas",
+    "pageOf": "Página {{page}} de {{count}}",
     "pageLabel": "{{name}}, página {{page}} de {{count}}"
   },
   "mail": {
@@ -72,6 +73,17 @@
     "noSubject": "(Sem assunto)",
     "empty": "Este e-mail não tem texto.",
     "attachments": "Anexos"
+  },
+  "textView": {
+    "loading": "Abrindo o arquivo...",
+    "failed": "Não é possível ler este arquivo. Baixe-o para abrir em outro app.",
+    "binary": "Este arquivo contém dados binários e não pode ser mostrado como texto. Baixe-o para abrir em outro app.",
+    "empty": "Este arquivo está vazio.",
+    "findPlaceholder": "Buscar no arquivo...",
+    "matchCountCapped": "{{index}} de {{count}}+",
+    "truncated": "Mostrando os primeiros {{shown}} de {{total}}. Baixe o arquivo para ler o restante.",
+    "copied": "Texto copiado",
+    "addedTruncated": "Adicionados os primeiros {{shown}} de {{total}}."
   },
   "picker": {
     "title": "Imagens em Arquivos",

@@ -71,6 +71,17 @@ export function detectCardNetwork(num: string): string {
   return '';
 }
 
+/** Max PAN length by network (ISO/IEC 7812): 15 for Amex, 19 for all others. */
+export function maxDigitsForNetwork(num: string): number {
+  const n2 = Number(num.replace(/\D/g, '').slice(0, 2));
+  return n2 === 34 || n2 === 37 ? 15 : 19;
+}
+
+/** Typical PAN length shown in the short-number hint: 15 for Amex, 16 for others. */
+export function expectedDigitsForNetwork(num: string): number {
+  return Math.min(16, maxDigitsForNetwork(num));
+}
+
 /** Format card number with spaces every 4 digits. */
 export function formatCardNumber(raw: string): string {
   const d = raw.replace(/\D/g, '');

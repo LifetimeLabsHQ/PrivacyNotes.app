@@ -875,6 +875,10 @@ export function clearPinUnlock(): void {
   } catch {
     /* ignore */
   }
+  // Notify ephemeral in-memory surfaces (e.g. Canvas clipboard) on lock or sign-out.
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+    window.dispatchEvent(new Event('pn-security-clear'));
+  }
 }
 
 /**

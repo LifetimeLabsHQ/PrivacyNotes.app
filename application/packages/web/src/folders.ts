@@ -332,6 +332,15 @@ export function createFolder(
   return { folders: [...folders, created], created };
 }
 
+/** The folder under `parentId` (root when that id is gone) named `rawName`, case-insensitive, or null. */
+export function findNamedFolder(folders: readonly FolderDef[], rawName: string, parentId: string | null = null): FolderDef | null {
+  const name = normalizeFolderName(rawName);
+  if (!name) return null;
+  const validParent = parentId && folders.some((f) => f.id === parentId) ? parentId : null;
+  const low = name.toLowerCase();
+  return folders.find((f) => f.parentId === validParent && f.name.toLowerCase() === low) ?? null;
+}
+
 /**
  * Find an existing folder under `parentId` matching `rawName` (case-insensitive),
  * or create it. Falls back to root when `parentId` is no longer in `folders`.
@@ -344,10 +353,9 @@ export function ensureNamedFolder(
 ): { folders: FolderDef[]; folder: FolderDef; created: boolean } | null {
   const name = normalizeFolderName(rawName);
   if (!name) return null;
-  const validParent = parentId && folders.some((f) => f.id === parentId) ? parentId : null;
-  const low = name.toLowerCase();
-  const existing = folders.find((f) => f.parentId === validParent && f.name.toLowerCase() === low);
+  const existing = findNamedFolder(folders, name, parentId);
   if (existing) return { folders, folder: existing, created: false };
+  const validParent = parentId && folders.some((f) => f.id === parentId) ? parentId : null;
   const made = createFolder(folders, name, validParent);
   if (!made) return null;
   return { folders: made.folders, folder: made.created, created: true };

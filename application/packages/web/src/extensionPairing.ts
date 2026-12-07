@@ -28,6 +28,8 @@ import { createPairingRow, loadExtensionState, rekeyLogins, ExtensionCallError }
 import { withoutEntries, type ExtensionKeys } from './extensionKeys';
 import { loginsKeyFor, withBrowserHalf, withLoginsKey, withSender } from './extensionKeyring';
 import { resetExtensionSync } from './extensionSync';
+import { currentKeyEpoch } from './keyRing';
+import { settingsKeyEpoch } from './userSettings';
 
 export interface PairingInput {
   supabase: SupabaseClient;
@@ -88,6 +90,13 @@ async function orForget<T>(input: PairingInput, signed: SignedPart | null, work:
 /** The code to show, valid once and for 10 minutes. Throws an
  *  ExtensionCallError with the server's code when the server refused. */
 export async function makePairingCode(input: PairingInput): Promise<string> {
+  // If this device just adopted a newer phrase and has not run its first
+  // settings pass yet, finish adoption before writing any new extension keys
+  // so syncUserSettings does not strip them alongside the old epoch's keys.
+  const willSaveKeys = (input.logins && input.client !== 'cli') || (input.signed ?? PAIRING_CODE_SIGNED);
+  if (willSaveKeys && settingsKeyEpoch() < currentKeyEpoch()) {
+    await input.pushKeys();
+  }
   const tokenId = crypto.randomUUID();
   const signed = (input.signed ?? PAIRING_CODE_SIGNED) ? await signedPart(input, tokenId) : null;
   return orForget(input, signed, () => makeCode(input, tokenId, signed));
@@ -102,15 +111,15 @@ async function makeCode(input: PairingInput, tokenId: string, signed: SignedPart
     // A version 2 code shows only once its sender key is up, as a code with
     // logins waits for its key: an app that closed before the next sync would
     // leave every row of the connection waiting for a sender nobody knows.
-    const [saved] = await Promise.all([
-      signed ? input.pushKeys() : Promise.resolve(true),
-      createPairingRow(supabase, {
-        secretHash: hashHex(secret), tokenId, clips: input.client === 'cli' ? true : input.clips, logins: false,
-        ...(input.client === 'cli' ? { client: 'cli' as const } : {}),
-        ...(signed ? { kem: signed.kem } : {}),
-      }),
-    ]);
-    if (!saved) throw new ExtensionCallError('not_saved');
+    if (signed) {
+      const saved = await input.pushKeys();
+      if (!saved || !input.readKeys()[`s:${signed.keyId}`]?.v) throw new ExtensionCallError('not_saved');
+    }
+    await createPairingRow(supabase, {
+      secretHash: hashHex(secret), tokenId, clips: input.client === 'cli' ? true : input.clips, logins: false,
+      ...(input.client === 'cli' ? { client: 'cli' as const } : {}),
+      ...(signed ? { kem: signed.kem } : {}),
+    });
     resetExtensionSync();
     return encodePairingCode({ secret, inboxPublic, kext: null, ...(signed ? { signed: signed.code } : {}) });
   }
@@ -118,6 +127,12 @@ async function makeCode(input: PairingInput, tokenId: string, signed: SignedPart
   const state = await loadExtensionState(supabase, pubkey);
   let tag = state.keyTag;
   let p = tag ? loginsKeyFor(input.readKeys(), contentKey, tag) : null;
+  if (tag && !p) {
+    // Another device may have created the logins key, or this device may not
+    // have pulled settings yet: pull once before declaring the key absent.
+    await input.pushKeys();
+    p = loginsKeyFor(input.readKeys(), contentKey, tag);
+  }
   if (tag && !p) {
     // The server names a key no app of this account holds: a code made on a
     // device that never sent its settings. With no extension left on it,
@@ -137,19 +152,18 @@ async function makeCode(input: PairingInput, tokenId: string, signed: SignedPart
   const { kext, ksrv } = splitLoginsKey(p);
   const keyTag = tag;
   input.saveKeys((k) => withBrowserHalf(k, contentKey, tokenId, kext));
-  // A code whose key lived only in this app's local settings would strand
-  // the extension if this app closed before the next sync, so no code is
-  // shown until the key is up. The server row goes in at the same time: a
-  // row whose push failed holds the hash of a secret nobody has, expires in
-  // 10 minutes, and this app still holds the key it names.
-  const [saved] = await Promise.all([
-    input.pushKeys(),
-    createPairingRow(supabase, {
-      secretHash: hashHex(secret), tokenId, clips: input.clips, logins: true, ksrv: bytesToBase64(ksrv), keyTag,
-      ...(signed ? { kem: signed.kem } : {}),
-    }),
-  ]);
-  if (!saved) throw new ExtensionCallError('not_saved');
+  // Push and verify the logins key and browser half are actually held before
+  // creating the server pairing row, so the server can never adopt an orphaned
+  // key_tag whose P was never persisted to synced settings.
+  const saved = await input.pushKeys();
+  const liveKeys = input.readKeys();
+  const keyHeld = Boolean(loginsKeyFor(liveKeys, contentKey, keyTag) && liveKeys[`k:${tokenId}`]?.v);
+  const senderHeld = !signed || Boolean(liveKeys[`s:${signed.keyId}`]?.v);
+  if (!saved || !keyHeld || !senderHeld) throw new ExtensionCallError('not_saved');
+  await createPairingRow(supabase, {
+    secretHash: hashHex(secret), tokenId, clips: input.clips, logins: true, ksrv: bytesToBase64(ksrv), keyTag,
+    ...(signed ? { kem: signed.kem } : {}),
+  });
   resetExtensionSync();
   return encodePairingCode({ secret, inboxPublic, kext, ...(signed ? { signed: signed.code } : {}) });
 }

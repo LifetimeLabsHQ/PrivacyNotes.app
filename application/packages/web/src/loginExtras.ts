@@ -29,7 +29,7 @@ export interface LoginExtras {
   fields: LoginField[];
 }
 
-/** Custom fields stored on a card (`trackers.card`) or SSH key (`trackers.ssh`). */
+/** Custom fields stored on a card (`trackers.card`), SSH key (`trackers.ssh`), identity (`trackers.identity`), or Wi-Fi (`trackers.wifi`). */
 export interface VaultFieldExtras {
   fields: LoginField[];
 }
@@ -74,9 +74,10 @@ export function hasLoginExtras(e: LoginExtras): boolean {
   return e.extraUrls.length > 0 || e.fields.length > 0;
 }
 
-/** The field types a value is shown unmasked and indexed for. A login only
- *  ever writes `text` and `hidden`; a contact also writes `number` and `yesno`. */
-const PUBLIC_FIELD_TYPES = new Set(['text', 'number', 'yesno']);
+/** The field types a value is shown unmasked and indexed for. Vault forms write
+ *  `text`, `date`, `hidden`, and (on logins) `question`; contacts also write
+ *  `number` and `yesno`. */
+const PUBLIC_FIELD_TYPES = new Set(['text', 'number', 'yesno', 'date']);
 
 /** Whether a field's value may be shown unmasked and indexed. */
 export function isPublicField(f: LoginField): boolean {
@@ -85,6 +86,33 @@ export function isPublicField(f: LoginField): boolean {
 
 export function newLoginField(type: string, label = '', value = ''): LoginField {
   return { id: crypto.randomUUID(), label, value, type };
+}
+
+/** Move a custom field from one index to another; no-op returns the same array. */
+export function moveField<T>(fields: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || from >= fields.length || to < 0 || to >= fields.length) {
+    return fields as T[];
+  }
+  const next = fields.slice();
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item!);
+  return next;
+}
+
+/** Reorder a custom field before or after `overId`; a no-op returns the same array. */
+export function reorderField<T extends { id: string }>(
+  fields: readonly T[],
+  id: string,
+  overId: string,
+  place: 'before' | 'after',
+): T[] {
+  const from = fields.findIndex((f) => f.id === id);
+  if (from === -1) return fields as T[];
+  const rest = fields.filter((f) => f.id !== id);
+  const overIndex = rest.findIndex((f) => f.id === overId);
+  if (overIndex === -1) return fields as T[];
+  const to = overIndex + (place === 'after' ? 1 : 0);
+  return moveField(fields, from, to);
 }
 
 /**
@@ -125,7 +153,7 @@ export function mergeLoginExtras(local: unknown, remote: unknown): unknown {
 
 function withVaultFieldExtras(
   trackers: Record<string, unknown> | undefined,
-  key: 'card' | 'ssh',
+  key: 'card' | 'ssh' | 'identity' | 'wifi' | 'persona',
   extras: VaultFieldExtras,
 ): Record<string, unknown> {
   const next = { ...(trackers ?? {}) };
@@ -188,6 +216,61 @@ export function withSshExtras(
 }
 
 export function mergeSshExtras(local: unknown, remote: unknown): unknown {
+  return mergeVaultFieldExtras(local, remote);
+}
+
+export function identityExtrasOf(trackers: Record<string, unknown> | undefined): VaultFieldExtras {
+  return parseVaultFieldExtras(trackers?.identity);
+}
+
+export function hasIdentityExtras(e: VaultFieldExtras): boolean {
+  return e.fields.length > 0;
+}
+
+export function withIdentityExtras(
+  trackers: Record<string, unknown> | undefined,
+  extras: VaultFieldExtras,
+): Record<string, unknown> {
+  return withVaultFieldExtras(trackers, 'identity', extras);
+}
+
+export function mergeIdentityExtras(local: unknown, remote: unknown): unknown {
+  return mergeVaultFieldExtras(local, remote);
+}
+
+export function wifiExtrasOf(trackers: Record<string, unknown> | undefined): VaultFieldExtras {
+  return parseVaultFieldExtras(trackers?.wifi);
+}
+
+export function withWifiExtras(
+  trackers: Record<string, unknown> | undefined,
+  extras: VaultFieldExtras,
+): Record<string, unknown> {
+  return withVaultFieldExtras(trackers, 'wifi', extras);
+}
+
+export function mergeWifiExtras(local: unknown, remote: unknown): unknown {
+  return mergeVaultFieldExtras(local, remote);
+}
+
+/** A persona's custom fields, its security questions among them.
+ *  Spec: docs/contrib/personas.md (section 4.2) */
+export function personaExtrasOf(trackers: Record<string, unknown> | undefined): VaultFieldExtras {
+  return parseVaultFieldExtras(trackers?.persona);
+}
+
+export function hasPersonaExtras(e: VaultFieldExtras): boolean {
+  return e.fields.length > 0;
+}
+
+export function withPersonaExtras(
+  trackers: Record<string, unknown> | undefined,
+  extras: VaultFieldExtras,
+): Record<string, unknown> {
+  return withVaultFieldExtras(trackers, 'persona', extras);
+}
+
+export function mergePersonaExtras(local: unknown, remote: unknown): unknown {
   return mergeVaultFieldExtras(local, remote);
 }
 

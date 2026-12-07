@@ -5,7 +5,8 @@ import { invalidateDeviceRegistration } from './authStorage';
 import type { SupabaseClient } from '@notes/shared';
 import { createNote, listNotes } from './notesRepo';
 import { db, type LocalNote } from './db';
-import { sync, pushConflictAnswer, writeConflictAnswer, CaptchaRequiredError, DeviceRevokedError, SessionExpiredError, type NoteConflict, type PushHalt } from './sync';
+import { sync, pushConflictAnswer, stillOpen, writeConflictAnswer, CaptchaRequiredError, DeviceRevokedError, SessionExpiredError, type NoteConflict, type PushHalt } from './sync';
+import { announceBodyMerged, editorsLetMerge, hasPendingEditorSave, onBodyMergedElsewhere } from './editorMergeGuard';
 import { PhraseReplacedError } from './phraseReplaced';
 import { reportIfPhraseReplaced } from './identity';
 import { logAuthEvent } from './authDiag';
@@ -23,6 +24,9 @@ import {
 } from './devices';
 import { hasSettingsPulled, hasUnpushedSettings, isPinWrapWithheld, loadLocalSettings, setPendingSettingsTick, settingsKeyEpoch, syncUserSettings, updateLocalSettings, type UserSettings } from './userSettings';
 import { ensureNamedFolder } from './folders';
+import { appZoomSupported } from './appZoom';
+import { manualLockArmed } from './appReLock';
+import { hasLiveExtensionKeys } from './extensionKeys';
 import { cachedPinCredential, clearDuressPin, isOwnPinUpgrade, syncPinCache } from './pin';
 import { saveHeldPinRehash, syncPinWrap } from './pinRecovery';
 import { hasLiveSignIn, isLivePhrase, signInStamp, signedOutSince } from './liveSignIn';
@@ -60,6 +64,35 @@ export const OWN_STORAGE_RETRY_MS = 2 * 60_000;
 /** How long the post-sync retry of waiting files waits after the last one. */
 export function pendingBlobRetryMs(inOwnStorage: boolean): number {
   return inOwnStorage ? OWN_STORAGE_RETRY_MS : PENDING_BLOB_RETRY_MS;
+}
+
+/** Hidden desktop tray pulse: runs ONE lightweight `sync_tick` every 5 min
+ *  strictly on desktop builds that have a paired browser/CLI extension, so
+ *  logins/edits saved in a browser reach the Vault and other browsers without
+ *  opening the main window. Backs off to 30 min after 2 h of zero visibility or
+ *  sync activity and pauses after 8 h idle (and whenever locked/expired). */
+export const HIDDEN_TRAY_SYNC_MS = 5 * 60_000;
+export const HIDDEN_TRAY_IDLE_MS = 30 * 60_000;
+export const HIDDEN_TRAY_SLOW_AFTER_MS = 2 * 60 * 60_000;
+export const HIDDEN_TRAY_PAUSE_AFTER_MS = 8 * 60 * 60_000;
+
+export function shouldRunHiddenTraySync(state: {
+  isDesktop: boolean;
+  hidden: boolean;
+  hasPairedExtension: boolean;
+  sessionExpired: boolean;
+  manualLocked: boolean;
+  now: number;
+  lastSyncAt: number;
+  lastActivityAt: number;
+}): boolean {
+  if (!state.isDesktop || !state.hidden) return false;
+  if (!state.hasPairedExtension) return false;
+  if (state.sessionExpired || state.manualLocked) return false;
+  const idleFor = Math.max(0, state.now - state.lastActivityAt);
+  if (idleFor >= HIDDEN_TRAY_PAUSE_AFTER_MS) return false;
+  const cadence = idleFor >= HIDDEN_TRAY_SLOW_AFTER_MS ? HIDDEN_TRAY_IDLE_MS : HIDDEN_TRAY_SYNC_MS;
+  return state.now - state.lastSyncAt >= cadence;
 }
 
 type Authed = Extract<AuthState, { status: 'authenticated' }>;
@@ -151,7 +184,13 @@ export function useSyncOrchestrator({
   /** Optional listener receiving the raw array each `refresh()` loads from IndexedDB. */
   onNotesLoaded?: (all: LocalNote[]) => void;
 }) {
-  const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [quotaExceeded, setQuotaExceededState] = useState(false);
+  /** Which quota triggered the banner: byte storage (default) or live item count. */
+  const [quotaRefusedReason, setQuotaRefusedReason] = useState<'storage' | 'noteCount'>('storage');
+  const setQuotaExceeded = useCallback<Dispatch<SetStateAction<boolean>>>((value) => {
+    setQuotaExceededState(value);
+    if (value === true) setQuotaRefusedReason('storage');
+  }, []);
   /** ISO timestamp of when the user first exceeded quota (from server). */
   const [quotaExceededSince, setQuotaExceededSince] = useState<string | null>(null);
   const quotaExceededRef = useRef(false);
@@ -183,6 +222,17 @@ export function useSyncOrchestrator({
       return [...q, conflict];
     });
   }, []);
+  /** The queue as the last render held it, for the pruning after a pass. */
+  const conflictQueueRef = useRef(conflictQueue);
+  conflictQueueRef.current = conflictQueue;
+  /** Whether a pass may merge a note's body line by line: never while an
+   *  editor may still change it (typing buffered here or still in its
+   *  debounce, or the note open in another tab), so a merge never lands
+   *  under text about to be saved over it. */
+  const mayMergeBody = useCallback(
+    (noteId: string) => !editingBodyRef.current.has(noteId) && editorsLetMerge(noteId),
+    [editingBodyRef],
+  );
   /** Set when any storage subscription is past_due (card failed).
    *  Surfaces a "your card needs updating" banner. See gap #38. */
   const [storagePastDue, setStoragePastDue] = useState(false);
@@ -209,6 +259,9 @@ export function useSyncOrchestrator({
   const syncInFlightRef = useRef(false);
   const syncQueuedRef = useRef(false);
   const lastSyncAtRef = useRef(0);
+  const hasPairedExtensionRef = useRef<{ pubkey: string; paired: boolean } | null>(null);
+  const lastTrayActivityAtRef = useRef(Date.now());
+  const hiddenPulseRef = useRef(false);
   const runSyncRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -289,7 +342,55 @@ export function useSyncOrchestrator({
     return { copy, remounted: true };
   }, [refresh, isNoteLocked, gateCopy, editingBodyRef, setEditorRevision]);
 
+  /** Notes a line merge rewrote while this tab's editor held typing: shown
+   *  after the next pass instead. And the notes being shown right now, so two
+   *  calls for one note never remount it twice. */
+  const showLaterRef = useRef(new Set<string>());
+  const showingRef = useRef(new Set<string>());
+  /** Show a note a line merge rewrote (in this tab or another): the list and
+   *  a side pane take the row, and the open editor remounts on it when idle.
+   *  Otherwise the next keystroke saves over a row the editor no longer shows
+   *  and becomes a "(conflict)" copy. Never while typing is held. */
+  const showRowIfIdle = useCallback(async (noteId: string) => {
+    const busy = () => editingBodyRef.current.has(noteId) || hasPendingEditorSave(noteId);
+    if (busy()) {
+      showLaterRef.current.add(noteId);
+      return;
+    }
+    if (showingRef.current.has(noteId)) return;
+    showingRef.current.add(noteId);
+    showLaterRef.current.delete(noteId);
+    try {
+      const all = await refresh();
+      if (busy()) {
+        showLaterRef.current.add(noteId);
+        return;
+      }
+      if (noteId !== selectedIdRef.current) return;
+      const after = all.find((n) => n.id === noteId);
+      const shown = openEditorBody(noteId);
+      if (!after || shown === undefined || after.body === shown) return;
+      keepFocusOnRemount();
+      setEditorRevision((r) => r + 1);
+    } finally {
+      showingRef.current.delete(noteId);
+    }
+  }, [refresh, editingBodyRef, keepFocusOnRemount, setEditorRevision]);
+  /** A line merge this tab landed: other tabs, and this tab's own open editor
+   *  at once rather than at the end of the pass. */
+  // Through a ref: runSync and the poller keep their dependency lists short
+  // on purpose (see selectedIdRef), and the props this reads may not be stable.
+  const showRowIfIdleRef = useRef(showRowIfIdle);
+  showRowIfIdleRef.current = showRowIfIdle;
+  const onBodyMerged = useCallback((noteId: string) => {
+    announceBodyMerged(noteId);
+    void showRowIfIdleRef.current(noteId);
+  }, []);
+  useEffect(() => onBodyMergedElsewhere((noteId) => void showRowIfIdleRef.current(noteId)), []);
+
   const runSync = useCallback(async () => {
+    const hiddenPulse = hiddenPulseRef.current;
+    hiddenPulseRef.current = false;
     if (isDemoMode() || isLocalOnly()) return;
     if (!navigator.onLine) return;
     // A pass belongs to the live sign-in. One that would start after a
@@ -370,7 +471,7 @@ export function useSyncOrchestrator({
       // Captured before the pass: a wipe that lands while it runs makes its
       // pull stale, and the mark below is then refused (pullState.ts).
       const wipeGen = wipeGenerationNow();
-      const syncResult = await sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, onBatch, onPushError, enqueueConflict, { wantCustodial: auth.isCustodial === true });
+      const syncResult = await sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, onBatch, onPushError, enqueueConflict, { wantCustodial: auth.isCustodial === true, mayMergeBody, onBodyMerged });
       const tick = syncResult.ran ? consumeLastSyncTick(auth.pubkey) : null;
       if (!liveNow()) return;
       passRan = syncResult.ran;
@@ -379,8 +480,16 @@ export function useSyncOrchestrator({
       // the pass goes on: the sweep below is what removes deleted files from
       // Storage, and the quota read is what lifts the banner (beta #204 item 1).
       const refusedOnQuota = syncResult.quotaRefused === true;
-      if (refusedOnQuota) setQuotaExceeded(true);
+      if (refusedOnQuota) {
+        setQuotaExceededState(true);
+        setQuotaRefusedReason(syncResult.quotaRefusedReason ?? 'storage');
+      }
       if (tick) {
+        hasPairedExtensionRef.current = {
+          pubkey: auth.pubkey,
+          paired: tick.data.ext_sig.length > 0 || tick.data.inbox_count > 0,
+        };
+        if (tick.data.inbox_count > 0) lastTrayActivityAtRef.current = Date.now();
         emitProTick({
           pubkey: auth.pubkey,
           isPro: tick.data.is_pro,
@@ -554,7 +663,7 @@ export function useSyncOrchestrator({
             // the notes themselves are still local-only (dirty: 1). If the
             // user signs out before the next sync pass, re-login sees the
             // flag, skips seeding, and the app is empty.
-            await sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, undefined, onPushError);
+            await sync(supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, undefined, onPushError, undefined, { mayMergeBody, onBodyMerged });
             // Against the cache, like every other settings write: a whole
             // object taken before the sync above could drop what it pulled.
             effective = updateLocalSettings((prev) => ({ ...prev, welcomeNoteSeeded: true }));
@@ -614,7 +723,25 @@ export function useSyncOrchestrator({
       // and the 30 s poller was paying it on every idle tick (#130).
       // A mutex-skipped pass (ran: false) proves nothing and skips too.
       if (syncResult.ran && syncResult.changed) {
+        lastTrayActivityAtRef.current = Date.now();
         const all = await refresh();
+        // A queued conflict whose note moved on since (a later pass merged
+        // it, it synced, it was deleted) asks about a version that is gone:
+        // it leaves the queue. One being answered right now stays.
+        const queued = conflictQueueRef.current;
+        if (queued.length > 0) {
+          const rows = await db.notes.bulkGet(queued.map((c) => c.noteId));
+          const open = (c: NoteConflict, i: number): boolean => {
+            const row = rows[i];
+            return stillOpen(c, row) && (row.dirty === 1 || row.dirty === 2) && row.deleted === 0;
+          };
+          // By the queued object, so a conflict queued for the same note since
+          // the read (a newer pass, the Move banner) stays.
+          const gone = new Set(queued.filter((c, i) => !resolvingConflictsRef.current.has(c.noteId) && !open(c, i)));
+          if (gone.size > 0 && liveNow()) {
+            setConflictQueue((q) => q.filter((c) => !gone.has(c) || resolvingConflictsRef.current.has(c.noteId)));
+          }
+        }
         // A pull that rewrote the OPEN note leaves the mounted editor
         // showing pre-pull content: Editor reads `value` at construction
         // only, so editing the stale view forks from the newer server
@@ -631,7 +758,8 @@ export function useSyncOrchestrator({
           openNoteId &&
           openNoteId === selectedIdRef.current &&
           openNoteBefore &&
-          !editingBodyRef.current.has(openNoteId)
+          !editingBodyRef.current.has(openNoteId) &&
+          !hasPendingEditorSave(openNoteId)
         ) {
           // A body the editor wrote itself during the pass is no reason:
           // a drawing's canvas saves with no editor focus, and a remount
@@ -645,6 +773,9 @@ export function useSyncOrchestrator({
           }
         }
       }
+      // A line merge that met typing in this tab: the pass flushed the
+      // buffer, so the note can be shown now unless typing goes on.
+      for (const id of [...showLaterRef.current]) void showRowIfIdleRef.current(id);
       // Signal image components to retry any downloads that failed earlier
       // (e.g. images uploaded from another device whose blobs arrived mid-sync).
       window.dispatchEvent(new Event('privacynotes:sync-complete'));
@@ -702,7 +833,17 @@ export function useSyncOrchestrator({
                   copyMaxAt: tick.data.ext_copy_max_at,
                 }
               : null;
-            if (extWm && ext.canSkipExtensionTick(auth.pubkey, extWm, orgDeps, loadLocalSettings().extensionKeys)) {
+            if (
+              extWm &&
+              ext.canSkipExtensionTick(
+                auth.pubkey,
+                extWm,
+                orgDeps,
+                loadLocalSettings().extensionKeys,
+                Date.now(),
+                hiddenPulse ? { allowPeriodicSkip: true } : undefined,
+              )
+            ) {
               return;
             }
             const result = await ext.runExtensionSync({
@@ -761,9 +902,11 @@ export function useSyncOrchestrator({
                 ext.recordExtensionTick(auth.pubkey, extWm, orgDeps, loadLocalSettings().extensionKeys);
               } else {
                 ext.clearExtensionTick();
+                lastTrayActivityAtRef.current = Date.now();
               }
             }
             if (result.adopted > 0) {
+              lastTrayActivityAtRef.current = Date.now();
               await refresh();
               if (!liveNow()) return;
               if (!refusedOnQuota && !passHalt) syncQueuedRef.current = true;
@@ -786,9 +929,11 @@ export function useSyncOrchestrator({
                 publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
                 if (q.quotaExceededSince) {
                   setQuotaExceeded(true);
+                  setQuotaRefusedReason('storage');
                   setQuotaExceededSince(q.quotaExceededSince);
                 } else if (!refusedOnQuota) {
                   setQuotaExceeded(false);
+                  setQuotaRefusedReason('storage');
                   setQuotaExceededSince(null);
                 }
               })
@@ -838,9 +983,11 @@ export function useSyncOrchestrator({
           publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
           if (q.quotaExceededSince) {
             setQuotaExceeded(true);
+            setQuotaRefusedReason('storage');
             setQuotaExceededSince(q.quotaExceededSince);
           } else if (!refusedOnQuota) {
             setQuotaExceeded(false);
+            setQuotaRefusedReason('storage');
             setQuotaExceededSince(null);
           }
         };
@@ -866,12 +1013,14 @@ export function useSyncOrchestrator({
               publishShareLimit(auth.isPro ?? false, q.maxTotalBytes);
               if (q.quotaExceededSince) {
                 setQuotaExceeded(true);
+                setQuotaRefusedReason('storage');
                 setQuotaExceededSince(q.quotaExceededSince);
               } else if (!refusedOnQuota) {
                 // Storage back under quota - clear the banner. Fixes #69. Not
                 // after a pass the server refused a note on: that refusal is
                 // newer news than an unset stamp.
                 setQuotaExceeded(false);
+                setQuotaRefusedReason('storage');
                 setQuotaExceededSince(null);
               }
             })
@@ -1009,7 +1158,7 @@ export function useSyncOrchestrator({
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, auth.isPro, auth.isCustodial, refresh, forceSignOut, enqueueConflict]);
+  }, [supabase, auth.pubkey, auth.encryptionKey, auth.deviceId, auth.isPro, auth.isCustodial, refresh, forceSignOut, enqueueConflict, mayMergeBody, onBodyMerged]);
   runSyncRef.current = runSync;
 
   /** Resolve a queued note conflict. Called from ConflictModal. */
@@ -1128,7 +1277,10 @@ export function useSyncOrchestrator({
   // manual refresh (GitHub #45). Skip ticks while the tab is hidden to
   // save battery; fire immediately on visibilitychange→visible instead.
   useEffect(() => {
-    const onOnline = () => void runSync();
+    const onOnline = () => {
+      lastTrayActivityAtRef.current = Date.now();
+      void runSync();
+    };
     window.addEventListener('online', onOnline);
 
     // "Files on wifi only": the moment wifi returns, drain the held
@@ -1146,10 +1298,44 @@ export function useSyncOrchestrator({
     // token twice a minute until the user signs out (production,
     // 2026-11-02). Coming back online or to the window still runs a pass,
     // and a pass that works clears the modal.
-    const tick = () => { if (!document.hidden && !sessionExpiredRef.current) void runSync(); };
+    // While hidden, skip polling on web/mobile; on desktop apps with a paired
+    // browser/CLI extension, pulse every 5 min (with idle backoff) so extension
+    // saves and edits sync even while PrivacyNotes sits in the tray.
+    const tick = () => {
+      if (sessionExpiredRef.current) return;
+      if (!document.hidden) {
+        lastTrayActivityAtRef.current = Date.now();
+        void runSync();
+        return;
+      }
+      if (isSyncPaused()) return;
+      const pairedRecord = hasPairedExtensionRef.current;
+      const hasPairedExtension =
+        pairedRecord && pairedRecord.pubkey === auth.pubkey
+          ? pairedRecord.paired
+          : hasLiveExtensionKeys(loadLocalSettings().extensionKeys);
+      if (
+        shouldRunHiddenTraySync({
+          isDesktop: appZoomSupported(),
+          hidden: document.hidden,
+          hasPairedExtension,
+          sessionExpired: sessionExpiredRef.current,
+          manualLocked: manualLockArmed(),
+          now: Date.now(),
+          lastSyncAt: lastSyncAtRef.current,
+          lastActivityAt: lastTrayActivityAtRef.current,
+        })
+      ) {
+        hiddenPulseRef.current = true;
+        void runSync();
+      }
+    };
     const interval = setInterval(tick, SYNC_POLL_MS);
 
-    const onVisibility = () => { if (!document.hidden) void runSync(); };
+    const onVisibility = () => {
+      lastTrayActivityAtRef.current = Date.now();
+      if (!document.hidden) void runSync();
+    };
     document.addEventListener('visibilitychange', onVisibility);
 
     // Desktop apps and side-by-side browser windows stay `document.hidden === false`
@@ -1159,6 +1345,7 @@ export function useSyncOrchestrator({
     const FOCUS_SYNC_MIN_GAP_MS = 5_000;
     const onFocus = () => {
       if (document.hidden || sessionExpiredRef.current) return;
+      lastTrayActivityAtRef.current = Date.now();
       if (Date.now() - lastSyncAtRef.current < FOCUS_SYNC_MIN_GAP_MS) return;
       void runSync();
     };
@@ -1171,7 +1358,7 @@ export function useSyncOrchestrator({
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onFocus);
     };
-  }, [runSync]);
+  }, [runSync, auth.pubkey]);
 
   return {
     refresh,
@@ -1180,6 +1367,8 @@ export function useSyncOrchestrator({
     resolveConflict,
     quotaExceeded,
     setQuotaExceeded,
+    quotaRefusedReason,
+    setQuotaRefusedReason,
     quotaExceededSince,
     setQuotaExceededSince,
     sessionExpired,

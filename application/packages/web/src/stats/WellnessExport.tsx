@@ -9,7 +9,7 @@ import { detectPlatform } from '../devices';
 import { proUnlocked } from '../demo';
 import { SETTINGS_HELP } from '../settingsUI';
 import { FIELD_CLASS, Select } from '../ui';
-import { toLocalIso } from '../notesViewUtils';
+import { toLocalIso, type GateExport } from '../notesViewUtils';
 import type { RangeId } from '../wellnessTypes';
 import { buildWellnessModel, levelLabel, trackerName } from './wellnessModel';
 import { trackerCsv } from '../trackerCsv';
@@ -32,9 +32,11 @@ export type ExportRow = ComponentType<{
  * places agree on what "the last 30 days" holds.
  * Spec: docs/internal/specs/wellness-statistics.md (section 3)
  */
-export function WellnessExportTab({ notes, isNoteLocked, trackerSettings, factors = NO_FACTORS, medications, isPro, onOpenUpgrade, Row }: {
+export function WellnessExportTab({ notes, isNoteLocked, gateExport, trackerSettings, factors = NO_FACTORS, medications, isPro, onOpenUpgrade, Row }: {
   notes: LocalNote[];
   isNoteLocked: (n: LocalNote) => boolean;
+  /** The fresh-PIN gate of the other exports: a file waits for it when a journal it writes is protected. */
+  gateExport: GateExport;
   trackerSettings: TrackerSettings;
   factors?: FactorDef[];
   medications: MedicationTemplate[];
@@ -67,6 +69,11 @@ export function WellnessExportTab({ notes, isNoteLocked, trackerSettings, factor
     [unlocked, stats, medications, t, model],
   );
   const definitions = useMemo(() => ({ customTrackers: trackerSettings.customTrackers, medications, factors }), [trackerSettings, medications, factors]);
+  // The journals a file writes: those of the range the app shows, out of the Trash.
+  const carried = useMemo(
+    () => journalsInRange(notes, model.range).filter((n) => n.deleted !== 1 && n.trashed !== 1 && !isNoteLocked(n)),
+    [notes, model.range, isNoteLocked],
+  );
 
   const handleExportJSON = useCallback(async () => {
     const json = exportTrackerJSON(notes, model.range.from, model.range.to, isNoteLocked, definitions);
@@ -100,14 +107,14 @@ export function WellnessExportTab({ notes, isNoteLocked, trackerSettings, factor
     if (detectPlatform() === 'web') {
       // link-ok: blank print window populated synchronously with generated HTML
       const w = window.open('', '_blank');
-      if (w) { w.document.write(html); w.document.close(); }
-    } else {
-      // The webview cannot open a print window; the report saves as HTML the
-      // person opens and prints in a browser.
-      const saved = await saveBlob(new Blob([html], { type: 'text/html' }), `privacy-notes-doctor-report-${toLocalIso(new Date())}.html`);
-      if (saved.ok) setSaveFailed(false);
-      else if (saved.reason === 'failed') setSaveFailed(true);
+      if (w) { w.document.write(html); w.document.close(); return; }
+      // A blocked window (after a PIN ask the click no longer counts): it saves instead.
     }
+    // The webview cannot open a print window; the report saves as HTML the
+    // person opens and prints in a browser.
+    const saved = await saveBlob(new Blob([html], { type: 'text/html' }), `privacy-notes-doctor-report-${toLocalIso(new Date())}.html`);
+    if (saved.ok) setSaveFailed(false);
+    else if (saved.reason === 'failed') setSaveFailed(true);
   }, [unlocked, stats, medications, model, t, onOpenUpgrade]);
 
   const glyph = (G: typeof Sparkle) => <G size={20} aria-hidden="true" />;
@@ -130,9 +137,9 @@ export function WellnessExportTab({ notes, isNoteLocked, trackerSettings, factor
         <p className={SETTINGS_HELP}>{t('wellness.empty.title')}</p>
       ) : (
         <div className="space-y-1.5">
-          <Row setting="wellness.doctorReport" title={t('wellness.export.doctorPDF')} description={t('wellness.export.doctorDesc')} glyph={glyph(FilePdf)} pro={!isPro} onClick={() => void handleReport()} />
-          <Row setting="wellness.json" title={t('wellness.export.downloadJSON')} description={t('wellness.export.jsonDesc')} glyph={glyph(BracketsCurly)} onClick={() => void handleExportJSON()} />
-          <Row setting="wellness.csv" title={t('wellness.export.downloadCSV')} description={t('wellness.export.csvDesc')} glyph={glyph(FileCsv)} onClick={() => void handleExportCSV()} />
+          <Row setting="wellness.doctorReport" title={t('wellness.export.doctorPDF')} description={t('wellness.export.doctorDesc')} glyph={glyph(FilePdf)} pro={!isPro} onClick={() => void (unlocked ? gateExport(carried, handleReport) : handleReport())} />
+          <Row setting="wellness.json" title={t('wellness.export.downloadJSON')} description={t('wellness.export.jsonDesc')} glyph={glyph(BracketsCurly)} onClick={() => void gateExport(carried, handleExportJSON)} />
+          <Row setting="wellness.csv" title={t('wellness.export.downloadCSV')} description={t('wellness.export.csvDesc')} glyph={glyph(FileCsv)} onClick={() => void gateExport(carried, handleExportCSV)} />
           <Row setting="wellness.aiPrompt" title={copied ? t('shell:vaultItem.copied') : t('wellness.export.copyAIPrompt')} description={t('wellness.export.aiPromptDesc')} glyph={glyph(Sparkle)} pro={!isPro} onClick={handleCopyAIPrompt} />
         </div>
       )}

@@ -144,12 +144,19 @@ export default function NoteLocationMap({
         if (hasRoute) {
           const start = track.points[0]!;
           const end = track.points[track.points.length - 1]!;
-          new Marker({ element: makeDotElement('#16a34a', 12, 'Start') })
-            .setLngLat([start[1], start[0]])
-            .addTo(map);
-          new Marker({ element: makeDotElement('#dc2626', 12, 'Finish') })
-            .setLngLat([end[1], end[0]])
-            .addTo(map);
+          const isLoop = Math.abs(start[0] - end[0]) < 0.0002 && Math.abs(start[1] - end[1]) < 0.0002;
+          if (isLoop) {
+            new Marker({ element: makeDotElement('linear-gradient(135deg, #16a34a 50%, #dc2626 50%)', 13, 'Start / Finish') })
+              .setLngLat([start[1], start[0]])
+              .addTo(map);
+          } else {
+            new Marker({ element: makeDotElement('#16a34a', 12, 'Start') })
+              .setLngLat([start[1], start[0]])
+              .addTo(map);
+            new Marker({ element: makeDotElement('#dc2626', 12, 'Finish') })
+              .setLngLat([end[1], end[0]])
+              .addTo(map);
+          }
         }
         for (const w of track.waypoints ?? []) {
           const tip = w.name ? (w.ele !== undefined ? `${w.name} (${formatTrackElevation(w.ele)})` : w.name) : undefined;

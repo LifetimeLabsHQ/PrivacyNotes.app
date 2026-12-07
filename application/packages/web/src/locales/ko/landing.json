@@ -23,10 +23,11 @@
   "hero": {
     "badge": "오픈소스, 검증 가능",
     "headline": "<rotate /><br />하나의 앱.<stroke>암호화.</stroke>",
-    "headlineSr": "나만의 노트, 할 일, 비밀번호, SSH 키, 신용카드, 저널, 기분, 복약, 파일, 캘린더, 연락처, 북마크, 웹 스크랩, Markdown. 하나의 앱. 암호화.",
+    "headlineSr": "나만의 노트, 할 일, 캔버스, 비밀번호, SSH 키, 신용카드, 저널, 기분, 복약, 파일, 캘린더, 연락처, 북마크, 웹 클리퍼, Markdown. 하나의 앱. 암호화.",
     "rotate": {
       "notes": "나만의 <w>노트</w>.",
       "tasks": "나만의 <w>할 일</w>.",
+      "canvas": "나만의 <w>캔버스</w>.",
       "vault": "나만의 <w>비밀번호</w>.",
       "sshKeys": "나만의 <w>SSH 키</w>.",
       "cards": "나만의 <w>신용카드</w>.",
@@ -40,7 +41,7 @@
       "clipper": "나만의 <w>웹 스크랩</w>.",
       "markdown": "나만의 <w>Markdown</w>."
     },
-    "subhead": "노트, 할 일, 비밀번호, 저널, 파일, 캘린더, 연락처, 북마크에 기분과 복약 기록까지. 하나의 비공개 앱이에요.",
+    "subhead": "노트, 할 일, 캔버스, 비밀번호, 저널, 파일, 캘린더, 연락처, 북마크에 기분과 복약 기록까지. 하나의 비공개 앱이에요.",
     "tryDemo": "데모 체험하기",
     "microcopy": "평생 무료. 신용카드 불필요. Google, Apple, GitHub 또는 복구 문구만으로 로그인.",
     "alreadyHaveVault": "이미 보관함이 있나요? 로그인",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "7시간 잔 다음 날이 가장 좋은 날이에요"
+    },
+    "canvas": {
+      "meta": "마인드맵 · 노드 5개",
+      "root": "리스본 여행",
+      "b1": "경로",
+      "b2": "음식",
+      "b3": "짐 싸기",
+      "b4": "지도",
+      "step1": "날짜 정하기",
+      "step2": "숙소 예약",
+      "step3": "짐 꾸리기"
+    },
+    "spaces": {
+      "label": "활성 공간"
     }
+  },
+  "canvas": {
+    "tileBlurb": "마인드맵, 순서도, 보드, 무드보드, Excalidraw 드로잉과 손으로 그린 낙서. 기기에서 암호화되고, 검색할 수 있고, 모든 플랜에서 무료예요.",
+    "modesLabel": "캔버스 미리보기 모드",
+    "freeBadge": "모든 플랜에서 무료",
+    "mindRoot": "출시 계획",
+    "mindBranch1": "UX",
+    "mindBranch2": "문서",
+    "mindBranch3": "QA",
+    "mindBranch4": "릴리스",
+    "flowStart": "새 아이디어",
+    "flowCheck": "범위가 명확한가요?",
+    "flowYes": "만들기",
+    "flowNo": "먼저 스케치",
+    "moodNoteTitle": "따뜻한 종이",
+    "moodNoteBody": "부드러운 잉크, 선명한 가장자리, 차분한 대비.",
+    "moodTask1": "팔레트 고르기",
+    "moodTask2": "다크 모드 테스트",
+    "moodDoodleLabel": "프리핸드"
+  },
+  "spaces": {
+    "tileName": "여러 공간",
+    "tileBlurb": "라이브러리를 최대 6개의 공간으로 나누고, 공간마다 이름, 아이콘, 필터링된 캘린더, 색상 테마를 정하세요. 암호화된 라이브러리는 하나, 한 번에 보이는 화면도 하나예요.",
+    "switcherLabel": "공간 미리보기",
+    "chipSix": "최대 6개 공간",
+    "chipIcons": "사용자 지정 아이콘",
+    "chipThemes": "공간별 테마",
+    "chipCalendars": "필터링된 캘린더",
+    "chipHide": "삭제 없이 숨기기",
+    "chipOneKey": "암호화된 라이브러리 하나",
+    "study": "공부",
+    "sideProject": "사이드 프로젝트",
+    "foldersLabel": "표시되는 폴더",
+    "calendarLabel": "캘린더 필터",
+    "themeLabel": "공간 테마",
+    "footerNote": "같은 암호화 라이브러리 · Pro의 보기 필터",
+    "allFolders": "집, 레시피, 4분기 출시, 고객, 읽을거리, 리스본",
+    "allEvent": "구독한 모든 캘린더 + 공간 점",
+    "allTheme": "기본 테마",
+    "personalFolders": "집, 레시피, 미분류",
+    "personalEvent": "치과 · 09:30",
+    "personalTheme": "웜 크림",
+    "workFolders": "4분기 출시, 고객, 청구서",
+    "workEvent": "팀 회의 · 14:00",
+    "workTheme": "슬레이트 블루",
+    "studyFolders": "생물학, 플래시카드, 논문",
+    "studyEvent": "연구실 세미나 · 11:00",
+    "studyTheme": "포레스트 그린",
+    "sideProjectFolders": "Roadmap, 스케치, 릴리스",
+    "sideProjectEvent": "베타 마감 · 금",
+    "sideProjectTheme": "앰버 페이퍼",
+    "travelFolders": "리스본, 항공편, 짐 싸기",
+    "travelEvent": "항공편 · 금 08:40",
+    "travelTheme": "오션 틸"
   },
   "announcement": {
     "ossText": "오픈소스가 되었어요: 전체 클라이언트 코드. 웹, 데스크톱, 모바일.",
@@ -136,6 +205,22 @@
     "sampleTask2": "블로그 글 초안 쓰기",
     "sampleTag": "#뚝딱뚝딱",
     "saving": "저장 중"
+  },
+  "sweep": {
+    "kicker": "전과 후",
+    "heading": "빅테크 앱 20개. 아니면 단 하나.",
+    "sub": "계속 스크롤해서 휴지통으로 쓸어 담으세요.",
+    "countApps_other": "앱 {{count}}개",
+    "trashCount": "휴지통 ({{count}})",
+    "afterBody": "앱 스무 개 대신 하나, 기기에서 암호화돼요. 평생 무료, 또는 Pro 한 번 결제.",
+    "afterBadge": "빅테크 앱 20개를 휴지통으로 이동했어요",
+    "running_other": "실행 중인 앱 {{count}}개",
+    "trashAria": "전과 후 미리보기 전환",
+    "catBackups": "백업",
+    "catPdf": "PDF 편집기",
+    "catPageScan": "페이지 스캔",
+    "catVoice": "음성 메모",
+    "catGpx": "GPX 경로"
   },
   "cli": {
     "kicker": "AI 에이전트를 위한 PrivacyNotes CLI",
@@ -353,7 +438,7 @@
   },
   "pricing": {
     "freeSubLabel": "신용카드도, 시간제한도 없어요.",
-    "freeAllPillars": "노트, 할 일, 비밀번호, 저널, 파일, 캘린더, 연락처, 북마크, 그리고 기분과 복약 기록",
+    "freeAllPillars": "노트, 할 일, 캔버스, 비밀번호, 저널, 파일, 캘린더, 연락처, 북마크, 그리고 기분과 복약 기록",
     "freeSync": "기기 2대 동기화",
     "freeVault": "50 MB 저장 공간, 파일당 5 MB",
     "freeImport": "가져오기와 내보내기, Keep과 Obsidian 포함",
@@ -441,10 +526,13 @@
     "usKicker": "이 모든 게 앱 하나에, 기기에서 암호화돼요.",
     "usFreeBig": "평생 무료",
     "usProOnce": "한 번 결제, 평생 내 것",
-    "usProLine": "모든 기기, 노트마다 50개 버전, PIN으로 잠그는 노트, 웰니스 인사이트, 1 GB 저장 공간(무료의 20배). 추가 공간은 연 ${{price}}부터이고, 저희가 매년 청구하는 건 이것뿐이에요."
+    "usProLine": "모든 기기, 최대 6개의 사용자 지정 공간, 노트마다 50개 버전, PIN으로 잠그는 노트, 웰니스 인사이트, 1 GB 저장 공간(무료의 20배). 추가 공간은 연 ${{price}}부터이고, 저희가 매년 청구하는 건 이것뿐이에요."
   },
   "extras": {
     "kicker": "그리고 또",
+    "canvasBoards": "마인드맵, 순서도, 보드",
+    "freehandDoodles": "드로잉과 자유 낙서",
+    "multipleSpaces": "최대 6개의 사용자 지정 공간",
     "fileVault": "암호화 파일 보관함",
     "passwordVault": "비밀번호 보관함",
     "cardStorage": "신용카드 보관",

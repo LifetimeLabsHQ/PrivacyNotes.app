@@ -489,6 +489,46 @@ export function ownStorageBackend(account: string, ours: BlobBackend): BlobBacke
     },
     overwrite: async (uuid, sealed) => (await pick()).overwrite(uuid, sealed),
     get: async (uuid) => (await pick()).get(uuid),
+    getRange: async (uuid, range) => {
+      const b = await pick();
+      return b.getRange ? b.getRange(uuid, range) : undefined;
+    },
+    canMultipart: async () => {
+      const b = await pick();
+      return b.canMultipart ? b.canMultipart() : Boolean(b.multipart);
+    },
+    multipart: {
+      create: async (uuid, size, parts, opts) => {
+        const b = await pick();
+        if (!b.multipart) {
+          const { BlobError } = await import('./blobStore');
+          throw new BlobError('too_large', 'Multipart uploads are not supported on this storage target');
+        }
+        return b.multipart.create(uuid, size, parts, opts);
+      },
+      uploadPart: async (uuid, uploadId, partNumber, body, sha256, signal) => {
+        const b = await pick();
+        if (!b.multipart) {
+          const { BlobError } = await import('./blobStore');
+          throw new BlobError('too_large', 'Multipart uploads are not supported on this storage target');
+        }
+        return b.multipart.uploadPart(uuid, uploadId, partNumber, body, sha256, signal);
+      },
+      complete: async (uuid, uploadId, parts, signal) => {
+        const b = await pick();
+        if (!b.multipart) {
+          const { BlobError } = await import('./blobStore');
+          throw new BlobError('too_large', 'Multipart uploads are not supported on this storage target');
+        }
+        await b.multipart.complete(uuid, uploadId, parts, signal);
+        changed();
+      },
+      abort: async (uuid, uploadId) => {
+        const b = await pick();
+        if (!b.multipart) return;
+        await b.multipart.abort(uuid, uploadId);
+      },
+    },
     remove: async (uuids) => {
       const result = await (await pick()).remove(uuids);
       if (result.removed.length > 0) changed();
@@ -710,6 +750,16 @@ function closedBackend(why: ClosedWhy): BlobBackend {
     put: refuse,
     overwrite: refusal,
     get: refuse,
+    getRange: (uuid) => refuse(uuid),
+    // Stay false while closed so 51-100 MB uploads keep taking the local-first path
+    // instead of failing through uploadChunkedAttachment with nothing kept on disk.
+    canMultipart: async () => false,
+    multipart: {
+      create: (uuid, _size, _parts, opts) => (opts?.overwrite ? refusal() : refuse(uuid)),
+      uploadPart: (uuid) => refuse(uuid),
+      complete: (uuid) => refuse(uuid),
+      abort: refusal,
+    },
     remove: async (uuids) => ({ removed: [], failed: [...uuids] }),
     exists: async () => null,
     list: async (): Promise<BlobEntry[] | null> => null,
@@ -888,15 +938,8 @@ async function pinnedTarget(account: string): Promise<{ files: BlobBackend; obje
   const { storageStatus } = await import('./ownStorageNative');
   const status = await storageStatus().catch(() => null);
   if (!status || status.pinned?.account !== account || status.secret === 'none' || status.secret === 'refused') return null;
-  const { objectStore } = await import('./ownStorageObjects');
-  if (status.pinned.kind === 'webdav') {
-    const [{ webdavBackend }, { nativeS3Transport }] = await Promise.all([import('./webdavBackend'), import('./s3Transport')]);
-    const transport = nativeS3Transport(account, 'pinned');
-    return { files: webdavBackend(account, transport), objects: objectStore(transport, account, 'webdav') };
-  }
-  const { s3Backend, nativeS3Transport } = await import('./s3Backend');
-  const transport = nativeS3Transport(account, 'pinned');
-  return { files: s3Backend(account, transport), objects: objectStore(transport, account, 's3') };
+  const [{ openStores }, { nativeS3Transport }] = await Promise.all([import('./ownStorageKind'), import('./s3Transport')]);
+  return openStores(status.pinned.kind, account, nativeS3Transport(account, 'pinned'));
 }
 
 /**
@@ -1145,19 +1188,11 @@ async function storeOf(account: string, record: StorageRecord): Promise<OwnStora
     if (status.secret === 'refused') return closed('refused');
     if (status.secret === 'none') return closed('no-secret');
     const choice: Extract<OwnStorageChoice, { use: 'bucket' }> = { use: 'bucket', backend: null as unknown as BlobBackend, objects: null as unknown as ObjectStore };
-    const { objectStore } = await import('./ownStorageObjects');
-    if (record.kind === 'webdav') {
-      // PR 5: the command answers a password it was refused with 401 (rule 15).
-      const [{ webdavBackend }, { nativeS3Transport }] = await Promise.all([import('./webdavBackend'), import('./s3Transport')]);
-      const transport = lookAgainOnRefusal(account, nativeS3Transport(account, 'pinned'), choice, (a) => a.status === 401);
-      choice.backend = webdavBackend(account, transport);
-      choice.objects = objectStore(transport, account, 'webdav');
-      return choice;
-    }
-    const { s3Backend, nativeS3Transport } = await import('./s3Backend');
-    const transport = lookAgainOnRefusal(account, nativeS3Transport(account, 'pinned'), choice, (a) => a.status === 403 && a.s3Code === 'SignatureDoesNotMatch');
-    choice.backend = s3Backend(account, transport);
-    choice.objects = objectStore(transport, account, 's3');
+    const [{ openStores, secretRefused }, { nativeS3Transport }] = await Promise.all([import('./ownStorageKind'), import('./s3Transport')]);
+    const transport = lookAgainOnRefusal(account, nativeS3Transport(account, 'pinned'), choice, (a) => secretRefused(record.kind, a));
+    const stores = await openStores(record.kind, account, transport);
+    choice.backend = stores.files;
+    choice.objects = stores.objects;
     return choice;
   }
   // The web dev build reaches S3 only: WebDAV runs only through the command (PR 5). The hosted web app reaches no
@@ -1165,8 +1200,7 @@ async function storeOf(account: string, record: StorageRecord): Promise<OwnStora
   if (record.kind !== 's3' || /* web developer build: stays at release B */ !import.meta.env.DEV) return closed('other-kind');
   const secret = st().webSecrets.get(account);
   if (!secret) return closed('no-secret');
-  const [{ s3Backend }, { signedS3Transport }, { objectStore }] = await Promise.all([import('./s3Backend'), import('./s3SignedTransport'), import('./ownStorageObjects')]);
-  const target = { endpoint: record.endpoint, bucket: record.bucket, region: record.region, style: record.style, keyId: record.keyId };
-  const transport = signedS3Transport(target, secret, account);
-  return { use: 'bucket', backend: s3Backend(account, transport), objects: objectStore(transport, account, 's3') };
+  const [{ openStores, s3Target }, { signedS3Transport }] = await Promise.all([import('./ownStorageKind'), import('./s3SignedTransport')]);
+  const stores = await openStores('s3', account, signedS3Transport(s3Target(record), secret, account));
+  return { use: 'bucket', backend: stores.files, objects: stores.objects };
 }

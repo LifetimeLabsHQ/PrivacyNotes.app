@@ -17,11 +17,12 @@
 
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { isImeComposing } from './imeComposing';
+import { useIsTouchDevice } from './useIsMobile';
 import { useTranslation } from 'react-i18next';
 import { useEscapeToClose } from './useEscapeToClose';
 import { useKeyboardRect } from './useKeyboardOpen';
 import { NO_TEXT_ASSIST } from './formFields';
-import { Button, CloseButton, Popover, TextField } from './ui';
+import { Button, ButtonRow, CloseButton, Popover, TextField } from './ui';
 import { CaretDown, CaretRight } from './icons';
 import { getMarkRange } from '@tiptap/core';
 import { looksLikeUrl, normalizeUrl } from './editorLinks';
@@ -184,6 +185,7 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
     onClose();
   }
 
+  const isTouch = useIsTouchDevice();
   const hasSelection = from !== to;
   const isEditing = !!existingHref;
 
@@ -230,6 +232,8 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
         </div>
       )}
 
+      {(!isTouch || title.trim().length > 0) && (
+      <>
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
@@ -257,17 +261,10 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
           />
         </div>
       )}
+      </>
+      )}
 
-      <div className="flex flex-wrap items-center gap-2 mt-4">
-        {isEditing && (
-          <Button
-            action="remove"
-            variant="danger"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={remove}
-          />
-        )}
-        <div className="flex-1" />
+      <ButtonRow className="mt-4">
         <Button
           action="cancel"
           onMouseDown={(e) => e.preventDefault()}
@@ -281,7 +278,15 @@ export function LinkSheet({ editor, isMobile, anchorRef, onClose }: Props) {
         >
           {isEditing ? t('link.update') : t('link.apply')}
         </Button>
-      </div>
+        {isEditing && (
+          <Button
+            action="remove"
+            variant="danger"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={remove}
+          />
+        )}
+      </ButtonRow>
     </>
   );
 

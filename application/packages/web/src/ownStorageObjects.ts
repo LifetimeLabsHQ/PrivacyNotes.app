@@ -20,13 +20,15 @@
 import { BlobError } from './blobStore';
 import { isDemoMode } from './demo';
 import { isUnsyncedLocalVault, LocalOnlyNetworkBlockedError } from './localOnly';
+import type { Kind } from './ownStorageForm';
 import type { StorageAnswer, StorageFolder, StorageObject, StorageOp } from './ownStorageNative';
 import { instant, noAnswer } from './ownStorageAnswers';
+import { isGone } from './ownStorageKind';
 import { folderKey, parseObjectName, shardOf } from './ownStorageNames';
 import { parseCommonPrefixes, parseListing } from './s3Backend';
 import { recordStorageFault } from './syncFaults';
 import type { S3Transport } from './s3Transport';
-import { parseMultistatus } from './webdavListing';
+import { parseMultistatus, withoutTrailingSlashes } from './webdavListing';
 
 export interface ObjectEntry {
   name: string;
@@ -106,7 +108,7 @@ function foldersOf(object: StorageObject): StorageFolder[] {
   }
 }
 
-export function objectStore(transport: S3Transport, account: string, kind: 's3' | 'webdav'): ObjectStore {
+export function objectStore(transport: S3Transport, account: string, kind: Kind): ObjectStore {
   const accountPrefix = `${account}/`;
 
   async function send(op: StorageOp, body?: Uint8Array): Promise<StorageAnswer> {
@@ -170,7 +172,7 @@ export function objectStore(transport: S3Transport, account: string, kind: 's3' 
       if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
       try {
         const a = await send({ kind: 'get', object });
-        if (a.status === 404) return null;
+        if (isGone(kind, a)) return null;
         if (a.status !== 200) throw refusalOf(a);
         return a.body;
       } catch (e) {
@@ -204,7 +206,7 @@ export function objectStore(transport: S3Transport, account: string, kind: 's3' 
       try {
         const a = await send({ kind: 'delete', object });
         if (ok(a.status)) return;
-        if (a.status === 404 && (kind === 'webdav' || a.s3Code === 'NoSuchKey')) return;
+        if (isGone(kind, a)) return;
         throw refusalOf(a);
       } catch (e) {
         fault(e, object);
@@ -260,9 +262,9 @@ export function objectStore(transport: S3Transport, account: string, kind: 's3' 
         const entries = parseMultistatus(text(a.body));
         if (!entries) return null;
         const suffix = `/${prefix.replace(/\/+$/, '')}`;
-        const self = entries.find((e) => e.folder && e.path.replace(/\/+$/, '').endsWith(suffix));
+        const self = entries.find((e) => e.folder && withoutTrailingSlashes(e.path).endsWith(suffix));
         if (!self) return null;
-        const base = `${self.path.replace(/\/+$/, '')}/`;
+        const base = `${withoutTrailingSlashes(self.path)}/`;
         const folderRel = prefix.slice(accountPrefix.length);
         const out: ObjectEntry[] = [];
         for (const e of entries) {
@@ -320,13 +322,13 @@ export function objectStore(transport: S3Transport, account: string, kind: 's3' 
         const entries = parseMultistatus(text(a.body));
         if (!entries) return null;
         const suffix = `/${prefix.replace(/\/+$/, '')}`;
-        const self = entries.find((e) => e.folder && e.path.replace(/\/+$/, '').endsWith(suffix));
+        const self = entries.find((e) => e.folder && withoutTrailingSlashes(e.path).endsWith(suffix));
         if (!self) return null;
-        const base = `${self.path.replace(/\/+$/, '')}/`;
+        const base = `${withoutTrailingSlashes(self.path)}/`;
         const shards = new Set<string>();
         for (const e of entries) {
           if (!e.folder || !e.path.startsWith(base)) continue;
-          const seg = e.path.slice(base.length).replace(/\/+$/, '');
+          const seg = withoutTrailingSlashes(e.path.slice(base.length));
           if (SHARD_RE.test(seg)) shards.add(seg);
         }
         return [...shards].sort();

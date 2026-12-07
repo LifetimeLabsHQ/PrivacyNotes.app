@@ -8,7 +8,8 @@
     "commandGenerate": "توليد كلمة مرور ونسخها",
     "commandSaveBookmark": "حفظ الصفحة كإشارة مرجعية",
     "commandSaveTabs": "حفظ علامات التبويب المفتوحة كإشارات مرجعية",
-    "commandNewNote": "كتابة ملاحظة جديدة"
+    "commandNewNote": "كتابة ملاحظة جديدة",
+    "commandAddLogin": "إضافة بيانات تسجيل دخول لهذا الموقع"
   },
   "menu": {
     "savePageNote": "حفظ الصفحة كملاحظة",
@@ -108,7 +109,7 @@
     "none": "لا توجد بيانات تسجيل دخول لهذا الموقع.",
     "off": "بيانات تسجيل الدخول متوقفة لهذا المتصفح. فعّل «الخزنة» عند ربطه.",
     "copyCode": "نسخ رمز 2FA",
-    "fill": "تعبئة",
+    "fill": "تعبئة تلقائية",
     "usernameCopied": "تم نسخ اسم المستخدم",
     "passwordCopied": "تم نسخ كلمة المرور",
     "codeCopied": "تم نسخ رمز 2FA",
@@ -118,9 +119,13 @@
     "search": "البحث في كل بيانات تسجيل الدخول",
     "noMatch": "لا توجد بيانات تسجيل دخول مطابقة.",
     "openSite": "فتح الموقع",
+    "savedFor": "محفوظة لـ {{site}}",
     "duplicate": "لديك بالفعل بيانات تسجيل دخول لهذا الموقع باسم المستخدم هذا.",
     "editTitle": "تعديل بيانات تسجيل الدخول",
-    "saved": "تم حفظ التغييرات."
+    "saved": "تم حفظ التغييرات.",
+    "scanQrTab": "مسح رمز QR في الصفحة",
+    "qrDropPasteHint": "يمكنك أيضًا إفلات لقطة شاشة لرمز QR أو لصقها.",
+    "qrReadFailed": "لم يُعثر على رمز QR مقروء للمصادقة 2FA. تأكد من أن رمز QR ظاهر في الصفحة أو الصق لقطة شاشة."
   },
   "account": {
     "confirmDisconnect": "هل تريد الفصل؟",
@@ -164,13 +169,24 @@
     "expiryCopied": "تم نسخ تاريخ الانتهاء",
     "cvvCopied": "تم نسخ رمز الأمان",
     "publicKeyCopied": "تم نسخ المفتاح العام",
+    "nameCopied": "تم نسخ الاسم",
+    "emailCopied": "تم نسخ البريد الإلكتروني",
+    "phoneCopied": "تم نسخ الهاتف",
+    "addressCopied": "تم نسخ العنوان",
     "autoLock": "القفل التلقائي",
-    "lockHeader": "قفل الخزنة بعد",
     "clearClipboard": "مسح الحافظة",
     "unlockToCopy": "افتح القفل للنسخ",
     "omniboxDefault": "البحث في خزنة PrivacyNotes عن %s",
     "omniboxUnlock": "افتح قفل PrivacyNotes للبحث",
     "moreOptions": "مزيد من الخيارات",
+    "waitingForApp": "بانتظار التطبيق",
+    "waitingForAppTitle_zero": "{{count}} تغيير بانتظار PrivacyNotes",
+    "waitingForAppTitle_one": "تغيير واحد بانتظار PrivacyNotes",
+    "waitingForAppTitle_two": "تغييران بانتظار PrivacyNotes",
+    "waitingForAppTitle_few": "{{count}} تغييرات بانتظار PrivacyNotes",
+    "waitingForAppTitle_many": "{{count}} تغييرًا بانتظار PrivacyNotes",
+    "waitingForAppTitle_other": "{{count}} تغيير بانتظار PrivacyNotes",
+    "waitingForAppBody": "افتح PrivacyNotes على أي جهاز لإكمال المزامنة مع خزنتك ومع المتصفحات الأخرى.",
     "editNotSaved": "لم يصل تعديلك على {{name}} إلى خزنتك، لذا تحتفظ بيانات تسجيل الدخول بقيمها القديمة. عدّلها مرة أخرى لحفظ التغيير.",
     "editCustomFieldsHelp": "تُضاف الحقول الجديدة عند المزامنة التالية. وتبقى الحقول الحالية في PrivacyNotes.",
     "customFieldTooLong": "اسم الحقل المخصص (بحد أقصى 200 حرف) أو قيمته (بحد أقصى 4,000 حرف) أطول من اللازم."
@@ -178,6 +194,10 @@
   "cards": {
     "addTitle": "إضافة بطاقة",
     "editTitle": "تعديل البطاقة"
+  },
+  "identities": {
+    "addTitle": "إضافة هوية",
+    "editTitle": "تعديل الهوية"
   },
   "ssh": {
     "addTitle": "إضافة مفتاح SSH",
@@ -199,7 +219,8 @@
     "notSet": "غير معيّن",
     "addressBar": "البحث في الخزنة من شريط العنوان",
     "change": "تغيير الاختصارات",
-    "changeHint": "يحتفظ متصفحك بالمفاتيح. غيّر أحدها هناك، أو عيّن مفتاحًا لما ليس له مفتاح.",
+    "changeHint": "أدِر الاختصارات أو عيّنها في متصفحك.",
+    "macOptionHint": "على Mac، تكتب اختصارات Option رموزًا عندما يكون حقل نص محددًا. استخدم Control+Shift بدلًا منها.",
     "loginHint": "<key/> يملأ بيانات تسجيل الدخول هذه. وفي صفحة لا تحتوي على حقل تسجيل دخول، ينسخ اسم المستخدم، ثم كلمة المرور.",
     "loginHintMany": "<key/> يملأ بيانات تسجيل الدخول الأولى في القائمة.<br/>اضغط عليه مرة أخرى خلال 3 ثوانٍ لملء التالية."
   },
@@ -212,6 +233,7 @@
     "copyFailed": "تعذّر النسخ",
     "loginSaved": "تم حفظ بيانات تسجيل الدخول",
     "cardSaved": "تم حفظ البطاقة",
+    "identitySaved": "تم حفظ الهوية",
     "sshSaved": "تم حفظ مفتاح SSH",
     "vaultNextSync": "تظهر في «الخزنة» عند المزامنة التالية",
     "noteSaved": "تم حفظ الملاحظة",
@@ -223,13 +245,20 @@
     "notFilled": "لم تتم التعبئة",
     "couldNot": "تعذّرت التعبئة",
     "nothing": "لا يوجد حقل تسجيل دخول في هذه الصفحة",
+    "nothingIdentity": "لا توجد حقول نموذج مطابقة في هذه الصفحة",
     "signup": "يطلب هذا النموذج كلمة مرور جديدة",
     "insecure": "هذه الصفحة غير آمنة (http)",
     "otherAccount": "تطلب الصفحة حسابًا آخر",
     "tooLong": "حقل الصفحة أقصر من اللازم",
     "copyInstead": "انسخ القيم بدلًا من ذلك",
     "usernameOnly": "تمت تعبئة اسم المستخدم",
-    "usernameOnlyNext": "اختر «تعبئة» مرة أخرى لكلمة المرور"
+    "usernameOnlyNext": "اختر «تعبئة» مرة أخرى لكلمة المرور",
+    "pageChanged": "تغيّرت الصفحة. افتح النافذة مرة أخرى.",
+    "nowShowing": "يُعرض الآن {{site}}",
+    "mismatchTitle": "التعبئة على {{site}}؟",
+    "mismatchBody": "بيانات تسجيل الدخول هذه محفوظة لـ {{saved}}. لا تعبّئها إلا إذا كنت تثق بـ {{site}}.",
+    "mismatchBodyNoUrl": "لا يوجد موقع ويب محفوظ لبيانات تسجيل الدخول هذه. لا تعبّئها إلا إذا كنت تثق بـ {{site}}.",
+    "fillAnyway": "التعبئة على أي حال"
   },
   "settings": {
     "codes": "رموز 2FA",
@@ -239,9 +268,45 @@
     "iconsHelp": "عبر الخادم الوسيط لدينا: يرى النطاق، ولا يراك أنت أبدًا.",
     "disconnect": "فصل الإضافة",
     "biometric": "الفتح البيومتري",
+    "biometricAuto": "السؤال عند الفتح",
+    "biometricAutoHelp": "بدء الفتح البيومتري عند فتح النافذة المنبثقة المقفلة.",
     "biometricPin": "أدخل رمز PIN لإعداده.",
     "biometricPasscode": "أدخل رمز الدخول لإعداده.",
-    "biometricOff": "الفتح البيومتري متوقف"
+    "biometricOff": "الفتح البيومتري متوقف",
+    "biometricRedo": "يحتاج الفتح البيومتري إلى إعداد جديد. فعّله مرة أخرى في الإعدادات.",
+    "inlineMenu": "قائمة التعبئة التلقائية على الحقول",
+    "inlineMenuFocus": "عند تحديد الحقل",
+    "inlineMenuClick": "عند النقر على الأيقونة",
+    "autofillOnPageLoad": "التعبئة التلقائية عند تحميل الصفحة",
+    "autofillOnPageLoadDesc": "تعبئة بيانات تسجيل الدخول المطابقة تلقائيًا عند فتح صفحة.",
+    "askToSaveLogins": "السؤال عن حفظ بيانات تسجيل الدخول",
+    "askToSaveLoginsDesc": "عرض حفظ بيانات تسجيل الدخول الجديدة عند تسجيل الدخول أو إنشاء حساب.",
+    "askToUpdatePasswords": "السؤال عن تحديث كلمات المرور",
+    "askToUpdatePasswordsDesc": "عرض تحديث بيانات تسجيل الدخول عند تغيير كلمة مرورها.",
+    "copyTotpOnFill": "نسخ رمز 2FA بعد التعبئة التلقائية",
+    "copyTotpOnFillDesc": "ينسخ رمز 2FA الحالي إلى الحافظة عند تعبئة بيانات تسجيل الدخول.",
+    "neverSaveDomains": "عدم الحفظ أبدًا على هذه المواقع"
+  },
+  "inline": {
+    "listLabel": "اقتراحات التعبئة التلقائية من PrivacyNotes",
+    "viewItem": "عرض العنصر",
+    "suggestedPassword": "كلمة مرور مقترحة",
+    "fillPassword": "تعبئة كلمة المرور",
+    "saveGenerated": "حفظ بيانات تسجيل الدخول في PrivacyNotes",
+    "httpWarning": "صفحة HTTP غير مشفّرة"
+  },
+  "notify": {
+    "saveTitle": "حفظ بيانات تسجيل الدخول هذه؟",
+    "updateTitle": "تحديث كلمة المرور المحفوظة؟",
+    "unlockTitle": "فتح قفل PrivacyNotes لحفظ بيانات تسجيل الدخول هذه؟",
+    "updateButton": "تحديث كلمة المرور",
+    "saveAsNew": "حفظ كعنصر جديد",
+    "neverHere": "عدم الحفظ هنا أبدًا",
+    "unlockButton": "فتح القفل للحفظ",
+    "updated": "تم تحديث بيانات تسجيل الدخول",
+    "updateFailed": "تعذّر تحديث بيانات تسجيل الدخول هذه.",
+    "editTip": "تعديل التفاصيل قبل الحفظ",
+    "neverTip": "عدم عرض الحفظ على هذا الموقع أبدًا"
   },
   "passkey": {
     "saveTitle": "هل تريد حفظ مفتاح مرور لـ {{site}}؟",

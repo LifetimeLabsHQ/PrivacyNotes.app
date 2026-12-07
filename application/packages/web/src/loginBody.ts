@@ -79,6 +79,24 @@ export function serializeLoginBody(data: LoginInput, previous = ''): string {
 }
 
 /**
+ * The persona a login links to: `personaId` in the body, or null. Every
+ * serializer keeps body keys it does not name, so the link survives saves
+ * by older versions. Spec: docs/contrib/personas.md (section 6.1)
+ */
+export function loginPersonaId(body: string): string | null {
+  const id = storedVaultKeys(body).personaId;
+  return typeof id === 'string' && id ? id : null;
+}
+
+/** The body with `personaId` set to `id`, or removed for null; nothing else changes. */
+export function withLoginPersona(body: string, id: string | null): string {
+  const data = storedVaultKeys(body);
+  if (id) data.personaId = id;
+  else delete data.personaId;
+  return JSON.stringify(data);
+}
+
+/**
  * Whether a login holds a site passkey. The text check first, so the list
  * parses only the bodies that name the key. Spec: docs/contrib/passkeys.md (section 5.1, Kinds)
  */
@@ -87,8 +105,8 @@ export function loginHasPasskey(note: { type?: string; body: string }): boolean 
   return parseLoginBody(note.body).passkeys.length > 0;
 }
 
-/** The note types the Vault lists. */
-const VAULT_TYPES = new Set(['login', 'card', 'ssh-key']);
+/** The note types the Vault lists. Spec: docs/contrib/personas.md (section 10) */
+const VAULT_TYPES = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
 
 /**
  * Whether a vault item passes the kind filter. `passkey` is a login that
@@ -110,11 +128,11 @@ export function vaultKindCounts<N extends { type?: string; body: string }>(
   notes: readonly N[],
   gated: (n: N) => boolean = () => false,
 ): Record<VaultFilter, number> {
-  const out: Record<VaultFilter, number> = { all: 0, login: 0, passkey: 0, card: 0, 'ssh-key': 0 };
+  const out: Record<VaultFilter, number> = { all: 0, login: 0, passkey: 0, card: 0, identity: 0, 'ssh-key': 0, wifi: 0, persona: 0 };
   for (const n of notes) {
     if (!VAULT_TYPES.has(n.type ?? '')) continue;
     out.all += 1;
-    out[n.type as 'login' | 'card' | 'ssh-key'] += 1;
+    out[n.type as 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona'] += 1;
     if (matchesVaultFilter('passkey', n, gated(n))) out.passkey += 1;
   }
   return out;

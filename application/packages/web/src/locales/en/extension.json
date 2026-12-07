@@ -8,7 +8,8 @@
     "commandGenerate": "Generate a password and copy it",
     "commandSaveBookmark": "Save the page as a bookmark",
     "commandSaveTabs": "Save open tabs as bookmarks",
-    "commandNewNote": "Write a new note"
+    "commandNewNote": "Write a new note",
+    "commandAddLogin": "Add a login for this site"
   },
   "menu": {
     "savePageNote": "Save page as note",
@@ -96,7 +97,7 @@
     "none": "No logins for this site.",
     "off": "Logins are off for this browser. Turn on Vault when you connect it.",
     "copyCode": "Copy 2FA code",
-    "fill": "Fill",
+    "fill": "Autofill",
     "usernameCopied": "Username copied",
     "passwordCopied": "Password copied",
     "codeCopied": "2FA code copied",
@@ -106,9 +107,13 @@
     "search": "Search all logins",
     "noMatch": "No logins match.",
     "openSite": "Open the site",
+    "savedFor": "Saved for {{site}}",
     "duplicate": "You already have a login for this site with this username.",
     "editTitle": "Edit login",
-    "saved": "Changes saved."
+    "saved": "Changes saved.",
+    "scanQrTab": "Scan QR on page",
+    "qrDropPasteHint": "You can also drop or paste a QR screenshot.",
+    "qrReadFailed": "No readable 2FA QR code found. Make sure the QR is visible on the page or paste a screenshot."
   },
   "account": {
     "confirmDisconnect": "Disconnect?",
@@ -152,13 +157,20 @@
     "expiryCopied": "Expiry copied",
     "cvvCopied": "Security code copied",
     "publicKeyCopied": "Public key copied",
+    "nameCopied": "Name copied",
+    "emailCopied": "Email copied",
+    "phoneCopied": "Phone copied",
+    "addressCopied": "Address copied",
     "autoLock": "Auto-lock",
-    "lockHeader": "Lock the vault after",
     "clearClipboard": "Clear clipboard",
     "unlockToCopy": "Unlock to copy",
     "omniboxDefault": "Search your PrivacyNotes vault for %s",
     "omniboxUnlock": "Unlock PrivacyNotes to search",
     "moreOptions": "More options",
+    "waitingForApp": "Waiting for app",
+    "waitingForAppTitle_one": "1 change waiting for PrivacyNotes",
+    "waitingForAppTitle_other": "{{count}} changes waiting for PrivacyNotes",
+    "waitingForAppBody": "Open PrivacyNotes on any device to finish syncing to your Vault and other browsers.",
     "editNotSaved": "Your change to {{name}} never reached your Vault, so the login keeps its old values. Edit it again to save the change.",
     "editCustomFieldsHelp": "New fields are added at the next sync. Existing fields stay in PrivacyNotes.",
     "customFieldTooLong": "Custom field name (max 200) or value (max 4,000) is too long."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Add card",
     "editTitle": "Edit card"
+  },
+  "identities": {
+    "addTitle": "Add identity",
+    "editTitle": "Edit identity"
   },
   "ssh": {
     "addTitle": "Add SSH key",
@@ -187,7 +203,8 @@
     "notSet": "Not set",
     "addressBar": "Search the vault from the address bar",
     "change": "Change shortcuts",
-    "changeHint": "Your browser keeps the keys. Change one there, or give it a key if it has none.",
+    "changeHint": "Manage or set shortcuts in your browser.",
+    "macOptionHint": "On Mac, Option shortcuts type symbols when a text field is focused. Switch to Control+Shift instead.",
     "loginHint": "<key/> fills this login. On a page with no login field, it copies the username, then the password.",
     "loginHintMany": "<key/> fills the login at the top.<br/>Press it again within 3 seconds to fill the next one."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "Could not copy",
     "loginSaved": "Login saved",
     "cardSaved": "Card saved",
+    "identitySaved": "Identity saved",
     "sshSaved": "SSH key saved",
     "vaultNextSync": "Shows in your Vault at the next sync",
     "noteSaved": "Note saved",
@@ -211,13 +229,20 @@
     "notFilled": "Not filled",
     "couldNot": "Could not fill",
     "nothing": "No login field on this page",
+    "nothingIdentity": "No matching form fields on this page",
     "signup": "This form asks for a new password",
     "insecure": "This page is not secure (http)",
     "otherAccount": "The page asks for another account",
     "tooLong": "The page's field is too short",
     "copyInstead": "Copy the values instead",
     "usernameOnly": "Username filled",
-    "usernameOnlyNext": "Choose Fill again for the password"
+    "usernameOnlyNext": "Choose Fill again for the password",
+    "pageChanged": "The page changed. Open the window again.",
+    "nowShowing": "Now showing {{site}}",
+    "mismatchTitle": "Fill on {{site}}?",
+    "mismatchBody": "This login is saved for {{saved}}. Only fill if you trust {{site}}.",
+    "mismatchBodyNoUrl": "This login has no saved website. Only fill if you trust {{site}}.",
+    "fillAnyway": "Fill anyway"
   },
   "settings": {
     "codes": "2FA codes",
@@ -227,9 +252,45 @@
     "iconsHelp": "Through our proxy: it sees the domain, never you.",
     "disconnect": "Disconnect extension",
     "biometric": "Biometric unlock",
+    "biometricAuto": "Ask on open",
+    "biometricAutoHelp": "Start biometric unlock when the locked popup opens.",
     "biometricPin": "Enter your PIN to set it up.",
     "biometricPasscode": "Enter your passcode to set it up.",
-    "biometricOff": "Biometric unlock is off"
+    "biometricOff": "Biometric unlock is off",
+    "biometricRedo": "Biometric unlock needs a new setup. Turn it on again in Settings.",
+    "inlineMenu": "Autofill menu on fields",
+    "inlineMenuFocus": "When field is selected",
+    "inlineMenuClick": "When icon is clicked",
+    "autofillOnPageLoad": "Autofill on page load",
+    "autofillOnPageLoadDesc": "Fill matching logins automatically when a page opens.",
+    "askToSaveLogins": "Ask to save logins",
+    "askToSaveLoginsDesc": "Offer to save new logins when you sign in or sign up.",
+    "askToUpdatePasswords": "Ask to update passwords",
+    "askToUpdatePasswordsDesc": "Offer to update a login when you change its password.",
+    "copyTotpOnFill": "Copy 2FA code after autofill",
+    "copyTotpOnFillDesc": "Copies the live 2FA code to your clipboard when filling a login.",
+    "neverSaveDomains": "Never save on these sites"
+  },
+  "inline": {
+    "listLabel": "PrivacyNotes autofill suggestions",
+    "viewItem": "View item",
+    "suggestedPassword": "Suggested password",
+    "fillPassword": "Fill password",
+    "saveGenerated": "Save login to PrivacyNotes",
+    "httpWarning": "Unencrypted HTTP page"
+  },
+  "notify": {
+    "saveTitle": "Save this login?",
+    "updateTitle": "Update saved password?",
+    "unlockTitle": "Unlock PrivacyNotes to save this login?",
+    "updateButton": "Update password",
+    "saveAsNew": "Save as new",
+    "neverHere": "Never save here",
+    "unlockButton": "Unlock to save",
+    "updated": "Login updated",
+    "updateFailed": "Could not update this login.",
+    "editTip": "Edit details before saving",
+    "neverTip": "Never offer to save on this site"
   },
   "passkey": {
     "saveTitle": "Save a passkey for {{site}}?",

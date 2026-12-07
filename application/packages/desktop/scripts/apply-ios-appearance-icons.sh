@@ -4,9 +4,12 @@
 # single 1024px icon with Light / Dark / Tinted appearance variants, because
 # `tauri icon` only generates the light one.
 #
-# The iOS bundle registers no URL scheme, and this script must never splice
-# CFBundleURLTypes into the generated Info.plist: any app can claim a scheme.
-# Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 13)
+# The iOS bundle registers NO app-owned sign-in scheme (`privacynotes://` is
+# banned so OAuth returns stay bound to verified https Universal Links).
+# The only scheme registered is `otpauth` (inbound-only 2FA QR handoff from
+# the iOS Camera), routed exclusively to useTotpDeepLinks.
+# Spec: docs/internal/plans/oauth-redirect-binding-handoff.md (section 13),
+# docs/internal/specs/totp-qr-scanning.md (section 5)
 #
 # Run from packages/desktop:
 #   bash scripts/apply-ios-appearance-icons.sh
@@ -35,6 +38,24 @@ cp "$SRC/Contents.json"           "$DEST/"
 
 echo "Applied Light/Dark/Tinted app icons to:"
 echo "  $DEST"
+
+# Alternate iOS app icons (#1154), built by `scripts/make-alt-icons.py`.
+# Copied beside AppIcon.appiconset and declared in project.yml via
+# ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES so Xcode emits CFBundleAlternateIcons
+# in Info.plist automatically.
+ALT_IOS_SRC="$HERE/src-tauri/icons/alt/ios"
+XCASSETS="$HERE/src-tauri/gen/apple/Assets.xcassets"
+ALT_ICON_NAMES=""
+if [ -d "$ALT_IOS_SRC" ]; then
+  rm -rf "$XCASSETS"/AppIcon-*.appiconset
+  for iconset in "$ALT_IOS_SRC"/AppIcon-*.appiconset; do
+    [ -d "$iconset" ] || continue
+    name="$(basename "$iconset" .appiconset)"
+    cp -R "$iconset" "$XCASSETS/"
+    ALT_ICON_NAMES="${ALT_ICON_NAMES:+$ALT_ICON_NAMES }$name"
+  done
+  echo "Applied alternate iOS app icons to $XCASSETS."
+fi
 
 # Apple's privacy manifest. It MUST sit at the bundle root: dropping the file in
 # the target's source directory does nothing (xcodegen ignores unknown types
@@ -147,6 +168,14 @@ PYEOF
     echo "Added the AutoFill Credential Provider extension target."
   else
     echo "AutoFill extension target already in project.yml, skipping."
+    if [ -f "$GEN/privacynotes.xcodeproj/project.pbxproj" ]; then
+      for f in "$HERE/src-tauri/ios-autofill"/*.swift "$HERE/src-tauri/ios-autofill/Core/Sources/PhoneAutofillCore"/*.swift; do
+        [ -f "$f" ] || continue
+        if ! grep -q "$(basename "$f")" "$GEN/privacynotes.xcodeproj/project.pbxproj"; then
+          SPEC_CHANGED=1
+        fi
+      done
+    fi
   fi
 else
   if grep -q "privacynotes_AutoFill\|AutoFill Credential Provider extension" "$GEN/project.yml"; then
@@ -165,6 +194,41 @@ open(p, "w").write(s)
 PYEOF
     SPEC_CHANGED=1
     echo "Removed the AutoFill Credential Provider extension target (PN_ENABLE_PHONE_AUTOFILL != 1)."
+  fi
+fi
+
+# Register every alternate AppIcon-*.appiconset with Xcode's asset catalog
+# compiler (exact Signal-iOS pattern). Xcode then writes CFBundleAlternateIcons
+# into the compiled Info.plist automatically.
+if [ -n "$ALT_ICON_NAMES" ]; then
+  if python3 - "$GEN/project.yml" "$ALT_ICON_NAMES" <<'PYEOF'
+import re, sys
+p, names = sys.argv[1], sys.argv[2]
+s = open(p).read()
+line = f'        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "{names}"\n'
+pat = re.compile(r'^        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES:.*\n', re.M)
+if pat.search(s):
+    new_s = pat.sub(line, s, count=1)
+    if new_s == s:
+        sys.exit(0)
+    open(p, "w").write(new_s)
+    sys.exit(2)
+anchor = "        ENABLE_BITCODE: false\n"
+if anchor not in s:
+    sys.exit("apply-ios-appearance-icons: project.yml ENABLE_BITCODE anchor not found")
+open(p, "w").write(s.replace(anchor, anchor + line, 1))
+sys.exit(2)
+PYEOF
+  then
+    echo "Alternate iOS app icons already registered in project.yml, skipping."
+  else
+    rc=$?
+    if [ "$rc" -eq 2 ]; then
+      SPEC_CHANGED=1
+      echo "Registered alternate iOS app icons in project.yml."
+    else
+      exit "$rc"
+    fi
   fi
 fi
 
@@ -306,6 +370,23 @@ else:
             del d[key]
             changed = True
 if changed:
+    with open(p, "wb") as f:
+        plistlib.dump(d, f, sort_keys=False)
+PYEOF
+  # Inbound-only `otpauth` URL scheme for iOS Camera 2FA QR handoff.
+  # Never add `privacynotes` here: OAuth returns stay on https Universal Links.
+  python3 - "$INFO" <<'PYEOF'
+import plistlib, sys
+p = sys.argv[1]
+with open(p, "rb") as f:
+    d = plistlib.load(f)
+want = [{
+    "CFBundleTypeRole": "Editor",
+    "CFBundleURLName": "app.privacynotes.otpauth",
+    "CFBundleURLSchemes": ["otpauth"],
+}]
+if d.get("CFBundleURLTypes") != want:
+    d["CFBundleURLTypes"] = want
     with open(p, "wb") as f:
         plistlib.dump(d, f, sort_keys=False)
 PYEOF

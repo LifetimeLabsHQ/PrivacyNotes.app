@@ -31,6 +31,7 @@ import {
 } from '../icons';
 import {
   Button,
+  ButtonRow,
   Callout,
   Checkbox,
   DashedAddButton,
@@ -977,7 +978,7 @@ function PdfDocumentModal({
                         </div>
                       )}
 
-                      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-divider">
+                      <ButtonRow className="pt-2 border-t border-divider">
                         {request.kind === 'edit' && request.editable && request.onInsertImages && (
                           <Button
                             icon={<ImageGlyph aria-hidden="true" />}
@@ -995,7 +996,7 @@ function PdfDocumentModal({
                         >
                           {exportCount === 1 ? t('image.downloadAria') : t('pdfEdit.downloadZip')}
                         </Button>
-                      </div>
+                      </ButtonRow>
                     </div>
                   </div>
                 )}

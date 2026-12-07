@@ -37,7 +37,6 @@
  */
 
 import type JSZip from 'jszip';
-import { perFileLimit } from '../attachmentValidation';
 import { formatBytes } from '../formatBytes';
 import i18n from '../i18n';
 
@@ -45,6 +44,10 @@ const msg = (key: string, options: Record<string, unknown> = {}): string => i18n
 
 /** The most text one zip entry may expand to before the import refuses it. */
 const ZIP_TEXT_ENTRY_LIMIT = 256 * 1024 * 1024;
+/** The largest media entry JSZip inflates into RAM at once during archive import.
+ *  Kept at 100 MB even though direct uploads support multi-GB streaming, so a
+ *  crafted zip cannot expand gigabytes onto the UI thread. */
+export const ZIP_MEDIA_ENTRY_LIMIT = 100 * 1000 * 1000;
 
 /**
  * The most text one import may read across the whole file, and the most
@@ -198,8 +201,8 @@ export async function zipEntryBytes(entry: JSZip.JSZipObject, limit = ZIP_TEXT_E
   return inflateBounded(entry, limit, entryBudgets.get(entry));
 }
 
-/** The largest picture or file an import reads; nothing past it can upload on any plan. */
-const mediaEntryLimit = (): number => perFileLimit(true, true);
+/** The largest picture or file an archive import inflates into RAM at once. */
+const mediaEntryLimit = (): number => ZIP_MEDIA_ENTRY_LIMIT;
 
 /**
  * The bytes of one picture or file, or null when it declares or produces more

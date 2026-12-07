@@ -16,7 +16,7 @@ export function PickerModal({
   subHeader,
   footer,
   maxWidth = 'max-w-sm',
-  maxHeight = 'max-h-[75vh]',
+  maxHeight = 'max-h-[min(75dvh,100%)]',
   bodyClassName = 'flex-1 overflow-y-auto px-2 pb-2 min-h-0',
   layer,
   children,

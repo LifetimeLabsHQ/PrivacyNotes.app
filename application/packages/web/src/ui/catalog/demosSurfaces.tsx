@@ -23,6 +23,8 @@ import {
   Divider,
   DRAG_SOURCE,
   DROP_INSIDE,
+  DragGrip,
+  DragPreview,
   DropLine,
   EmptyState,
   ExpandLabel,
@@ -87,7 +89,6 @@ import {
   CheckFat,
   Clock,
   CreditCard,
-  DotsSixVertical,
   Fire,
   Folder,
   Gear,
@@ -98,12 +99,14 @@ import {
   Lock,
   MapPin,
   Moon,
+  Pause,
   PencilSimple,
   PushPin,
   Scissors,
   SlidersHorizontal,
   Sparkle,
   Trash,
+  Upload,
   User,
   Warning,
 } from '../../icons';
@@ -167,7 +170,7 @@ function ModalDemo() {
       {open === 'inline' && (
         <Modal onClose={() => setOpen(null)} title="Clip page" icon={<Scissors />} className="max-w-md p-6 space-y-4">
           <TextField label="Web address" icon={<Globe />} dir="ltr" placeholder="https://" />
-          <div className={SETTINGS_TRACK}>
+          <div className={`${SETTINGS_TRACK} w-full [&>button]:flex-1`}>
             <button type="button" aria-pressed={false} className={settingsSegClass(false)}>Bookmark</button>
             <button type="button" aria-pressed className={settingsSegClass(true)}>Main text</button>
           </div>
@@ -383,7 +386,7 @@ function WindowLabDemo() {
           onClose={() => close('Dismissed via X, Escape, or backdrop.')}
           escape={!busy}
           closeOnBackdrop={!busy}
-          className={`${size} max-h-[calc(100dvh-3rem)] flex flex-col`}
+          className={`${size} max-h-full flex flex-col`}
         >
           <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
             <TextField label="Example name" placeholder="Local draft" error={invalid ? 'Example validation error.' : undefined} />
@@ -474,13 +477,15 @@ function SnackbarDemo() {
 }
 
 function UpdateToastDemo() {
-  const [mode, setMode] = useState<'none' | 'optional' | 'required' | 'reminder'>('none');
+  const [mode, setMode] = useState<'none' | 'optional' | 'required' | 'reminder' | 'upload' | 'uploadPaused'>('none');
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <Button icon={<Bell aria-hidden="true" />} onClick={() => setMode(mode === 'optional' ? 'none' : 'optional')}>Optional update</Button>
         <Button icon={<Warning aria-hidden="true" />} onClick={() => setMode(mode === 'required' ? 'none' : 'required')}>Required floor</Button>
         <Button icon={<Clock aria-hidden="true" />} onClick={() => setMode(mode === 'reminder' ? 'none' : 'reminder')}>Reminder w/ Snooze</Button>
+        <Button icon={<Upload aria-hidden="true" />} onClick={() => setMode(mode === 'upload' ? 'none' : 'upload')}>Upload progress</Button>
+        <Button icon={<Pause aria-hidden="true" />} onClick={() => setMode(mode === 'uploadPaused' ? 'none' : 'uploadPaused')}>Upload paused</Button>
       </div>
       {mode === 'optional' && (
         <UpdateToast version="0.840.0" sizeBytes={24_500_000} actionLabel="Restart" onAction={() => setMode('none')} onChangelog={() => setMode('none')} onDismiss={() => setMode('none')} />
@@ -497,6 +502,29 @@ function UpdateToastDemo() {
           onAction={() => setMode('none')}
           secondary={{ label: 'Snooze 10m', onAction: () => setMode('none') }}
           onDismiss={() => setMode('none')}
+        />
+      )}
+      {mode === 'upload' && (
+        <UpdateToast
+          title="Uploading 2 files"
+          meta="1.26 / 2.40 GB · 18.4 MB/s · ~1m 2s left"
+          icon={<Upload aria-hidden="true" />}
+          tone="info"
+          progress={0.525}
+          actionLabel="Show"
+          onAction={() => setMode('none')}
+        />
+      )}
+      {mode === 'uploadPaused' && (
+        <UpdateToast
+          title="Uploads paused"
+          meta="23 of 44 parts saved on server"
+          icon={<Pause aria-hidden="true" />}
+          tone="warning"
+          progress={0.52}
+          actionLabel="Show"
+          onAction={() => setMode('none')}
+          secondary={{ label: 'Resume', onAction: () => setMode('upload') }}
         />
       )}
     </div>
@@ -717,7 +745,7 @@ function ColorSwatchDemo() {
 function ReorderDemo() {
   const [items, setItems] = useState(['Notes', 'Journals', 'Tasks', 'Vault']);
   const listRef = useRef<HTMLUListElement | null>(null);
-  const { drag, pressProps } = usePointerReorder<{ id: string; edge: 'top' | 'bottom' }>({
+  const { drag, pressProps, preview } = usePointerReorder<{ id: string; edge: 'top' | 'bottom' }>({
     resolve: (dragId, x, y) => {
       const hit = nearestRow(listRef.current, x, y);
       const hitId = hit?.dataset.reorderId;
@@ -738,7 +766,7 @@ function ReorderDemo() {
 
   return (
     <div className="space-y-4">
-      <DemoBlock title="Interactive usePointerReorder + DropLine + DRAG_SOURCE (drag rows)">
+      <DemoBlock title="Interactive usePointerReorder + DragGrip + DropLine + DRAG_SOURCE (drag rows)">
         <ul ref={listRef} className="max-w-xs space-y-1">
           {items.map((item) => {
             const dragging = drag?.active && drag.id === item;
@@ -748,15 +776,24 @@ function ReorderDemo() {
                 key={item}
                 data-reorder-id={item}
                 {...pressProps(item)}
-                className={`relative flex cursor-grab items-center gap-2 rounded-md border border-divider bg-surface-1 px-3 py-2 text-body select-none ${dragging ? DRAG_SOURCE : ''}`}
+                className={`group/drag relative flex cursor-grab items-center gap-2 rounded-md border border-divider bg-surface-1 px-3 py-2 text-body select-none ${dragging ? DRAG_SOURCE : ''}`}
               >
                 {edge && <DropLine edge={edge} />}
-                <DotsSixVertical className="text-pn-muted" aria-hidden="true" />
+                <DragGrip as="span" variant="row" decorative active={dragging} />
                 <span>{item}</span>
               </li>
             );
           })}
         </ul>
+        <DragPreview active={!!drag} preview={preview} variant="row">
+          {drag && <span className="truncate font-medium">{drag.id}</span>}
+        </DragPreview>
+      </DemoBlock>
+      <DemoBlock title="DragGrip variant=&quot;card&quot; (floating top-center pill, hover to reveal)">
+        <div className="group/drag relative max-w-xs rounded-md border border-divider bg-surface-2 px-3 py-3 text-body">
+          <DragGrip variant="card" aria-label="Reorder card" />
+          Hover or focus this card to reveal the Home-style drag pill.
+        </div>
       </DemoBlock>
       <DemoBlock title="DROP_INSIDE highlight token (folder drop target)">
         <div className={`max-w-xs flex items-center gap-2 rounded-md px-3 py-2 text-body ${DROP_INSIDE}`}>

@@ -621,6 +621,8 @@ p{text-wrap:pretty}
 .ritem:hover svg,.ritem.on svg{color:var(--accent)}
 .ichip{flex:0 0 auto;width:22px;height:22px;border-radius:6px;background:var(--chip);display:inline-flex;align-items:center;justify-content:center}
 .ichip img{width:18px;height:18px;object-fit:contain}
+:root[data-theme=dark] img[src="/help/icons/markdown.svg"]{filter:invert(1)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) img[src="/help/icons/markdown.svg"]{filter:invert(1)}}
 .rlbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rct{flex:0 0 auto;color:var(--faint);font-size:var(--fs-small);font-variant-numeric:tabular-nums}
 .search{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:18px 0 0;background:var(--bg)}

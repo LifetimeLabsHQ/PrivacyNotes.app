@@ -75,7 +75,7 @@ export function MarkdownExplainer({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       title={t('markdown.explainTitle')}
       icon={<FileMd />}
-      className="max-w-md p-5 space-y-3 max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      className="max-w-md p-5 space-y-3 max-h-full overflow-y-auto"
     >
       {/* Reference card with a single dismiss action; the empty state renders
           the same pitch inline before a folder is picked. */}

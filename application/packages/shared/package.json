@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./chunked-blob": {
+      "types": "./dist/chunkedBlob.d.ts",
+      "import": "./dist/chunkedBlob.js"
+    },
     "./extension": {
       "types": "./dist/extension.d.ts",
       "import": "./dist/extension.js"
@@ -46,7 +50,7 @@
     "@noble/hashes": "^2.4.0",
     "@noble/post-quantum": "0.7.1",
     "@scure/bip39": "^2.4.0",
-    "@supabase/supabase-js": "^2.119.2"
+    "@supabase/supabase-js": "^2.120.0"
   },
   "devDependencies": {
     "typescript": "^7.0.2"

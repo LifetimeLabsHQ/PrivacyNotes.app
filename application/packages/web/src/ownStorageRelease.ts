@@ -33,7 +33,7 @@ export function ownStorageOpen(): boolean {
   return openNow;
 }
 
-/** Reactive subscription to `ownStorageOpen()` for settings tabs and onboarding. */
+/** Reactive subscription to `ownStorageOpen()` for the Settings > Storage tab. */
 export function useOwnStorageOpen(): boolean {
   return useSyncExternalStore(
     (cb) => {

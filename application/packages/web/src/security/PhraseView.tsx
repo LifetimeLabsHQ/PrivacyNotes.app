@@ -2,12 +2,13 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { CaretDown, Check, Copy, EyeSlash, FileText } from '../icons';
+import { copySecretText } from '../clipboard';
 import { buildPhraseFile, PHRASE_FILE_NAME } from '../phraseFile';
 import { buildSignInCode } from '../qrSignIn';
 import { RevealGate } from '../RevealGate';
 import { useSecretOnScreen } from '../privacyScreen';
 import { saveBlob, type SaveResult } from '../saveFile';
-import { Button, Callout, SETTINGS_HELP } from '../ui';
+import { Button, ButtonRow, Callout, SETTINGS_HELP } from '../ui';
 
 /**
  * Phrase display - words-first layout: a full-width 2-column word grid
@@ -105,7 +106,7 @@ export function PhraseView({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(phrase);
+      await copySecretText(phrase);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -228,7 +229,7 @@ export function PhraseView({
 
           {/* QR collapsed behind a toggle - most people read or copy the
               words; the QR is only for device-to-device migration via scan. */}
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonRow>
             <Button
               data-setting="security.qrCode"
               icon={<CaretDown aria-hidden="true" className={`transition-transform ${showQR ? 'rotate-180' : ''}`} />}
@@ -243,7 +244,7 @@ export function PhraseView({
             >
               {t('auth:createPhrase.downloadTxt')}
             </Button>
-          </div>
+          </ButtonRow>
 
           {/*
             The canvas stays mounted even when collapsed (hidden via CSS, not
@@ -272,8 +273,8 @@ export function PhraseView({
             </p>
           )}
 
-          {/* Save QR + Copy - 2-column */}
-          <div className="grid grid-cols-2 gap-2">
+          {/* Save QR + Copy - 2-column if labels fit, stacked below each other if not */}
+          <ButtonRow>
             <Button action="download" onClick={handleDownloadQR}>
               {t('phraseView.saveQr')}
             </Button>
@@ -286,7 +287,7 @@ export function PhraseView({
             >
               {copied ? t('auth:createPhrase.copied') : t('phraseView.copyPhrase')}
             </Button>
-          </div>
+          </ButtonRow>
 
           {failedFiles.size > 0 && (
             <p className="text-body text-danger">{t('auth:createPhrase.saveFailed')}</p>

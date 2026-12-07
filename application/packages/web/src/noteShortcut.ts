@@ -51,10 +51,13 @@ function shortcutOrigin(): string {
   return window.location.origin;
 }
 
-/** `?demo=1` when the demo was turned on by that query, so a shortcut
+/** `?demo=1` when the demo was turned on by query or `/demo`, so a shortcut
  *  copied there opens the demo again. Nothing else of the query is kept. */
 function demoQuery(): string {
-  return new URLSearchParams(window.location.search).get('demo') === '1' ? '?demo=1' : '';
+  const pathname = window.location.pathname.replace(/\/+$/, '');
+  return new URLSearchParams(window.location.search).get('demo') === '1' || pathname === '/demo'
+    ? '?demo=1'
+    : '';
 }
 
 /** The address of an item, or of one heading in it. */

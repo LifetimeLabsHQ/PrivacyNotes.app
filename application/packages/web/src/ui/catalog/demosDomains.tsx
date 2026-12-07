@@ -445,28 +445,60 @@ function ProMarksDemo() {
 }
 
 function UploadProgressDemo() {
-  const [phase, setPhase] = useState('mixed');
+  const [phase, setPhase] = useState('streaming');
   const [open, setOpen] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   useEffect(() => {
     if (!open || phase !== 'running') return;
     const timer = window.setTimeout(() => setPhase('complete'), 3000);
     return () => window.clearTimeout(timer);
   }, [open, phase]);
-  const entries: FileUploadEntry[] = phase === 'running'
-    ? [{ name: 'Example.pdf', size: 1024, status: 'uploading' }, { name: 'Waiting.txt', size: 128, status: 'pending' }]
-    : phase === 'complete' ? [{ name: 'Example.pdf', size: 1024, status: 'done' }]
-    : phase === 'storage' ? [{ name: 'Example.pdf', size: 1024, status: 'failed', errorCode: 'storage-full' }, { name: 'Kept-on-device.txt', size: 128, status: 'failed', errorCode: 'storage-full-kept' }]
-    : [{ name: 'Example.pdf', size: 1024, status: 'done' }, { name: 'A long example filename that must stay within the upload window.txt', size: 128, status: 'failed', error: 'The file could not be uploaded. Try again.' }];
+  const entries: FileUploadEntry[] = phase === 'streaming'
+    ? [
+        { id: '1', name: 'nazare-sunset-4k-master.mp4', size: 2_400_000_000, mime: 'video/mp4', status: 'uploading', progress: 0.53, bytesSent: 1_260_000_000, partNumber: 19, totalParts: 36, completedParts: 18, speedBps: 18_400_000, etaSec: 62, canPause: true },
+        { id: '2', name: 'lisbon-interviews-broll.mov', size: 830_000_000, mime: 'video/quicktime', status: 'failed', progress: 0.32, bytesSent: 268_000_000, completedParts: 4, totalParts: 13, error: 'Connection dropped on Part 5', canRetry: true },
+        { id: '3', name: 'raw-project-stems-final.zip', size: 340_000_000, mime: 'application/zip', status: 'paused', progress: 0.4, bytesSent: 136_000_000, completedParts: 2, totalParts: 6, canPause: true },
+        { id: '4', name: 'algarve-cliffs-raw-archive.zip', size: 680_000_000, mime: 'application/zip', status: 'done', progress: 1, bytesSent: 680_000_000, noteId: 'demo-note-1' },
+      ]
+    : phase === 'running'
+    ? [{ id: '1', name: 'Example.pdf', size: 1024, status: 'uploading' }, { id: '2', name: 'Waiting.txt', size: 128, status: 'pending' }]
+    : phase === 'complete' ? [{ id: '1', name: 'Example.pdf', size: 1024, status: 'done' }]
+    : phase === 'storage' ? [{ id: '1', name: 'Example.pdf', size: 1024, status: 'failed', errorCode: 'storage-full' }, { id: '2', name: 'Kept-on-device.txt', size: 128, status: 'failed', errorCode: 'storage-full-kept' }]
+    : [{ id: '1', name: 'Example.pdf', size: 1024, status: 'done' }, { id: '2', name: 'A long example filename that must stay within the upload window.txt', size: 128, status: 'failed', error: 'The file could not be uploaded. Try again.' }];
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Select size="sm" aria-label="Upload fixture state" value={phase} onChange={(e) => setPhase(e.target.value)}>
+        <option value="streaming">Multi-GB streaming batch</option>
         <option value="mixed">Mixed results</option>
         <option value="storage">Storage failures</option>
         <option value="complete">Complete</option>
         <option value="running">Running (3s then complete)</option>
       </Select>
-      <Button action="open" onClick={() => setOpen(true)}>Open UploadProgressModal</Button>
-      {open && <UploadProgressModal entries={entries} isPro hasStorageSub onOpenUpgrade={() => {}} onManageStorage={() => {}} onClose={() => setOpen(false)} />}
+      <Button action="open" onClick={() => { setMinimized(false); setOpen(true); }}>Open UploadProgressModal</Button>
+      {open && (
+        <UploadProgressModal
+          entries={entries}
+          isPro
+          hasStorageSub
+          storageUsedBytes={17_200_000_000}
+          storageMaxBytes={50_000_000_000}
+          minimized={minimized}
+          onMinimize={() => setMinimized(true)}
+          onRestore={() => setMinimized(false)}
+          onAddFiles={() => {}}
+          onDropFiles={() => {}}
+          onPause={() => {}}
+          onResume={() => {}}
+          onRetry={() => {}}
+          onCancel={() => {}}
+          onPauseAll={() => {}}
+          onResumeAll={() => {}}
+          onOpenNote={() => {}}
+          onOpenUpgrade={() => {}}
+          onManageStorage={() => {}}
+          onClose={() => { setMinimized(false); setOpen(false); }}
+        />
+      )}
     </div>
   );
 }

@@ -24,7 +24,7 @@ import { ReminderPermissionControl, useReminderPermission, useRemindersThrough, 
  * Spec: docs/internal/specs/calendar-pillar-spec.md (decisions 11, 12, 15; step 7; section 14)
  */
 
-const FIELD = 'w-24 rounded-md bg-track border border-divider px-2.5 py-1.5 text-body text-pn text-center tabular-nums focus:border-accent focus:outline-none';
+const FIELD = 'w-[6.75rem] rounded-md bg-track border border-divider ps-2.5 py-1.5 text-body text-pn tabular-nums focus:border-accent focus:outline-none';
 const NONE = 'none';
 
 const REMINDER_TITLE_CHIPS: readonly { key: ReminderTitleKind; label: (t: ReturnType<typeof useTranslation<'settings'>>['t'], ts: ReturnType<typeof useTranslation<'shell'>>['t']) => string }[] = [
@@ -40,7 +40,7 @@ export function TimeInput({ value, onCommit, label }: { value: string; onCommit:
   return <TimeField value={value} label={label} onCommit={(t) => t && onCommit(t)} className={FIELD} />;
 }
 
-export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange, alertsUnlocked, showPro, onUpgrade, feeds }: {
+export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange, alertsUnlocked, showPro, onUpgrade, feeds, appLockEnabled = false }: {
   value: Settings;
   onChange: (next: Settings) => void;
   /** A top-level synced key, not part of `value`: an older client copies it through. */
@@ -51,6 +51,8 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
   onUpgrade: () => void;
   /** The subscribed calendars, the same control the calendar's Subscribe window writes through. */
   feeds: FeedsControl;
+  /** Whether app lock is on on this device, to surface the lock-screen reminder note. */
+  appLockEnabled?: boolean;
 }) {
   const { t } = useTranslation('settings');
   const { t: ts } = useTranslation('shell');
@@ -187,12 +189,15 @@ export function CalendarSettings({ value, onChange, weekStart, onWeekStartChange
                       }}
                       className={`${settingsChipClass(on)} gap-1.5`}
                     >
-                      {on && <Check size={12} aria-hidden="true" />}
+                      {on && <Check aria-hidden="true" />}
                       {label(t, ts)}
                     </button>
                   );
                 })}
               </div>
+              {appLockEnabled && (
+                <p className={`${SETTINGS_HELP} mt-1`}>{t('calendar.reminderTitlesAppLockNote')}</p>
+              )}
             </div>
           )}
         </div>

@@ -678,7 +678,7 @@ function PinPasscodeDemo() {
   return (
     <div className="space-y-5">
       <DemoBlock title="PinInput (4-digit masked, compact, and 6-digit revealed TOTP)">
-        <div className="flex flex-wrap items-center gap-6">
+        <div className="space-y-4 max-w-sm">
           <div className="space-y-1">
             <p className={SETTINGS_HELP}>4-digit masked</p>
             <PinInput value={pin} onChange={setPin} ariaLabel="Example 4-digit PIN" />

@@ -36,8 +36,10 @@
     "subscript": "Dolný index",
     "math": "Matematický vzorec",
     "blockMath": "Blokový vzorec",
+    "music": "Notový zápis",
     "align": "Zarovnanie",
     "font": "Písmo",
+    "fontSize": "Veľkosť písma",
     "pictureFromFiles": "Galéria",
     "date": "Dátum",
     "dateTime": "Dátum a čas",
@@ -63,6 +65,8 @@
       "large": "Veľké",
       "huge": "Veľmi veľké"
     },
+    "increaseSize": "Zväčšiť písmo",
+    "decreaseSize": "Zmenšiť písmo",
     "reset": "Obnoviť písmo"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Vkladanie",
     "blocks": "Bloky",
     "notation": "Zápis"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filtruj alebo použi / či Ninja ({{shortcut}}) na rýchle akcie",
+    "filterPlaceholderShort": "Filtruj, / alebo Ninja na rýchle akcie"
   },
   "table": {
     "addRowAbove": "Pridať riadok nad",
@@ -315,6 +323,21 @@
   },
   "math": {
     "sourceLabel": "Kód LaTeX"
+  },
+  "abc": {
+    "title": "Notový zápis ABC",
+    "sourceLabel": "Zdroj notového zápisu ABC",
+    "guitarTab": "Gitarová tabulatúra",
+    "editHint": "Kliknutím upravíš notový zápis ABC",
+    "empty": "Prázdny notový zápis",
+    "controls": "Ovládanie cvičenia",
+    "transpose": "Transponovať",
+    "transposeDown": "Transponovať nadol",
+    "transposeUp": "Transponovať nahor",
+    "transposeReset": "Zrušiť transpozíciu",
+    "tempo": "Tempo",
+    "loop": "Slučka",
+    "downloadMidi": "Stiahnuť MIDI"
   },
   "noteLink": {
     "open": "Otvoriť poznámku",

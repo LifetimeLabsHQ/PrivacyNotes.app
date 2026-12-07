@@ -28,6 +28,10 @@
       "configured": "Spazio pieno. Alcune note non sono state sincronizzate. Libera spazio o aggiungine altro.",
       "unconfigured": "Spazio pieno. Alcune note non sono state sincronizzate. Libera spazio riducendo le note."
     },
+    "itemLimit": {
+      "free": "Limite di elementi raggiunto ({{freeLimit}} elementi). Alcuni nuovi elementi non sono stati sincronizzati. Svuota il cestino, elimina degli elementi o passa a Pro per arrivare fino a {{proLimit}} elementi.",
+      "pro": "Limite di elementi raggiunto ({{proLimit}} elementi). Alcuni nuovi elementi non sono stati sincronizzati. Svuota il cestino o elimina definitivamente degli elementi per liberare posti."
+    },
     "deletedSpace": "Lo spazio dei file eliminati torna disponibile circa un giorno dopo averli eliminati.",
     "manageStorage": "Gestisci lo spazio",
     "viewUsage": "Visualizza l'utilizzo"

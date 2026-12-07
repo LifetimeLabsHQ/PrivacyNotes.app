@@ -40,3 +40,59 @@ export function clampPan(v: ZoomView, box: Size, base: Size, maxZoom: number): Z
 export function toTransform(v: ZoomView, maxZoom: number): string {
   return `translate3d(${v.tx}px, ${v.ty}px, 0) scale(${v.zoom / maxZoom})`;
 }
+
+/** Clamp a viewer zoom value between fitted (1x) and `maxZoom`. */
+export function clampViewerZoom(zoom: number, maxZoom: number): number {
+  return Math.min(maxZoom, Math.max(1, zoom));
+}
+
+/** Zoom target for a double-tap / double-click on a fitted page. */
+export const DOUBLE_TAP_ZOOM = 2;
+
+/**
+ * Next zoom level for a double-tap gesture (#1134):
+ * zooms in to `DOUBLE_TAP_ZOOM` (clamped to `maxZoom`) from fitted size,
+ * or resets back to 1x when already zoomed in.
+ */
+export function doubleTapZoom(currentZoom: number, maxZoom: number): number {
+  return currentZoom > 1.05 ? 1 : clampViewerZoom(DOUBLE_TAP_ZOOM, maxZoom);
+}
+
+/**
+ * Vertical pixels of drag for an e-fold (~2.72x) zoom change during
+ * double-tap + swipe up/down (#1134). Dragging down zooms in, up zooms out.
+ */
+const DRAG_ZOOM_PX = 160;
+
+export function dragZoomValue(startZoom: number, deltaY: number, maxZoom: number): number {
+  return clampViewerZoom(startZoom * Math.exp(deltaY / DRAG_ZOOM_PX), maxZoom);
+}
+
+/**
+ * Multiplier for one `Ctrl + wheel` (or trackpad pinch) event.
+ * Normalizes line/page wheel modes (e.g. Firefox mouse wheel on Linux/Windows)
+ * and caps a single discrete mouse notch so 1x -> 3x takes ~3 notches instead
+ * of jumping straight to max zoom on one click.
+ */
+export function wheelZoomFactor(deltaY: number, deltaMode = 0): number {
+  const px = deltaMode === 1 ? deltaY * 24 : deltaMode === 2 ? deltaY * 100 : deltaY;
+  const clamped = Math.max(-80, Math.min(80, px));
+  return Math.exp(-clamped / 180);
+}
+
+/**
+ * Scroll adjustment needed after a PDF page resizes so the normalized point
+ * `(fx, fy)` on that page lands back at viewport coordinates `(targetX, targetY)`.
+ */
+export function pdfScrollDelta(
+  pageRect: { left: number; top: number; width: number; height: number },
+  fx: number,
+  fy: number,
+  targetX: number,
+  targetY: number,
+): { dx: number; dy: number } {
+  return {
+    dx: pageRect.left + fx * pageRect.width - targetX,
+    dy: pageRect.top + fy * pageRect.height - targetY,
+  };
+}

@@ -46,7 +46,6 @@ export {
   VERSION_LIST_MIN_INTERVAL_MS,
   VERSION_LIST_STATE_KEY,
   VERSION_LIST_TOMBSTONE_CAP,
-  type VersionListNoteEntry,
 };
 
 const INDEX_AAD_PREFIX = 'privacynotes:own-storage-index:v1';

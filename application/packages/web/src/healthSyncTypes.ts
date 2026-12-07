@@ -5,6 +5,7 @@
  * Spec: docs/internal/plans/health-sync.md (sections 3 and 4)
  */
 import type { ActivityLevel, BloodPressure } from './trackerTypes';
+import { isRecord } from './isRecord';
 
 /** The fourteen built-in trackers Health Sync can populate. */
 export const HEALTH_METRIC_IDS = [
@@ -40,9 +41,43 @@ export interface HealthSyncEntry<T = number | ActivityLevel | BloodPressure> {
   w: string;
   /** True only for an in-progress pre-midnight sleep session eligible for D+1 rollover retraction. */
   open?: true;
+  /** True when the person cleared the synced value. For `sleep`, Health Sync
+   *  skips a missing value only with this mark: a reader below 0.885.0 drops
+   *  an hours-only `sleep`, and Health Sync writes that night again. Other
+   *  metrics are never dropped by old readers and skip on any gap. Set by
+   *  `withHealthClearMarks`. */
+  c?: true;
 }
 
-export type HealthSyncProvenance = Partial<Record<HealthMetricId, HealthSyncEntry>> & Record<string, unknown>;
+export type HealthSyncSource = 'apple' | 'google';
+
+export type HealthSyncProvenance = Partial<Record<HealthMetricId, HealthSyncEntry>> & {
+  source?: HealthSyncSource;
+} & Record<string, unknown>;
+
+/**
+ * Determine whether a day's tracker record includes active Health Sync data and
+ * which provider wrote it: `'apple'` (Apple Health), `'google'` (Google Health /
+ * Health Connect), `'health'` (legacy sync written before `source` was stamped),
+ * or `null` when the day has no synced health metrics.
+ */
+export function healthSyncSourceOf(
+  trackers: Record<string, unknown> | undefined,
+): HealthSyncSource | 'health' | null {
+  const hs = trackers?.healthSync;
+  if (!isRecord(hs)) return null;
+  let hasSyncedMetric = false;
+  for (const metric of HEALTH_METRIC_IDS) {
+    const entry = hs[metric];
+    if (isRecord(entry) && entry.c !== true && typeof entry.w === 'string' && entry.w.length > 0) {
+      hasSyncedMetric = true;
+      break;
+    }
+  }
+  if (!hasSyncedMetric) return null;
+  if (hs.source === 'apple' || hs.source === 'google') return hs.source;
+  return 'health';
+}
 
 /** Platform availability and permission snapshot returned by the native status bridge. */
 export interface HealthStatus {
@@ -89,6 +124,7 @@ export function isValidHealthSyncEntry(metric: HealthMetricId, raw: unknown): ra
   const e = raw as Record<string, unknown>;
   if (typeof e.w !== 'string' || e.w.length === 0 || e.w.length > 64) return false;
   if (e.open !== undefined && e.open !== true) return false;
+  if (e.c !== undefined && e.c !== true) return false;
   const v = e.v;
   switch (metric) {
     case 'steps':
@@ -111,4 +147,48 @@ export function isValidHealthSyncEntry(metric: HealthMetricId, raw: unknown): ra
         && typeof (v as BloodPressure).systolic === 'number' && Number.isFinite((v as BloodPressure).systolic)
         && typeof (v as BloodPressure).diastolic === 'number' && Number.isFinite((v as BloodPressure).diastolic);
   }
+}
+
+/** The value Health Sync compares for a metric: `sleep.hours` for sleep. */
+function syncedValueOf(trackers: Record<string, unknown> | undefined, metric: HealthMetricId): unknown {
+  if (metric === 'sleep') return isRecord(trackers?.sleep) ? trackers.sleep.hours : undefined;
+  return trackers?.[metric];
+}
+
+/**
+ * `next` with the clear mark (`c: true`) on each synced metric the person
+ * removed, for a write that replaces `prev`. A metric is marked when `next`
+ * has no value for it but keeps its provenance, and `prev` had the value or
+ * was marked already (a write built from an in-memory copy that never saw
+ * the mark). A metric with a value loses the mark. A value that was already
+ * missing from `prev` without a mark stays unmarked: the person did not
+ * remove it here. Every local note write runs through this
+ * (`notesRepo.ts` writePatch); the sync pull does not, so a value another
+ * reader dropped never turns into a clear.
+ * Spec: docs/internal/plans/health-sync.md (section 4.1)
+ */
+export function withHealthClearMarks(
+  prev: Record<string, unknown> | undefined,
+  next: Record<string, unknown>,
+): Record<string, unknown> {
+  const hs = next.healthSync;
+  if (!isRecord(hs)) return next;
+  const prevHs = isRecord(prev?.healthSync) ? prev.healthSync : undefined;
+  let out: Record<string, unknown> | undefined;
+  for (const metric of HEALTH_METRIC_IDS) {
+    const entry = hs[metric];
+    if (!isRecord(entry)) continue;
+    const marked = entry.c === true;
+    const before = prevHs?.[metric];
+    const want = syncedValueOf(next, metric) === undefined
+      && (marked || syncedValueOf(prev, metric) !== undefined || (isRecord(before) && before.c === true));
+    if (want === marked) continue;
+    out ??= { ...hs };
+    if (want) out[metric] = { ...entry, c: true };
+    else {
+      const { c: _c, ...rest } = entry;
+      out[metric] = rest;
+    }
+  }
+  return out ? { ...next, healthSync: out } : next;
 }

@@ -15,6 +15,9 @@ import {
   parseInboxCard,
   parseInboxCardEdit,
   parseInboxCustomFields,
+  parseInboxIdentity,
+  parseInboxIdentityEdit,
+  parseInboxLogin,
   parseInboxLoginEdit,
   parseInboxNewFolder,
   parseInboxNote,
@@ -25,6 +28,8 @@ import {
   type InboxCard,
   type InboxCardEdit,
   type InboxClip,
+  type InboxIdentity,
+  type InboxIdentityEdit,
   type InboxKind,
   type InboxLogin,
   type InboxLoginEdit,
@@ -43,7 +48,7 @@ import { serverClock } from './api';
 import { readConnection, sealRow, type Connection } from './connection';
 import { acceptedAt, enqueue, flashBadge, flush, postNow, type Queued } from './queue';
 import { countPasskeys, lastPullAt, loginsKey } from './logins';
-import { addPending, type CardPendingBase, type SshEditSet, type SshPendingBase } from './pending';
+import { addPending, type CardPendingBase, type IdentityPendingBase, type SshEditSet, type SshPendingBase } from './pending';
 import { fetchPictures } from './pictures';
 
 export type SaveRequest =
@@ -172,7 +177,7 @@ export async function saveLogin(req: LoginRequest): Promise<SaveResult> {
   if (fields !== undefined && cleanFields === null) return { state: 'failed' };
   const cleanExpires = expires ? (isIsoExpiryDay(expires) ? expires : null) : undefined;
   if (cleanExpires === null) return { state: 'failed' };
-  const payload: InboxLogin = {
+  const candidate: InboxLogin = {
     v: 1, id, ...rest,
     ...(cleanTags ? { tags: cleanTags } : {}),
     ...(cleanFolder ? { folder: cleanFolder } : {}),
@@ -182,6 +187,8 @@ export async function saveLogin(req: LoginRequest): Promise<SaveResult> {
     ...(pinned === true ? { pinned: true } : {}),
     ...(pinProtected === true ? { pinProtected: true } : {}),
   };
+  const payload = parseInboxLogin(candidate, id);
+  if (!payload) return { state: 'failed' };
   const hasExtended = Boolean(payload.extraUrls?.length || payload.fields?.length || payload.expires || payload.pinned || payload.pinProtected);
   const kind: InboxKind = hasExtended ? 'loginplus' : 'login';
   const row = seal(connection, kind, id, padInboxJson(payload));
@@ -523,6 +530,127 @@ export async function saveSshEdit(req: SshEditRequest): Promise<LoginEditResult>
       ...(pendingBase ? { sshBase: pendingBase } : {}),
       ...(sshFingerprint !== undefined ? { sshFingerprint } : {}),
       ...(sshKeyTypeVal !== undefined ? { sshKeyType: sshKeyTypeVal } : {}),
+    }, key.p, key.tag, key.account).catch(() => undefined);
+    return { state };
+  } catch {
+    return { state: 'failed' };
+  }
+}
+
+export type IdentityRequest = Omit<InboxIdentity, 'v' | 'id'>;
+
+export async function saveIdentity(req: IdentityRequest): Promise<SaveResult> {
+  const connection = await readConnection();
+  if (!connection) return { state: 'notConnected' };
+  if (!connection.logins) return { state: 'notAllowed' };
+  const id = crypto.randomUUID();
+  const { tags, folder, newFolder, ...rest } = req;
+  const cleanTags = sanitizeTags(tags);
+  const cleanFolder = sanitizeFolder(folder);
+  const cleanNewFolder = sanitizeNewFolder(newFolder);
+  const ident = parseInboxIdentity({
+    v: 1, id, ...rest,
+    ...(cleanTags ? { tags: cleanTags } : {}),
+    ...(cleanFolder ? { folder: cleanFolder } : {}),
+    ...(cleanNewFolder ? { newFolder: cleanNewFolder } : {}),
+  }, id);
+  if (!ident) return { state: 'failed' };
+  const row = seal(connection, 'identity', id, padInboxJson(ident));
+  if (row.payload.length > ROW_MAX) return { state: 'failed' };
+  try {
+    const state = await sendRows([row], id);
+    if (state === 'sent' || state === 'queued') {
+      if (!ident.pinProtected) {
+        const key = await loginsKey();
+        if (key) {
+          const identityBase: IdentityPendingBase = {
+            name: ident.name,
+            title: ident.title ?? '',
+            firstName: ident.firstName ?? '',
+            middleName: ident.middleName ?? '',
+            lastName: ident.lastName ?? '',
+            suffix: ident.suffix ?? '',
+            birthDate: ident.birthDate ?? '',
+            username: ident.username ?? '',
+            company: ident.company ?? '',
+            jobTitle: ident.jobTitle ?? '',
+            ssn: ident.ssn ?? '',
+            passportNumber: ident.passportNumber ?? '',
+            licenseNumber: ident.licenseNumber ?? '',
+            email: ident.email ?? '',
+            phone: ident.phone ?? '',
+            address1: ident.address1 ?? '',
+            address2: ident.address2 ?? '',
+            address3: ident.address3 ?? '',
+            city: ident.city ?? '',
+            state: ident.state ?? '',
+            postalCode: ident.postalCode ?? '',
+            country: ident.country ?? '',
+            ...(ident.notes ? { notes: ident.notes } : {}),
+            ...(ident.fields?.length ? { fields: ident.fields } : {}),
+            ...(ident.expires ? { expires: ident.expires } : {}),
+            pinned: ident.pinned === true,
+          };
+          await addPending({
+            row: id,
+            kind: 'identity',
+            item: null,
+            pendingNew: true,
+            at: acceptedAt(id) ?? Date.now(),
+            set: {},
+            addPasskeys: [],
+            ...(ident.pinned === true ? { pinned: true } : {}),
+            base: { name: ident.name, username: '', url: '' },
+            identityBase,
+          }, key.p, key.tag, key.account).catch(() => undefined);
+        }
+      }
+      return { state, failedPictures: 0 };
+    }
+    return { state };
+  } catch {
+    return { state: 'failed' };
+  }
+}
+
+export type IdentityEditRequest = Omit<InboxIdentityEdit, 'v' | 'id' | 'queuedAt' | 'proof'> & {
+  pendingBase?: IdentityPendingBase;
+};
+
+export async function saveIdentityEdit(req: IdentityEditRequest): Promise<LoginEditResult> {
+  const connection = await readConnection();
+  if (!connection) return { state: 'notConnected' };
+  if (!connection.logins) return { state: 'notAllowed' };
+  const id = crypto.randomUUID();
+  const { pendingBase, ...fields } = req;
+  const queuedAt = Date.now();
+  const edit = parseInboxIdentityEdit({ v: 1, id, ...fields, queuedAt }, id);
+  if (!edit) return { state: 'invalid' };
+  const key = await loginsKey();
+  if (!key) return { state: 'failed' };
+  edit.proof = { tag: key.tag, mac: vaultEditProof(key.p, key.account, 'identityedit', id, edit.item) };
+  const row = seal(connection, 'identityedit', id, padInboxJson(edit));
+  if (row.payload.length > ROW_MAX) return { state: 'invalid' };
+  const since = Math.max((await serverClock()) ?? 0, (await lastPullAt()) ?? 0) || undefined;
+  if (since !== undefined) row.since = since;
+  row.at = queuedAt;
+  try {
+    const state = await sendRows([row], id);
+    if (state !== 'sent' && state !== 'queued') return { state };
+    await addPending({
+      row: id,
+      kind: 'identity',
+      item: edit.item,
+      at: acceptedAt(id) ?? Date.now(),
+      set: {},
+      addPasskeys: [],
+      ...(edit.pinned !== undefined ? { pinned: edit.pinned } : {}),
+      ...(edit.setFields !== undefined ? { setFields: edit.setFields } : {}),
+      ...(edit.addFields?.length ? { addFields: edit.addFields } : {}),
+      ...(edit.setExpires !== undefined ? { setExpires: edit.setExpires } : {}),
+      base: { name: pendingBase?.name ?? edit.set.name ?? '', username: '', url: '' },
+      identitySet: edit.set,
+      ...(pendingBase ? { identityBase: pendingBase } : {}),
     }, key.p, key.tag, key.account).catch(() => undefined);
     return { state };
   } catch {

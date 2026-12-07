@@ -35,6 +35,7 @@ import { NO_TEXT_ASSIST } from './formFields';
  */
 
 const SEARCH_EMIT_DEBOUNCE_MS = 150;
+const CMD_MIN_WIDTH = 185;
 
 export function ListSearchInput({
   value,
@@ -57,6 +58,8 @@ export function ListSearchInput({
   const [draft, setDraft] = useState(value);
   const palette = useContext(CommandPaletteContext);
   const commandsHere = !!palette && !!inputRef && inputRef === palette.searchInputRef;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [showCmdBtn, setShowCmdBtn] = useState(true);
   const lastEmittedRef = useRef(value);
   const debounceRef = useRef<number | null>(null);
 
@@ -75,6 +78,22 @@ export function ListSearchInput({
     },
     []
   );
+
+  // Hide the inline command trigger when the field is too narrow for both placeholder and button.
+  useEffect(() => {
+    if (!commandsHere) return;
+    const el = wrapRef.current;
+    if (!el) return;
+    const sync = () => {
+      const w = el.clientWidth;
+      setShowCmdBtn(w === 0 || w >= CMD_MIN_WIDTH);
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [commandsHere]);
 
   const emit = (v: string) => {
     lastEmittedRef.current = v;
@@ -100,7 +119,7 @@ export function ListSearchInput({
   };
 
   return (
-    <div className="relative flex-1 min-w-0">
+    <div ref={wrapRef} className="relative flex-1 min-w-0">
       <MagnifyingGlass
         aria-hidden="true"
         className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-pn-muted"
@@ -127,18 +146,18 @@ export function ListSearchInput({
         autoComplete="off"
         {...NO_TEXT_ASSIST}
         className={`pn-search-well w-full h-10 [@media(hover:none)]:h-11 rounded-md bg-surface-2 border border-divider ps-8 ${
-          draft || commandsHere ? 'pe-10' : 'pe-3'
+          draft || (commandsHere && showCmdBtn) ? 'pe-10' : 'pe-3'
         } text-row focus:outline-none focus:border-accent placeholder:text-pn-muted`}
       />
       {/* The way into command mode without the ">" key. It shows only on an
-          empty field: once there is text, the clear button takes its place.
+          empty field when wide enough: once there is text, the clear button takes its place.
           The position sits on a wrapper because HoverLabel's own wrapper is
           `relative`, which would win over an `absolute` passed to it. The
           wrapper centres with inset and flex, never a transform: a transform
           makes a stacking context, and the list rows below then paint over
           the tip.
           Spec: docs/internal/specs/keyboard-shortcuts.md (decision D5) */}
-      {!draft && commandsHere && (
+      {!draft && commandsHere && showCmdBtn && (
         <span className="absolute end-1 inset-y-0 flex items-center">
           <HoverLabel label={t('common:palette.label')} keys={keyText('commandMode')} position="below-end" className="flex">
             <button

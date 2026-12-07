@@ -48,17 +48,17 @@ export function inSection(
 }
 
 /** The views whose "New" makes their own type; every other view makes a
- *  plain note (`handleNew` in NotesView.tsx creates this type). */
+ *  plain note (`handleNew` in notesView/useHandleNew.ts creates this type). */
 const NEW_OWN_TYPE: Partial<Record<View, NoteType>> = {
   tasks: 'task',
   journal: 'journal',
   calendar: 'event',
-  drawings: 'drawing',
+  drawings: 'canvas',
 };
 
 /** The type a "New" from `view` creates: a vault item of `vaultType` (a
  *  login by default), the view's own type, or a plain note. */
-export function newItemType(view: View, vaultType?: 'login' | 'card' | 'ssh-key'): NoteType {
+export function newItemType(view: View, vaultType?: 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona'): NoteType {
   if (view === 'vault') return vaultType ?? 'login';
   return NEW_OWN_TYPE[view] ?? 'note';
 }

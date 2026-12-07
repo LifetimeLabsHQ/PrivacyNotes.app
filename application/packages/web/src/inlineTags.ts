@@ -11,8 +11,12 @@
  */
 import type { NoteType } from '@notes/shared';
 import { clipGraphemes } from './clipText';
+import { markdownLinks, replaceMatches, type LinkShape } from './linkScan';
 import { nextFence, type Fence } from './markdownFence';
 import { MARKDOWN_NOTE_TYPES } from './noteTypes';
+
+/** Single-pass shape for `[label](target)` and `![alt](target "caption")` spans. */
+const MASK_LINK_SHAPE: LinkShape = { oneLine: true, target: 'paren', title: true };
 
 /** Max characters in a single tag. Kept equal to `TAG_MAX_LENGTH` in notesRepo.ts. */
 const INLINE_TAG_MAX_LENGTH = 30;
@@ -26,6 +30,54 @@ const CSS_HEX_RE = /^([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 /** Match candidate `#tag` tokens preceded by start-of-string, whitespace, `(` or `[`. */
 const INLINE_TAG_SCAN_RE = /(^|[\s(\[])#([\p{L}\p{N}_/-]+)/gu;
+
+/** Inline HTML formatting tags that can wrap or precede an inline `#tag`. */
+const INLINE_FORMAT_HTML_TAG_RE = /^<\/?(?:u|s|del|em|strong|mark|span|sup|sub)(?:\s[^>\n]*)?>$/i;
+
+/**
+ * Replace contiguous Markdown/HTML inline formatting markers immediately before
+ * `#` with spaces of identical length when preceded by a tag boundary
+ * (start-of-line, whitespace, `(` or `[`). Strictly O(n): backward walks stop
+ * at non-formatting characters (including `#`) and bound tag lookups.
+ */
+function clearFormattingBeforeTags(masked: string): string {
+  if (!masked.includes('#')) return masked;
+  let chars: string[] | null = null;
+  let idx = masked.indexOf('#');
+  while (idx !== -1) {
+    let p = idx;
+    while (p > 0) {
+      const ch = masked[p - 1]!;
+      if (ch === '*') {
+        p--;
+        continue;
+      }
+      if (p >= 2) {
+        const pair = masked.slice(p - 2, p);
+        if (pair === '~~' || pair === '==' || pair === '||') {
+          p -= 2;
+          continue;
+        }
+      }
+      if (ch === '>') {
+        let lt = p - 2;
+        const floor = Math.max(0, p - 200);
+        while (lt >= floor && masked[lt] !== '<' && masked[lt] !== '>' && masked[lt] !== '\n') lt--;
+        if (lt >= floor && masked[lt] === '<' && INLINE_FORMAT_HTML_TAG_RE.test(masked.slice(lt, p))) {
+          p = lt;
+          continue;
+        }
+      }
+      break;
+    }
+    if (p < idx && (p === 0 || /[\s(\[]/.test(masked[p - 1]!))) {
+      if (!chars) chars = masked.split('');
+      for (let k = p; k < idx; k++) chars[k] = ' ';
+    }
+    idx = masked.indexOf('#', idx + 1);
+  }
+  return chars ? chars.join('') : masked;
+}
 
 export interface InlineTagSpan {
   /** Normalized tag name (without `#`, clipped to INLINE_TAG_MAX_LENGTH). */
@@ -95,11 +147,18 @@ function maskNonTagRegions(body: string, opts?: { stripComments?: boolean }): st
   // 2. Inline code spans.
   masked = masked.replace(/`[^`\n]*`/g, (run) => '\0'.repeat(run.length));
 
-  // 3. Markdown link destinations: `[see](#custodial-mode)` and `[x](https://e.com/a#b)`.
-  // Linear even on adversarial runs of unclosed `](` (external report, 2026-10-24).
-  masked = masked.replace(/\]\([^)]*(\))?/g, (run, close?: string) =>
-    close ? '\0'.repeat(run.length) : run,
-  );
+  // 3. Markdown links and images (`[label](dest)` and `![alt](src "caption")`),
+  // plus any remaining `](...)` destinations (such as outer linked-image hrefs).
+  // Both passes are strictly linear (pinned by `tests/linkRunCost.test.ts`).
+  if (masked.includes('](')) {
+    const linkMatches = markdownLinks(masked, MASK_LINK_SHAPE);
+    if (linkMatches.length > 0) {
+      masked = replaceMatches(masked, linkMatches, (m) => '\0'.repeat(m.end - m.index));
+    }
+    masked = masked.replace(/\]\([^)]*(\))?/g, (run, close?: string) =>
+      close ? '\0'.repeat(run.length) : run,
+    );
+  }
 
   // 4. Note-link targets: `[[#Setup]]` and `[[Note#Setup]]`.
   masked = masked.replace(/\[\[[^\]\n]*\]\]|(\[\[[^\]\n]*)/g, (run, open?: string) =>
@@ -110,6 +169,11 @@ function maskNonTagRegions(body: string, opts?: { stripComments?: boolean }): st
   if (opts?.stripComments) {
     masked = masked.replace(/%%[\s\S]*?%%/g, (run) => '\0'.repeat(run.length));
   }
+
+  // 6. Treat inline formatting wrappers (`**#tag**`, `*#tag*`, `==#tag==`,
+  // `~~#tag~~`, `<u>#tag</u>`) as transparent when preceded by a tag boundary,
+  // matching `editorInlineTags.ts`.
+  masked = clearFormattingBeforeTags(masked);
 
   return masked;
 }

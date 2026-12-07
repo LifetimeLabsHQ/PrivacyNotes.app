@@ -7,11 +7,15 @@
 import type { Editor } from '@tiptap/core';
 import { doodleState, setFullDoodle } from './doodleStore';
 import { newDoodleId, serializeDoodle } from './doodleFormat';
+import { shouldFocusEditorOnAction } from '../softKeyboard';
 
 export function insertDoodle(editor: Editor): void {
   const { pen } = doodleState();
   const id = newDoodleId();
   const text = serializeDoodle({ id, paper: pen.paper, style: pen.style, strokes: [] });
-  editor.chain().focus().insertContent({ type: 'doodle', attrs: { text } }).run();
+  const chain = editor.chain();
+  (shouldFocusEditorOnAction(editor.view?.dom) ? chain.focus() : chain)
+    .insertContent({ type: 'doodle', attrs: { text } })
+    .run();
   if (typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches) setFullDoodle(id);
 }

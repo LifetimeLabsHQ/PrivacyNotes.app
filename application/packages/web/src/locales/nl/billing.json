@@ -122,6 +122,7 @@
     "subtitle": "Tot 50 versies per item. De oudste worden automatisch opgeruimd.",
     "replacedSubtitle": "Tekst die een synchronisatie op dit apparaat heeft vervangen, hier {{days}} dagen bewaard.",
     "replacedBySync": "Vervangen door een synchronisatie",
+    "replacedTotp": "Opgeslagen vóór 2FA-wijziging",
     "empty": "Nog geen geschiedenis. Versies worden vanaf de volgende bewerking bewaard. Kom later terug.",
     "loadFailed": "De geschiedenis kon niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
     "selectPrompt": "Kies een versie om te bekijken.",

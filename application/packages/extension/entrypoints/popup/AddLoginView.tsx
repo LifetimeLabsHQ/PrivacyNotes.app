@@ -14,36 +14,34 @@
  * one-way PIN protection. Save sends only what changed, as a `loginedit` row.
  * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, Add login); docs/contrib/passkeys.md (section 6)
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
-import { parseTotpInput } from '@notes/shared';
-import { INBOX_LOGINEDIT_LIMITS, type InboxNewFolder, type LoginCopyEntry } from '@notes/shared/extension';
-import { FloppyDisk, Globe, Lock, NotePencil, Shield, Tag, Trash, User } from '@web/icons';
+import { generateTotpCode, parseTotpInput, parseTotpScan, totpSecondsRemaining, type ParsedTotpUri } from '@notes/shared';
+import { INBOX_LOGINEDIT_LIMITS, type LoginCopyEntry } from '@notes/shared/extension';
+import { Globe, Lock, NotePencil, Scan, Shield, Tag, Trash, User } from '@web/icons';
 import { Button } from '@web/ui/Button';
 import { DashedAddButton } from '@web/ui/DashedAddButton';
 import { Callout } from '@web/ui/feedback';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
+import { groupTotpCode } from '@web/TotpRing';
 import { HoverLabel } from '@web/HoverLabel';
-import { bindingKeyText } from '@web/shortcutMatch';
 import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from '@web/formFields';
-import type { LoginField } from '@web/loginExtras';
 import { PasswordField } from '@web/PasswordText';
-import { SETTINGS_HELP } from '@web/settingsUI';
 import { copyAndClear } from '../../src/copy';
-import { clearPopupDraft, entryDraftHash, writePopupDraft, type LoginFormDraft } from '../../src/draft';
+import type { LoginFormDraft } from '../../src/draft';
 import { displayHost } from '../../src/favicon';
 import { matchLogins } from '../../src/match';
-import { mergeTags } from '../../src/organize';
-import type { LoginEditResult, SaveResult } from '../../src/save';
 import { loginEditBase, type LoginEditSet } from '../../src/pending';
+import { decodeQrFromImage } from '../../src/qrDecode';
 import type { OrganizeContext } from './ClipView';
 import type { Notice } from './Footer';
 import { GeneratorView } from './GeneratorView';
 import { GENERATOR_TAB_ICONS, GENERATOR_TAB_TITLES } from '@web/PasswordGeneratorPanel';
+import type { GeneratorTab } from '@web/passwordGen';
+import { ItemSheetFooter, ItemSheetForm, savedNotice, sheetDraft, useItemSheet, useSheetDraft } from './ItemSheet';
 import { OrganizeFields } from './OrganizeFields';
-import { DONE_HOLD_MS, SaveButton } from './SaveButton';
-import { fromInboxCustomFields, PinToggleButton, sameInboxCustomFields, SheetFooter, SheetHeader, toInboxCustomFields, VaultCustomFields, VaultExpiryField } from './Sheet';
+import { PinToggleButton, SheetHeader, VaultCustomFields, VaultExpiryField } from './Sheet';
 
 function originOf(url: string): string {
   try {
@@ -129,66 +127,38 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
   const [password, setPassword] = useState(initialDraft?.password ?? edit?.password ?? '');
   const [reveal, setReveal] = useState(false);
   const [copied, setCopied] = useState(false);
-  const fieldsOmitted = !!edit?.fieldsOmitted;
-  const notesOmitted = !!edit?.notesOmitted;
-  const initialFields = useMemo(() => (edit && !edit.fieldsOmitted ? (edit.fields ?? []) : []), [edit]);
   const [totp, setTotp] = useState(initialDraft?.totp ?? edit?.totp ?? '');
+  const [totpScanError, setTotpScanError] = useState('');
+  const [scanningQr, setScanningQr] = useState(false);
+  const [totpTick, setTotpTick] = useState(() => Math.floor(Date.now() / 1000));
   const [expires, setExpires] = useState(initialDraft?.expires ?? edit?.expires ?? '');
-  const [customFields, setCustomFields] = useState<LoginField[]>(
-    () => initialDraft?.customFields ?? (edit && !edit.fieldsOmitted ? fromInboxCustomFields(edit.fields) : []),
-  );
   const [notes, setNotes] = useState(initialDraft?.notes ?? (edit && !edit.notesOmitted ? (edit.notes ?? '') : ''));
-  const [pinned, setPinned] = useState(initialDraft?.pinned ?? edit?.pinned ?? false);
-  const [folderId, setFolderId] = useState<string | null>(initialDraft?.folderId ?? null);
-  const [newFolder, setNewFolder] = useState<InboxNewFolder | null>(null);
-  const [tags, setTags] = useState<string[]>(initialDraft?.tags ?? []);
-  const [tagDraft, setTagDraft] = useState(initialDraft?.tagDraft ?? '');
   const [generating, setGenerating] = useState<GenTarget | null>(null);
-  const [genTab, setGenTab] = useState<'password' | 'passphrase' | 'username'>('password');
+  const [genTab, setGenTab] = useState<GeneratorTab>('password');
   const [fieldRevealSignals, setFieldRevealSignals] = useState<Record<string, number>>({});
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const sheet = useItemSheet({ edit, initialDraft, organize, onDone });
+  const { fieldsOmitted, notesOmitted, customFields, setCustomFields, customItems, customError, pinned, busy, done } = sheet;
 
-  useEffect(() => {
-    if (done || !persistDraft) return;
+  useSheetDraft(!done && persistDraft, () => {
     const hasDraft = edit
       ? Boolean(
+          sheet.draftCommonDirty ||
           name !== edit.name || site !== editSite || extraSites.length !== initialExtras.length ||
           extraSites.some((u, i) => u !== initialExtras[i]) || username !== edit.username ||
-          password !== edit.password || totp !== edit.totp || expires !== (edit.expires ?? '') || (!notesOmitted && notes !== (edit.notes ?? '')) ||
-          pinned !== edit.pinned || customFields.length !== initialFields.length ||
-          customFields.some((f, i) => f.label !== initialFields[i]?.label || f.value !== initialFields[i]?.value || f.type !== initialFields[i]?.type),
+          password !== edit.password || totp !== edit.totp || expires !== (edit.expires ?? '') || (!notesOmitted && notes !== (edit.notes ?? '')),
         )
       : Boolean(
+          sheet.draftCommonDirty ||
           name !== displayHost(url) || site !== originOf(url) || extraSites.length ||
-          username.trim() || password || totp.trim() || expires || notes.trim() || customFields.length ||
-          pinned || folderId || tags.length || tagDraft.trim(),
+          username.trim() || password || totp.trim() || expires || notes.trim(),
         );
-    if (!hasDraft) {
-      void clearPopupDraft();
-      return;
-    }
+    if (!hasDraft) return null;
     const data: LoginFormDraft = {
       name, site, extraSites, username, password, totp, expires,
-      customFields, notes, pinned, folderId, tags, tagDraft,
+      customFields, notes, ...sheet.draftOrganize,
     };
-    void writePopupDraft(edit
-      ? { kind: 'editLogin', itemId: edit.item, baseHash: entryDraftHash(edit), ...(returnTo ? { returnTo } : {}), data }
-      : { kind: 'addLogin', data });
-  }, [done, persistDraft, edit, editSite, initialExtras, notesOmitted, initialFields, url, returnTo, name, site, extraSites, username, password, totp, expires, customFields, notes, pinned, folderId, tags, tagDraft]);
-
-  const cancel = () => {
-    void clearPopupDraft();
-    onDone(null);
-  };
-
-  const hydrated = organize?.hydrated ?? true;
-  useEffect(() => {
-    if (hydrated && (!organize?.canFolder || !organize.unlocked || !organize.pro) && folderId !== null) {
-      setFolderId(null);
-    }
-  }, [hydrated, organize?.canFolder, organize?.unlocked, organize?.pro, folderId]);
+    return sheetDraft('Login', edit, returnTo, data);
+  }, [edit, editSite, initialExtras, notesOmitted, url, returnTo, sheet.draftCommonDirty, sheet.draftOrganize, name, site, extraSites, username, password, totp, expires, customFields, notes]);
 
   const usernames = useMemo(() => knownUsernames(logins), [logins]);
   const normalizedExtras = useMemo(() => normalizeExtraUrls(extraSites), [extraSites]);
@@ -204,14 +174,6 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
   const twin = username.trim() !== '' && candidateTargets.some((target) =>
     matchLogins(logins, target).some((l) => l.item !== edit?.item && l.username.trim().toLowerCase() === username.trim().toLowerCase()),
   );
-  const parsedCustom = useMemo(() => toInboxCustomFields(customFields), [customFields]);
-  const customError = parsedCustom.valid
-    ? null
-    : parsedCustom.reason === 'tooLong'
-      ? t('vault.customFieldTooLong')
-      : t('shell:vaultItem.fieldNeedsName');
-  const customItems = parsedCustom.valid ? parsedCustom.items : [];
-
   // Edit sends only what changed (P31). When editing extraSites on a login
   // whose body URL was empty (so `site` came from the first web extra URL),
   // also set `changed.url` so `setExtraUrls` never drops that first URL.
@@ -224,78 +186,130 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
     if (totp !== edit.totp) changed.totp = totp.trim();
     if (!notesOmitted && notes !== (edit.notes ?? '')) changed.notes = notes;
   }
-  const fieldsChanged = !!edit && (fieldsOmitted ? customItems.length > 0 : !sameInboxCustomFields(customItems, initialFields));
   const expiresChanged = !!edit && expires !== (edit.expires ?? '');
-  const pinnedChanged = !!edit && pinned !== edit.pinned;
-  const unchanged = !!edit && Object.keys(changed).length === 0 && !extraSitesChanged && !pinnedChanged && !fieldsChanged && !expiresChanged;
-  const totpBad = totp.trim() !== '' && !parseTotpInput(totp);
-  const canSave = !busy && !done && (username || password) && !totpBad && !customError && !unchanged;
+  const unchanged = !!edit && Object.keys(changed).length === 0 && !extraSitesChanged && !sheet.pinnedChanged && !sheet.fieldsChanged && !expiresChanged;
+  const totpParams = useMemo(() => (totp.trim() ? parseTotpInput(totp) : null), [totp]);
+  const totpBad = totp.trim() !== '' && !totpParams;
+  useEffect(() => {
+    if (!totpParams) return;
+    const id = window.setInterval(() => setTotpTick(Math.floor(Date.now() / 1000)), 1000);
+    return () => window.clearInterval(id);
+  }, [totpParams]);
+  const totpPreview = useMemo(() => {
+    if (!totpParams) return null;
+    const now = totpTick * 1000;
+    return {
+      code: generateTotpCode(totpParams, now),
+      secondsLeft: totpSecondsRemaining(totpParams.period, now),
+    };
+  }, [totpParams, totpTick]);
 
-  const saveEdit = async (login: LoginCopyEntry) => {
-    setBusy(true);
-    setError(null);
+  const applyScannedTotp = useCallback((parsed: ParsedTotpUri) => {
+    setTotp(parsed.uri);
+    setTotpScanError('');
+    if (!name.trim() && parsed.issuer) setName(parsed.issuer);
+    if (!username.trim() && parsed.account) setUsername(parsed.account);
+  }, [name, username]);
+
+  const decodeAndApplyQr = useCallback(async (source: Blob | string) => {
+    setScanningQr(true);
+    setTotpScanError('');
+    try {
+      const decoded = await decodeQrFromImage(source);
+      if (!decoded) {
+        setTotpScanError(t('logins.qrReadFailed'));
+        return;
+      }
+      const res = parseTotpScan(decoded, { allowBareSecret: true });
+      if (res.ok) {
+        applyScannedTotp(res.value);
+      } else if (res.reason === 'hotp_unsupported') {
+        setTotpScanError(t('auth:qrScanner.hotpUnsupported'));
+      } else if (res.reason === 'migration_unsupported') {
+        setTotpScanError(t('auth:qrScanner.migrationUnsupported'));
+      } else {
+        setTotpScanError(t('auth:qrScanner.notTotpCode'));
+      }
+    } catch {
+      setTotpScanError(t('logins.qrReadFailed'));
+    } finally {
+      setScanningQr(false);
+    }
+  }, [applyScannedTotp, t]);
+
+  const scanTabQr = useCallback(async () => {
+    if (scanningQr) return;
+    setScanningQr(true);
+    setTotpScanError('');
+    try {
+      const dataUrl = await browser.tabs.captureVisibleTab(undefined, { format: 'png' });
+      if (!dataUrl) {
+        setTotpScanError(t('logins.qrReadFailed'));
+        setScanningQr(false);
+        return;
+      }
+      await decodeAndApplyQr(dataUrl);
+    } catch {
+      setTotpScanError(t('logins.qrReadFailed'));
+      setScanningQr(false);
+    }
+  }, [decodeAndApplyQr, scanningQr, t]);
+
+  // Allow pasting a QR code screenshot straight into the Add/Edit login sheet.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) {
+            e.preventDefault();
+            void decodeAndApplyQr(blob);
+            return;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [decodeAndApplyQr]);
+
+  const canSave = !busy && !done && (username || password || totp.trim()) && !totpBad && !customError && !unchanged;
+
+  const saveEdit = (login: LoginCopyEntry) => sheet.send(() => {
     const request = {
       item: login.item,
       set: changed,
       addPasskeys: [],
       ...(extraSitesChanged ? { setExtraUrls: normalizedExtras } : {}),
-      ...(pinnedChanged ? { pinned } : {}),
-      ...(fieldsChanged ? (fieldsOmitted ? { addFields: customItems } : { setFields: customItems }) : {}),
+      ...sheet.editExtras(),
       ...(expiresChanged ? { setExpires: expires || null } : {}),
       base: loginEditBase(login),
     };
-    const result = (await browser.runtime.sendMessage({ type: 'saveLoginEdit', request }).catch(() => null)) as LoginEditResult | null;
-    setBusy(false);
-    if (result && (result.state === 'sent' || result.state === 'queued')) {
-      setDone(true);
-      void clearPopupDraft();
-      const sent = result.state === 'sent';
-      window.setTimeout(() => onDone(sent
-        ? { title: t('logins.saved'), detail: t('notice.vaultNextSync') }
-        : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') }), DONE_HOLD_MS);
-      return;
-    }
-    setError(result?.state === 'full' ? t('clip.queueFull') : t('clip.failed'));
-  };
+    return browser.runtime.sendMessage({ type: 'saveLoginEdit', request });
+  }, savedNotice(t, t('logins.saved')));
 
   const save = async () => {
     if (edit) return saveEdit(edit);
-    setBusy(true);
-    setError(null);
-    const nextTags = mergeTags(tags, tagDraft);
-    const canFolder = Boolean(organize && organize.canFolder && organize.unlocked && organize.pro);
-    const folder = canFolder && !newFolder && folderId && organize!.folders.some((f) => f.id === folderId)
-      ? folderId
-      : undefined;
-    const pendingNew = canFolder && newFolder ? newFolder : undefined;
-    const request = {
-      name: name.trim(),
-      url: originOf(site.trim()) || (site.trim() ? `https://${site.trim()}` : ''),
-      ...(normalizedExtras.length ? { extraUrls: normalizedExtras } : {}),
-      username,
-      password,
-      totp: totp.trim(),
-      notes,
-      ...(customItems.length ? { fields: customItems } : {}),
-      ...(expires ? { expires } : {}),
-      ...(pinned ? { pinned: true } : {}),
-      ...(nextTags.length ? { tags: nextTags } : {}),
-      ...(folder ? { folder } : {}),
-      ...(pendingNew ? { newFolder: pendingNew } : {}),
-    };
-    const result = (await browser.runtime.sendMessage({ type: 'saveLogin', request })) as SaveResult | null;
-    setBusy(false);
-    if (result && (result.state === 'sent' || result.state === 'queued')) {
-      // Save says Saved for a moment, then the sheet closes and the footer says where it went.
-      setDone(true);
-      void clearPopupDraft();
-      const sent = result.state === 'sent';
-      window.setTimeout(() => onDone(sent
-        ? { title: t('notice.loginSaved'), detail: t('notice.vaultNextSync') }
-        : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') }), DONE_HOLD_MS);
-      return;
-    }
-    setError(result?.state === 'full' ? t('clip.queueFull') : t('clip.failed'));
+    // Save says Saved for a moment, then the sheet closes and the footer says where it went.
+    return sheet.send(() => {
+      const organized = sheet.organizeRequest();
+      const request = {
+        name: name.trim(),
+        url: originOf(site.trim()) || (site.trim() ? `https://${site.trim()}` : ''),
+        ...(normalizedExtras.length ? { extraUrls: normalizedExtras } : {}),
+        username,
+        password,
+        totp: totp.trim(),
+        notes,
+        ...(customItems.length ? { fields: customItems } : {}),
+        ...(expires ? { expires } : {}),
+        ...(pinned ? { pinned: true } : {}),
+        ...organized,
+      };
+      return browser.runtime.sendMessage({ type: 'saveLogin', request });
+    }, savedNotice(t, t('notice.loginSaved')));
   };
 
   if (generating) {
@@ -312,6 +326,7 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
           initialMode={initialMode}
           siteHint={site || url || name}
           syncedAlias={syncedAlias}
+          pro={pro}
           onTabChange={setGenTab}
           onGenerate={(value, kind) => {
             if (generating.kind === 'field') {
@@ -331,27 +346,11 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
   }
 
   return (
-    <form
-      className="space-y-3 px-3 pt-0 pb-0 [&>header]:-mx-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (canSave) void save();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            if (canSave) void save();
-          } else if (e.target instanceof HTMLInputElement && !e.defaultPrevented) {
-            e.preventDefault();
-          }
-        }
-      }}
-    >
+    <ItemSheetForm canSave={Boolean(canSave)} onSave={() => void save()}>
       <SheetHeader
         title={edit ? t('logins.editTitle') : t('menu.addLogin')}
-        onBack={cancel}
-        end={<PinToggleButton pinned={pinned} onToggle={() => setPinned((p) => !p)} />}
+        onBack={sheet.cancel}
+        end={<PinToggleButton pinned={pinned} onToggle={() => sheet.setPinned((p) => !p)} />}
       />
       <div>
         <FieldLabel icon={<Tag />} htmlFor="pn-name">{t('shell:vaultItem.fieldName')}</FieldLabel>
@@ -449,23 +448,50 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
           {t('auth:loginForm.generatePassword')}
         </Button>
       </div>
-      <div>
+      <div
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes('Files')) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }
+        }}
+        onDrop={(e) => {
+          const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+          if (!file) return;
+          e.preventDefault();
+          void decodeAndApplyQr(file);
+        }}
+      >
         <FieldLabel icon={<Shield />} htmlFor="pn-totp">{t('auth:loginForm.totpLabel')}</FieldLabel>
         <input
           id="pn-totp"
           value={totp}
-          onChange={(e) => setTotp(e.target.value)}
+          onChange={(e) => { setTotp(e.target.value); if (totpScanError) setTotpScanError(''); }}
           placeholder={t('auth:loginForm.totpPlaceholder')}
           autoComplete="off"
           {...NO_TEXT_ASSIST}
           className={`${FIELD_CLASS} !bg-surface-2 shadow-xs font-mono`}
           dir="ltr"
         />
+        <Button
+          icon={<Scan aria-hidden="true" className="text-accent" />}
+          onClick={() => void scanTabQr()}
+          disabled={scanningQr}
+          className="mt-2 bg-surface-2 shadow-xs"
+        >
+          {t('logins.scanQrTab')}
+        </Button>
         {totpBad ? (
           <p className="mt-1 text-small text-danger">{t('auth:loginForm.totpInvalid')}</p>
-        ) : totp.trim() && !pro ? (
-          <p className={`mt-1 ${SETTINGS_HELP}`}>{t('auth:loginForm.totpProNote')}</p>
-        ) : null}
+        ) : totpScanError ? (
+          <p className="mt-1 text-small text-danger">{totpScanError}</p>
+        ) : totpPreview ? (
+          <p className="mt-1 text-small text-pn-muted font-mono tabular-nums" dir="ltr">
+            {groupTotpCode(totpPreview.code)} · {totpPreview.secondsLeft}s
+          </p>
+        ) : (
+          <p className="mt-1 text-meta text-pn-muted">{t('logins.qrDropPasteHint')}</p>
+        )}
       </div>
       <VaultCustomFields
         fields={customFields}
@@ -494,39 +520,9 @@ export function AddLoginView({ url, logins, pro, organize, syncedAlias, onDone, 
           />
         </div>
       )}
-      {!edit && organize && (
-        <OrganizeFields
-          {...organize}
-          folderId={folderId}
-          onFolderChange={setFolderId}
-          newFolder={newFolder}
-          onNewFolderChange={setNewFolder}
-          tags={tags}
-          onTagsChange={setTags}
-          tagDraft={tagDraft}
-          onTagDraftChange={setTagDraft}
-        />
-      )}
+      {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
       <VaultExpiryField value={expires} onChange={setExpires} />
-      {error && <Callout look="card" tone="danger">{error}</Callout>}
-      <SheetFooter>
-        <div className="grid grid-cols-2 gap-2">
-          <Button action="cancel" onClick={cancel} disabled={busy || done} className="bg-surface-2 shadow-xs" />
-          <HoverLabel label={t('common:actions.save')} keys={bindingKeyText({ mod: true, key: 'Enter' })} position="above">
-            <SaveButton
-              type="submit"
-              variant="primary"
-              state={done ? 'done' : busy ? 'busy' : 'idle'}
-              disabled={!canSave}
-              icon={<FloppyDisk aria-hidden="true" />}
-              label={t('common:actions.save')}
-              busyLabel={t('common:state.saving')}
-              doneLabel={t('shell:checkIn.saved')}
-              className="w-full"
-            />
-          </HoverLabel>
-        </div>
-      </SheetFooter>
-    </form>
+      <ItemSheetFooter error={sheet.error} busy={busy} done={done} canSave={Boolean(canSave)} onCancel={sheet.cancel} />
+    </ItemSheetForm>
   );
 }

@@ -143,22 +143,36 @@ export function useOpenTabs(
     [state.pair, tabIds],
   );
 
+  const templateIdSet = useMemo(
+    () => new Set(everything.filter((n) => n.type === 'template').map((n) => n.id)),
+    [everything],
+  );
   // Latest values for callbacks without forcing callers to rebind every render.
-  const latestRef = useRef({ pinned, pinnedIds, unpinned, allIds, tabIds, syncedPinned });
-  latestRef.current = { pinned, pinnedIds, unpinned, allIds, tabIds, syncedPinned };
+  const latestRef = useRef({ pinned, pinnedIds, unpinned, allIds, tabIds, syncedPinned, templateIdSet });
+  latestRef.current = { pinned, pinnedIds, unpinned, allIds, tabIds, syncedPinned, templateIdSet };
 
   useEffect(() => {
     try {
-      store(reopenLastOpen).setItem(KEY, JSON.stringify(state));
+      // Templates open as ephemeral session tabs and are never persisted across reloads.
+      const toPersist: Stored = templateIdSet.size === 0
+        ? state
+        : {
+            ids: state.ids.filter((id) => !templateIdSet.has(id)),
+            pinned: state.pinned.filter((id) => !templateIdSet.has(id)),
+            pair: state.pair && !templateIdSet.has(state.pair.left) && !templateIdSet.has(state.pair.right)
+              ? state.pair
+              : null,
+          };
+      store(reopenLastOpen).setItem(KEY, JSON.stringify(toPersist));
       if (!isDemoMode()) {
         if (reopenLastOpen) {
           sessionStorage.removeItem(KEY);
-        } else if (state.pinned.length === 0) {
+        } else if (toPersist.pinned.length === 0) {
           localStorage.removeItem(KEY);
         }
       }
     } catch { /* storage unavailable */ }
-  }, [state, reopenLastOpen]);
+  }, [state, reopenLastOpen, templateIdSet]);
 
   // One-time migration: carry pre-upgrade local pinned tabs into the synced
   // register once notes have loaded, stamped at the epoch so any real edit from
@@ -273,7 +287,8 @@ export function useOpenTabs(
   /** Pinning moves a tab to the end of the pinned group, unpinning to the
    *  start of the rest, which is where a browser puts it. */
   const setPinned = useCallback((id: string, pin: boolean) => {
-    const { pinned: curPinned, pinnedIds: curPinnedSet, tabIds: curTabIds, syncedPinned: synced } = latestRef.current;
+    const { pinned: curPinned, pinnedIds: curPinnedSet, tabIds: curTabIds, syncedPinned: synced, templateIdSet: templates } = latestRef.current;
+    if (pin && templates.has(id)) return;
     if (!curTabIds.has(id) || curPinnedSet.has(id) === pin) return;
     if (pin && curPinned.length >= MAX_PINNED_TABS) return;
     if (synced) {

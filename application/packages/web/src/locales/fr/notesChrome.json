@@ -28,6 +28,10 @@
       "configured": "Stockage plein. Certaines notes n'ont pas pu se synchroniser. Libère de l'espace ou ajoute du stockage.",
       "unconfigured": "Stockage plein. Certaines notes n'ont pas pu se synchroniser. Libère de l'espace en allégeant tes notes."
     },
+    "itemLimit": {
+      "free": "Limite d'éléments atteinte ({{freeLimit}} éléments). Certains nouveaux éléments n'ont pas pu se synchroniser. Vide la corbeille, supprime des éléments ou passe à Pro pour aller jusqu'à {{proLimit}} éléments.",
+      "pro": "Limite d'éléments atteinte ({{proLimit}} éléments). Certains nouveaux éléments n'ont pas pu se synchroniser. Vide la corbeille ou supprime définitivement des éléments pour libérer de la place."
+    },
     "deletedSpace": "L'espace des fichiers supprimés revient environ un jour après leur suppression.",
     "manageStorage": "Gérer le stockage",
     "viewUsage": "Voir l'utilisation"

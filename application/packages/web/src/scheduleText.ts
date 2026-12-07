@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import i18n, { activeLocale } from './i18n';
 import { formatDay, weekdayDate, weekdayLabel } from './intlFormat';
 import { intlLocale } from './languages';
-import { isLastWeekdayOfMonth, minutesOf, nthOf, weekdayOf, type Alert, type Repeat, type Schedule } from './schedule';
+import { isLastDayOfMonth, isLastWeekdayOfMonth, isMonthlyLastDay, isTime, minutesOf, nthOf, weekdayOf, type Alert, type Repeat, type Schedule } from './schedule';
 import { timeLabel } from './JournalCalendar';
 
 /**
@@ -70,7 +70,9 @@ export function describeRepeat(r: Repeat, day: string, t: TFunction): string {
   } else if (r.every === 'month') {
     rule = r.monthly === 'weekday'
       ? repeatIntervalText(t, 'repeat.monthlyNthSingle', 'repeat.monthlyNth', { count, nth: nthWord(r.nth ?? (nthOf(day) > 4 ? -1 : nthOf(day)), t), weekday: weekdayName(weekdayOf(day)) })
-      : repeatIntervalText(t, 'repeat.monthlyDaySingle', 'repeat.monthlyDay', { count, day: Number(day.slice(8, 10)) });
+      : isMonthlyLastDay(r)
+        ? repeatIntervalText(t, 'repeat.monthlyLastDaySingle', 'repeat.monthlyLastDay', { count })
+        : repeatIntervalText(t, 'repeat.monthlyDaySingle', 'repeat.monthlyDay', { count, day: Number(day.slice(8, 10)) });
   } else rule = repeatIntervalText(t, 'repeat.yearlySingle', 'repeat.yearly', { count, date: formatDay(day, 'dayMonth') });
   if (r.until) return t('repeat.withUntil', { rule, date: formatDay(r.until, 'date') });
   if (r.count) return t('repeat.withCount', { rule, count: r.count });
@@ -78,8 +80,9 @@ export function describeRepeat(r: Repeat, day: string, t: TFunction): string {
 }
 
 /** The presets of the Repeat view, computed from the day: never, daily,
- *  weekdays, weekly, every two weeks, monthly on the day, monthly on the Nth
- *  weekday (the last one when the day is the last), yearly. */
+ *  weekdays, weekly, every two weeks, monthly on the day, monthly on the last
+ *  day (when the day is the end of its month), monthly on the Nth weekday (the
+ *  last one when the day is the last), yearly. */
 export function repeatPresets(day: string): { key: string; repeat: Repeat | null }[] {
   const nth = isLastWeekdayOfMonth(day) && nthOf(day) >= 4 ? -1 : (nthOf(day) as 1 | 2 | 3 | 4);
   return [
@@ -89,6 +92,9 @@ export function repeatPresets(day: string): { key: string; repeat: Repeat | null
     { key: 'weekly', repeat: { every: 'week', interval: 1 } },
     { key: 'biweekly', repeat: { every: 'week', interval: 2 } },
     { key: 'monthlyDay', repeat: { every: 'month', interval: 1, monthly: 'day' } },
+    ...(isLastDayOfMonth(day)
+      ? [{ key: 'monthlyLastDay', repeat: { every: 'month' as const, interval: 1, monthly: 'day' as const, nth: -1 as const } }]
+      : []),
     { key: 'monthlyNth', repeat: { every: 'month', interval: 1, monthly: 'weekday', nth } },
     { key: 'yearly', repeat: { every: 'year', interval: 1 } },
   ];
@@ -122,6 +128,16 @@ export const TIMED_ALERTS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080] as co
 /** The alerts an all-day item offers, in days before, at the default time. */
 export const ALL_DAY_ALERTS = [0, 1, 2, 7] as const;
 
+const FALLBACK_ALL_DAY_ALERT_AT = '09:00';
+
+/** Resolve the initial alert time for an all-day item or task reminder picker:
+ *  reads Settings > Calendar > Default alerts > All-day items (`alertAllDay.at`),
+ *  falling back to `09:00` when that setting is None or invalid (#1076). */
+export function defaultAllDayAlertAt(calendar?: { alertAllDay?: { days?: number; at: string } | null } | null): string {
+  const at = calendar?.alertAllDay?.at;
+  return at && isTime(at) ? at : FALLBACK_ALL_DAY_ALERT_AT;
+}
+
 /** One alert in words: "10 minutes before", "1 day before at 09:00", or "Thu, Dec 4, 9:00 AM". */
 export function alertLabel(a: Alert, day: string, t: TFunction): string {
   if ('before' in a) {
@@ -144,6 +160,18 @@ export function alertsSummary(alerts: readonly Alert[] | undefined, day: string,
   if (!alerts?.length) return t('alerts.none');
   const first = alertLabel(alerts[0]!, day, t);
   return alerts.length > 1 ? `${first} +${alerts.length - 1}` : first;
+}
+
+/** "1 h 30 min" in the app language, or nothing for an untimed or zero span. */
+export function formatDuration(start: string | undefined, end: string | undefined): string {
+  if (!start || !end) return '';
+  const total = (minutesOf(end) - minutesOf(start) + 1440) % 1440;
+  if (!total) return '';
+  const unit = (u: 'hour' | 'minute', n: number) =>
+    new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: u, unitDisplay: 'short' }).format(n);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return [h ? unit('hour', h) : '', m ? unit('minute', m) : ''].filter(Boolean).join(' ');
 }
 
 /** The time range of a schedule in words: "15:00 - 16:00", or "All day". */

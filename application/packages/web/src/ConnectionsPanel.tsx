@@ -15,6 +15,7 @@ import { PathGlyph, useItemLook } from './looks/LookGlyph';
 import { ProBadge } from './OptionsMenu';
 import { isDemoMode } from './demo';
 import { useTheme } from './theme';
+import { useIsSmallScreen } from './useIsMobile';
 import { buildLocalGraph, isSyntheticGraphId } from './graph/graphModel';
 import { closeMeaningDoor, laterMeaningDoor, meaningDoorClosed, onDeviceAiShown, reopenMeaningDoor, useMeaningState } from './onDeviceAi';
 
@@ -30,6 +31,8 @@ export type ConnectionLists = {
   suggestedTo: ReadonlySet<string>;
   missing: string[];
   hidden: number;
+  /** Number of templates referencing this file item (only counted, never backlinked). */
+  templateCount?: number;
   /** Notes about the same thing that no link joins, each with why (relatedNotes.ts). */
   related: { note: LocalNote; why: RelatedWhy }[];
   /** This note's pairs marked "Not related", for Restore (dismissedSuggestions.ts). */
@@ -174,19 +177,19 @@ function ConnectionRow({ note, title, why, suggested, actions, onOpen }: { note:
       {why ? (
         <span className="pn-conn-row-text flex min-w-0 flex-1 flex-col">
           <OverflowTip text={title} portal={!!actions} className="flex min-w-0">
-            <span className="truncate" dir="auto">{title}</span>
+            <span className="max-sm:line-clamp-2 max-sm:break-words sm:truncate" dir="auto">{title}</span>
           </OverflowTip>
           <span className="flex min-w-0 items-center gap-1 text-small text-pn-muted">
             {WhyIcon && <WhyIcon aria-hidden="true" className="shrink-0" />}
             <OverflowTip text={why.sentence} portal={!!actions} className="flex min-w-0">
-              <span className="truncate" dir="auto">{why.text}</span>
+              <span className="max-sm:line-clamp-2 max-sm:break-words sm:truncate" dir="auto">{why.text}</span>
             </OverflowTip>
             <span className="sr-only">{why.sentence}</span>
           </span>
         </span>
       ) : (
         <>
-          <span className="min-w-0 flex-1 truncate" dir="auto">{title}</span>
+          <span className="min-w-0 flex-1 max-sm:line-clamp-2 max-sm:break-words sm:truncate" dir="auto">{title}</span>
           {suggested && <Sparkle weight="fill" aria-hidden="true" className="ms-auto shrink-0 text-success" />}
         </>
       )}
@@ -203,7 +206,7 @@ function ConnectionRow({ note, title, why, suggested, actions, onOpen }: { note:
         // On a pointer device the tools overlay the trailing edge on hover or
         // keyboard focus (CSS in index.css) while the row text fades cleanly
         // ahead of them, so the panel never resizes on hover. Touch screens
-        // have no hover, so they keep the tools inline and always visible.
+        // keep the tools inline at a compact 36px width so labels keep room.
         <span className="pn-conn-row-actions flex shrink-0 items-center">
           {actions.link && (
             <>
@@ -211,17 +214,27 @@ function ConnectionRow({ note, title, why, suggested, actions, onOpen }: { note:
                 label={t(actions.link.cursorPlaced ? 'connections.linkAtCursor' : 'connections.linkNeedsCursor')}
                 position="start"
                 disabled={!actions.link.cursorPlaced}
-                className="disabled:cursor-not-allowed disabled:opacity-60"
+                className="disabled:cursor-not-allowed disabled:opacity-60 [@media(hover:none)]:!min-w-9 [@media(hover:none)]:!min-h-10"
                 onClick={() => actions.link?.onAtCursor(note)}
               >
                 <CursorText />
               </IconButton>
-              <IconButton label={t('connections.linkAsFootnote')} position="start" onClick={() => actions.link?.onAsFootnote(note)}>
+              <IconButton
+                label={t('connections.linkAsFootnote')}
+                position="start"
+                className="[@media(hover:none)]:!min-w-9 [@media(hover:none)]:!min-h-10"
+                onClick={() => actions.link?.onAsFootnote(note)}
+              >
                 <Asterisk />
               </IconButton>
             </>
           )}
-          <IconButton label={t('connections.notRelated')} position="start" onClick={actions.onDismiss}>
+          <IconButton
+            label={t('connections.notRelated')}
+            position="start"
+            className="[@media(hover:none)]:!min-w-9 [@media(hover:none)]:!min-h-10"
+            onClick={actions.onDismiss}
+          >
             <X />
           </IconButton>
         </span>
@@ -285,9 +298,14 @@ export function ConnectionsPanel({
 }) {
   const { t } = useTranslation('notes');
   const { theme } = useTheme();
+  const isPhone = useIsSmallScreen();
   const [depth, setDepth] = useState<1 | 2>(1);
+  const openConnection = (n: LocalNote) => {
+    if (isPhone) onClose();
+    onOpen(n);
+  };
   const byId = useMemo(() => new Map(notes.map((n) => [n.id, n])), [notes]);
-  const isVaultCredential = centerNote.type === 'login' || centerNote.type === 'card' || centerNote.type === 'ssh-key';
+  const isVaultCredential = centerNote.type === 'login' || centerNote.type === 'card' || centerNote.type === 'ssh-key' || centerNote.type === 'identity' || centerNote.type === 'wifi' || centerNote.type === 'persona';
   const canShowGraph = !isVaultCredential && centerNote.pinProtected !== 1 && !isNoteLocked(centerNote);
   const lockedKey = notes.filter(isNoteLocked).map((n) => n.id).join(' ');
   const localGraph = useMemo(
@@ -300,7 +318,7 @@ export function ConnectionsPanel({
   const showLocalGraph = canShowGraph && localGraph.nodes.length > 0;
   const centerTitle = deriveDisplayTitle(centerNote, isNoteLocked(centerNote));
   const row = (n: LocalNote, suggested = false) => (
-    <ConnectionRow key={n.id} note={n} title={deriveDisplayTitle(n, isNoteLocked(n))} suggested={suggested} onOpen={() => onOpen(n)} />
+    <ConnectionRow key={n.id} note={n} title={deriveDisplayTitle(n, isNoteLocked(n))} suggested={suggested} onOpen={() => openConnection(n)} />
   );
 
   // An empty group is left out. Each group carries its direction three ways
@@ -334,7 +352,7 @@ export function ConnectionsPanel({
     section: 'rounded-e-lg bg-success/5 pb-0.5',
     title: 'text-success',
   };
-  const hasIn = lists.from.length + lists.hidden > 0;
+  const hasIn = lists.from.length + lists.hidden + (lists.templateCount ?? 0) > 0;
   const hasOut = lists.to.length + lists.missing.length > 0;
   const hasRelated = lists.related.length + lists.notRelated.length > 0;
   // The last "Not related", offered back for a few seconds.
@@ -354,6 +372,7 @@ export function ConnectionsPanel({
       closeLabel={t('connections.hide')}
       closeKeys={keyText('connections')}
       widthClass="w-80 max-w-full"
+      mobileSheet
       onClose={onClose}
     >
       {showLocalGraph && (
@@ -370,11 +389,14 @@ export function ConnectionsPanel({
               pinned={pinned}
               pinnedTitle={pinnedTitle}
               onTogglePin={onTogglePin}
-              onOpenFullGraph={() => onOpenFullGraph(centerNote.id)}
+              onOpenFullGraph={() => {
+                if (isPhone) onClose();
+                onOpenFullGraph(centerNote.id);
+              }}
               onSelectNeighbor={(id) => {
                 if (isSyntheticGraphId(id)) return;
                 const target = byId.get(id);
-                if (target) onOpen(target);
+                if (target) openConnection(target);
               }}
               dark={theme !== 'light'}
               labels={{
@@ -400,6 +422,11 @@ export function ConnectionsPanel({
             <p className="flex items-center gap-2 px-2 py-1 text-small text-pn-muted">
               <LockSimple aria-hidden="true" className="shrink-0" />
               {t('connections.protectedHidden', { count: lists.hidden })}
+            </p>
+          )}
+          {(lists.templateCount ?? 0) > 0 && (
+            <p className="flex items-center gap-2 px-2 py-1 text-small text-pn-muted">
+              {t('templates.usedInTemplates', { count: lists.templateCount })}
             </p>
           )}
         </>
@@ -430,7 +457,7 @@ export function ConnectionsPanel({
                 title={deriveDisplayTitle(note, isNoteLocked(note))}
                 why={why}
                 actions={{ link: linkActions, onDismiss: () => { onDismissSuggestion(note); setUndo(note); } }}
-                onOpen={() => onOpen(note)}
+                onOpen={() => openConnection(note)}
               />
             ))}
           </ul>

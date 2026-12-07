@@ -138,7 +138,7 @@ function gapAt(view: EditorView, first: number, last: number, y: number): Gap | 
 
 function buildHint(): HTMLElement {
   const hint = document.createElement('div');
-  hint.className = 'pn-add-line-hint pointer-events-none fixed z-[5] flex -translate-y-1/2 items-center gap-1.5';
+  hint.className = 'pn-add-line-hint pointer-events-none select-none fixed z-[5] flex -translate-y-1/2 items-center gap-1.5';
   hint.setAttribute('aria-hidden', 'true');
   const text = document.createElement('span');
   // The ghost look, shared with the top zone in Editor.tsx: muted text and a

@@ -36,8 +36,10 @@
     "subscript": "Subscript",
     "math": "Formule",
     "blockMath": "Formuleblok",
+    "music": "Muzieknotatie",
     "align": "Uitlijning",
     "font": "Lettertype",
+    "fontSize": "Lettergrootte",
     "pictureFromFiles": "Galerij",
     "date": "Datum",
     "dateTime": "Datum en tijd",
@@ -63,6 +65,8 @@
       "large": "Groot",
       "huge": "Zeer groot"
     },
+    "increaseSize": "Lettergrootte vergroten",
+    "decreaseSize": "Lettergrootte verkleinen",
     "reset": "Lettertype herstellen"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Invoegen",
     "blocks": "Blokken",
     "notation": "Notatie"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filter, of gebruik / of Ninja ({{shortcut}}) voor snelle acties",
+    "filterPlaceholderShort": "Filter, / of Ninja voor snelle acties"
   },
   "table": {
     "addRowAbove": "Rij hierboven invoegen",
@@ -303,6 +311,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX-broncode"
+  },
+  "abc": {
+    "title": "ABC-notatie",
+    "sourceLabel": "Bron van de ABC-notatie",
+    "guitarTab": "Gitaartabulatuur",
+    "editHint": "Klik om de ABC-notatie te bewerken",
+    "empty": "Lege muzieknotatie",
+    "controls": "Oefenknoppen",
+    "transpose": "Transponeren",
+    "transposeDown": "Omlaag transponeren",
+    "transposeUp": "Omhoog transponeren",
+    "transposeReset": "Transponeren terugzetten",
+    "tempo": "Tempo",
+    "loop": "Herhalen",
+    "downloadMidi": "MIDI downloaden"
   },
   "noteLink": {
     "open": "Notitie openen",

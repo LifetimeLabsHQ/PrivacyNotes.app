@@ -95,7 +95,7 @@ export function MfaPrompt({ request, onSubmit, onDismiss, onRepair, repairing = 
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); submit(code); }}>
           <p className="text-body text-pn-soft">{t('mfaPrompt.enterCode')}</p>
           <div aria-describedby={request.error ? errorId : undefined}>
-            <PinInput ref={input} value={code} onChange={setCode} onComplete={submit} length={6} reveal compact
+            <PinInput ref={input} value={code} onChange={setCode} onComplete={submit} length={6} reveal compact fill
               ariaLabel={t('mfaPrompt.codeLabel')} disabled={request.busy} />
           </div>
           {request.error && <p id={errorId} role="alert" className="text-body text-center text-danger">{t(request.error)}</p>}

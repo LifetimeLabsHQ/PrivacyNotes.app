@@ -22,7 +22,11 @@ import {
 } from './noteLocation';
 
 /** Maximum simplified track points persisted inside a note's ` ```map ` fence. */
-export const MAX_STORED_TRACK_POINTS = 180;
+export const MAX_STORED_TRACK_POINTS = 2_000;
+/** Maximum raw byte length accepted for a `track:` JSON payload (keep in step with `PlaceMapNode.tsx`). */
+const MAX_TRACK_PAYLOAD_BYTES = 131_072;
+/** Tracks up to this many points serialize as plain JSON `p` arrays for readability and backwards compatibility. */
+const COMPACT_ENCODE_THRESHOLD = 180;
 /** Maximum named waypoints persisted inside a note's ` ```map ` fence. */
 export const MAX_STORED_WAYPOINTS = 50;
 /** Maximum name length for waypoints and file names. */
@@ -150,9 +154,99 @@ export function trackBounds(track: GeoTrack): { minLat: number; maxLat: number; 
 // ------------------------------------------------------------------
 
 const TRACK_LINE_PREFIX = 'track: ';
+/** Sentinel elevation value in decimeters (-12,000.0 m, outside valid Earth range) for missing points in mixed-elevation tracks. */
+const NO_ELE_DM = -120_000;
+/** URL-safe Base64 alphabet for signed delta-VLQ strings (zero JSON escapes, zero backticks). */
+const VLQ_ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const VLQ_DECODE = (() => {
+  const table = new Int8Array(128).fill(-1);
+  for (let i = 0; i < VLQ_ALPHA.length; i++) {
+    table[VLQ_ALPHA.charCodeAt(i)] = i;
+  }
+  return table;
+})();
+
+function appendSignedVlq(out: string[], delta: number): void {
+  let u = delta < 0 ? (-delta * 2) - 1 : delta * 2;
+  do {
+    let digit = u % 32;
+    u = Math.floor(u / 32);
+    if (u > 0) digit |= 32;
+    out.push(VLQ_ALPHA[digit]!);
+  } while (u > 0);
+}
+
+function encodeDeltaVlq(values: readonly number[]): string {
+  const out: string[] = [];
+  let prev = 0;
+  for (let i = 0; i < values.length; i++) {
+    const cur = values[i]!;
+    appendSignedVlq(out, cur - prev);
+    prev = cur;
+  }
+  return out.join('');
+}
+
+function encodeCoordsVlq(points: ReadonlyArray<[number, number] | [number, number, number]>): string {
+  const out: string[] = [];
+  let prevLat = 0;
+  let prevLng = 0;
+  for (let i = 0; i < points.length; i++) {
+    const pt = points[i]!;
+    const latInt = Math.round(round5(pt[0]) * 1e5);
+    const lngInt = Math.round(round5(pt[1]) * 1e5);
+    appendSignedVlq(out, latInt - prevLat);
+    appendSignedVlq(out, lngInt - prevLng);
+    prevLat = latInt;
+    prevLng = lngInt;
+  }
+  return out.join('');
+}
+
+function decodeVlqInts(raw: unknown, maxCount: number): number[] | undefined {
+  if (typeof raw !== 'string' || raw.length === 0) return undefined;
+  const out: number[] = [];
+  let u = 0;
+  let mult = 1;
+  let inNum = false;
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    if (code >= 128) return undefined;
+    const v = VLQ_DECODE[code]!;
+    if (v < 0) return undefined;
+    inNum = true;
+    u += (v & 31) * mult;
+    if ((v & 32) !== 0) {
+      mult *= 32;
+      if (mult > 35_184_372_088_832) return undefined;
+    } else {
+      if (out.length >= maxCount) return undefined;
+      out.push(u % 2 === 1 ? -((u + 1) / 2) : u / 2);
+      u = 0;
+      mult = 1;
+      inNum = false;
+    }
+  }
+  return inNum ? undefined : out;
+}
+
+function decodeDeltaVlq(raw: unknown, expectedLen: number, scale = 1): number[] | undefined {
+  if (expectedLen < 2) return undefined;
+  const deltas = decodeVlqInts(raw, expectedLen);
+  if (!deltas || deltas.length !== expectedLen) return undefined;
+  const out = new Array<number>(expectedLen);
+  let acc = 0;
+  for (let i = 0; i < expectedLen; i++) {
+    acc += deltas[i]!;
+    out[i] = scale === 1 ? acc : acc / scale;
+  }
+  return out;
+}
 
 interface WireTrack {
-  p: Array<[number, number] | [number, number, number]>;
+  p?: Array<[number, number] | [number, number, number]>;
+  pe?: string;
+  ee?: string;
   w?: Array<[number, number, string?, number?]>;
   d?: number;
   g?: number;
@@ -176,6 +270,10 @@ interface WireTrack {
   sp?: number[];
   hr?: number[];
   pw?: number[];
+  de?: string;
+  se?: string;
+  he?: string;
+  we?: string;
 }
 
 function round1(n: number): number {
@@ -213,8 +311,30 @@ function parseChannel(
 
 /** Serialize a `GeoTrack` into a single compact JSON string (safe for Markdown fence lines). */
 export function serializeMapTrack(track: GeoTrack): string {
-  const pts = track.points.slice(0, MAX_STORED_TRACK_POINTS);
-  const wire: WireTrack = { p: pts };
+  const fullLen = track.points.length;
+  const pts = fullLen > MAX_STORED_TRACK_POINTS ? track.points.slice(0, MAX_STORED_TRACK_POINTS) : track.points;
+  const useCompact = pts.length > COMPACT_ENCODE_THRESHOLD;
+  const wire: WireTrack = useCompact ? { pe: encodeCoordsVlq(pts) } : { p: pts };
+
+  if (useCompact) {
+    let hasEle = false;
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i]!;
+      if (pt.length === 3 && pt[2] !== undefined && Number.isFinite(pt[2]) && pt[2] > -12000 && pt[2] < 20000) {
+        hasEle = true;
+        break;
+      }
+    }
+    if (hasEle) {
+      const eleDm = pts.map((pt) =>
+        pt.length === 3 && pt[2] !== undefined && Number.isFinite(pt[2]) && pt[2] > -12000 && pt[2] < 20000
+          ? Math.round(roundTrackEle(pt[2]) * 10)
+          : NO_ELE_DM,
+      );
+      wire.ee = encodeDeltaVlq(eleDm);
+    }
+  }
+
   if (track.waypoints && track.waypoints.length > 0) {
     wire.w = track.waypoints.slice(0, MAX_STORED_WAYPOINTS).map((w) => {
       const row: [number, number, string?, number?] = [round5(w.lat), round5(w.lng)];
@@ -269,24 +389,32 @@ export function serializeMapTrack(track: GeoTrack): string {
   }
   if (track.startedAt) wire.s = track.startedAt;
   if (track.fileName) wire.n = track.fileName;
-  if (track.ptDt && track.ptDt.length === pts.length) {
-    wire.dt = track.ptDt.map((v) => Math.max(0, Math.round(v)));
+
+  if (track.ptDt && track.ptDt.length === fullLen && pts.length >= 2) {
+    const vals = track.ptDt.slice(0, pts.length).map((v) => Math.max(0, Math.round(v)));
+    if (useCompact) wire.de = encodeDeltaVlq(vals);
+    else wire.dt = vals;
   }
-  if (track.ptSpd && track.ptSpd.length === pts.length) {
-    wire.sp = track.ptSpd.map((v) => Math.max(0, round1(v)));
+  if (track.ptSpd && track.ptSpd.length === fullLen && pts.length >= 2) {
+    if (useCompact) wire.se = encodeDeltaVlq(track.ptSpd.slice(0, pts.length).map((v) => Math.max(0, Math.round(round1(v) * 10))));
+    else wire.sp = track.ptSpd.slice(0, pts.length).map((v) => Math.max(0, round1(v)));
   }
-  if (track.ptHr && track.ptHr.length === pts.length) {
-    wire.hr = track.ptHr.map((v) => Math.max(0, Math.round(v)));
+  if (track.ptHr && track.ptHr.length === fullLen && pts.length >= 2) {
+    const vals = track.ptHr.slice(0, pts.length).map((v) => Math.max(0, Math.round(v)));
+    if (useCompact) wire.he = encodeDeltaVlq(vals);
+    else wire.hr = vals;
   }
-  if (track.ptPwr && track.ptPwr.length === pts.length) {
-    wire.pw = track.ptPwr.map((v) => Math.max(0, Math.round(v)));
+  if (track.ptPwr && track.ptPwr.length === fullLen && pts.length >= 2) {
+    const vals = track.ptPwr.slice(0, pts.length).map((v) => Math.max(0, Math.round(v)));
+    if (useCompact) wire.we = encodeDeltaVlq(vals);
+    else wire.pw = vals;
   }
   return JSON.stringify(wire).replace(/`{3,}/g, '``');
 }
 
 /** Validate and deserialize a `track:` JSON string. Never throws; returns undefined on bad input. */
 export function parseMapTrack(raw: string): GeoTrack | undefined {
-  if (!raw || raw.length > 65_536) return undefined;
+  if (!raw || raw.length > MAX_TRACK_PAYLOAD_BYTES) return undefined;
   let obj: unknown;
   try {
     obj = JSON.parse(raw);
@@ -295,21 +423,44 @@ export function parseMapTrack(raw: string): GeoTrack | undefined {
   }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return undefined;
   const rec = obj as Record<string, unknown>;
-  if (!Array.isArray(rec.p)) return undefined;
 
   const points: Array<[number, number] | [number, number, number]> = [];
-  for (const item of rec.p) {
-    if (points.length >= MAX_STORED_TRACK_POINTS) break;
-    if (!Array.isArray(item) || item.length < 2) continue;
-    const lat = item[0];
-    const lng = item[1];
-    if (!isValidTrackLatLng(lat, lng)) continue;
-    const ele = item[2];
-    if (typeof ele === 'number' && Number.isFinite(ele) && ele > -12000 && ele < 20000) {
-      points.push([round5(lat), round5(lng), roundTrackEle(ele)]);
-    } else {
-      points.push([round5(lat), round5(lng)]);
+  if (typeof rec.pe === 'string') {
+    const deltas = decodeVlqInts(rec.pe, MAX_STORED_TRACK_POINTS * 2);
+    if (!deltas || deltas.length % 2 !== 0) return undefined;
+    const count = deltas.length / 2;
+    const eleDm = typeof rec.ee === 'string' ? decodeDeltaVlq(rec.ee, count) : undefined;
+    let latInt = 0;
+    let lngInt = 0;
+    for (let i = 0; i < count; i++) {
+      latInt += deltas[i * 2]!;
+      lngInt += deltas[i * 2 + 1]!;
+      const lat = round5(latInt / 1e5);
+      const lng = round5(lngInt / 1e5);
+      if (!isValidTrackLatLng(lat, lng)) return undefined;
+      const dm = eleDm ? eleDm[i]! : NO_ELE_DM;
+      if (dm > NO_ELE_DM && dm < 200_000) {
+        points.push([lat, lng, roundTrackEle(dm / 10)]);
+      } else {
+        points.push([lat, lng]);
+      }
     }
+  } else if (Array.isArray(rec.p)) {
+    for (const item of rec.p) {
+      if (points.length >= MAX_STORED_TRACK_POINTS) break;
+      if (!Array.isArray(item) || item.length < 2) continue;
+      const lat = item[0];
+      const lng = item[1];
+      if (!isValidTrackLatLng(lat, lng)) continue;
+      const ele = item[2];
+      if (typeof ele === 'number' && Number.isFinite(ele) && ele > -12000 && ele < 20000) {
+        points.push([round5(lat), round5(lng), roundTrackEle(ele)]);
+      } else {
+        points.push([round5(lat), round5(lng)]);
+      }
+    }
+  } else {
+    return undefined;
   }
 
   const waypoints: TrackWaypoint[] = [];
@@ -355,13 +506,17 @@ export function parseMapTrack(raw: string): GeoTrack | undefined {
   const fileName = cleanTrackLabel(rec.n);
   if (fileName) track.fileName = fileName;
 
-  const ptDt = parseChannel(rec.dt, points.length, 0, 31_536_000, Math.round);
+  const rawDt = typeof rec.de === 'string' ? decodeDeltaVlq(rec.de, points.length) : rec.dt;
+  const ptDt = parseChannel(rawDt, points.length, 0, 31_536_000, Math.round);
   if (ptDt) track.ptDt = ptDt;
-  const ptSpd = parseChannel(rec.sp, points.length, 0, 150, round1);
+  const rawSpd = typeof rec.se === 'string' ? decodeDeltaVlq(rec.se, points.length, 10) : rec.sp;
+  const ptSpd = parseChannel(rawSpd, points.length, 0, 150, round1);
   if (ptSpd) track.ptSpd = ptSpd;
-  const ptHr = parseChannel(rec.hr, points.length, 0, 260, Math.round);
+  const rawHr = typeof rec.he === 'string' ? decodeDeltaVlq(rec.he, points.length) : rec.hr;
+  const ptHr = parseChannel(rawHr, points.length, 0, 260, Math.round);
   if (ptHr) track.ptHr = ptHr;
-  const ptPwr = parseChannel(rec.pw, points.length, 0, 3000, Math.round);
+  const rawPwr = typeof rec.we === 'string' ? decodeDeltaVlq(rec.we, points.length) : rec.pw;
+  const ptPwr = parseChannel(rawPwr, points.length, 0, 3000, Math.round);
   if (ptPwr) track.ptPwr = ptPwr;
 
   return track;

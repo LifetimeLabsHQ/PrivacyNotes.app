@@ -24,8 +24,8 @@ import {
   Star,
   Trash,
 } from './icons';
-import { SPACE_ICONS, SpaceMoveLabel } from './SpaceSwitch';
-import type { Space, SpaceView } from './spaces';
+import { useSpaces } from './SpacesContext';
+import type { SpaceView } from './spaces';
 import { ContextMenu, closedMenuJustNow, type ContextMenuItem } from './ContextMenu';
 import { SIDEBAR_ACTIVE, SIDEBAR_DROP_INSIDE, SIDEBAR_ICON_PX, SIDEBAR_ROW_MENU_BUTTON } from './sidebarUI';
 import { proUnlocked } from './demo';
@@ -78,8 +78,7 @@ export interface SidebarBrowseData {
   home?: { has: (kind: 'tag' | 'folder', target: string) => boolean; toggle: (kind: 'tag' | 'folder', target: string) => void };
   spaces?: {
     active: SpaceView;
-    onMoveFolder?: (id: string, space: Space) => void;
-    folderSpace?: (id: string) => Space;
+    folderMove?: (id: string) => { label: React.ReactNode; icon: React.ReactNode; run: () => void } | undefined;
   };
   selectedTag: string | null;
   handleSelectTag: (tag: string | null) => void;
@@ -339,6 +338,7 @@ export function SidebarBrowse({
   renderList?: boolean;
 }) {
   const { t } = useTranslation('shell');
+  const { spaceName } = useSpaces();
   const {
     home,
     spaces,
@@ -668,11 +668,12 @@ export function SidebarBrowse({
             onEditLook={openFolderLook}
             onGlyphClick={glyphOpensLook ? openFolderLook : undefined}
             itemDrop={{ overId: dropOver?.kind === 'folder' ? dropOver.key : null }}
-            spaceMove={spaces?.onMoveFolder && ((id) => {
-              const to: Space = spaces.folderSpace?.(id) === 'work' ? 'personal' : 'work';
-              return { label: <SpaceMoveLabel to={to} />, icon: SPACE_ICONS[to], run: () => spaces.onMoveFolder?.(id, to) };
-            })}
-            emptyText={spaces?.active === 'work' ? t('spaces.workEmpty') : undefined}
+            spaceMove={spaces?.folderMove}
+            emptyText={
+              spaces?.active && spaces.active !== 'all' && spaces.active !== 'personal'
+                ? t('spaces.spaceEmpty', { space: spaceName(spaces.active), home: spaceName('personal') })
+                : undefined
+            }
             home={home && { has: (id) => home.has('folder', id), toggle: (id) => home.toggle('folder', id) }}
             sortField={folderSortField}
             sortDir={folderSortDir}

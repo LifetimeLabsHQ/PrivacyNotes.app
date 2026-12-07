@@ -17,6 +17,7 @@ import { browser } from 'wxt/browser';
 import { INBOX_TABS_LIMITS, ORGANIZER_LIMITS, type InboxNewFolder, type OrganizerFolder } from '@notes/shared/extension';
 import { CaretDown, Check, Folder, FolderPlus, LockSimple, MagnifyingGlass, Plus, Tag, X } from '@web/icons';
 import { ProMark } from '@web/proMark';
+import { HoverLabel } from '@web/HoverLabel';
 import { NO_TEXT_ASSIST } from '@web/formFields';
 import { SETTINGS_HELP } from '@web/settingsUI';
 import { isImeComposing } from '@web/imeComposing';
@@ -195,20 +196,21 @@ export function OrganizeFields({
     <div id={panelId} className={`${alwaysOpen ? '' : 'border-t border-divider '}bg-surface-2 px-2.5 py-2.5 space-y-2`}>
       {canFolder && (
         <div className="space-y-1.5">
-          <div className="grid grid-cols-[54px_1fr] items-center gap-2">
+          <div className="grid grid-cols-[minmax(54px,auto)_1fr] items-center gap-2">
             <span className="text-meta font-semibold text-pn-muted">{t('shell:folders.chipUnfiled')}</span>
             {!pro ? (
-              <button
-                type="button"
-                aria-label={t('organize.proFolders')}
-                title={t('organize.proFolders')}
-                onClick={() => void browser.tabs.create({ url: APP_URL })}
-                className="flex items-center gap-2 min-w-0 h-8 px-2.5 rounded-lg border border-divider bg-surface-1 text-small text-pn-muted hover:border-accent/50 transition-colors"
-              >
-                <Folder aria-hidden="true" className="shrink-0 text-label" />
-                <span className="flex-1 truncate text-start">{t('shell:folders.unfiled')}</span>
-                <ProMark />
-              </button>
+              <HoverLabel label={t('organize.proFolders')} position="above" multiline className="min-w-0">
+                <button
+                  type="button"
+                  aria-label={t('organize.proFolders')}
+                  onClick={() => void browser.tabs.create({ url: APP_URL })}
+                  className="flex w-full items-center gap-2 min-w-0 h-8 px-2.5 rounded-lg border border-divider bg-surface-1 text-small text-pn-muted hover:border-accent/50 transition-colors"
+                >
+                  <Folder aria-hidden="true" className="shrink-0 text-label" />
+                  <span className="flex-1 truncate text-start">{t('shell:folders.unfiled')}</span>
+                  <ProMark />
+                </button>
+              </HoverLabel>
             ) : !unlocked ? (
               <button
                 type="button"
@@ -430,7 +432,7 @@ export function OrganizeFields({
         </div>
       )}
 
-      <div className="grid grid-cols-[54px_1fr] items-start gap-x-2 gap-y-1.5">
+      <div className="grid grid-cols-[minmax(54px,auto)_1fr] items-start gap-x-2 gap-y-1.5">
         <label htmlFor={tagInputId} className="pt-1.5 text-meta font-semibold text-pn-muted">
           {t('shell:tagsRail.tags')}
         </label>

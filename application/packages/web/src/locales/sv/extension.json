@@ -8,7 +8,8 @@
     "commandGenerate": "Skapa ett lösenord och kopiera det",
     "commandSaveBookmark": "Spara sidan som bokmärke",
     "commandSaveTabs": "Spara öppna flikar som bokmärken",
-    "commandNewNote": "Skriv en ny anteckning"
+    "commandNewNote": "Skriv en ny anteckning",
+    "commandAddLogin": "Lägg till en inloggning för den här webbplatsen"
   },
   "menu": {
     "savePageNote": "Spara sidan som anteckning",
@@ -96,7 +97,7 @@
     "none": "Inga inloggningar för den här webbplatsen.",
     "off": "Inloggningar är avstängda för den här webbläsaren. Slå på Valv när du ansluter den.",
     "copyCode": "Kopiera 2FA-kod",
-    "fill": "Fyll i",
+    "fill": "Autofyll",
     "usernameCopied": "Användarnamn kopierat",
     "passwordCopied": "Lösenord kopierat",
     "codeCopied": "2FA-kod kopierad",
@@ -106,9 +107,13 @@
     "search": "Sök bland alla inloggningar",
     "noMatch": "Inga inloggningar matchar.",
     "openSite": "Öppna webbplatsen",
+    "savedFor": "Sparad för {{site}}",
     "duplicate": "Du har redan en inloggning för den här webbplatsen med det här användarnamnet.",
     "editTitle": "Redigera inloggning",
-    "saved": "Ändringarna sparades."
+    "saved": "Ändringarna sparades.",
+    "scanQrTab": "Skanna QR på sidan",
+    "qrDropPasteHint": "Du kan också släppa eller klistra in en skärmbild av en QR-kod.",
+    "qrReadFailed": "Hittade ingen läsbar 2FA-QR-kod. Se till att QR-koden syns på sidan, eller klistra in en skärmbild."
   },
   "account": {
     "confirmDisconnect": "Koppla bort?",
@@ -152,13 +157,20 @@
     "expiryCopied": "Giltighetsdatum kopierat",
     "cvvCopied": "Säkerhetskod kopierad",
     "publicKeyCopied": "Publik nyckel kopierad",
+    "nameCopied": "Namnet kopierat",
+    "emailCopied": "E-postadressen kopierad",
+    "phoneCopied": "Telefonnumret kopierat",
+    "addressCopied": "Adressen kopierad",
     "autoLock": "Autolås",
-    "lockHeader": "Lås valvet efter",
     "clearClipboard": "Rensa urklipp",
     "unlockToCopy": "Lås upp för att kopiera",
     "omniboxDefault": "Sök efter %s i ditt PrivacyNotes-valv",
     "omniboxUnlock": "Lås upp PrivacyNotes för att söka",
     "moreOptions": "Fler alternativ",
+    "waitingForApp": "Väntar på appen",
+    "waitingForAppTitle_other": "{{count}} ändringar väntar på PrivacyNotes",
+    "waitingForAppBody": "Öppna PrivacyNotes på valfri enhet för att slutföra synken till ditt Valv och dina andra webbläsare.",
+    "waitingForAppTitle_one": "1 ändring väntar på PrivacyNotes",
     "editNotSaved": "Din ändring av {{name}} nådde aldrig ditt Valv, så inloggningen behåller sina gamla värden. Redigera den igen för att spara ändringen.",
     "editCustomFieldsHelp": "Nya fält läggs till vid nästa synk. Befintliga fält finns kvar i PrivacyNotes.",
     "customFieldTooLong": "Det egna fältets namn (max 200) eller värde (max 4 000) är för långt."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Lägg till kort",
     "editTitle": "Redigera kort"
+  },
+  "identities": {
+    "addTitle": "Lägg till identitet",
+    "editTitle": "Redigera identitet"
   },
   "ssh": {
     "addTitle": "Lägg till SSH-nyckel",
@@ -187,7 +203,8 @@
     "notSet": "Inte inställt",
     "addressBar": "Sök i valvet från adressfältet",
     "change": "Ändra kortkommandon",
-    "changeHint": "Webbläsaren håller tangenterna. Ändra en där, eller ge den en tangent om den saknar en.",
+    "changeHint": "Hantera eller ställ in kortkommandon i webbläsaren.",
+    "macOptionHint": "På Mac skriver Option-kortkommandon symboler när ett textfält är markerat. Byt till Control+Shift i stället.",
     "loginHint": "<key/> fyller i den här inloggningen. På en sida utan inloggningsfält kopierar den användarnamnet och sedan lösenordet.",
     "loginHintMany": "<key/> fyller i inloggningen överst.<br/>Tryck på den igen inom 3 sekunder för att fylla i nästa."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "Det gick inte att kopiera",
     "loginSaved": "Inloggning sparad",
     "cardSaved": "Kort sparat",
+    "identitySaved": "Identiteten sparad",
     "sshSaved": "SSH-nyckel sparad",
     "vaultNextSync": "Visas i ditt Valv vid nästa synk",
     "noteSaved": "Anteckning sparad",
@@ -211,13 +229,20 @@
     "notFilled": "Inte ifyllt",
     "couldNot": "Det gick inte att fylla i",
     "nothing": "Inget inloggningsfält på den här sidan",
+    "nothingIdentity": "Inga matchande formulärfält på den här sidan",
     "signup": "Formuläret ber om ett nytt lösenord",
     "insecure": "Den här sidan är inte säker (http)",
     "otherAccount": "Sidan ber om ett annat konto",
     "tooLong": "Sidans fält är för kort",
     "copyInstead": "Kopiera värdena i stället",
     "usernameOnly": "Användarnamn ifyllt",
-    "usernameOnlyNext": "Välj Fyll i igen för lösenordet"
+    "usernameOnlyNext": "Välj Fyll i igen för lösenordet",
+    "pageChanged": "Sidan ändrades. Öppna fönstret igen.",
+    "nowShowing": "Visar nu {{site}}",
+    "mismatchTitle": "Fyll i på {{site}}?",
+    "mismatchBody": "Den här inloggningen är sparad för {{saved}}. Fyll bara i om du litar på {{site}}.",
+    "mismatchBodyNoUrl": "Den här inloggningen har ingen sparad webbplats. Fyll bara i om du litar på {{site}}.",
+    "fillAnyway": "Fyll i ändå"
   },
   "settings": {
     "codes": "2FA-koder",
@@ -227,9 +252,45 @@
     "iconsHelp": "Via vår proxy: den ser domänen, aldrig dig.",
     "disconnect": "Koppla bort tillägget",
     "biometric": "Biometrisk upplåsning",
+    "biometricAuto": "Fråga vid öppning",
+    "biometricAutoHelp": "Starta biometrisk upplåsning när det låsta popup-fönstret öppnas.",
     "biometricPin": "Ange din PIN för att ställa in den.",
     "biometricPasscode": "Ange din lösenkod för att ställa in den.",
-    "biometricOff": "Biometrisk upplåsning är av"
+    "biometricOff": "Biometrisk upplåsning är av",
+    "biometricRedo": "Biometrisk upplåsning måste ställas in på nytt. Slå på den igen i Inställningar.",
+    "inlineMenu": "Autofyllmeny i fält",
+    "inlineMenuFocus": "När fältet är markerat",
+    "inlineMenuClick": "När ikonen klickas",
+    "autofillOnPageLoad": "Autofyll när sidan laddas",
+    "autofillOnPageLoadDesc": "Fyll i matchande inloggningar automatiskt när en sida öppnas.",
+    "askToSaveLogins": "Fråga om att spara inloggningar",
+    "askToSaveLoginsDesc": "Erbjud att spara nya inloggningar när du loggar in eller registrerar dig.",
+    "askToUpdatePasswords": "Fråga om att uppdatera lösenord",
+    "askToUpdatePasswordsDesc": "Erbjud att uppdatera en inloggning när du byter dess lösenord.",
+    "copyTotpOnFill": "Kopiera 2FA-kod efter autofyll",
+    "copyTotpOnFillDesc": "Kopierar den aktuella 2FA-koden till urklipp när en inloggning fylls i.",
+    "neverSaveDomains": "Spara aldrig på de här webbplatserna"
+  },
+  "inline": {
+    "listLabel": "Förslag för autofyll från PrivacyNotes",
+    "viewItem": "Visa objekt",
+    "suggestedPassword": "Föreslaget lösenord",
+    "fillPassword": "Fyll i lösenord",
+    "saveGenerated": "Spara inloggningen i PrivacyNotes",
+    "httpWarning": "Okrypterad HTTP-sida"
+  },
+  "notify": {
+    "saveTitle": "Spara den här inloggningen?",
+    "updateTitle": "Uppdatera sparat lösenord?",
+    "unlockTitle": "Låsa upp PrivacyNotes för att spara den här inloggningen?",
+    "updateButton": "Uppdatera lösenord",
+    "saveAsNew": "Spara som ny",
+    "neverHere": "Spara aldrig här",
+    "unlockButton": "Lås upp för att spara",
+    "updated": "Inloggningen uppdaterades",
+    "updateFailed": "Det gick inte att uppdatera den här inloggningen.",
+    "editTip": "Redigera uppgifterna innan du sparar",
+    "neverTip": "Erbjud aldrig att spara på den här webbplatsen"
   },
   "passkey": {
     "saveTitle": "Spara en passkey för {{site}}?",

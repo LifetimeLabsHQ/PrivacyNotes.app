@@ -1,5 +1,5 @@
 import { useEscapeToClose } from '../useEscapeToClose';
-import { Button } from './Button';
+import { Button, ButtonRow } from './Button';
 
 /**
  * @catalog EditRow
@@ -22,11 +22,11 @@ export function EditRow({
 }) {
   useEscapeToClose(onCancel);
   return (
-    <div className={`flex justify-end gap-2${className ? ` ${className}` : ''}`}>
+    <ButtonRow className={className}>
       <Button action="cancel" onClick={onCancel} />
       <Button action="save" onClick={onSave} disabled={!canSave}>
         {saveLabel}
       </Button>
-    </div>
+    </ButtonRow>
   );
 }

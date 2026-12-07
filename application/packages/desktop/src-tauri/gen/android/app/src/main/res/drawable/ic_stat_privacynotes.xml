@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome notification status-bar icon (pure white silhouette on transparent
+     background, Android tinted automatically). Re-add after `tauri android init`. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Padlock shackle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7,10V7.5C7,4.46 9.24,2 12,2C14.76,2 17,4.46 17,7.5V10H14.6V7.5C14.6,5.8 13.44,4.4 12,4.4C10.56,4.4 9.4,5.8 9.4,7.5V10H7Z" />
+    <!-- Padlock body with transparent checkmark cutout -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M6.5,10H17.5C18.88,10 20,11.12 20,12.5V18.5C20,19.88 18.88,21 17.5,21H6.5C5.12,21 4,19.88 4,18.5V12.5C4,11.12 5.12,10 6.5,10ZM9.15,14.85L7.85,16.15L11,19.3L16.45,13.85L15.15,12.55L11,16.7L9.15,14.85Z" />
+</vector>

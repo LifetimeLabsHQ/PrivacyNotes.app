@@ -329,14 +329,17 @@ export default function TrackElevationChart({
     if (!rect || rect.width <= 0 || !seriesStats || activeSeries.length === 0) return;
     const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const targetDist = frac * seriesStats.maxDist;
-    let best = 0;
-    let bestDiff = Infinity;
-    for (let i = 0; i < activeSeries.length; i++) {
-      const diff = Math.abs(activeSeries[i]!.cumDistM - targetDist);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        best = i;
-      }
+    // `cumDistM` is monotonically non-decreasing, so binary search finds the nearest point in O(log N).
+    let lo = 0;
+    let hi = activeSeries.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (activeSeries[mid]!.cumDistM < targetDist) lo = mid + 1;
+      else hi = mid;
+    }
+    let best = lo;
+    if (lo > 0 && Math.abs(activeSeries[lo - 1]!.cumDistM - targetDist) <= Math.abs(activeSeries[lo]!.cumDistM - targetDist)) {
+      best = lo - 1;
     }
     setActiveIdx(best);
     const s = activeSeries[best]!;
@@ -588,7 +591,7 @@ export default function TrackElevationChart({
                     key={sp.index}
                     type="button"
                     role="row"
-                    aria-pressed={isSelected}
+                    aria-selected={isSelected}
                     onClick={() => {
                       if (isSelected) {
                         setSelectedSplitIdx(null);

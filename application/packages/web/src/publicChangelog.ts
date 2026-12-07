@@ -30,6 +30,156 @@ export type ChangelogRelease = {
 
 export const PUBLIC_CHANGELOG: ChangelogRelease[] = [
   {
+    version: '0.972',
+    date: '2026-12-07',
+    title: 'Canvas: Mind maps, Boards & Flows, Doodles, and SVG export',
+    items: [
+      { type: 'new', text: 'Drawings expands into Canvas with Mind maps, Boards & Flows (cards, stickies, checklists, timelines, moodboards, and 12 presets), and standalone Doodles alongside freeform Drawings, all encrypted on your device and searchable.', issues: [1143], shot: ['canvas-mindmap', 'canvas-board'] },
+      { type: 'new', text: 'Type clickable note-links directly inside Mind map and board nodes, copy and duplicate subgraphs, use 50-step Undo/Redo, snap grids, and magnetic guides, and export canvases as PNG, SVG, JSON, or Markdown.', issues: [1143] },
+      { type: 'new', text: 'Export Drawings as scalable Vector (.svg) or Copy as SVG with embedded fonts, and toggle Include background and Dark colors for both PNG and SVG exports.', issues: [1072], shot: 'drawing-svg-export' },
+    ],
+  },
+  {
+    version: '0.971',
+    date: '2026-12-07',
+    title: 'Password autofill & save parity across browser, iOS & Android',
+    items: [
+      { type: 'new', text: 'Save new logins and update changed passwords automatically across every platform: a sandboxed in-page Save / Update bar in Chrome, Edge, and Firefox (surviving same-site redirects with Never save domains, auto-copy 2FA on fill, and + Add login right in the inline dropdown), native iOS 26.2+ Save / Update prompts and Apple password-rules generation in AutoFill, and Android Autofill and Credential Manager Save / Update prompts with built-in password generation and + Add login.', shot: 'autofill-settings' },
+      { type: 'new', text: 'Fill logins, live single or split 2FA codes, and generated passwords directly inside page fields via an isolated inline autofill menu in Chrome, Edge, and Firefox, with zero extra browser permissions, clickjacking protection, and configurable modes in extension Settings > Security > Autofill menu on fields.', shot: ['autofill-inline', 'autofill-popup'] },
+      { type: 'new', text: 'Turn on Autofill on page load in the browser extension (Settings > Security, off by default) to fill your login the moment a sign-in page opens, even on pages that load late, while the inline menu now stays clear of Chrome\'s own autofill dropdown.' },
+      { type: 'new', text: 'Live 2FA codes and 2FA autofill are now free for everyone across desktop, iOS AutoFill, Android Autofill, and the browser extension, with camera QR scanning, screenshot upload or paste, otpauth:// setup links on phones and desktop, and automatic Note History backups before replacing a 2FA key.' },
+      { type: 'new', text: 'Autofill Vault Identities on checkout and profile forms (supporting country and state dropdowns, Shadow DOM web components, international date formats, and strict cross-site and government-ID guardrails), match sibling subdomains and site-declared shared logins automatically, and fill any saved login directly from manual search in the popup.', issues: [1089] },
+      { type: 'improved', text: 'Opening the locked extension popup triggers Touch ID or Windows Hello automatically (with a compact floating biometric window in Firefox), popped-out windows follow your active tab, edits sync quickly even while PrivacyNotes sits in the desktop tray with a Waiting for app indicator, popup drafts persist across closes, and macOS shortcuts switch to Control+Shift so autofill cycling works inside focused fields.', shot: 'autofill-shortcuts' },
+      { type: 'improved', text: 'Hardened the autofill and passkey engine across complex web apps: Firefox single-page app logins fill without reloading, closed shadow roots, floating labels, and split 6-box 2FA inputs fill reliably, related-origin passkey sign-ins (such as Microsoft accounts) recover cleanly on retry, passkey rows show usernames without empty copy buttons, and default clipboard auto-clear extends to 1 minute.' },
+    ],
+  },
+  {
+    version: '0.970',
+    date: '2026-12-07',
+    title: 'Vault Personas: made-up identities for sign-ups',
+    items: [
+      { type: 'new', text: 'Create realistic made-up Personas in Vault with country-matched names, addresses, phone numbers, occupations, pictures, and security questions so you never hand out real personal details on sign-up forms - free to try and roll before saving with Pro.', shot: ['vault-persona', 'persona-picture'] },
+      { type: 'new', text: 'Link any Persona directly to a Vault login in one click from the new tag-bar Persona chip right beside Folder, and search Maps places by postal code.' },
+    ],
+  },
+  {
+    version: '0.969',
+    date: '2026-12-07',
+    title: 'Up to 6 customizable Spaces with custom names and icons',
+    items: [
+      { type: 'new', text: 'Split your library into up to 6 customizable Spaces (Pro): keep Personal and Work, add up to four extra spaces with custom names, icons, and per-space themes, or hide extra spaces anytime without deleting folders or items.', issues: [1063], shot: ['multiple-spaces', 'spaces-switcher'] },
+      { type: 'improved', text: 'Move root folders and items across spaces from their menus, show custom icons set on your Personal space right in the sidebar header, assign subscribed calendars to a specific space or All spaces, and spot non-Personal journal entries on the All-spaces calendar with square day markers.', issues: [1063, 1165] },
+    ],
+  },
+  {
+    version: '0.968',
+    date: '2026-12-07',
+    title: 'Mobile UI overhaul, portrait Month calendar & bottom toolbar',
+    items: [
+      { type: 'new', text: 'Switch Calendar on phones between Agenda and a full-screen portrait Month grid with colored event bars, multi-day spans, and a tap-any-day bottom sheet with + New event on this day.', issues: [1129], shot: 'mobile-month' },
+      { type: 'improved', text: 'Reworked phone layouts end to end with comfortable 44 px touch targets, swipe-down bottom sheets for menus, pickers, and Connections, a two-column Note Options sheet, a bottom format bar by default on Android and iOS, unified soft-keyboard dismissal (tap whitespace or scroll to hide, plus a native iOS dismiss button), a 250 ms hold on touch folder drag grips so vertical swipes scroll cleanly, and a cleaner floating Outline.', issues: [1103, 1146, 1175] },
+      { type: 'fixed', text: 'Tapping formatting toolbar buttons keeps a closed mobile keyboard closed, bottom-sheet taps never fall through to items behind them, Android read-only Select All stays inside the note body, Android Vault file attachments no longer shift the screen, Calendar agenda keeps your scroll position on iOS, portrait PDF reading keeps the title and Close visible, and Android callout and heading fold taps no longer misfire.', issues: [901, 1125, 1126, 1127, 1140, 1148, 1167, 1173] },
+    ],
+  },
+  {
+    version: '0.967',
+    date: '2026-12-07',
+    title: 'Vault: Wi-Fi QR, Identities, Large Type & compact forms',
+    items: [
+      { type: 'new', text: 'Store Wi-Fi networks in Vault with a scannable Join Wi-Fi QR code (enlargeable and downloadable as PNG), plus native Vault Identities with 19 personal, ID, and address fields, Save as contact, and import/export across 7 password managers.', issues: [1089, 1153], shot: ['vault-wifi-qr', 'vault-identity'] },
+      { type: 'new', text: 'Redesigned Large Type with numbered Word grids for phrases and Groups, Rows, Step, and Grid views for long passwords, plus compact 2-column Copy all and Large type actions, Date custom fields, drag-to-reorder custom fields, and R to reveal secrets.', issues: [1128, 1152, 1161], shot: 'large-type' },
+      { type: 'improved', text: 'Vault gets a dedicated square safe icon across the sidebar and header, compact desktop Vault edit forms cut vertical scrolling by up to half, Vault Notes follow your Markdown or formatted view choice, attachment counts stay accurate on Vault items, and Password, Passphrase, Username, and Email alias share a unified 4-tab Generator across app and extension.', issues: [1057, 1100, 1128, 1167] },
+    ],
+  },
+  {
+    version: '0.966',
+    date: '2026-12-07',
+    title: 'Multi-GB encrypted files & dockable Upload Manager',
+    items: [
+      { type: 'new', text: 'Upload and stream encrypted files up to 5 GB in desktop and mobile apps (2 GB on web) on Pro, Storage Add-ons, and S3 Own Storage with automatic resumable chunked uploads and streaming multi-GB ZIP vault backups.' },
+      { type: 'new', text: 'Track large uploads in a dockable Upload Manager with pause, resume, cancel, live speed and progress stats, and a minimized toast mode.', shot: 'upload-manager' },
+    ],
+  },
+  {
+    version: '0.965',
+    date: '2026-12-07',
+    title: 'Encrypted note templates with dynamic tokens and prompts',
+    items: [
+      { type: 'new', text: 'Create reusable encrypted templates for notes, task lists, journals, and events with dynamic date and time tokens, fill-in prompts, and cursor placement - kept out of All, Search, Calendar, and Graph until used.', issues: [378, 1085] },
+      { type: 'new', text: 'Open the dockable Templates window from New > From template, insert via / or + in the editor, save any note as a template, or set default templates per item type under Settings > Templates (3 free, unlimited with Pro).', issues: [1085], shot: 'templates-window' },
+    ],
+  },
+  {
+    version: '0.964',
+    date: '2026-12-07',
+    title: '100,000 Pro item limit & upgraded Find duplicates',
+    items: [
+      { type: 'new', text: 'Pro accounts now support up to 100,000 live synced items (up 10x from 10,000, while Free keeps 10,000 synced items and offline-only vaults stay uncapped), with a dedicated Item limit reached banner that separates item counts from storage bytes.', issues: [1185] },
+      { type: 'improved', text: 'Find duplicates removes the 50-pair cutoff, shows the live total pair count with progressive Show 50 more loading, caches results with a one-tap Return to duplicates banner after Open both (auto-reopening when you trash a note), and shows first-line titles for untitled notes.', issues: [1176, 1179, 1181] },
+    ],
+  },
+  {
+    version: '0.963',
+    date: '2026-12-07',
+    title: 'Per-note fonts, numeric sizes, image toolbar & ABC music',
+    items: [
+      { type: 'new', text: 'Pick a font per note (Sans, Serif, Mono, or a named device font) from the Font toolbar or note menu, customize all three device-font slots side by side in Settings, and set exact numeric font sizes from 8 to 72 with Cmd/Ctrl + > and <.', issues: [1098, 1099], shot: 'font-sizes' },
+      { type: 'new', text: 'Write inline ABC sheet music and guitar tablature blocks with offline playback, live note highlighting, transpose, tempo speed, loop, and offline MIDI download, alongside a redesigned searchable + insert menu with recent items and a Lorem ipsum generator in Ninja and /.', issues: [541, 1073], shot: 'abc-music' },
+      { type: 'new', text: 'Full-screen PDF reading with pinch, Ctrl+scroll, double-tap, and double-tap-drag zoom across desktop and mobile.', issues: [1134, 1135, 1138] },
+      { type: 'improved', text: 'A two-row image toolbar now docks cleanly below photos with in-bar Left, Center, and Right alignment without clipping or raising the mobile keyboard, callouts nest cleanly via the toolbar, and the editor tag and toolbar header can collapse out of the way.', issues: [1084, 1092, 1159], shot: 'image-toolbar' },
+      { type: 'fixed', text: 'Nested checkboxes stay intact while typing Korean characters, right-to-left Arabic caret navigation works in Safari and iOS, dragging past heading fold chevrons no longer over-selects, and typing during sync preserves your cursor and keystrokes.', issues: [1102, 1120, 1121, 1142] },
+    ],
+  },
+  {
+    version: '0.962',
+    date: '2026-12-07',
+    title: 'Alternative app icons on iOS, Android, and desktop',
+    items: [
+      { type: 'new', text: 'Choose from built-in PrivacyNotes styles (including NOTE BOY) or discreet icons (Journal, Weather, Utilities, Camera) on iOS and Android under Settings > System > App icon.', issues: [977, 1154] },
+      { type: 'new', text: 'Desktop Settings > System > App icon adds the same discreet non-note presets, a dedicated Brand Blue macOS icon for macOS dark-icon mode, and every community and team theme bespoke icon.', issues: [977], shot: 'app-icons' },
+    ],
+  },
+  {
+    version: '0.961',
+    date: '2026-12-07',
+    title: 'Word (.docx) export & cascading Export menu',
+    items: [
+      { type: 'new', text: 'Export any note, task list, journal with trackers, event, contact, bookmark, or vault item as a Microsoft Word document (.docx) from the Share menu, or export your entire library as a Word archive (.zip) under Settings > Transfer > Export - preserving columns, Kanban boards, right-to-left text, embedded photos, inline SVGs, note background tint, and page numbers completely offline.', shot: 'docx-share-menu' },
+      { type: 'improved', text: 'Collapsed right-click and multi-select export formats into a clean cascading Export submenu (including .docx, .png, and .jpg for single notes) while keeping Share & Burn After Reading directly on the main menu, paired Word doc (.docx) and Print (.pdf) in a balanced 3x2 Share grid, and added concise one-line descriptions on Copy and Burn rows.', shot: 'export-submenu' },
+    ],
+  },
+  {
+    version: '0.960',
+    date: '2026-12-07',
+    title: 'Calendar event modal, WebCal pause & Tasks Past due filter',
+    items: [
+      { type: 'new', text: 'Click any day, hour slot, or existing event on Calendar to open a dedicated New / Edit event modal right over the grid (with Ninja Quick Add kept one click away), jump years quickly with a new decade picker, pause or resume subscribed WebCal feeds without deleting them, and tag events directly.', issues: [1087, 1088, 1106], shot: 'calendar-event-modal' },
+      { type: 'new', text: 'Filter Calendar list view by item type and scroll further into the past, repeat events on the last day of each month, isolate overdue tasks with a Past due filter and one-click Move all to today, and group all checked tasks into a single bottom Completed section.', issues: [1077, 1107, 1112, 1122] },
+      { type: 'improved', text: 'Passive Health Sync days stay calm with a single Calendar wellness mark instead of cluttering Journals and Search, check-in cards update anytime with clearer inline Apple Health sync feedback, and you can toggle completion-date stamps on checked tasks.', issues: [1080] },
+    ],
+  },
+  {
+    version: '0.959',
+    date: '2026-12-07',
+    title: 'Calmer look, variable typography, grouped menus & Dracula',
+    items: [
+      { type: 'improved', text: 'A calmer visual refresh strips redundant divider clutter while keeping Today and list groups cleanly separated, distinguishes square folder badges from # tag pills even with custom icons, unifies list rows around one item icon, bundles variable fonts with crisper bold weights, adds an optional inline character count toggle, and introduces a rewritten showcase welcome note and richer demo vault.', issues: [300, 1082, 1113, 1136, 1161] },
+      { type: 'improved', text: 'Rebuilt list view options as quick chips beside the search bar, added two-column grouped New menus across All, Vault, and Canvas, made Pinned filter-exclusive and auto-expanded a collapsed note list when picking a folder or tag, added a compact Kind filter picker for Vault, Files, and Canvas, added a sidebar logo right-click menu with Roadmap and version copy, and tailored search placeholders per view.', issues: [1144, 1157, 1163, 1164], shot: 'grouped-new-menu' },
+      { type: 'new', text: 'Added the Dracula community theme with a bespoke sidebar icon.', shot: 'dracula-theme' },
+    ],
+  },
+  {
+    version: '0.958',
+    date: '2026-12-07',
+    title: 'PNG/JPG note export, offline Help in Ninja, line merge & fixes',
+    items: [
+      { type: 'new', text: 'Export any note as a 1:1 .png or .jpg image from the redesigned grouped Share menu with a single Include date, folder and tags toggle, search and read Help Center articles offline inside Ninja (Cmd/Ctrl+K) with in-app help links opening straight in Ninja, and reset device or all synced settings cleanly under Settings > Backup.', issues: [1091, 1094, 1104], shot: ['share-png-jpg', 'ninja-help'] },
+      { type: 'new', text: 'Notes edited on two devices while offline now merge automatically line by line when edits touch separate paragraphs (keeping the earlier version in Note History), every desktop download ships with verifiable detached signatures, and a new post-quantum FAQ explains our encryption design.', issues: [1131, 1151], link: { phrase: 'post-quantum FAQ', href: '/help/post-quantum' } },
+      { type: 'improved', text: 'Expanded local CLI and MCP access with folder management and picture read/attach, hardened Android screen protection against OS screen capture and assistant scraping with auto-shielding on revealed Vault secrets, added an On app restart native lock option, clarified export card names with a per-option breakdown in the export guide, refreshed Simple Icons brand logos, and improved nested-tag search.', issues: [1035, 1083, 1147, 1150, 1155], link: { phrase: 'export guide', href: '/help/export' } },
+      { type: 'fixed', text: 'App Lock stays enabled across settings recovery and background biometric prompts wait until you return to the app, large tables stay smooth on Linux with live WebKitGTK performance guardrails, plain-text files open cleanly in Files, Files drag-and-drop works on Firefox and Mullvad Browser, side-by-side Back history and multi-select tag status behave accurately, unsynced or refused files are named clearly before sign-out, GPS tracks preserve up to 2,000 high-fidelity points, and dozens of security, PIN, import, and sync edge cases are hardened.', issues: [723, 776, 806, 978, 991, 1071, 1076, 1078, 1079, 1090, 1108, 1109, 1118, 1119, 1137, 1186] },
+    ],
+  },
+  {
     version: '0.920',
     date: '2026-12-01',
     title: '1 GB Pro storage and 10, 50 & 100 GB encrypted add-ons',

@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Open source, controleerbaar",
     "headline": "<rotate /><br />Eén app.<stroke>Versleuteld.</stroke>",
-    "headlineSr": "Je notities, taken, wachtwoorden, SSH-sleutels, creditcards, dagboek, stemming, medicatie, bestanden, agenda, contacten, bladwijzers, webclipper en Markdown. Eén app. Versleuteld.",
+    "headlineSr": "Je notities, taken, canvas, wachtwoorden, SSH-sleutels, creditcards, dagboek, stemming, medicatie, bestanden, agenda, contacten, bladwijzers, webclipper en Markdown. Eén app. Versleuteld.",
     "rotate": {
       "notes": "Je <w>notities</w>.",
       "tasks": "Je <w>taken</w>.",
+      "canvas": "Je <w>canvas</w>.",
       "vault": "Je <w>wachtwoorden</w>.",
       "sshKeys": "Je <w>SSH-sleutels</w>.",
       "cards": "Je <w>creditcards</w>.",
@@ -40,7 +41,7 @@
       "clipper": "Je <w>webclipper</w>.",
       "markdown": "Je <w>Markdown</w>."
     },
-    "subhead": "Notities, taken, wachtwoorden, dagboek, bestanden, agenda, contacten en bladwijzers, en je houdt er ook je stemming en medicatie mee bij. Eén privé-app.",
+    "subhead": "Notities, taken, canvas, wachtwoorden, dagboek, bestanden, agenda, contacten en bladwijzers, en je houdt er ook je stemming en medicatie mee bij. Eén privé-app.",
     "tryDemo": "Probeer de demo",
     "microcopy": "Voor altijd gratis. Geen creditcard. Meld je aan met Google, Apple, GitHub, of gewoon een herstelzin.",
     "alreadyHaveVault": "Heb je al een kluis? Aanmelden",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "Je beste dagen volgen op 7 uur slaap"
+    },
+    "canvas": {
+      "meta": "Mindmap · 5 knooppunten",
+      "root": "Reis naar Lissabon",
+      "b1": "Routes",
+      "b2": "Eten",
+      "b3": "Inpakken",
+      "b4": "Kaarten",
+      "step1": "Data kiezen",
+      "step2": "Verblijf boeken",
+      "step3": "Tassen inpakken"
+    },
+    "spaces": {
+      "label": "Actieve ruimte"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Mindmaps, stroomdiagrammen, borden, moodboards, Excalidraw-tekeningen en krabbels uit de vrije hand. Versleuteld op je apparaat, doorzoekbaar en gratis in elk plan.",
+    "modesLabel": "Voorbeeldweergaven van Canvas",
+    "freeBadge": "Gratis in elk plan",
+    "mindRoot": "Lanceerplan",
+    "mindBranch1": "UX",
+    "mindBranch2": "Docs",
+    "mindBranch3": "QA",
+    "mindBranch4": "Release",
+    "flowStart": "Nieuw idee",
+    "flowCheck": "Duidelijke scope?",
+    "flowYes": "Bouwen",
+    "flowNo": "Eerst schetsen",
+    "moodNoteTitle": "Warm papier",
+    "moodNoteBody": "Zachte inkt, scherpe randen, rustig contrast.",
+    "moodTask1": "Palet kiezen",
+    "moodTask2": "Donkere modus testen",
+    "moodDoodleLabel": "Uit de vrije hand"
+  },
+  "spaces": {
+    "tileName": "Meerdere ruimtes",
+    "tileBlurb": "Verdeel je bibliotheek in maximaal 6 aanpasbare ruimtes, elk met een eigen naam, icoon, gefilterde agenda's en kleurthema. Eén versleutelde bibliotheek, één weergave tegelijk.",
+    "switcherLabel": "Een ruimte bekijken",
+    "chipSix": "Maximaal 6 ruimtes",
+    "chipIcons": "Eigen iconen",
+    "chipThemes": "Thema per ruimte",
+    "chipCalendars": "Gefilterde agenda's",
+    "chipHide": "Verbergen zonder te verwijderen",
+    "chipOneKey": "Eén versleutelde bibliotheek",
+    "study": "Studie",
+    "sideProject": "Zijproject",
+    "foldersLabel": "Zichtbare mappen",
+    "calendarLabel": "Agendafilter",
+    "themeLabel": "Thema van de ruimte",
+    "footerNote": "Dezelfde versleutelde bibliotheek · weergavefilter in Pro",
+    "allFolders": "Thuis, Recepten, Lancering Q4, Klanten, Lezen, Lissabon",
+    "allEvent": "Alle geabonneerde agenda's + ruimtestippen",
+    "allTheme": "Standaardthema",
+    "personalFolders": "Thuis, Recepten, Zonder map",
+    "personalEvent": "Tandarts · 09:30",
+    "personalTheme": "Warm crème",
+    "workFolders": "Lancering Q4, Klanten, Facturen",
+    "workEvent": "Teamoverleg · 14:00",
+    "workTheme": "Leisteenblauw",
+    "studyFolders": "Biologie, Flitskaarten, Papers",
+    "studyEvent": "Labseminar · 11:00",
+    "studyTheme": "Bosgroen",
+    "sideProjectFolders": "Roadmap, Schetsen, Releases",
+    "sideProjectEvent": "Bètaversie · vr",
+    "sideProjectTheme": "Amberpapier",
+    "travelFolders": "Lissabon, Vluchten, Inpakken",
+    "travelEvent": "Vlucht · vr 08:40",
+    "travelTheme": "Oceaanblauwgroen"
   },
   "announcement": {
     "ossText": "Nu open source: de volledige clientcode. Web, desktop en mobiel.",
@@ -136,6 +205,24 @@
     "sampleTask2": "Blogpost schrijven",
     "sampleTag": "#knutselen",
     "saving": "Opslaan"
+  },
+  "sweep": {
+    "kicker": "Voor en na",
+    "heading": "20 Big Tech-apps. Of ÉÉN.",
+    "sub": "Blijf scrollen om ze naar de Prullenbak te vegen.",
+    "countApps_other": "{{count}} apps",
+    "trashCount": "Prullenbak ({{count}})",
+    "afterBody": "Eén app in plaats van twintig, versleuteld op je apparaat. Voor altijd gratis, of één keer Pro.",
+    "afterBadge": "20 Big Tech-apps naar de Prullenbak verplaatst",
+    "running_other": "{{count}} apps actief",
+    "trashAria": "Voor- en na-weergave wisselen",
+    "catBackups": "Back-ups",
+    "catPdf": "PDF-editor",
+    "catPageScan": "Pagina scannen",
+    "catVoice": "Spraaknotities",
+    "catGpx": "GPX-routes",
+    "running_one": "{{count}} app actief",
+    "countApps_one": "{{count}} app"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI, voor AI-agents",
@@ -353,7 +440,7 @@
   },
   "pricing": {
     "freeSubLabel": "Geen creditcard nodig, geen tijdslimiet.",
-    "freeAllPillars": "Notities, taken, wachtwoorden, dagboek, bestanden, agenda, contacten en bladwijzers, plus stemming en medicatie bijhouden",
+    "freeAllPillars": "Notities, taken, canvas, wachtwoorden, dagboek, bestanden, agenda, contacten en bladwijzers, plus stemming en medicatie bijhouden",
     "freeSync": "Synchroniseer op 2 apparaten",
     "freeVault": "50 MB opslag, tot 5 MB per bestand",
     "freeImport": "Importeren en exporteren, waaronder Keep en Obsidian",
@@ -444,10 +531,13 @@
     "usKicker": "Alles in één app, versleuteld op je apparaat.",
     "usFreeBig": "voor altijd gratis",
     "usProOnce": "eenmalig, voor altijd van jou",
-    "usProLine": "Elk apparaat, 50 versies van elke notitie, met een PIN beveiligde notities, welzijnsinzichten en 1 GB opslag (20x gratis). Meer ruimte vanaf ${{price}} per jaar, het enige wat we jaarlijks factureren."
+    "usProLine": "Elk apparaat, tot 6 aanpasbare ruimtes, 50 versies van elke notitie, met een PIN beveiligde notities, welzijnsinzichten en 1 GB opslag (20x gratis). Meer opslag vanaf ${{price}} per jaar, het enige wat we jaarlijks factureren."
   },
   "extras": {
     "kicker": "En verder",
+    "canvasBoards": "Mindmaps, stroomdiagrammen & borden",
+    "freehandDoodles": "Tekeningen & krabbels uit de vrije hand",
+    "multipleSpaces": "Maximaal 6 aanpasbare ruimtes",
     "fileVault": "Versleutelde bestandskluis",
     "passwordVault": "Wachtwoordkluis",
     "cardStorage": "Creditcards bewaren",

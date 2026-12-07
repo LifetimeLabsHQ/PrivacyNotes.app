@@ -81,6 +81,9 @@ export interface BackupPayload {
   /** The person's own habit questions, the `customHabits` settings list.
    *  Optional in the same way; the restore reads it with readCustomHabits(). */
   customHabits?: unknown;
+  /** Custom space slot names, icons, and on/off state (`spaceSlots`). Optional
+   *  in the same way; omitted when empty to preserve pre-feature bytes. */
+  spaceSlots?: unknown;
 }
 
 /**
@@ -102,6 +105,7 @@ export function buildBackupPayload(
   factors: unknown[] = [],
   customHabits: unknown[] = [],
   customIcons: Record<string, unknown> = {},
+  spaceSlots: Record<string, unknown> = {},
 ): BackupPayload {
   return {
     version: BACKUP_VERSION,
@@ -129,6 +133,7 @@ export function buildBackupPayload(
     ...(Object.keys(customIcons).length > 0 ? { customIcons } : {}),
     ...(factors.length > 0 ? { factors } : {}),
     ...(customHabits.length > 0 ? { customHabits } : {}),
+    ...(Object.keys(spaceSlots).length > 0 ? { spaceSlots } : {}),
   };
 }
 

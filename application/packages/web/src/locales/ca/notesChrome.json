@@ -30,6 +30,10 @@
       "configured": "Emmagatzematge ple. Algunes notes no s'han pogut sincronitzar. Allibera espai o afegeix més emmagatzematge.",
       "unconfigured": "Emmagatzematge ple. Algunes notes no s'han pogut sincronitzar. Allibera espai retallant notes."
     },
+    "itemLimit": {
+      "free": "S'ha arribat al límit d'elements ({{freeLimit}} elements). Alguns elements nous no s'han pogut sincronitzar. Buida la paperera, suprimeix elements o millora a Pro per tenir fins a {{proLimit}} elements.",
+      "pro": "S'ha arribat al límit d'elements ({{proLimit}} elements). Alguns elements nous no s'han pogut sincronitzar. Buida la paperera o suprimeix elements per sempre per alliberar espai."
+    },
     "deletedSpace": "L'espai dels fitxers suprimits es recupera aproximadament un dia després de suprimir-los.",
     "manageStorage": "Gestiona l'emmagatzematge",
     "viewUsage": "Mostra l'ús"

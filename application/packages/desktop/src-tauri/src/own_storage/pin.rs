@@ -405,10 +405,13 @@ pub fn valid_key_id(k: &str) -> bool {
     (3..=128).contains(&k.len()) && k.bytes().all(|b| (0x21..=0x7e).contains(&b) && b != b',' && b != b'=')
 }
 
-/// 1 to 256 characters, no `:`, no control or format character (rule 3).
+/// 1 to 256 characters, no `:`, no control or format character, and no white
+/// space but the plain space: the prompt shows the name as it is, and a line or
+/// paragraph separator (U+2028, U+2029) would add a line of the caller's own
+/// (rule 3).
 pub fn valid_user(u: &str) -> bool {
     let n = u.chars().count();
-    (1..=256).contains(&n) && !u.chars().any(|c| c == ':' || c.is_control() || is_format(c))
+    (1..=256).contains(&n) && !u.chars().any(|c| c == ':' || c.is_control() || is_format(c) || (c.is_whitespace() && c != ' '))
 }
 
 /// No control character, and at most `MAX_PASSWORD_BYTES` (rule 3).
@@ -536,7 +539,8 @@ mod tests {
             assert!(!valid_key_id(k), "{k:?}");
         }
         assert!(valid_user("anna") && valid_user("anna.müller@example.net"));
-        for u in ["", "an:na", "an\nna", "an\u{200b}na", &"a".repeat(257)] {
+        assert!(valid_user("anna m"));
+        for u in ["", "an:na", "an\nna", "an\u{200b}na", "an\u{2028}na", "an\u{2029}na", "an\u{a0}na", &"a".repeat(257)] {
             assert!(!valid_user(u), "{u:?}");
         }
         assert!(valid_password("correct horse") && !valid_password("") && !valid_password("a\u{0}b") && !valid_password(&"a".repeat(1025)));

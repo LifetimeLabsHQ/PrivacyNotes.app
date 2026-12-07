@@ -36,8 +36,10 @@
     "subscript": "Tiefgestellt",
     "math": "Formel",
     "blockMath": "Formelblock",
+    "music": "Notenschrift",
     "align": "Ausrichtung",
     "font": "Schrift",
+    "fontSize": "Schriftgröße",
     "pictureFromFiles": "Galerie",
     "date": "Datum",
     "dateTime": "Datum und Uhrzeit",
@@ -63,6 +65,8 @@
       "large": "Groß",
       "huge": "Sehr groß"
     },
+    "increaseSize": "Schrift vergrößern",
+    "decreaseSize": "Schrift verkleinern",
     "reset": "Schrift zurücksetzen"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Einfügen",
     "blocks": "Blöcke",
     "notation": "Notation"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filtern oder / bzw. Ninja ({{shortcut}}) für Schnellaktionen nutzen",
+    "filterPlaceholderShort": "Filtern, / oder Ninja für Schnellaktionen"
   },
   "table": {
     "addRowAbove": "Zeile oberhalb einfügen",
@@ -303,6 +311,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX-Quelltext"
+  },
+  "abc": {
+    "title": "ABC-Notation",
+    "sourceLabel": "Quelltext der ABC-Notation",
+    "guitarTab": "Gitarrentabulatur",
+    "editHint": "Klicke, um die ABC-Notation zu bearbeiten",
+    "empty": "Leere Notenschrift",
+    "controls": "Übungssteuerung",
+    "transpose": "Transponieren",
+    "transposeDown": "Nach unten transponieren",
+    "transposeUp": "Nach oben transponieren",
+    "transposeReset": "Transponierung zurücksetzen",
+    "tempo": "Tempo",
+    "loop": "Schleife",
+    "downloadMidi": "MIDI herunterladen"
   },
   "noteLink": {
     "open": "Notiz öffnen",

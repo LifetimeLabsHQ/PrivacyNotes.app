@@ -8,7 +8,8 @@
     "commandGenerate": "Parola oluştur ve kopyala",
     "commandSaveBookmark": "Sayfayı yer imi olarak kaydet",
     "commandSaveTabs": "Açık sekmeleri yer imi olarak kaydet",
-    "commandNewNote": "Yeni bir not yaz"
+    "commandNewNote": "Yeni bir not yaz",
+    "commandAddLogin": "Bu site için giriş bilgisi ekle"
   },
   "menu": {
     "savePageNote": "Sayfayı not olarak kaydet",
@@ -95,7 +96,7 @@
     "none": "Bu site için giriş bilgisi yok.",
     "off": "Bu tarayıcıda giriş bilgileri kapalı. Bağlarken Kasa seçeneğini açın.",
     "copyCode": "2FA kodunu kopyala",
-    "fill": "Doldur",
+    "fill": "Otomatik doldur",
     "usernameCopied": "Kullanıcı adı kopyalandı",
     "passwordCopied": "Parola kopyalandı",
     "codeCopied": "2FA kodu kopyalandı",
@@ -105,9 +106,13 @@
     "search": "Tüm giriş bilgilerinde ara",
     "noMatch": "Eşleşen giriş bilgisi yok.",
     "openSite": "Siteyi aç",
+    "savedFor": "{{site}} için kaydedildi",
     "duplicate": "Bu site için bu kullanıcı adıyla zaten bir giriş bilginiz var.",
     "editTitle": "Giriş bilgisini düzenle",
     "saved": "Değişiklikler kaydedildi.",
+    "scanQrTab": "Sayfadaki QR'ı tara",
+    "qrDropPasteHint": "Bir QR ekran görüntüsünü bırakabilir veya yapıştırabilirsiniz de.",
+    "qrReadFailed": "Okunabilir bir 2FA QR kodu bulunamadı. QR'ın sayfada göründüğünden emin olun veya bir ekran görüntüsü yapıştırın.",
     "wrong_one": "Yanlış. Bu tarayıcının bağlantısı kesilmeden önce bu ay {{count}} deneme hakkı kaldı."
   },
   "account": {
@@ -152,13 +157,20 @@
     "expiryCopied": "Son kullanma tarihi kopyalandı",
     "cvvCopied": "Güvenlik kodu kopyalandı",
     "publicKeyCopied": "Genel anahtar kopyalandı",
+    "nameCopied": "Ad kopyalandı",
+    "emailCopied": "E-posta kopyalandı",
+    "phoneCopied": "Telefon kopyalandı",
+    "addressCopied": "Adres kopyalandı",
     "autoLock": "Otomatik kilit",
-    "lockHeader": "Kasayı şu süreden sonra kilitle",
     "clearClipboard": "Panoyu temizle",
     "unlockToCopy": "Kopyalamak için kilidi açın",
     "omniboxDefault": "PrivacyNotes kasanızda %s için arayın",
     "omniboxUnlock": "Aramak için PrivacyNotes'un kilidini açın",
     "moreOptions": "Diğer seçenekler",
+    "waitingForApp": "Uygulama bekleniyor",
+    "waitingForAppTitle_other": "{{count}} değişiklik PrivacyNotes'u bekliyor",
+    "waitingForAppBody": "Kasanıza ve diğer tarayıcılarınıza eşitlemeyi tamamlamak için herhangi bir cihazda PrivacyNotes'u açın.",
+    "waitingForAppTitle_one": "1 değişiklik PrivacyNotes'u bekliyor",
     "editNotSaved": "{{name}} üzerinde yaptığınız değişiklik Kasanıza hiç ulaşmadı, bu yüzden giriş bilgisi eski değerlerini koruyor. Değişikliği kaydetmek için onu yeniden düzenleyin.",
     "editCustomFieldsHelp": "Yeni alanlar bir sonraki eşitlemede eklenir. Mevcut alanlar PrivacyNotes'ta kalır.",
     "customFieldTooLong": "Özel alan adı (en fazla 200) veya değeri (en fazla 4.000) çok uzun."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Kart ekle",
     "editTitle": "Kartı düzenle"
+  },
+  "identities": {
+    "addTitle": "Kimlik ekle",
+    "editTitle": "Kimliği düzenle"
   },
   "ssh": {
     "addTitle": "SSH anahtarı ekle",
@@ -187,7 +203,8 @@
     "notSet": "Ayarlanmadı",
     "addressBar": "Adres çubuğundan kasada arayın",
     "change": "Kısayolları değiştir",
-    "changeHint": "Tuşları tarayıcınız tutar. Birini orada değiştirin ya da tuşu olmayana bir tuş verin.",
+    "changeHint": "Kısayolları tarayıcınızda yönetin veya ayarlayın.",
+    "macOptionHint": "Mac'te bir metin alanı seçiliyken Option kısayolları sembol yazar. Bunun yerine Control+Shift'e geçin.",
     "loginHint": "<key/> bu giriş bilgisini doldurur. Giriş alanı olmayan bir sayfada önce kullanıcı adını, ardından parolayı kopyalar.",
     "loginHintMany": "<key/> en üstteki giriş bilgisini doldurur.<br/>Sonrakini doldurmak için 3 saniye içinde tekrar basın."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "Kopyalanamadı",
     "loginSaved": "Giriş bilgisi kaydedildi",
     "cardSaved": "Kart kaydedildi",
+    "identitySaved": "Kimlik kaydedildi",
     "sshSaved": "SSH anahtarı kaydedildi",
     "vaultNextSync": "Bir sonraki eşitlemede Kasanızda görünür",
     "noteSaved": "Not kaydedildi",
@@ -211,13 +229,20 @@
     "notFilled": "Doldurulmadı",
     "couldNot": "Doldurulamadı",
     "nothing": "Bu sayfada giriş alanı yok",
+    "nothingIdentity": "Bu sayfada eşleşen form alanı yok",
     "signup": "Bu form yeni bir parola istiyor",
     "insecure": "Bu sayfa güvenli değil (http)",
     "otherAccount": "Sayfa başka bir hesap istiyor",
     "tooLong": "Sayfadaki alan çok kısa",
     "copyInstead": "Bunun yerine değerleri kopyalayın",
     "usernameOnly": "Kullanıcı adı dolduruldu",
-    "usernameOnlyNext": "Parola için yeniden Doldur'u seçin"
+    "usernameOnlyNext": "Parola için yeniden Doldur'u seçin",
+    "pageChanged": "Sayfa değişti. Pencereyi yeniden açın.",
+    "nowShowing": "Şimdi {{site}} gösteriliyor",
+    "mismatchTitle": "{{site}} üzerinde doldurulsun mu?",
+    "mismatchBody": "Bu giriş bilgisi {{saved}} için kaydedildi. Yalnızca {{site}} sitesine güveniyorsanız doldurun.",
+    "mismatchBodyNoUrl": "Bu giriş bilgisinin kayıtlı bir web sitesi yok. Yalnızca {{site}} sitesine güveniyorsanız doldurun.",
+    "fillAnyway": "Yine de doldur"
   },
   "settings": {
     "codes": "2FA kodları",
@@ -227,9 +252,45 @@
     "iconsHelp": "Proxy sunucumuz üzerinden: alan adını görür, sizi asla.",
     "disconnect": "Uzantının bağlantısını kes",
     "biometric": "Biyometrik kilit açma",
+    "biometricAuto": "Açılışta sor",
+    "biometricAutoHelp": "Kilitli açılır pencere açıldığında biyometrik kilit açmayı başlat.",
     "biometricPin": "Ayarlamak için PIN'inizi girin.",
     "biometricPasscode": "Ayarlamak için geçiş kodunuzu girin.",
-    "biometricOff": "Biyometrik kilit açma kapalı"
+    "biometricOff": "Biyometrik kilit açma kapalı",
+    "biometricRedo": "Biyometrik kilit açmanın yeniden kurulması gerekiyor. Ayarlar'dan tekrar açın.",
+    "inlineMenu": "Alanlarda otomatik doldurma menüsü",
+    "inlineMenuFocus": "Alan seçildiğinde",
+    "inlineMenuClick": "Simgeye tıklandığında",
+    "autofillOnPageLoad": "Sayfa yüklenince otomatik doldur",
+    "autofillOnPageLoadDesc": "Bir sayfa açıldığında eşleşen giriş bilgilerini otomatik olarak doldurur.",
+    "askToSaveLogins": "Giriş bilgilerini kaydetmeyi sor",
+    "askToSaveLoginsDesc": "Giriş yaptığınızda veya kaydolduğunuzda yeni giriş bilgilerini kaydetmeyi önerir.",
+    "askToUpdatePasswords": "Parolaları güncellemeyi sor",
+    "askToUpdatePasswordsDesc": "Bir giriş bilgisinin parolasını değiştirdiğinizde onu güncellemeyi önerir.",
+    "copyTotpOnFill": "Otomatik doldurmadan sonra 2FA kodunu kopyala",
+    "copyTotpOnFillDesc": "Bir giriş bilgisini doldururken canlı 2FA kodunu panonuza kopyalar.",
+    "neverSaveDomains": "Bu sitelerde asla kaydetme"
+  },
+  "inline": {
+    "listLabel": "PrivacyNotes otomatik doldurma önerileri",
+    "viewItem": "Öğeyi görüntüle",
+    "suggestedPassword": "Önerilen parola",
+    "fillPassword": "Parolayı doldur",
+    "saveGenerated": "Giriş bilgisini PrivacyNotes'a kaydet",
+    "httpWarning": "Şifrelenmemiş HTTP sayfası"
+  },
+  "notify": {
+    "saveTitle": "Bu giriş bilgisi kaydedilsin mi?",
+    "updateTitle": "Kayıtlı parola güncellensin mi?",
+    "unlockTitle": "Bu giriş bilgisini kaydetmek için PrivacyNotes'un kilidi açılsın mı?",
+    "updateButton": "Parolayı güncelle",
+    "saveAsNew": "Yeni olarak kaydet",
+    "neverHere": "Burada asla kaydetme",
+    "unlockButton": "Kaydetmek için kilidi aç",
+    "updated": "Giriş bilgisi güncellendi",
+    "updateFailed": "Bu giriş bilgisi güncellenemedi.",
+    "editTip": "Kaydetmeden önce ayrıntıları düzenle",
+    "neverTip": "Bu sitede kaydetmeyi asla önerme"
   },
   "passkey": {
     "saveTitle": "{{site}} için bir geçiş anahtarı kaydedilsin mi?",

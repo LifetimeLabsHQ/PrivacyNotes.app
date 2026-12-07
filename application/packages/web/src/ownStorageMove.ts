@@ -59,6 +59,10 @@ const offline = () => typeof navigator !== 'undefined' && navigator.onLine === f
  * at any size is left as it is and counts as there, since the target is then
  * the store in use, whose copy is the one the notes have been reading; the
  * move replaces a copy at another size, which only a run cut short leaves.
+ * The move back keeps it off too: our store never holds a cut-short copy, so
+ * a name it lists is the good one, whatever size the storage lists. Either
+ * way a file is written to the target only when the bytes read have the size
+ * the store it leaves listed.
  */
 export async function moveRun(
   from: BlobBackend,
@@ -101,6 +105,9 @@ export async function moveRun(
         // Gone from the store it leaves since the listing (deleted for good): nothing to move.
         if (blob) {
           const bytes = new Uint8Array(await blob.arrayBuffer());
+          // Bytes other than the store being left listed (a cut-short read, a listing without a size) never
+          // reach the target, held or not: the run stops on that store, and the target keeps what it had.
+          if (bytes.length !== e.size) throw new Error('not as listed');
           side = 'to';
           // A copy at another size, from a run cut short, goes first: the
           // store being left still holds the whole object. Never the

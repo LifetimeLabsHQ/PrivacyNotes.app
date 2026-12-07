@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { liveQuery } from 'dexie';
 import { countUnopenedCopiesHere } from '../unopenedNotes';
+import { formatUnsyncedFileLabel, useUnsyncedFiles } from '../neverBackedUp';
 import { Archive, Key, SignOut } from '../icons';
 import { Button, Callout, Checkbox, Modal, ModalFooter } from '../ui';
 
@@ -78,6 +79,9 @@ export function SignOutConfirmModal({
   // keeps the session; the phrase escape hatch stays as an explicit button.
   const unopened = useUnopenedCopiesHere();
   const filesAtRisk = unsyncedFiles > 0 && !unsyncedKept;
+  const unsyncedFileList = useUnsyncedFiles(filesAtRisk && !localOnly);
+  const shownFiles = unsyncedFileList.slice(0, 5);
+  const moreFiles = unsyncedFileList.length - shownFiles.length;
   const lostNotes = unsyncedCount + (unsyncedKept ? 0 : unopened);
   const risky = (lostNotes > 0 && !unsyncedKept) || filesAtRisk;
   const loseLabel = !filesAtRisk
@@ -129,7 +133,6 @@ export function SignOutConfirmModal({
             action="delete"
             variant="danger"
             onClick={onConfirmSignOut}
-            className={onExportBackup ? 'col-span-2' : undefined}
           >
             {t('signOutConfirm.localOnlyDeleteConfirm')}
           </Button>
@@ -159,7 +162,25 @@ export function SignOutConfirmModal({
                 })}
               </p>
             )}
-            {filesAtRisk && <p>{t('signOutConfirm.unsyncedFilesWarn', { count: unsyncedFiles })}</p>}
+            {filesAtRisk && (
+              <div>
+                <p>{t('signOutConfirm.unsyncedFilesWarn', { count: unsyncedFiles })}</p>
+                {shownFiles.length > 0 && (
+                  <ul className="mt-1 list-disc ps-4 space-y-0.5">
+                    {shownFiles.map((f) => (
+                      <li key={f.uuid} className="truncate" dir="auto">
+                        {formatUnsyncedFileLabel(f, t)}
+                      </li>
+                    ))}
+                    {moreFiles > 0 && (
+                      <li className="list-none -ms-4 opacity-80">
+                        {t('signOutConfirm.moreNotes', { count: moreFiles })}
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </div>
+            )}
             {unopened > 0 && <p>{t(unsyncedKept ? 'signOutConfirm.unopenedKept' : 'signOutConfirm.unopenedWarn', { count: unopened })}</p>}
             {risky && shown.length > 0 && (
               <div>
@@ -191,7 +212,7 @@ export function SignOutConfirmModal({
           <Button action="confirm" onClick={onStay}>
             {t('signOutConfirm.stay')}
           </Button>
-          <Button action="delete" variant="danger" onClick={onConfirmSignOut} className="col-span-2">
+          <Button action="delete" variant="danger" onClick={onConfirmSignOut}>
             {loseLabel}
           </Button>
         </ModalFooter>

@@ -635,6 +635,25 @@ fn protect_complete_ios(path: &Path) {
     }
 }
 
+/// Keeps a folder out of iCloud and computer backups of the phone
+/// (`NSURLIsExcludedFromBackupKey`). The catalog write calls it for the
+/// `ShareMeta` folder it may have just made, because `BackupExclusion.m` marks
+/// that folder only at load and when the app next becomes active, and a backup
+/// in between would carry the names. It also runs on macOS so the
+/// tests can read the mark back; `write_catalog_in` runs only on iOS otherwise.
+/// Spec: docs/internal/specs/share-into-app.md (section 3, Out of iPhone backups)
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+fn exclude_from_backup(path: &Path) {
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::{NSNumber, NSString, NSURL, NSURLIsExcludedFromBackupKey};
+    let Some(path) = path.to_str() else { return };
+    let url = NSURL::fileURLWithPath_isDirectory(&NSString::from_str(path), true);
+    let yes = NSNumber::numberWithBool(true);
+    let value: &AnyObject = yes.as_ref();
+    // SAFETY: the key's value is a boolean NSNumber, as Apple documents.
+    let _ = unsafe { url.setResourceValue_forKey_error(Some(value), NSURLIsExcludedFromBackupKey) };
+}
+
 /// Writes or clears the iOS share extension's organizer catalog under
 /// `<group>/ShareMeta/ShareCatalog.json`. Passing `None` deletes both the
 /// catalog and the extension's last-picked task list ID.
@@ -661,6 +680,8 @@ fn write_catalog_in(group: &Path, catalog: Option<ShareCatalogInput>) -> Result<
     std::fs::create_dir_all(&meta_dir).map_err(|_| "not_written".to_string())?;
     #[cfg(target_os = "ios")]
     protect_complete_ios(&meta_dir);
+    #[cfg(any(target_os = "ios", target_os = "macos"))]
+    exclude_from_backup(&meta_dir);
     let sanitized = sanitize_catalog(input);
     let bytes = serde_json::to_vec(&sanitized).map_err(|_| "not_written".to_string())?;
     let tmp = meta_dir.join(".share-catalog.tmp");
@@ -735,7 +756,7 @@ pub fn share_limit_set(bytes: u64) -> Result<(), String> {
 /// Writes or clears the signed-in account's non-PIN organizer metadata (task
 /// list titles, Pro folder names, and tags) under `ShareMeta/ShareCatalog.json`
 /// for the iOS share extension. Passing `None` clears the catalog (called when
-/// App Lock is enabled or on sign-out). Android needs none because its share
+/// App Lock is enabled, on the Lock app button, or on sign-out). Android needs none because its share
 /// sheet runs inside the unlocked app.
 #[tauri::command]
 pub fn share_catalog_set(catalog: Option<ShareCatalogInput>) -> Result<(), String> {
@@ -1072,6 +1093,43 @@ mod tests {
         assert_eq!(items[2].clip_pictures, None);
         assert_eq!(items[2].tags.as_deref(), Some(&["daily".to_string()][..]));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Reads the backup-exclusion mark the way iOS backup does, through a new
+    /// NSURL so no cached resource value answers.
+    #[cfg(target_os = "macos")]
+    fn excluded_from_backup(path: &Path) -> bool {
+        use objc2::runtime::AnyObject;
+        use objc2::rc::Retained;
+        use objc2_foundation::{NSNumber, NSString, NSURL, NSURLIsExcludedFromBackupKey};
+        let url = NSURL::fileURLWithPath_isDirectory(&NSString::from_str(path.to_str().unwrap()), true);
+        let mut value: Option<Retained<AnyObject>> = None;
+        unsafe { url.getResourceValue_forKey_error(&mut value, NSURLIsExcludedFromBackupKey) }.unwrap();
+        value.and_then(|v| v.downcast::<NSNumber>().ok()).is_some_and(|n| n.boolValue())
+    }
+
+    // The app usually makes ShareMeta itself, with the first
+    // catalog write, and BackupExclusion.m marks it only at the next activation.
+    // The write must mark the folder it makes, so no backup between the two
+    // carries the names.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn marks_share_meta_out_of_backups_when_the_catalog_creates_it() {
+        let group = inbox();
+        assert!(!group.join(META_DIR).exists());
+        write_catalog_in(
+            &group,
+            Some(ShareCatalogInput {
+                folders_unlocked: false,
+                task_lists: vec![],
+                folders: vec![],
+                tags: vec!["home".into()],
+                clip_pictures: None,
+            }),
+        )
+        .unwrap();
+        assert!(group.join(META_DIR).join(CATALOG_FILE).exists());
+        assert!(excluded_from_backup(&group.join(META_DIR)));
     }
 
     #[test]

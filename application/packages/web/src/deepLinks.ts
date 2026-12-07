@@ -5,14 +5,14 @@ import { parseShortcut } from './noteShortcut';
  * The one listener of the deep-link plugin on a native build.
  *
  * The plugin emits every address the operating system opens the app with,
- * whoever it is for. Three handlers want some of them: the sign-in return
- * (`useOAuthFlows` in authOAuth.ts), the account connection on Android
- * (`beginAccountConnection` in accountConnection.ts) and the note shortcuts
- * (`useShortcutDeepLinks`). This module registers the plugin once, while at
- * least one handler listens, and hands each address to the one handler it
- * belongs to (`deepLinkOwner`). An address whose handler is not listening is
- * dropped. In one delivery each handler gets at most one address: the first
- * that is its own.
+ * whoever it is for. Four handlers want some of them: inbound 2FA setup QR
+ * codes (`useTotpDeepLinks`), the sign-in return (`useOAuthFlows` in
+ * authOAuth.ts), the account connection on Android (`beginAccountConnection`
+ * in accountConnection.ts) and the note shortcuts (`useShortcutDeepLinks`).
+ * This module registers the plugin once, while at least one handler listens,
+ * and hands each address to the one handler it belongs to (`deepLinkOwner`).
+ * An address whose handler is not listening is dropped. In one delivery each
+ * handler gets at most one address: the first that is its own.
  *
  * Three ways in: `launch` is the address the app was started with, read once
  * for each handler that asks for it when it starts listening; `open` is an
@@ -25,18 +25,20 @@ import { parseShortcut } from './noteShortcut';
  * Spec: docs/internal/plans/deep-link-callback-hardening.md (sections 2.2 and 3)
  * Test: tests/deepLinks.test.ts, tests/deepLinkRouting.test.ts.
  */
-export type DeepLinkOwner = 'shortcut' | 'connection' | 'signIn';
+export type DeepLinkOwner = 'totp' | 'shortcut' | 'connection' | 'signIn';
 export type DeepLinkWay = 'launch' | 'open' | 'resume';
 export type DeepLinkTaker = (url: string, way: DeepLinkWay) => void;
 
 /**
- * The handler an address belongs to. A note shortcut first (`parseShortcut`
- * is its only guard); then a connection return, which carries `pn_connect`
- * and must never reach the sign-in handler; everything else is the sign-in
- * handler's, which refuses what is not its own callback before it spends
- * anything.
+ * The handler an address belongs to. Inbound `otpauth://` URLs go to `'totp'`
+ * first so they can never reach the OAuth sign-in or connection handlers; then
+ * a note shortcut (`parseShortcut` is its only guard); then a connection
+ * return, which carries `pn_connect` and must never reach the sign-in handler;
+ * everything else is the sign-in handler's, which refuses what is not its own
+ * callback before it spends anything.
  */
 export function deepLinkOwner(url: string): DeepLinkOwner {
+  if (/^otpauth(?:-migration)?:\/\//i.test(url.trim())) return 'totp';
   if (parseShortcut(url)) return 'shortcut';
   try {
     if (new URL(url).searchParams.has('pn_connect')) return 'connection';

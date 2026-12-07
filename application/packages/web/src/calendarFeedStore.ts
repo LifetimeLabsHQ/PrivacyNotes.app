@@ -173,6 +173,15 @@ async function download(id: string, url: string, token: TokenSource, mark: strin
   }
 }
 
+/** Cancel any in-flight download for a paused feed while keeping its last
+ *  known name and state in memory so a quick resume shows its events at once. */
+export function pauseFeed(id: string): void {
+  gens.set(id, (gens.get(id) ?? 0) + 1);
+  const cur = states.get(id);
+  if (!cur?.busy) return;
+  put(id, { ...cur, busy: false });
+}
+
 /** Drop a feed's events, as when the person removes it. */
 export function forgetFeed(id: string): void {
   gens.set(id, (gens.get(id) ?? 0) + 1);
@@ -192,18 +201,24 @@ export function clearFeedStore(): void {
 }
 
 /**
- * Keep the subscribed feeds fresh while the app is in view: drop the events
- * of a feed no longer in `live`, download each due feed now, then look again
- * every few minutes and whenever the app comes back into view. Returns the
- * stop function. `useCalendarFeeds` (notesView/) calls it.
+ * Keep the active subscribed feeds fresh while the app is in view: drop the
+ * events of a feed no longer in `live`, cancel any in-flight download for a
+ * paused feed, download each due active feed now, then look again every few
+ * minutes and whenever the app comes back into view. Returns the stop
+ * function. `useCalendarFeeds` (notesView/) calls it.
  */
-export function watchFeeds(live: readonly { id: string; url: string }[], token: TokenSource): () => void {
+export function watchFeeds(live: readonly { id: string; url: string; paused?: boolean }[], token: TokenSource): () => void {
   const ids = new Set(live.map((f) => f.id));
   for (const id of states.keys()) if (!ids.has(id)) forgetFeed(id);
-  if (live.length === 0) return () => {};
+  const active: { id: string; url: string }[] = [];
+  for (const f of live) {
+    if (f.paused) pauseFeed(f.id);
+    else active.push(f);
+  }
+  if (active.length === 0) return () => {};
   const check = () => {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    for (const f of live) if (feedIsDue(states.get(f.id))) void refreshFeed(f.id, f.url, token);
+    for (const f of active) if (feedIsDue(states.get(f.id))) void refreshFeed(f.id, f.url, token);
   };
   check();
   const timer = setInterval(check, TICK_MS);

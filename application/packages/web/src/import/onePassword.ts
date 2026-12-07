@@ -176,6 +176,8 @@ function addItem(items: ManagerItems, item: OpItem, vaultTags: string[]): void {
       middleName: text('initial'),
       lastName: text('lastname'),
       company: text('company'),
+      jobTitle: text('jobtitle'),
+      birthDate: text('birthdate'),
       address1: part('street'),
       city: part('city'),
       state: part('state'),
@@ -185,8 +187,17 @@ function addItem(items: ManagerItems, item: OpItem, vaultTags: string[]): void {
       email: text('email'),
       username: text('username'),
     };
-    const placed = new Set(['firstname', 'initial', 'lastname', 'company', 'address', 'email', 'username', identity.phone ? phoneId(fields, identity.phone) : '']);
+    const placed = new Set(['firstname', 'initial', 'lastname', 'company', 'jobtitle', 'birthdate', 'address', 'email', 'username', identity.phone ? phoneId(fields, identity.phone) : '']);
     items.identity({ ...common, identity, extra: restOf(fields, placed) });
+  } else if (cat === '109') {
+    const byId = (id: string) => valueOf(fields.find((f) => f.id === id)?.value).text;
+    items.wifi({
+      ...common,
+      ssid: byId('network_name'),
+      password: byId('wireless_password'),
+      security: byId('wireless_security'),
+      fields: restOf(fields, new Set(['network_name', 'wireless_password', 'wireless_security'])),
+    });
   } else {
     // A secure note, or a type with no home here (a licence, a passport, a
     // router): its filled fields become lines under the note.

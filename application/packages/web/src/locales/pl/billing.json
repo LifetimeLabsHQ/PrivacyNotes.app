@@ -123,6 +123,7 @@
     "subtitle": "Do 50 wersji na element. Najstarsze usuwane automatycznie.",
     "replacedSubtitle": "Tekst zastąpiony przez synchronizację na tym urządzeniu, przechowywany tu przez {{days}} dni.",
     "replacedBySync": "Zastąpione przez synchronizację",
+    "replacedTotp": "Zapisane przed zmianą 2FA",
     "empty": "Brak historii. Wersje zaczną się pojawiać po następnej edycji. Zajrzyj tu później.",
     "loadFailed": "Nie udało się wczytać historii. Sprawdź połączenie i spróbuj ponownie.",
     "selectPrompt": "Wybierz wersję, aby zobaczyć podgląd.",

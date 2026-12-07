@@ -14,7 +14,7 @@
   };
 
   var rawSpace = read('privacynotes.theme.space');
-  var space = rawSpace === 'personal' || rawSpace === 'work' ? rawSpace : null;
+  var space = /^(personal|work|s[1-4])$/.test(rawSpace || '') ? rawSpace : null;
   var spaceMode = space ? read('privacynotes.theme.' + space) : null;
   var mode =
     spaceMode === 'light' || spaceMode === 'dark' || spaceMode === 'auto'

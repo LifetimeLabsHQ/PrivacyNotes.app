@@ -138,6 +138,7 @@ export function MarkdownListPane({
   const [selectionMode, setSelectionMode] = useState(false);
   const lastPickedRef = useRef<string | null>(null);
   const longPressRef = useRef<number | null>(null);
+  const longPressFiredAt = useRef(0);
   const listPrefsButtonRef = useRef<HTMLButtonElement | null>(null);
   const defaultAppButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -349,7 +350,12 @@ export function MarkdownListPane({
   }
 
   function beginLongPress(relPath: string) {
-    longPressRef.current = window.setTimeout(() => toggleSelected(relPath), 500);
+    cancelLongPress();
+    longPressRef.current = window.setTimeout(() => {
+      longPressFiredAt.current = Date.now();
+      toggleSelected(relPath);
+      longPressRef.current = null;
+    }, 500);
   }
   function cancelLongPress() {
     if (longPressRef.current) { window.clearTimeout(longPressRef.current); longPressRef.current = null; }
@@ -582,10 +588,15 @@ export function MarkdownListPane({
           </div>
           {/* Search and sort row matching `NotesList`. */}
           <div className="flex items-stretch gap-2 relative">
+            <ListSearchInput
+              value={filter}
+              onChange={(v) => { setFilter(v); reveal.reset(); }}
+              placeholder={t('markdown.searchFolder')}
+            />
             <IconButton
               ref={listPrefsButtonRef}
               label={t('notes:search.sortOptions')}
-              position="above-start"
+              position="above-end"
               aria-expanded={showListPrefs}
               onClick={() => setShowListPrefs((v) => !v)}
               className={`!w-10 !h-10 border ${
@@ -596,18 +607,13 @@ export function MarkdownListPane({
             >
               <FunnelSimple aria-hidden="true" />
             </IconButton>
-            <ListSearchInput
-              value={filter}
-              onChange={(v) => { setFilter(v); reveal.reset(); }}
-              placeholder={t('markdown.searchFolder')}
-            />
             {showListPrefs && (
               <ListPrefsPopover
                 store={listPrefsStore}
                 onChange={onListPrefsChange}
                 onClose={() => setShowListPrefs(false)}
                 anchorRef={listPrefsButtonRef}
-                className="absolute start-0 top-full mt-1 z-20"
+                className="absolute end-0 top-full mt-1 z-20"
                 showSizeToggle
               />
             )}
@@ -657,13 +663,17 @@ export function MarkdownListPane({
                   listPrefs={{ ...listPrefs, showPreview: listPrefs.showPreview && tagsScanned, showDate: listPrefs.showDate && tagsScanned }}
                   isNoteLocked={DISK_FILE_LOCKED}
                   // Cmd/Ctrl-click enters selection mode on pointer devices alongside touch long-press.
-                  onClick={(e) =>
+                  onClick={(e) => {
+                    if (Date.now() - longPressFiredAt.current < 500) {
+                      e.preventDefault();
+                      return;
+                    }
                     routeItemClick(e, selectionMode, {
                       range: () => rangeSelect(entry.relPath),
                       toggle: () => toggleSelected(entry.relPath),
                       open: () => void openRef(entry.ref),
-                    })
-                  }
+                    });
+                  }}
                   selectionMode={selectionMode}
                   isMultiSelected={selected.has(entry.relPath)}
                   onToggleSelect={(e) => {

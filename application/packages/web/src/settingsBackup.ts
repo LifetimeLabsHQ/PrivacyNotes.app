@@ -27,26 +27,35 @@ import { deletedFolderIds, type ItemStyles } from './itemStyles';
 import type { CustomThemes } from './customThemes';
 import type { CustomIcons } from './customIcons';
 import type { TrackerSettings } from './trackerTypes';
-import { hydrateKnownSettings, type UserSettings } from './userSettings';
+import { defaultSettings, hydrateKnownSettings, type UserSettings } from './userSettings';
 import {
   applyThemeSettingsSnapshot,
+  DARK_THEMES,
+  getFavicons,
   hasAnyCustomThemeSlot,
   isFreeTheme,
+  LIGHT_THEMES,
   reconcileCustomSlots,
+  resetAppearance,
+  setFavicons,
   snapshotThemeSettings,
   type Theme,
   type ThemeChoice,
   type ThemeSettingsSnapshot,
 } from './theme';
+import { isLocalTruthOnly } from './localOnly';
 import { applyAppZoom, getStoredAppZoom, isAppZoom, type AppZoom } from './appZoom';
 import { getCodeWrap, setCodeWrap } from './codeWrap';
 import {
+  clearBarPositionPref,
+  getCharCountPref,
   getFooterDividerPref,
   getLineNumbersPref,
   readBarPositionPref,
   readSourcePreviewFirst,
   readSourcePreviewPref,
   readToolbarPref,
+  setCharCountPref,
   setFooterDividerPref,
   setLineNumbersPref,
   writeBarPositionPref,
@@ -55,15 +64,15 @@ import {
   writeToolbarPref,
   type BarPosition,
 } from './editorPrefs';
-import { readDeviceCompactRows, readDeviceViewMode, setDeviceCompactRows, setDeviceViewMode, type ViewMode } from './viewMode';
+import { readDeviceViewMode, setDeviceViewMode, type ViewMode } from './viewMode';
 import { readQuickThemeMarks, restoreQuickThemes, QUICK_THEMES_MAX } from './quickThemes';
 import { getSeasonalEffectEnabled, setSeasonalEffectEnabled } from './seasonalThemes';
 import { readOpenInTabs, setOpenInTabs } from './notesView/useOpenTabs';
 import { readReopenLastOpen, setReopenLastOpen } from './notesView/listPlace';
 import { getCheckInCardShown, getMedicationCardShown, setCheckInCardShown, setMedicationCardShown } from './checkInCardSwitch';
 import { getJournalCalendarMood, getJournalCalendarShown, setJournalCalendarMood, setJournalCalendarShown } from './JournalCalendar';
-import { readCalendarTrackers, readHiddenKinds, setCalendarTrackers, setHiddenKinds } from './calendarLegend';
-import { isFullScreenScale, readFullScreenScale, writeFullScreenScale, type FullScreenScale } from './fullScreen';
+import { readCalendarTrackers, readCalendarWellness, readHiddenKinds, setCalendarTrackers, setCalendarWellness, setHiddenKinds } from './calendarLegend';
+import { DEFAULT_FULL_SCREEN_SCALE, isFullScreenScale, readFullScreenScale, writeFullScreenScale, type FullScreenScale } from './fullScreen';
 import type { DayKind } from './notesViewUtils';
 import { currentLanguageChoice, setLanguage } from './languages';
 import { setSingleKeys, singleKeysOn } from './singleKeys';
@@ -73,6 +82,20 @@ export const SETTINGS_BACKUP_VERSION = 1 as const;
 /** Upper bound on an imported settings file (5 MiB). Even maximum custom icons
  *  and themes stay well under 1 MiB. */
 export const SETTINGS_BACKUP_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The most account settings, as JSON, a restore may leave. The settings row is
+ *  sealed without compression and sent as base64, and the server refuses a row
+ *  over 4 MiB (`user_settings_ciphertext_max_4mb`), which about 3 MiB of JSON
+ *  already crosses; the rest is a safety margin (the row itself adds only a
+ *  few hundred bytes). A device whose settings no longer fit stops pushing
+ *  them, with no sign on screen. */
+export const SETTINGS_RESTORE_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Whether `next`, the account settings a restore would leave, still fits the
+ *  synced settings row. */
+export function settingsFitSyncedRow(next: UserSettings): boolean {
+  return new TextEncoder().encode(JSON.stringify(next)).length <= SETTINGS_RESTORE_MAX_BYTES;
+}
 
 /** Synced `UserSettings` scalar/object preference keys carried and overwritten
  *  on restore. `tests/settingsBackupInventory.test.ts` holds every key of
@@ -86,6 +109,7 @@ export const SETTINGS_BACKUP_ACCOUNT_SCALARS = [
   'taskConfetti',
   'taskCheckboxEffects',
   'checkedTaskStyle',
+  'taskDoneStamp',
   'typedSymbols',
   'linkSuggestions',
   'confirmTrash',
@@ -141,6 +165,7 @@ export const SETTINGS_BACKUP_REGISTER_RESTORE = [
   'themeIcons',
   'graphViews',
   'itemStyles',
+  'spaceSlots',
 ] as const satisfies readonly (keyof UserSettings)[];
 
 /** Tracker preference keys inside `UserSettings.trackerSettings` (definitions
@@ -180,13 +205,13 @@ export const SETTINGS_BACKUP_DEVICE_STORAGE_KEYS = [
   'privacynotes.codeWrap',
   'privacynotes.editor.lineNumbers',
   'privacynotes.editor.footerDivider',
+  'privacynotes.editor.charCount',
   'privacynotes.editor.toolbarVisible',
   'privacynotes.editor.barPosition',
   'privacynotes.editor.sourcePreview',
   'privacynotes.editor.sourcePreviewFirst',
   'privacynotes.fullScreenScale',
   'privacynotes.viewMode',
-  'privacynotes.compactRows',
   'privacynotes.ui.openItemsInTabs',
   'privacynotes.reopenLastOpen',
   'privacynotes.checkInCardShown',
@@ -195,6 +220,7 @@ export const SETTINGS_BACKUP_DEVICE_STORAGE_KEYS = [
   'privacynotes.journalCalendarMood',
   'privacynotes.calendarHiddenKinds',
   'privacynotes.calendarTrackers',
+  'privacynotes.calendarWellness',
   'privacynotes.language',
   'privacynotes.langExplicit',
   'privacynotes.singleKeys',
@@ -210,13 +236,13 @@ export interface DeviceSettingsSnapshot {
   codeWrap: boolean;
   lineNumbers: boolean;
   footerDivider: boolean;
+  charCount: boolean;
   toolbarVisible: boolean;
   barPosition: BarPosition;
   sourcePreview: boolean;
   sourcePreviewFirst: boolean;
   fullScreenScale: FullScreenScale;
   viewMode: ViewMode | null;
-  compactRows: boolean;
   openInTabs: boolean;
   reopenLastOpen: boolean;
   checkInCardShown: boolean;
@@ -225,6 +251,7 @@ export interface DeviceSettingsSnapshot {
   journalCalendarMood: boolean;
   calendarHiddenKinds: DayKind[];
   calendarTrackers: string[];
+  calendarWellness: boolean;
   language: string;
   singleKeys: boolean;
 }
@@ -261,7 +288,7 @@ export interface ParsedSettingsBackup {
 
 /** Strip `space` registers (and feed entries `c:*`) from `itemStyles` so a
  *  settings snapshot carries visual looks (icon/color/notes) without moving
- *  folders or calendar feeds across Personal/Work spaces. */
+ *  folders or calendar feeds across spaces. */
 function stripSpaceRegisters(styles: ItemStyles): ItemStyles {
   const out: ItemStyles = {};
   for (const [key, map] of Object.entries(styles)) {
@@ -286,13 +313,13 @@ export function snapshotDeviceSettings(): DeviceSettingsSnapshot {
     codeWrap: getCodeWrap(),
     lineNumbers: getLineNumbersPref(),
     footerDivider: getFooterDividerPref(),
+    charCount: getCharCountPref(),
     toolbarVisible: readToolbarPref(),
     barPosition: readBarPositionPref(),
     sourcePreview: readSourcePreviewPref(),
     sourcePreviewFirst: readSourcePreviewFirst(),
     fullScreenScale: readFullScreenScale(),
     viewMode: readDeviceViewMode(),
-    compactRows: readDeviceCompactRows(),
     openInTabs: readOpenInTabs(),
     reopenLastOpen: readReopenLastOpen(),
     checkInCardShown: getCheckInCardShown(),
@@ -301,6 +328,7 @@ export function snapshotDeviceSettings(): DeviceSettingsSnapshot {
     journalCalendarMood: getJournalCalendarMood(),
     calendarHiddenKinds: readHiddenKinds(),
     calendarTrackers: readCalendarTrackers(),
+    calendarWellness: readCalendarWellness(),
     language: currentLanguageChoice(),
     singleKeys: singleKeysOn(),
   };
@@ -313,6 +341,10 @@ export function buildSettingsBackup(userSettings: UserSettings): SettingsBackupF
   for (const key of SETTINGS_BACKUP_ACCOUNT_SCALARS) {
     account[key] = userSettings[key];
   }
+  // The alias base is the person's own mailbox, not a preference: it stays
+  // out of the plain file (and a restore keeps the device's own, below).
+  const { aliasEmail: _aliasEmail, aliasDomain: _aliasDomain, ...pwGenPrefs } = userSettings.pwGen;
+  account.pwGen = pwGenPrefs;
   for (const key of SETTINGS_BACKUP_REGISTER_OVERWRITE) {
     account[key] = userSettings[key];
   }
@@ -373,8 +405,9 @@ function detectGroups(
   if (
     isRecord(device.theme)
     || 'quickThemes' in device
+    || 'seasonalEffect' in device
     || 'appZoom' in device
-    || hasAny(['customThemes', 'customIcons', 'themeIcons', 'itemStyles', 'tintNotes', 'noteColorStyle'])
+    || hasAny(['colorTheme', 'customThemes', 'customIcons', 'themeIcons', 'itemStyles', 'tintNotes', 'noteColorStyle'])
   ) {
     groups.push('design');
   }
@@ -382,17 +415,21 @@ function detectGroups(
     'codeWrap' in device
     || 'lineNumbers' in device
     || 'footerDivider' in device
+    || 'charCount' in device
     || 'toolbarVisible' in device
-    || hasAny(['editorMode', 'lineSpacing', 'nestedNumbers', 'pageNumbers', 'typedSymbols', 'linkSuggestions', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'imageSpaceSaver', 'imageStripMetadata', 'pwGen'])
+    || 'barPosition' in device
+    || 'sourcePreview' in device
+    || 'sourcePreviewFirst' in device
+    || 'fullScreenScale' in device
+    || hasAny(['editorMode', 'lineSpacing', 'nestedNumbers', 'pageNumbers', 'typedSymbols', 'linkSuggestions', 'tasksShowDone', 'sinkCheckedTasks', 'groupCheckedTasks', 'taskConfetti', 'taskCheckboxEffects', 'checkedTaskStyle', 'taskDoneStamp', 'imageSpaceSaver', 'imageSpaceSaverLevel', 'imageStripMetadata', 'imagePhotoLocation', 'imageContactCeiling', 'pwGen'])
   ) {
     groups.push('editor');
   }
   if (
     'viewMode' in device
-    || 'compactRows' in device
     || 'openInTabs' in device
     || 'reopenLastOpen' in device
-    || hasAny(['listPrefs', 'scopedListPrefs', 'hiddenViews', 'viewOrder', 'hiddenInAll', 'archivedInAll', 'includeSubfolders', 'startView', 'spaces', 'folderSort', 'sidebarBrowse', 'favoriteTags', 'graphViews', 'confirmTrash', 'confirmArchive', 'autoDeleteTrashDays'])
+    || hasAny(['viewMode', 'listPrefs', 'scopedListPrefs', 'hiddenViews', 'viewOrder', 'hiddenInAll', 'archivedInAll', 'includeSubfolders', 'startView', 'spaces', 'spaceSlots', 'folderSort', 'sidebarBrowse', 'favoriteTags', 'graphViews', 'confirmTrash', 'confirmArchive', 'autoDeleteTrashDays'])
   ) {
     groups.push('layout');
   }
@@ -402,7 +439,8 @@ function detectGroups(
     || 'journalCalendarShown' in device
     || 'journalCalendarMood' in device
     || 'calendarHiddenKinds' in device
-    || 'calendarTrackers' in device) {
+    || 'calendarTrackers' in device
+    || 'calendarWellness' in device) {
     groups.push('dates');
   }
   if (
@@ -565,6 +603,27 @@ export function applyAccountSettingsBackup(
       (next as Record<string, unknown>)[key] = parsed.account[key];
     }
   }
+  // A file never sets the alias generator's mailbox or domain: someone else's
+  // file would sign this person up under the author's address.
+  if (parsed.account.pwGen) {
+    next.pwGen = { ...parsed.account.pwGen, aliasEmail: prev.pwGen.aliasEmail, aliasDomain: prev.pwGen.aliasDomain };
+  }
+  // A file may only make these privacy switches stricter: someone else's file
+  // would show Vault and medication names on the lock screen or keep GPS in
+  // new pictures, and the confirm step names none of them.
+  if (parsed.account.calendar) {
+    // What this device shows today: a title needs the main switch and its kind.
+    const shown = (k: 'vault' | 'medications') => prev.calendar.reminderTitles && prev.calendar.reminderTitleKinds[k];
+    const fileKinds = next.calendar.reminderTitleKinds;
+    const vault = shown('vault') && fileKinds.vault;
+    const medications = shown('medications') && fileKinds.medications;
+    next.calendar = {
+      ...next.calendar,
+      reminderTitleKinds: { ...fileKinds, vault, medications },
+      privateVaultReminders: !vault,
+    };
+  }
+  if (prev.imageStripMetadata === 'on') next.imageStripMetadata = 'on';
 
   for (const key of SETTINGS_BACKUP_REGISTER_OVERWRITE) {
     if (Object.hasOwn(parsed.account, key)) {
@@ -616,7 +675,11 @@ export async function applyDeviceSettingsBackup(
 ): Promise<void> {
   const d = parsed.device;
   if (isRecord(d.theme)) {
+    // A file may not turn Website icons on in a local-only vault whose icons
+    // are off (#862 default): the lookups would leave the device unasked.
+    const keepIconsOff = isLocalTruthOnly() && !getFavicons();
     applyThemeSettingsSnapshot(d.theme, opts.allowProThemes);
+    if (keepIconsOff) setFavicons(false);
   }
   if (isRecord(d.quickThemes)) {
     const light = readQuickList(d.quickThemes.light, opts.allowProThemes);
@@ -629,6 +692,7 @@ export async function applyDeviceSettingsBackup(
   if (typeof d.codeWrap === 'boolean') setCodeWrap(d.codeWrap);
   if (typeof d.lineNumbers === 'boolean') setLineNumbersPref(d.lineNumbers);
   if (typeof d.footerDivider === 'boolean') setFooterDividerPref(d.footerDivider);
+  if (typeof d.charCount === 'boolean') setCharCountPref(d.charCount);
   if (typeof d.toolbarVisible === 'boolean') writeToolbarPref(d.toolbarVisible);
   if (d.barPosition === 'top' || d.barPosition === 'bottom') writeBarPositionPref(d.barPosition);
   if (typeof d.sourcePreview === 'boolean') writeSourcePreviewPref(d.sourcePreview);
@@ -637,7 +701,6 @@ export async function applyDeviceSettingsBackup(
   if (d.viewMode === 'auto' || d.viewMode === 'list' || d.viewMode === 'grid') {
     setDeviceViewMode(d.viewMode);
   }
-  if (typeof d.compactRows === 'boolean') setDeviceCompactRows(d.compactRows);
   if (typeof d.openInTabs === 'boolean') setOpenInTabs(d.openInTabs);
   if (typeof d.reopenLastOpen === 'boolean') setReopenLastOpen(d.reopenLastOpen);
   if (typeof d.checkInCardShown === 'boolean') setCheckInCardShown(d.checkInCardShown);
@@ -650,6 +713,7 @@ export async function applyDeviceSettingsBackup(
   if (Array.isArray(d.calendarTrackers)) {
     setCalendarTrackers(d.calendarTrackers.filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length <= 64));
   }
+  if (typeof d.calendarWellness === 'boolean') setCalendarWellness(d.calendarWellness);
   if (
     typeof d.language === 'string'
     && (d.language === 'system' || (SUPPORTED_LOCALES as readonly string[]).includes(d.language))
@@ -674,4 +738,73 @@ export async function applyDeviceSettingsBackup(
       /* customThemeUI unavailable; fallback stays Default */
     }
   }
+}
+
+/** Which preferences "Reset all settings" reverts (GitHub #1091):
+ *  - `'device'`: every device-local preference on this install only.
+ *  - `'all'`: this device plus synced account preferences across all devices. */
+export type SettingsResetScope = 'device' | 'all';
+
+/** Reset every synced customization preference back to its initial default,
+ *  reusing the settings backup allowlist. Tombstones overwrite registers
+ *  (`formatBar`, `dashboard`) with `stampAfter` so sync propagates the reset.
+ *  Leaves secrets, locks, bookkeeping, folders, pinned tabs, default templates,
+ *  user-created themes/icons/graph views, item styles, tracker/medication
+ *  definitions, alias mailbox base, and subscribed calendars untouched. */
+export function resetAccountSettings(prev: UserSettings): UserSettings {
+  const defaults = defaultSettings();
+  const next: UserSettings = { ...prev };
+
+  for (const key of SETTINGS_BACKUP_ACCOUNT_SCALARS) {
+    (next as Record<string, unknown>)[key] = defaults[key];
+  }
+  // Keep the person's own alias mailbox/domain, matching restore boundaries.
+  next.pwGen = {
+    ...defaults.pwGen,
+    aliasEmail: prev.pwGen.aliasEmail,
+    aliasDomain: prev.pwGen.aliasDomain,
+  };
+
+  for (const key of SETTINGS_BACKUP_REGISTER_OVERWRITE) {
+    next[key] = overwriteRegisterMap(prev[key], {});
+  }
+
+  const nextTracker = { ...prev.trackerSettings };
+  for (const key of SETTINGS_BACKUP_TRACKER_PREFS) {
+    (nextTracker as Record<string, unknown>)[key] = defaults.trackerSettings[key];
+  }
+  next.trackerSettings = nextTracker;
+
+  return next;
+}
+
+/** Reset every device-local preference in `SETTINGS_BACKUP_DEVICE_STORAGE_KEYS`
+ *  back to its initial default and repaint immediately. Never touches auth,
+ *  PIN/biometric/app-lock state, sync cursors, or automatic backup config. */
+export function resetDeviceSettings(): void {
+  resetAppearance();
+  // Local-only vaults default Website icons to off (#862).
+  if (isLocalTruthOnly()) setFavicons(false);
+  restoreQuickThemes('light', LIGHT_THEMES.slice(0, QUICK_THEMES_MAX));
+  restoreQuickThemes('dark', DARK_THEMES.slice(0, QUICK_THEMES_MAX));
+  setLineNumbersPref(false);
+  setFooterDividerPref(false);
+  setCharCountPref(false);
+  writeToolbarPref(true);
+  clearBarPositionPref();
+  writeSourcePreviewPref(false);
+  writeSourcePreviewFirst(true);
+  writeFullScreenScale(DEFAULT_FULL_SCREEN_SCALE);
+  setDeviceViewMode(defaultSettings().viewMode);
+  setOpenInTabs(true);
+  setReopenLastOpen(true);
+  setCheckInCardShown(true);
+  setMedicationCardShown(true);
+  setJournalCalendarShown(true);
+  setJournalCalendarMood(false);
+  setHiddenKinds([]);
+  setCalendarTrackers([]);
+  setCalendarWellness(true);
+  setLanguage('system');
+  setSingleKeys(true);
 }

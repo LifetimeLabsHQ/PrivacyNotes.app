@@ -38,7 +38,7 @@ import {
   hexToBytes,
 } from '@notes/shared';
 import { detectPlatform } from './devices';
-import { credentialKey } from './demo';
+import { credentialKey, isDemoMode } from './demo';
 import { isTrustedDevice, tabSecrets } from './trustStorage';
 import { settleStoredSession } from './sessionSeal';
 import { logAuthEvent } from './authDiag';
@@ -271,21 +271,75 @@ type AnyBoundEnrollment = BoundEnrollment | NativeBoundEnrollment;
 const PRF_SALT_BYTES = 32;
 const PRF_HKDF_INFO = 'privacynotes-bio-prf-v1';
 
+type BiometricRemoveReason =
+  | 'key-gone'
+  | 'presence-dropped'
+  | 'signed-out-doors'
+  | 'user-disable'
+  | 'account-switch'
+  | 'phrase-adopted'
+  | 'phrase-change'
+  | 'signout'
+  | 'signout-finish'
+  | 'wipe'
+  | 'unspecified';
+
+/** Short scheme prefix (`se1`, `se2`, `ks1`, `ks2`, `wh1`) for auth diagnostics;
+ *  never exposes the sealed key, ciphertext, or domain state bytes. */
+function bioHandleScheme(handle: string): string {
+  const dot = handle.indexOf('.');
+  const prefix = dot > 0 ? handle.slice(0, dot) : '';
+  return /^[a-z]{2}\d$/.test(prefix) ? prefix : 'other';
+}
+
+/** Log a biometric lifecycle breadcrumb for real accounts only (never demo on the same origin). */
+function logBioEvent(event: string, detail?: Record<string, unknown>): void {
+  if (isDemoMode()) return;
+  logAuthEvent(event, detail);
+}
+
+let lastMalformedEnrollment: string | null = null;
+
 /** The bound enrollment this device holds, or null. Never throws. */
 function readEnrollment(): AnyBoundEnrollment | null {
+  let raw: string | null;
   try {
-    const raw = localStorage.getItem(BIO_ENROLLMENT);
-    if (!raw) return null;
+    raw = localStorage.getItem(BIO_ENROLLMENT);
+  } catch {
+    return null;
+  }
+  if (!raw) {
+    lastMalformedEnrollment = null;
+    return null;
+  }
+  try {
     const rec = JSON.parse(raw) as Record<string, unknown> | null;
     const fields = rec?.v === 1 ? ['credentialId', 'prfSalt', 'iv', 'wrapped']
       : rec?.v === 2 ? ['handle', 'iv', 'wrapped']
       : null;
-    if (!rec || !fields) return null;
-    for (const field of fields) {
-      if (typeof rec[field] !== 'string' || !rec[field]) return null;
+    if (!rec || !fields) {
+      if (raw !== lastMalformedEnrollment) {
+        lastMalformedEnrollment = raw;
+        logBioEvent('auth:bio-record-malformed');
+      }
+      return null;
     }
+    for (const field of fields) {
+      if (typeof rec[field] !== 'string' || !rec[field]) {
+        if (raw !== lastMalformedEnrollment) {
+          lastMalformedEnrollment = raw;
+          logBioEvent('auth:bio-record-malformed');
+        }
+        return null;
+      }
+    }
+    lastMalformedEnrollment = null;
     return rec as AnyBoundEnrollment;
   } catch {
+    if (raw !== lastMalformedEnrollment) {
+      lastMalformedEnrollment = raw;
+      logBioEvent('auth:bio-record-malformed');
+    }
     return null;
   }
 }
@@ -475,6 +529,12 @@ function commitBoundEnrollment(record: AnyBoundEnrollment, since: SignInStamp, s
     localStorage.removeItem(PRESENCE_GATE_REMOVED);
   } catch { /* */ }
   for (const fn of presenceNoticeListeners) fn();
+  logBioEvent(
+    'auth:bio-enrolled',
+    record.v === 2
+      ? { kind: 'native', handle: bioHandleScheme(record.handle) }
+      : { kind: 'prf' },
+  );
   return true;
 }
 
@@ -962,8 +1022,12 @@ async function unlockNativeBound(
     secret = await nativeKeyOpen(record.handle, reason, cancelLabel);
   } catch (failure) {
     if (failure === 'cancelled') return { phrase: null, failure: 'cancelled' };
+    logBioEvent('auth:bio-open-failed', {
+      failure: nativeKeyFailure(failure),
+      handle: bioHandleScheme(record.handle),
+    });
     if (failure === 'gone') {
-      if (current() && (hasPinWrappedPhrase() || hasStoredPhrase())) removeBiometricCredential();
+      if (current() && (hasPinWrappedPhrase() || hasStoredPhrase())) removeBiometricCredential('key-gone');
       return { phrase: null, failure: 'gone' };
     }
     // No biometric enrolled now: the same line, but nothing is removed, so a
@@ -976,6 +1040,10 @@ async function unlockNativeBound(
     const key = await keyFromNativeSecret(secret);
     phrase = await aesGcmDecrypt(key, base64ToBytes(record.wrapped), base64ToBytes(record.iv));
   } catch {
+    logBioEvent('auth:bio-open-failed', {
+      failure: 'decrypt',
+      handle: bioHandleScheme(record.handle),
+    });
     return { phrase: null, failure: 'unopened' };
   }
   if (!current()) return { phrase: null, failure: 'cancelled' };
@@ -1210,8 +1278,19 @@ export function answerBindingOffer(): void {
  *  through credentialKey, so the demo never removes a real account's keys on
  *  the same origin. A native record's hardware key is deleted after it, as a
  *  hint: the key opens nothing once its record is gone. */
-export function removeBiometricCredential(): void {
+export function removeBiometricCredential(reason: BiometricRemoveReason = 'unspecified'): void {
   const record = readEnrollment();
+  let legacyId: string | null = null;
+  if (!record) {
+    try {
+      if (localStorage.getItem(BIO_WRAPPED) !== null) legacyId = localStorage.getItem(BIO_CREDENTIAL_ID);
+    } catch { /* storage unavailable */ }
+  }
+  const kind = record?.v === 2 ? 'native'
+    : record?.v === 1 ? 'prf'
+    : legacyId === NATIVE_CREDENTIAL_ID ? 'legacy-native'
+    : legacyId !== null ? 'legacy-web'
+    : null;
   if (record?.v === 2) nativeKeyDelete(record.handle);
   try {
     localStorage.removeItem(BIO_ENROLLMENT);
@@ -1225,6 +1304,13 @@ export function removeBiometricCredential(): void {
     localStorage.removeItem(PRESENCE_GATE_REMOVED);
   } catch {
     /* storage unavailable */
+  }
+  if (kind !== null) {
+    logBioEvent('auth:bio-removed', {
+      by: reason,
+      kind,
+      ...(record?.v === 2 ? { handle: bioHandleScheme(record.handle) } : {}),
+    });
   }
   for (const fn of presenceNoticeListeners) fn();
 }
@@ -1265,7 +1351,7 @@ export function dropPresenceGateBesidePin(): boolean {
   try {
     credentialId = localStorage.getItem(BIO_CREDENTIAL_ID);
   } catch { /* checked above */ }
-  removeBiometricCredential();
+  removeBiometricCredential('presence-dropped');
   try {
     localStorage.setItem(PRESENCE_GATE_REMOVED, '1');
   } catch {
@@ -1820,7 +1906,7 @@ export function dropDoorsLeftBySignOut(): boolean {
   } catch {
     return false;
   }
-  removeBiometricCredential();
+  removeBiometricCredential('signed-out-doors');
   removePinWrappedPhrase();
   return true;
 }

@@ -60,6 +60,7 @@
     "saveFailed": "Opslaan is mislukt, dus het bestand kan leeg of onvolledig zijn.",
     "pageCount_one": "{{count}} pagina",
     "pageCount_other": "{{count}} pagina's",
+    "pageOf": "Pagina {{page}} van {{count}}",
     "pageLabel": "{{name}}, pagina {{page}} van {{count}}"
   },
   "mail": {
@@ -72,6 +73,17 @@
     "noSubject": "(Geen onderwerp)",
     "empty": "Deze e-mail bevat geen tekst.",
     "attachments": "Bijlagen"
+  },
+  "textView": {
+    "loading": "Bestand openen...",
+    "failed": "Dit bestand kan niet worden gelezen. Download het om het in een andere app te openen.",
+    "binary": "Dit bestand bevat binaire gegevens en kan niet als tekst worden getoond. Download het om het in een andere app te openen.",
+    "empty": "Dit bestand is leeg.",
+    "findPlaceholder": "Zoeken in bestand...",
+    "matchCountCapped": "{{index}} van {{count}}+",
+    "truncated": "De eerste {{shown}} van {{total}} worden getoond. Download het bestand om de rest te lezen.",
+    "copied": "Tekst gekopieerd",
+    "addedTruncated": "De eerste {{shown}} van {{total}} toegevoegd."
   },
   "picker": {
     "title": "Afbeeldingen in Bestanden",

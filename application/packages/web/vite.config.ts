@@ -16,6 +16,9 @@ import { brandPagePlugin } from './brand-page.ts';
 import { marketingShellPlugin } from './marketing-shell.ts';
 import { landingPagesPlugin } from './landing-pages.ts';
 import { authCallbackPagePlugin, authConnectPagePlugin, authDesktopPagePlugin } from './auth-desktop-page.ts';
+import { FAQ_STRUCTURE } from './src/faq.ts';
+import { hiddenFaqIds } from './src/cryptoRelease.ts';
+import { buildHelpLocaleBundle, type FaqCatalogLike } from './src/helpIndexData.ts';
 // @ts-expect-error - plain .mjs tool script, no types; this file is not type-checked
 import { syncHelpChips } from '../../tools/sync-help-chips.mjs';
 
@@ -79,6 +82,48 @@ function syncHelpQuestions(): Plugin {
   };
 }
 
+/**
+ * Builds each locale's full-text Help index on the fly from
+ * `src/locales/<lng>/faq.json` when imported with `?help-index`
+ * (`src/helpSearch.ts`). Runs for every target (dev, web and native app
+ * builds) so Ninja Help works offline and can never drift from the Help
+ * center catalogs.
+ */
+function ninjaHelpIndex(): Plugin {
+  const LOCALES_DIR = path.resolve(__dirname, 'src/locales');
+  const MATCH = /\/src\/locales\/([^/]+)\/faq\.json\?help-index$/;
+  const readCatalog = (locale: string): FaqCatalogLike => {
+    const file = path.join(LOCALES_DIR, locale, 'faq.json');
+    return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as FaqCatalogLike) : {};
+  };
+  return {
+    name: 'pn-ninja-help-index',
+    enforce: 'pre',
+    load(id) {
+      const m = normalizePath(id).match(MATCH);
+      if (!m) return null;
+      const locale = m[1]!;
+      const en = readCatalog('en');
+      const catalog = locale === 'en' ? en : readCatalog(locale);
+      const bundle = buildHelpLocaleBundle(FAQ_STRUCTURE, new Set(hiddenFaqIds()), catalog, en);
+      // Vite 8 treats `.json?<custom-query>` as JS (bypassing `vite:json`), so
+      // emit a JSON.parse module directly for fast parsing and minimal chunk size.
+      return `export default JSON.parse(${JSON.stringify(JSON.stringify(bundle))});`;
+    },
+    configureServer(server) {
+      server.watcher.on('change', (file) => {
+        const norm = normalizePath(file);
+        if (!norm.endsWith('/faq.json') && !norm.endsWith('/src/faq.ts')) return;
+        for (const [id, mod] of server.moduleGraph.idToModuleMap) {
+          if (normalizePath(id).endsWith('/faq.json?help-index')) {
+            server.moduleGraph.invalidateModule(mod);
+          }
+        }
+      });
+    },
+  };
+}
+
 function readVersion(caller: string): string {
   const src = fs.readFileSync(path.resolve(__dirname, 'src/version.ts'), 'utf8');
   const m = src.match(/VERSION\s*=\s*['"]([^'"]+)['"]/);
@@ -99,6 +144,34 @@ function emitVersionJson(): Plugin {
         fileName: 'version.json',
         source: JSON.stringify({ version: readVersion('emit-version-json') }),
       });
+    },
+  };
+}
+
+// Emit /demo.html as an exact copy of index.html in web builds so Cloudflare
+// Pages (beta.privacynotes.app, which has no worker.ts and ships 404.html)
+// serves https://beta.privacynotes.app/demo with HTTP 200 and no trailing slash.
+// Production hosts (privacynotes.app, use.privacynotes.app, try.privacynotes.app)
+// intercept /demo in worker.ts and 301 to https://try.privacynotes.app.
+function emitDemoHtml(): Plugin {
+  let shell = '';
+  let outDir = 'dist';
+  return {
+    name: 'pn-emit-demo-html',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        shell = html;
+        return html;
+      },
+    },
+    writeBundle() {
+      if (!shell) return;
+      fs.writeFileSync(path.resolve(process.cwd(), outDir, 'demo.html'), shell);
     },
   };
 }
@@ -391,19 +464,22 @@ function excalidrawWithoutAssistant(): Plugin {
   };
 }
 
-// Two parts of Excalidraw that the app never runs, each in chunks of their
-// own: the font subsetter (about 600 KB brotli, WebAssembly inside JS; only
-// an SVG export with inlined fonts reaches it) and every UI translation but
-// English (54 chunks, about 360 KB; the canvas gets no `langCode`). Each
-// import resolves to `stubs/excalidraw-unused-chunk.js`, which throws, so
-// Excalidraw takes its own fallback. It throws when the set of matching
-// imports changes: an Excalidraw bump must re-check it. Build only.
+// Two parts of Excalidraw replaced at build time, each in chunks of their
+// own: the font subsetter (about 600 KB brotli, WebAssembly inside JS;
+// replaced by `stubs/excalidraw-subset.js` which base64-encodes our fetched
+// self-hosted woff2 slices directly for SVG export without WASM) and every
+// UI translation but English (54 chunks, about 360 KB; replaced by
+// `stubs/excalidraw-unused-chunk.js` so Excalidraw falls back to English).
+// It throws when the set of matching imports changes: an Excalidraw bump
+// must re-check it. Build only.
 // Spec: docs/internal/specs/drawing.md (section 7, Bundle)
-const EXCALIDRAW_UNUSED_CHUNK = /^\.\/(subset-(worker|shared)\.chunk|locales\/(?!en-)[\w-]+)\.js$/;
+const EXCALIDRAW_SUBSET_CHUNK = /^\.\/subset-(worker|shared)\.chunk\.js$/;
+const EXCALIDRAW_UNUSED_LOCALE = /^\.\/locales\/(?!en-)[\w-]+\.js$/;
 const EXCALIDRAW_UNUSED_CHUNKS = 56;
 
 function excalidrawWithoutUnusedChunks(): Plugin {
-  const stub = path.resolve(__dirname, 'stubs/excalidraw-unused-chunk.js');
+  const subsetStub = path.resolve(__dirname, 'stubs/excalidraw-subset.js');
+  const unusedStub = path.resolve(__dirname, 'stubs/excalidraw-unused-chunk.js');
   const stubbed = new Set<string>();
   let reached = false;
   return {
@@ -413,9 +489,15 @@ function excalidrawWithoutUnusedChunks(): Plugin {
     resolveId(source, importer) {
       if (!importer?.includes('/@excalidraw/excalidraw/dist/')) return null;
       reached = true;
-      if (!EXCALIDRAW_UNUSED_CHUNK.test(source)) return null;
-      stubbed.add(source);
-      return stub;
+      if (EXCALIDRAW_SUBSET_CHUNK.test(source)) {
+        stubbed.add(source);
+        return subsetStub;
+      }
+      if (EXCALIDRAW_UNUSED_LOCALE.test(source)) {
+        stubbed.add(source);
+        return unusedStub;
+      }
+      return null;
     },
     buildEnd(error) {
       if (error || !reached || stubbed.size === EXCALIDRAW_UNUSED_CHUNKS) return;
@@ -562,7 +644,11 @@ function chunkBudgets(): Plugin {
     configResolved(config) {
       envInlined = Boolean(config.env.VITE_SUPABASE_ANON_KEY && config.env.VITE_PADDLE_CLIENT_TOKEN);
     },
-    generateBundle(_options, bundle) {
+    // Measure in writeBundle, not generateBundle: Vite's built-in
+    // vite:build-import-analysis runs its generateBundle after user plugins to
+    // strip temporary __VITE_PRELOAD__<hash> placeholders and inject the real
+    // __vite__mapDeps tables, so writeBundle sees the exact bytes written to disk.
+    writeBundle(_options, bundle) {
       const gzByFile = new Map<string, number>();
       const chunkByFile = new Map<
         string,
@@ -913,6 +999,7 @@ export default defineConfig({
     noOrtWasm(),
     bergamotGlue(),
     syncHelpQuestions(),
+    ninjaHelpIndex(),
     emitVersionJson(),
     katexWoff2Only(),
     phosphorTrimWeights(),
@@ -928,7 +1015,7 @@ export default defineConfig({
     preloadOnboarding(),
     ...(isAppBuild
       ? []
-      : [changelogPagePlugin(), helpPagePlugin(), roadmapPagePlugin(), licensesPagePlugin(), themesPagePlugin(), brandPagePlugin(), marketingShellPlugin(), landingPagesPlugin(), authDesktopPagePlugin(), authConnectPagePlugin(), authCallbackPagePlugin(), searchCoreScriptPlugin(), footerLinesScriptPlugin()]),
+      : [changelogPagePlugin(), helpPagePlugin(), roadmapPagePlugin(), licensesPagePlugin(), themesPagePlugin(), brandPagePlugin(), marketingShellPlugin(), emitDemoHtml(), landingPagesPlugin(), authDesktopPagePlugin(), authConnectPagePlugin(), authCallbackPagePlugin(), searchCoreScriptPlugin(), footerLinesScriptPlugin()]),
     chunkBudgets(),
     chunkCycles(),
     moduleRoots(),
@@ -1016,7 +1103,7 @@ export default defineConfig({
               // loads only when adding or opening a non-PRF sign-in passkey.
               // So is the S3 signer (sigv4.js), which only the web dev build of
               // a person's own bucket loads (own-storage.md, 7.4).
-              test: /[\\/](?:packages|node_modules)[\\/]shared[\\/]dist[\\/](?!extension\.js|inboxSigned\.js|minisign\.js|passkeyKdf\.js|phoneFill\.js|sigv4\.js)/,
+              test: /[\\/](?:packages|node_modules)[\\/]shared[\\/]dist[\\/](?!chunkedBlob\.js|extension\.js|inboxSigned\.js|minisign\.js|passkeyKdf\.js|phoneFill\.js|sigv4\.js)/,
             },
           ],
         },

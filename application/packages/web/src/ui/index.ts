@@ -3,7 +3,7 @@
 // each part's file (`pnpm check:components` fails when it is stale).
 // Spec: docs/internal/design/design-system.md
 
-export { Button, IconButton, CloseButton } from './Button';
+export { Button, ButtonRow, IconButton, CloseButton } from './Button';
 export { VaultFieldAction } from './VaultFieldAction';
 export { TextField, Select, HotkeyField } from './fields';
 export { DeleteButton } from './DeleteButton';
@@ -17,6 +17,7 @@ export { TaskCheckbox } from './TaskCheckbox';
 export { Popover, Kbd, Divider, CopyButton, IconTile } from './misc';
 export { RowChip } from './RowChip';
 export { KindChips, type KindChip } from './KindChips';
+export { KindPicker } from './KindPicker';
 export { ExpandLabel } from './ExpandLabel';
 export { GridCard } from './GridCard';
 export { FeaturePitch, PitchBadge } from './FeaturePitch';
@@ -59,8 +60,8 @@ export { Switch } from '../Switch';
 
 /**
  * @catalog Segmented (SettingsSegmented, SETTINGS_TRACK + settingsSegClass)
- * use: one choice out of two to seven, visible at once: a range, a layer, Same day / Next day. `SettingsSegmented` in a toolbar or chart header; `SETTINGS_TRACK` with `settingsSegClass` in a setting row.
- * never: a black or green pill; rounded-full chips for a choice; a select for three options.
+ * use: one choice out of two to seven, visible at once: a range, a layer, Same day / Next day. `SettingsSegmented` in a toolbar, modal or chart header (pass `fill` for full-width equal options); `SETTINGS_TRACK` with `settingsSegClass` in a setting row.
+ * never: a black or green pill; rounded-full chips for a choice; a select for three options; a full-width track whose options do not stretch evenly.
  */
 export { SettingsSegmented, SETTINGS_TRACK, settingsSegClass } from '../settingsUI';
 
@@ -173,6 +174,13 @@ export { FieldLabel, GroupHeading, FIELD_CLASS, FIELD_BUTTON } from '../formFiel
  */
 export { ContextMenu, useContextMenu } from '../ContextMenu';
 
+/**
+ * @catalog MenuSelect
+ * use: a choice from a list in a form field that must open under the field on every platform, the Android app included (a persona's Country, Language and Gender): the field's box with the Select's chevron, the app's menu with a header per section, the current row checked, a row's first letter picking it, an optional Write your own row, a dropdown's height for a long list.
+ * never: a native select where Android's full-screen list is in the way; a dropdown list of your own.
+ */
+export { MenuSelect, type MenuSelectOption } from './MenuSelect';
+
 export { BackRow } from './BackRow';
 export { GlyphTile, ItemSwitcher, SubViewHeader, type SwitcherItem } from './ItemSwitcher';
 
@@ -236,8 +244,8 @@ export { DetailHero, DetailGroup, DetailRow, DetailAction, DetailCopyAction, Det
 export { VaultFormActions } from './VaultFormActions';
 
 /**
- * @catalog Reorder (usePointerReorder, DropLine, DRAG_SOURCE, DROP_INSIDE)
- * use: every list a person arranges by drag: folders, sidebar rows, toolbar items, tabs. The site gives `resolve` and `onDrop`; the hook owns threshold, capture, Escape, auto-scroll. Pair it with a menu (Move up, Move down) for keyboard and touch.
- * never: HTML5 draggable for a reorder; a landing line in the flow; a dragged row look of its own.
+ * @catalog Reorder (usePointerReorder, DragGrip, DragPreview, DropLine, DRAG_SOURCE, DROP_INSIDE)
+ * use: every list or card grid a person arranges by drag: Home widgets, Vault custom fields, folders, sidebar rows, toolbar items, tabs. Use `DragGrip` (`variant="card"` floating top pill for cards; `variant="row"` hover-revealed pill for list/table rows) with `pressProps(id, { grip: true })`, `<DragPreview>` for the 60fps floating drag ghost, and a Move up/down `ContextMenu`.
+ * never: HTML5 draggable for a reorder; a landing line in the flow; a dragged row look of its own; raw `<DotsSix>` / `<DotsSixVertical>` drag handles outside `ui/reorder.tsx`.
  */
-export { usePointerReorder, DropLine, DRAG_SOURCE, DROP_INSIDE, halfOf, nearestRow } from './reorder';
+export { usePointerReorder, DragGrip, DragPreview, DropLine, DRAG_SOURCE, DROP_INSIDE, TOUCH_HOLD_MS, halfOf, nearestRow } from './reorder';

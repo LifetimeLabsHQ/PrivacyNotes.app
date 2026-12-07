@@ -39,6 +39,14 @@
     <string name="pn_af_save_subtitle">مشفّرة على هذا الجهاز وتُضاف إلى «الخزنة» في المرة التالية التي تفتح فيها PrivacyNotes.</string>
     <string name="pn_af_save_button">حفظ بيانات تسجيل الدخول</string>
     <string name="pn_af_create_new_login">إنشاء بيانات تسجيل دخول جديدة</string>
+    <string name="pn_af_save_and_fill">حفظ وتعبئة</string>
+    <string name="pn_af_use_password">استخدام كلمة المرور</string>
+    <string name="pn_af_password_rules_note">عُدّلت لتطابق قواعد كلمات المرور في هذا الموقع</string>
+    <string name="pn_af_password_too_long">يمكن أن تتكون كلمة المرور من 1,000 حرف كحد أقصى.</string>
+    <string name="pn_af_update_existing_login">تحديث بيانات تسجيل دخول موجودة</string>
+    <string name="pn_af_uppercase_label">أحرف كبيرة</string>
+    <string name="pn_af_lowercase_label">أحرف صغيرة</string>
+    <string name="pn_af_open_privacy_notes_action">البحث أو الإضافة في PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">حفظ مفتاح المرور في PrivacyNotes؟</string>
     <string name="pn_af_pin_app_confirm_title">ربط التطبيق ببيانات تسجيل الدخول هذه؟</string>
     <string name="pn_af_pin_app_confirm_body">ثبّت شهادة التوقيع الخاصة بالتطبيق {{package}} مع «{{name}}» لتتم المطابقة تلقائيًا في المرة القادمة.</string>
@@ -61,6 +69,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">تم نسخ رمز 2FA</string>
     <string name="pn_af_create_passkey_button">حفظ مفتاح المرور</string>
+    <string name="pn_af_add_login">إضافة بيانات تسجيل دخول</string>
+    <string name="pn_af_regenerate">إعادة التوليد</string>
+    <string name="pn_af_show_password">إظهار كلمة المرور</string>
+    <string name="pn_af_hide_password">إخفاء كلمة المرور</string>
+    <string name="pn_af_generate_password">توليد كلمة مرور</string>
+    <string name="pn_af_length_label">الطول</string>
+    <string name="pn_af_digits_label">الأرقام</string>
+    <string name="pn_af_symbols_label">الرموز</string>
+    <string name="pn_af_password_placeholder">أدخل كلمة المرور</string>
+    <string name="pn_af_update_title">تحديث كلمة المرور المحفوظة؟</string>
+    <string name="pn_af_update_button">تحديث كلمة المرور</string>
     <string name="pn_af_active_one">نشطة - بيانات تسجيل دخول واحدة جاهزة دون اتصال</string>
     <string name="pn_af_active_other">نشطة - {{count}} عنصر بيانات تسجيل دخول جاهز دون اتصال</string>
 </resources>

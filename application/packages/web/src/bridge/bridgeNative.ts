@@ -3,7 +3,7 @@
  * Needs no `NotesView`: `stopBridge()` can be called from sign-out, lock,
  * device wipe, and duress wipe paths directly.
  *
- * Spec: docs/internal/plans/cli-local-access.md (sections 4.4 and 5.2)
+ * Spec: docs/internal/specs/cli-local-access.md (sections 4.4 and 5.2)
  */
 import { isDemoMode } from '../demo';
 import { DESKTOP_APP } from '../shortcutMatch';

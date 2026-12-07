@@ -9,7 +9,7 @@ import { listNotes } from './notesRepo';
 import { PROVIDER_CONTINUE_KEY, PROVIDER_ICON, PROVIDER_ORDER } from './providerIcons';
 import { QrScannerModal } from './QrScannerModal';
 import { isTrustedDevice } from './trustStorage';
-import { Button, Callout, Divider, FieldLabel, Modal, PhraseInput, RowTitle, SETTINGS_HELP, SETTINGS_ROW, TextField } from './ui';
+import { Button, ButtonRow, Callout, Divider, FieldLabel, Modal, PhraseInput, RowTitle, SETTINGS_HELP, SETTINGS_ROW, TextField } from './ui';
 import { loadLocalSettings } from './userSettings';
 
 /**
@@ -105,15 +105,15 @@ export function PhraseReplacedScreen() {
           return cached ? { meta: cached.meta, data: cached.data } : null;
         },
       };
-      await exportEncryptedFullBackup(await listNotes(), images, files, encryptionKey, undefined, loadLocalSettings().folders);
-      setExported('done');
+      const res = await exportEncryptedFullBackup(await listNotes(), images, files, encryptionKey, undefined, loadLocalSettings().folders);
+      setExported(res.cancelled ? 'idle' : 'done');
     } catch {
       setExported('failed');
     }
   }
 
   return (
-    <Modal title={t('phraseReplaced.title')} icon={<Key />} className="max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+    <Modal title={t('phraseReplaced.title')} icon={<Key />} className="max-w-lg p-6 space-y-5 max-h-full overflow-y-auto">
       <p className="text-body text-pn-muted leading-relaxed">
         {t('phraseReplaced.body')}
         {pubkey && <> {t('phraseReplaced.kept')}</>}
@@ -140,14 +140,14 @@ export function PhraseReplacedScreen() {
           />
         </div>
         {error && <Callout tone="danger">{error}</Callout>}
-        <div className="flex flex-wrap gap-2">
+        <ButtonRow>
           <Button type="submit" action="next" disabled={busy || !phrase.trim()}>
             {t('continue')}
           </Button>
           <Button icon={<QrCode aria-hidden="true" />} disabled={busy} onClick={() => setScanning(true)}>
             {t('importPhrase.scanQr')}
           </Button>
-        </div>
+        </ButtonRow>
       </form>
 
       {/* Each Divider sits in its own block: its my-1 would otherwise win over

@@ -10,7 +10,7 @@
  */
 import { useTranslation } from 'react-i18next';
 import { Download, SlidersHorizontal, FileText, FolderOpen } from '../icons';
-import { Button, SETTINGS_BTN_PRIMARY, TerminalBlock } from '../ui';
+import { Button, ButtonRow, SETTINGS_BTN_PRIMARY, TerminalBlock } from '../ui';
 import { marketingHomeHref } from '../siteLinks';
 import { detectPlatform } from '../devices';
 import { MarkdownPitch } from './MarkdownExplainer';
@@ -126,8 +126,8 @@ export function MarkdownEmptyState({
             </Button>
           </div>
         )}
-        {/* Equal-width columns present folder and single-file opening as peer choices. */}
-        <div className="grid grid-cols-2 gap-2 mt-4">
+        {/* Two equal columns if labels fit on one line, stacked below each other if not. */}
+        <ButtonRow className="mt-4">
           <Button
             variant="primary"
             icon={<FolderOpen aria-hidden="true" className="shrink-0" />}
@@ -143,7 +143,7 @@ export function MarkdownEmptyState({
           >
             {t('markdown.openFile')}
           </Button>
-        </div>
+        </ButtonRow>
         {error && <p className="text-small text-danger mt-2 text-center">{error}</p>}
       </div>
     </div>

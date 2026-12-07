@@ -13,8 +13,11 @@
  */
 
 import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from 'react';
+import { PERSONAS_OFFERED } from '../personaLaunch';
 import i18n from '../i18n';
+import { NinjaIcon } from '../NinjaIcon';
 import { keyText } from '../shortcutMatch';
+import { canSaveIdentityAsContact } from '../identityBody';
 import { shortcutNoun } from '../noteShortcut';
 import { isUuid } from '../uuid';
 import type { ContextMenuItem } from '../ContextMenu';
@@ -25,8 +28,8 @@ import {
   iconNewJournal, iconNewLogin, iconNewTask,
   iconArchive, iconNote, iconPin, iconReadOnly, iconRestore, iconSettings, iconTag,
   iconShield, iconSidebar,
-  iconSignOut, iconTrash, iconUpload, iconZen, LinkSimple, NEW_GLYPHS, EXPORT_GLYPHS,
-  CreditCard, Key, Translate,
+  iconSignOut, iconTrash, iconUpload, iconZen, LinkSimple, NEW_GLYPHS, EXPORT_GLYPHS, Export,
+  ClipboardText, CreditCard, IdentificationCard, Scan, Terminal, Translate, Upload, WifiHigh, UserCircleDashed,
 } from '../icons';
 import { ACTIONS } from '../ui/actions';
 import { bulkActionGuards, canTranslate, noteActionGuards } from '../noteActionGuards';
@@ -35,6 +38,7 @@ import { detectDeviceOs } from '../deviceFingerprint';
 import { isTouchOnly } from '../touchOnly';
 import type { ImageStore } from '../imageStore';
 import type { View } from '../views';
+import { CANVAS_KINDS_ORDER, CANVAS_KIND_META, type CanvasItemKind } from '../canvas/meta';
 
 /** Single config object - every builder reads from the same shape. */
 export type ContextMenuDeps = {
@@ -62,16 +66,29 @@ export type ContextMenuDeps = {
   onResetPaneWidths: () => void;
 
   // Creation + app shell
-  handleNew: (vaultType?: 'login' | 'card' | 'ssh-key', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban') => Promise<unknown> | void;
+  handleNew: (vaultType?: 'login' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona', overrideView?: View, overrideFolderId?: string | null, overrideStarred?: boolean, template?: 'kanban') => Promise<unknown> | void;
+  onNewCanvas?: (kind: CanvasItemKind) => void;
   /** Switch to Files and open the OS file picker (upload flow). */
   onNewFile: () => void;
   /** Bookmarks create through the pillar's quick-add bar, not handleNew -
    *  this navigates there and focuses the bar. */
   onNewBookmark: () => void;
   onNewContact: () => void;
+  onNewFromTemplate: () => void;
+  /** Opens the full New menu where the right-click menu stands. With it the
+   *  global menu is short: Quick add, the open view's own New, and one New
+   *  row that opens the rest. Without it the menu lists every type itself.
+   *  Spec: docs/internal/design/ui-patterns.md section 225 */
+  onOpenNewMenu?: (beside?: DOMRect) => void;
+  /** Closes it again, when the pointer moves on to another row. */
+  onCloseNewMenu?: () => void;
   onQuickAdd: () => void;
   /** The password generator, as the Vault's own New menu opens it. */
   onOpenGenerator: () => void;
+  /** Opens the file picker to upload a 2FA QR image from the Vault menu. */
+  onUploadTotp?: () => void;
+  /** Opens the 2FA QR camera scanner from the Vault menu. */
+  onScanTotp?: () => void;
   // Bookmark row actions (type 'link')
   onOpenBookmark: (n: LocalNote) => void;
   onCopyBookmarkUrl: (n: LocalNote) => void;
@@ -79,6 +96,8 @@ export type ContextMenuDeps = {
   onEditBookmark: (n: LocalNote) => void;
   /** Save as note, or open the note a bookmark was clipped into. */
   onSaveBookmarkAsNote: (n: LocalNote) => void;
+  /** "Save as contact" on a Vault identity. */
+  onSaveIdentityAsContact: (n: LocalNote) => void;
   /** The note a bookmark was clipped into, when there is one. */
   clippedNoteFor: (n: LocalNote) => LocalNote | undefined;
   setShowSettings: Dispatch<SetStateAction<boolean>>;
@@ -113,6 +132,7 @@ export type ContextMenuDeps = {
   onBulkDuplicate: () => void;
   onBulkExportMarkdown: () => void;
   onBulkExportHtml: () => void;
+  onBulkExportDocx: () => void;
   onBulkSetLocked: (locked: boolean) => void;
   onBulkSetPinProtected: (pinProtected: boolean) => void;
   onRequestBulkUnprotect: () => void;
@@ -149,6 +169,8 @@ export type ContextMenuDeps = {
   handleBurnShare: (n: LocalNote) => Promise<void> | void;
   exportSingleMarkdown: (n: LocalNote) => Promise<void> | void;
   exportSingleHtml: (n: LocalNote) => Promise<void> | void;
+  exportSingleImage: (n: LocalNote, format: 'png' | 'jpg', titleOnly?: boolean) => Promise<void> | void;
+  exportSingleDocx: (n: LocalNote) => Promise<void> | void;
   printNote: (n: LocalNote) => Promise<void> | void;
   imageStoreRef: MutableRefObject<ImageStore | null>;
 };
@@ -162,6 +184,7 @@ export type ContextMenuDeps = {
  */
 export function createContextMenuBuilders(deps: ContextMenuDeps): {
   buildGlobalMenu: () => ContextMenuItem[];
+  buildNewList: () => ContextMenuItem[];
   newForView: (view: View) => ContextMenuItem[];
   buildNoteMenu: (n: LocalNote, opts?: { alone?: boolean }) => ContextMenuItem[];
   buildSelectionMore: () => ContextMenuItem[];
@@ -239,22 +262,47 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
   const GeneratorIcon = ACTIONS.generate.icon;
   const vaultExtras: ContextMenuItem[] = [
     { label: i18n.t('shell:contextMenu.newCard'), icon: <CreditCard />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('card', 'vault'); } },
-    { label: i18n.t('shell:contextMenu.newSshKey'), icon: <Key />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('ssh-key', 'vault'); } },
+    { label: i18n.t('shell:contextMenu.newIdentity'), icon: <IdentificationCard />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('identity', 'vault'); } },
+    { label: i18n.t('shell:contextMenu.newSshKey'), icon: <Terminal />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('ssh-key', 'vault'); } },
+    { label: i18n.t('shell:contextMenu.newWifi'), icon: <WifiHigh />, onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('wifi', 'vault'); } },
+    ...(PERSONAS_OFFERED ? [{ label: i18n.t('shell:contextMenu.newPersona'), icon: <UserCircleDashed />, ...(deps.isPro ? {} : { pro: true }), onSelect: () => { void deps.handleSelectView('vault'); void deps.handleNew('persona', 'vault'); } }] : []),
+    ...(deps.onUploadTotp ? [{ label: i18n.t('auth:importPhrase.uploadQr'), icon: <Upload />, onSelect: () => deps.onUploadTotp?.() }] : []),
+    ...(deps.onScanTotp ? [{ label: i18n.t('auth:importPhrase.scanQr'), icon: <Scan />, onSelect: () => deps.onScanTotp?.() }] : []),
     { label: i18n.t('auth:loginForm.generatePassword'), icon: <GeneratorIcon />, onSelect: () => deps.onOpenGenerator() },
   ];
+  const createCanvas = (kind: CanvasItemKind) => () => {
+    if (deps.onNewCanvas) {
+      deps.onNewCanvas(kind);
+    } else {
+      void deps.handleSelectView('drawings');
+      void deps.handleNew(undefined, 'drawings');
+    }
+  };
+  const canvasExtras: ContextMenuItem[] = CANVAS_KINDS_ORDER.map((kind) => {
+    const meta = CANVAS_KIND_META[kind];
+    return {
+      label: i18n.t(meta.labelKey),
+      icon: <meta.Glyph size={14} />,
+      onSelect: createCanvas(kind),
+    };
+  });
   const newForView = (view: View): ContextMenuItem[] => {
+    if (view === 'drawings') return canvasExtras;
     const one = (newEntries as Partial<Record<View, ContextMenuItem>>)[view];
     if (!one) return [];
     return view === 'vault' ? [one, ...vaultExtras] : [one];
   };
 
-  const buildGlobalMenu = (): ContextMenuItem[] => [
-    {
-      label: i18n.t('shell:quickAdd.label'),
-      icon: <NEW_GLYPHS.event />,
-      shortcut: keyText('quickAdd'),
-      onSelect: () => deps.onQuickAdd(),
-    },
+  const quickAdd: ContextMenuItem = {
+    label: i18n.t('shell:quickAdd.label'),
+    icon: <NinjaIcon size={14} />,
+    shortcut: isTouchOnly() ? undefined : keyText('quickAdd'),
+    onSelect: () => deps.onQuickAdd(),
+  };
+  /** Every New entry, in the sidebar's order: what the keyboard's New menu
+   *  lists with its pick letters (NEW_MENU_PICKS) and what Ninja searches. */
+  const buildNewList = (): ContextMenuItem[] => [
+    quickAdd,
     newEntries.all,
     newEntries.tasks,
     {
@@ -265,13 +313,49 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
         void deps.handleNew(undefined, 'tasks', undefined, undefined, 'kanban');
       },
     },
-    newEntries.drawings,
+    {
+      label: i18n.t('shell:contextMenu.newMindMap'),
+      icon: <NEW_GLYPHS.mindmap size={14} />,
+      onSelect: createCanvas('mindmap'),
+    },
+    {
+      label: i18n.t('shell:contextMenu.newBoard'),
+      icon: <NEW_GLYPHS.board size={14} />,
+      onSelect: createCanvas('board'),
+    },
+    {
+      ...newEntries.drawings,
+      onSelect: createCanvas('drawing'),
+    },
+    {
+      label: i18n.t('shell:contextMenu.newDoodle'),
+      icon: <NEW_GLYPHS.doodle size={14} />,
+      onSelect: createCanvas('doodle'),
+    },
     newEntries.vault,
     newEntries.files,
     newEntries.journal,
     newEntries.calendar,
     newEntries.contacts,
     newEntries.bookmarks,
+    {
+      label: i18n.t('notes:templates.fromTemplate'),
+      icon: <ClipboardText />,
+      onSelect: () => deps.onNewFromTemplate(),
+    },
+  ];
+
+  // The right-click menu of the shell. It used to repeat the whole New list
+  // above its own rows; it now keeps Quick add and the New of the open view,
+  // and one row opens the full New menu in its place (section 225).
+  const buildGlobalMenu = (): ContextMenuItem[] => [
+    ...(deps.onOpenNewMenu
+      ? [
+          quickAdd,
+          newForView(deps.view)[0] ?? newEntries.all,
+          { label: i18n.t('notes:header.new'), icon: <NEW_GLYPHS.generic size={14} />, more: { open: (anchor: DOMRect) => deps.onOpenNewMenu?.(anchor), close: () => deps.onCloseNewMenu?.() }, onSelect: () => deps.onOpenNewMenu?.() },
+        ]
+      : buildNewList()),
     { type: 'separator' },
     {
       label: deps.zenMode ? i18n.t('notes:zen.exitHover') : i18n.t('common:palette.commands.zen'),
@@ -337,9 +421,9 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
   const oneItemOnly = (reason: string): OneItemOnly => ({ oneItemOnly: reason });
   const isOneItemOnly = (v: RowSpec['many']): v is OneItemOnly =>
     typeof v === 'object' && v !== null && 'oneItemOnly' in v;
-  // A drawing has no text to print or burn: it saves as a file or a
-  // picture from its own canvas menu. Spec: docs/internal/specs/drawing.md (section 7, Export)
-  const notADrawing = (s: Scope): boolean => s.kind === 'many' || s.note.type !== 'drawing';
+  // Drawings, Canvases, and Doodles export via ShareMenu rather than note text actions.
+  const notADrawing = (s: Scope): boolean =>
+    s.kind === 'many' || (s.note.type !== 'drawing' && s.note.type !== 'canvas' && s.note.type !== 'doodle');
 
   /**
    * One row of a note menu.
@@ -364,6 +448,8 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     /** The selection bar draws this row as a button of its own, so the
      *  bar's More menu leaves it out (#805). */
     onBar?: true;
+    /** Nested submenu rendered beside this row (desktop) or drilled into (phone). */
+    submenu?: (s: Scope) => ContextMenuItem[];
     one: (n: LocalNote) => void;
     many: ((ids: string[]) => void) | OneItemOnly;
   };
@@ -391,6 +477,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
           ...(r.destructive ? { destructive: true } : {}),
           ...(r.success ? { success: true } : {}),
           ...(r.shortcut ? { shortcut: r.shortcut() } : {}),
+          ...(r.submenu ? { submenu: r.submenu(s) } : {}),
           onSelect: () => {
             if (s.kind === 'one') { r.one(s.note); return; }
             if (isOneItemOnly(r.many)) return;
@@ -571,6 +658,13 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
         many: () => deps.onBulkDuplicate(),
       },
       {
+        label: () => i18n.t('shell:contextMenu.saveAsContact'),
+        icon: () => <NEW_GLYPHS.contact />,
+        when: (s) => s.kind === 'one' && canSaveIdentityAsContact(s.note),
+        one: (n) => deps.onSaveIdentityAsContact(n),
+        many: oneItemOnly('one identity is saved as one contact'),
+      },
+      {
         label: () => i18n.t('notes:translate.action'),
         icon: () => <Translate aria-hidden="true" />,
         pro: !deps.isPro,
@@ -607,26 +701,71 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
         many: oneItemOnly('a shortcut opens one item'),
       },
       {
-        label: () => i18n.t('shell:contextMenu.exportAsMarkdown'),
+        label: () => i18n.t('shell:selectionToolbar.export'),
         when: notADrawing,
-        icon: () => <EXPORT_GLYPHS.markdown aria-hidden="true" />,
-        onBar: true,
-        one: (n) => void deps.exportSingleMarkdown(n),
-        many: () => deps.onBulkExportMarkdown(),
-      },
-      {
-        label: () => i18n.t('shell:contextMenu.exportAsHtml'),
-        when: notADrawing,
-        icon: () => <EXPORT_GLYPHS.html aria-hidden="true" />,
-        one: (n) => void deps.exportSingleHtml(n),
-        many: () => deps.onBulkExportHtml(),
-      },
-      {
-        label: () => i18n.t('notes:share.printTitle'),
-        when: notADrawing,
-        icon: () => <EXPORT_GLYPHS.print aria-hidden="true" />,
-        one: (n) => void deps.printNote(n),
-        many: oneItemOnly('one sheet of paper cannot mean five notes'),
+        icon: () => <Export aria-hidden="true" />,
+        submenu: (s) =>
+          s.kind === 'one'
+            ? [
+                {
+                  label: i18n.t('shell:tagsRail.markdown'),
+                  icon: <EXPORT_GLYPHS.markdown aria-hidden="true" />,
+                  shortcut: '.md',
+                  onSelect: () => void deps.exportSingleMarkdown(s.note),
+                },
+                {
+                  label: i18n.t('notes:share.formatWebPage'),
+                  icon: <EXPORT_GLYPHS.html aria-hidden="true" />,
+                  shortcut: '.html',
+                  onSelect: () => void deps.exportSingleHtml(s.note),
+                },
+                {
+                  label: i18n.t('notes:share.formatPicture'),
+                  icon: <EXPORT_GLYPHS.notePng aria-hidden="true" />,
+                  shortcut: '.png',
+                  onSelect: () => void deps.exportSingleImage(s.note, 'png'),
+                },
+                {
+                  label: i18n.t('notes:share.formatPicture'),
+                  icon: <EXPORT_GLYPHS.noteJpg aria-hidden="true" />,
+                  shortcut: '.jpg',
+                  onSelect: () => void deps.exportSingleImage(s.note, 'jpg'),
+                },
+                {
+                  label: i18n.t('notes:share.formatWord'),
+                  icon: <EXPORT_GLYPHS.docx aria-hidden="true" />,
+                  shortcut: '.docx',
+                  onSelect: () => void deps.exportSingleDocx(s.note),
+                },
+                { type: 'separator' },
+                {
+                  label: i18n.t('notes:share.printTitle'),
+                  icon: <EXPORT_GLYPHS.print aria-hidden="true" />,
+                  onSelect: () => void deps.printNote(s.note),
+                },
+              ]
+            : [
+                {
+                  label: i18n.t('shell:tagsRail.markdown'),
+                  icon: <EXPORT_GLYPHS.markdown aria-hidden="true" />,
+                  shortcut: '.zip',
+                  onSelect: () => deps.onBulkExportMarkdown(),
+                },
+                {
+                  label: i18n.t('notes:share.formatWebPage'),
+                  icon: <EXPORT_GLYPHS.html aria-hidden="true" />,
+                  shortcut: '.zip',
+                  onSelect: () => deps.onBulkExportHtml(),
+                },
+                {
+                  label: i18n.t('notes:share.formatWord'),
+                  icon: <EXPORT_GLYPHS.docx aria-hidden="true" />,
+                  shortcut: '.zip',
+                  onSelect: () => deps.onBulkExportDocx(),
+                },
+              ],
+        one: () => { /* submenu opens on hover, click, or Enter */ },
+        many: () => { /* submenu opens on hover, click, or Enter */ },
       },
       {
         label: () => i18n.t('notes:share.burnTitle'),
@@ -715,7 +854,7 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
     return renderRows(groups, { kind: 'many', ids: Array.from(deps.selectedIds) });
   };
 
-  return { buildGlobalMenu, newForView, buildNoteMenu, buildSelectionMore };
+  return { buildGlobalMenu, buildNewList, newForView, buildNoteMenu, buildSelectionMore };
 }
 
 /**
@@ -724,4 +863,4 @@ export function createContextMenuBuilders(deps: ContextMenuDeps): {
  * Quick add, Note, Task, Login, File, Journal, Event, Contact, Bookmark. English letters on
  * every keyboard, shown on each row.
  */
-export const NEW_MENU_PICKS = ['q', 'n', 't', 'k', 'l', 'f', 'j', 'e', 'c', 'b'] as const;
+export const NEW_MENU_PICKS = ['q', 'n', 't', 'k', 'm', 'o', 'd', 'p', 'l', 'f', 'j', 'e', 'c', 'b'] as const;

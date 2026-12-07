@@ -261,10 +261,28 @@ pub async fn own_storage_remove(app: tauri::AppHandle, window: tauri::WebviewWin
         if let Some(path) = env.path.as_deref() {
             let _ = fs::remove_file(path.with_extension("unreadable.json"));
         }
-        flow.remove(env)
+        remove_saved(flow, env, env.path.as_deref())
     })
     .await?
     .map_err(code)
+}
+
+/// `Flow::remove`, and when its save fails (a full disk), the file goes whole:
+/// it still holds the pin and the sealed secret, which would be back at the
+/// next start. Only the kind, host and port that `remove` keeps, and the pause
+/// after a canceled window, are lost at the next start.
+fn remove_saved(flow: &mut Flow, env: &dyn Env, path: Option<&Path>) -> Result<(), &'static str> {
+    let saved = flow.remove(env);
+    if saved.is_err() {
+        if let Some(path) = path {
+            match fs::remove_file(path) {
+                Ok(()) => return Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+                Err(_) => {}
+            }
+        }
+    }
+    saved
 }
 
 /// The restore's window (S6): names the storage, with no account, and takes
@@ -385,7 +403,7 @@ pub async fn own_storage_request(app: tauri::AppHandle, window: tauri::WebviewWi
     main_only(&window)?;
     let (call, payload) = parse_call(request.body(), request.headers().get(CALL_HEADER).and_then(|v| v.to_str().ok())).map_err(code)?;
     let op = call.op.into_op().map_err(code)?;
-    if matches!(op, Op::Put { .. }) != payload.is_some() {
+    if matches!(op, Op::Put { .. } | Op::MpPart { .. }) != payload.is_some() {
         return Err(code("bad-request"));
     }
     let (which, account) = (call.which, call.account);
@@ -421,6 +439,8 @@ enum OpCall {
         object: Option<ObjectCall>,
         #[serde(default)]
         version_id: Option<String>,
+        #[serde(default)]
+        range: Option<String>,
     },
     Head {
         #[serde(default)]
@@ -440,6 +460,23 @@ enum OpCall {
         uuid: Option<String>,
         #[serde(default)]
         object: Option<ObjectCall>,
+    },
+    MpCreate {
+        uuid: String,
+    },
+    MpPart {
+        uuid: String,
+        upload_id: String,
+        part_number: u16,
+    },
+    MpComplete {
+        uuid: String,
+        upload_id: String,
+        parts: Vec<MpPartCall>,
+    },
+    MpAbort {
+        uuid: String,
+        upload_id: String,
     },
     List {
         #[serde(default)]
@@ -527,6 +564,13 @@ fn folder_of(folder: Option<FolderCall>) -> Folder {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MpPartCall {
+    part_number: u16,
+    etag: String,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase", deny_unknown_fields)]
 enum CondCall {
     None,
@@ -537,7 +581,17 @@ enum CondCall {
 impl OpCall {
     fn into_op(self) -> Result<Op, &'static str> {
         Ok(match self {
-            OpCall::Get { uuid, object, version_id } => Op::Get { name: name_of(uuid, object)?, version_id },
+            OpCall::Get { uuid, object, version_id, range } => {
+                let name = name_of(uuid, object)?;
+                if let Some(range) = range {
+                    if version_id.is_some() {
+                        return Err("bad-query");
+                    }
+                    Op::GetRange { name, range }
+                } else {
+                    Op::Get { name, version_id }
+                }
+            }
             OpCall::Head { uuid, object } => Op::Head { name: name_of(uuid, object)? },
             OpCall::Put { uuid, object, cond } => Op::Put {
                 name: name_of(uuid, object)?,
@@ -548,6 +602,21 @@ impl OpCall {
                 },
             },
             OpCall::Delete { uuid, object } => Op::Delete { name: name_of(uuid, object)? },
+            OpCall::MpCreate { uuid } => Op::MpCreate { name: Name::File { uuid } },
+            OpCall::MpPart { uuid, upload_id, part_number } => Op::MpPart {
+                name: Name::File { uuid },
+                upload_id,
+                part_number,
+            },
+            OpCall::MpComplete { uuid, upload_id, parts } => Op::MpComplete {
+                name: Name::File { uuid },
+                upload_id,
+                parts: parts.into_iter().map(|p| (p.part_number, p.etag)).collect(),
+            },
+            OpCall::MpAbort { uuid, upload_id } => Op::MpAbort {
+                name: Name::File { uuid },
+                upload_id,
+            },
             OpCall::List { start_after, continuation, max_keys, folder, everything } => {
                 let scope = match (folder, everything) {
                     (None, None) => Scope::Files,
@@ -638,7 +707,20 @@ impl RestoreOpCall {
 }
 
 /// The kinds of the pinned storage's command that are no read of a restore.
-const NOT_A_RESTORE_READ: [&str; 8] = ["put", "delete", "mkcol", "deleteFolder", "head", "list", "propfind", "bucketHead"];
+const NOT_A_RESTORE_READ: [&str; 12] = [
+    "put",
+    "delete",
+    "mkcol",
+    "deleteFolder",
+    "head",
+    "list",
+    "propfind",
+    "bucketHead",
+    "mpCreate",
+    "mpPart",
+    "mpComplete",
+    "mpAbort",
+];
 
 /// A restore's call from the body of its request. A restore sends no bytes,
 /// so a raw body or a `b64` beside the call is a write and is refused as one
@@ -1141,6 +1223,36 @@ mod tests {
         assert_eq!(body.len(), MAX_REFUSAL_BODY, "a WebDAV refusal hands on a small part");
         let (_, body) = unframe(frame(Answer { status: 200, headers: vec![], body: b"<p>x</p>".to_vec(), s3_code: None }, true));
         assert_eq!(body, b"<p>x</p>");
+    }
+
+    /// A disk that refuses every write, as a full one does.
+    struct FullDisk;
+    impl Env for FullDisk {
+        fn seal(&self, _pin: &Pin, _secret: &str) -> Result<Sealed, &'static str> {
+            Err("unsupported")
+        }
+        fn open(&self, _pin: &Pin, _sealed: &Sealed) -> Result<String, &'static str> {
+            Err("failed")
+        }
+        fn save(&self, _disk: &Disk) -> Result<(), &'static str> {
+            Err("io")
+        }
+    }
+
+    #[test]
+    fn a_sign_out_that_cannot_save_leaves_no_pin_or_sealed_secret_for_the_next_start() {
+        let dir = std::env::temp_dir().join(format!("pn-own-storage-remove-{}", std::process::id()));
+        let path = dir.join(FILE_NAME);
+        let pin = Pin::parse(&PinRequest::Webdav { account: ACCOUNT.into(), address: "https://cloud.example.net/dav/notes".into(), user: "anna".into() }).unwrap();
+        let sealed = Sealed { handle: "h".into(), nonce: "n".into(), sealed: "s".into() };
+        write_file(&path, &Disk { pin: Some(pin), sealed: Some(sealed), ..Disk::default() }).unwrap();
+        let mut flow = Flow::load(read_file(&path));
+        assert!(remove_saved(&mut flow, &FullDisk, Some(&path)).is_ok());
+        let next = read_file(&path);
+        assert!(next.pin.is_none() && next.sealed.is_none(), "{next:?}");
+        // With no file at all the remove has nothing left behind either.
+        assert!(remove_saved(&mut Flow::load(Disk::default()), &FullDisk, Some(&path)).is_ok());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

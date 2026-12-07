@@ -149,8 +149,8 @@ export function buildLinkIndex<T extends Item>(
   return { incoming, protectedIncoming, outgoing };
 }
 
-/** The notes that use one file item, and how many PIN-protected ones do (only counted). */
-export type FileUse = { ids: string[]; hidden: number };
+/** The notes that use one file item, PIN-protected counts, and template ids referencing it. */
+export type FileUse = { ids: string[]; hidden: number; templateIds?: string[] };
 
 /**
  * Which notes use each file item (#852): the items that hold one of its files
@@ -158,18 +158,25 @@ export type FileUse = { ids: string[]; hidden: number };
  * items that note-link to it. Files shows the first one on the file's row,
  * and the file's Connections panel lists them all. A file item with no use is
  * an unused file. A PIN-protected item is only counted, as in the backlinks,
- * so a file it uses is still in use.
- * Spec: docs/internal/issues/0852.md
+ * so a file it uses is still in use. Templates referencing a file keep it out
+ * of Unused via `templateIds` without adding template rows to backlinks.
+ * Spec: docs/internal/issues/0852.md, docs/internal/specs/templates.md (section 2.4)
  */
 export function buildFileUses<T extends Item & { type?: string }>(
   items: readonly T[],
   index: Pick<LinkIndex, 'incoming' | 'protectedIncoming'>,
+  templates: readonly T[] = [],
 ): Map<string, FileUse> {
-  const uses = new Map<string, { ids: Set<string>; hidden: Set<string>; protectedLinks: number }>();
+  const uses = new Map<string, { ids: Set<string>; hidden: Set<string>; protectedLinks: number; templateIds: Set<string> }>();
   const filesOf = new Map<string, string[]>();
   for (const item of items) {
     if (item.type !== 'file') continue;
-    uses.set(item.id, { ids: new Set(index.incoming.get(item.id)), hidden: new Set(), protectedLinks: index.protectedIncoming.get(item.id) ?? 0 });
+    uses.set(item.id, {
+      ids: new Set(index.incoming.get(item.id)),
+      hidden: new Set(),
+      protectedLinks: index.protectedIncoming.get(item.id) ?? 0,
+      templateIds: new Set(),
+    });
     for (const uuid of extractAttachmentIds(item.body)) {
       const list = filesOf.get(uuid);
       if (list) list.push(item.id);
@@ -188,7 +195,21 @@ export function buildFileUses<T extends Item & { type?: string }>(
       }
     }
   }
+  for (const tpl of templates) {
+    if (!tpl.body.includes('pn:file/')) continue;
+    for (const uuid of extractAttachmentIds(tpl.body)) {
+      for (const fileId of filesOf.get(uuid) ?? []) {
+        uses.get(fileId)!.templateIds.add(tpl.id);
+      }
+    }
+  }
   const out = new Map<string, FileUse>();
-  for (const [id, use] of uses) out.set(id, { ids: [...use.ids], hidden: use.hidden.size + use.protectedLinks });
+  for (const [id, use] of uses) {
+    out.set(id, {
+      ids: [...use.ids],
+      hidden: use.hidden.size + use.protectedLinks,
+      ...(use.templateIds.size > 0 ? { templateIds: [...use.templateIds] } : {}),
+    });
+  }
   return out;
 }

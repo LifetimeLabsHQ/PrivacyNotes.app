@@ -15,7 +15,7 @@ import { ListSearchInput } from '../ListSearchInput';
 import NoteRow from '../NoteRow';
 import { ItemList, useItemList } from '../itemList';
 import { textMatcher } from '../textMatch';
-import { compareTagNames } from '../tagOrder';
+import { countTags } from '../sidebarScope';
 import { editedAtOf } from '../notesViewUtils';
 import { MARKDOWN_NOTE_TYPES } from '../noteTypes';
 import { trackerName } from '../stats/wellnessModel';
@@ -362,7 +362,7 @@ function TypesChooser({ initial, onPick, onClose }: {
   };
 
   return (
-    <Modal title={t(TITLE.types)} onClose={onClose} header="bar" className="max-w-md max-h-[85dvh] flex flex-col">
+    <Modal title={t(TITLE.types)} onClose={onClose} header="bar" className="max-w-md max-h-[min(85dvh,100%)] flex flex-col">
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
         <ul className="space-y-0.5">
           {typeRows.map((row) => (
@@ -432,9 +432,7 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
 
   const options = useMemo((): { value: string; label: string; count?: number; tracker?: TrackerDescriptor; counterIcon?: string }[] => {
     if (kind === 'tag') {
-      const counts = new Map<string, number>();
-      for (const n of env.pool) for (const tag of n.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-      return [...counts].sort((a, b) => b[1] - a[1] || compareTagNames(a[0], b[0])).map(([tag, count]) => ({ value: tag, label: `#${tag}`, count }));
+      return countTags(env.pool, 'entries', 'desc', env.isNoteLocked).tags.map(([tag, count]) => ({ value: tag, label: `#${tag}`, count }));
     }
     if (kind === 'folder') return [...env.folders].sort((a, b) => a.name.localeCompare(b.name)).map((f) => ({ value: f.id, label: f.name }));
     if (kind === 'tracker') return trackers.map((d) => ({ value: d.id, label: trackerName(d, tStats), tracker: d }));
@@ -444,7 +442,8 @@ function OptionTargetChooser({ kind, activeTargets, trackers, onPick, onPickMany
         .map((c) => ({ value: c.id, label: c.name, counterIcon: c.icon }));
     }
     return [];
-  }, [kind, env.pool, env.folders, env.trackerSettings.customTrackers, trackers, tStats]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedKey invalidates when a PIN window opens or closes
+  }, [kind, env.pool, env.folders, env.trackerSettings.customTrackers, env.isNoteLocked, env.gatedKey, trackers, tStats]);
   const shown = useMemo(() => options.filter((o) => !q || match(o.label) !== null), [options, q, match]);
   const Glyph = kind === 'tag' ? Tag : kind === 'counter' ? Hash : Folder;
   const titleKey = multi ? MULTI_TITLE[kind] : TITLE[kind];

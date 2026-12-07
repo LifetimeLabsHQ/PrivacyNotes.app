@@ -32,7 +32,9 @@ import {
   type HealthMetricId,
   type HealthSyncEntry,
   type HealthSyncProvenance,
+  type HealthSyncSource,
 } from './healthSyncTypes';
+import { healthSyncPlatform } from './healthSyncRelease';
 import {
   HealthBridgeError,
   nativeHealthSyncPort,
@@ -40,9 +42,6 @@ import {
 } from './healthSyncBridge';
 import { healthSyncWriterId, readHealthSyncPrefs, updateHealthSyncPrefs } from './healthSyncPrefs';
 
-const AUTO_SYNC_COOLDOWN_MS = 15 * 60 * 1000;
-const TODAY_SYNC_COOLDOWN_MS = 2 * 60 * 1000;
-const TRANSIENT_RETRY_COOLDOWN_MS = 30 * 1000;
 const CHUNK_MAX_DAYS = 60;
 const QUOTA_HEADROOM = 500;
 const DEFAULT_MAX_NOTES = 10_000;
@@ -78,18 +77,6 @@ export async function deriveHealthJournalId(encryptionKey: Uint8Array, day: stri
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** Auto catch-up window: at least 7 days (today + 6 prior), stretching back to
- *  `lastSyncDay - 2d` if away longer, capped at 30 days (`today - 29d`). */
-export function computeAutoSyncWindow(today: string, lastSyncDay?: string): { fromDay: string; toDay: string } {
-  const minWindow = shiftDay(today, -6);
-  const capWindow = shiftDay(today, -29);
-  if (!lastSyncDay || lastSyncDay > today) return { fromDay: minWindow, toDay: today };
-  const fromLast = shiftDay(lastSyncDay, -2);
-  let start = fromLast < minWindow ? fromLast : minWindow;
-  if (start < capWindow) start = capWindow;
-  return { fromDay: start, toDay: today };
-}
-
 /** Split `[fromDay, toDay]` into sequential chunks of at most `maxDays`, newest-first. */
 export function splitDateChunks(
   fromDay: string,
@@ -121,6 +108,10 @@ function sampleValueOf(sample: HealthDaySample | undefined, metric: HealthMetric
   return sample[metric];
 }
 
+function hasIncoming(sample: HealthDaySample | undefined, metrics: readonly HealthMetricId[]): boolean {
+  return metrics.some((m) => sampleValueOf(sample, m) !== undefined);
+}
+
 const EXTRA_SCHEDULE_KEYS = SCHEDULE_KEYS.filter((k) => k !== 'journalDate');
 
 /** True when removing retracted sleep leaves a health-created shell completely empty.
@@ -144,6 +135,12 @@ function isEmptyHealthShell(
 
 export interface DayPlanResult {
   changed: boolean;
+  /** An incoming value was skipped per spec 4.2 (cleared, or a different manual or other-writer value),
+   *  or an open nap alone was held back from a new entry (spec 3.1 point 5). */
+  kept: boolean;
+  /** A kept value is still another writer's untouched synced value and Health now differs:
+   *  the day a takeover (`takeOver`) would update (spec 4.2). */
+  otherWriter: boolean;
   retractedToEmptyShell: boolean;
   nextTrackers: Record<string, unknown>;
 }
@@ -163,7 +160,12 @@ export function planDayHealthUpdate(params: {
   derivedId: string;
   selectedId: string | null;
   writerId: string;
+  /** Provider that supplied these samples (`'apple'` on iOS, `'google'` on Android). */
+  source?: HealthSyncSource;
   expectedDefaultTitle?: string;
+  /** The person confirmed a takeover: another writer's untouched synced value that
+   *  differs from the read is updated and its provenance becomes this install's. */
+  takeOver?: boolean;
 }): DayPlanResult {
   const {
     day,
@@ -176,11 +178,18 @@ export function planDayHealthUpdate(params: {
     derivedId,
     selectedId,
     writerId,
+    source,
     expectedDefaultTitle,
+    takeOver = false,
   } = params;
   const base: Record<string, unknown> = existingTrackers ? { ...existingTrackers } : {};
   const existingHs: HealthSyncProvenance = isRecord(base.healthSync) ? { ...(base.healthSync as HealthSyncProvenance) } : {};
   let changed = false;
+  let kept = false;
+  let otherWriter = false;
+  // Another writer's synced value the person has not edited or cleared since.
+  const isOtherWriterValue = (entry: HealthSyncEntry | undefined, current: unknown): boolean =>
+    entry !== undefined && entry.w !== writerId && entry.c !== true && canonical(current) === canonical(entry.v);
 
   for (const metric of metrics) {
     const incoming = sampleValueOf(sample, metric);
@@ -192,13 +201,14 @@ export function planDayHealthUpdate(params: {
       const currentHours = existingSleep?.hours;
 
       if (incoming !== undefined) {
-        if (currentHours === undefined && entry === undefined) {
-          // Empty and never synced -> WRITE.
+        if (currentHours === undefined && entry?.c !== true) {
+          // Empty, never synced or dropped by an older reader (no clear mark) -> WRITE.
           base.sleep = existingSleep ? { ...existingSleep, hours: incoming } : { hours: incoming };
           existingHs.sleep = { v: incoming as number, w: writerId, ...(incomingOpen ? { open: true } : {}) };
           changed = true;
-        } else if (currentHours === undefined && entry !== undefined) {
-          // User cleared synced sleep -> SKIP.
+        } else if (currentHours === undefined) {
+          // The person cleared synced sleep (clear mark) -> SKIP.
+          kept = true;
         } else if (
           currentHours !== undefined
           && entry !== undefined
@@ -211,8 +221,19 @@ export function planDayHealthUpdate(params: {
             existingHs.sleep = { v: incoming as number, w: writerId, ...(incomingOpen ? { open: true } : {}) };
             changed = true;
           }
+        } else if (canonical(incoming) !== canonical(currentHours)) {
+          if (takeOver && isOtherWriterValue(entry, currentHours)) {
+            // Confirmed takeover of another writer's untouched value -> UPDATE, now owned here.
+            base.sleep = { ...existingSleep, hours: incoming };
+            existingHs.sleep = { v: incoming as number, w: writerId, ...(incomingOpen ? { open: true } : {}) };
+            changed = true;
+          } else {
+            // Manual edit or another device's writer with a different value -> SKIP.
+            kept = true;
+            if (isOtherWriterValue(entry, currentHours)) otherWriter = true;
+          }
         }
-        // Else: manual edit or another device's writer -> SKIP.
+        // Else: the journal already holds the read's hours; nothing held back.
       } else if (
         entry?.open === true
         && entry.w === writerId
@@ -237,11 +258,14 @@ export function planDayHealthUpdate(params: {
     if (incoming === undefined) continue;
 
     if (current === undefined && entry === undefined) {
+      // Empty and never synced -> WRITE. Old readers keep every non-sleep
+      // value, so a gap with provenance is always the person's clear.
       base[metric] = incoming;
       existingHs[metric] = { v: incoming as HealthSyncEntry['v'], w: writerId };
       changed = true;
-    } else if (current === undefined && entry !== undefined) {
-      // Deliberately cleared by user -> SKIP.
+    } else if (current === undefined) {
+      // Deliberately cleared by the person -> SKIP.
+      kept = true;
     } else if (
       current !== undefined
       && entry !== undefined
@@ -253,11 +277,23 @@ export function planDayHealthUpdate(params: {
         existingHs[metric] = { v: incoming as HealthSyncEntry['v'], w: writerId };
         changed = true;
       }
+    } else if (canonical(incoming) !== canonical(current)) {
+      if (takeOver && isOtherWriterValue(entry, current)) {
+        // Confirmed takeover of another writer's untouched value -> UPDATE, now owned here.
+        base[metric] = incoming;
+        existingHs[metric] = { v: incoming as HealthSyncEntry['v'], w: writerId };
+        changed = true;
+      } else {
+        // Manual edit or another device's writer with a different value -> SKIP.
+        kept = true;
+        if (isOtherWriterValue(entry, current)) otherWriter = true;
+      }
     }
+    // Else: the journal already holds the read's value; nothing held back.
   }
 
   if (!changed) {
-    return { changed: false, retractedToEmptyShell: false, nextTrackers: base };
+    return { changed: false, kept, otherWriter, retractedToEmptyShell: false, nextTrackers: base };
   }
 
   // Never mint a brand-new empty journal note whose sole metric is an
@@ -267,12 +303,19 @@ export function planDayHealthUpdate(params: {
   if (!existingNote) {
     const hsKeys = Object.keys(existingHs);
     if (hsKeys.length === 1 && hsKeys[0] === 'sleep' && existingHs.sleep?.open === true) {
-      return { changed: false, retractedToEmptyShell: false, nextTrackers: {} };
+      // Held back until it settles: the read found it, so the notice says so.
+      return { changed: false, kept: true, otherWriter: false, retractedToEmptyShell: false, nextTrackers: {} };
     }
   }
 
-  if (Object.keys(existingHs).length > 0) base.healthSync = existingHs;
-  else delete base.healthSync;
+  if (Object.keys(existingHs).length > 0) {
+    const hasMetrics = HEALTH_METRIC_IDS.some((m) => existingHs[m] !== undefined);
+    if (hasMetrics && source) existingHs.source = source;
+    if (hasMetrics) base.healthSync = existingHs;
+    else delete base.healthSync;
+  } else {
+    delete base.healthSync;
+  }
 
   // Stamp bookkeeping for newly created entries only (never write backfilled: false for today).
   if (!existingNote) {
@@ -286,7 +329,7 @@ export function planDayHealthUpdate(params: {
     && isEmptyHealthShell(existingNote, base, derivedId, expectedDefaultTitle),
   );
 
-  return { changed: true, retractedToEmptyShell, nextTrackers: base };
+  return { changed: true, kept, otherWriter, retractedToEmptyShell, nextTrackers: base };
 }
 
 export interface HealthSyncProgress {
@@ -300,6 +343,10 @@ export interface HealthSyncRunResult {
   status: 'ok' | 'busy' | 'cancelled' | 'paused' | 'locked' | 'denied' | 'disabled' | 'error';
   daysUpdated: number;
   daysCreated: number;
+  /** Days with health data that wrote nothing because the journal's values win (spec 4.2, 4.3). */
+  daysKept: number;
+  /** Days in the requested range where the health app returned at least one enabled metric value. */
+  daysRead: number;
   quotaStopped: boolean;
   errorCode?: string;
 }
@@ -334,6 +381,9 @@ export interface HealthSyncRunContext {
   isBackfill?: boolean;
   /** False for single-metric chip syncs so they never advance the global cursor for other metrics. */
   updateCursor?: boolean;
+  /** Only from the confirmed takeover in Settings (spec 4.2): on exactly these days, update
+   *  other writers' untouched synced values that differ from the read. Never automatic. */
+  takeOverDays?: readonly string[];
   /** Override sleep delay in tests. */
   sleepMs?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
@@ -386,14 +436,16 @@ async function readChunkWithBackoff(
  * `checkInQueue` while atomic Dexie commits run inside `checkInQueue`.
  */
 export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSyncRunResult> {
-  if (isDemoMode()) return { status: 'disabled', daysUpdated: 0, daysCreated: 0, quotaStopped: false };
-  if (inFlight) return { status: 'busy', daysUpdated: 0, daysCreated: 0, quotaStopped: false };
+  if (isDemoMode()) return { status: 'disabled', daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
+  if (inFlight) return { status: 'busy', daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
   const validMetrics = ctx.metrics.filter((m) => (HEALTH_METRIC_IDS as readonly string[]).includes(m));
-  if (validMetrics.length === 0) return { status: 'ok', daysUpdated: 0, daysCreated: 0, quotaStopped: false };
+  if (validMetrics.length === 0) return { status: 'ok', daysUpdated: 0, daysCreated: 0, daysKept: 0, daysRead: 0, quotaStopped: false };
 
   inFlight = true;
   const port = ctx.port ?? nativeHealthSyncPort;
   const writerId = ctx.writerId ?? healthSyncWriterId();
+  const syncPlatform = healthSyncPlatform();
+  const syncSource: HealthSyncSource | undefined = syncPlatform === 'ios' ? 'apple' : syncPlatform === 'android' ? 'google' : undefined;
   const sleepMs = ctx.sleepMs ?? defaultSleep;
   const today = ctx.today ?? toLocalIso(new Date());
   const maxLiveNotes = Math.max(0, (ctx.maxNotes ?? DEFAULT_MAX_NOTES) - QUOTA_HEADROOM);
@@ -401,6 +453,10 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
 
   let daysUpdated = 0;
   let daysCreated = 0;
+  let daysKept = 0;
+  let daysRead = 0;
+  const otherWriterDays = new Set<string>();
+  const takeOverDays = new Set(ctx.takeOverDays ?? []);
   let quotaStopped = false;
   let completedChunks = 0;
   const seenSleepDays = new Set<string>();
@@ -409,12 +465,12 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
   try {
     for (const chunk of chunks) {
       if (ctx.signal?.aborted || !ctx.isStillActive()) {
-        return { status: 'cancelled', daysUpdated, daysCreated, quotaStopped };
+        return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
       }
       // Pause multi-chunk backfill cleanly if the phone backgrounds the app.
       if (ctx.isBackfill && typeof document !== 'undefined' && document.hidden) {
         ctx.onProgress?.({ completedChunks, totalChunks: chunks.length, daysUpdated, paused: true });
-        return { status: 'paused', daysUpdated, daysCreated, quotaStopped };
+        return { status: 'paused', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
       }
 
       // 1. Native read OUTSIDE checkInQueue so manual check-in taps are never blocked.
@@ -422,19 +478,19 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
       try {
         samples = await readChunkWithBackoff(port, chunk.fromDay, chunk.toDay, validMetrics, sleepMs, ctx.signal);
       } catch (err) {
-        if (ctx.signal?.aborted) return { status: 'cancelled', daysUpdated, daysCreated, quotaStopped };
+        if (ctx.signal?.aborted) return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
         if (err instanceof HealthBridgeError) {
-          if (err.code === 'locked') return { status: 'locked', daysUpdated, daysCreated, quotaStopped, errorCode: err.code };
-          if (err.code === 'denied') return { status: 'denied', daysUpdated, daysCreated, quotaStopped, errorCode: err.code };
-          if (err.code === 'disabled') return { status: 'disabled', daysUpdated, daysCreated, quotaStopped, errorCode: err.code };
-          if (err.code === 'rate-limited') return { status: 'paused', daysUpdated, daysCreated, quotaStopped, errorCode: err.code };
-          return { status: 'error', daysUpdated, daysCreated, quotaStopped, errorCode: err.code };
+          if (err.code === 'locked') return { status: 'locked', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: err.code };
+          if (err.code === 'denied') return { status: 'denied', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: err.code };
+          if (err.code === 'disabled') return { status: 'disabled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: err.code };
+          if (err.code === 'rate-limited') return { status: 'paused', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: err.code };
+          return { status: 'error', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: err.code };
         }
-        return { status: 'error', daysUpdated, daysCreated, quotaStopped, errorCode: 'io' };
+        return { status: 'error', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped, errorCode: 'io' };
       }
 
       if (ctx.signal?.aborted || !ctx.isStillActive()) {
-        return { status: 'cancelled', daysUpdated, daysCreated, quotaStopped };
+        return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
       }
 
       const byDay = new Map<string, HealthDaySample>();
@@ -444,6 +500,9 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
       }
 
       const chunkDays = daysInRangeDesc(chunk.fromDay, chunk.toDay);
+      for (const day of chunkDays) {
+        if (hasIncoming(byDay.get(day), validMetrics)) daysRead += 1;
+      }
       // 2. Precompute deterministic HMAC IDs BEFORE opening the Dexie transaction.
       const derivedIds: Record<string, string> = {};
       for (const day of chunkDays) {
@@ -451,12 +510,16 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
       }
 
       if (ctx.signal?.aborted || !ctx.isStillActive()) {
-        return { status: 'cancelled', daysUpdated, daysCreated, quotaStopped };
+        return { status: 'cancelled', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
       }
 
       // 3. Commit atomically inside the shared checkInQueue.
       let chunkQuotaHit = false;
+      const chunkKept = new Set<string>();
+      const chunkOtherWriter = new Set<string>();
       const batch = await ctx.enqueueWrite(async () => {
+        chunkKept.clear();
+        chunkOtherWriter.clear();
         const res = await applyHealthSyncBatch({
           days: chunkDays,
           derivedIds,
@@ -475,8 +538,6 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
               journalTitle(new Date(`${day}T12:00:00`), ctx.titleFormat ?? 'long', ctx.titleSuffix ?? '', ctx.locale, ctx.titlePattern);
 
             if (existing) {
-              // Never mutate read-only or PIN-protected entries (unconditional).
-              if (existing.locked === 1 || existing.pinProtected === 1) return { kind: 'noop' };
               const plan = planDayHealthUpdate({
                 day,
                 today,
@@ -488,16 +549,30 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
                 derivedId,
                 selectedId: ctx.selectedId(),
                 writerId,
+                source: syncSource,
                 expectedDefaultTitle: existing.id === derivedId ? defaultTitle() : undefined,
+                takeOver: takeOverDays.has(day),
               });
-              if (!plan.changed) return { kind: 'noop' };
+              // Never mutate read-only or PIN-protected entries (unconditional).
+              if (existing.locked === 1 || existing.pinProtected === 1) {
+                if (plan.changed || plan.kept) chunkKept.add(day);
+                return { kind: 'noop' };
+              }
+              if (plan.otherWriter) chunkOtherWriter.add(day);
+              if (!plan.changed) {
+                if (plan.kept) chunkKept.add(day);
+                return { kind: 'noop' };
+              }
               if (plan.retractedToEmptyShell) return { kind: 'tombstone', id: existing.id, trackers: plan.nextTrackers };
               return { kind: 'update', id: existing.id, trackers: plan.nextTrackers };
             }
 
             // No live Personal entry exists: skip if ANY journal row exists for
             // this day (trashed, archived, or Work space) or derived tombstone exists.
-            if (anyJournalOnDay || derivedIdExists) return { kind: 'noop' };
+            if (anyJournalOnDay || derivedIdExists) {
+              if (hasIncoming(sample, validMetrics)) chunkKept.add(day);
+              return { kind: 'noop' };
+            }
             if (!sample) return { kind: 'noop' };
 
             const plan = planDayHealthUpdate({
@@ -511,8 +586,12 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
               derivedId,
               selectedId: ctx.selectedId(),
               writerId,
+              source: syncSource,
             });
-            if (!plan.changed) return { kind: 'noop' };
+            if (!plan.changed) {
+              if (plan.kept) chunkKept.add(day);
+              return { kind: 'noop' };
+            }
             if (!canCreateMore) {
               chunkQuotaHit = true;
               return { kind: 'noop' };
@@ -533,6 +612,8 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
       }
 
       daysCreated += batch.created.length;
+      daysKept += chunkKept.size;
+      for (const day of chunkOtherWriter) otherWriterDays.add(day);
       daysUpdated += batch.created.length + batch.updated.length + batch.tombstoned.length;
       if (batch.quotaStopped || chunkQuotaHit) quotaStopped = true;
       completedChunks += 1;
@@ -541,46 +622,29 @@ export async function runHealthSync(ctx: HealthSyncRunContext): Promise<HealthSy
 
     // Persist sync cursor (timestamps only, zero health values) unless this was a single-metric sync.
     if (ctx.isStillActive() && ctx.updateCursor !== false) {
+      // The takeover offer (spec 4.2): this pass's days replace the offer inside its range;
+      // days outside it stay, so a 7-day catch-up never drops what a longer import found.
+      const keptOutside = (readHealthSyncPrefs().otherWriterDays ?? [])
+        .filter((d) => d < ctx.fromDay || d > ctx.toDay);
       updateHealthSyncPrefs({
         lastSyncAt: new Date().toISOString(),
         lastSyncDay: today,
         ...(ctx.isBackfill ? { initialBackfillDone: true } : {}),
+        ...(chunks.length > 0 ? { lastReadEmpty: daysRead === 0 } : {}),
+        otherWriterDays: [...keptOutside, ...otherWriterDays],
       });
     }
 
-    return { status: 'ok', daysUpdated, daysCreated, quotaStopped };
+    return { status: 'ok', daysUpdated, daysCreated, daysKept, daysRead, quotaStopped };
   } finally {
     inFlight = false;
   }
 }
 
-/** Whether automatic resume sync is due (enabled, has metrics, past 15-min cooldown). */
-export function isAutoHealthSyncDue(nowMs = Date.now()): boolean {
-  const prefs = readHealthSyncPrefs();
-  if (!prefs.enabled || prefs.metrics.length === 0) return false;
-  if (!prefs.lastSyncAt) return true;
-  const last = Date.parse(prefs.lastSyncAt);
-  return !Number.isFinite(last) || nowMs - last >= AUTO_SYNC_COOLDOWN_MS;
-}
-
-/** Whether a fast today-only refresh is due (enabled, has metrics, past 2-min
- *  cooldown since both the last full sync and the last today-only refresh). */
-export function isTodayHealthRefreshDue(nowMs = Date.now(), lastTodayRefreshMs = 0): boolean {
-  const prefs = readHealthSyncPrefs();
-  if (!prefs.enabled || prefs.metrics.length === 0) return false;
-  if (lastTodayRefreshMs > 0 && nowMs - lastTodayRefreshMs < TODAY_SYNC_COOLDOWN_MS) return false;
-  if (!prefs.lastSyncAt) return true;
-  const last = Date.parse(prefs.lastSyncAt);
-  return !Number.isFinite(last) || nowMs - last >= TODAY_SYNC_COOLDOWN_MS;
-}
-
-/** Next wall-clock timestamp allowed before another automatic health sync
- *  attempt. Transient failures (locked screen, busy, rate limit, IO) back off
- *  30s instead of burning the 15-minute cooldown; cancelled runs clear backoff. */
-export function nextHealthRetryAt(status: HealthSyncRunResult['status'], nowMs = Date.now()): number {
-  if (status === 'cancelled') return 0;
-  if (status === 'locked' || status === 'busy' || status === 'paused' || status === 'error') {
-    return nowMs + TRANSIENT_RETRY_COOLDOWN_MS;
-  }
-  return nowMs + AUTO_SYNC_COOLDOWN_MS;
+/** Which first sentence an 'ok' run's notice shows; null when the quota notice says it all. */
+export function healthSyncSummaryKind(res: HealthSyncRunResult): 'updated' | 'kept' | 'upToDate' | 'empty' | null {
+  if (res.daysUpdated > 0) return 'updated';
+  if (res.daysKept > 0) return 'kept';
+  if (res.quotaStopped) return null;
+  return res.daysRead > 0 ? 'upToDate' : 'empty';
 }

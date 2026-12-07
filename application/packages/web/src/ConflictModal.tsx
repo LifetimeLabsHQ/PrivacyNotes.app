@@ -84,7 +84,6 @@ export function ConflictModal({ conflict, onResolve }: Props) {
             variant="secondary"
             action="copy"
             onClick={() => onResolve('both')}
-            className="col-span-2 w-full"
           >
             {t('conflict.keepBoth')}
           </Button>

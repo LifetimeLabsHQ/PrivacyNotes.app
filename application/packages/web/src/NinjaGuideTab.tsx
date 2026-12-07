@@ -1,8 +1,7 @@
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
-  ArrowSquareOut,
   ArrowsLeftRight,
   CalendarBlank,
   CaretDoubleRight,
@@ -17,11 +16,15 @@ import { formatDay, toLocalIso } from './intlFormat';
 import { hhmm } from './localDate';
 import { helpPath } from './localeRoutes';
 import { NINJA_DOORS } from './ninjaFeatures';
+import { openNinjaHelpArticle } from './ninjaHelpOpener';
 import { openExternal } from './openExternal';
 import { parseQuickAdd, plainWordsHint, replaceShorthandWithPlain, type QuickAdd } from './quickAdd';
 import { quickAddContext } from './quickAddContext';
 import { describeSchedule } from './scheduleText';
 import { DESKTOP_APP, KEY_OS, keyText } from './shortcutMatch';
+import { isTouchOnly } from './touchOnly';
+import { useIsTouchDevice } from './useIsMobile';
+import { timeLabel } from './JournalCalendar';
 import { siteHref } from './siteLinks';
 import {
   asWebAddress,
@@ -82,6 +85,24 @@ function priorityChipText(p: 1 | 2 | 3, t: TFunction): string {
 
 function scheduleSummary(parsed: QuickAdd, t: TFunction): string | null {
   if (!parsed.day && !parsed.time && !parsed.repeat && !parsed.end) return null;
+  if (parsed.repeat) {
+    // describeSchedule reads repeat keys from the `shell` namespace and
+    // already formats the day, time, and repeat rule in one line.
+    const tShell = ((key: string, opts?: Record<string, unknown>) =>
+      t(key, { ns: 'shell', ...opts })) as unknown as TFunction;
+    const desc = describeSchedule(
+      {
+        day: parsed.day ?? toLocalIso(new Date()),
+        end: parsed.end,
+        time: parsed.time,
+        timeEnd: parsed.timeEnd,
+        repeat: parsed.repeat,
+        alerts: [],
+      },
+      tShell,
+    );
+    if (desc) return desc;
+  }
   const parts: string[] = [];
   if (parsed.day) {
     parts.push(
@@ -91,25 +112,17 @@ function scheduleSummary(parsed: QuickAdd, t: TFunction): string | null {
     );
   }
   if (parsed.time) {
-    parts.push(parsed.timeEnd ? `${parsed.time} - ${parsed.timeEnd}` : parsed.time);
-  }
-  if (parsed.repeat) {
-    const desc = describeSchedule(
-      {
-        day: parsed.day ?? toLocalIso(new Date()),
-        time: parsed.time,
-        repeat: parsed.repeat,
-        alerts: [],
-      },
-      t,
-    );
-    if (desc) parts.push(desc);
+    const day = parsed.day ?? toLocalIso(new Date());
+    const startLabel = timeLabel(day, parsed.time);
+    parts.push(parsed.timeEnd ? `${startLabel} - ${timeLabel(day, parsed.timeEnd)}` : startLabel);
   }
   return parts.join(' · ') || null;
 }
 
 function openNinjaHelp(slug: string) {
-  void openExternal(siteHref(`${helpPath(activeLocale())}/${slug}`));
+  if (!openNinjaHelpArticle(slug)) {
+    void openExternal(siteHref(`${helpPath(activeLocale())}/${slug}`));
+  }
 }
 
 type LiveEvaluation = {
@@ -264,7 +277,15 @@ function NinjaPlaygroundCard<Id extends string>({
 }) {
   const isMac = KEY_OS === 'mac';
   const modKey = isMac ? '⌘' : 'Ctrl';
+  const isTouch = useIsTouchDevice();
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const live = useMemo(() => evaluateNinjaDraft(draft, t), [draft, t]);
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(24, el.scrollHeight)}px`;
+  }, [draft]);
   return (
     <section ref={cardRef} className="rounded-lg border border-divider bg-surface-1 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -272,10 +293,12 @@ function NinjaPlaygroundCard<Id extends string>({
           <NinjaIcon size={22} tone="real" className="shrink-0" />
           <p className="text-body font-semibold text-pn">{title}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
-          <Kbd>{`${modKey}${isMac ? 'K' : '+K'}`}</Kbd>
-          <Kbd>Q</Kbd>
-        </div>
+        {!isTouch && (
+          <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
+            <Kbd>{`${modKey}${isMac ? 'K' : '+K'}`}</Kbd>
+            <Kbd>Q</Kbd>
+          </div>
+        )}
       </div>
       <p className={SETTINGS_HELP}>{desc}</p>
 
@@ -297,16 +320,18 @@ function NinjaPlaygroundCard<Id extends string>({
       </div>
 
       <div className="rounded-lg border border-divider bg-surface-2 px-3 py-2.5 space-y-2">
-        <label className="flex items-center gap-2 text-body" dir="ltr">
-          <span className="font-mono text-body font-semibold text-accent select-none" aria-hidden="true">&gt;</span>
-          <input
-            type="text"
+        <label className="flex items-start gap-2 text-body" dir="ltr">
+          <span className="font-mono text-body font-semibold text-accent select-none leading-snug" aria-hidden="true">&gt;</span>
+          <textarea
+            ref={inputRef}
+            rows={1}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => setDraft(e.target.value.replace(/\n/g, ''))}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
             aria-label={t('settings:ninjaGuide.tryInputLabel')}
             placeholder={presets[0]!.sample}
             {...NO_TEXT_ASSIST}
-            className="flex-1 min-w-0 bg-transparent font-mono text-small text-pn placeholder:text-pn-muted focus:outline-none"
+            className="flex-1 min-w-0 resize-none overflow-hidden bg-transparent font-mono text-small leading-snug text-pn placeholder:text-pn-muted focus:outline-none"
           />
         </label>
         {live && (
@@ -352,6 +377,7 @@ export function NinjaGuideTab({
   onOpenAllActions?: () => void;
 }) {
   const { t } = useTranslation(['settings', 'common', 'shell', 'notes', 'quickAdd', 'calendar', 'importExport', 'stats']);
+  const isTouch = useIsTouchDevice();
   const [draft, setDraft] = useState<string>(NINJA_DEMO_PRESETS[0]!.sample);
   const [appFilter, setAppFilter] = useState<NinjaAppFilter>('all');
   const playgroundRef = useRef<HTMLElement>(null);
@@ -371,7 +397,7 @@ export function NinjaGuideTab({
       <NinjaPlaygroundCard
         cardRef={playgroundRef}
         title={t('settings:ninjaGuide.heroTitle')}
-        desc={t('settings:ninjaGuide.heroDesc')}
+        desc={t(isTouch ? 'settings:ninjaGuide.heroDescTouch' : 'settings:ninjaGuide.heroDesc')}
         presets={NINJA_DEMO_PRESETS}
         draft={draft}
         setDraft={setDraft}
@@ -501,7 +527,7 @@ export function NinjaGuideTab({
               </Button>
             )}
             <Button
-              icon={<ArrowSquareOut aria-hidden="true" />}
+              icon={<NinjaIcon size={16} tone="real" />}
               onClick={() => openNinjaHelp('ninja-short-syntax')}
             >
               {t('settings:ninjaGuide.apps.helpBtn')}
@@ -527,6 +553,7 @@ export function NinjaEventsTab({
   onOpenAllActions?: () => void;
 }) {
   const { t } = useTranslation(['settings', 'common', 'shell', 'notes', 'quickAdd', 'calendar', 'importExport', 'stats']);
+  const isTouch = useIsTouchDevice();
   const [draft, setDraft] = useState<string>(NINJA_EVENTS_DEMO_PRESETS[0]!.sample);
   const playgroundRef = useRef<HTMLElement>(null);
 
@@ -543,7 +570,7 @@ export function NinjaEventsTab({
       <NinjaPlaygroundCard
         cardRef={playgroundRef}
         title={t('settings:ninjaGuide.events.heroTitle')}
-        desc={t('settings:ninjaGuide.events.heroDesc')}
+        desc={t(isTouch ? 'settings:ninjaGuide.events.heroDescTouch' : 'settings:ninjaGuide.events.heroDesc')}
         presets={NINJA_EVENTS_DEMO_PRESETS}
         draft={draft}
         setDraft={setDraft}
@@ -632,7 +659,7 @@ export function NinjaEventsTab({
                 {t('settings:ninjaGuide.actions.allActionsBtn')}
               </Button>
             )}
-            <Button icon={<ArrowSquareOut aria-hidden="true" />} onClick={() => openNinjaHelp('ninja-short-syntax')}>
+            <Button icon={<NinjaIcon size={16} tone="real" />} onClick={() => openNinjaHelp('ninja-short-syntax')}>
               {t('settings:ninjaGuide.apps.helpBtn')}
             </Button>
           </div>
@@ -652,6 +679,7 @@ export function NinjaEventsTab({
 export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQuickAdd?: () => void; onOpenQuickEvents?: () => void }) {
   const { t } = useTranslation(['settings', 'common', 'shell', 'notes']);
   const isMac = KEY_OS === 'mac';
+  const touchOnly = isTouchOnly();
 
   const keyRows = useMemo(
     () => NINJA_ACTION_KEYS.filter((row) => !row.desktopOnly || DESKTOP_APP),
@@ -690,14 +718,16 @@ export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQ
             <NinjaIcon size={22} tone="real" className="shrink-0" />
             <p className="text-body font-semibold text-pn">{t('settings:ninjaGuide.actions.heroTitle')}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
-            <Kbd>{keyText('quickSwitcher') || (isMac ? '⌘K' : 'Ctrl+K')}</Kbd>
-            <Kbd>Q</Kbd>
-            <Kbd>&gt;</Kbd>
-          </div>
+          {!touchOnly && (
+            <div className="flex flex-wrap items-center gap-1.5" dir="ltr">
+              <Kbd>{keyText('quickSwitcher') || (isMac ? '⌘K' : 'Ctrl+K')}</Kbd>
+              <Kbd>Q</Kbd>
+              <Kbd>&gt;</Kbd>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.actions.heroDesc')}</p>
+          <p className={SETTINGS_HELP}>{t(touchOnly ? 'settings:ninjaGuide.actions.heroDescTouch' : 'settings:ninjaGuide.actions.heroDesc')}</p>
           <div className="flex flex-wrap gap-2">
             {onOpenQuickAdd && (
               <Button icon={<ArrowRight aria-hidden="true" />} onClick={onOpenQuickAdd}>
@@ -714,36 +744,38 @@ export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQ
       </section>
 
       {/* 2. Keys inside Ninja */}
-      <section className="space-y-2.5">
-        <RowTitle icon={Keyboard}>{t('settings:ninjaGuide.actions.keysTitle')}</RowTitle>
-        <div className="@container">
-          <div className="@2xl:columns-2 @2xl:gap-8">
-            <div className="divide-y divide-divider">
-              {keyRows.map((row) => {
-                const combos = isMac ? row.mac : row.other;
-                return (
-                  <div key={row.id} className="break-inside-avoid flex items-center justify-between py-1.5 gap-4">
-                    <span className="text-pn-soft text-small">{t(row.labelKey)}</span>
-                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap" dir="ltr">
-                      {combos.map((caps, ci) => (
-                        <span key={ci} className="inline-flex items-center gap-1">
-                          {ci > 0 && <span className="text-meta text-pn-muted">/</span>}
-                          <span className="inline-flex gap-0.5">
-                            {caps.map((cap, ki) => <Kbd key={ki}>{cap}</Kbd>)}
+      {!touchOnly && (
+        <section className="space-y-2.5">
+          <RowTitle icon={Keyboard}>{t('settings:ninjaGuide.actions.keysTitle')}</RowTitle>
+          <div className="@container">
+            <div className="@2xl:columns-2 @2xl:gap-8">
+              <div className="divide-y divide-divider">
+                {keyRows.map((row) => {
+                  const combos = isMac ? row.mac : row.other;
+                  return (
+                    <div key={row.id} className="break-inside-avoid flex items-center justify-between py-1.5 gap-4">
+                      <span className="text-pn-soft text-small">{t(row.labelKey)}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap" dir="ltr">
+                        {combos.map((caps, ci) => (
+                          <span key={ci} className="inline-flex items-center gap-1">
+                            {ci > 0 && <span className="text-meta text-pn-muted">/</span>}
+                            <span className="inline-flex gap-0.5">
+                              {caps.map((cap, ki) => <Kbd key={ki}>{cap}</Kbd>)}
+                            </span>
                           </span>
-                        </span>
-                      ))}
-                    </span>
-                  </div>
-                );
-              })}
+                        ))}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* 3. What you can type (all Ninja modes & smart queries) */}
-      <section className="space-y-2.5 border-t border-divider pt-4">
+      <section className={`space-y-2.5${touchOnly ? '' : ' border-t border-divider pt-4'}`}>
         <RowTitle icon={Compass}>{t('shell:quickAdd.syntax.group')}</RowTitle>
         <p className={SETTINGS_HELP}>{t('settings:ninjaGuide.actions.modesDesc')}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -807,7 +839,7 @@ export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQ
                       <Glyph size={15} className="shrink-0 text-accent" aria-hidden="true" />
                       <span className="truncate">{cmd.label}</span>
                     </span>
-                    {cmd.keys && (
+                    {!touchOnly && cmd.keys && (
                       <span className="shrink-0" dir="ltr">
                         <Kbd>{cmd.keys}</Kbd>
                       </span>
@@ -833,7 +865,7 @@ export function NinjaActionsTab({ onOpenQuickAdd, onOpenQuickEvents }: { onOpenQ
               </Button>
             )}
             <Button
-              icon={<ArrowSquareOut aria-hidden="true" />}
+              icon={<NinjaIcon size={16} tone="real" />}
               onClick={() => openNinjaHelp('ninja-short-syntax')}
             >
               {t('settings:ninjaGuide.apps.helpBtn')}

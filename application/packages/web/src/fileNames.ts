@@ -78,6 +78,17 @@ export function escapeMarkdownText(s: string): string {
 }
 
 /**
+ * The `[name|size|mime](pn:file/<uuid>)` line for a file just stored. The
+ * name comes from the sender (a shared or picked file, a download), so it is
+ * cleaned and escaped here: a line break, `|` or `](` in it would otherwise
+ * end the chip and write its own Markdown into the note.
+ */
+export function attachmentLine(name: string, size: string, mime: string, uuid: string): string {
+  const text = escapeMarkdownText(cleanFileName(name, 'Attachment'));
+  return `[${text}|${size}|${cleanMimeType(mime, 'application/octet-stream')}](pn:file/${uuid})`;
+}
+
+/**
  * Split a name into the part a rename may change and the extension it may
  * not. The extension is the last dot's tail when that tail is at most ten
  * characters, holds no space and holds a letter; everything else is all

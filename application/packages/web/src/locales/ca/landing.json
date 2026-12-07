@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Codi obert, auditable",
     "headline": "<rotate /><br />Una sola app.<stroke>Xifrada.</stroke>",
-    "headlineSr": "Les teves notes, tasques, contrasenyes, claus SSH, targetes de crèdit, diari, estat d'ànim, medicació, fitxers, calendari, contactes, marcadors, retallador web i Markdown. Una sola app. Xifrada.",
+    "headlineSr": "Les teves notes, tasques, llenç, contrasenyes, claus SSH, targetes de crèdit, diari, estat d'ànim, medicació, fitxers, calendari, contactes, marcadors, retallador web i Markdown. Una sola app. Xifrada.",
     "rotate": {
       "notes": "Les teves <w>notes</w>.",
       "tasks": "Les teves <w>tasques</w>.",
+      "canvas": "El teu <w>llenç</w>.",
       "vault": "Les teves <w>contrasenyes</w>.",
       "sshKeys": "Les teves <w>claus SSH</w>.",
       "cards": "Les teves <w>targetes de crèdit</w>.",
@@ -40,7 +41,7 @@
       "clipper": "El teu <w>retallador web</w>.",
       "markdown": "El teu <w>Markdown</w>."
     },
-    "subhead": "Notes, tasques, contrasenyes, diari, fitxers, calendari, contactes i marcadors, amb seguiment de l'estat d'ànim i de la medicació. Una sola app privada.",
+    "subhead": "Notes, tasques, llenç, contrasenyes, diari, fitxers, calendari, contactes i marcadors, amb seguiment de l'estat d'ànim i de la medicació. Una sola app privada.",
     "tryDemo": "Prova la demo",
     "microcopy": "Gratuït per sempre. Sense targeta de crèdit. Inicia la sessió amb Google, amb Apple, amb GitHub o només amb una frase de recuperació.",
     "alreadyHaveVault": "Ja tens una caixa forta? Inicia la sessió",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "Els millors dies venen després de 7 h de son"
+    },
+    "canvas": {
+      "meta": "Mapa mental · 5 nodes",
+      "root": "Viatge a Lisboa",
+      "b1": "Rutes",
+      "b2": "Menjar",
+      "b3": "Equipatge",
+      "b4": "Mapes",
+      "step1": "Tria dates",
+      "step2": "Reserva allotjament",
+      "step3": "Fes les maletes"
+    },
+    "spaces": {
+      "label": "Espai actiu"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Mapes mentals, diagrames de flux, taulers, panells d'inspiració, dibuixos d'Excalidraw i gargots a mà alçada. Xifrats al teu dispositiu, es poden cercar i són gratuïts en tots els plans.",
+    "modesLabel": "Modes de previsualització del llenç",
+    "freeBadge": "Gratuït en tots els plans",
+    "mindRoot": "Pla de llançament",
+    "mindBranch1": "UX",
+    "mindBranch2": "Documentació",
+    "mindBranch3": "QA",
+    "mindBranch4": "Llançament",
+    "flowStart": "Idea nova",
+    "flowCheck": "Abast clar?",
+    "flowYes": "Construeix-la",
+    "flowNo": "Primer un esbós",
+    "moodNoteTitle": "Paper càlid",
+    "moodNoteBody": "Tinta suau, vores nítides, contrast tranquil.",
+    "moodTask1": "Tria la paleta",
+    "moodTask2": "Prova el mode fosc",
+    "moodDoodleLabel": "A mà alçada"
+  },
+  "spaces": {
+    "tileName": "Diversos espais",
+    "tileBlurb": "Divideix la teva biblioteca en fins a 6 espais personalitzables, cadascun amb el seu nom, icona, calendaris filtrats i temes de color. Una sola biblioteca xifrada, mostrada d'una vista en una.",
+    "switcherLabel": "Previsualitza un espai",
+    "chipSix": "Fins a 6 espais",
+    "chipIcons": "Icones personalitzades",
+    "chipThemes": "Temes per espai",
+    "chipCalendars": "Calendaris filtrats",
+    "chipHide": "Amaga sense suprimir",
+    "chipOneKey": "Una sola biblioteca xifrada",
+    "study": "Estudis",
+    "sideProject": "Projecte personal",
+    "foldersLabel": "Carpetes visibles",
+    "calendarLabel": "Filtre del calendari",
+    "themeLabel": "Tema de l'espai",
+    "footerNote": "La mateixa biblioteca xifrada · filtre de vista a Pro",
+    "allFolders": "Casa, Receptes, Llançament T4, Clients, Lectura, Lisboa",
+    "allEvent": "Tots els calendaris subscrits + punts d'espai",
+    "allTheme": "Tema per defecte",
+    "personalFolders": "Casa, Receptes, Sense carpeta",
+    "personalEvent": "Dentista · 09:30",
+    "personalTheme": "Crema càlida",
+    "workFolders": "Llançament T4, Clients, Factures",
+    "workEvent": "Reunió d'equip · 14:00",
+    "workTheme": "Blau pissarra",
+    "studyFolders": "Biologia, Targetes d'estudi, Articles",
+    "studyEvent": "Seminari de laboratori · 11:00",
+    "studyTheme": "Verd bosc",
+    "sideProjectFolders": "Roadmap, Esbossos, Versions",
+    "sideProjectEvent": "Tancament de la beta · dv.",
+    "sideProjectTheme": "Paper ambre",
+    "travelFolders": "Lisboa, Vols, Equipatge",
+    "travelEvent": "Vol · dv. 08:40",
+    "travelTheme": "Turquesa oceà"
   },
   "announcement": {
     "ossText": "Ara és codi obert: tot el codi del client. Web, escriptori i mòbil.",
@@ -136,6 +205,24 @@
     "sampleTask2": "Esbossar l'article del blog",
     "sampleTag": "#bricolatge",
     "saving": "Desant"
+  },
+  "sweep": {
+    "kicker": "Abans i després",
+    "heading": "20 apps de les grans tecnològiques. O UNA.",
+    "sub": "Continua desplaçant-te per escombrar-les a la Paperera.",
+    "countApps_other": "{{count}} apps",
+    "trashCount": "Paperera ({{count}})",
+    "afterBody": "Una app en lloc de vint, xifrada al teu dispositiu. Gratuïta per sempre, o Pro amb un sol pagament.",
+    "afterBadge": "20 apps de les grans tecnològiques mogudes a la Paperera",
+    "running_other": "{{count}} apps en marxa",
+    "trashAria": "Alterna la previsualització d'abans i després",
+    "catBackups": "Còpies de seguretat",
+    "catPdf": "Editor de PDF",
+    "catPageScan": "Escaneig de pàgines",
+    "catVoice": "Notes de veu",
+    "catGpx": "Rutes GPX",
+    "running_one": "{{count}} app en marxa",
+    "countApps_one": "{{count}} app"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI, per a agents d'IA",
@@ -353,7 +440,7 @@
   },
   "pricing": {
     "freeSubLabel": "Sense targeta de crèdit ni límit de temps.",
-    "freeAllPillars": "Notes, tasques, contrasenyes, diari, fitxers, calendari, contactes i marcadors, amb seguiment de l'estat d'ànim i de la medicació",
+    "freeAllPillars": "Notes, tasques, llenç, contrasenyes, diari, fitxers, calendari, contactes i marcadors, amb seguiment de l'estat d'ànim i de la medicació",
     "freeSync": "Sincronització entre 2 dispositius",
     "freeVault": "50 MB d'emmagatzematge, fins a 5 MB per fitxer",
     "freeImport": "Importació i exportació, incloent-hi Keep i Obsidian",
@@ -444,10 +531,13 @@
     "usKicker": "Tot en una sola app, xifrat al teu dispositiu.",
     "usFreeBig": "gratuït per sempre",
     "usProOnce": "un sol cop, teu per sempre",
-    "usProLine": "Tots els dispositius, 50 versions de cada nota, notes bloquejades amb PIN, observacions de benestar i 1 GB d'emmagatzematge (20 vegades el gratuït). Més espai des de ${{price}} l'any, l'única cosa que cobrem cada any."
+    "usProLine": "Tots els dispositius, fins a 6 espais personalitzables, 50 versions de cada nota, notes bloquejades amb PIN, observacions de benestar i 1 GB d'emmagatzematge (20 vegades el gratuït). Més espai des de ${{price}} l'any, l'única cosa que cobrem cada any."
   },
   "extras": {
     "kicker": "I a més",
+    "canvasBoards": "Mapes mentals, diagrames de flux i taulers",
+    "freehandDoodles": "Dibuixos i gargots a mà alçada",
+    "multipleSpaces": "Fins a 6 espais personalitzables",
     "fileVault": "Caixa forta de fitxers xifrada",
     "passwordVault": "Caixa forta de contrasenyes",
     "cardStorage": "Emmagatzematge de targetes de crèdit",

@@ -221,6 +221,7 @@ function plainBlock(node: ProseMirrorNode, indent: string): string | null {
   const name = node.type.name;
   if (name === 'codeBlock') return node.textContent;
   if (name === 'blockMath') return (node.attrs as { latex?: string }).latex ?? '';
+  if (name === 'abcMusic') return (node.attrs as { code?: string }).code ?? '';
   if (node.isTextblock) return indent + plainInline(node);
   if (name === 'bulletList' || name === 'taskList' || name === 'orderedList') {
     const start = Number((node.attrs as { start?: number }).start ?? 1);

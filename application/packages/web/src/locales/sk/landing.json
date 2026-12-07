@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Open source, overiteľné",
     "headline": "<rotate /><br />Jedna aplikácia.<stroke>Šifrovaná.</stroke>",
-    "headlineSr": "Tvoje poznámky, úlohy, heslá, SSH kľúče, kreditné karty, denník, nálada, lieky, súbory, kalendár, kontakty, záložky, uložené stránky a Markdown. Jedna aplikácia. Šifrovaná.",
+    "headlineSr": "Tvoje poznámky, úlohy, plátno, heslá, SSH kľúče, kreditné karty, denník, nálada, lieky, súbory, kalendár, kontakty, záložky, ukladanie stránok a Markdown. Jedna aplikácia. Šifrovaná.",
     "rotate": {
       "notes": "Tvoje <w>poznámky</w>.",
       "tasks": "Tvoje <w>úlohy</w>.",
+      "canvas": "Tvoje <w>plátno</w>.",
       "vault": "Tvoje <w>heslá</w>.",
       "sshKeys": "Tvoje <w>SSH kľúče</w>.",
       "cards": "Tvoje <w>kreditné karty</w>.",
@@ -40,7 +41,7 @@
       "clipper": "Tvoje <w>uložené stránky</w>.",
       "markdown": "Tvoj <w>Markdown</w>."
     },
-    "subhead": "Poznámky, úlohy, heslá, denník, súbory, kalendár, kontakty a záložky, so sledovaním nálady a liekov. Jedna súkromná aplikácia.",
+    "subhead": "Poznámky, úlohy, plátno, heslá, denník, súbory, kalendár, kontakty a záložky, so sledovaním nálady a liekov. Jedna súkromná aplikácia.",
     "tryDemo": "Vyskúšať demo",
     "microcopy": "Navždy zadarmo. Bez kreditnej karty. Prihlás sa cez Google, Apple, GitHub alebo len obnovovacou frázou.",
     "alreadyHaveVault": "Už máš trezor? Prihlásiť sa",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "Najlepšie dni prichádzajú po 7 h spánku"
+    },
+    "canvas": {
+      "meta": "Myšlienková mapa · 5 uzlov",
+      "root": "Výlet do Lisabonu",
+      "b1": "Trasy",
+      "b2": "Jedlo",
+      "b3": "Balenie",
+      "b4": "Mapy",
+      "step1": "Vybrať dátumy",
+      "step2": "Rezervovať ubytovanie",
+      "step3": "Zbaliť sa"
+    },
+    "spaces": {
+      "label": "Aktívny priestor"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Myšlienkové mapy, vývojové diagramy, tabule, moodboardy, kresby Excalidraw a voľné náčrty. Šifrované na tvojom zariadení, vyhľadávateľné a zadarmo v každom tarife.",
+    "modesLabel": "Režimy ukážky plátna",
+    "freeBadge": "Zadarmo v každom tarife",
+    "mindRoot": "Plán spustenia",
+    "mindBranch1": "UX",
+    "mindBranch2": "Dokumentácia",
+    "mindBranch3": "QA",
+    "mindBranch4": "Vydanie",
+    "flowStart": "Nový nápad",
+    "flowCheck": "Jasný rozsah?",
+    "flowYes": "Postaviť to",
+    "flowNo": "Najprv náčrt",
+    "moodNoteTitle": "Teplý papier",
+    "moodNoteBody": "Jemný atrament, ostré hrany, pokojný kontrast.",
+    "moodTask1": "Vybrať paletu",
+    "moodTask2": "Otestovať tmavý režim",
+    "moodDoodleLabel": "Voľná ruka"
+  },
+  "spaces": {
+    "tileName": "Viac priestorov",
+    "tileBlurb": "Rozdeľ svoju knižnicu až do 6 prispôsobiteľných priestorov s vlastnými názvami, ikonami, filtrovanými kalendármi a farebnými motívmi. Jedna šifrovaná knižnica, zobrazená vždy v jednom pohľade.",
+    "switcherLabel": "Ukážka priestoru",
+    "chipSix": "Až 6 priestorov",
+    "chipIcons": "Vlastné ikony",
+    "chipThemes": "Motív pre každý priestor",
+    "chipCalendars": "Filtrované kalendáre",
+    "chipHide": "Skryť bez odstránenia",
+    "chipOneKey": "Jedna šifrovaná knižnica",
+    "study": "Štúdium",
+    "sideProject": "Vedľajší projekt",
+    "foldersLabel": "Viditeľné priečinky",
+    "calendarLabel": "Filter kalendára",
+    "themeLabel": "Motív priestoru",
+    "footerNote": "Tá istá šifrovaná knižnica · filter zobrazenia v Pro",
+    "allFolders": "Domov, Recepty, Spustenie Q4, Klienti, Čítanie, Lisabon",
+    "allEvent": "Všetky odoberané kalendáre + bodky priestorov",
+    "allTheme": "Predvolený motív",
+    "personalFolders": "Domov, Recepty, Bez priečinka",
+    "personalEvent": "Zubár · 09:30",
+    "personalTheme": "Warm Cream",
+    "workFolders": "Spustenie Q4, Klienti, Faktúry",
+    "workEvent": "Porada tímu · 14:00",
+    "workTheme": "Slate Blue",
+    "studyFolders": "Biológia, Kartičky, Práce",
+    "studyEvent": "Laboratórny seminár · 11:00",
+    "studyTheme": "Forest Green",
+    "sideProjectFolders": "Plán, Náčrty, Vydania",
+    "sideProjectEvent": "Beta verzia · pi",
+    "sideProjectTheme": "Amber Paper",
+    "travelFolders": "Lisabon, Lety, Balenie",
+    "travelEvent": "Let · pi 08:40",
+    "travelTheme": "Ocean Teal"
   },
   "announcement": {
     "ossText": "Už je to open source: celý kód klientov. Web, desktop aj mobil.",
@@ -136,6 +205,26 @@
     "sampleTask2": "Napísať koncept článku na blog",
     "sampleTag": "#kutilstvo",
     "saving": "Ukladá sa"
+  },
+  "sweep": {
+    "kicker": "Pred a po",
+    "heading": "20 aplikácií Big Tech. Alebo JEDNA.",
+    "sub": "Pokračuj v posúvaní a zmeť ich do koša.",
+    "countApps_one": "{{count}} aplikácia",
+    "countApps_few": "{{count}} aplikácie",
+    "countApps_other": "{{count}} aplikácií",
+    "trashCount": "Kôš ({{count}})",
+    "afterBody": "Jedna aplikácia namiesto dvadsiatich, šifrovaná na tvojom zariadení. Navždy zadarmo, alebo Pro raz a dosť.",
+    "afterBadge": "20 aplikácií Big Tech presunutých do koša",
+    "running_one": "Beží {{count}} aplikácia",
+    "running_few": "Bežia {{count}} aplikácie",
+    "running_other": "Beží {{count}} aplikácií",
+    "trashAria": "Prepnúť ukážku pred a po",
+    "catBackups": "Zálohy",
+    "catPdf": "Editor PDF",
+    "catPageScan": "Skenovanie stránok",
+    "catVoice": "Hlasové poznámky",
+    "catGpx": "Trasy GPX"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI pre AI agentov",
@@ -353,7 +442,7 @@
   },
   "pricing": {
     "freeSubLabel": "Bez kreditnej karty, bez časového obmedzenia.",
-    "freeAllPillars": "Poznámky, úlohy, heslá, denník, súbory, kalendár, kontakty a záložky, so sledovaním nálady a liekov",
+    "freeAllPillars": "Poznámky, úlohy, plátno, heslá, denník, súbory, kalendár, kontakty a záložky, so sledovaním nálady a liekov",
     "freeSync": "Synchronizácia na 2 zariadeniach",
     "freeVault": "50 MB úložiska, 5 MB na súbor",
     "freeImport": "Import a export, vrátane Keep a Obsidianu",
@@ -447,10 +536,13 @@
     "usKicker": "Všetko v jednej aplikácii, šifrované na tvojom zariadení.",
     "usFreeBig": "navždy zadarmo",
     "usProOnce": "raz a navždy tvoje",
-    "usProLine": "Každé zariadenie, 50 verzií každej poznámky, poznámky chránené PIN-om, postrehy o pohode a 1 GB úložiska (20-krát viac ako bezplatný tarif). Viac miesta od ${{price}} ročne, jediná vec, ktorú účtujeme ročne."
+    "usProLine": "Každé zariadenie, až 6 prispôsobiteľných priestorov, 50 verzií každej poznámky, poznámky chránené PIN-om, postrehy o pohode a 1 GB úložiska (20-krát viac ako bezplatný tarif). Viac miesta od ${{price}} ročne, jediná vec, ktorú účtujeme ročne."
   },
   "extras": {
     "kicker": "A ešte",
+    "canvasBoards": "Myšlienkové mapy, vývojové diagramy a tabule",
+    "freehandDoodles": "Kresby a voľné náčrty",
+    "multipleSpaces": "Až 6 prispôsobiteľných priestorov",
     "fileVault": "Šifrovaný trezor súborov",
     "passwordVault": "Trezor hesiel",
     "cardStorage": "Úschova kreditných kariet",

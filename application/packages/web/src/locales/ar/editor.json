@@ -36,8 +36,10 @@
     "subscript": "أس سفلي",
     "math": "معادلة رياضية",
     "blockMath": "معادلة كتلة",
+    "music": "تدوين موسيقي",
     "align": "محاذاة",
     "font": "الخط",
+    "fontSize": "حجم الخط",
     "pictureFromFiles": "المعرض",
     "date": "التاريخ",
     "dateTime": "التاريخ والوقت",
@@ -63,6 +65,8 @@
       "large": "كبير",
       "huge": "كبير جدًا"
     },
+    "increaseSize": "تكبير حجم الخط",
+    "decreaseSize": "تصغير حجم الخط",
     "reset": "إعادة تعيين الخط"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "إدراج",
     "blocks": "الكتل",
     "notation": "الترميز"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "صفِّ أو استخدم / أو Ninja ({{shortcut}}) للإجراءات السريعة",
+    "filterPlaceholderShort": "صفِّ، أو / أو Ninja للإجراءات السريعة"
   },
   "table": {
     "addRowAbove": "إضافة صف أعلاه",
@@ -327,6 +335,21 @@
   },
   "math": {
     "sourceLabel": "شيفرة LaTeX"
+  },
+  "abc": {
+    "title": "تدوين ABC",
+    "sourceLabel": "مصدر تدوين ABC",
+    "guitarTab": "تابلاتشر الغيتار",
+    "editHint": "انقر لتعديل تدوين ABC",
+    "empty": "تدوين موسيقي فارغ",
+    "controls": "أدوات التمرين",
+    "transpose": "تحويل المقام",
+    "transposeDown": "تحويل المقام إلى الأسفل",
+    "transposeUp": "تحويل المقام إلى الأعلى",
+    "transposeReset": "إعادة تعيين تحويل المقام",
+    "tempo": "الإيقاع",
+    "loop": "تكرار",
+    "downloadMidi": "تنزيل MIDI"
   },
   "noteLink": {
     "open": "فتح الملاحظة",

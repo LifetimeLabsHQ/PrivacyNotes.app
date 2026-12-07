@@ -18,6 +18,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/yanqianglu/tauri-plugin-auth-session"
 edition = "2021"
 rust-version = "1.77"
+build = "build.rs"
 links = "tauri-plugin-auth-session"
 publish = false
 

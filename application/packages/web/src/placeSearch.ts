@@ -43,10 +43,17 @@ export interface PlaceAddressInput {
 
 export type PlaceList = readonly PlaceHit[];
 
+/** A postal entry from the optional 8th TSV column: either a normalized code
+ *  (e.g. `"00950"`, `"sw1a"`) or a fixed-width numeric range `[lo, hi, digits]`
+ *  (e.g. `"97201-97225"` -> `[97201, 97225, 5]`). */
+type PostalEntry = string | readonly [number, number, number];
+
 interface PlaceRow {
   hit: PlaceHit;
   /** The name and its other spellings, folded once at load. */
   keys: readonly string[];
+  /** Optional postal codes / ranges for this town (column 8 of newer TSV builds). */
+  postal?: readonly PostalEntry[];
 }
 
 interface PlaceLookupIndex {
@@ -586,20 +593,70 @@ function pickBestPlaceHit(
   return candidates[0] ?? null;
 }
 
-/** One line: name, lat, lng, country, region, population, other|names. */
+const normPostal = (value: string): string => value.toLowerCase().replace(/[\s-]+/g, '');
+
+function parsePostalColumn(raw: string | undefined): readonly PostalEntry[] | undefined {
+  if (!raw) return undefined;
+  const out: PostalEntry[] = [];
+  for (const part of raw.split('|')) {
+    const tok = part.trim();
+    if (!tok) continue;
+    const range = /^(\d{4,7})-(\d{4,7})$/.exec(tok);
+    if (range && range[1]!.length === range[2]!.length) {
+      const lo = Number(range[1]);
+      const hi = Number(range[2]);
+      if (lo <= hi) {
+        out.push([lo, hi, range[1]!.length]);
+        continue;
+      }
+    }
+    const norm = normPostal(tok);
+    if (norm.length >= 2) out.push(norm);
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/** Match a normalized postal query against a row's postal codes/ranges:
+ *  2 = exact match, 1 = live typeahead prefix match, 0 = no match. */
+function matchPostal(entries: readonly PostalEntry[] | undefined, query: string): 0 | 1 | 2 {
+  if (!entries || query.length < 3) return 0;
+  const digits = /^\d{3,7}$/.test(query);
+  const num = digits ? Number(query) : -1;
+  let best: 0 | 1 | 2 = 0;
+  for (const e of entries) {
+    if (typeof e === 'string') {
+      if (e === query) return 2;
+      if (e.startsWith(query)) best = 1;
+    } else if (digits) {
+      const [lo, hi, width] = e;
+      if (query.length === width) {
+        if (num >= lo && num <= hi) return 2;
+      } else if (query.length < width) {
+        const scale = 10 ** (width - query.length);
+        const qLo = num * scale;
+        const qHi = qLo + scale - 1;
+        if (qHi >= lo && qLo <= hi) best = 1;
+      }
+    }
+  }
+  return best;
+}
+
+/** One line: name, lat, lng, country, region, population, other|names, [postal|codes]. */
 export function parsePlaces(text: string): PlaceList {
   const hits: PlaceHit[] = [];
   const internalRows: PlaceRow[] = [];
   for (const line of text.split('\n')) {
     if (!line) continue;
-    const [name, lat, lng, country, region, , others] = line.split('\t');
+    const [name, lat, lng, country, region, , others, postalRaw] = line.split('\t');
     const la = Number(lat);
     const ln = Number(lng);
     if (!name || !Number.isFinite(la) || !Number.isFinite(ln)) continue;
     const hit: PlaceHit = { name, lat: la, lng: ln, country: country ?? '', region: region ?? '' };
     const keys = [name, ...(others ? others.split('|') : [])].map((k) => foldForMatch(k).trim()).filter(Boolean);
+    const postal = parsePostalColumn(postalRaw);
     hits.push(hit);
-    internalRows.push({ hit, keys });
+    internalRows.push(postal ? { hit, keys, postal } : { hit, keys });
   }
   placeRowsCache.set(hits, internalRows);
   return hits;
@@ -672,14 +729,17 @@ export function searchPlaces(rows: PlaceList, query: string, limit = 6): PlaceHi
       );
     });
   };
+  const rawFirst = rawParts[0] ?? '';
+  const postalNeedle = /^[a-z0-9\s-]+$/i.test(rawFirst) && /\d/.test(rawFirst) ? normPostal(rawFirst) : '';
   const first: PlaceRow[] = [];
   const later: PlaceRow[] = [];
   for (const row of internalRows) {
     if (!matchesQualifiers(row)) continue;
-    if (row.keys.some((k) => k.startsWith(needle))) {
+    const postalHit = postalNeedle.length >= 3 ? matchPostal(row.postal, postalNeedle) : 0;
+    if (postalHit === 2 || row.keys.some((k) => k.startsWith(needle))) {
       first.push(row);
       if (first.length >= limit) break;
-    } else if (later.length < limit && row.keys.some((k) => k.includes(` ${needle}`) || k.includes(`-${needle}`))) {
+    } else if (later.length < limit && (postalHit === 1 || row.keys.some((k) => k.includes(` ${needle}`) || k.includes(`-${needle}`)))) {
       later.push(row);
     }
   }

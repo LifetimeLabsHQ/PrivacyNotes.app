@@ -6,14 +6,16 @@
      macOS and iOS alike, and this one carries what must NOT reach the macOS
      bundle.
 
-     The iOS bundle registers NO custom URL scheme, and none may be added
-     here. Any installed app can claim a scheme, so a scheme cannot say which
-     app receives a sign-in. The sign-in sheet returns over the https address
-     that iOS delivers only to the app whose `webcredentials` entitlement names
-     its host, and the tests hold that address in place. Tauri does not turn
-     `plugins.deep-link.mobile` into CFBundleURLTypes on iOS, so this file is
-     the only place a scheme could come back from.
-     Spec: docs/internal/macos-ios-setup.md (native Google sign-in / deep links) -->
+     The iOS bundle registers NO app-owned sign-in scheme (`privacynotes://`
+     must never be added here). Any installed app can claim a custom scheme,
+     so a scheme cannot say which app receives a sign-in. The sign-in sheet
+     returns over the https address that iOS delivers only to the app whose
+     `webcredentials` entitlement names its host, and the tests hold that
+     address in place. The ONE allowed scheme here is `otpauth` (inbound-only
+     2FA QR handoff from the system camera), which `deepLinkOwner` routes
+     exclusively to `useTotpDeepLinks` and never to the sign-in handler.
+     Spec: docs/internal/macos-ios-setup.md (native Google sign-in / deep links),
+     docs/internal/specs/totp-qr-scanning.md (section 5) -->
 <plist version="1.0">
 <dict>
 	<!-- iOS does not open documents, so it must not advertise that it does.
@@ -89,5 +91,22 @@
 	     feature. Spec: docs/internal/specs/note-location.md (section 3) -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>PrivacyNotes uses your location when you tap Use my current location, or for each new note if you turn on Automatically add my location, to add that place to the note.</string>
+	<!-- Inbound 2FA setup QR codes from the iOS Camera and "Set Up Codes In".
+	     ONLY `otpauth` may be listed here; `privacynotes` stays banned on iOS
+	     so OAuth callbacks stay bound to verified https Universal Links.
+	     Spec: docs/internal/specs/totp-qr-scanning.md (section 4.5, 5) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>app.privacynotes.otpauth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>otpauth</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

@@ -90,7 +90,7 @@ export function noteToMarkdown(
     fm.push(`pinProtected: ${note.pinProtected === 1}`);
     if (note.archived === 1) fm.push('archived: true');
     if (note.folderId) fm.push(`folderId: ${note.folderId}`);
-  } else if (note.type === 'journal' || note.type === 'task' || note.type === 'event') {
+  } else if (note.type === 'journal' || note.type === 'task' || note.type === 'event' || note.type === 'template') {
     // The types whose body is their real markdown, so a single .md restores
     // them losslessly - and trackers with no type read back as a journal
     // entry, which never repeats. Vault types stay unwritten here on purpose:

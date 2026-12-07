@@ -8,7 +8,8 @@
     "commandGenerate": "Genera una password e copiala",
     "commandSaveBookmark": "Salva la pagina come segnalibro",
     "commandSaveTabs": "Salva le schede aperte come segnalibri",
-    "commandNewNote": "Scrivi una nuova nota"
+    "commandNewNote": "Scrivi una nuova nota",
+    "commandAddLogin": "Aggiungi un accesso per questo sito"
   },
   "menu": {
     "savePageNote": "Salva pagina come nota",
@@ -95,7 +96,7 @@
     "none": "Nessun accesso per questo sito.",
     "off": "Gli accessi sono disattivati per questo browser. Attiva Cassaforte quando lo colleghi.",
     "copyCode": "Copia codice 2FA",
-    "fill": "Compila",
+    "fill": "Compila automaticamente",
     "usernameCopied": "Nome utente copiato",
     "passwordCopied": "Password copiata",
     "codeCopied": "Codice 2FA copiato",
@@ -105,9 +106,13 @@
     "search": "Cerca in tutti gli accessi",
     "noMatch": "Nessun accesso corrisponde.",
     "openSite": "Apri il sito",
+    "savedFor": "Salvato per {{site}}",
     "duplicate": "Hai già un accesso per questo sito con questo nome utente.",
     "editTitle": "Modifica accesso",
     "saved": "Modifiche salvate.",
+    "scanQrTab": "Scansiona il QR sulla pagina",
+    "qrDropPasteHint": "Puoi anche trascinare o incollare uno screenshot del QR.",
+    "qrReadFailed": "Nessun codice QR 2FA leggibile trovato. Assicurati che il QR sia visibile sulla pagina o incolla uno screenshot.",
     "wrong_one": "Sbagliato. Resta {{count}} tentativo questo mese prima che questo browser venga scollegato."
   },
   "account": {
@@ -152,13 +157,20 @@
     "expiryCopied": "Scadenza copiata",
     "cvvCopied": "Codice di sicurezza copiato",
     "publicKeyCopied": "Chiave pubblica copiata",
+    "nameCopied": "Nome copiato",
+    "emailCopied": "Email copiata",
+    "phoneCopied": "Telefono copiato",
+    "addressCopied": "Indirizzo copiato",
     "autoLock": "Blocco automatico",
-    "lockHeader": "Blocca la cassaforte dopo",
     "clearClipboard": "Svuota appunti",
     "unlockToCopy": "Sblocca per copiare",
     "omniboxDefault": "Cerca %s nella tua cassaforte PrivacyNotes",
     "omniboxUnlock": "Sblocca PrivacyNotes per cercare",
     "moreOptions": "Altre opzioni",
+    "waitingForApp": "In attesa dell'app",
+    "waitingForAppTitle_other": "{{count}} modifiche in attesa di PrivacyNotes",
+    "waitingForAppBody": "Apri PrivacyNotes su un dispositivo qualsiasi per completare la sincronizzazione con la tua Cassaforte e gli altri browser.",
+    "waitingForAppTitle_one": "1 modifica in attesa di PrivacyNotes",
     "editNotSaved": "La tua modifica a {{name}} non è mai arrivata nella tua Cassaforte, quindi l'accesso mantiene i valori precedenti. Modificalo di nuovo per salvare la modifica.",
     "editCustomFieldsHelp": "I nuovi campi vengono aggiunti alla prossima sincronizzazione. I campi esistenti restano in PrivacyNotes.",
     "customFieldTooLong": "Il nome (max 200) o il valore (max 4.000) del campo personalizzato è troppo lungo."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Aggiungi carta",
     "editTitle": "Modifica carta"
+  },
+  "identities": {
+    "addTitle": "Aggiungi identità",
+    "editTitle": "Modifica identità"
   },
   "ssh": {
     "addTitle": "Aggiungi chiave SSH",
@@ -187,7 +203,8 @@
     "notSet": "Non impostata",
     "addressBar": "Cerca nella Cassaforte dalla barra degli indirizzi",
     "change": "Cambia le scorciatoie",
-    "changeHint": "I tasti li gestisce il tuo browser. Cambiane uno lì, oppure assegna un tasto a una scorciatoia che non ne ha.",
+    "changeHint": "Gestisci o imposta le scorciatoie nel tuo browser.",
+    "macOptionHint": "Su Mac, le scorciatoie con Option digitano simboli quando un campo di testo è attivo. Usa invece Control+Maiusc.",
     "loginHint": "<key/> compila questo accesso. In una pagina senza campo di accesso, copia il nome utente, poi la password.",
     "loginHintMany": "<key/> compila l'accesso in cima all'elenco.<br/>Premilo di nuovo entro 3 secondi per compilare il successivo."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "Impossibile copiare",
     "loginSaved": "Accesso salvato",
     "cardSaved": "Carta salvata",
+    "identitySaved": "Identità salvata",
     "sshSaved": "Chiave SSH salvata",
     "vaultNextSync": "Compare nella tua Cassaforte alla prossima sincronizzazione",
     "noteSaved": "Nota salvata",
@@ -211,13 +229,20 @@
     "notFilled": "Non compilato",
     "couldNot": "Impossibile compilare",
     "nothing": "Nessun campo di accesso in questa pagina",
+    "nothingIdentity": "Nessun campo del modulo corrispondente in questa pagina",
     "signup": "Questo modulo chiede una nuova password",
     "insecure": "Questa pagina non è sicura (http)",
     "otherAccount": "La pagina chiede un altro account",
     "tooLong": "Il campo della pagina è troppo corto",
     "copyInstead": "Copia invece i valori",
     "usernameOnly": "Nome utente compilato",
-    "usernameOnlyNext": "Scegli di nuovo Compila per la password"
+    "usernameOnlyNext": "Scegli di nuovo Compila per la password",
+    "pageChanged": "La pagina è cambiata. Apri di nuovo la finestra.",
+    "nowShowing": "Ora mostra {{site}}",
+    "mismatchTitle": "Compilare su {{site}}?",
+    "mismatchBody": "Questo accesso è salvato per {{saved}}. Compila solo se ti fidi di {{site}}.",
+    "mismatchBodyNoUrl": "Questo accesso non ha un sito web salvato. Compila solo se ti fidi di {{site}}.",
+    "fillAnyway": "Compila comunque"
   },
   "settings": {
     "codes": "Codici 2FA",
@@ -227,9 +252,45 @@
     "iconsHelp": "Tramite il nostro proxy: vede il dominio, mai te.",
     "disconnect": "Scollega l'estensione",
     "biometric": "Sblocco biometrico",
+    "biometricAuto": "Chiedi all'apertura",
+    "biometricAutoHelp": "Avvia lo sblocco biometrico quando si apre il popup bloccato.",
     "biometricPin": "Inserisci il tuo PIN per configurarlo.",
     "biometricPasscode": "Inserisci il tuo codice di sblocco per configurarlo.",
-    "biometricOff": "Lo sblocco biometrico è disattivato"
+    "biometricOff": "Lo sblocco biometrico è disattivato",
+    "biometricRedo": "Lo sblocco biometrico va configurato di nuovo. Riattivalo nelle Impostazioni.",
+    "inlineMenu": "Menu di compilazione automatica nei campi",
+    "inlineMenuFocus": "Quando il campo è selezionato",
+    "inlineMenuClick": "Quando si fa clic sull'icona",
+    "autofillOnPageLoad": "Compilazione automatica al caricamento della pagina",
+    "autofillOnPageLoadDesc": "Compila automaticamente gli accessi corrispondenti quando si apre una pagina.",
+    "askToSaveLogins": "Chiedi di salvare gli accessi",
+    "askToSaveLoginsDesc": "Propone di salvare i nuovi accessi quando accedi o ti registri.",
+    "askToUpdatePasswords": "Chiedi di aggiornare le password",
+    "askToUpdatePasswordsDesc": "Propone di aggiornare un accesso quando ne cambi la password.",
+    "copyTotpOnFill": "Copia il codice 2FA dopo la compilazione automatica",
+    "copyTotpOnFillDesc": "Copia negli appunti il codice 2FA attuale quando compili un accesso.",
+    "neverSaveDomains": "Non salvare mai su questi siti"
+  },
+  "inline": {
+    "listLabel": "Suggerimenti di compilazione automatica di PrivacyNotes",
+    "viewItem": "Visualizza elemento",
+    "suggestedPassword": "Password suggerita",
+    "fillPassword": "Compila la password",
+    "saveGenerated": "Salva l'accesso in PrivacyNotes",
+    "httpWarning": "Pagina HTTP non cifrata"
+  },
+  "notify": {
+    "saveTitle": "Salvare questo accesso?",
+    "updateTitle": "Aggiornare la password salvata?",
+    "unlockTitle": "Sbloccare PrivacyNotes per salvare questo accesso?",
+    "updateButton": "Aggiorna password",
+    "saveAsNew": "Salva come nuovo",
+    "neverHere": "Non salvare mai qui",
+    "unlockButton": "Sblocca per salvare",
+    "updated": "Accesso aggiornato",
+    "updateFailed": "Impossibile aggiornare questo accesso.",
+    "editTip": "Modifica i dati prima di salvare",
+    "neverTip": "Non proporre mai di salvare su questo sito"
   },
   "passkey": {
     "saveTitle": "Salvare una passkey per {{site}}?",

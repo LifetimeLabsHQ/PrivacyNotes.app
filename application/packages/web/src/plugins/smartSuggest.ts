@@ -9,7 +9,7 @@ import { linkDedupeKey, parseLinkBody } from '../linkBody';
 
 /** Two notes at or above this cosine are shown as a possible duplicate. Spec: docs/internal/specs/plugins-tuning.md (1.7) */
 export const DUPLICATE_LINE = 0.85;
-/** At most this many pairs, best first. Spec: docs/internal/specs/plugins-tuning.md (1.7) */
+/** Default page size of duplicate pairs shown at once before "Show more" (#1179). Spec: docs/internal/specs/plugins-tuning.md (1.7) */
 export const DUPLICATE_CAP = 50;
 /** The neighbors that vote. Spec: docs/internal/specs/plugins-tuning.md (2.4, 3.3) */
 export const SUGGEST_NEIGHBORS = 20;
@@ -88,12 +88,14 @@ export interface DuplicatePair {
 
 /**
  * Exact-URL duplicate bookmark pairs (GitHub #998): groups live, unlocked
- * bookmarks by `linkDedupeKey`, excludes dismissed pairs, and caps at `cap`.
+ * bookmarks by `linkDedupeKey` and excludes dismissed pairs. Optional `cap`
+ * bounds the returned list (unbounded by default so the UI can show the real
+ * total and paginate, #1179).
  */
 export function findBookmarkDuplicates(
   notes: readonly BookmarkDuplicateInput[],
   isHidden: (a: string, b: string) => boolean,
-  cap = DUPLICATE_CAP,
+  cap = Infinity,
 ): DuplicatePair[] {
   const byKey = new Map<string, string[]>();
   for (const n of notes) {

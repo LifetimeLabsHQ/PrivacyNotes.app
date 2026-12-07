@@ -16,6 +16,7 @@ import { passkeysReleased } from '../passkeysRelease';
 
 export type SectionId =
   | 'stats'
+  | 'templates'
   | 'import'
   | 'backup'
   | 'plan'
@@ -55,6 +56,7 @@ export type SettingEntry = {
 /** Each section's name, the key the rail already shows. */
 export const SECTION_LABEL: Record<SectionId, string> = {
   stats: 'notes:settings.statsLabel',
+  templates: 'notes:templates.title',
   import: 'notes:settings.importLabel',
   backup: 'notes:settings.backupLabel',
   plan: 'notes:settings.planLabel',
@@ -108,6 +110,7 @@ export const TAB_LABEL: Record<string, string> = {
   'tasks/ninja': 'settings:ninjaGuide.tasksTab',
   'lists/general': 'settings:appearance.listsTabGeneral',
   'lists/sidebar': 'settings:appearance.listsTabSidebar',
+  'lists/spaces': 'settings:appearance.spacesTitle',
   'trackers/trackers': 'settings:appearance.listsTabGeneral',
   'trackers/questions': 'settings:appearance.listsTabGeneral',
   'trackers/checkIn': 'settings:appearance.listsTabGeneral',
@@ -133,8 +136,8 @@ const SECTION_ENTRIES: SettingEntry[] = (Object.keys(SECTION_LABEL) as SectionId
   isSection: true,
   // Touch-only devices have no Hotkeys pane.
   ...(section === 'hotkeys' ? { shownOn: 'keyboard' as const } : {}),
-  // Settings > System is how the desktop app runs on the computer.
-  ...(section === 'system' ? { shownOn: 'desktopApp' as const } : {}),
+  // Settings > System holds native app settings (desktop startup/tray + native App icon).
+  ...(section === 'system' ? { shownOn: 'appSize' as const } : {}),
   // Settings > Phone autofill shows on iOS & Android builds only.
   ...(section === 'autofill' ? { shownOn: 'phoneAutofill' as const } : {}),
   // Settings > Command line shows where `privacynotes` can be installed (cliRelease.ts).
@@ -227,6 +230,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'export.settingsBackup', section: 'backup', tab: 'manual', label: 'importExport:export.settingsBackupTitle', keywords: true },
   { id: 'export.notesMarkdown', section: 'import', tab: 'export', label: 'importExport:export.notesMarkdownTitle' },
   { id: 'export.htmlArchive', section: 'import', tab: 'export', label: 'importExport:export.htmlArchiveTitle' },
+  { id: 'export.docxArchive', section: 'import', tab: 'export', label: 'importExport:export.docxArchiveTitle', keywords: true },
   { id: 'export.textBackup', section: 'import', tab: 'export', label: 'importExport:export.textBackupTitle' },
   { id: 'export.bookmarks', section: 'import', tab: 'export', label: 'importExport:export.bookmarksExportTitle' },
   { id: 'export.contacts', section: 'import', tab: 'export', label: 'importExport:export.contactsExportTitle' },
@@ -240,6 +244,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'restore.fullBackup', section: 'backup', tab: 'restore', label: 'importExport:restorePick.fullBackupTitle' },
   { id: 'restore.encryptedBackup', section: 'backup', tab: 'restore', label: 'importExport:restorePick.encryptedBackupTitle' },
   { id: 'restore.settingsBackup', section: 'backup', tab: 'restore', label: 'importExport:restorePick.settingsBackupTitle', keywords: true },
+  { id: 'restore.resetSettings', section: 'backup', tab: 'restore', label: 'importExport:restorePick.resetSettingsTitle', keywords: true },
   { id: 'import.wellness', section: 'import', tab: 'wellness', label: 'stats:wellness.export.openExport', keywords: true },
   { id: 'wellness.aiPrompt', section: 'import', tab: 'wellness', label: 'stats:wellness.export.copyAIPrompt' },
   { id: 'wellness.doctorReport', section: 'import', tab: 'wellness', label: 'stats:wellness.export.doctorPDF' },
@@ -361,11 +366,12 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'appearance.taskConfetti', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.taskConfettiTitle', keywords: true },
   { id: 'appearance.sinkChecked', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.sinkCheckedTitle', options: ['settings:appearance.sinkCheckedKeep', 'settings:appearance.sinkCheckedDown', 'settings:appearance.sinkCheckedGroup'], keywords: true },
   { id: 'appearance.checkedTaskStyle', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.checkedTaskStyleTitle', options: ['settings:appearance.checkedTaskStyleFadeStrike', 'settings:appearance.checkedTaskStyleFade', 'settings:appearance.checkedTaskStyleStrike', 'settings:appearance.checkedTaskStyleNone'], keywords: true },
+  { id: 'appearance.taskDoneStamp', section: 'tasks', tab: 'checkboxes', label: 'settings:appearance.taskDoneStampTitle', keywords: true },
   { id: 'tasks.ninja', section: 'tasks', tab: 'ninja', label: 'settings:ninjaGuide.searchTitle', keywords: true },
   { id: 'appearance.defaultApps', section: 'system', label: 'settings:appearance.defaultAppsTitle', keywords: true, shownOn: 'desktopApp' },
   { id: 'system.openAtLogin', section: 'system', label: 'settings:system.openAtLoginTitle', keywords: true, shownOn: 'desktopApp' },
   { id: 'system.startMinimized', section: 'system', label: 'settings:system.startMinimizedTitle', shownOn: 'desktopApp' },
-  { id: 'system.appIcon', section: 'system', label: 'settings:system.appIconTitle', keywords: true, shownOn: 'desktopApp' },
+  { id: 'system.appIcon', section: 'system', label: 'settings:system.appIconTitle', keywords: true, shownOn: 'appSize' },
   { id: 'appearance.tray', section: 'system', label: 'settings:appearance.trayTitle', keywords: true, shownOn: 'desktopApp' },
   { id: 'appearance.ninjaKey', section: 'system', label: 'settings:appearance.ninjaKeyTitle', keywords: true, shownOn: 'desktopApp' },
   { id: 'trackers.setup', section: 'trackers', tab: 'trackers', label: 'shell:checkIn.chooseTrackers', keywords: true },
@@ -376,7 +382,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'trackers.medications', section: 'trackers', tab: 'medications', label: 'trackers:config.medicationsTitle', keywords: true },
   { id: 'trackers.medicationCard', section: 'trackers', tab: 'medications', label: 'trackers:config.medicationCard' },
   { id: 'trackers.healthSync', section: 'trackers', tab: 'health', label: 'trackers:healthSync.searchLabel', keywords: true, shownOn: 'healthSync' },
-  { id: 'appearance.spaces', section: 'lists', label: 'settings:appearance.spacesTitle', keywords: true },
+  { id: 'appearance.spaces', section: 'lists', tab: 'spaces', label: 'settings:appearance.spacesTitle', keywords: true },
   { id: 'appearance.sidebar', section: 'lists', tab: 'sidebar', label: 'settings:appearance.sidebarTitle', options: ['settings:appearance.custom.seed.sidebar', 'shell:tagsRail.allItems'], keywords: true },
 
   // Language
@@ -406,7 +412,7 @@ const ROW_ENTRIES: SettingEntry[] = [
   { id: 'hotkeys.typing', section: 'hotkeys', tab: 'typing', label: 'settings:appearance.toolbarTabTyping', shownOn: 'keyboard' },
   { id: 'hotkeys.singleKeys', section: 'hotkeys', tab: 'typing', label: 'landing:about.singleKeysTitle', keywords: true, shownOn: 'keyboard' },
   { id: 'hotkeys.drawing', section: 'hotkeys', tab: 'drawing', label: 'notes:drawing.hotkeysTitle', shownOn: 'keyboard' },
-  { id: 'hotkeys.ninja', section: 'hotkeys', tab: 'ninja', label: 'settings:ninjaGuide.overviewTab', keywords: true, shownOn: 'keyboard' },
+  { id: 'hotkeys.ninja', section: 'hotkeys', tab: 'ninja', label: 'settings:ninjaGuide.overviewTab', keywords: true },
 
   // Downloads (Browser extension, Plugins, Apps)
   { id: 'browser.install', section: 'downloads', tab: 'extension', label: 'shell:apps.stepInstall' },

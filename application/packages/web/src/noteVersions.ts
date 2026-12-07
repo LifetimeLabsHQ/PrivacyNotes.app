@@ -81,19 +81,27 @@ export type NoteVersion = {
   login?: unknown;
   card?: unknown;
   ssh?: unknown;
+  identity?: unknown;
+  wifi?: unknown;
+  persona?: unknown;
   /** A journal entry's tracker values as recorded, bookkeeping keys left
    *  out: undefined when the version did not record them (an older client,
    *  or not a journal entry). */
   trackers?: Record<string, unknown>;
+  /** Set when this entry came from a local device backup before a 2FA change. */
+  localReason?: 'totp';
   bodyBytes: number;
 };
 
 /** What a snapshot records beside the title, body and tags: for a vault item,
  *  its extras, with null standing for "recorded, and there were none". */
-function vaultExtrasOf(note: LocalNote): { login?: unknown; card?: unknown; ssh?: unknown } {
+function vaultExtrasOf(note: LocalNote): { login?: unknown; card?: unknown; ssh?: unknown; identity?: unknown; wifi?: unknown; persona?: unknown } {
   if (note.type === 'login') return { login: note.trackers?.login ?? null };
   if (note.type === 'card') return { card: note.trackers?.card ?? null };
   if (note.type === 'ssh-key') return { ssh: note.trackers?.ssh ?? null };
+  if (note.type === 'identity') return { identity: note.trackers?.identity ?? null };
+  if (note.type === 'wifi') return { wifi: note.trackers?.wifi ?? null };
+  if (note.type === 'persona') return { persona: note.trackers?.persona ?? null };
   return {};
 }
 
@@ -102,12 +110,15 @@ function journalOf(note: LocalNote): { trackers?: Record<string, unknown> } {
   return note.type === 'journal' ? { trackers: trackerContent(note.trackers) } : {};
 }
 
-function vaultFromTrackers(trackers: Record<string, unknown> | undefined): { login?: unknown; card?: unknown; ssh?: unknown } {
+function vaultFromTrackers(trackers: Record<string, unknown> | undefined): { login?: unknown; card?: unknown; ssh?: unknown; identity?: unknown; wifi?: unknown; persona?: unknown } {
   if (!trackers) return {};
-  const out: { login?: unknown; card?: unknown; ssh?: unknown } = {};
+  const out: { login?: unknown; card?: unknown; ssh?: unknown; identity?: unknown; wifi?: unknown; persona?: unknown } = {};
   if (Object.prototype.hasOwnProperty.call(trackers, 'login')) out.login = trackers.login;
   if (Object.prototype.hasOwnProperty.call(trackers, 'card')) out.card = trackers.card;
   if (Object.prototype.hasOwnProperty.call(trackers, 'ssh')) out.ssh = trackers.ssh;
+  if (Object.prototype.hasOwnProperty.call(trackers, 'identity')) out.identity = trackers.identity;
+  if (Object.prototype.hasOwnProperty.call(trackers, 'wifi')) out.wifi = trackers.wifi;
+  if (Object.prototype.hasOwnProperty.call(trackers, 'persona')) out.persona = trackers.persona;
   return out;
 }
 
@@ -164,7 +175,7 @@ function sealVersion(note: LocalNote, encryptionKey: Uint8Array, madeAt: string)
       locked: note.locked === 1,
       pinProtected: note.pinProtected === 1,
       type: note.type,
-      ...(note.type === 'login' || note.type === 'card' || note.type === 'ssh-key'
+      ...(note.type === 'login' || note.type === 'card' || note.type === 'ssh-key' || note.type === 'identity' || note.type === 'wifi' || note.type === 'persona'
         ? { trackers: vaultExtrasOf(note) }
         : journalOf(note)),
     },

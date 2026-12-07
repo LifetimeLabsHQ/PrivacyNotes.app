@@ -8,7 +8,8 @@
     "commandGenerate": "비밀번호 생성 후 복사",
     "commandSaveBookmark": "페이지를 북마크로 저장",
     "commandSaveTabs": "열린 탭을 북마크로 저장",
-    "commandNewNote": "새 노트 쓰기"
+    "commandNewNote": "새 노트 쓰기",
+    "commandAddLogin": "이 사이트의 로그인 항목 추가"
   },
   "menu": {
     "savePageNote": "페이지를 노트로 저장",
@@ -93,7 +94,7 @@
     "none": "이 사이트의 로그인 항목이 없어요.",
     "off": "이 브라우저에서는 로그인 항목이 꺼져 있어요. 연결할 때 보관함을 켜세요.",
     "copyCode": "2FA 코드 복사",
-    "fill": "채우기",
+    "fill": "자동 완성",
     "usernameCopied": "사용자 이름을 복사했어요",
     "passwordCopied": "비밀번호를 복사했어요",
     "codeCopied": "2FA 코드를 복사했어요",
@@ -103,9 +104,13 @@
     "search": "모든 로그인 항목 검색",
     "noMatch": "일치하는 로그인 항목이 없어요.",
     "openSite": "사이트 열기",
+    "savedFor": "{{site}}용으로 저장됨",
     "duplicate": "이 사이트에 이 사용자 이름으로 된 로그인 항목이 이미 있어요.",
     "editTitle": "로그인 항목 편집",
-    "saved": "변경 사항을 저장했어요."
+    "saved": "변경 사항을 저장했어요.",
+    "scanQrTab": "페이지에서 QR 스캔",
+    "qrDropPasteHint": "QR 스크린샷을 끌어다 놓거나 붙여넣을 수도 있어요.",
+    "qrReadFailed": "읽을 수 있는 2FA QR 코드를 찾지 못했어요. QR이 페이지에 보이는지 확인하거나 스크린샷을 붙여넣으세요."
   },
   "account": {
     "confirmDisconnect": "연결을 해제할까요?",
@@ -149,13 +154,19 @@
     "expiryCopied": "유효기간을 복사했어요",
     "cvvCopied": "보안 코드를 복사했어요",
     "publicKeyCopied": "공개 키를 복사했어요",
+    "nameCopied": "이름을 복사했어요",
+    "emailCopied": "이메일을 복사했어요",
+    "phoneCopied": "전화번호를 복사했어요",
+    "addressCopied": "주소를 복사했어요",
     "autoLock": "자동 잠금",
-    "lockHeader": "보관함 잠금 시간",
     "clearClipboard": "클립보드 비우기",
     "unlockToCopy": "잠금 해제하고 복사",
     "omniboxDefault": "PrivacyNotes 보관함에서 %s 검색",
     "omniboxUnlock": "검색하려면 PrivacyNotes 잠금을 해제하세요",
     "moreOptions": "옵션 더 보기",
+    "waitingForApp": "앱 대기 중",
+    "waitingForAppTitle_other": "변경 사항 {{count}}개가 PrivacyNotes를 기다리고 있어요",
+    "waitingForAppBody": "아무 기기에서나 PrivacyNotes를 열면 보관함과 다른 브라우저로 동기화가 끝나요.",
     "editNotSaved": "{{name}}에 대한 변경 사항이 보관함에 전달되지 않아서 로그인 항목은 이전 값을 그대로 유지해요. 변경 사항을 저장하려면 다시 편집하세요.",
     "editCustomFieldsHelp": "새 필드는 다음 동기화 때 추가돼요. 기존 필드는 PrivacyNotes에 그대로 남아요.",
     "customFieldTooLong": "사용자 지정 필드 이름(최대 200자) 또는 값(최대 4,000자)이 너무 길어요."
@@ -163,6 +174,10 @@
   "cards": {
     "addTitle": "카드 추가",
     "editTitle": "카드 편집"
+  },
+  "identities": {
+    "addTitle": "신원 추가",
+    "editTitle": "신원 편집"
   },
   "ssh": {
     "addTitle": "SSH 키 추가",
@@ -184,7 +199,8 @@
     "notSet": "설정 안 됨",
     "addressBar": "주소 표시줄에서 보관함 검색",
     "change": "단축키 변경",
-    "changeHint": "단축키는 브라우저가 관리해요. 브라우저에서 바꾸거나, 키가 없는 단축키에 키를 지정하세요.",
+    "changeHint": "단축키는 브라우저에서 관리하거나 지정하세요.",
+    "macOptionHint": "Mac에서는 텍스트 필드가 선택된 상태에서 Option 단축키를 누르면 기호가 입력돼요. 대신 Control+Shift를 쓰세요.",
     "loginHint": "<key/> 키는 이 로그인 정보를 채워요. 로그인 입력란이 없는 페이지에서는 사용자 이름을 복사한 다음 비밀번호를 복사해요.",
     "loginHintMany": "<key/> 키는 맨 위의 로그인 정보를 채워요.<br/>3초 안에 다시 누르면 다음 로그인 정보를 채워요."
   },
@@ -197,6 +213,7 @@
     "copyFailed": "복사할 수 없어요",
     "loginSaved": "로그인 항목을 저장했어요",
     "cardSaved": "카드를 저장했어요",
+    "identitySaved": "신원을 저장했어요",
     "sshSaved": "SSH 키를 저장했어요",
     "vaultNextSync": "다음 동기화 때 보관함에 나타나요",
     "noteSaved": "노트를 저장했어요",
@@ -208,13 +225,20 @@
     "notFilled": "채우지 않았어요",
     "couldNot": "채울 수 없어요",
     "nothing": "이 페이지에는 로그인 입력란이 없어요",
+    "nothingIdentity": "이 페이지에 일치하는 양식 필드가 없어요",
     "signup": "이 양식은 새 비밀번호를 요구해요",
     "insecure": "이 페이지는 안전하지 않아요(http)",
     "otherAccount": "이 페이지는 다른 계정을 요구해요",
     "tooLong": "페이지의 입력란이 너무 짧아요",
     "copyInstead": "대신 값을 복사하세요",
     "usernameOnly": "사용자 이름을 채웠어요",
-    "usernameOnlyNext": "비밀번호를 채우려면 채우기를 다시 선택하세요"
+    "usernameOnlyNext": "비밀번호를 채우려면 채우기를 다시 선택하세요",
+    "pageChanged": "페이지가 바뀌었어요. 창을 다시 여세요.",
+    "nowShowing": "지금 {{site}} 표시 중",
+    "mismatchTitle": "{{site}}에서 채울까요?",
+    "mismatchBody": "이 로그인 항목은 {{saved}}용으로 저장돼 있어요. {{site}}를 신뢰할 때만 채우세요.",
+    "mismatchBodyNoUrl": "이 로그인 항목에는 저장된 웹사이트가 없어요. {{site}}를 신뢰할 때만 채우세요.",
+    "fillAnyway": "그래도 채우기"
   },
   "settings": {
     "codes": "2FA 코드",
@@ -224,9 +248,45 @@
     "iconsHelp": "저희 프록시를 거쳐요. 프록시는 도메인만 보고 사용자는 절대 보지 못해요.",
     "disconnect": "확장 프로그램 연결 해제",
     "biometric": "생체 인증 잠금 해제",
+    "biometricAuto": "열 때 묻기",
+    "biometricAutoHelp": "잠긴 팝업이 열리면 생체 인증 잠금 해제를 시작해요.",
     "biometricPin": "설정하려면 PIN을 입력하세요.",
     "biometricPasscode": "설정하려면 패스코드를 입력하세요.",
-    "biometricOff": "생체 인증 잠금 해제가 꺼져 있어요"
+    "biometricOff": "생체 인증 잠금 해제가 꺼져 있어요",
+    "biometricRedo": "생체 인증 잠금 해제를 다시 설정해야 해요. 설정에서 다시 켜세요.",
+    "inlineMenu": "필드의 자동 완성 메뉴",
+    "inlineMenuFocus": "필드를 선택할 때",
+    "inlineMenuClick": "아이콘을 클릭할 때",
+    "autofillOnPageLoad": "페이지를 열 때 자동 완성",
+    "autofillOnPageLoadDesc": "페이지가 열리면 일치하는 로그인 항목을 자동으로 채워요.",
+    "askToSaveLogins": "로그인 항목 저장 묻기",
+    "askToSaveLoginsDesc": "로그인하거나 가입할 때 새 로그인 항목을 저장할지 물어봐요.",
+    "askToUpdatePasswords": "비밀번호 업데이트 묻기",
+    "askToUpdatePasswordsDesc": "로그인 항목의 비밀번호를 바꾸면 그 항목을 업데이트할지 물어봐요.",
+    "copyTotpOnFill": "자동 완성 후 2FA 코드 복사",
+    "copyTotpOnFillDesc": "로그인 항목을 채울 때 실시간 2FA 코드를 클립보드에 복사해요.",
+    "neverSaveDomains": "이 사이트에서는 저장 안 함"
+  },
+  "inline": {
+    "listLabel": "PrivacyNotes 자동 완성 제안",
+    "viewItem": "항목 보기",
+    "suggestedPassword": "추천 비밀번호",
+    "fillPassword": "비밀번호 채우기",
+    "saveGenerated": "PrivacyNotes에 로그인 항목 저장",
+    "httpWarning": "암호화되지 않은 HTTP 페이지"
+  },
+  "notify": {
+    "saveTitle": "이 로그인 항목을 저장할까요?",
+    "updateTitle": "저장된 비밀번호를 업데이트할까요?",
+    "unlockTitle": "이 로그인 항목을 저장하려면 PrivacyNotes 잠금을 해제할까요?",
+    "updateButton": "비밀번호 업데이트",
+    "saveAsNew": "새 항목으로 저장",
+    "neverHere": "여기서는 저장 안 함",
+    "unlockButton": "잠금 해제하고 저장",
+    "updated": "로그인 항목을 업데이트했어요",
+    "updateFailed": "이 로그인 항목을 업데이트하지 못했어요.",
+    "editTip": "저장하기 전에 세부 정보 편집",
+    "neverTip": "이 사이트에서는 저장하라고 묻지 않기"
   },
   "passkey": {
     "saveTitle": "{{site}}의 패스키를 저장할까요?",

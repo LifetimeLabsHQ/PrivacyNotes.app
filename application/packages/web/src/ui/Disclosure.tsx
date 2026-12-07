@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { CaretRight } from '../icons';
+import { TOUCH_ROW } from '../touchTarget';
 
 /**
  * @catalog Disclosure
@@ -42,7 +43,7 @@ export function Disclosure({
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={toggle}
-        className="inline-flex items-center gap-1.5 text-body text-pn-soft hover:text-pn transition"
+        className={`inline-flex items-center gap-1.5 ${TOUCH_ROW} text-body text-pn-soft hover:text-pn transition`}
       >
         <CaretRight
           aria-hidden="true"

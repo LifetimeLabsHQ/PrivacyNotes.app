@@ -32,16 +32,16 @@ type Props = {
    *  there the PIN is the only thing on screen and the box is the target a
    *  thumb aims at. */
   compact?: boolean;
-  /** The boxes share the whole width of the row at the lock screen's height:
-   *  every PIN field of the browser extension, the same on every screen
-   *  (owner, 2026-11-11). On phones (< sm) every PinInput fills its row width
-   *  automatically; on wider screens callers without `fill` keep centered boxes. */
+  /** The boxes share the whole width of the row. Always on by default so every
+   *  PIN and 2FA code input matches the width of its submit button below. */
   fill?: boolean;
   /** Number of boxes. A PIN has 4; an authenticator code has 6. */
   length?: number;
   /** Paint the digits. Only for a one-time code, which expires in seconds and
    *  is read off another screen; a PIN is always masked. */
   reveal?: boolean;
+  /** True while the iOS native lock-screen keyboard helper owns first responder. */
+  nativeFocused?: boolean;
 };
 
 /**
@@ -108,9 +108,10 @@ export const PinInput = forwardRef<PinInputHandle, Props>(function PinInput(
     disabled = false,
     ariaLabel,
     compact = false,
-    fill = false,
+    fill = true,
     length: LENGTH = 4,
     reveal = false,
+    nativeFocused = false,
   },
   ref,
 ) {
@@ -237,7 +238,7 @@ export const PinInput = forwardRef<PinInputHandle, Props>(function PinInput(
   const boxesAndInput = (
     <>
       {digits.map((d, i) => {
-        const isActive = focused && activeSlot === i;
+        const isActive = (focused || nativeFocused) && activeSlot === i;
         return (
           <div
             key={i}

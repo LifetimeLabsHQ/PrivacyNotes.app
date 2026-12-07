@@ -72,13 +72,30 @@ function MiniBars({ values, color }: { values: (number | null)[]; color: string 
   );
 }
 
-/** "+18%" or "-2" against last week, in the tone of the change. */
-function VsLastWeek({ now, before, percent = false }: { now: number; before: number; percent?: boolean }) {
+/** "+18%", "+2 (+40%)", or "-2 (-20%)" against last week, in the tone of the change. */
+function VsLastWeek({ now, before, percent = false, withPercent = false }: {
+  now: number;
+  before: number;
+  percent?: boolean;
+  withPercent?: boolean;
+}) {
   const { t } = useTranslation('stats');
   if (percent && before === 0) return null;
-  const delta = percent ? Math.round(((now - before) / before) * 100) : now - before;
-  const text = percent ? `${delta >= 0 ? '+' : '-'}${Math.abs(delta)}%` : formatDelta(delta, 0);
-  return <span className={delta > 0 ? 'text-success' : delta < 0 ? 'text-danger' : ''}>{t('overview.vsLastWeek', { delta: text })}</span>;
+  const raw = now - before;
+  const pct = before > 0 ? Math.round((raw / before) * 100) : null;
+  const tone = percent ? pct! : raw;
+  const text = percent
+    ? `${pct! >= 0 ? '+' : '-'}${Math.abs(pct!)}%`
+    : formatDelta(raw, 0);
+  const pctSuffix = withPercent && pct !== null && raw !== 0
+    ? ` (${pct >= 0 ? '+' : '-'}${Math.abs(pct)}%)`
+    : '';
+  return (
+    <span className={tone > 0 ? 'text-success' : tone < 0 ? 'text-danger' : ''}>
+      {t('overview.vsLastWeek', { delta: text })}
+      {pctSuffix && <span className="opacity-75">{pctSuffix}</span>}
+    </span>
+  );
 }
 
 export interface Ledger {
@@ -172,14 +189,14 @@ export function WeekTiles({ stats, live, month, ledger, gridClass }: {
       <Tile label={t('overview.words')} value={ledger?.since ? fmt(sum(wordsWeek)) : '-'} sub={ledger?.since ? <VsLastWeek now={sum(wordsWeek)} before={sum(wordsPrev)} percent /> : ledgerNote}>
         {ledger?.since && <MiniBars values={wordsWeek} color="#10b981" />}
       </Tile>
-      <Tile label={t('overview.activeDays')} value={t('overview.daysLoggedOf', { logged: sum(activePerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(activePerDay(weekDays))} before={sum(activePerDay(prevDays))} />}>
+      <Tile label={t('overview.activeDays')} value={t('overview.daysLoggedOf', { logged: sum(activePerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(activePerDay(weekDays))} before={sum(activePerDay(prevDays))} withPercent />}>
         <DotRow beside days={activePerDay(weekDays).map(Boolean)} color="#10b981" />
       </Tile>
-      <Tile label={t('overview.notesCreated')} value={fmt(sum(createdPerDay(weekDays)))} sub={<VsLastWeek now={sum(createdPerDay(weekDays))} before={sum(createdPerDay(prevDays))} />}>
+      <Tile label={t('overview.notesCreated')} value={fmt(sum(createdPerDay(weekDays)))} sub={<VsLastWeek now={sum(createdPerDay(weekDays))} before={sum(createdPerDay(prevDays))} withPercent />}>
         <MiniBars values={createdPerDay(weekDays)} color={PALETTE.blue} />
       </Tile>
       {tracks ? (
-        <Tile label={t('overview.checkIns')} value={t('overview.daysLoggedOf', { logged: sum(checkInPerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(checkInPerDay(weekDays))} before={sum(checkInPerDay(prevDays))} />}>
+        <Tile label={t('overview.checkIns')} value={t('overview.daysLoggedOf', { logged: sum(checkInPerDay(weekDays)), days: 7 })} sub={<VsLastWeek now={sum(checkInPerDay(weekDays))} before={sum(checkInPerDay(prevDays))} withPercent />}>
           <DotRow beside days={checkInPerDay(weekDays).map(Boolean)} color={PALETTE.blue} />
         </Tile>
       ) : (

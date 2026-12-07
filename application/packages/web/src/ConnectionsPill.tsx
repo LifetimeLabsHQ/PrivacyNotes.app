@@ -188,6 +188,7 @@ export function ConnectionsPill({
       suggestedTo: suggestedLinksInBody(liveBody, note.id, resolver),
       missing: out.missing,
       hidden: fileUse ? fileUse.hidden : index.protectedIncoming.get(note.id) ?? 0,
+      templateCount: fileUse?.templateIds?.length ?? 0,
       related,
       // The pairs of this note marked "Not related", so Restore can bring one back.
       notRelated: suggests
@@ -244,7 +245,7 @@ export function ConnectionsPill({
   }, [open, activeCenterNote, note.id, lists.related, linkSuggestions, dismissedSuggestions, byId, effectiveIndex, relatedIndexVersion, gatedKey]);
 
   const shown = lists.from.length + lists.to.length + lists.missing.length + lists.related.length + lists.notRelated.length;
-  const visible = shown + lists.hidden > 0 || pinnedNote !== null;
+  const visible = shown + lists.hidden + (lists.templateCount ?? 0) > 0 || pinnedNote !== null;
 
   // The key (Mod+Shift+X) runs this toggle, and only while the pill is on screen.
   useEffect(() => {

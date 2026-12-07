@@ -23,7 +23,8 @@
 //!   secret it replaces.
 //! - **After a removal** the kind, host and port of the last pin stay, for the
 //!   window of the next new storage (rule 15), and so does the pause after a
-//!   cancelled window, across a restart.
+//!   cancelled window, across a restart, unless the save at the removal failed
+//!   and the file went whole.
 
 use std::time::{Duration, Instant};
 
@@ -680,10 +681,10 @@ impl Flow {
         }
     }
 
-    /// The restore's window (S6), for a storage with no account.
+    /// The restore's window (S6), for a storage with no account, beside the storage this device used.
     pub fn restore_ask(&self, pin: &RestorePin, now_ms: u64) -> Result<Ask, &'static str> {
         self.check_pause(now_ms)?;
-        Ok(prompt::for_restore(pin))
+        Ok(prompt::for_restore(pin, self.before()))
     }
 
     /// The person's answer to the window of `restore_ask` for `pin`. Answers the session's token.
@@ -1723,6 +1724,23 @@ mod tests {
     }
 
     #[test]
+    fn a_restore_window_names_the_storage_this_device_used_even_after_a_removal() {
+        let env = Fake::new(true);
+        // A pin in use: a WebDAV restore warns and names the S3 storage.
+        let mut flow = Flow::load(Disk { pin: Some(s3()), ..Disk::default() });
+        let ask = flow.restore_ask(&restore_dav(), T0).unwrap();
+        assert_eq!(ask.warning, Some(prompt::KIND_WARNING));
+        assert!(ask.text().contains("S3: bucket privacynotes at nas.example.net:9000, key PN7QK3M2H8XD4T6W"), "{}", ask.text());
+        // A script drops the pin first: the kind, host and port kept still show.
+        flow.remove(&env).unwrap();
+        let ask = flow.restore_ask(&restore_dav(), T0).unwrap();
+        assert_eq!(ask.warning, Some(prompt::KIND_WARNING));
+        assert!(ask.text().contains("S3: nas.example.net:9000"), "{}", ask.text());
+        // A fresh device asks as before.
+        assert_eq!(Flow::load(Disk::default()).restore_ask(&restore_dav(), T0).unwrap().warning, None);
+    }
+
+    #[test]
     fn a_sign_out_ends_a_restore_too() {
         let (env, now) = (Fake::new(true), Instant::now());
         let mut flow = Flow::load(Disk::default());
@@ -1807,7 +1825,7 @@ mod tests {
         let (id, ask, left) = asks(flow.restore_watch(ask_at, T0)).expect("the ask is due");
         assert_eq!(left, RESTORE_ASK_BEFORE);
         assert_eq!((ask.kind, ask.field, ask.heading, ask.action), (Kind::Confirm, "", "Restore from your storage", "Go on"));
-        assert_eq!(ask.rows, prompt::for_restore(&restore_s3()).rows);
+        assert_eq!(ask.rows, prompt::for_restore(&restore_s3(), Before::None).rows);
         assert!(ask.lead.contains("still running"), "{}", ask.lead);
         // Until the window is on the screen the ask is due at every look (another window may hold the gate).
         let minute = Duration::from_secs(60);

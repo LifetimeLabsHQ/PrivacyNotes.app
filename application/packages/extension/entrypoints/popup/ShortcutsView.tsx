@@ -9,9 +9,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Keyboard } from '@web/icons';
 import { Button } from '@web/ui/Button';
+import { Callout } from '@web/ui/feedback';
 import { Kbd } from '@web/ui/misc';
 import { SETTINGS_HELP } from '@web/settingsUI';
-import { openShortcutSettings, readShortcuts, SHORTCUT_COMMANDS, type ShortcutCommand, type Shortcuts } from '../../src/shortcuts';
+import { isMacOptionOnlyShortcut, openShortcutSettings, readShortcuts, SHORTCUT_COMMANDS, type ShortcutCommand, type Shortcuts } from '../../src/shortcuts';
 
 /** The browser's keys for the commands; empty until read. */
 export function useShortcuts(): Shortcuts {
@@ -31,6 +32,7 @@ const LABELS: Record<ShortcutCommand, string> = {
   'save-bookmark': 'manifest.commandSaveBookmark',
   'save-tabs': 'manifest.commandSaveTabs',
   'new-note': 'manifest.commandNewNote',
+  'add-login': 'manifest.commandAddLogin',
 };
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -45,6 +47,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function ShortcutsView() {
   const { t } = useTranslation('extension');
   const keys = useShortcuts();
+  const hasMacOption = SHORTCUT_COMMANDS.some((c) => isMacOptionOnlyShortcut(keys[c]));
   return (
     <div className="p-3 space-y-3">
       <div className="rounded-lg border border-divider bg-surface-2 px-3 shadow-xs">
@@ -58,6 +61,7 @@ export function ShortcutsView() {
           <Kbd>Space</Kbd>
         </Row>
       </div>
+      {hasMacOption && <Callout look="card" tone="warning">{t('shortcuts.macOptionHint')}</Callout>}
       <p className={SETTINGS_HELP}>{t('shortcuts.changeHint')}</p>
       <Button variant="primary" icon={<Keyboard aria-hidden="true" />} onClick={() => void openShortcutSettings()} className="w-full">
         {t('shortcuts.change')}

@@ -116,15 +116,16 @@ function usePasskeyRequest(id: string) {
       port.disconnect?.();
     };
   }, [id]);
-  // A window that closes with no answer answers the browser's prompt itself
-  // (review 6); the port stays as the background's backup.
+  // A toolbar popup or window closed without picking an action cancels the
+  // WebAuthn call (`NotAllowedError`) so the browser's native QR/security-key
+  // dialog does not hijack the page; the port stays as the background's backup.
   useEffect(() => {
     if (!req) return;
     const onHide = () => {
       if (answered.current) return;
       answered.current = true;
-      void answerTab(req, { kind: 'fallback' });
-      void finishRequest(req.id, true);
+      void answerTab(req, { kind: 'error', name: 'NotAllowedError' });
+      void finishRequest(req.id, 'close');
     };
     window.addEventListener('pagehide', onHide);
     return () => window.removeEventListener('pagehide', onHide);
@@ -213,12 +214,22 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
   const opts = req.options as WireCreateOptions;
   const stored = useMemo(() => logins.flatMap((l) => l.passkeys ?? []), [logins]);
   const already = excluded(stored, req.rpId, opts.excludeCredentials);
-  // Save to: the logins of the site's registrable domain, the one with the
-  // passkey's user name first; a login the copy does not hold yet is no target.
+  // Save to: the logins of the site's registrable domain (and of `rpId` for
+  // cross-origin Related Origin Requests), the one with the passkey's user
+  // name first; a login the copy does not hold yet is no target.
   const targets = useMemo(() => {
-    const list = loginsOfDomain(logins, req.origin).filter((l) => !isPendingItem(l.item));
+    const byId = new Map<string, LoginCopyEntry>();
+    for (const l of loginsOfDomain(logins, req.origin)) {
+      if (!isPendingItem(l.item)) byId.set(l.item, l);
+    }
+    if (req.relatedOrigin) {
+      for (const l of loginsOfDomain(logins, `https://${req.rpId}`)) {
+        if (!isPendingItem(l.item) && !byId.has(l.item)) byId.set(l.item, l);
+      }
+    }
+    const list = [...byId.values()];
     return [...list.filter((l) => l.username === opts.user.name), ...list.filter((l) => l.username !== opts.user.name)];
-  }, [logins, req.origin, opts.user.name]);
+  }, [logins, req.origin, req.rpId, req.relatedOrigin, opts.user.name]);
   const [target, setTarget] = useState<string>(() => targets.find((l) => l.username === opts.user.name)?.item ?? 'new');
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed' | 'unknown'>('idle');
   const ready = useClickGuard();
@@ -239,6 +250,7 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
       made = createSitePasskey({
         rpId: req.rpId,
         origin: req.origin,
+        relatedOriginVerified: req.relatedOrigin === true,
         challenge: bytes(opts.challenge),
         user: { id: bytes(opts.user.id), name: opts.user.name, displayName: opts.user.displayName },
         prf: !!opts.extensions?.prf,
@@ -251,7 +263,12 @@ export function PasskeySaveView({ req, logins, answer, handOff, other }: { req: 
     const login = targets.find((l) => l.item === target);
     const host = new URL(req.origin).host;
     const request = login
-      ? { item: login.item, set: {}, addPasskeys: [made.passkey], base: loginEditBase(login) }
+      ? {
+          item: login.item,
+          set: !login.username && opts.user.name ? { username: opts.user.name.slice(0, 1000) } : {},
+          addPasskeys: [made.passkey],
+          base: loginEditBase(login),
+        }
       : { set: { name: displayHost(req.origin) || host, url: req.origin, username: opts.user.name.slice(0, 1000) }, addPasskeys: [made.passkey] };
     const json = registrationResponseJson(made);
     const credential: WireCredential = {
@@ -347,6 +364,7 @@ export function PasskeyUseView({ req, logins, pulling = false, answer, other }: 
       const json = authenticationResponseJson(assertSitePasskey({
         passkey,
         origin: req.origin,
+        relatedOriginVerified: req.relatedOrigin === true,
         challenge: bytes(opts.challenge),
         prfEval: prfValues(opts.extensions?.prf?.eval),
         prfEvalByCredential: prfByCredential(opts.extensions?.prf),

@@ -43,8 +43,8 @@ export function quickAddToTaskReminder(
   };
 }
 
-const TASK_PARTS_FULL = ['date', 'time', 'repeat', 'priority'] as const;
-const TASK_PARTS_DATE_ONLY = ['date', 'repeat', 'priority'] as const;
+const TASK_PARTS_FULL = ['date', 'span', 'time', 'repeat', 'priority'] as const;
+const TASK_PARTS_DATE_ONLY = ['date', 'span', 'repeat', 'priority'] as const;
 
 export type QuickTaskCtx = {
   words: QuickAddWords;

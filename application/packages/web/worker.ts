@@ -110,7 +110,7 @@ const MISS_TTL = 24 * 60 * 60;
  * cached response headers change (e.g. CORS) so stale entries are not served
  * to the native apps, which read the proxy cross-origin from tauri://localhost.
  */
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 
 /**
  * The PrivacyTools.io listing badge, carrying our live star rating.
@@ -297,7 +297,7 @@ function rasterType(contentType: string): string | null {
 /** Upstream favicon sources. */
 const SOURCES = {
   ddg: (d: string) => `https://icons.duckduckgo.com/ip3/${encodeURIComponent(d)}.ico`,
-  google: (d: string) => `https://www.google.com/s2/favicons?sz=32&domain=${encodeURIComponent(d)}`,
+  google: (d: string) => `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(d)}`,
 } as const;
 
 type SourceKey = keyof typeof SOURCES;
@@ -568,6 +568,14 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     return Response.redirect(`${url.origin}${target}${url.search}`, 301);
   }
 
+  // ── /demo → https://try.privacynotes.app (301) ──────────────
+  // beta.privacynotes.app (Pages, no Worker) serves dist/demo.html at /demo.
+  // On the production hosts that share this bundle, send /demo straight to
+  // the dedicated demo host (no trailing slash).
+  if (url.pathname === '/demo') {
+    return Response.redirect(`https://${DEMO_HOST}${url.search}`, 301);
+  }
+
   // ── Policy pages moved off-site (301) ───────────────────────
   const offsite = OFFSITE[url.pathname];
   if (offsite) return Response.redirect(withEmptyFragment(offsite), 301);
@@ -775,6 +783,26 @@ async function handleFavicon(request: Request, url: URL, env: Env, ctx: Executio
 
   if (!domain || !DOMAIN_RE.test(domain) || domain.length > 253) {
     return new Response('Bad domain', { status: 400 });
+  }
+
+  // Serve our own site icon directly from ASSETS so vault entries pointing at
+  // privacynotes.app (or any subdomain) get the crisp PNG immediately without
+  // waiting on DuckDuckGo or Google to re-crawl us.
+  if (domain === APEX_HOST || domain.endsWith(`.${APEX_HOST}`)) {
+    const own = await env.ASSETS.fetch(new Request(`${url.origin}/icon-192.png`));
+    const ownType = rasterType(own.headers.get('content-type') || '');
+    if (own.ok && ownType) {
+      return new Response(request.method === 'HEAD' ? null : own.body, {
+        status: 200,
+        headers: {
+          'Content-Type': ownType,
+          'Cache-Control': 'private, no-store',
+          'Access-Control-Allow-Origin': '*',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'",
+        },
+      });
+    }
   }
 
   // Check edge cache first.
@@ -1107,7 +1135,7 @@ async function handleCampaignRoute(
   // open redirect.
   const home =
     url.hostname === DEMO_HOST
-      ? `https://${DEMO_HOST}/`
+      ? `https://${DEMO_HOST}`
       : `${APEX_ORIGIN}${localeSlugFor(request)}`;
 
   if (kind === 'dl') {

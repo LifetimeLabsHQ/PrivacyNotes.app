@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">在此设备上加密，并在你下次打开 PrivacyNotes 时添加到你的保险库。</string>
     <string name="pn_af_save_button">保存登录信息</string>
     <string name="pn_af_create_new_login">新建登录信息</string>
+    <string name="pn_af_save_and_fill">保存并填充</string>
+    <string name="pn_af_use_password">使用密码</string>
+    <string name="pn_af_password_rules_note">已按此网站的密码规则调整</string>
+    <string name="pn_af_password_too_long">密码最多 1,000 个字符。</string>
+    <string name="pn_af_update_existing_login">更新现有登录信息</string>
+    <string name="pn_af_uppercase_label">大写字母</string>
+    <string name="pn_af_lowercase_label">小写字母</string>
+    <string name="pn_af_open_privacy_notes_action">在 PrivacyNotes 中搜索或添加</string>
     <string name="pn_af_create_passkey_title">在 PrivacyNotes 中保存通行密钥？</string>
     <string name="pn_af_pin_app_confirm_title">将 App 关联到此登录信息？</string>
     <string name="pn_af_pin_app_confirm_body">将 {{package}} 的签名证书绑定到“{{name}}”，下次即可自动匹配。</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">2FA 验证码已复制</string>
     <string name="pn_af_create_passkey_button">保存通行密钥</string>
+    <string name="pn_af_add_login">添加登录信息</string>
+    <string name="pn_af_regenerate">重新生成</string>
+    <string name="pn_af_show_password">显示密码</string>
+    <string name="pn_af_hide_password">隐藏密码</string>
+    <string name="pn_af_generate_password">生成密码</string>
+    <string name="pn_af_length_label">长度</string>
+    <string name="pn_af_digits_label">数字</string>
+    <string name="pn_af_symbols_label">符号</string>
+    <string name="pn_af_password_placeholder">输入密码</string>
+    <string name="pn_af_update_title">更新已保存的密码？</string>
+    <string name="pn_af_update_button">更新密码</string>
     <string name="pn_af_active_one">已启用，{{count}} 条登录信息可离线使用</string>
     <string name="pn_af_active_other">已启用，{{count}} 条登录信息可离线使用</string>
 </resources>

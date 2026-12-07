@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Öppen källkod, granskningsbar",
     "headline": "<rotate /><br />En app.<stroke>Krypterad.</stroke>",
-    "headlineSr": "Dina anteckningar, uppgifter, lösenord, SSH-nycklar, kreditkort, dagbok, humör, mediciner, filer, kalender, kontakter, bokmärken, webbklippare och Markdown. En app. Krypterad.",
+    "headlineSr": "Dina anteckningar, uppgifter, rityta, lösenord, SSH-nycklar, kreditkort, dagbok, humör, mediciner, filer, kalender, kontakter, bokmärken, webbklippare och Markdown. En app. Krypterad.",
     "rotate": {
       "notes": "Dina <w>anteckningar</w>.",
       "tasks": "Dina <w>uppgifter</w>.",
+      "canvas": "Din <w>rityta</w>.",
       "vault": "Dina <w>lösenord</w>.",
       "sshKeys": "Dina <w>SSH-nycklar</w>.",
       "cards": "Dina <w>kreditkort</w>.",
@@ -40,7 +41,7 @@
       "clipper": "Din <w>webbklippare</w>.",
       "markdown": "Din <w>Markdown</w>."
     },
-    "subhead": "Anteckningar, uppgifter, lösenord, dagbok, filer, kalender, kontakter och bokmärken, med uppföljning av humör och medicin. En privat app.",
+    "subhead": "Anteckningar, uppgifter, rityta, lösenord, dagbok, filer, kalender, kontakter och bokmärken, med uppföljning av humör och medicin. En privat app.",
     "tryDemo": "Testa demot",
     "microcopy": "Gratis för alltid. Inget kreditkort. Logga in med Google, Apple, GitHub eller bara en återställningsfras.",
     "alreadyHaveVault": "Har du redan ett valv? Logga in",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "De bästa dagarna följer på 7 h sömn"
+    },
+    "canvas": {
+      "meta": "Tankekarta · 5 noder",
+      "root": "Resa till Lissabon",
+      "b1": "Rutter",
+      "b2": "Mat",
+      "b3": "Packning",
+      "b4": "Kartor",
+      "step1": "Välj datum",
+      "step2": "Boka boende",
+      "step3": "Packa väskorna"
+    },
+    "spaces": {
+      "label": "Aktivt utrymme"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Tankekartor, flödesscheman, tavlor, moodboards, Excalidraw-teckningar och frihandsklotter. Krypterade på din enhet, sökbara och gratis i alla planer.",
+    "modesLabel": "Förhandsvisningslägen för ritytan",
+    "freeBadge": "Gratis i alla planer",
+    "mindRoot": "Lanseringsplan",
+    "mindBranch1": "UX",
+    "mindBranch2": "Dokumentation",
+    "mindBranch3": "QA",
+    "mindBranch4": "Release",
+    "flowStart": "Ny idé",
+    "flowCheck": "Tydlig avgränsning?",
+    "flowYes": "Bygg det",
+    "flowNo": "Skissa först",
+    "moodNoteTitle": "Varmt papper",
+    "moodNoteBody": "Mjukt bläck, skarpa kanter, lugn kontrast.",
+    "moodTask1": "Välj palett",
+    "moodTask2": "Testa mörkt läge",
+    "moodDoodleLabel": "Frihand"
+  },
+  "spaces": {
+    "tileName": "Flera utrymmen",
+    "tileBlurb": "Dela upp ditt bibliotek i upp till 6 anpassningsbara utrymmen med egna namn, ikoner, filtrerade kalendrar och färgteman. Ett krypterat bibliotek, en vy i taget.",
+    "switcherLabel": "Förhandsgranska ett utrymme",
+    "chipSix": "Upp till 6 utrymmen",
+    "chipIcons": "Egna ikoner",
+    "chipThemes": "Teman per utrymme",
+    "chipCalendars": "Filtrerade kalendrar",
+    "chipHide": "Dölj utan att radera",
+    "chipOneKey": "Ett krypterat bibliotek",
+    "study": "Studier",
+    "sideProject": "Sidoprojekt",
+    "foldersLabel": "Synliga mappar",
+    "calendarLabel": "Kalenderfilter",
+    "themeLabel": "Utrymmets tema",
+    "footerNote": "Samma krypterade bibliotek · vyfilter i Pro",
+    "allFolders": "Hem, Recept, Q4-lansering, Kunder, Läsning, Lissabon",
+    "allEvent": "Alla prenumererade kalendrar + utrymmesprickar",
+    "allTheme": "Standardtema",
+    "personalFolders": "Hem, Recept, Osorterade",
+    "personalEvent": "Tandläkare · 09:30",
+    "personalTheme": "Varm grädde",
+    "workFolders": "Q4-lansering, Kunder, Fakturor",
+    "workEvent": "Teamavstämning · 14:00",
+    "workTheme": "Skifferblå",
+    "studyFolders": "Biologi, Flashcards, Artiklar",
+    "studyEvent": "Labbseminarium · 11:00",
+    "studyTheme": "Skogsgrön",
+    "sideProjectFolders": "Roadmap, Skisser, Releaser",
+    "sideProjectEvent": "Betaversion · fre",
+    "sideProjectTheme": "Bärnstenspapper",
+    "travelFolders": "Lissabon, Flyg, Packning",
+    "travelEvent": "Flyg · fre 08:40",
+    "travelTheme": "Havsturkos"
   },
   "announcement": {
     "ossText": "Nu öppen källkod: hela klientkoden. Webb, desktop och mobil.",
@@ -136,6 +205,24 @@
     "sampleTask2": "Skissa på blogginlägget",
     "sampleTag": "#pyssel",
     "saving": "Sparar"
+  },
+  "sweep": {
+    "kicker": "Före och efter",
+    "heading": "20 appar från Big Tech. Eller EN.",
+    "sub": "Fortsätt skrolla för att sopa ner dem i papperskorgen.",
+    "countApps_other": "{{count}} appar",
+    "trashCount": "Papperskorgen ({{count}})",
+    "afterBody": "En app i stället för tjugo, krypterad på din enhet. Gratis för alltid, eller Pro en gång.",
+    "afterBadge": "20 appar från Big Tech flyttade till papperskorgen",
+    "running_other": "{{count}} appar igång",
+    "trashAria": "Växla mellan före och efter",
+    "catBackups": "Säkerhetskopior",
+    "catPdf": "PDF-redigerare",
+    "catPageScan": "Sidskanning",
+    "catVoice": "Röstanteckningar",
+    "catGpx": "GPX-rutter",
+    "running_one": "{{count}} app igång",
+    "countApps_one": "{{count}} app"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI, för AI-agenter",
@@ -353,7 +440,7 @@
   },
   "pricing": {
     "freeSubLabel": "Inget kreditkort krävs, ingen tidsgräns.",
-    "freeAllPillars": "Anteckningar, uppgifter, lösenord, dagbok, filer, kalender, kontakter och bokmärken, med uppföljning av humör och medicin",
+    "freeAllPillars": "Anteckningar, uppgifter, rityta, lösenord, dagbok, filer, kalender, kontakter och bokmärken, med uppföljning av humör och medicin",
     "freeSync": "Synk mellan 2 enheter",
     "freeVault": "50 MB lagring, upp till 5 MB per fil",
     "freeImport": "Import och export, inklusive Keep och Obsidian",
@@ -444,10 +531,13 @@
     "usKicker": "Allt i en app, krypterat på din enhet.",
     "usFreeBig": "gratis för alltid",
     "usProOnce": "en gång, din för livet",
-    "usProLine": "Alla enheter, 50 versioner av varje anteckning, PIN-låsta anteckningar, insikter om välmående och 1 GB lagring (20x gratisplanen). Mer utrymme från ${{price}} om året, det enda vi tar betalt för per år."
+    "usProLine": "Alla enheter, upp till 6 anpassningsbara utrymmen, 50 versioner av varje anteckning, PIN-låsta anteckningar, insikter om välmående och 1 GB lagring (20x gratisplanen). Mer lagring från ${{price}} om året, det enda vi tar betalt för per år."
   },
   "extras": {
     "kicker": "Och dessutom",
+    "canvasBoards": "Tankekartor, flödesscheman och tavlor",
+    "freehandDoodles": "Teckningar och frihandsklotter",
+    "multipleSpaces": "Upp till 6 anpassningsbara utrymmen",
     "fileVault": "Krypterat filvalv",
     "passwordVault": "Lösenordsvalv",
     "cardStorage": "Lagring av kreditkort",

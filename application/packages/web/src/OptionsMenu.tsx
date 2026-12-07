@@ -10,11 +10,12 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useEscapeToClose } from './useEscapeToClose';
+import { useIsSmallScreen } from './useIsMobile';
 import { usePopoverPosition } from './usePopoverPosition';
 import { CaretRight } from './icons';
 import { ProBadge } from './proMark';
 import { isTouchOnly } from './touchOnly';
-import { Kbd } from './ui/misc';
+import { Kbd, PhoneSheet } from './ui/misc';
 
 export { ProBadge };
 
@@ -26,6 +27,7 @@ export function OptionsMenu({
   onEscape,
   align = 'end',
   className = 'w-80',
+  footer,
   children,
 }: {
   anchorRef: RefObject<HTMLElement | null>;
@@ -39,30 +41,34 @@ export function OptionsMenu({
   align?: 'start' | 'end';
   /** The menu's width. */
   className?: string;
+  /** Optional footer pinned below the scrolling body (e.g. Details, Archive, Delete). */
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   useEscapeToClose(onEscape ?? onClose);
   const ref = useRef<HTMLDivElement | null>(null);
+  const isPhone = useIsSmallScreen();
   // Dropdown at its anchor. The hook measures the menu (which changes height
   // as items toggle or views switch) and keeps it on-screen, flipping above
   // when there's no room below, placing beside a mid-screen trigger when the
   // full menu fits in the viewport (GitHub #1047), and shrinking to scroll
   // when the viewport itself is shorter than the menu (GitHub #707).
-  const pos = usePopoverPosition(true, anchorRef, ref, { align, shrink: true, contentKey: view });
+  const pos = usePopoverPosition(!isPhone, anchorRef, ref, { align, shrink: true, contentKey: view });
 
-  // Close on outside pointerdown. Anchor clicks are ignored so the
-  // "..." button can toggle without a re-open flicker.
+  // Close on outside pointerdown (desktop popover only; PhoneSheet owns backdrop dismiss on phones).
   useEffect(() => {
+    if (isPhone) return;
     function handler(e: PointerEvent) {
       const target = e.target as Node | null;
       if (!target) return;
       if (ref.current && ref.current.contains(target)) return;
       if (anchorRef.current && anchorRef.current.contains(target)) return;
+      if (target instanceof Element && target.closest('[data-pn-popover]')) return;
       onClose();
     }
     window.addEventListener('pointerdown', handler, true);
     return () => window.removeEventListener('pointerdown', handler, true);
-  }, [onClose, anchorRef]);
+  }, [isPhone, onClose, anchorRef]);
 
   // Focus moves into the menu on open and on every view change, so the
   // arrow keys below have somewhere to start. The container takes it, not
@@ -89,6 +95,21 @@ export function OptionsMenu({
   }
 
 
+  if (isPhone) {
+    return (
+      <PhoneSheet
+        onClose={onClose}
+        label={label}
+        panelRef={ref}
+        panelProps={{ 'data-pn-options-menu': '', tabIndex: -1, onKeyDown }}
+        bodyClassName="divide-y divide-divider"
+        footer={footer}
+      >
+        {children}
+      </PhoneSheet>
+    );
+  }
+
   return createPortal(
     <div
       ref={ref}
@@ -97,7 +118,7 @@ export function OptionsMenu({
       tabIndex={-1}
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={`fixed z-50 ${className} max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain rounded-xl border border-divider bg-surface-2 shadow-lg outline-none divide-y divide-divider`}
+      className={`fixed z-50 ${className} max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] ${footer ? 'flex flex-col overflow-hidden' : 'overflow-y-auto overscroll-contain divide-y divide-divider'} rounded-xl border border-divider bg-surface-2 shadow-lg outline-none`}
       style={{
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,
@@ -105,7 +126,18 @@ export function OptionsMenu({
         visibility: pos ? 'visible' : 'hidden',
       }}
     >
-      {children}
+      {footer ? (
+        <>
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-divider">
+            {children}
+          </div>
+          <div className="shrink-0 border-t border-divider">
+            {footer}
+          </div>
+        </>
+      ) : (
+        children
+      )}
     </div>,
     document.body,
   );
@@ -142,6 +174,24 @@ export function Group({ children }: { children: React.ReactNode }) {
   return <div className="py-1">{children}</div>;
 }
 
+/** The compact switch pill drawn at the end of a `ToggleItem` or menu toggle card. */
+export function ToggleTrack({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-100 ${
+        checked ? 'bg-accent-fill' : 'bg-pn-muted/35'
+      }`}
+    >
+      <span
+        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-100 ${
+          checked ? 'translate-x-4 rtl:-translate-x-4' : 'translate-x-0.5 rtl:-translate-x-0.5'
+        }`}
+      />
+    </span>
+  );
+}
+
 export function ToggleItem({
   label,
   icon,
@@ -161,18 +211,7 @@ export function ToggleItem({
       <span className={`shrink-0 ${TONE_TEXT.accent}`}>{icon}</span>
       <span className="flex-1 min-w-0 truncate">{label}</span>
       {pro && <ProBadge />}
-      <span
-        aria-hidden
-        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-100 ${
-          checked ? 'bg-accent-fill' : 'bg-pn-muted/35'
-        }`}
-      >
-        <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform duration-100 ${
-            checked ? 'translate-x-4 rtl:-translate-x-4' : 'translate-x-0.5 rtl:-translate-x-0.5'
-          }`}
-        />
-      </span>
+      <ToggleTrack checked={checked} />
     </button>
   );
 }

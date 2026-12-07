@@ -117,6 +117,11 @@ export type ColumnColor = keyof typeof COLUMN_COLORS;
  *  section where grouped completed tasks live. */
 export const COMPLETED_FOLD_META = 'completed';
 
+/** True when a callout's canonical type and metadata mark a grouped Completed fold. */
+export function isCompletedFoldCallout(type: unknown, meta: unknown): boolean {
+  return type === 'fold' && String(meta ?? '').toLowerCase() === COMPLETED_FOLD_META;
+}
+
 export function isColumnColor(key: string | null | undefined): key is ColumnColor {
   return !!key && Object.prototype.hasOwnProperty.call(COLUMN_COLORS, key);
 }

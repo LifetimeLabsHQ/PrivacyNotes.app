@@ -13,7 +13,7 @@ export type SupportStorageSummary = {
 };
 
 function compactSize(bytes: number): string {
-  return formatBytes(bytes).replace(/\.0(\s)/, '$1').replace(/\s+/g, '');
+  return formatBytes(bytes).replace(/\.0+(\s)/, '$1').replace(/\s+/g, '');
 }
 
 /**
@@ -50,8 +50,12 @@ function breadcrumbLine(b: Breadcrumb): string {
   return `  ${t}  ${String(cleanValue(event))}${detail}`;
 }
 
+function safeIso(ms: number): string {
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : 'invalid';
+}
+
 function faultLine(f: SyncFault): string {
-  const at = new Date(f.at).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const at = safeIso(f.at).replace(/\.\d{3}Z$/, 'Z');
   const cols = [
     f.step.padEnd(11),
     String(f.status ?? '-').padEnd(4),
@@ -73,6 +77,7 @@ export function buildSupportReport(input: {
   ownStorage?: boolean;
   unsynced: number;
   pendingUploads: number;
+  refusedUploads?: number;
   lastOkAt: number | null;
   /** The notes the last pass could not push. */
   failed: ReadonlyArray<{ id: string; reason: PushFailureReason; chars: number }>;
@@ -101,14 +106,15 @@ export function buildSupportReport(input: {
     ...(storageLine ? [storageLine] : []),
     `Unsynced notes: ${input.unsynced}`,
     `Pending file uploads: ${input.pendingUploads}`,
-    `Last sync: ${input.lastOkAt !== null ? new Date(input.lastOkAt).toISOString() : 'never'}`,
+    ...(input.refusedUploads ? [`Refused file uploads: ${input.refusedUploads}`] : []),
+    `Last sync: ${input.lastOkAt !== null ? safeIso(input.lastOkAt) : 'never'}`,
     ...(failed.length > 0
       ? ['', 'Not backed up:', ...failed.map((f) => `  ${f.id.slice(0, 8)}  ${f.reason}  ${f.chars} chars`)]
       : []),
     '',
     'Recent passes (newest first):',
     ...[...passes].reverse().map((e) =>
-      `  ${new Date(e.at).toISOString()}  ${e.ok ? 'ok' : 'FAILED'}  up=${e.up} down=${e.down}${e.failed ? ` failed=${e.failed}` : ''}${e.halted ? ` halted=${e.halted.reason}:${e.halted.unreached}` : ''}${(e.n ?? 1) > 1 ? ` x${e.n}` : ''}  ${e.ms}ms`,
+      `  ${safeIso(e.at)}  ${e.ok ? 'ok' : 'FAILED'}  up=${e.up} down=${e.down}${e.failed ? ` failed=${e.failed}` : ''}${e.halted ? ` halted=${e.halted.reason}:${e.halted.unreached}` : ''}${(e.n ?? 1) > 1 ? ` x${e.n}` : ''}  ${e.ms}ms`,
     ),
     '',
     'Recent failures (newest first):',

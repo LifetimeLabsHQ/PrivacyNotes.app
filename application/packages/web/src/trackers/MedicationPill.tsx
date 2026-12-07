@@ -688,7 +688,7 @@ function MedicationTimeMenu({
             label={t('shell:quickAdd.syntax.time.label')}
             onDraft={(v) => { draftTimeRef.current = v; }}
             onCommit={handleCommit}
-            className="w-[5.5rem] h-8 rounded-md border border-divider bg-track px-2 text-body text-pn tabular-nums text-center focus:border-accent outline-none"
+            className="w-[6.75rem] h-8 rounded-md border border-divider bg-track ps-2.5 text-body text-pn tabular-nums focus:border-accent outline-none"
           />
         </div>
       </Group>

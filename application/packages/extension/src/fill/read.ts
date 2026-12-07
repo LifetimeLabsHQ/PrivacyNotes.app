@@ -12,6 +12,7 @@ const MAX_INPUTS = 300;
 const MAX_ROOTS = 6;
 const MAX_TEXT = 200;
 const MAX_NEAR_TEXT = 80;
+const MAX_AFTER_TEXT = 40;
 // Spec: docs/internal/plans/click-to-fill.md (section 3.5)
 const MIN_WIDTH = 20;
 const MIN_HEIGHT = 8;
@@ -23,9 +24,64 @@ const COVER_SLACK = 1;
 const COVER_MIN_ALPHA = 0.5;
 
 const FIELD_TYPES = new Set(['text', 'email', 'tel', 'number', 'url', 'password']);
+const IDENTITY_INPUT_TYPES = new Set(['text', 'email', 'tel', 'number', 'url', 'date']);
 const DEV_ATTRS = ['data-testid', 'data-test', 'data-qa', 'data-cy', 'data-name', 'data-field', 'formcontrolname'];
+const SHADOW_HOST_TAGS = new Set(['div', 'span', 'section', 'article', 'aside', 'main', 'header', 'footer', 'nav', 'p', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+const ZERO_CLIP = /^(?:inset\(\s*(?:50|100)%|(?:circle|ellipse)\(\s*0(?:px|%)?\b|polygon\(\s*0(?:px|%)?\s+0(?:px|%)?(?:\s*,\s*0(?:px|%)?\s+0(?:px|%)?)*\s*\))/i;
+const ZERO_RECT = /^rect\(\s*([\d.-]+)(?:px)?[,\s]+([\d.-]+)(?:px)?[,\s]+([\d.-]+)(?:px)?[,\s]+([\d.-]+)(?:px)?\s*\)$/i;
+const AFTER_STOP = new Set(['button', 'a', 'input', 'select', 'textarea', 'form', 'table', 'iframe', 'script', 'style']);
 const HEADINGS = 'h1,h2,h3,legend,[role="heading"]';
 const BUTTONS = 'button,input[type="submit"],[role="button"]';
+
+const ORIG_AUTO_KEY = '__pnOrigAutocomplete';
+/** Unrecognized non-"off" token so Chromium suppresses address/email and
+ *  conditional WebAuthn popups while PrivacyNotes's inline menu is active. */
+export const SUPPRESSED_AUTOCOMPLETE = 'pn-autofill-off';
+
+function origAutoMap(): WeakMap<Element, string | null> {
+  const g = globalThis as Record<string, unknown>;
+  let m = g[ORIG_AUTO_KEY] as WeakMap<Element, string | null> | undefined;
+  if (!(m instanceof WeakMap)) {
+    m = new WeakMap<Element, string | null>();
+    g[ORIG_AUTO_KEY] = m;
+  }
+  return m;
+}
+
+/** Read an element's original `autocomplete` value even while temporarily
+ *  suppressed by the inline autofill menu (shared across isolated-world scripts). */
+export function originalAutocomplete(node: Element): string {
+  const m = (globalThis as Record<string, unknown>)[ORIG_AUTO_KEY];
+  if (m instanceof WeakMap && m.has(node)) {
+    return (m.get(node) as string | null) ?? '';
+  }
+  return node.getAttribute('autocomplete') ?? '';
+}
+
+/** Temporarily replace `autocomplete` on a qualifying input so Chrome's native
+ *  autofill dropdown does not paint over PrivacyNotes's inline menu. */
+export function suppressNativeAutocomplete(input: HTMLInputElement): void {
+  const map = origAutoMap();
+  if (!map.has(input)) {
+    map.set(input, input.getAttribute('autocomplete'));
+  }
+  if (input.getAttribute('autocomplete') !== SUPPRESSED_AUTOCOMPLETE) {
+    input.setAttribute('autocomplete', SUPPRESSED_AUTOCOMPLETE);
+  }
+}
+
+/** Restore the input's original `autocomplete` attribute if still ours. */
+export function restoreNativeAutocomplete(input: HTMLInputElement | null): void {
+  if (!input) return;
+  const map = origAutoMap();
+  if (!map.has(input)) return;
+  const orig = map.get(input);
+  map.delete(input);
+  if (input.getAttribute('autocomplete') === SUPPRESSED_AUTOCOMPLETE) {
+    if (orig == null) input.removeAttribute('autocomplete');
+    else input.setAttribute('autocomplete', orig);
+  }
+}
 
 /** The standard `autocomplete` tokens: they are read as roles, not as words. */
 const KNOWN_AUTO =
@@ -33,6 +89,8 @@ const KNOWN_AUTO =
 /** The tokens for a person, an address or a payment detail. */
 const PERSON_AUTO =
   /^(name|honorific-(prefix|suffix)|(given|additional|family)-name|nickname|organization(-title)?|street-address|address-(line[123]|level[1234])|country(-name)?|postal-code|transaction-.+|language|bday(-.+)?|sex|url|photo|impp)$/;
+
+export type FormControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
 export interface Box {
   x: number;
@@ -75,13 +133,50 @@ export interface Group {
   form: HTMLFormElement | null;
   fields: Field[];
   hidden: HiddenValue[];
-  /** The form's own names and its `action` path; empty for formless fields. */
+  /** The form's id, name, aria-label and `action` path; empty for formless fields. */
   formText: Prepared;
+  /** The form's CSS class list, tested only against full-word patterns so
+   *  CSS-in-JS hash tokens never misfire on short words. */
+  formClass: Prepared;
 }
 
 export interface Page {
   fields: Field[];
   groups: Group[];
+  /** Document title and URL path: fallback sign-in/sign-up hint only on
+   *  single-group pages whose own context names neither. */
+  pageContext: Prepared;
+}
+
+export interface ControlField {
+  el: FormControl;
+  index: number;
+  tag: 'input' | 'select' | 'textarea';
+  type: string;
+  auto: string[];
+  dev: Prepared;
+  idName: Prepared;
+  human: Prepared;
+  /** Raw placeholder attribute from the control or its custom-element host. */
+  placeholder: string;
+  /** Placeholder text from a <select>'s empty/disabled first option, if any. */
+  selectHint: Prepared;
+  usable: boolean;
+  visible: boolean;
+  box: Box;
+  group: IdentityGroup;
+}
+
+export interface IdentityGroup {
+  form: HTMLFormElement | null;
+  fields: ControlField[];
+  formText: Prepared;
+  formClass: Prepared;
+}
+
+export interface IdentityPage {
+  fields: ControlField[];
+  groups: IdentityGroup[];
 }
 
 const cut = (text: string | null | undefined, max = MAX_TEXT): string => (text ?? '').trim().slice(0, max);
@@ -89,7 +184,7 @@ const cut = (text: string | null | undefined, max = MAX_TEXT): string => (text ?
 /** An open root, or a closed one through the door each browser gives an extension. */
 function shadowOf(el: Element): ShadowRoot | null {
   if (el.shadowRoot) return el.shadowRoot;
-  if (!el.localName.includes('-')) return null;
+  if (!el.localName.includes('-') && !SHADOW_HOST_TAGS.has(el.localName)) return null;
   try {
     const dom = (globalThis as { chrome?: { dom?: { openOrClosedShadowRoot?: (e: Element) => ShadowRoot | null } } }).chrome?.dom;
     return dom?.openOrClosedShadowRoot?.(el) ?? (el as { openOrClosedShadowRoot?: ShadowRoot | null }).openOrClosedShadowRoot ?? null;
@@ -112,8 +207,24 @@ function collect(root: Document | ShadowRoot, depth: number, out: HTMLInputEleme
   }
 }
 
+function collectControls(root: Document | ShadowRoot, depth: number, out: FormControl[]): void {
+  const doc = root.ownerDocument ?? (root as Document);
+  const walker = doc.createTreeWalker(root, 1);
+  for (let node = walker.nextNode(); node && out.length < MAX_INPUTS; node = walker.nextNode()) {
+    const el = node as Element;
+    if (el.localName === 'input') {
+      if (IDENTITY_INPUT_TYPES.has((el as HTMLInputElement).type)) out.push(el as HTMLInputElement);
+    } else if (el.localName === 'select' || el.localName === 'textarea') {
+      out.push(el as HTMLSelectElement | HTMLTextAreaElement);
+    } else if (depth < MAX_ROOTS) {
+      const shadow = shadowOf(el);
+      if (shadow) collectControls(shadow, depth + 1, out);
+    }
+  }
+}
+
 /** The form of a field, also when the form is outside the field's shadow root. */
-function formOf(el: HTMLInputElement): HTMLFormElement | null {
+function formOf(el: FormControl): HTMLFormElement | null {
   if (el.form) return el.form;
   for (let node: Element | null = el; node; ) {
     const form = node.closest('form');
@@ -123,40 +234,137 @@ function formOf(el: HTMLInputElement): HTMLFormElement | null {
   return null;
 }
 
-/** The nearest text before a field with no label of any kind. It stops at
- *  another field: that text is the other field's. */
-function textBefore(el: Element): string {
-  let node: Element | null = el;
-  for (let up = 0; up < 2 && node; up++) {
-    for (let s = node.previousSibling; s; s = s.previousSibling) {
-      if (s.nodeType === 1) {
-        const sib = s as Element;
-        if (sib.localName === 'input' || sib.querySelector('input,select,textarea')) return '';
+/** Direct previous sibling text inside the same parent. */
+function prevSiblingText(el: Element): string {
+  for (let s = el.previousSibling; s; s = s.previousSibling) {
+    if (s.nodeType === 1) {
+      const sib = s as Element;
+      if (
+        sib.localName === 'input' ||
+        sib.localName === 'select' ||
+        sib.localName === 'textarea' ||
+        sib.querySelector('input,select,textarea')
+      ) {
+        return '';
       }
-      const text = (s.textContent ?? '').trim();
-      if (text) return text.slice(-MAX_NEAR_TEXT);
     }
+    const text = (s.textContent ?? '').trim();
+    if (text) return text.slice(-MAX_NEAR_TEXT);
+  }
+  return '';
+}
+
+/** A floating CSS label placed right after the input (`<input placeholder=" "><span>Email</span>`).
+ *  Stops at controls, links ("Forgot password?"), buttons ("Show password") and live error regions. */
+function textAfter(el: Element): string {
+  for (let s = el.nextSibling; s; s = s.nextSibling) {
+    if (s.nodeType === 1) {
+      const sib = s as Element;
+      if (
+        AFTER_STOP.has(sib.localName) ||
+        sib.getAttribute('role') === 'button' ||
+        sib.getAttribute('role') === 'alert' ||
+        sib.hasAttribute('aria-live') ||
+        sib.querySelector('input,select,textarea,button,a,[role="button"]')
+      ) {
+        return '';
+      }
+    }
+    const text = (s.textContent ?? '').trim();
+    if (text) return text.length <= MAX_AFTER_TEXT ? text : '';
+  }
+  return '';
+}
+
+/** Label text in a table layout: the cell immediately to the left in the same
+ *  row, or the column header at the same `cellIndex` in the row above or `<thead>`. */
+function tableLabel(el: Element): string {
+  const td = el.closest('td');
+  if (!td) return '';
+  const cleanCell = (cell: Element | null | undefined): string => {
+    if (!cell || cell.querySelector('input,select,textarea,button,a')) return '';
+    return cut(cell.textContent, MAX_NEAR_TEXT);
+  };
+  const left = cleanCell(td.previousElementSibling);
+  if (left) return left;
+  const col = td.cellIndex;
+  if (col < 0) return '';
+  const tr = td.closest('tr');
+  const prevRow = tr?.previousElementSibling as HTMLTableRowElement | null;
+  const fromPrev = prevRow?.localName === 'tr' ? cleanCell(prevRow.cells?.[col]) : '';
+  if (fromPrev) return fromPrev;
+  const table = tr?.closest('table');
+  const headRows = table?.tHead?.rows;
+  const lastHead = headRows?.length ? headRows[headRows.length - 1] : null;
+  return cleanCell(lastHead?.cells?.[col]);
+}
+
+/** The nearest text before a field with no label of any kind. It stops at
+ *  another field, a form or body: that text is another field's. */
+function textBefore(el: Element): string {
+  let node: Element | null = el.parentElement;
+  for (let up = 0; up < 2 && node && node.localName !== 'form' && node.localName !== 'body'; up++) {
+    const text = prevSiblingText(node);
+    if (text) return text;
     node = node.parentElement;
   }
   return '';
 }
 
-function humanText(el: HTMLInputElement): string {
+function ownHumanText(el: Element, isHost: boolean): string[] {
   const root = el.getRootNode() as Document | ShadowRoot;
   const parts: string[] = [];
-  const labels = Array.from(el.labels ?? []);
+  const control =
+    el.localName === 'input' || el.localName === 'select' || el.localName === 'textarea' ? (el as FormControl) : null;
+  const labels = control ? Array.from(control.labels ?? []) : [];
   for (const label of labels) parts.push(cut(label.textContent));
-  if (!labels.length && el.id) {
-    for (const label of Array.from(root.querySelectorAll('label[for]'))) {
-      if (label.getAttribute('for') === el.id) parts.push(cut(label.textContent));
+  if (!labels.length) {
+    const id = el.id;
+    const name = control?.getAttribute('name') ?? '';
+    if (id || name) {
+      let matchedId = false;
+      const byName: string[] = [];
+      for (const label of Array.from(root.querySelectorAll('label[for]'))) {
+        const f = label.getAttribute('for');
+        if (id && f === id) {
+          parts.push(cut(label.textContent));
+          matchedId = true;
+        } else if (!id && name && f === name) {
+          byName.push(cut(label.textContent));
+        }
+      }
+      if (!matchedId && byName.length) parts.push(...byName);
+    }
+    if (!parts.length) {
+      const wrap = el.closest('label');
+      if (wrap) parts.push(cut(wrap.textContent));
     }
   }
   for (const id of (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)) {
     parts.push(cut(root.getElementById?.(id)?.textContent));
   }
-  parts.push(cut(el.getAttribute('aria-label')), cut(el.getAttribute('placeholder')), cut(el.getAttribute('title')));
-  const text = parts.filter(Boolean).join(' ');
-  return text || textBefore(el);
+  if (isHost) parts.push(cut(el.getAttribute('label')));
+  parts.push(
+    cut(el.getAttribute('aria-label')),
+    cut(el.getAttribute('data-label')),
+    cut(el.getAttribute('placeholder')),
+    cut(el.getAttribute('title')),
+  );
+  return parts.filter(Boolean);
+}
+
+function humanText(el: FormControl, hosts: readonly Element[]): string {
+  const parts = ownHumanText(el, false);
+  for (const host of hosts) parts.push(...ownHumanText(host, true));
+  const text = parts.join(' ');
+  if (text) return text;
+  const anchor = hosts[hosts.length - 1] ?? el;
+  const dd = anchor.closest('dd');
+  if (dd?.previousElementSibling?.localName === 'dt') {
+    const dt = cut(dd.previousElementSibling.textContent, MAX_NEAR_TEXT);
+    if (dt) return dt;
+  }
+  return prevSiblingText(anchor) || textAfter(anchor) || tableLabel(anchor) || textBefore(anchor);
 }
 
 function parentOf(el: Element): Element | null {
@@ -187,24 +395,45 @@ function alphaOf(color: string): number {
 }
 
 /**
- * Shown at all: not `display: none`, not hidden, not transparent. The
- * opacity counts up the whole parent chain, a `filter: opacity()` with it:
- * a planted form under a parent at 0.01 is as hidden as a field at 0.01,
- * and `checkVisibility` sees only a parent at exactly 0 (beta #217).
+ * Shown at all: not `display: none`, not hidden, not transparent, not clipped
+ * away by `clip-path` or a collapsed `overflow: hidden` ancestor. The opacity
+ * counts up the whole parent chain, a `filter: opacity()` with it: a planted
+ * form under a parent at 0.01 is as hidden as a field at 0.01, and
+ * `checkVisibility` sees only a parent at exactly 0 (beta #217).
  */
-function rendered(el: HTMLElement): boolean {
+function rendered(el: HTMLElement, box: Box): boolean {
   const view = el.ownerDocument.defaultView;
   if (!view) return false;
   const check = (el as { checkVisibility?: (o: object) => boolean }).checkVisibility;
   const native = typeof check === 'function';
   if (native && !check.call(el, { opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })) return false;
   let shown = 1;
+  let crossedFixed = false;
   for (let a: Element | null = el; a; a = parentOf(a)) {
     const style = view.getComputedStyle(a);
     // A browser without checkVisibility (the unit tests' jsdom).
     if (!native && (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse' || a.hasAttribute('hidden'))) return false;
+    if (style.clipPath && ZERO_CLIP.test(style.clipPath)) return false;
+    if ((style.position === 'absolute' || style.position === 'fixed') && style.clip) {
+      const rect = ZERO_RECT.exec(style.clip);
+      if (rect && (Number(rect[2]) <= Number(rect[4]) || Number(rect[3]) <= Number(rect[1]))) return false;
+    }
     shown *= opacityOf(style);
     if (shown < MIN_OPACITY) return false;
+    if (a !== el && !crossedFixed && style.display !== 'contents' && a.localName !== 'html' && a.localName !== 'body') {
+      const clipX = style.overflowX === 'hidden' || style.overflowX === 'clip';
+      const clipY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+      if (clipX || clipY) {
+        const ar = a.getBoundingClientRect();
+        if (clipX && ar.width < 2) return false;
+        if (clipY && ar.height < 2) return false;
+        if (style.position !== 'static') {
+          if (clipX && (box.x + box.width <= ar.left + 1 || box.x >= ar.right - 1)) return false;
+          if (clipY && (box.y + box.height <= ar.top + 1 || box.y >= ar.bottom - 1)) return false;
+        }
+      }
+    }
+    if (style.position === 'fixed') crossedFixed = true;
   }
   return true;
 }
@@ -214,33 +443,75 @@ function boxOf(el: Element): Box {
   return { x: r.left, y: r.top, width: r.width, height: r.height };
 }
 
+/** Pierce shadow roots from `doc.elementFromPoint` to reach the deepest element
+ *  at `(x, y)` (so overlays inside shadow roots are caught, and inputs or
+ *  floating labels inside shadow roots resolve directly). */
+function deepElementFromPoint(doc: Document, x: number, y: number): Element | null {
+  let hit = doc.elementFromPoint(x, y);
+  for (let depth = 0; hit && depth < MAX_ROOTS; depth++) {
+    const shadow = shadowOf(hit);
+    if (!shadow || typeof shadow.elementFromPoint !== 'function') break;
+    const inner = shadow.elementFromPoint(x, y);
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
+  return hit;
+}
+
+function hitsSelf(el: FormControl, hit: Element | null): boolean {
+  if (!hit) return false;
+  if (hit === el) return true;
+  // Fallback when a browser's shadow root does not expose elementFromPoint:
+  // the document answers with the outermost shadow host of what is there.
+  for (let host = (el.getRootNode() as ShadowRoot).host; host; host = (host.getRootNode() as ShadowRoot).host) {
+    if (host === hit) return true;
+  }
+  return false;
+}
+
 /** Nothing lies over the field where a person would click it. Asked only
  *  for a point inside the window; a field further down is asked again after
  *  it is scrolled into view, before the write. */
-function onTop(el: HTMLInputElement, box: Box): boolean {
+function onTop(el: FormControl, box: Box): boolean {
   const doc = el.ownerDocument;
   const view = doc.defaultView;
   if (!view || typeof doc.elementFromPoint !== 'function') return true;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   if (x < 0 || y < 0 || x > view.innerWidth || y > view.innerHeight) return true;
-  const top = doc.elementFromPoint(x, y);
-  if (!top || top === el) return true;
-  // The document answers with the outermost shadow host of what is there.
-  for (let host = (el.getRootNode() as ShadowRoot).host; host; host = (host.getRootNode() as ShadowRoot).host) {
-    if (host === top) return true;
-  }
+  const top = deepElementFromPoint(doc, x, y);
+  if (!top || hitsSelf(el, top)) return true;
   // Whatever it is, a thing that paints over the whole field hides it. A
   // box around the field paints under it.
   if (!top.contains(el) && hides(top, box)) return false;
-  // A floating label.
+  // A floating label (standard <label>, enclosing label, or aria-labelledby).
   if (Array.from(el.labels ?? []).some((label) => label === top || label.contains(top))) return true;
+  const wrap = el.closest('label');
+  if (wrap && (wrap === top || wrap.contains(top))) return true;
+  const root = el.getRootNode() as Document | ShadowRoot;
+  for (const id of (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean)) {
+    const lbl = root.getElementById?.(id);
+    if (lbl && (lbl === top || lbl.contains(top))) return true;
+  }
   // Or a small thing the site draws on the field: an icon, a frame, a hint.
-  // A sheet that covers the page is far larger than the field it hides.
-  const near = el.parentElement?.parentElement ?? el.parentElement;
-  if (!near?.contains(top)) return false;
-  const over = top.getBoundingClientRect();
-  return over.width * over.height <= DECOR_MAX_AREA * box.width * box.height;
+  // Never climb up to `body`/`html`, so an unrelated sibling overlay outside
+  // the field's own wrapper cannot masquerade as the field's decoration.
+  let near: Element | null = el.parentElement;
+  for (let up = 0; up < 2 && near?.parentElement && near.parentElement.localName !== 'body' && near.parentElement.localName !== 'html'; up++) {
+    near = near.parentElement;
+  }
+  if (near && near.localName !== 'body' && near.localName !== 'html' && near.contains(top)) {
+    const over = top.getBoundingClientRect();
+    if (over.width * over.height <= DECOR_MAX_AREA * box.width * box.height) return true;
+  }
+  // If a tiny non-hiding decorator sits right at center (e.g. from a portal),
+  // accept only when both left-quarter and right-quarter points hit the field itself.
+  const lx = box.x + box.width * 0.25;
+  const rx = box.x + box.width * 0.75;
+  if (lx >= 0 && rx <= view.innerWidth) {
+    return hitsSelf(el, deepElementFromPoint(doc, lx, y)) && hitsSelf(el, deepElementFromPoint(doc, rx, y));
+  }
+  return false;
 }
 
 /** `over` covers the whole of the field's box and paints a background of
@@ -256,12 +527,12 @@ function hides(over: Element, box: Box): boolean {
 }
 
 /** A person can see the field and reach it. */
-export function isVisible(el: HTMLInputElement): { visible: boolean; box: Box } {
+export function isVisible(el: FormControl): { visible: boolean; box: Box } {
   const box = boxOf(el);
   const view = el.ownerDocument.defaultView;
-  const minWidth = el.maxLength === 1 ? MIN_HEIGHT : MIN_WIDTH;
+  const minWidth = el.localName === 'input' && (el as HTMLInputElement).maxLength === 1 ? MIN_HEIGHT : MIN_WIDTH;
   const visible =
-    rendered(el) &&
+    rendered(el, box) &&
     box.width >= minWidth &&
     box.height >= MIN_HEIGHT &&
     // Parked to the left of or above the document.
@@ -273,11 +544,12 @@ export function isVisible(el: HTMLInputElement): { visible: boolean; box: Box } 
   return { visible, box };
 }
 
-export function isUsable(el: HTMLInputElement): boolean {
+export function isUsable(el: FormControl): boolean {
+  const readOnly = 'readOnly' in el ? el.readOnly : false;
   return (
     !el.disabled &&
     !el.matches(':disabled') &&
-    !el.readOnly &&
+    !readOnly &&
     el.getAttribute('aria-disabled') !== 'true' &&
     el.getAttribute('aria-readonly') !== 'true' &&
     !el.closest('[inert]')
@@ -294,28 +566,42 @@ function formText(form: HTMLFormElement): string {
       path = '';
     }
   }
-  return [form.id, form.getAttribute('name'), form.getAttribute('class'), form.getAttribute('aria-label'), path].map((t) => cut(t)).join(' ');
+  return [form.id, form.getAttribute('name'), form.getAttribute('aria-label'), path].map((t) => cut(t)).join(' ');
 }
 
-/** The last heading before a field, looked for in ever wider circles. */
+/** The node inside `root` that contains `el` (walking out of shadow roots). */
+function anchorInRoot(el: Element, root: Node): Element {
+  let cur: Element = el;
+  while (cur.getRootNode() !== root) {
+    const host = (cur.getRootNode() as ShadowRoot).host;
+    if (!host) break;
+    cur = host;
+  }
+  return cur;
+}
+
+/** The last heading before a field, looked for in ever wider circles (crossing
+ *  shadow boundaries so custom-element inputs see their page's heading). */
 function headingBefore(el: Element): string {
-  let a = el.parentElement;
-  for (let up = 0; up < 5 && a; up++, a = a.parentElement) {
+  let a = parentOf(el);
+  for (let up = 0; up < 5 && a; up++, a = parentOf(a)) {
+    const ref = anchorInRoot(el, a.getRootNode());
     // 4 is DOCUMENT_POSITION_FOLLOWING: the field comes after the heading.
-    const before = Array.from(a.querySelectorAll(HEADINGS)).filter((h) => h.compareDocumentPosition(el) & 4);
+    const before = Array.from(a.querySelectorAll(HEADINGS)).filter((h) => h.compareDocumentPosition(ref) & 4);
     const last = before[before.length - 1];
     if (last) return cut(last.textContent, MAX_NEAR_TEXT);
   }
   return '';
 }
 
-/** For fields with no form: the nearest box around the field that has a button. */
+/** For fields with no form: the nearest box around the field that has a button
+ *  (crossing shadow boundaries for custom-element inputs). */
 function scopeOf(el: Element): Element | null {
-  let a = el.parentElement;
-  for (let up = 0; up < 4 && a; up++, a = a.parentElement) {
+  let a = parentOf(el);
+  for (let up = 0; up < 5 && a; up++, a = parentOf(a)) {
     if (a.querySelector(BUTTONS)) return a;
   }
-  return el.parentElement;
+  return parentOf(el);
 }
 
 /**
@@ -328,16 +614,61 @@ export function contextOf(field: Field): Prepared {
   const scope = form ?? scopeOf(field.el);
   if (!scope) return EMPTY;
   const parts: string[] = [];
-  if (form) parts.push(formText(form));
+  if (form) parts.push(formText(form), cut(form.getAttribute('class')));
   const headings = Array.from(scope.querySelectorAll(HEADINGS)).slice(0, 4);
   if (headings.length) for (const h of headings) parts.push(cut(h.textContent, MAX_NEAR_TEXT));
   else parts.push(headingBefore(field.el));
-  for (const b of Array.from(scope.querySelectorAll(BUTTONS)).slice(0, 6)) {
-    const button = b as HTMLButtonElement | HTMLInputElement;
-    if (button.localName === 'button' && button.type !== 'submit') continue;
+  const buttons = Array.from(scope.querySelectorAll(BUTTONS)).slice(0, 6) as (HTMLButtonElement | HTMLInputElement)[];
+  const hasSubmit = buttons.some((b) => b.localName !== 'button' || b.type === 'submit');
+  for (const button of buttons) {
+    // In a real <form> skip non-submit helper buttons ("Show password", "Forgot");
+    // in a formless SPA container with no submit button, <button type="button">
+    // is often the sign-in button itself.
+    if (button.localName === 'button' && button.type !== 'submit' && (form || hasSubmit)) continue;
     parts.push(cut(button.localName === 'input' ? button.value : button.textContent, MAX_NEAR_TEXT), cut(button.getAttribute('aria-label'), MAX_NEAR_TEXT));
   }
   return prepare(parts.filter(Boolean).join(' | '));
+}
+
+/** Just the headings of a field's group (without buttons), so a secondary
+ *  "Use a recovery code" button never masks a real authenticator code field. */
+export function headingsOf(field: Field): Prepared {
+  const scope = field.group.form ?? scopeOf(field.el);
+  if (!scope) return EMPTY;
+  const headings = Array.from(scope.querySelectorAll(HEADINGS)).slice(0, 4);
+  if (headings.length) return prepare(headings.map((h) => cut(h.textContent, MAX_NEAR_TEXT)).filter(Boolean).join(' | '));
+  return prepare(headingBefore(field.el));
+}
+
+/** Document title and path: used only as a fallback context signal on a
+ *  single-group page whose own form/headings/buttons name neither sign-in nor
+ *  sign-up. */
+function pageContextOf(doc: Document): Prepared {
+  let path = '';
+  try {
+    path = new URL(doc.URL).pathname;
+  } catch {
+    path = doc.location?.pathname ?? '';
+  }
+  return prepare([cut(doc.title, MAX_NEAR_TEXT), cut(path, MAX_NEAR_TEXT)].filter(Boolean).join(' | '));
+}
+
+/** Single-input custom-element shadow hosts wrapping `el` (e.g.
+ *  `<faceplate-text-input>`, `<md-outlined-text-field>`, `<sl-input>`), from
+ *  innermost to outermost. A shadow root holding a `<form>` is a form shell,
+ *  never a single-input control. */
+function customHostsOf(el: FormControl, rootCounts: ReadonlyMap<Node, number>): Element[] {
+  const hosts: Element[] = [];
+  let cur: Element = el;
+  for (let depth = 0; depth < MAX_ROOTS; depth++) {
+    const root = cur.getRootNode();
+    const host = (root as ShadowRoot).host;
+    if (!host || !host.localName.includes('-') || (rootCounts.get(root) ?? 0) !== 1) break;
+    if ((root as ShadowRoot).querySelector('form')) break;
+    hosts.push(host);
+    cur = host;
+  }
+  return hosts;
 }
 
 /** The focused element, also inside shadow roots. */
@@ -354,28 +685,53 @@ export function activeElement(doc: Document): Element | null {
 export function readPage(doc: Document): Page {
   const inputs: HTMLInputElement[] = [];
   collect(doc, 0, inputs);
+  // Count non-hidden inputs per root so single-input custom-element wrappers
+  // can contribute their attributes and share their parent's formless group.
+  const rootCounts = new Map<Node, number>();
+  for (const el of inputs) {
+    if (el.type === 'hidden' || !FIELD_TYPES.has(el.type)) continue;
+    const r = el.getRootNode();
+    rootCounts.set(r, (rootCounts.get(r) ?? 0) + 1);
+  }
   const groups = new Map<Node, Group>();
   const fields: Field[] = [];
   for (const el of inputs) {
     const hidden = el.type === 'hidden';
     if (!hidden && !FIELD_TYPES.has(el.type)) continue;
-    if (el.closest('[contenteditable]:not([contenteditable="false"])')) continue;
+    if (el.closest('[contenteditable]:not([contenteditable="false"])') || el.closest('button')) continue;
+    const hosts = hidden ? [] : customHostsOf(el, rootCounts);
     const form = formOf(el);
-    const key: Node = form ?? el.getRootNode();
+    const key: Node = form ?? (hosts[hosts.length - 1] ?? el).getRootNode();
     let group = groups.get(key);
     if (!group) {
-      group = { form, fields: [], hidden: [], formText: form ? prepare(formText(form)) : EMPTY };
+      group = {
+        form,
+        fields: [],
+        hidden: [],
+        formText: form ? prepare(formText(form)) : EMPTY,
+        formClass: form ? prepare(cut(form.getAttribute('class'))) : EMPTY,
+      };
       groups.set(key, group);
     }
-    const idName = prepare(`${cut(el.id)} ${cut(el.getAttribute('name'))}`);
+    const idNameParts = [cut(el.id), cut(el.getAttribute('name')), ...hosts.flatMap((h) => [cut(h.id), cut(h.getAttribute('name'))])].filter(Boolean);
+    const idName = prepare(idNameParts.join(' '));
     if (hidden) {
       const value = el.value.trim();
       if (value) group.hidden.push({ idName, value });
       continue;
     }
-    const tokens = (el.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    const autoAttr = (node: Element): string =>
+      originalAutocomplete(node) || node.getAttribute('x-autocompletetype') || node.getAttribute('autocompletetype') || '';
+    const rawAuto = autoAttr(el) || hosts.map(autoAttr).find(Boolean) || '';
+    const tokens = rawAuto.toLowerCase().split(/\s+/).filter(Boolean);
     const extra = tokens.filter((t) => !KNOWN_AUTO.test(t));
-    const dev = [el.id, el.getAttribute('name'), extra.join(' '), ...DEV_ATTRS.map((a) => el.getAttribute(a))];
+    const dev = [
+      el.id,
+      el.getAttribute('name'),
+      extra.join(' '),
+      ...DEV_ATTRS.map((a) => el.getAttribute(a)),
+      ...hosts.flatMap((h) => [h.id, h.getAttribute('name'), ...DEV_ATTRS.map((a) => h.getAttribute(a))]),
+    ];
     const { visible, box } = isVisible(el);
     const field: Field = {
       el,
@@ -387,7 +743,83 @@ export function readPage(doc: Document): Page {
       personAuto: tokens.some((t) => PERSON_AUTO.test(t)),
       dev: prepare(dev.map((t) => cut(t)).filter(Boolean).join(' ')),
       idName,
-      human: prepare(humanText(el)),
+      human: prepare(humanText(el, hosts)),
+      usable: isUsable(el),
+      visible,
+      box,
+      group,
+    };
+    fields.push(field);
+    group.fields.push(field);
+  }
+  return { fields, groups: [...groups.values()], pageContext: pageContextOf(doc) };
+}
+
+/** Read the first placeholder option of a `<select>` (`<option value="">Country</option>`). */
+function selectPlaceholderText(el: HTMLSelectElement): string {
+  const first = el.options[0];
+  if (!first) return '';
+  if (first.value.trim() !== '' && !first.disabled) return '';
+  return cut(first.textContent, MAX_NEAR_TEXT);
+}
+
+/** Read identity-eligible controls (`<input>`, `<select>`, `<textarea>`) in
+ *  document order through shadow roots, reusing the same visibility, label,
+ *  and custom-element rules as login autofill. */
+export function readIdentityControls(doc: Document): IdentityPage {
+  const controls: FormControl[] = [];
+  collectControls(doc, 0, controls);
+  const rootCounts = new Map<Node, number>();
+  for (const el of controls) {
+    const r = el.getRootNode();
+    rootCounts.set(r, (rootCounts.get(r) ?? 0) + 1);
+  }
+  const groups = new Map<Node, IdentityGroup>();
+  const fields: ControlField[] = [];
+  const autoAttr = (node: Element): string =>
+    originalAutocomplete(node) || node.getAttribute('x-autocompletetype') || node.getAttribute('autocompletetype') || '';
+  for (const el of controls) {
+    if (el.closest('[contenteditable]:not([contenteditable="false"])') || el.closest('button')) continue;
+    const hosts = customHostsOf(el, rootCounts);
+    const form = formOf(el);
+    const key: Node = form ?? (hosts[hosts.length - 1] ?? el).getRootNode();
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        form,
+        fields: [],
+        formText: form ? prepare(formText(form)) : EMPTY,
+        formClass: form ? prepare(cut(form.getAttribute('class'))) : EMPTY,
+      };
+      groups.set(key, group);
+    }
+    const idNameParts = [cut(el.id), cut(el.getAttribute('name')), ...hosts.flatMap((h) => [cut(h.id), cut(h.getAttribute('name'))])].filter(Boolean);
+    const idName = prepare(idNameParts.join(' '));
+    const rawAuto = autoAttr(el) || hosts.map(autoAttr).find(Boolean) || '';
+    const tokens = rawAuto.toLowerCase().split(/\s+/).filter(Boolean);
+    const extra = tokens.filter((t) => !KNOWN_AUTO.test(t));
+    const dev = [
+      el.id,
+      el.getAttribute('name'),
+      extra.join(' '),
+      ...DEV_ATTRS.map((a) => el.getAttribute(a)),
+      ...hosts.flatMap((h) => [h.id, h.getAttribute('name'), ...DEV_ATTRS.map((a) => h.getAttribute(a))]),
+    ];
+    const tag = el.localName as ControlField['tag'];
+    const placeholder = cut(el.getAttribute('placeholder') || hosts.map((h) => h.getAttribute('placeholder')).find(Boolean), MAX_NEAR_TEXT);
+    const selectHintText = tag === 'select' ? selectPlaceholderText(el as HTMLSelectElement) : '';
+    const { visible, box } = isVisible(el);
+    const field: ControlField = {
+      el,
+      index: fields.length,
+      tag,
+      type: tag === 'input' ? (el as HTMLInputElement).type : tag,
+      auto: tokens.filter((t) => t !== 'webauthn'),
+      dev: prepare(dev.map((t) => cut(t)).filter(Boolean).join(' ')),
+      idName,
+      human: prepare(humanText(el, hosts)),
+      placeholder,
+      selectHint: selectHintText ? prepare(selectHintText) : EMPTY,
       usable: isUsable(el),
       visible,
       box,

@@ -161,6 +161,13 @@ export function clearManualLock(): void {
  * Lock the app at once, the way an idle window that passed would (GitHub
  * #594). Answers false, and does nothing, when the device has no door back in
  * or no watch runs (the app is already locked or not signed in).
+ *
+ * It also clears the iOS share sheet's list of task list, folder and tag
+ * names. With "Lock app on open" on the list is already gone; with it off the
+ * app keeps it for the share extension, which cannot see the lock. The notes
+ * view writes it again after the unlock. A dynamic import, so loading this
+ * module at startup does not pull the share code in with it.
+ * Spec: docs/internal/specs/share-into-app.md (section 2, step 2)
  */
 export function lockAppNow(): boolean {
   if (!lockNowHandler || !canLockNow()) return false;
@@ -169,6 +176,11 @@ export function lockAppNow(): boolean {
   } catch {
     /* the lock still holds until a reload */
   }
+  void import('./useShareInbox')
+    .then(({ publishShareCatalog }) => publishShareCatalog(null))
+    .catch(() => {
+      /* the catalog stays as it was; the lock itself still holds */
+    });
   lockNowHandler();
   return true;
 }

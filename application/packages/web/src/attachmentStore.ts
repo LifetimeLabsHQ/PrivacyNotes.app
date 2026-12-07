@@ -25,10 +25,29 @@ import { uploadsHeldForWifi } from './wifiOnly';
 import { claimRemoval, markIfPending } from './blobUploadRecovery';
 import { PENDING_GC_WAIT_MS, settleWithin } from './pendingGcWait';
 import { BlobStoreBase, UPLOAD_REFUSED, isBlobQuotaError, isPermanentUploadError } from './blobStoreBase';
-import { BlobError } from './blobStore';
+import { BlobError, backendSupportsMultipart } from './blobStore';
 import { sha256Hex } from './sha256Hex';
 import { BlobDamagedError } from './blobDamaged';
 import { attachmentHeaderFits, isBoundBlobId, newBlobId } from './blobBind';
+import { FILE_SIZE_LIMIT_WEBDAV } from './attachmentValidation';
+import { saveBlob, saveStreamToDisk, type SaveResult } from './saveFile';
+
+/** Files strictly above 50 MB use format 2 resumable multipart uploads when the backend supports them. */
+export const CHUNKED_UPLOAD_THRESHOLD = 50 * 1000 * 1000;
+
+/** Fast inline check for the 80-byte format 2 trailer magic "PNC2" at EOF so small
+ *  format 1 downloads never need to dynamically load chunkedUpload.ts. */
+function looksLikeFormat2Tail(bytes: Uint8Array): boolean {
+  if (bytes.length < 80) return false;
+  const off = bytes.length - 80;
+  return bytes[off] === 0x50 && bytes[off + 1] === 0x4e && bytes[off + 2] === 0x43 && bytes[off + 3] === 0x32;
+}
+
+export interface UploadAttachmentOptions {
+  /** Fraction complete (0..1) and detailed part/byte stats during streaming format 2 multipart uploads. */
+  onProgress?: (fraction: number, info?: import('./chunkedUpload').ChunkedUploadProgress) => void;
+  signal?: AbortSignal;
+}
 
 /** Metadata stored alongside the file, encrypted in the blob header. */
 export interface AttachmentMeta {
@@ -112,10 +131,68 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
   }
 
   /**
-   * Upload an attachment: pack + encrypt → cache locally → return UUID
-   * immediately. Supabase upload + quota adjustment runs in background.
+   * Upload an attachment:
+   * - <= 50 MB (format 1): pack + encrypt -> cache locally -> return UUID
+   *   immediately, uploading in the background.
+   * - > 50 MB (format 2): stream-encrypt in 64 MiB resumable multipart parts
+   *   without buffering the file in RAM or IndexedDB, reporting live progress.
    */
-  async uploadAttachment(file: File): Promise<{ uuid: string; meta: AttachmentMeta; uploaded: Promise<void> }> {
+  async uploadAttachment(
+    file: File,
+    opts?: UploadAttachmentOptions,
+  ): Promise<{ uuid: string; meta: AttachmentMeta; uploaded: Promise<void> }> {
+    const meta: AttachmentMeta = {
+      name: file.name,
+      mime: file.type || 'application/octet-stream',
+      size: file.size,
+    };
+
+    if (file.size > CHUNKED_UPLOAD_THRESHOLD) {
+      const canMp = !isDemoMode() && !isUnsyncedLocalVault() && (await backendSupportsMultipart(this.backend));
+      if (canMp) {
+        if (isServerWriteBlocked()) throw new Error('Sync is paused - resume sync before uploading large files.');
+        if (uploadsHeldForWifi()) throw new Error('Uploads are paused until connected to Wi-Fi.');
+        if (this.ownershipLost()) throw new Error('Sign-out in progress');
+        const { uploadChunkedAttachment } = await import('./chunkedUpload');
+        let res: { uuid: string; sealedSize: number; plainSize: number };
+        try {
+          res = await uploadChunkedAttachment(file, meta, () => this.keyCopy(), this.backend, {
+            onProgress: opts?.onProgress,
+            signal: opts?.signal,
+          });
+        } catch (err) {
+          if (err instanceof BlobError) {
+            if (this.waitsForLater(err)) {
+              throw new Error(err.message || 'Upload paused by rate or daily limit.');
+            }
+            if (err.kind === 'quota' || isBlobQuotaError(err.message)) {
+              throw new Error('Quota exceeded');
+            }
+            if (err.kind === 'too_large' || isPermanentUploadError(err.message)) {
+              throw Object.assign(new Error(err.message), { refusedForGood: true });
+            }
+          }
+          throw err;
+        }
+        if (!this.ownershipLost()) {
+          await db.attachmentDedup.put({
+            hash: `f2:${res.uuid}`,
+            uuid: res.uuid,
+            encryptedSize: res.sealedSize,
+            pendingUpload: 0,
+            quotaBlocked: 0,
+          });
+        }
+        return { uuid: res.uuid, meta, uploaded: Promise.resolve() };
+      }
+      if (file.size > FILE_SIZE_LIMIT_WEBDAV) {
+        throw Object.assign(
+          new Error('Files over 100 MB require cloud storage or S3 Own Storage.'),
+          { refusedForGood: true },
+        );
+      }
+    }
+
     const data = new Uint8Array(await file.arrayBuffer());
 
     // Content-hash dedup check.
@@ -124,16 +201,10 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
     if (existing) {
       return {
         uuid: existing.uuid,
-        meta: { name: file.name, mime: file.type || 'application/octet-stream', size: file.size },
+        meta,
         uploaded: Promise.resolve(),
       };
     }
-
-    const meta: AttachmentMeta = {
-      name: file.name,
-      mime: file.type || 'application/octet-stream',
-      size: file.size,
-    };
 
     // The id first: a bound object carries it in its header (blobBind.ts).
     const uuid = newBlobId();
@@ -167,6 +238,18 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
     const uploaded = this._backgroundUpload(uuid, meta.name, encrypted);
 
     return { uuid, meta, uploaded };
+  }
+
+  /** Abort any saved server multipart upload for `file` and clear its local resume row. */
+  async cancelChunkedUpload(file: File): Promise<boolean> {
+    if (file.size <= CHUNKED_UPLOAD_THRESHOLD || isDemoMode() || isUnsyncedLocalVault()) return false;
+    const meta: AttachmentMeta = {
+      name: file.name,
+      mime: file.type || 'application/octet-stream',
+      size: file.size,
+    };
+    const { abortSavedChunkedUpload } = await import('./chunkedUpload');
+    return abortSavedChunkedUpload(file, meta, this.backend);
   }
 
   /**
@@ -302,22 +385,8 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
 
 
 
-  /**
-   * Get a decrypted attachment by UUID. Checks cache first.
-   */
-  async getAttachment(uuid: string): Promise<DecryptedAttachment | null> {
-    // Check cache.
-    const cached = await db.attachmentCache.get(uuid);
-    if (cached) {
-      return { meta: cached.meta, data: cached.data };
-    }
-    if (isUnsyncedLocalVault()) return null;
-
-    // Download from the store, with one retry on auth errors.
-    const result = await this._downloadWithRetry(uuid);
-    if (!result) return null;
-
-    const encrypted = new Uint8Array(await result.arrayBuffer());
+  /** Open format 1 ciphertext bytes, verify header binding, and cache in IndexedDB. */
+  private async _openAndCacheFormat1(uuid: string, encrypted: Uint8Array): Promise<DecryptedAttachment> {
     // Bytes that do not open, or open to no readable header, are told apart
     // from a failed request; nothing is cached or deleted. See blobDamaged.ts.
     let attachment: DecryptedAttachment;
@@ -341,6 +410,161 @@ export class AttachmentStore extends BlobStoreBase<DecryptedAttachment> {
     });
 
     return attachment;
+  }
+
+  /**
+   * Probe an uncached remote object via an 80-byte Range suffix when the
+   * backend supports range reads. Returns:
+   * - `{ kind: 'missing' }` on 404
+   * - `{ kind: 'format2', ... }` when a valid PNC2 trailer is at EOF
+   * - `{ kind: 'format1', wholeBytes? }` when format 1 (carrying `wholeBytes`
+   *   if the server returned 200 OK with the full body)
+   * - `{ kind: 'no-range' }` when the backend does not support Range requests.
+   */
+  private async _probeRemote(uuid: string): Promise<
+    | { kind: 'no-range' }
+    | { kind: 'missing' }
+    | { kind: 'format1'; wholeBytes?: Uint8Array }
+    | { kind: 'format2'; trailer: import('@notes/shared/chunked-blob').ChunkedTrailer; trailerBytes: Uint8Array }
+  > {
+    if (!this.backend.getRange) return { kind: 'no-range' };
+    let tail: Awaited<ReturnType<NonNullable<typeof this.backend.getRange>>>;
+    try {
+      tail = await this.backend.getRange(uuid, 'bytes=-80');
+    } catch (err) {
+      if (err instanceof BlobError) throw new Error(`${this.noun} download failed: ${err.message}`);
+      throw err;
+    }
+    if (tail === undefined) return { kind: 'no-range' };
+    if (tail === null) return { kind: 'missing' };
+    if (tail.format === 2 || looksLikeFormat2Tail(tail.bytes)) {
+      const { tryParseChunkedTrailer } = await import('@notes/shared/chunked-blob');
+      const last80 = tail.bytes.length >= 80 ? tail.bytes.subarray(tail.bytes.length - 80) : tail.bytes;
+      const trailer = tryParseChunkedTrailer(last80, tail.total);
+      if (trailer) {
+        return { kind: 'format2', trailer, trailerBytes: new Uint8Array(last80) };
+      }
+      if (tail.format === 2) throw new BlobDamagedError(uuid);
+    }
+    return { kind: 'format1', ...(tail.whole ? { wholeBytes: tail.bytes } : {}) };
+  }
+
+  /**
+   * Get a decrypted attachment by UUID. Checks cache first.
+   * For format 2 objects (>50 MB), decrypts in memory up to 200 MB; larger
+   * files throw Format2TooLargeError so callers use `saveAttachmentToDisk`.
+   */
+  async getAttachment(uuid: string): Promise<DecryptedAttachment | null> {
+    const cached = await db.attachmentCache.get(uuid);
+    if (cached) {
+      return { meta: cached.meta, data: cached.data };
+    }
+    if (isUnsyncedLocalVault()) return null;
+
+    const probe = await this._probeRemote(uuid);
+    if (probe.kind === 'missing') return null;
+    if (probe.kind === 'format2') {
+      const { decryptFormat2ToMemory } = await import('./chunkedUpload');
+      return decryptFormat2ToMemory(uuid, probe.trailer, probe.trailerBytes, () => this.keyCopy(), this.backend);
+    }
+    if (probe.kind === 'format1' && probe.wholeBytes) {
+      return this._openAndCacheFormat1(uuid, probe.wholeBytes);
+    }
+
+    // Download from the store, with one retry on auth errors.
+    const result = await this._downloadWithRetry(uuid);
+    if (!result) return null;
+
+    const encrypted = new Uint8Array(await result.arrayBuffer());
+    return this._openAndCacheFormat1(uuid, encrypted);
+  }
+
+  /**
+   * Save an attachment directly to disk. Format 1 files use the local cache /
+   * `saveBlob`; format 2 files stream chunk-by-chunk through decryption straight
+   * to disk via `saveStreamToDisk` with ~16 MiB peak memory.
+   *
+   * Returns `null` when the blob does not exist in cache or remotely.
+   */
+  async saveAttachmentToDisk(
+    uuid: string,
+    filename?: string,
+    opts?: { onProgress?: (fraction: number) => void },
+  ): Promise<SaveResult | null> {
+    const cached = await db.attachmentCache.get(uuid);
+    if (cached) {
+      const mime = cached.meta.mime || 'application/octet-stream';
+      return saveBlob(new Blob([cached.data as BlobPart], { type: mime }), filename || cached.meta.name || 'download');
+    }
+    if (isUnsyncedLocalVault()) return null;
+
+    const probe = await this._probeRemote(uuid);
+    if (probe.kind === 'missing') return null;
+
+    if (probe.kind === 'format2') {
+      const { streamDecryptFormat2 } = await import('./chunkedUpload');
+      return saveStreamToDisk(
+        filename || 'download',
+        async (sink) => {
+          await streamDecryptFormat2(
+            uuid,
+            probe.trailer,
+            probe.trailerBytes,
+            () => this.keyCopy(),
+            this.backend,
+            (chunk) => sink.write(chunk),
+            { onProgress: opts?.onProgress },
+          );
+        },
+      );
+    }
+
+    const attachment = probe.kind === 'format1' && probe.wholeBytes
+      ? await this._openAndCacheFormat1(uuid, probe.wholeBytes)
+      : await this.getAttachment(uuid);
+    if (!attachment) return null;
+    const mime = attachment.meta.mime || 'application/octet-stream';
+    return saveBlob(
+      new Blob([attachment.data as BlobPart], { type: mime }),
+      filename || attachment.meta.name || 'download',
+    );
+  }
+
+  /**
+   * Open an attachment as a streaming async generator of plaintext bytes
+   * (used by streaming full-vault backup exports so multi-GB format 2 files
+   * never buffer whole in RAM). Returns `null` when missing.
+   */
+  async openAttachmentStream(
+    uuid: string,
+  ): Promise<{ meta: AttachmentMeta; chunked: boolean; chunks: AsyncGenerator<Uint8Array, void, void> } | null> {
+    const cached = await db.attachmentCache.get(uuid);
+    if (cached) {
+      async function* one() {
+        yield cached!.data;
+      }
+      return { meta: cached.meta, chunked: false, chunks: one() };
+    }
+    if (isUnsyncedLocalVault()) return null;
+
+    const probe = await this._probeRemote(uuid);
+    if (probe.kind === 'missing') return null;
+
+    if (probe.kind === 'format2') {
+      const { openFormat2Stream } = await import('./chunkedUpload');
+      const opened = await openFormat2Stream(uuid, probe.trailer, probe.trailerBytes, () => this.keyCopy(), this.backend);
+      return { meta: opened.meta, chunked: true, chunks: opened.chunks };
+    }
+
+    const attachment = probe.kind === 'format1' && probe.wholeBytes
+      ? await this._openAndCacheFormat1(uuid, probe.wholeBytes)
+      : await this.getAttachment(uuid);
+    if (!attachment) return null;
+    const data = attachment.data;
+    async function* one() {
+      yield data;
+    }
+    return { meta: attachment.meta, chunked: false, chunks: one() };
   }
 
 

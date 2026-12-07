@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import type { SupabaseClient } from '@notes/shared';
 import { ArrowsClockwise, Check, Copy, DownloadSimple, Link, Password, PuzzlePiece, Scissors, SlidersHorizontal, UserPlus } from './icons';
 import { useCopyToClipboard } from './clipboard';
-import { Badge, Button, Callout, DeleteButton, FIELD_CLASS, FieldLabel, SETTINGS_BTN_PRIMARY, SETTINGS_HELP, Spinner, Switch } from './ui';
+import { Badge, Button, ButtonRow, Callout, DeleteButton, FIELD_CLASS, FieldLabel, SETTINGS_BTN_PRIMARY, SETTINGS_HELP, Spinner, Switch } from './ui';
 import { ROW_TITLE, SectionEyebrow, SETTINGS_CARD, SETTINGS_CARD_ON, SETTINGS_CARD_REST, SETTINGS_GROUP, SettingsCardIcon } from './settingsUI';
 import { useAuth } from './auth';
 import { marketingHomeHref } from './siteLinks';
@@ -135,7 +135,7 @@ export function PairingCodeBox({ code, label, busy, onNew }: { code: string; lab
         className={`${FIELD_CLASS} font-mono resize-none`}
       />
       <p className={SETTINGS_HELP}>{t('extensionConnect.oneUse')}</p>
-      <div className="flex flex-wrap gap-2 pt-1">
+      <ButtonRow className="pt-1">
         <Button icon={busy ? <Spinner size={15} /> : <ArrowsClockwise aria-hidden="true" />} onClick={onNew} disabled={busy}>
           {t('extensionConnect.newCode')}
         </Button>
@@ -145,7 +145,7 @@ export function PairingCodeBox({ code, label, busy, onNew }: { code: string; lab
         >
           {copied ? t('security:twoFactor.copied') : t('common:actions.copy')}
         </Button>
-      </div>
+      </ButtonRow>
     </div>
   );
 }
@@ -298,6 +298,7 @@ function ConnectedBrowsers({ rows, onRemoved, heading, help, icon = PuzzlePiece 
           return out;
         },
         foldersUnlocked: () => proUnlocked(auth.isPro),
+        folders: () => loadLocalSettings().folders,
       });
       return waiting === 0;
     } catch {
@@ -394,7 +395,7 @@ export function BrowserPane({ extensionKeys, isPro, onUpgrade, onOpenSync }: {
     window.addEventListener('focus', load);
     return () => window.removeEventListener('focus', load);
   }, [load]);
-  const mine = currentBrowser();
+  const mine = isTouchOnly() ? null : currentBrowser();
 
   return (
     <div className="@container flex-1 min-h-0 overflow-y-auto p-6 space-y-6 text-pn">

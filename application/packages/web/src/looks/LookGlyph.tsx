@@ -321,14 +321,25 @@ export function TagGlyph({
 /**
  * The mark before a tag's name in a text chip or pill: its icon when it has
  * one, else the `#` it always had, in the tag's color when it has one.
+ * Pass `keepHash` where tags share a line with folders (e.g. list rows and
+ * grid tiles), so a tag with a custom icon still reads as a tag.
  */
-export function TagMark({ tag, size }: { tag: string; size?: number }) {
+export function TagMark({ tag, size, keepHash = false }: { tag: string; size?: number; keepHash?: boolean }) {
   const { styles, customIcons } = useContext(LooksContext);
   const look = lookOf(styles, tagLookKey(tag));
   const paths = useLookPaths(look.icon, customIcons);
   const style = inkStyle(isLookColor(look.color) ? look.color : null);
   if (paths) {
-    return <PathGlyph paths={paths} size={size} className="shrink-0 self-center me-0.5" style={style} />;
+    return (
+      <>
+        <PathGlyph paths={paths} size={size} className="shrink-0 self-center me-0.5" style={style} />
+        {keepHash && (
+          <span style={style} className="opacity-70" aria-hidden="true">
+            #
+          </span>
+        )}
+      </>
+    );
   }
   return (
     <span style={style} aria-hidden="true">

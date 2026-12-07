@@ -209,12 +209,15 @@ export function afterTakenStateOn(
   const interval = s.repeat!.interval;
   const doses = sortDoses(s.doses.length ? s.doses : ONE_DOSE);
 
-  // Latest day strictly before `entryDay` (and on or after `startedAt`) with a taken dose.
+  // Latest day strictly before `entryDay` (and on or after `startedAt`) where every scheduled dose was taken.
   let lastTaken: string | null = null;
   for (const h of history) {
     if (!h.date || h.date < med.startedAt || h.date >= entryDay) continue;
     if (lastTaken && h.date <= lastTaken) continue;
-    if (logsOf(h.logs, med.id).some((l) => l.status === 'taken')) lastTaken = h.date;
+    const hSched = scheduleOn(med, h.date);
+    const hDoses = sortDoses(hSched.doses.length ? hSched.doses : ONE_DOSE);
+    const hTaken = new Set(logsOf(h.logs, med.id).filter((l) => l.status === 'taken').map((l) => logDoseId(l.medicationId)));
+    if (hDoses.every((d) => hTaken.has(d.id))) lastTaken = h.date;
   }
 
   const dueDay = lastTaken ? shiftDay(lastTaken, interval) : med.startedAt;

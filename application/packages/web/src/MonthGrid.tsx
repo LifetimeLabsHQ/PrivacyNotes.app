@@ -2,16 +2,19 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { CalendarDot, CalendarDots, CalendarMinus, CaretDown, CaretLeft, CaretRight, Plus } from './icons';
-import { HoverLabel, IconButton, Popover } from './ui';
+import { HoverLabel, IconButton, NinjaIcon, Popover } from './ui';
 import { WEEK_START_DAY, formatInstant, toLocalIso, useDateFormatKey, weekStartSetting, weekdayDate, weekdayLabel, type WeekStart } from './intlFormat';
 import { addDays, addMonths, dayAtNoon, localeFirstWeekday, monthCells, weekCells } from './localDate';
 import { intlLocale } from './languages';
-import type { Space } from './spaces';
+import { useSpaces } from './SpacesContext';
+import type { SpaceId } from './spaces';
 import type { LocalNote } from './db';
 import type { DayKind } from './notesViewUtils';
 import { typeGlyph } from './NoteRow';
 import { moodColor } from './moodColors';
 import { moodAnchor } from './moodMark';
+import { TOUCH_ACTIVE_PILL, TOUCH_ROW } from './touchTarget';
+import { useEscapeToClose } from './useEscapeToClose';
 
 /**
  * One month of days. It draws and reports a click, nothing else: the hosts
@@ -46,7 +49,7 @@ const MAX_DOTS = 3;
 /** A day's dot. `color` paints it in a tone of its own and `bar` makes it a
  *  short bar: the tracker in focus in Journals, and the trackers the
  *  Calendar's phone strip shows. Spec: docs/internal/specs/tracker-focus-771.md */
-type Dot = { space: Space | null; kind?: LocalNote['type'] | DayKind; color?: string; bar?: boolean };
+type Dot = { space: SpaceId | null; kind?: LocalNote['type'] | DayKind; color?: string; bar?: boolean };
 
 /** The color of an item type in a calendar: the app's type color, except a
  *  birthday, which is pink so it never reads as a note in the accent.
@@ -76,8 +79,8 @@ export function pickDots(found: readonly Dot[]): Dot[] {
 
 type Props = {
   /** The days that get a dot. With `entriesOf`, a dot per space: Personal
-   *  round in the accent, Work square in the warning color, so the shape
-   *  tells them apart without color. Spec: docs/internal/specs/spaces.md (section 9) */
+   *  round, non-Personal spaces square, so the shape tells them apart without
+   *  color. Spec: docs/internal/specs/spaces.md (section 9) */
   marked: { has(day: string): boolean; entriesOf?(day: string): readonly Dot[] };
   /** The day drawn with a ring. */
   selected?: string;
@@ -119,6 +122,8 @@ type Props = {
   renderDayBadge?: (day: string) => ReactNode;
   /** Large: a click on a cell's empty space or its plus, to create on that day. */
   onAdd?: (day: string) => void;
+  /** Large: an optional Ninja quick-add icon beside the cell's plus button. */
+  onQuickAdd?: (day: string) => void;
   /** Large: a right-click on a cell's empty space (an item's own menu comes first). */
   onDayMenu?: (e: React.MouseEvent, day: string) => void;
   /** Large: controls at the end of the header row (the view switch). */
@@ -132,9 +137,10 @@ type Props = {
   /** Large: a list item dragged over a day, and dropped on it. */
   drop?: { accepts: (e: React.DragEvent) => boolean; onDrop: (day: string, e: React.DragEvent) => void };
   /** Small: the mood look of the Journals calendar. A day with a mood is a
-   *  disc in its color, a day written without one a ring; the dots give way.
+   *  disc in its color, a day written without one a ring, a day with only
+   *  health or check-in data a quiet muted dot; the dots give way to mood/ring.
    *  Spec: docs/internal/issues/0439.md (Spec) */
-  moodOf?: (day: string) => number | 'written' | undefined;
+  moodOf?: (day: string) => number | 'written' | 'tracked' | undefined;
   /** Large: the day counter (#815). */
   counter?: DayCounter;
   /** Whether vertical wheel events step the month or week (#810). Inline
@@ -247,11 +253,22 @@ function fitsWithoutScroll(el: HTMLElement, selfScrolls = false): boolean {
 const fitsLargeMonth = (el: HTMLElement) => fitsWithoutScroll(el, true);
 const fitsSmallGrid = (el: HTMLElement) => fitsWithoutScroll(el, false);
 
+const YEAR_PAGE_SIZE = 12;
+const MIN_YEAR = 1000;
+const MAX_YEAR = 9999;
+/** First year of the 12-year page holding `y`, anchored on 2020 (2020-2031). */
+function yearPageStart(y: number): number {
+  const offset = (((y - 2020) % YEAR_PAGE_SIZE) + YEAR_PAGE_SIZE) % YEAR_PAGE_SIZE;
+  return Math.max(MIN_YEAR, Math.min(MAX_YEAR - YEAR_PAGE_SIZE + 1, y - offset));
+}
+
 /**
- * The month and year picker the title caret opens (#750): a year with its
- * arrows, then the twelve months. A pick keeps the day of the month (clamped
- * to the month's length), so a week or day view stays where it was in the
- * month. The month shown is filled, the current month has a ring.
+ * The month and year picker the title caret opens (#750): a year toggle with
+ * its arrows, then the twelve months (or twelve years in-place when the year
+ * pill is tapped, so jumping decades never shifts the popover or sheet). A
+ * pick keeps the day of the month (clamped to the month's length), so a week
+ * or day view stays where it was in the month. The month/year shown is filled,
+ * the current month/year has a ring.
  * Spec: docs/internal/specs/calendar-pillar-spec.md (step 3), docs/internal/design/patterns/181-190.md (182)
  */
 function MonthYearPanel({ focus, onPick, onMove, onClose, wheelStep = true, fill = false }: { focus: string; onPick: (day: string) => void; onMove: (day: string) => void; onClose: () => void; wheelStep?: boolean; fill?: boolean }) {
@@ -260,67 +277,148 @@ function MonthYearPanel({ focus, onPick, onMove, onClose, wheelStep = true, fill
   const shown = dayAtNoon(focus);
   const now = new Date();
   const [year, setYear] = useState(shown.getFullYear());
-  const months = useRef<HTMLDivElement | null>(null);
+  const [pickingYear, setPickingYear] = useState(false);
+  const [pageStart, setPageStart] = useState(() => yearPageStart(shown.getFullYear()));
+  const grid = useRef<HTMLDivElement | null>(null);
   const panel = useRef<HTMLDivElement | null>(null);
+  // Push the year sub-view above Popover / PhoneSheet on the LIFO Escape & Android-back stack.
+  useEscapeToClose(() => setPickingYear(false), pickingYear);
   // The wheel moves the month here too, as on the days (#810): the filled
-  // month walks, the year follows it, and the picker stays open.
+  // month walks, the year follows it, and the picker stays open. In year mode
+  // it steps 12-year pages instead.
   useWheelStep(panel, (n) => {
+    if (pickingYear) {
+      setPageStart((p) => Math.max(MIN_YEAR, Math.min(MAX_YEAR - YEAR_PAGE_SIZE + 1, p + n * YEAR_PAGE_SIZE)));
+      return;
+    }
     const next = addMonths(focus, n);
-    setYear(dayAtNoon(next).getFullYear());
+    const nextYear = dayAtNoon(next).getFullYear();
+    setYear(nextYear);
+    setPageStart(yearPageStart(nextYear));
     onMove(next);
   }, fitsSmallGrid, wheelStep);
   useEffect(() => {
-    const box = months.current;
-    (box?.querySelector<HTMLButtonElement>('[aria-current="true"]') ?? box?.querySelector<HTMLButtonElement>('[data-month]'))?.focus();
-  }, []);
+    const box = grid.current;
+    (box?.querySelector<HTMLButtonElement>('[aria-current="true"]') ?? box?.querySelector<HTMLButtonElement>('button'))?.focus();
+  }, [pickingYear]);
   const name = new Intl.DateTimeFormat(locale, { month: 'short' }); // date-ok: a month name carries no day, so no date-order setting applies
   const long = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }); // date-ok: the same, for the screen reader
+  const tileSize = fill ? 'h-full min-h-9 [@media(hover:none)]:min-h-11 rounded-lg' : 'h-9 [@media(hover:none)]:h-11 rounded-md';
   return (
     <div
       ref={panel}
       className={fill ? 'flex flex-1 min-h-0 flex-col' : undefined}
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return;
-        // Only the picker closes, not the menu or window the grid sits in.
+        // Only the picker (or year sub-view) closes, not the host menu or window.
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        if (pickingYear) {
+          setPickingYear(false);
+        } else {
+          onClose();
+        }
       }}
     >
       <div className={`flex shrink-0 items-center justify-between${fill ? ' border-b border-divider pb-1.5' : ''}`}>
-        <IconButton label={t('stats:wellness.pixels.prevYear')} onClick={() => setYear((y) => y - 1)}>
+        <IconButton
+          label={pickingYear ? t('monthGrid.previousYears') : t('stats:wellness.pixels.prevYear')}
+          onClick={() => {
+            if (pickingYear) {
+              setPageStart((p) => Math.max(MIN_YEAR, p - YEAR_PAGE_SIZE));
+            } else {
+              setYear((y) => Math.max(MIN_YEAR, y - 1));
+            }
+          }}
+        >
           <CaretLeft aria-hidden="true" />
         </IconButton>
-        <span aria-live="polite" className="text-compact font-semibold text-pn tabular-nums">{year}</span>
-        <IconButton label={t('stats:wellness.pixels.nextYear')} onClick={() => setYear((y) => y + 1)}>
+        <button
+          type="button"
+          aria-live="polite"
+          aria-expanded={pickingYear}
+          aria-label={pickingYear ? t('monthGrid.backToMonths') : t('monthGrid.pickYear')}
+          onClick={() => {
+            setPickingYear((v) => {
+              const next = !v;
+              if (next) setPageStart(yearPageStart(year));
+              return next;
+            });
+          }}
+          className={`inline-flex items-center gap-1 rounded-md px-2.5 h-8 ${TOUCH_ROW} text-compact font-semibold tabular-nums transition outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            pickingYear
+              ? `bg-accent/12 text-accent-strong ${TOUCH_ACTIVE_PILL}`
+              : 'text-pn hover:bg-pn/5'
+          }`}
+        >
+          <span>{pickingYear ? `${pageStart} - ${pageStart + YEAR_PAGE_SIZE - 1}` : year}</span>
+          <CaretDown aria-hidden="true" className={`shrink-0 text-accent transition-transform ${pickingYear ? 'rotate-180' : ''}`} />
+        </button>
+        <IconButton
+          label={pickingYear ? t('monthGrid.nextYears') : t('stats:wellness.pixels.nextYear')}
+          onClick={() => {
+            if (pickingYear) {
+              setPageStart((p) => Math.min(MAX_YEAR - YEAR_PAGE_SIZE + 1, p + YEAR_PAGE_SIZE));
+            } else {
+              setYear((y) => Math.min(MAX_YEAR, y + 1));
+            }
+          }}
+        >
           <CaretRight aria-hidden="true" />
         </IconButton>
       </div>
-      <div ref={months} className={fill ? 'mt-2.5 flex-1 min-h-0 grid grid-cols-3 grid-rows-4 gap-2' : 'mt-1.5 grid grid-cols-3 gap-1.5'}>
-        {Array.from({ length: 12 }, (_, m) => {
-          const date = new Date(year, m, 1, 12);
-          const isShown = year === shown.getFullYear() && m === shown.getMonth();
-          const isNow = year === now.getFullYear() && m === now.getMonth();
-          // Calm tinted-border grammar from the UI catalog (choiceTileClass soft / PRIMARY_BTN_SKIN).
-          const tone = isShown
-            ? 'border-accent bg-accent/12 text-accent-strong font-semibold'
-            : isNow
-              ? 'border-accent/45 bg-surface-2 text-accent font-medium hover:border-accent hover:bg-accent/5'
-              : 'border-divider bg-track/40 text-pn hover:border-accent/45 hover:bg-accent/5';
-          return (
-            <button
-              key={m}
-              type="button"
-              data-month={m}
-              aria-current={isShown ? 'true' : undefined}
-              aria-label={long.format(date)}
-              onClick={() => onPick(addMonths(focus, (year - shown.getFullYear()) * 12 + m - shown.getMonth()))}
-              className={`${fill ? 'h-full min-h-9 [@media(hover:none)]:min-h-11 rounded-lg' : 'h-9 [@media(hover:none)]:h-11 rounded-md'} border text-compact transition outline-none focus-visible:ring-2 focus-visible:ring-accent ${tone}`}
-            >
-              {name.format(date)}
-            </button>
-          );
-        })}
+      <div ref={grid} className={fill ? 'mt-2.5 flex-1 min-h-0 grid grid-cols-3 grid-rows-4 gap-2' : 'mt-1.5 grid grid-cols-3 gap-1.5'}>
+        {pickingYear
+          ? Array.from({ length: YEAR_PAGE_SIZE }, (_, i) => {
+              const y = pageStart + i;
+              const isShown = y === year;
+              const isNow = y === now.getFullYear();
+              const tone = isShown
+                ? 'border-accent bg-accent/12 text-accent-strong font-semibold'
+                : isNow
+                  ? 'border-accent/45 bg-surface-2 text-accent font-medium hover:border-accent hover:bg-accent/5'
+                  : 'border-divider bg-track/40 text-pn hover:border-accent/45 hover:bg-accent/5';
+              return (
+                <button
+                  key={y}
+                  type="button"
+                  data-year={y}
+                  aria-current={isShown ? 'true' : undefined}
+                  aria-label={String(y)}
+                  onClick={() => {
+                    setYear(y);
+                    setPickingYear(false);
+                  }}
+                  className={`${tileSize} border text-compact tabular-nums transition outline-none focus-visible:ring-2 focus-visible:ring-accent ${tone}`}
+                >
+                  {y}
+                </button>
+              );
+            })
+          : Array.from({ length: 12 }, (_, m) => {
+              const date = new Date(year, m, 1, 12);
+              const isShown = year === shown.getFullYear() && m === shown.getMonth();
+              const isNow = year === now.getFullYear() && m === now.getMonth();
+              // Calm tinted-border grammar from the UI catalog (choiceTileClass soft / PRIMARY_BTN_SKIN).
+              const tone = isShown
+                ? 'border-accent bg-accent/12 text-accent-strong font-semibold'
+                : isNow
+                  ? 'border-accent/45 bg-surface-2 text-accent font-medium hover:border-accent hover:bg-accent/5'
+                  : 'border-divider bg-track/40 text-pn hover:border-accent/45 hover:bg-accent/5';
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  data-month={m}
+                  aria-current={isShown ? 'true' : undefined}
+                  aria-label={long.format(date)}
+                  onClick={() => onPick(addMonths(focus, (year - shown.getFullYear()) * 12 + m - shown.getMonth()))}
+                  className={`${tileSize} border text-compact transition outline-none focus-visible:ring-2 focus-visible:ring-accent ${tone}`}
+                >
+                  {name.format(date)}
+                </button>
+              );
+            })}
       </div>
     </div>
   );
@@ -328,9 +426,10 @@ function MonthYearPanel({ focus, onPick, onMove, onClose, wheelStep = true, fill
 
 export function MonthGrid({
   marked, selected, range, initialMonth, onPick, weeks = 6, onToggleWeeks, onToday, onShowToday,
-  size = 'small', wide = true, fill = false, focus: heldFocus, onFocusChange, renderDay, renderWeek, renderDayBadge, onAdd, onDayMenu, headerEnd, headerBelow, headerStart, weekNumbers = false, drop, moodOf, counter, wheelStep = true,
+  size = 'small', wide = true, fill = false, focus: heldFocus, onFocusChange, renderDay, renderWeek, renderDayBadge, onAdd, onQuickAdd, onDayMenu, headerEnd, headerBelow, headerStart, weekNumbers = false, drop, moodOf, counter, wheelStep = true,
 }: Props) {
   const { t } = useTranslation('shell');
+  const { spaceName } = useSpaces();
   const today = toLocalIso(new Date());
   const [ownFocus, setOwnFocus] = useState(initialMonth ?? selected ?? today);
   const focus = heldFocus ?? ownFocus;
@@ -439,6 +538,7 @@ export function MonthGrid({
         renderWeek={renderWeek}
         renderDayBadge={renderDayBadge}
         onAdd={onAdd}
+        onQuickAdd={onQuickAdd}
         onDayMenu={onDayMenu}
         headerEnd={headerEnd}
         headerBelow={headerBelow}
@@ -470,7 +570,7 @@ export function MonthGrid({
         <button
           type="button"
           onClick={onToday}
-          className="mb-2 w-full flex items-baseline justify-between gap-3 px-3 py-2 rounded-lg text-start ring-[1.5px] ring-inset ring-accent hover:bg-accent/10 transition"
+          className="mb-2 w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-start ring-[1.5px] ring-inset ring-accent hover:bg-accent/10 transition"
         >
           <span className="inline-flex items-center gap-1.5 text-body font-medium text-pn">
             <CalendarDot aria-hidden="true" className="text-accent shrink-0" />
@@ -507,7 +607,7 @@ export function MonthGrid({
               hides first, then the week switch, then Show today. */}
           <div
             data-cal-slot="today"
-            className="shrink-0 flex items-center justify-center w-8 h-8 [@media(hover:none)]:w-10 [@media(hover:none)]:h-10 @max-[191.98px]/month:hidden [@media(hover:none)]:@max-[219.98px]/month:hidden"
+            className={`shrink-0 flex items-center justify-center w-8 h-8 [@media(hover:none)]:w-10 [@media(hover:none)]:h-10 [@media(hover:none)]:@max-[419.98px]/month:w-8 @max-[191.98px]/month:hidden [@media(hover:none)]:@max-[219.98px]/month:hidden ${!showToday ? '@max-[419.98px]/month:hidden' : ''}`}
           >
             {showToday && (
               <HoverLabel label={t('monthGrid.showToday')} position="below" disabled={picking}>
@@ -530,19 +630,19 @@ export function MonthGrid({
           {onToggleWeeks && (
             <div data-cal-slot="weeks" className="shrink-0 flex items-center @max-[219.98px]/month:hidden [@media(hover:none)]:@max-[259.98px]/month:hidden">
               <HoverLabel label={t(weeks === 6 ? 'monthGrid.showOneWeek' : 'monthGrid.showWholeMonth')} position="below" disabled={picking}>
-                <button type="button" onClick={onToggleWeeks} aria-expanded={weeks === 6} aria-label={t(weeks === 6 ? 'monthGrid.showOneWeek' : 'monthGrid.showWholeMonth')} className={navBtn}>
+                <button type="button" onClick={onToggleWeeks} aria-expanded={weeks === 6} aria-label={t(weeks === 6 ? 'monthGrid.showOneWeek' : 'monthGrid.showWholeMonth')} className={`${navBtn} [@media(hover:none)]:@max-[419.98px]/month:!w-8`}>
                   {weeks === 6 ? <CalendarMinus aria-hidden="true" /> : <CalendarDots aria-hidden="true" />}
                 </button>
               </HoverLabel>
             </div>
           )}
           <HoverLabel label={t(weeks === 1 ? 'monthGrid.previousWeek' : 'monthGrid.previousMonth')} position="below" disabled={picking}>
-            <button type="button" onClick={() => setFocus(step(-1))} aria-label={t(weeks === 1 ? 'monthGrid.previousWeek' : 'monthGrid.previousMonth')} className={navBtn}>
+            <button type="button" onClick={() => setFocus(step(-1))} aria-label={t(weeks === 1 ? 'monthGrid.previousWeek' : 'monthGrid.previousMonth')} className={`${navBtn} [@media(hover:none)]:@max-[419.98px]/month:!w-8`}>
               <CaretLeft aria-hidden="true" />
             </button>
           </HoverLabel>
           <HoverLabel label={t(weeks === 1 ? 'monthGrid.nextWeek' : 'monthGrid.nextMonth')} position={headerEnd ? 'below' : 'below-end'} disabled={picking}>
-            <button type="button" onClick={() => setFocus(step(1))} aria-label={t(weeks === 1 ? 'monthGrid.nextWeek' : 'monthGrid.nextMonth')} className={navBtn}>
+            <button type="button" onClick={() => setFocus(step(1))} aria-label={t(weeks === 1 ? 'monthGrid.nextWeek' : 'monthGrid.nextMonth')} className={`${navBtn} [@media(hover:none)]:@max-[419.98px]/month:!w-8`}>
               <CaretRight aria-hidden="true" />
             </button>
           </HoverLabel>
@@ -580,12 +680,12 @@ export function MonthGrid({
           const found = hasEntry && marked.entriesOf ? marked.entriesOf(day) : [];
           const kinds = found.map((e) => e.space);
           const dots = hasEntry ? (found.length ? pickDots(found) : [{ space: null }]) : [];
-          const spaces = new Set(kinds.filter((k) => k !== null));
-          const spaceName = spaces.size === 1 ? t(spaces.has('work') ? 'spaces.work' : 'spaces.personal') : null;
+          const spaces = new Set(kinds.filter((k): k is SpaceId => k !== null));
+          const daySpaceName = spaces.size === 1 ? spaceName([...spaces][0]!) : null;
           const isSelected = day === selected;
           const inRange = Boolean(range && range.start < range.end && day >= range.start && day <= range.end);
           const isRangeEdge = Boolean(inRange && (day === range!.start || day === range!.end));
-          const mood = moodOf && hasEntry ? moodOf(day) : undefined;
+          const mood = moodOf ? moodOf(day) : undefined;
           const moodDisc = typeof mood === 'number';
           // Selected: a filled square. Today: a ring. A dotted day keeps its
           // dot in both, white on the fill, so no state hides another. In the
@@ -604,7 +704,8 @@ export function MonthGrid({
                     : isToday
                       ? 'ring-[1.5px] ring-inset ring-accent text-accent font-semibold group-hover:bg-accent/10'
                       : `${inMonth ? 'text-pn' : 'text-pn-muted opacity-60'} group-hover:bg-pn/5`;
-          const showDots = hasEntry && mood === undefined;
+          const trackedOnly = mood === 'tracked' && !hasEntry;
+          const showDots = (hasEntry && (mood === undefined || mood === 'tracked')) || trackedOnly;
           return (
             <Fragment key={day}>
             {weekNumbers && n % 7 === 0 && (
@@ -620,7 +721,7 @@ export function MonthGrid({
                 moodDisc ? t('monthGrid.dayWithMood', { date: label, mood: t(`trackers:mood.anchor.${moodAnchor(mood)}`) })
                   : !hasEntry ? label
                   : kinds.length > 1 ? t('monthGrid.dayWithItems', { date: label, count: kinds.length })
-                  : spaceName ? t('monthGrid.dayWithEntryIn', { date: label, space: spaceName })
+                  : daySpaceName ? t('monthGrid.dayWithEntryIn', { date: label, space: daySpaceName })
                   : t('monthGrid.dayWithEntry', { date: label })
               }
               aria-current={isToday ? 'date' : undefined}
@@ -643,10 +744,12 @@ export function MonthGrid({
                   // Under 240 px a day cell is too narrow for three dots, so
                   // the first one stays, a size smaller.
                   <span aria-hidden="true" className="absolute bottom-[6px] inset-x-0 flex justify-center gap-[3px] @max-[239.98px]/month:gap-[2px]">
-                    {dots.map((dot, i) => (
+                    {trackedOnly ? (
+                      <span className={`w-[5px] h-[5px] @max-[239.98px]/month:w-1 @max-[239.98px]/month:h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-pn-muted/50'}`} />
+                    ) : dots.map((dot, i) => (
                       <span
                         key={i}
-                        className={`${dot.bar ? 'w-3 h-[3px] rounded-sm' : `w-[5px] h-[5px] @max-[239.98px]/month:w-1 @max-[239.98px]/month:h-1 ${dot.space === 'work' ? 'rounded-[1px]' : 'rounded-full'}`} ${i >= 1 ? '@max-[239.98px]/month:hidden' : ''} ${isSelected ? 'bg-white' : dot.color ? '' : `bg-current ${dot.kind ? dayKindColor(dot.kind) : 'text-accent'}`}`}
+                        className={`${dot.bar ? 'w-3 h-[3px] rounded-sm' : `w-[5px] h-[5px] @max-[239.98px]/month:w-1 @max-[239.98px]/month:h-1 ${dot.space !== null && dot.space !== 'personal' ? 'rounded-[1px]' : 'rounded-full'}`} ${i >= 1 ? '@max-[239.98px]/month:hidden' : ''} ${isSelected ? 'bg-white' : dot.color ? '' : `bg-current ${dot.kind ? dayKindColor(dot.kind) : 'text-accent'}`}`}
                         style={dot.color && !isSelected ? { backgroundColor: dot.color } : undefined}
                       />
                     ))}
@@ -672,7 +775,7 @@ export function MonthGrid({
  */
 function LargeMonth({
   focus, today, title, cells, weekStart, weeks, gridRef, onKeyDown, onPrev, onNext, onJump, onToday, onPick,
-  renderDay, renderWeek, renderDayBadge, onAdd, onDayMenu, headerEnd, headerBelow, headerStart, shortTitle, weekNumbers, drop, counter,
+  renderDay, renderWeek, renderDayBadge, onAdd, onQuickAdd, onDayMenu, headerEnd, headerBelow, headerStart, shortTitle, weekNumbers, drop, counter,
 }: {
   counter?: DayCounter;
   onDayMenu?: Props['onDayMenu'];
@@ -696,6 +799,7 @@ function LargeMonth({
   renderWeek?: Props['renderWeek'];
   renderDayBadge?: Props['renderDayBadge'];
   onAdd?: (day: string) => void;
+  onQuickAdd?: (day: string) => void;
   headerEnd?: ReactNode;
   weekNumbers: boolean;
   drop?: Props['drop'];
@@ -765,13 +869,13 @@ function LargeMonth({
                   // A mouse only: a tap sends a made-up hover first, which would
                   // stay behind as the preview on a touch screen.
                   onPointerEnter={counting ? (e) => { if (e.pointerType === 'mouse') counter?.hover(day); } : undefined}
-                  onClick={onAdd ? (e) => { if (e.target === e.currentTarget) onAdd(day); } : undefined}
+                  onClick={onAdd ? (e) => { if (e.target === e.currentTarget || (e.target instanceof HTMLElement && e.target.hasAttribute('data-cell-body'))) onAdd(day); } : undefined}
                   onContextMenu={onDayMenu ? (e) => { if (!e.defaultPrevented) onDayMenu(e, day); } : undefined}
                   onDragEnter={drop ? (e) => { if (drop.accepts(e)) { e.preventDefault(); setDropDay(day); } } : undefined}
                   onDragOver={drop ? (e) => { if (drop.accepts(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (dropDay !== day) setDropDay(day); } } : undefined}
                   onDragLeave={drop ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropDay((d) => (d === day ? null : d)); } : undefined}
                   onDrop={drop ? (e) => { if (drop.accepts(e)) { e.preventDefault(); setDropDay(null); drop.onDrop(day, e); } } : undefined}
-                  className={`@container/cell group/cell relative min-w-0 min-h-0 overflow-hidden flex flex-col gap-px p-1 border-e border-divider last:border-e-0 transition-colors ${counting ? 'cursor-pointer' : ''} ${
+                  className={`@container/cell group/cell relative hover:z-[3] min-w-0 min-h-0 flex flex-col gap-px p-0.5 sm:p-1 border-e border-divider last:border-e-0 transition-colors ${counting ? 'cursor-pointer' : ''} ${
                     dropDay === day ? 'ring-2 ring-inset ring-accent bg-accent/10'
                       : countOpen ? `ring-2 ring-inset ring-accent ${restBg}`
                       : countEnd ? 'ring-2 ring-inset ring-accent bg-accent/25'
@@ -796,18 +900,35 @@ function LargeMonth({
                     {badge ? (
                       <span className="px-1 rounded bg-accent-fill text-white text-meta font-semibold tabular-nums">{badge}</span>
                     ) : onAdd && !counting && (
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        onClick={() => onAdd(day)}
-                        aria-label={t('calendar.addOn', { date: label })}
-                        className="pointer-events-auto hidden group-hover/cell:inline-flex [@media(hover:none)]:hidden items-center justify-center w-5 h-5 rounded border border-dashed border-divider text-pn-muted hover:text-accent hover:border-accent transition"
-                      >
-                        <Plus aria-hidden="true" />
-                      </button>
+                      <span className="pointer-events-auto hidden group-hover/cell:inline-flex [@media(hover:none)]:hidden items-center gap-0.5 shrink-0">
+                        {onQuickAdd && (
+                          <HoverLabel label={t('calendar.quickAddNinja')} position="below-end" className="hidden @min-[88px]/cell:inline-flex">
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              onClick={() => onQuickAdd(day)}
+                              aria-label={t('calendar.quickAddOn', { date: label })}
+                              className="inline-flex items-center justify-center w-5 h-5 p-0 rounded transition hover:scale-110 cursor-pointer"
+                            >
+                              <NinjaIcon size={20} tone="real" className="block w-full h-full" />
+                            </button>
+                          </HoverLabel>
+                        )}
+                        <HoverLabel label={t('calendar.addEvent')} position="below-end" className="inline-flex">
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onClick={() => onAdd(day)}
+                            aria-label={t('calendar.addOn', { date: label })}
+                            className="inline-flex items-center justify-center w-5 h-5 rounded border border-dashed border-divider text-pn-muted hover:text-accent hover:border-accent transition"
+                          >
+                            <Plus aria-hidden="true" />
+                          </button>
+                        </HoverLabel>
+                      </span>
                     )}
                   </div>
-                  <div className={`min-h-0 flex flex-col gap-px ${inMonth ? '' : 'opacity-55'}`}>
+                  <div data-cell-body="" className={`min-h-0 flex-1 overflow-hidden flex flex-col gap-px ${inMonth ? '' : 'opacity-55'}`}>
                     {renderDay?.(day, { inMonth, isToday })}
                   </div>
                 </div>
@@ -821,7 +942,7 @@ function LargeMonth({
   );
 }
 
-const HEADER_NAV = 'inline-flex items-center justify-center w-8 h-8 [@media(hover:none)]:w-10 [@media(hover:none)]:h-10 rounded-md text-accent hover:bg-pn/5 transition';
+const HEADER_NAV = 'inline-flex items-center justify-center w-7 h-7 [@media(hover:none)]:w-8 [@media(hover:none)]:@min-[430px]/calhead:w-10 [@media(hover:none)]:h-10 rounded-md text-accent hover:bg-pn/5 transition';
 
 /** The header of every large calendar layout, two fixed rows: the title,
  *  the arrows together, Today and the host's controls (the view switch) at
@@ -856,22 +977,27 @@ export function CalendarHeader({ title, shortTitle, onPrev, onNext, prevLabel, n
   };
   const heading = shortTitle ? (
     <>
-      <span aria-hidden="true" className="@min-[520px]/calhead:hidden">{shortTitle}</span>
-      <span aria-hidden="true" className="hidden @min-[520px]/calhead:inline">{title}</span>
+      <span aria-hidden="true" className="@min-[624px]/calhead:hidden">{shortTitle}</span>
+      <span aria-hidden="true" className="hidden @min-[624px]/calhead:inline">{title}</span>
       <span className="sr-only">{title}</span>
     </>
   ) : title;
   return (
-    <div ref={headRef} {...MAC_DRAG_PROPS} className="pn-mac-edge-head @container/calhead shrink-0 flex flex-col gap-1 px-3 py-2 border-b border-divider">
-      <div className="flex items-center gap-1.5 min-w-0">
+    <div ref={headRef} {...MAC_DRAG_PROPS} className="pn-mac-edge-head @container/calhead shrink-0 flex flex-col gap-1 px-2 @min-[430px]/calhead:px-3 py-2 border-b border-divider">
+      <div className="flex items-center gap-1 @min-[430px]/calhead:gap-1.5 min-w-0">
         {start}
         {/* Today and the arrows come before the title, so a longer or
             shorter month, week or day name never moves them between two
             clicks (#748). */}
         {onToday && (
-          <button type="button" onClick={onToday} className="shrink-0 h-7 px-2.5 inline-flex items-center gap-1.5 rounded-md border border-divider text-compact font-medium text-pn hover:border-accent hover:text-accent transition">
+          <button
+            type="button"
+            onClick={onToday}
+            aria-label={t('backfillPopover.today')}
+            className="shrink-0 h-7 [@media(hover:none)]:h-9 px-2 inline-flex items-center gap-1.5 rounded-md border border-divider text-compact font-medium text-pn hover:border-accent hover:text-accent transition"
+          >
             <CalendarDot aria-hidden="true" className="text-accent shrink-0" />
-            {t('backfillPopover.today')}
+            <span className="hidden @min-[430px]/calhead:inline">{t('backfillPopover.today')}</span>
           </button>
         )}
         <span className="shrink-0 flex items-center">
@@ -886,7 +1012,7 @@ export function CalendarHeader({ title, shortTitle, onPrev, onNext, prevLabel, n
             </button>
           </HoverLabel>
         </span>
-        <h2 aria-live="polite" className="min-w-0 flex text-title font-semibold text-pn ms-1">
+        <h2 aria-live="polite" className="min-w-0 flex text-title font-semibold text-pn ms-0.5">
           {focus && onJump ? (
             <HoverLabel label={t('monthGrid.pickMonthTip')} position="below-start" disabled={picking} className="flex min-w-0 text-body font-normal">
               <button

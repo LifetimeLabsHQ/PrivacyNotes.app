@@ -25,12 +25,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import androidx.core.content.ContextCompat
 import java.util.Locale
 
@@ -458,5 +461,276 @@ internal object AutofillUiChrome {
 
         container.addView(row)
         return PinBoxesHandle(container = container, input = input)
+    }
+
+    fun buildFieldLabel(context: Context, label: String): TextView = TextView(context).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextColor(color(context, R.color.pn_af_text_muted))
+        setPadding(0, dp(context, 8), 0, dp(context, 4))
+    }
+
+    fun buildTextInput(
+        context: Context,
+        initial: String,
+        inputType: Int,
+        hintText: String? = null,
+    ): EditText = EditText(context).apply {
+        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        setText(initial)
+        this.inputType = inputType
+        hintText?.let { hint = it }
+        isSingleLine = true
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_input_bg)
+        setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
+        setTextColor(color(context, R.color.pn_af_text))
+        setHintTextColor(color(context, R.color.pn_af_text_muted))
+    }
+
+    fun buildPrimaryButton(
+        context: Context,
+        label: String,
+        topMarginDp: Int = 14,
+        onClick: () -> Unit,
+    ): Button = Button(context).apply {
+        text = label
+        isAllCaps = false
+        background = roundedFill(color(context, R.color.pn_af_accent), dp(context, 10))
+        setTextColor(color(context, R.color.pn_af_accent_text))
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(context, topMarginDp) }
+        setOnClickListener { onClick() }
+    }
+
+    fun buildSecondaryActionPill(
+        context: Context,
+        label: String,
+        onClick: () -> Unit,
+    ): TextView = TextView(context).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+        setTypeface(null, Typeface.BOLD)
+        setTextColor(color(context, R.color.pn_af_pill_text))
+        background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_pill_bg)
+        setPadding(dp(context, 10), dp(context, 6), dp(context, 10), dp(context, 6))
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
+    }
+
+    data class RevealablePasswordHandle(
+        val container: LinearLayout,
+        val input: EditText,
+        val errorView: TextView,
+        val isTooLong: () -> Boolean,
+    )
+
+    fun buildRevealablePasswordInput(
+        context: Context,
+        initialPassword: String,
+        showGeneratorButton: Boolean = false,
+        onValidationChanged: ((tooLong: Boolean) -> Unit)? = null,
+    ): RevealablePasswordHandle {
+        val outer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ContextCompat.getDrawable(context, R.drawable.pn_autofill_input_bg)
+            setPadding(dp(context, 12), dp(context, 4), dp(context, 8), dp(context, 4))
+        }
+        var revealed = false
+        val input = EditText(context).apply {
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            setText(initialPassword)
+            hint = context.getString(R.string.pn_af_password_placeholder)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(color(context, R.color.pn_af_text))
+            setHintTextColor(color(context, R.color.pn_af_text_muted))
+            background = null
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            transformationMethod = PasswordTransformationMethod.getInstance()
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        row.addView(input)
+
+        val toggleBtn = TextView(context).apply {
+            text = context.getString(R.string.pn_af_show_password)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(color(context, R.color.pn_af_accent))
+            setPadding(dp(context, 8), dp(context, 6), dp(context, 4), dp(context, 6))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                revealed = !revealed
+                val sel = input.selectionEnd.coerceAtLeast(0)
+                input.transformationMethod = if (revealed) {
+                    HideReturnsTransformationMethod.getInstance()
+                } else {
+                    PasswordTransformationMethod.getInstance()
+                }
+                input.typeface = if (revealed) Typeface.MONOSPACE else Typeface.DEFAULT
+                input.setSelection(sel.coerceAtMost(input.text?.length ?: 0))
+                text = context.getString(
+                    if (revealed) R.string.pn_af_hide_password else R.string.pn_af_show_password
+                )
+            }
+        }
+        row.addView(toggleBtn)
+        outer.addView(row)
+
+        val errorView = TextView(context).apply {
+            text = context.getString(R.string.pn_af_password_too_long)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(color(context, R.color.pn_af_danger))
+            setPadding(dp(context, 2), dp(context, 4), 0, 0)
+            visibility = if (initialPassword.length > 1000) View.VISIBLE else View.GONE
+        }
+
+        if (showGeneratorButton) {
+            var generatedOnce = false
+            val genBtn = buildSecondaryActionPill(
+                context,
+                context.getString(R.string.pn_af_generate_password),
+            ) {}
+            genBtn.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(context, 8) }
+            genBtn.setOnClickListener {
+                val pw = FillPasswordGenerator.generate()
+                input.setText(pw)
+                input.setSelection(pw.length)
+                if (!generatedOnce) {
+                    generatedOnce = true
+                    genBtn.text = context.getString(R.string.pn_af_regenerate)
+                }
+            }
+            outer.addView(genBtn)
+        }
+        outer.addView(errorView)
+
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val tooLong = (s?.length ?: 0) > 1000
+                errorView.visibility = if (tooLong) View.VISIBLE else View.GONE
+                onValidationChanged?.invoke(tooLong)
+            }
+        })
+
+        return RevealablePasswordHandle(
+            container = outer,
+            input = input,
+            errorView = errorView,
+            isTooLong = { input.text.length > 1000 },
+        )
+    }
+
+    data class InlineAddLoginHandle(
+        val content: LinearLayout,
+        val actionButton: Button,
+    )
+
+    fun buildInlineAddLoginForm(
+        context: Context,
+        initialName: String,
+        initialUrl: String,
+        readOnlyPackageLabel: String?,
+        isEditableWebUrl: Boolean,
+        initialUsername: String,
+        actionLabel: String,
+        onSubmit: (name: String, webUrl: String, username: String, password: String) -> Unit,
+    ): InlineAddLoginHandle {
+        val form = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+        form.addView(buildFieldLabel(context, context.getString(R.string.pn_af_field_name)))
+        val nameInput = buildTextInput(context, initialName, InputType.TYPE_CLASS_TEXT)
+        form.addView(nameInput)
+
+        var urlInput: EditText? = null
+        if (isEditableWebUrl) {
+            form.addView(buildFieldLabel(context, context.getString(R.string.pn_af_website_label)))
+            urlInput = buildTextInput(
+                context,
+                initialUrl,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
+            )
+            form.addView(urlInput)
+        } else if (!readOnlyPackageLabel.isNullOrBlank()) {
+            form.addView(buildFieldLabel(context, context.getString(R.string.pn_af_website_label)))
+            form.addView(
+                TextView(context).apply {
+                    text = readOnlyPackageLabel
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setTextColor(color(context, R.color.pn_af_text_muted))
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.MIDDLE
+                    setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 8))
+                }
+            )
+        }
+
+        form.addView(buildFieldLabel(context, context.getString(R.string.pn_af_username_label)))
+        val userInput = buildTextInput(
+            context,
+            initialUsername,
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+        )
+        form.addView(userInput)
+
+        form.addView(buildFieldLabel(context, context.getString(R.string.pn_af_password_label)))
+        val passHandle = buildRevealablePasswordInput(
+            context = context,
+            initialPassword = "",
+            showGeneratorButton = true,
+        )
+        form.addView(passHandle.container)
+
+        val submitBtn = buildPrimaryButton(context, actionLabel, topMarginDp = 14) {
+            val pw = passHandle.input.text.toString()
+            val usr = userInput.text.toString()
+            if (pw.isEmpty() || pw.length > 1000) return@buildPrimaryButton
+            onSubmit(
+                nameInput.text.toString(),
+                urlInput?.text?.toString() ?: "",
+                usr,
+                pw,
+            )
+        }
+
+        fun refreshEnabled() {
+            val pw = passHandle.input.text?.toString().orEmpty()
+            val valid = pw.isNotEmpty() && pw.length <= 1000
+            submitBtn.isEnabled = valid
+            submitBtn.alpha = if (valid) 1f else 0.5f
+        }
+        val watcher = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = refreshEnabled()
+        }
+        userInput.addTextChangedListener(watcher)
+        passHandle.input.addTextChangedListener(watcher)
+        refreshEnabled()
+
+        form.addView(submitBtn)
+        return InlineAddLoginHandle(content = form, actionButton = submitBtn)
     }
 }

@@ -27,7 +27,6 @@ import {
   Prohibit,
   Trash,
   PILLAR_GLYPHS,
-  type Icon,
 } from './icons';
 
 /**
@@ -90,10 +89,9 @@ export interface FolderTreeProps {
   /** A dragged list item files into a folder, or out of one on Unfiled.
    *  The rail's list runs the drop and names the row the pointer is over. */
   itemDrop?: FolderTreeViewProps['itemDrop'];
-  /** The root folder menu's "Move to Work" or "Move to Personal" item for a
-   *  folder, and the empty tree's text, while spaces are on.
+  /** The root folder menu's move-to-space item for a folder, while spaces are on.
    *  Spec: docs/internal/specs/spaces.md */
-  spaceMove?: (id: string) => { label: React.ReactNode; icon: Icon; run: () => void };
+  spaceMove?: (id: string) => { label: React.ReactNode; icon: React.ReactNode; run: () => void } | undefined;
   emptyText?: string;
   /** Home's "Show on Home" row: whether a widget shows the folder, and the
    *  toggle. Absent while the layout cannot be written.
@@ -412,13 +410,15 @@ export function FolderTree({
                         ...(spaceMove && menuFolder.parentId === null
                           ? (() => {
                               const move = spaceMove(menuFolder.id);
-                              return [
-                                {
-                                  label: move.label,
-                                  icon: <move.icon />,
-                                  onSelect: () => move.run(),
-                                } satisfies ContextMenuItem,
-                              ];
+                              return move
+                                ? [
+                                    {
+                                      label: move.label,
+                                      icon: move.icon,
+                                      onSelect: () => move.run(),
+                                    } satisfies ContextMenuItem,
+                                  ]
+                                : [];
                             })()
                           : []),
                         {

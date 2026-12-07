@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { activeLocale, deviceLocaleTags, intlLocale } from './languages';
-import { toLocalIso } from './localDate';
+import { toLocalIso, type NumericDateOrder } from './localDate';
 import {
   isMeasurementUnits,
   measurementUnitsSetting,
@@ -203,6 +203,18 @@ export function setDatePrefs(
 /** The synced "First day of the week"; `firstWeekday` in MonthGrid.tsx resolves it. */
 export function weekStartSetting(): WeekStart {
   return weekStartPref;
+}
+
+/** The synced "Date format" preference ('auto' | 'dmy' | 'mdy' | 'ymd'). */
+export function dateOrderSetting(): DateOrder {
+  return datePrefs.order;
+}
+
+/** Concrete numeric date order ('dmy' | 'mdy' | 'ymd') under the synced Date format setting. */
+export function effectiveDateOrder(): NumericDateOrder {
+  if (datePrefs.order === 'dmy' || datePrefs.order === 'mdy' || datePrefs.order === 'ymd') return datePrefs.order;
+  const auto = orderOf(dateLocale());
+  return auto === 'mdy' || auto === 'ymd' || auto === 'dmy' ? auto : 'dmy';
 }
 
 function subscribeDatePrefs(cb: () => void) {

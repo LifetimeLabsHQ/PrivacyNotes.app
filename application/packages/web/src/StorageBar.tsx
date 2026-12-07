@@ -7,10 +7,11 @@ import { QuotaRing, Ring, usedPct } from './QuotaRing';
 import { ListFoldRow, deviceFold } from './ListFoldRow';
 import { Badge } from './ui';
 
-/** formatBytes with the pointless trailing ".0" trimmed ("500.0 MB" →
- *  "1 GB") - this line has to fit a narrow list pane in one piece. */
+/** formatBytes with the pointless trailing ".0" or ".00" trimmed ("500.0 MB"
+ *  → "500 MB", "1.00 GB" → "1 GB") - this line has to fit a narrow list
+ *  pane in one piece. */
 function compactBytes(bytes: number): string {
-  return formatBytes(bytes).replace(/\.0(\s)/, '$1');
+  return formatBytes(bytes).replace(/\.0+(\s)/, '$1');
 }
 
 type Props = {
@@ -40,7 +41,7 @@ export function StorageBar({ label, usedBytes, maxBytes, onRefresh, onOpen }: Pr
   if (maxBytes <= 0) return null;
   const pct = Math.min((usedBytes / maxBytes) * 100, 100);
   const usage = t('storageBar.usage', {
-    percent: Math.round(pct),
+    percent: pct > 0 && pct < 1 ? '<1' : Math.round(pct),
     used: compactBytes(usedBytes),
     max: compactBytes(maxBytes),
   });

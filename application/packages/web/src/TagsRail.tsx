@@ -48,6 +48,8 @@ export interface TagsRailProps {
   view: View;
   /** View the sidebar logo opens: follows "Show when app opens", falling back to Home when "Reopen where I left off" is on. */
   logoTargetView?: View;
+  /** Right-click menu on the sidebar logo (GitHub #1157). */
+  onLogoContextMenu?: (e: React.MouseEvent) => void;
   handleSelectView: (next: View) => void;
 
   // Drawer
@@ -138,6 +140,7 @@ export function TagsRail(props: TagsRailProps) {
   const {
     view,
     logoTargetView = 'home',
+    onLogoContextMenu,
     handleSelectView,
     setDrawerOpen,
     onJump,
@@ -280,15 +283,15 @@ export function TagsRail(props: TagsRailProps) {
 
   // ── Main render ────────────────────────────────────────────────────
 
-  // The rows Mod+1 to 9 count, after All (goToSection in NotesView): the
-  // shown section rows, in the order drawn below.
-  const sectionRows = sidebarViewRows(t)
-    .filter((r) => showRow(r.key) && !hiddenAtZero(r.key, viewCounts[r.key], view))
+  // The rows Mod+1 to 9 count, in the exact order drawn below (goToSection in
+  // NotesView, matching CollapsedSidebar).
+  const sectionRows = viewRows(t)
+    .filter((r) => (r.key === 'home' || showRow(r.key)) && !hiddenAtZero(r.key, viewCounts[r.key], view))
     .map((r) => r.key);
   const logoLabel = logoTargetView === 'home'
     ? t('tagsRail.showAllItems')
     : (viewRows(t).find((r) => r.key === logoTargetView)?.label ?? t('tagsRail.showAllItems'));
-  const logoKeyIndex = logoTargetView === 'home' ? 1 : sectionRows.indexOf(logoTargetView) + 2;
+  const logoKeyIndex = sectionRows.indexOf(logoTargetView) + 1;
   const logoKeys = logoKeyIndex >= 1 && logoKeyIndex <= 9 ? sectionKeyText(logoKeyIndex) : undefined;
 
   const ensureTagsMode = () => {
@@ -312,6 +315,7 @@ export function TagsRail(props: TagsRailProps) {
               <button
                 type="button"
                 onClick={() => handleSelectView(logoTargetView)}
+                onContextMenu={onLogoContextMenu}
                 aria-label={logoLabel}
                 tabIndex={mobileTabIndex}
                 className={`pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded flex items-center justify-center ${TOUCH_TARGET}`}
@@ -319,8 +323,8 @@ export function TagsRail(props: TagsRailProps) {
                 <LogoIcon size={40} tint />
               </button>
             </HoverLabel>
-            <h1 className="sr-only"><Brand /></h1>
-            <SpaceMenu active={spaces.active} onChange={spaces.onChange} locked={spaces.locked} noAll={spaces.noAll} tabIndex={mobileTabIndex} />
+            <h1 className="sr-only text-heading"><Brand /></h1>
+            <SpaceMenu active={spaces.active} onChange={spaces.onChange} locked={spaces.locked} noAll={spaces.noAll} tabIndex={mobileTabIndex} onBeforeAction={() => setDrawerOpen(false)} />
           </>
         ) : (
           <h1 className="text-heading tracking-tight min-w-0 m-0">
@@ -328,6 +332,7 @@ export function TagsRail(props: TagsRailProps) {
             <button
               type="button"
               onClick={() => handleSelectView(logoTargetView)}
+              onContextMenu={onLogoContextMenu}
               aria-label={logoLabel}
               tabIndex={mobileTabIndex}
               className={`pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded flex items-center gap-2 max-w-full ${TOUCH_ROW}`}
@@ -364,7 +369,7 @@ export function TagsRail(props: TagsRailProps) {
           here through NewButtonDock, so it does in every section what it did
           in the list header; SideNewFallback stands in where a view has none.
           Spec: docs/internal/specs/keyboard-shortcuts.md (decision D15), docs/internal/design/ui-patterns.md section 215 */}
-      <div className="hidden lg:flex items-center gap-1.5 shrink-0 px-3 pt-3">
+      <div className="pn-side-actions hidden lg:flex items-center gap-1.5 shrink-0 px-3 pt-3">
         {/* Ninja is as wide as its mark and its key, no wider, so New beside
             it has room for its word in every language (the longest today is
             eight letters). */}
@@ -397,7 +402,7 @@ export function TagsRail(props: TagsRailProps) {
           2026-08-22). Spec: docs/internal/specs/sidebar-views.md */}
       <div
         ref={contentSectionRef}
-        className={`min-h-0 flex flex-col py-3 ${keyboardUp ? 'hidden' : ''} ${markdownRail ? 'shrink border-b border-divider' : split.folded ? 'flex-1' : 'shrink'}`}
+        className={`min-h-0 flex flex-col py-3 ${keyboardUp ? 'hidden' : ''} ${markdownRail ? 'shrink border-b border-divider' : split.folded ? 'flex-1' : `shrink${splitActive && split.height === null ? ' max-h-[54%]' : ''}`}`}
         style={splitActive && !split.folded && split.height !== null ? { flex: `0 1 ${split.height}px` } : undefined}
       >
         <div className="shrink-0 px-3" style={viewsGutter ? { paddingInlineEnd: `calc(0.75rem + ${viewsGutter}px)` } : undefined}>
@@ -422,7 +427,7 @@ export function TagsRail(props: TagsRailProps) {
             onClick={() => { setAllMenuOpen(false); setViewsMenuOpen((o) => !o); }}
             aria-label={t('tagsRail.sidebarOptions')}
             aria-expanded={viewsMenuOpen}
-            className={`shrink-0 inline-flex items-center justify-center rounded p-0.5 transition ${TOUCH_TARGET} ${
+            className={`shrink-0 -me-2 inline-flex items-center justify-end rounded ps-2 pe-2 py-0.5 transition ${TOUCH_TARGET} ${
               viewsMenuOpen
                 ? 'text-accent'
                 : 'text-pn-muted hover:text-accent dark:hover:text-accent'
@@ -450,54 +455,63 @@ export function TagsRail(props: TagsRailProps) {
             (NotesView.tsx allNewOptions + contextMenus.tsx buildGlobalMenu) MUST
             list types in this same order. Reorder all three together, never one.
             Spec: docs/internal/design/ui-patterns.md section 45 (New-menu order invariant) */}
-        <div className="relative group">
-          <button
-            onClick={() => handleSelectView('home')}
-            className={viewBtnClass(view === 'home')}
-          >
-            <span className="flex items-center gap-2">
-              <span className={`${view === 'home' ? 'text-accent' : 'text-pn-muted'} inline-flex`}>
-                <PILLAR_GLYPHS.all size={SIDEBAR_ICON_PX} weight={view === 'home' ? 'fill' : undefined} />
-              </span>
-              {t('shell:tagsRail.allItems')}
-            </span>
-          </button>
-          <span className="absolute end-2 top-1/2 -translate-y-1/2">
-          <HoverLabel label={t('tagsRail.allOptions')} position="below-end" disabled={allMenuOpen} className="flex">
-            <button
-              ref={allMenuBtnRef}
-              type="button"
-              onClick={() => { setViewsMenuOpen(false); setAllMenuOpen((o) => !o); }}
-              aria-label={t('tagsRail.allOptions')}
-              aria-expanded={allMenuOpen}
-              className={`inline-flex items-center justify-center rounded p-0.5 transition ${TOUCH_TARGET} ${
-                allMenuOpen
-                  ? 'text-accent'
-                  : 'text-pn-muted group-hover:text-accent hover:text-accent dark:group-hover:text-accent dark:hover:text-accent'
-              }`}
-            >
-              <FunnelSimple aria-hidden="true" />
-            </button>
-          </HoverLabel>
-          </span>
-          {allMenuOpen && (
-            <SidebarOptionsPopover
-              title={t('tagsRail.showInAll')}
-              anchorRef={allMenuBtnRef}
-              onClose={() => setAllMenuOpen(false)}
-              onToggle={(key) => onToggleHidden('hiddenInAll', key)}
-              options={allOptionRows.map((r) => ({
-                ...r,
-                checked: isShownInAll(userSettings, r.key),
-              }))}
-            />
-          )}
-        </div>
-        {sidebarViewRows(t).map((r) => {
-          if (!showRow(r.key)) return null;
+        {viewRows(t).map((r) => {
+          if (r.key !== 'home' && !showRow(r.key)) return null;
           if (hiddenAtZero(r.key, viewCounts[r.key], view)) return null;
+          const sectionKey = sectionKeyText(sectionRows.indexOf(r.key) + 1);
+          if (r.key === 'home') {
+            return (
+              <div key="home" className="relative group group/sec">
+                <button
+                  onClick={() => handleSelectView('home')}
+                  className={viewBtnClass(view === 'home')}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className={`${view === 'home' ? 'text-accent' : 'text-pn-muted'} inline-flex`}>
+                      <PILLAR_GLYPHS.all size={SIDEBAR_ICON_PX} weight={view === 'home' ? 'fill' : undefined} />
+                    </span>
+                    {t('shell:tagsRail.allItems')}
+                  </span>
+                  {sectionKey && (
+                    <span dir="ltr" className="hidden [@media(hover:hover)]:group-hover/sec:inline ms-auto me-6 text-small text-pn-muted">
+                      {sectionKey}
+                    </span>
+                  )}
+                </button>
+                <span className="absolute end-0 inset-y-0 flex items-center">
+                <HoverLabel label={t('tagsRail.allOptions')} position="below-end" disabled={allMenuOpen} className="flex h-full items-center">
+                  <button
+                    ref={allMenuBtnRef}
+                    type="button"
+                    onClick={() => { setViewsMenuOpen(false); setAllMenuOpen((o) => !o); }}
+                    aria-label={t('tagsRail.allOptions')}
+                    aria-expanded={allMenuOpen}
+                    className={`inline-flex h-full items-center justify-end rounded ps-2 pe-2 transition ${TOUCH_TARGET} ${
+                      allMenuOpen
+                        ? 'text-accent'
+                        : 'text-pn-muted group-hover:text-accent hover:text-accent dark:group-hover:text-accent dark:hover:text-accent'
+                    }`}
+                  >
+                    <FunnelSimple aria-hidden="true" />
+                  </button>
+                </HoverLabel>
+                </span>
+                {allMenuOpen && (
+                  <SidebarOptionsPopover
+                    title={t('tagsRail.showInAll')}
+                    anchorRef={allMenuBtnRef}
+                    onClose={() => setAllMenuOpen(false)}
+                    onToggle={(key) => onToggleHidden('hiddenInAll', key)}
+                    options={allOptionRows.map((o) => ({
+                      ...o,
+                      checked: isShownInAll(userSettings, o.key),
+                    }))}
+                  />
+                )}
+              </div>
+            );
+          }
           const count = viewCounts[r.key];
-          const sectionKey = sectionKeyText(sectionRows.indexOf(r.key) + 2);
           const row = (
             <div className="relative w-full group/sec select-none" style={{ WebkitTouchCallout: 'none' }} {...sectionMenuProps(r.key)}>
             <button
@@ -561,7 +575,7 @@ export function TagsRail(props: TagsRailProps) {
         <div
           {...split.separatorProps}
           aria-label={t('tagsRail.resizeSplit')}
-          className="pn-hstrip shrink-0 h-3 border-t border-b border-divider bg-surface-0 hover:bg-surface-1 text-pn-muted hover:text-accent transition"
+          className="pn-hstrip shrink-0 h-3 [@media(hover:none)]:h-6 border-t border-b border-divider bg-surface-0 hover:bg-surface-1 text-pn-muted hover:text-accent transition"
         >
           <span className="pn-hstrip-dots" aria-hidden="true" />
         </div>
@@ -602,7 +616,7 @@ export function TagsRail(props: TagsRailProps) {
                     {...railDrop.switchProps(mode)}
                     aria-pressed={on}
                     aria-label={label}
-                    className={`group w-full min-w-0 h-7 flex items-center justify-center px-1.5 rounded transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${TOUCH_ROW} ${
+                    className={`group w-full min-w-0 h-7 flex items-center justify-center px-1.5 rounded transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 [@media(hover:none)]:min-h-10 ${
                       on ? 'bg-surface-2 text-pn shadow-xs' : 'text-pn-muted hover:text-pn hover:bg-surface-2/60'
                     }`}
                   >

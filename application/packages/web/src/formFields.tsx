@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AccentBar, HeadlineRule } from './settingsUI';
+import { TOUCH_ROW, TOUCH_TARGET } from './touchTarget';
 
 /**
  * What the four item forms share: the field box, the label over it, the
@@ -14,11 +15,11 @@ import { AccentBar, HeadlineRule } from './settingsUI';
  */
 
 export const FIELD_CLASS =
-  'w-full rounded-md border border-divider bg-surface-1 px-3 py-2 text-body focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-60';
+  `w-full rounded-md border border-divider bg-surface-1 px-3 py-2 ${TOUCH_ROW} text-body focus:outline-none focus:ring-1 focus:ring-accent disabled:opacity-60`;
 
 /** A button that sits beside a field, outside it, so nothing covers the value. */
 export const FIELD_BUTTON =
-  'shrink-0 rounded-md p-2 text-accent/70 hover:text-accent hover:bg-pn/5 transition';
+  `inline-flex items-center justify-center shrink-0 rounded-md p-2 ${TOUCH_TARGET} text-accent/70 hover:text-accent hover:bg-pn/5 transition`;
 
 /**
  * Turns off OS autocorrect, auto-capitalization, and spellcheck on

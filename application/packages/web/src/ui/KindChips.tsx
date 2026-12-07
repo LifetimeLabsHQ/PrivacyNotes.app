@@ -15,11 +15,12 @@ export type KindChip<K extends string> = {
 
 /**
  * @catalog KindChips
- * use: the kind filter bar above a list (Vault kinds, Files types): one non-scrolling row where each cell shows its glyph and count and expands its label on hover; zero-count kinds hide unless active.
+ * use: the kind filter bar below a list's search row (Vault kinds, Files types, Task date/priority): one non-scrolling row where each cell shows its glyph and count and expands its label on hover; zero-count kinds hide unless active.
  * never: a horizontal-scrolling kind bar; a hand-drawn row of type filter pills.
  */
 /**
- * The kind bar above a list (the Vault's kinds, the Files types): one row of
+ * The kind bar below a list's search row (the Vault's kinds, the Files types,
+ * the Task filters): one row of
  * cells that share the pane's width, so it never scrolls and never wraps; a
  * hovered cell grows to fit its name and the others give up their spare room.
  * Each cell is its glyph and its count; the name slides open on hover, the
@@ -32,7 +33,7 @@ export type KindChip<K extends string> = {
  * `aria-pressed` marks the filter in force.
  * Spec: docs/internal/design/ui-patterns.md section 190
  */
-export function KindChips<K extends string>({ kinds, value, onChange, tabIndex, leadingIcon, expandActive = false, bare = false, variant = 'accent' }: {
+export function KindChips<K extends string>({ kinds, value, onChange, tabIndex, leadingIcon, expandActive = false, bare = false, variant = 'surface' }: {
   kinds: readonly KindChip<K>[];
   value: K;
   onChange: (key: K) => void;
@@ -43,7 +44,7 @@ export function KindChips<K extends string>({ kinds, value, onChange, tabIndex, 
   expandActive?: boolean;
   /** Omit the outer pane padding when stacked inside a shared filter band. */
   bare?: boolean;
-  /** Active chip look: `'accent'` (default, Vault/Files top row) or `'surface'` (calm lifted pill on recessed track). */
+  /** Active chip look: `'surface'` (default, calm lifted pill on recessed track) or `'accent'`. */
   variant?: 'accent' | 'surface';
 }) {
   const shown = kinds.filter((k) => k.Icon === null || k.count !== 0 || k.key === value);
@@ -149,5 +150,5 @@ export function KindChips<K extends string>({ kinds, value, onChange, tabIndex, 
     </div>
   );
   if (bare) return <div className="@container">{bar}</div>;
-  return <div className="shrink-0 px-3 pt-2 pb-1 @container">{bar}</div>;
+  return <div className="shrink-0 px-3 py-1.5 border-b border-divider @container">{bar}</div>;
 }

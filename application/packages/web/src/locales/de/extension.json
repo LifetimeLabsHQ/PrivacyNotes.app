@@ -8,7 +8,8 @@
     "commandGenerate": "Passwort erzeugen und kopieren",
     "commandSaveBookmark": "Seite als Lesezeichen speichern",
     "commandSaveTabs": "Offene Tabs als Lesezeichen speichern",
-    "commandNewNote": "Neue Notiz schreiben"
+    "commandNewNote": "Neue Notiz schreiben",
+    "commandAddLogin": "Login für diese Website hinzufügen"
   },
   "menu": {
     "savePageNote": "Seite als Notiz speichern",
@@ -95,7 +96,7 @@
     "none": "Keine Logins für diese Website.",
     "off": "Logins sind für diesen Browser aus. Schalte Tresor ein, wenn du ihn verbindest.",
     "copyCode": "2FA-Code kopieren",
-    "fill": "Ausfüllen",
+    "fill": "Automatisch ausfüllen",
     "usernameCopied": "Benutzername kopiert",
     "passwordCopied": "Passwort kopiert",
     "codeCopied": "2FA-Code kopiert",
@@ -105,9 +106,13 @@
     "search": "Alle Logins durchsuchen",
     "noMatch": "Keine passenden Logins.",
     "openSite": "Website öffnen",
+    "savedFor": "Gespeichert für {{site}}",
     "duplicate": "Du hast für diese Website schon einen Login mit diesem Benutzernamen.",
     "editTitle": "Login bearbeiten",
     "saved": "Änderungen gespeichert.",
+    "scanQrTab": "QR-Code auf der Seite scannen",
+    "qrDropPasteHint": "Du kannst auch einen QR-Screenshot ablegen oder einfügen.",
+    "qrReadFailed": "Kein lesbarer 2FA-QR-Code gefunden. Achte darauf, dass der QR-Code auf der Seite sichtbar ist, oder füge einen Screenshot ein.",
     "wrong_one": "Falsch. Noch {{count}} Versuch in diesem Monat, bevor dieser Browser getrennt wird."
   },
   "account": {
@@ -152,13 +157,20 @@
     "expiryCopied": "Ablaufdatum kopiert",
     "cvvCopied": "Sicherheitscode kopiert",
     "publicKeyCopied": "Öffentlicher Schlüssel kopiert",
+    "nameCopied": "Name kopiert",
+    "emailCopied": "E-Mail kopiert",
+    "phoneCopied": "Telefonnummer kopiert",
+    "addressCopied": "Adresse kopiert",
     "autoLock": "Automatisch sperren",
-    "lockHeader": "Tresor sperren nach",
     "clearClipboard": "Zwischenablage leeren",
     "unlockToCopy": "Zum Kopieren entsperren",
     "omniboxDefault": "Deinen PrivacyNotes-Tresor nach %s durchsuchen",
     "omniboxUnlock": "PrivacyNotes zum Suchen entsperren",
     "moreOptions": "Weitere Optionen",
+    "waitingForApp": "Wartet auf die App",
+    "waitingForAppTitle_other": "{{count}} Änderungen warten auf PrivacyNotes",
+    "waitingForAppBody": "Öffne PrivacyNotes auf einem beliebigen Gerät, um die Synchronisierung mit deinem Tresor und anderen Browsern abzuschließen.",
+    "waitingForAppTitle_one": "1 Änderung wartet auf PrivacyNotes",
     "editNotSaved": "Deine Änderung an {{name}} ist nie in deinem Tresor angekommen, deshalb behält der Login seine alten Werte. Bearbeite ihn noch einmal, um die Änderung zu speichern.",
     "editCustomFieldsHelp": "Neue Felder werden bei der nächsten Synchronisierung hinzugefügt. Bestehende Felder bleiben in PrivacyNotes.",
     "customFieldTooLong": "Name (max. 200) oder Wert (max. 4.000) des eigenen Felds ist zu lang."
@@ -166,6 +178,10 @@
   "cards": {
     "addTitle": "Karte hinzufügen",
     "editTitle": "Karte bearbeiten"
+  },
+  "identities": {
+    "addTitle": "Identität hinzufügen",
+    "editTitle": "Identität bearbeiten"
   },
   "ssh": {
     "addTitle": "SSH-Schlüssel hinzufügen",
@@ -187,7 +203,8 @@
     "notSet": "Nicht festgelegt",
     "addressBar": "Den Tresor über die Adressleiste durchsuchen",
     "change": "Tastenkürzel ändern",
-    "changeHint": "Die Tasten verwaltet dein Browser. Ändere dort eine oder weise ein Tastenkürzel zu, wo noch keins festgelegt ist.",
+    "changeHint": "Verwalte oder lege Tastenkürzel in deinem Browser fest.",
+    "macOptionHint": "Auf dem Mac tippen Tastenkürzel mit Option Sonderzeichen, wenn ein Textfeld aktiv ist. Nimm stattdessen Control+Shift.",
     "loginHint": "<key/> füllt diesen Login aus. Auf einer Seite ohne Login-Feld kopiert es den Benutzernamen, dann das Passwort.",
     "loginHintMany": "<key/> füllt den ersten Login der Liste aus.<br/>Drück es innerhalb von 3 Sekunden erneut, um den nächsten auszufüllen."
   },
@@ -200,6 +217,7 @@
     "copyFailed": "Kopieren fehlgeschlagen",
     "loginSaved": "Login gespeichert",
     "cardSaved": "Karte gespeichert",
+    "identitySaved": "Identität gespeichert",
     "sshSaved": "SSH-Schlüssel gespeichert",
     "vaultNextSync": "Erscheint bei der nächsten Synchronisierung in deinem Tresor",
     "noteSaved": "Notiz gespeichert",
@@ -211,13 +229,20 @@
     "notFilled": "Nicht ausgefüllt",
     "couldNot": "Ausfüllen fehlgeschlagen",
     "nothing": "Kein Login-Feld auf dieser Seite",
+    "nothingIdentity": "Keine passenden Formularfelder auf dieser Seite",
     "signup": "Dieses Formular fragt nach einem neuen Passwort",
     "insecure": "Diese Seite ist nicht sicher (http)",
     "otherAccount": "Die Seite fragt nach einem anderen Konto",
     "tooLong": "Das Feld der Seite ist zu kurz",
     "copyInstead": "Kopiere die Werte stattdessen",
     "usernameOnly": "Benutzername ausgefüllt",
-    "usernameOnlyNext": "Wähle noch einmal Ausfüllen für das Passwort"
+    "usernameOnlyNext": "Wähle noch einmal Ausfüllen für das Passwort",
+    "pageChanged": "Die Seite hat sich geändert. Öffne das Fenster erneut.",
+    "nowShowing": "Jetzt angezeigt: {{site}}",
+    "mismatchTitle": "Auf {{site}} ausfüllen?",
+    "mismatchBody": "Dieser Login ist für {{saved}} gespeichert. Fülle nur aus, wenn du {{site}} vertraust.",
+    "mismatchBodyNoUrl": "Dieser Login hat keine gespeicherte Website. Fülle nur aus, wenn du {{site}} vertraust.",
+    "fillAnyway": "Trotzdem ausfüllen"
   },
   "settings": {
     "codes": "2FA-Codes",
@@ -227,9 +252,45 @@
     "iconsHelp": "Über unseren Proxy: Er sieht die Domain, nie dich.",
     "disconnect": "Erweiterung trennen",
     "biometric": "Biometrische Entsperrung",
+    "biometricAuto": "Beim Öffnen fragen",
+    "biometricAutoHelp": "Biometrisches Entsperren starten, wenn sich das gesperrte Popup öffnet.",
     "biometricPin": "Gib deine PIN ein, um sie einzurichten.",
     "biometricPasscode": "Gib deinen Passcode ein, um sie einzurichten.",
-    "biometricOff": "Biometrische Entsperrung ist aus"
+    "biometricOff": "Biometrische Entsperrung ist aus",
+    "biometricRedo": "Das biometrische Entsperren muss neu eingerichtet werden. Schalte es in den Einstellungen wieder ein.",
+    "inlineMenu": "Ausfüllmenü an Feldern",
+    "inlineMenuFocus": "Wenn das Feld ausgewählt ist",
+    "inlineMenuClick": "Wenn auf das Symbol geklickt wird",
+    "autofillOnPageLoad": "Beim Laden der Seite automatisch ausfüllen",
+    "autofillOnPageLoadDesc": "Füllt passende Logins automatisch aus, wenn eine Seite geöffnet wird.",
+    "askToSaveLogins": "Fragen, ob Logins gespeichert werden sollen",
+    "askToSaveLoginsDesc": "Bietet an, neue Logins zu speichern, wenn du dich anmeldest oder registrierst.",
+    "askToUpdatePasswords": "Fragen, ob Passwörter aktualisiert werden sollen",
+    "askToUpdatePasswordsDesc": "Bietet an, einen Login zu aktualisieren, wenn du sein Passwort änderst.",
+    "copyTotpOnFill": "2FA-Code nach dem Autofill kopieren",
+    "copyTotpOnFillDesc": "Kopiert den aktuellen 2FA-Code in deine Zwischenablage, wenn ein Login ausgefüllt wird.",
+    "neverSaveDomains": "Auf diesen Websites nie speichern"
+  },
+  "inline": {
+    "listLabel": "Ausfüllvorschläge von PrivacyNotes",
+    "viewItem": "Eintrag ansehen",
+    "suggestedPassword": "Vorgeschlagenes Passwort",
+    "fillPassword": "Passwort ausfüllen",
+    "saveGenerated": "Login in PrivacyNotes speichern",
+    "httpWarning": "Unverschlüsselte HTTP-Seite"
+  },
+  "notify": {
+    "saveTitle": "Diesen Login speichern?",
+    "updateTitle": "Gespeichertes Passwort aktualisieren?",
+    "unlockTitle": "PrivacyNotes entsperren, um diesen Login zu speichern?",
+    "updateButton": "Passwort aktualisieren",
+    "saveAsNew": "Als neu speichern",
+    "neverHere": "Hier nie speichern",
+    "unlockButton": "Zum Speichern entsperren",
+    "updated": "Login aktualisiert",
+    "updateFailed": "Dieser Login konnte nicht aktualisiert werden.",
+    "editTip": "Details vor dem Speichern bearbeiten",
+    "neverTip": "Auf dieser Website nie das Speichern anbieten"
   },
   "passkey": {
     "saveTitle": "Passkey für {{site}} speichern?",

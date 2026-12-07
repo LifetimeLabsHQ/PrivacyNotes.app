@@ -1,25 +1,31 @@
 /**
- * Direction for the blocks whose marks sit at the start of the line: lists
- * (the bullet, the number), tasks (the checkbox), quotes (the bar),
- * callouts (the icon and the fold caret) and the footnotes (their numbers).
+ * Direction for every block whose own text sets its reading direction:
+ * paragraphs, headings, callout titles, lists (the bullet, the number), tasks
+ * (the checkbox), quotes (the bar), callouts (the icon and the fold caret) and
+ * the footnotes (their numbers).
  *
- * `unicode-bidi: plaintext` (index.css) turns each paragraph the way its own
- * text reads, but it does not move what the block draws beside the text:
- * that follows the block's `direction`, which came from the app language. So
- * a Persian list in an English app had right-aligned text and its bullets,
- * numbers and checkboxes still on the left (GitHub #725). This plugin gives
- * each such block a `dir` from its own first letter (textDirection.ts).
+ * `unicode-bidi: plaintext` (index.css) turns a paragraph's rendered text the
+ * way its letters read, but it does not change the element's CSS `direction`,
+ * which stays on the app language:
+ * - Block chrome beside the text (bullets, numbers, checkboxes, quote bar,
+ *   callout icon) followed the app language instead of the text (GitHub #725).
+ * - WebKit (Linux WebKitGTK, Safari, macOS and iOS apps) moves the caret and
+ *   inserts characters by the block's CSS `direction`, not by `plaintext`
+ *   (WebKit bug 71189, GitHub #1121), so typing Arabic in an English app or
+ *   English in an Arabic app ran arrow keys and new letters backwards.
  *
- * Decorations only: nothing is stored, and the markdown does not change. A
- * block with no letter yet (a new, empty list) gets no `dir` and follows the
- * app language until the first letter is typed. An ordered list in Arabic
- * script that writes Persian also counts in Persian digits (`listNumerals`,
- * `data-numerals` in index.css).
+ * This plugin gives each directed block a `dir` decoration from its own first
+ * letter (textDirection.ts). Decorations only: nothing is stored, and the
+ * markdown does not change. A block with no letter yet (an empty paragraph or
+ * new list) gets no `dir` and inherits its container or the app language until
+ * the first letter is typed. An ordered list in Arabic script that writes
+ * Persian also counts in Persian digits (`listNumerals`, `data-numerals` in
+ * index.css).
  *
- * An edit recomputes only the top-level blocks it touched: a full pass over
- * a note of 2,000 short lists took 10 ms, on every key. A full pass runs
- * only when the note starts or stops writing Persian, which changes the
- * digits of lists the edit did not touch.
+ * An edit recomputes only the blocks it touched: a full pass over a note of
+ * 2,000 short lists took 10 ms, on every key. A full pass runs only when the
+ * note starts or stops writing Persian, which changes the digits of lists the
+ * edit did not touch.
  * Spec: docs/internal/design/patterns/061-070.md (section 67)
  */
 import { Extension } from '@tiptap/core';
@@ -28,10 +34,24 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { firstLetter, letterDirection, listNumerals, writesPersian } from './textDirection';
 
-// A task item turns on its own as well: it is a row with no list gutter, so
-// an English task in a Persian checklist keeps its checkbox beside its text.
-// A bullet or number keeps the list's side, which its gutter is on.
-const DIRECTED = new Set(['bulletList', 'orderedList', 'taskList', 'taskItem', 'blockquote', 'callout', 'footnotes']);
+// Textblocks (paragraph, heading, calloutTitle) get `dir` so WebKit's caret
+// follows the line's own direction (GitHub #1121). Container blocks get `dir`
+// so their chrome sits on the reading side (GitHub #725). A task item turns on
+// its own as well: it is a row with no list gutter, so an English task in a
+// Persian checklist keeps its checkbox beside its text. A bullet or number
+// keeps the list's side, which its gutter is on.
+const DIRECTED = new Set([
+  'paragraph',
+  'heading',
+  'calloutTitle',
+  'bulletList',
+  'orderedList',
+  'taskList',
+  'taskItem',
+  'blockquote',
+  'callout',
+  'footnotes',
+]);
 
 /**
  * The first letter of a block's text. Code does not count: it is always
@@ -84,15 +104,15 @@ function nodeDirectionAttrs(node: PMNode, isPersian: () => boolean): Record<stri
 /** The decorations for one node and everything inside it, at `base`. */
 function decorate(node: PMNode, base: number, out: Decoration[], isPersian: () => boolean): void {
   const visit = (child: PMNode, pos: number): boolean => {
-    // No block that takes a direction lives inside a paragraph or an atom.
-    if (child.isTextblock || child.isAtom) return false;
-    if (!DIRECTED.has(child.type.name)) return true;
-    const attrs = nodeDirectionAttrs(child, isPersian);
-    if (attrs) {
-      const spec: DirSpec = { dir: attrs.dir!, numerals: attrs['data-numerals'] };
-      out.push(Decoration.node(pos, pos + child.nodeSize, attrs, spec));
+    if (DIRECTED.has(child.type.name)) {
+      const attrs = nodeDirectionAttrs(child, isPersian);
+      if (attrs) {
+        const spec: DirSpec = { dir: attrs.dir!, numerals: attrs['data-numerals'] };
+        out.push(Decoration.node(pos, pos + child.nodeSize, attrs, spec));
+      }
     }
-    return true;
+    // No block that takes a direction lives inside a textblock or an atom.
+    return !child.isTextblock && !child.isAtom;
   };
   if (visit(node, base)) node.descendants((child, pos) => visit(child, base + 1 + pos));
 }
@@ -128,16 +148,16 @@ export function touchedRanges(tr: Transaction): [number, number][] {
   return out;
 }
 
-/** Every DIRECTED container whose span intersects a touched range, without
- *  descending into untouched sibling items of a large list. */
+/** Every DIRECTED block whose span intersects a touched range, without
+ *  descending into untouched sibling items of a large list or into inline
+ *  children of a textblock. */
 function touchedDirectedNodes(tr: Transaction): Map<number, PMNode> {
   const doc = tr.doc;
   const touched = new Map<number, PMNode>();
   for (const [from, to] of touchedRanges(tr)) {
     doc.nodesBetween(from, to, (node, pos) => {
-      if (node.isTextblock || node.isAtom) return false;
       if (DIRECTED.has(node.type.name)) touched.set(pos, node);
-      return true;
+      return !node.isTextblock && !node.isAtom;
     });
   }
   return touched;
@@ -216,7 +236,11 @@ function update(tr: Transaction, state: DirectionState): DirectionState {
     const existing = decorations.find(pos, end).filter((d) => d.from === pos || d.to === end);
     const attrs = nodeDirectionAttrs(node, isPersian);
     if (!attrs) {
-      if (existing.length) decorations = decorations.remove(existing);
+      // Mid-composition commits briefly clear preedit text before inserting
+      // the committed character (`deleteCompositionText` -> `insertFromComposition`).
+      // Keep the existing `dir` during that transient empty step so WebKit
+      // does not tear down and rebuild bidi layout mid-commit (#1102).
+      if (existing.length && !tr.getMeta('composition')) decorations = decorations.remove(existing);
       continue;
     }
     if (existing.length === 1 && existing[0]!.from === pos && existing[0]!.to === end) {

@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, BellSimple, CaretDown, CaretUp, Repeat as RepeatGlyph, Sun } from './icons';
-import { ProMark } from './ui';
+import { ArrowRight, BellSimple, CaretDown, CaretUp, Clock, Repeat as RepeatGlyph } from './icons';
+import { ProMark, Switch } from './ui';
 import { formatDay } from './intlFormat';
-import { intlLocale } from './languages';
 import { timeLabel } from './JournalCalendar';
-import { dayNumber, minutesOf, shiftDay, type Schedule } from './schedule';
-import { alertsSummary, describeRepeat } from './scheduleText';
+import { TimeInput } from './TimeInput';
+import { dayNumber, defaultEventTimes, shiftDay, type Schedule, type ScheduleEdit } from './schedule';
+import { alertsSummary, describeRepeat, formatDuration } from './scheduleText';
 import { typeGlyph } from './NoteRow';
 
 /**
- * The schedule of an event, drawn above its body: a date tile, the time
- * range and its length, and a chip for each schedule row, so the date, the
- * repeat and the alerts are on screen without a menu. Every part opens the
- * Schedule view of the "..." menu, the one place a schedule is edited, on the
- * row it names.
+ * The schedule of an event, drawn above its body: a date tile, inline Start
+ * and End time pickers with an All day toggle (and a direct Add time trigger
+ * while all day), plus chips for repeat, alerts and multi-day end. The date
+ * tile and chips open the Date & reminders view of the "..." menu on the row
+ * they name, while time and All day edits apply straight from the card.
  *
  * On a phone the card folds to one line once the event has text, or while the
  * keyboard is up, so the body keeps the screen; the line opens it again. A
@@ -32,27 +32,19 @@ type Props = {
   alertsUnlocked: boolean;
   showPro: boolean;
   onOpen: (row: ScheduleRow) => void;
+  /** Direct schedule write (times, All day) through the calendar's series-aware handler. */
+  onEdit?: (edit: ScheduleEdit) => void;
   onUpgrade: () => void;
 };
 
 const CHIP = 'inline-flex items-center gap-1.5 h-7 max-w-full px-2.5 rounded-md border text-small font-medium transition-colors';
 const CHIP_SET = `${CHIP} border-divider text-pn-soft hover:border-accent/50 hover:text-pn`;
 const CHIP_OFF = `${CHIP} border-dashed border-pn-muted/50 text-pn-muted hover:border-pn-muted hover:text-pn-soft`;
+const CHIP_ADD = `${CHIP} border-dashed border-accent/60 bg-accent/10 text-accent hover:border-accent hover:bg-accent/15`;
+const TIME_BOX = 'w-[6.75rem] h-8 rounded-md border border-divider bg-track ps-2.5 text-body font-semibold text-pn tabular-nums focus:border-accent outline-none';
 
-/** "1 h 30 min" in the app language, or nothing for an untimed or zero span. */
-function lengthLabel(s: Schedule): string {
-  if (!s.time || !s.timeEnd) return '';
-  const total = (minutesOf(s.timeEnd) - minutesOf(s.time) + 1440) % 1440;
-  if (!total) return '';
-  const unit = (unit: 'hour' | 'minute', n: number) =>
-    new Intl.NumberFormat(intlLocale(), { style: 'unit', unit, unitDisplay: 'short' }).format(n);
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return [h ? unit('hour', h) : '', m ? unit('minute', m) : ''].filter(Boolean).join(' ');
-}
-
-export function EventCard({ schedule: s, day, fold, alertsUnlocked, showPro, onOpen, onUpgrade }: Props) {
-  const { t } = useTranslation('shell');
+export function EventCard({ schedule: s, day, fold, alertsUnlocked, showPro, onOpen, onEdit, onUpgrade }: Props) {
+  const { t } = useTranslation(['shell', 'trackers']);
   // null follows `fold`; a tap on the line or the caret takes over for this note.
   const [open, setOpen] = useState<boolean | null>(null);
   const folded = open === null ? fold : !open;
@@ -62,7 +54,7 @@ export function EventCard({ schedule: s, day, fold, alertsUnlocked, showPro, onO
   const times = s.time
     ? (s.timeEnd ? `${timeLabel(day, s.time)} - ${timeLabel(day, s.timeEnd)}` : timeLabel(day, s.time))
     : t('calendar.allDay');
-  const length = lengthLabel(s);
+  const length = formatDuration(s.time, s.timeEnd);
   const month = formatDay(day, 'monthShort');
   const weekday = formatDay(day, 'weekdayShort');
   const when = `${formatDay(day, 'weekdayDate')}${endDay ? ` - ${formatDay(endDay, 'weekdayDate')}` : ''}`;
@@ -95,20 +87,13 @@ export function EventCard({ schedule: s, day, fold, alertsUnlocked, showPro, onO
           <span className="text-meta text-pn-muted">{weekday}</span>
         </button>
         <div className="min-w-0 flex-1">
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2 sm:hidden mb-1.5">
             <button
               type="button"
               onClick={() => onOpen('main')}
-              className="min-w-0 flex-1 text-start rounded-sm hover:opacity-80"
+              className="min-w-0 flex-1 text-start text-compact font-medium rounded-sm hover:opacity-80"
             >
-              <span className="block text-compact sm:hidden">{when}</span>
-              <span className="block text-title font-semibold text-pn tabular-nums">
-                {times}
-                {length && <span className="ms-2 text-body font-normal text-pn-muted">{length}</span>}
-              </span>
-              {endDay && (
-                <span className="hidden sm:block text-compact text-pn-soft">{t('eventCard.until', { day: formatDay(endDay, 'weekdayDate') })}</span>
-              )}
+              {when}
             </button>
             {fold && (
               <button
@@ -116,12 +101,78 @@ export function EventCard({ schedule: s, day, fold, alertsUnlocked, showPro, onO
                 onClick={() => setOpen(false)}
                 aria-expanded={true}
                 aria-label={t('eventCard.hide')}
-                className="sm:hidden shrink-0 -m-1 p-1 text-pn-muted hover:text-pn"
+                className="shrink-0 -m-1 p-1 text-pn-muted hover:text-pn"
               >
                 <CaretUp aria-hidden="true" />
               </button>
             )}
           </div>
+
+          {onEdit ? (
+            <div className="flex flex-wrap items-center gap-2 text-pn">
+              {s.time ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <TimeInput
+                    day={day}
+                    value={s.time}
+                    label={t('noteOptionsMenu.starts')}
+                    onCommit={(time) => onEdit({ time })}
+                    className={TIME_BOX}
+                    clearable
+                  />
+                  <ArrowRight aria-hidden="true" className="shrink-0 text-pn-muted" />
+                  <TimeInput
+                    day={day}
+                    value={s.timeEnd}
+                    durationFrom={s.time}
+                    label={t('noteOptionsMenu.endsAt')}
+                    onCommit={(timeEnd) => onEdit({ timeEnd })}
+                    className={TIME_BOX}
+                    clearable
+                  />
+                  {length && <span className="ms-1 text-compact text-pn-muted tabular-nums">{length}</span>}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onEdit(defaultEventTimes())}
+                  className={CHIP_ADD}
+                >
+                  <Clock aria-hidden="true" className="shrink-0" />
+                  <span>{t('trackers:medication.addTimeShort')}</span>
+                </button>
+              )}
+              <Switch
+                label={t('calendar.allDay')}
+                checked={!s.time}
+                onChange={(allDay) => onEdit(allDay ? { time: null } : defaultEventTimes())}
+                className="ms-auto !gap-2"
+                labelClassName="text-compact font-medium text-pn-soft"
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpen('main')}
+              className="min-w-0 text-start rounded-sm hover:opacity-80"
+            >
+              <span className="block text-title font-semibold text-pn tabular-nums">
+                {times}
+                {length && <span className="ms-2 text-body font-normal text-pn-muted">{length}</span>}
+              </span>
+            </button>
+          )}
+
+          {endDay && (
+            <button
+              type="button"
+              onClick={() => onOpen('ends')}
+              className="hidden sm:block mt-1 text-compact text-pn-soft hover:text-pn text-start"
+            >
+              {t('eventCard.until', { day: formatDay(endDay, 'weekdayDate') })}
+            </button>
+          )}
+
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button type="button" onClick={() => onOpen('repeat')} className={s.repeat ? CHIP_SET : CHIP_OFF}>
               <RepeatGlyph aria-hidden="true" className="shrink-0" />
@@ -132,12 +183,6 @@ export function EventCard({ schedule: s, day, fold, alertsUnlocked, showPro, onO
               <span className="truncate">{alertsUnlocked && s.alerts?.length ? alertsSummary(s.alerts, day, t) : t('eventCard.noAlert')}</span>
               {showPro && <ProMark />}
             </button>
-            {s.time && (
-              <button type="button" onClick={() => onOpen('main')} className={CHIP_OFF}>
-                <Sun aria-hidden="true" className="shrink-0" />
-                <span className="truncate">{t('calendar.allDay')}</span>
-              </button>
-            )}
             {!endDay && (
               <button type="button" onClick={() => onOpen('ends')} className={CHIP_OFF}>
                 <ArrowRight aria-hidden="true" className="shrink-0" />

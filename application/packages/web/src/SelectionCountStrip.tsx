@@ -19,6 +19,7 @@
 import { useTranslation } from 'react-i18next';
 import { HoverLabel } from './HoverLabel';
 import { X } from './icons';
+import { TOUCH_ROW, TOUCH_TARGET } from './touchTarget';
 
 /**
  * @catalog SelectionCountStrip
@@ -43,8 +44,8 @@ export function SelectionCountStrip({
   const allSelected = selectedCount >= totalCount;
 
   return (
-    <div className="shrink-0 px-4 py-2 border-b border-divider bg-accent/5 dark:bg-accent/10 flex items-center justify-between gap-2 text-compact">
-      <span className="flex items-center gap-2 min-w-0">
+    <div className="shrink-0 px-4 py-2 [@media(hover:none)]:py-0 [@media(hover:none)]:min-h-11 border-b border-divider bg-accent/5 dark:bg-accent/10 flex items-center justify-between gap-2 text-compact">
+      <span className="flex items-center gap-2 [@media(hover:none)]:gap-0.5 min-w-0">
         <span className="font-medium text-pn-soft tabular-nums truncate">
           {label ?? t('selection.countOf', { selected: selectedCount, total: totalCount })}
         </span>
@@ -53,9 +54,11 @@ export function SelectionCountStrip({
             type="button"
             onClick={onDeselectAll}
             aria-label={t('selection.deselectAll')}
-            className="shrink-0 w-5 h-5 rounded border border-divider bg-surface-1 inline-flex items-center justify-center text-pn-muted transition hover:text-accent hover:border-accent"
+            className={`group shrink-0 inline-flex items-center justify-center ${TOUCH_TARGET} rounded outline-none focus-visible:ring-2 focus-visible:ring-accent/40`}
           >
-            <X />
+            <span className="w-5 h-5 [@media(hover:none)]:w-6 [@media(hover:none)]:h-6 rounded border border-divider bg-surface-1 inline-flex items-center justify-center text-pn-muted transition group-hover:text-accent group-hover:border-accent">
+              <X />
+            </span>
           </button>
         </HoverLabel>
       </span>
@@ -63,7 +66,7 @@ export function SelectionCountStrip({
         <button
           type="button"
           onClick={allSelected ? onDeselectAll : onSelectAll}
-          className="shrink-0 font-semibold text-accent hover:underline"
+          className={`shrink-0 inline-flex items-center ${TOUCH_ROW} font-semibold text-accent hover:underline`}
         >
           {allSelected ? t('selection.deselectAll') : t('selection.selectAll')}
         </button>

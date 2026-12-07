@@ -122,6 +122,7 @@
     "subtitle": "Até 50 versões por item. As mais antigas são removidas automaticamente.",
     "replacedSubtitle": "Texto que uma sincronização substituiu neste dispositivo, guardado aqui durante {{days}} dias.",
     "replacedBySync": "Substituído por uma sincronização",
+    "replacedTotp": "Guardado antes da alteração da 2FA",
     "empty": "Ainda não há histórico. As versões começam a acumular-se depois da próxima edição. Volta mais tarde.",
     "loadFailed": "Não foi possível carregar o histórico. Verifica a ligação e tenta de novo.",
     "selectPrompt": "Seleciona uma versão para pré-visualizar.",

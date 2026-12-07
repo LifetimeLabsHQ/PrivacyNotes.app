@@ -7,49 +7,60 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
 import { generateTotpCode, parseTotpInput, totpSecondsRemaining } from '@notes/shared';
-import type { CardCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
+import type { CardCopyEntry, IdentityCopyEntry, LoginCopyEntry, SshKeyCopyEntry } from '@notes/shared/extension';
 import { formatCardNumber } from '@web/cardBody';
+import { identityAddressLines, identityAddressText, identityFullName } from '@web/identityBody';
 import { isImeComposing } from '@web/imeComposing';
 import { parseDay, toLocalIso } from '@web/localDate';
 import { APP_KEYS, KEY_OS, matchesKey } from '@web/shortcutMatch';
 import { cardExpiryDayFromParts, vaultExpiryStatus } from '@web/vaultExpiry';
 import { VaultExpiryBadge } from '@web/VaultExpiryBadge';
 import {
+  ArrowCounterClockwise,
   ArrowSquareOut,
+  Buildings,
   Calendar,
   CreditCard,
+  Envelope,
   Fingerprint,
   Globe,
+  IdentificationCard,
   Key,
   Lock,
   MapPin,
   NotePencil,
   PencilSimple,
+  Phone,
   PushPin,
   Question,
   Shield,
   Tag,
   Terminal,
+  Textbox,
   User,
+  UserCircleDashed,
 } from '@web/icons';
 import { MASKED_SECRET, PasswordText } from '@web/PasswordText';
 import { groupTotpCode } from '@web/TotpRing';
 import { Button, IconButton } from '@web/ui/Button';
 import { Badge, Callout } from '@web/ui/feedback';
+import { Kbd } from '@web/ui/misc';
 import { HoverLabel } from '@web/HoverLabel';
-import { ProMark } from '@web/proMark';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
 import { copyAndClear, copyPlain } from '../../src/copy';
 import { displayHost } from '../../src/favicon';
+import { secure } from '../../src/fill/choose';
+import { APP_URL } from '../../src/config';
 import { isUnlocked, shortcutUrl } from '../../src/logins';
-import { isPendingItem } from '../../src/pending';
+import { isPendingItem, type PendingSyncState } from '../../src/pending';
 import { useNotify } from './Footer';
 import { maskCardNumber } from './AddCardView';
 import { useViewPrefs } from './SettingsView';
 import { SheetHeader } from './Sheet';
 import { TOTP_RED_S, TotpBar, useSecondTick } from './TotpBar';
+import { MismatchFillCallout, fillNotice, hasLoginFillValues } from './VaultView';
 
-type VaultCopyEntry = LoginCopyEntry | CardCopyEntry | SshKeyCopyEntry;
+type VaultCopyEntry = LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry;
 
 const PEEK_KEY_CAP = KEY_OS === 'mac' ? '⌥' : 'Ctrl';
 
@@ -90,17 +101,27 @@ function ViewRow({
 
 export function VaultItemView({
   entry,
-  pro,
   canFill,
+  domainMismatch = false,
+  pageUrl = '',
+  fillKeys,
+  pendingState,
+  pulling = false,
+  onRefresh,
   onFill,
   onEdit,
   onBack,
   onLock,
 }: {
   entry: VaultCopyEntry;
-  pro: boolean;
   canFill?: boolean;
-  onFill?: () => Promise<void>;
+  domainMismatch?: boolean;
+  pageUrl?: string;
+  fillKeys?: string;
+  pendingState?: PendingSyncState;
+  pulling?: boolean;
+  onRefresh?: () => void;
+  onFill?: (allowDomainMismatch?: boolean) => Promise<void>;
   onEdit?: () => void;
   onBack: () => void;
   onLock: () => Promise<void>;
@@ -111,6 +132,9 @@ export function VaultItemView({
   const [peeking, setPeeking] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [filling, setFilling] = useState(false);
+  const [confirmMismatch, setConfirmMismatch] = useState(false);
+
+  useEffect(() => setConfirmMismatch(false), [entry.item, domainMismatch]);
 
   const toggleReveal = (key: string) => setRevealed((prev) => ({ ...prev, [key]: !prev[key] }));
   const isShownKey = (key: string) => !!revealed[key] || peeking;
@@ -138,8 +162,8 @@ export function VaultItemView({
   };
 
   const totp = entry.kind === 'login' && entry.totp ? parseTotpInput(entry.totp) : null;
-  const now = useSecondTick(!!totp && pro);
-  const totpCode = totp && pro ? generateTotpCode(totp, now) : null;
+  const now = useSecondTick(!!totp);
+  const totpCode = totp ? generateTotpCode(totp, now) : null;
   const totpLeft = totp ? totpSecondsRemaining(totp.period, now) : 0;
 
   // Popup-local single-key shortcuts (#1056) and hold Option/Ctrl to peek (#1057).
@@ -172,10 +196,29 @@ export function VaultItemView({
         cur.onEdit();
         return;
       }
+      if (matchesKey(e, APP_KEYS.vaultReveal)) {
+        e.preventDefault();
+        setRevealed((prev) => {
+          const keys = item.kind === 'login'
+            ? (item.password ? ['password'] : [])
+            : item.kind === 'card'
+              ? [item.number ? 'cardNumber' : '', item.cvv ? 'cvv' : ''].filter(Boolean)
+              : item.kind === 'identity'
+                ? [item.ssn ? 'ssn' : '', item.passportNumber ? 'passport' : ''].filter(Boolean)
+                : [];
+          if (keys.length === 0) return prev;
+          const allShown = keys.every((k) => prev[k]);
+          const next = { ...prev };
+          for (const k of keys) next[k] = !allShown;
+          return next;
+        });
+        return;
+      }
       if (item.kind === 'login') {
-        if (matchesKey(e, APP_KEYS.vaultCopyUser) && item.username) {
+        const user = item.username || item.passkeys?.find((p) => p.userName || p.displayName)?.userName || item.passkeys?.find((p) => p.displayName)?.displayName || '';
+        if (matchesKey(e, APP_KEYS.vaultCopyUser) && user) {
           e.preventDefault();
-          void cur.copyValue('username', item.username, cur.t('logins.usernameCopied'), false);
+          void cur.copyValue('username', user, cur.t('logins.usernameCopied'), false);
         } else if (matchesKey(e, APP_KEYS.vaultCopySecret) && item.password) {
           e.preventDefault();
           void cur.copyValue('password', item.password, cur.t('logins.passwordCopied'), true);
@@ -208,6 +251,20 @@ export function VaultItemView({
           e.preventDefault();
           void cur.copyValue('publicKey', item.publicKey, cur.t('vault.publicKeyCopied'), false);
         }
+      } else if (item.kind === 'identity') {
+        const fullName = identityFullName(item);
+        const addr = identityAddressText(item);
+        if (matchesKey(e, APP_KEYS.vaultCopyUser) && (fullName || item.email)) {
+          e.preventDefault();
+          void cur.copyValue('name', fullName || item.email, cur.t(fullName ? 'vault.nameCopied' : 'vault.emailCopied'), false);
+        } else if (matchesKey(e, APP_KEYS.vaultCopySecret) && (item.ssn || item.passportNumber)) {
+          e.preventDefault();
+          const val = item.ssn || item.passportNumber;
+          void cur.copyValue(item.ssn ? 'ssn' : 'passport', val, cur.t('shell:vaultItem.copied'), true);
+        } else if (matchesKey(e, APP_KEYS.vaultCopyUrl) && addr) {
+          e.preventDefault();
+          void cur.copyValue('address', addr, cur.t('vault.addressCopied'), false);
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -224,9 +281,18 @@ export function VaultItemView({
     };
   }, []);
 
+  const loginUser = entry.kind === 'login'
+    ? (entry.username || entry.passkeys?.find((p) => p.userName || p.displayName)?.userName || entry.passkeys?.find((p) => p.displayName)?.displayName || '')
+    : '';
   const title =
     entry.name ||
-    (entry.kind === 'login' ? entry.username : entry.kind === 'card' ? entry.holder : '');
+    (entry.kind === 'login'
+      ? loginUser
+      : entry.kind === 'card'
+        ? entry.holder
+        : entry.kind === 'identity'
+          ? (identityFullName(entry) || entry.company || entry.email || t('shell:vaultItem.untitledIdentity'))
+          : '');
   const pending = isPendingItem(entry.item);
   const expiryDay = entry.kind === 'card'
     ? cardExpiryDayFromParts(entry.expMonth, entry.expYear)
@@ -267,21 +333,70 @@ export function VaultItemView({
       />
 
       <div className="space-y-3 px-3 pt-3">
-        {pending && (
+        {pendingState === 'waiting' ? (
+          <Callout
+            look="card"
+            tone="info"
+            title={t('vault.waitingForApp')}
+            action={
+              <>
+                <Button icon={<ArrowSquareOut aria-hidden="true" />} onClick={() => openUrl(pending ? APP_URL : shortcutUrl(entry.item))}>
+                  {t('manifest.commandOpen')}
+                </Button>
+                {onRefresh && (
+                  <Button icon={<ArrowCounterClockwise aria-hidden="true" />} disabled={pulling} onClick={onRefresh}>
+                    {t('common:updateToast.refresh')}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            {t('vault.waitingForAppBody')}
+          </Callout>
+        ) : (pending || pendingState === 'saving') && (
           <Callout look="card" tone="info">{t('notice.vaultNextSync')}</Callout>
         )}
-        {entry.kind === 'login' && canFill && onFill && (
-          <Button
-            variant="primary"
-            disabled={filling}
-            onClick={() => {
-              setFilling(true);
-              void onFill().finally(() => setFilling(false));
-            }}
-            className="w-full justify-center"
-          >
-            {t('logins.fill')}
-          </Button>
+        {canFill && onFill && (
+          (entry.kind === 'login' && hasLoginFillValues(entry)) ||
+          entry.kind === 'identity'
+        ) && (
+          confirmMismatch && entry.kind === 'login' ? (
+            <MismatchFillCallout
+              site={displayHost(pageUrl)}
+              savedSite={entry.urls[0] ? displayHost(entry.urls[0]) : ''}
+              busy={filling}
+              onConfirm={() => {
+                setFilling(true);
+                void onFill(true).finally(() => {
+                  setFilling(false);
+                  setConfirmMismatch(false);
+                });
+              }}
+              onCancel={() => setConfirmMismatch(false)}
+            />
+          ) : (
+            <Button
+              variant="primary"
+              icon={<Textbox aria-hidden="true" />}
+              disabled={filling}
+              onClick={() => {
+                if (entry.kind === 'login' && domainMismatch) {
+                  if (!secure(pageUrl)) {
+                    notify(fillNotice('insecure', t, 'login'));
+                    return;
+                  }
+                  setConfirmMismatch(true);
+                  return;
+                }
+                setFilling(true);
+                void onFill(false).finally(() => setFilling(false));
+              }}
+              className="w-full justify-center"
+            >
+              <span>{t('logins.fill')}</span>
+              {fillKeys && !domainMismatch && <span className="ms-1"><Kbd>{fillKeys}</Kbd></span>}
+            </Button>
+          )
         )}
 
         <div className="rounded-lg border border-divider bg-surface-2 divide-y divide-divider shadow-xs">
@@ -338,39 +453,29 @@ export function VaultItemView({
                 </ViewRow>
               )}
 
-              {totp && (
+              {totp && totpCode && (
                 <ViewRow
                   icon={<Shield />}
                   label={t('security:modal.tabTwoFactor')}
                   actions={
-                    totpCode ? (
-                      <VaultFieldAction
-                        kind="copy"
-                        active={copiedKey === 'totp'}
-                        title={t('logins.copyCode')}
-                        keys={copiedKey === 'totp' ? undefined : 'C'}
-                        onClick={() => void copyValue('totp', totpCode, t('logins.codeCopied'), true)}
-                      />
-                    ) : (
-                      <button type="button" onClick={() => openUrl(shortcutUrl(entry.item))} className="inline-flex">
-                        <ProMark />
-                      </button>
-                    )
+                    <VaultFieldAction
+                      kind="copy"
+                      active={copiedKey === 'totp'}
+                      title={t('logins.copyCode')}
+                      keys={copiedKey === 'totp' ? undefined : 'C'}
+                      onClick={() => void copyValue('totp', totpCode, t('logins.codeCopied'), true)}
+                    />
                   }
                 >
-                  {totpCode ? (
-                    <div>
-                      <span
-                        dir="ltr"
-                        className={`font-mono font-medium tracking-wider tabular-nums ${totpLeft <= TOTP_RED_S ? 'text-danger' : 'text-pn'}`}
-                      >
-                        {groupTotpCode(totpCode)}
-                      </span>
-                      <TotpBar period={totp.period} now={now} className="mt-1.5" />
-                    </div>
-                  ) : (
-                    <span dir="ltr" className="font-mono tracking-wider text-pn-muted">••• •••</span>
-                  )}
+                  <div>
+                    <span
+                      dir="ltr"
+                      className={`font-mono font-medium tracking-wider tabular-nums ${totpLeft <= TOTP_RED_S ? 'text-danger' : 'text-pn'}`}
+                    >
+                      {groupTotpCode(totpCode)}
+                    </span>
+                    <TotpBar period={totp.period} now={now} className="mt-1.5" />
+                  </div>
                 </ViewRow>
               )}
 
@@ -417,10 +522,28 @@ export function VaultItemView({
 
               {entry.passkeys && entry.passkeys.length > 0 && (
                 <ViewRow icon={<Fingerprint />} label={t('notes:vaultPasskey.hasPasskey')}>
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {entry.passkeys.map((pk) => (
-                      <Badge key={pk.credentialId} tone="info">{pk.rpId}</Badge>
-                    ))}
+                  <div className="space-y-1.5 pt-0.5">
+                    {entry.passkeys.map((pk) => {
+                      const acct = pk.userName || pk.displayName;
+                      const pkKey = `pk-${pk.credentialId}`;
+                      return (
+                        <div key={pk.credentialId} className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex flex-wrap items-center gap-1.5">
+                            <Badge tone="info">{pk.rpId}</Badge>
+                            {acct && <span className="text-body text-pn break-all" dir="auto">{acct}</span>}
+                          </div>
+                          {acct && (
+                            <VaultFieldAction
+                              kind="copy"
+                              active={copiedKey === pkKey}
+                              title={t('auth:loginForm.copyUsername')}
+                              keys={!entry.username && copiedKey !== pkKey ? 'U' : undefined}
+                              onClick={() => void copyValue(pkKey, acct, t('logins.usernameCopied'), false)}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </ViewRow>
               )}
@@ -650,6 +773,245 @@ export function VaultItemView({
             </>
           )}
 
+          {entry.kind === 'identity' && (() => {
+            const fullName = identityFullName(entry);
+            const addressLines = identityAddressLines(entry);
+            const addressText = identityAddressText(entry);
+            return (
+              <>
+                {fullName && (
+                  <ViewRow
+                    icon={<User />}
+                    label={t('shell:vaultItem.fieldName')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'name'}
+                        title={t('common:actions.copy')}
+                        keys={copiedKey === 'name' ? undefined : 'U'}
+                        onClick={() => void copyValue('name', fullName, t('vault.nameCopied'), false)}
+                      />
+                    }
+                  >
+                    {fullName}
+                  </ViewRow>
+                )}
+
+                {entry.birthDate && (
+                  <ViewRow
+                    icon={<Calendar />}
+                    label={t('common:identityForm.birthDate')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'birthDate'}
+                        title={t('common:actions.copy')}
+                        onClick={() => void copyValue('birthDate', entry.birthDate, t('shell:vaultItem.copied'), false)}
+                      />
+                    }
+                  >
+                    <span dir="ltr">
+                      {/^\d{4}-\d{2}-\d{2}$/.test(entry.birthDate)
+                        ? parseDay(entry.birthDate).toLocaleDateString(undefined, { dateStyle: 'medium' })
+                        : entry.birthDate}
+                    </span>
+                  </ViewRow>
+                )}
+
+                {entry.username && (
+                  <ViewRow
+                    icon={<User />}
+                    label={t('auth:loginForm.modeUsername')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'username'}
+                        title={t('common:actions.copy')}
+                        onClick={() => void copyValue('username', entry.username, t('logins.usernameCopied'), false)}
+                      />
+                    }
+                  >
+                    <span className="break-all">{entry.username}</span>
+                  </ViewRow>
+                )}
+
+                {entry.company && (
+                  <ViewRow
+                    icon={<Buildings />}
+                    label={t('shell:contacts.company')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'company'}
+                        title={t('common:actions.copy')}
+                        onClick={() => void copyValue('company', entry.company, t('shell:vaultItem.copied'), false)}
+                      />
+                    }
+                  >
+                    {entry.company}
+                  </ViewRow>
+                )}
+
+                {entry.jobTitle && (
+                  <ViewRow
+                    icon={<Buildings />}
+                    label={t('shell:contacts.jobTitle')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'jobTitle'}
+                        title={t('common:actions.copy')}
+                        onClick={() => void copyValue('jobTitle', entry.jobTitle, t('shell:vaultItem.copied'), false)}
+                      />
+                    }
+                  >
+                    {entry.jobTitle}
+                  </ViewRow>
+                )}
+
+                {entry.ssn && (
+                  <ViewRow
+                    icon={<Lock />}
+                    label={t('common:identityForm.ssn')}
+                    actions={
+                      <>
+                        <VaultFieldAction
+                          kind="reveal"
+                          active={isShownKey('ssn')}
+                          title={isShownKey('ssn') ? t('common:identityForm.hideSsn') : t('common:identityForm.showSsn')}
+                          keys={isShownKey('ssn') ? undefined : PEEK_KEY_CAP}
+                          onClick={() => toggleReveal('ssn')}
+                        />
+                        <VaultFieldAction
+                          kind="copy"
+                          active={copiedKey === 'ssn'}
+                          title={t('common:actions.copy')}
+                          keys={copiedKey === 'ssn' ? undefined : 'P'}
+                          onClick={() => void copyValue('ssn', entry.ssn, t('shell:vaultItem.copied'), true)}
+                        />
+                      </>
+                    }
+                  >
+                    <span dir="ltr" className={`font-mono ${isShownKey('ssn') ? 'break-all' : 'tracking-wider text-pn-muted'}`}>
+                      {isShownKey('ssn') ? entry.ssn : MASKED_SECRET}
+                    </span>
+                  </ViewRow>
+                )}
+
+                {entry.passportNumber && (
+                  <ViewRow
+                    icon={<Lock />}
+                    label={t('common:identityForm.passportNumber')}
+                    actions={
+                      <>
+                        <VaultFieldAction
+                          kind="reveal"
+                          active={isShownKey('passport')}
+                          title={isShownKey('passport') ? t('common:identityForm.hidePassport') : t('common:identityForm.showPassport')}
+                          keys={isShownKey('passport') ? undefined : PEEK_KEY_CAP}
+                          onClick={() => toggleReveal('passport')}
+                        />
+                        <VaultFieldAction
+                          kind="copy"
+                          active={copiedKey === 'passport'}
+                          title={t('common:actions.copy')}
+                          keys={!entry.ssn && copiedKey !== 'passport' ? 'P' : undefined}
+                          onClick={() => void copyValue('passport', entry.passportNumber, t('shell:vaultItem.copied'), true)}
+                        />
+                      </>
+                    }
+                  >
+                    <span dir="ltr" className={`font-mono ${isShownKey('passport') ? 'break-all' : 'tracking-wider text-pn-muted'}`}>
+                      {isShownKey('passport') ? entry.passportNumber : MASKED_SECRET}
+                    </span>
+                  </ViewRow>
+                )}
+
+                {entry.licenseNumber && (
+                  <ViewRow
+                    icon={<IdentificationCard />}
+                    label={t('common:identityForm.licenseNumber')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'license'}
+                        title={t('common:actions.copy')}
+                        onClick={() => void copyValue('license', entry.licenseNumber, t('shell:vaultItem.copied'), false)}
+                      />
+                    }
+                  >
+                    <span dir="ltr" className="font-mono break-all">{entry.licenseNumber}</span>
+                  </ViewRow>
+                )}
+
+                {entry.email && (
+                  <ViewRow
+                    icon={<Envelope />}
+                    label={t('shell:contacts.groupEmail')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'email'}
+                        title={t('common:actions.copy')}
+                        onClick={() => void copyValue('email', entry.email, t('vault.emailCopied'), false)}
+                      />
+                    }
+                  >
+                    <span dir="ltr" className="break-all">{entry.email}</span>
+                  </ViewRow>
+                )}
+
+                {entry.phone && (
+                  <ViewRow
+                    icon={<Phone />}
+                    label={t('shell:contacts.groupPhone')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'phone'}
+                        title={t('common:actions.copy')}
+                        onClick={() => void copyValue('phone', entry.phone, t('vault.phoneCopied'), false)}
+                      />
+                    }
+                  >
+                    <span dir="ltr">{entry.phone}</span>
+                  </ViewRow>
+                )}
+
+                {addressLines.length > 0 && (
+                  <ViewRow
+                    icon={<MapPin />}
+                    label={t('shell:contacts.groupAddress')}
+                    actions={
+                      <VaultFieldAction
+                        kind="copy"
+                        active={copiedKey === 'address'}
+                        title={t('common:identityForm.copyFullAddress')}
+                        keys={copiedKey === 'address' ? undefined : 'L'}
+                        onClick={() => void copyValue('address', addressText, t('vault.addressCopied'), false)}
+                      />
+                    }
+                  >
+                    <div className="space-y-0.5">
+                      {addressLines.map((line, i) => (
+                        <div key={i}>{line}</div>
+                      ))}
+                    </div>
+                  </ViewRow>
+                )}
+
+                {entry.expires && (
+                  <ViewRow icon={<Calendar />} label={t('shell:vaultItem.fieldExpires')}>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <span>{parseDay(entry.expires).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
+                      <VaultExpiryBadge status={expiryStatus} />
+                    </span>
+                  </ViewRow>
+                )}
+              </>
+            );
+          })()}
+
           {entry.fields && entry.fields.map((field, idx) => {
             const key = `field-${idx}`;
             const isQuestion = field.type === 'question';
@@ -731,6 +1093,29 @@ export function VaultItemView({
               </ViewRow>
             );
           })}
+
+          {/* The persona this login was made with, as the app's login view
+              names it: its title with a lock when it is behind the app's PIN;
+              it opens in the app. None when it is in Trash or gone.
+              Spec: docs/contrib/personas.md (decision 11, section 15) */}
+          {entry.kind === 'login' && entry.persona && (() => {
+            const persona = entry.persona;
+            const name = persona.name || t('shell:vaultItem.untitledPersona');
+            return (
+              <ViewRow icon={<UserCircleDashed />} label={t('shell:vaultItem.badgePersona')}>
+                <button
+                  type="button"
+                  aria-label={name}
+                  title={t('vault.openInApp')}
+                  onClick={() => openUrl(shortcutUrl(persona.item))}
+                  className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-start text-accent hover:underline"
+                >
+                  {persona.locked && <Lock aria-hidden="true" className="shrink-0" />}
+                  <span className="truncate">{name}</span>
+                </button>
+              </ViewRow>
+            );
+          })()}
         </div>
 
         {entry.notes && (

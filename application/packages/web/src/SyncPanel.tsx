@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Archive,
@@ -46,11 +46,12 @@ import { buildSupportReport } from './supportReport';
 import { deriveDisplayTitle } from './notesViewUtils';
 import { useVerifyStamp } from './verifyStamp';
 import { EYEBROW_ICON_ROW, EyebrowGlyph, SETTINGS_EYEBROW, SETTINGS_BTN_PRIMARY } from './settingsUI';
-import { Button, Callout, FeedbackButton, Spinner } from './ui';
+import { Button, ButtonRow, Callout, FeedbackButton, Spinner } from './ui';
 import { Switch } from './Switch';
 import { VERSION } from './version';
 import { SwissFlag } from './SwissFlag';
 import { UnopenedNotesList } from './UnopenedNotesList';
+import { formatUnsyncedFileLabel, useUnsyncedFiles } from './neverBackedUp';
 import { filesInOwnStorage, notesInStorageNow, onOwnStorageChoice, ownStorageStanding } from './ownStorageUse';
 
 /**
@@ -172,6 +173,7 @@ export function SyncPanel({
   const online = useOnlineStatus();
   const syncing = useSyncing();
   const pending = usePendingUploads();
+  const refusedUploads = pending.refused ?? 0;
   // The own storage lines read the choice as they render: a choice that settles or changes renders the panel again.
   const [, setOwnSeen] = useState(0);
   useEffect(() => (onOwnStorageChoice(() => setOwnSeen((n) => n + 1))), []);
@@ -186,6 +188,8 @@ export function SyncPanel({
   const [turnOnError, setTurnOnError] = useState<{ message: string; offline: boolean } | null>(null);
   const [localCounts, setLocalCounts] = useState<{ notes: number; files: number } | null>(null);
   const showLocalOnlyView = useUnsyncedLocalVault();
+  const unsyncedFiles = useUnsyncedFiles(!isDemoMode() && !showLocalOnlyView && (refusedUploads > 0 || pending.blocked > 0));
+  const stuckFiles = unsyncedFiles.filter((f) => f.status === 'refused' || f.status === 'quota');
 
   useEffect(() => {
     if (!showLocalOnlyView) {
@@ -262,7 +266,12 @@ export function SyncPanel({
   // or the pause flips - the two moments the number can move.
   const [unsynced, setUnsynced] = useState(0);
   useEffect(() => {
-    if (!syncing && !showLocalOnlyView) void countUnsyncedNotes().then(setUnsynced);
+    if (syncing || showLocalOnlyView) return;
+    let cancelled = false;
+    void countUnsyncedNotes().then((n) => {
+      if (!cancelled) setUnsynced(n);
+    }).catch(() => {});
+    return () => { cancelled = true; };
   }, [syncing, paused, showLocalOnlyView]);
 
   // ── Verify (moved in from the deleted SyncVerifyBlock) ──────────
@@ -281,7 +290,7 @@ export function SyncPanel({
       setReport(r);
       // Stamp only a CLEAN result - the hero's "Verified ... items
       // match" line is a claim of full agreement (verifyStamp.ts).
-      if (r.verdict === 'in_sync' && pending.count === 0) {
+      if (r.verdict === 'in_sync' && pending.count === 0 && refusedUploads === 0) {
         recordCleanVerify(r.serverLive);
       }
     } finally {
@@ -395,7 +404,7 @@ export function SyncPanel({
   // Step 3: with the notes in the storage too, a storage that does not answer pauses all of sync, and the words say so.
   const ownNotes = pubkey ? notesInStorageNow(pubkey) : false;
 
-  const state: 'demo' | 'floor' | 'paused' | 'offline' | 'syncing' | 'notBackedUp' | 'notSynced' | 'own' | 'wifiHold' | 'storageFull' | 'uploading' | 'synced' =
+  const state: 'demo' | 'floor' | 'paused' | 'offline' | 'syncing' | 'notBackedUp' | 'notSynced' | 'own' | 'wifiHold' | 'storageFull' | 'uploading' | 'refusedFiles' | 'synced' =
     demo ? 'demo'
     : belowFloor ? 'floor'
     : paused ? 'paused'
@@ -407,6 +416,7 @@ export function SyncPanel({
     : pending.count > 0 && wifi.held ? 'wifiHold'
     : pending.count > 0 && pending.blocked >= pending.count ? 'storageFull'
     : pending.count > 0 ? 'uploading'
+    : refusedUploads > 0 ? 'refusedFiles'
     : 'synced';
 
   const amber = 'text-warning';
@@ -422,6 +432,7 @@ export function SyncPanel({
     wifiHold: { icon: <CloudArrowUp />, word: t('syncStatus.wifiHold'), cls: amber },
     storageFull: { icon: <Warning />, word: t('syncStatus.storageFull'), cls: amber },
     uploading: { icon: <Spinner />, word: t('syncStatus.uploading'), cls: 'text-accent' },
+    refusedFiles: { icon: <Warning />, word: t('syncStatus.notBackedUp'), cls: amber },
     synced: { icon: <Check weight="bold" />, word: t('syncStatus.synced'), cls: green },
   };
   // Worded as the pill words them.
@@ -460,6 +471,7 @@ export function SyncPanel({
     : state === 'wifiHold' ? t('syncStatus.wifiHoldTooltip')
     : state === 'storageFull' ? t('syncStatus.pendingBlobsBlocked', { count: pending.blocked })
     : state === 'uploading' ? t('syncStatus.pendingBlobs', { count: pending.count })
+    : state === 'refusedFiles' ? t('syncStatus.refusedFilesAria', { count: refusedUploads })
     : null;
 
   const showWaiting = (state === 'paused' || state === 'floor' || state === 'offline') && waiting > 0;
@@ -556,13 +568,45 @@ export function SyncPanel({
         </Callout>
       )}
 
+      {/* ── Files not backed up: files the server refused for good or that
+          do not fit the storage quota, named so the user can find or remove
+          them without guessing. ── */}
+      {stuckFiles.length > 0 && !demo && (
+        <Callout tone="warning" title={t('settings:syncStatus.refusedFilesAria', { count: stuckFiles.length })}>
+          <ul className="mt-1.5 space-y-1.5">
+            {stuckFiles.slice(0, 10).map((file) => (
+              <li key={file.uuid} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
+                <span className="min-w-0 flex-1 truncate text-pn" dir="auto">
+                  {formatUnsyncedFileLabel(file, t)}
+                </span>
+                <span className="shrink-0 text-small text-warning">
+                  {file.status === 'quota'
+                    ? t('syncPanel.fileReasonQuota')
+                    : t('syncPanel.fileReasonRefused')}
+                </span>
+                {file.noteId && onOpenNote && (
+                  <FeedbackButton action="open" onClick={() => onOpenNote(file.noteId!)} className="shrink-0">
+                    {t('shell:contacts.open')}
+                  </FeedbackButton>
+                )}
+              </li>
+            ))}
+            {stuckFiles.length > 10 && (
+              <li className="text-small text-pn-muted">
+                {t('notesChrome:signOutConfirm.moreNotes', { count: stuckFiles.length - 10 })}
+              </li>
+            )}
+          </ul>
+        </Callout>
+      )}
+
       {/* ── Notes this device can't open: the server rows the pull met and
           could not open, each with a resend and a delete (beta #203). Only
           while the list holds a row. ── */}
       <UnopenedNotesList onSyncNow={onSyncNow} />
 
       {/* ── Controls: the two actions side by side, settings rows under ── */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <ButtonRow>
         {onSyncNow && !demo && (
           <Button
             icon={syncing ? <Spinner size={15} /> : <ArrowsClockwise className="text-accent" aria-hidden="true" />}
@@ -591,7 +635,7 @@ export function SyncPanel({
             {verifyBusy ? t('sync.verifyRunning') : t('sync.verifyAction')}
           </Button>
         )}
-      </div>
+      </ButtonRow>
 
       {/* ── Verify outcome - only the answers the hero line cannot carry:
           divergence, busy, failed, files still queued, the repair. ── */}
@@ -610,6 +654,11 @@ export function SyncPanel({
               <p className="inline-flex items-center gap-1.5">
                 <Spinner size={14} />
                 {t('sync.verifyInSyncPendingBlobs', { count: pending.count })}
+              </p>
+            ) : refusedUploads > 0 ? (
+              <p className="inline-flex items-center gap-1.5 text-warning">
+                <Warning />
+                {t('sync.verifyInSyncRefusedBlobs', { count: refusedUploads })}
               </p>
             ) : (
               // Clean: the hero line just refreshed - saying it twice is
@@ -714,6 +763,7 @@ export function SyncPanel({
           mode={localTruth ? 'never-synced' : undefined}
           unsynced={unsynced}
           pendingCount={pending.count}
+          refusedCount={refusedUploads}
           log={log}
           failed={failedNotes}
           localStorageBytes={localStorageBytes}
@@ -786,6 +836,7 @@ function AccountIdRow({
   mode,
   unsynced,
   pendingCount,
+  refusedCount = 0,
   log,
   failed,
   localStorageBytes,
@@ -796,6 +847,7 @@ function AccountIdRow({
   mode?: 'local-only' | 'never-synced';
   unsynced: number;
   pendingCount: number;
+  refusedCount?: number;
   /** The recent passes, newest last (syncLog.ts). */
   log: SyncPassEntry[];
   /** The notes the last pass could not push. */
@@ -809,18 +861,38 @@ function AccountIdRow({
 }) {
   const { t } = useTranslation('settings');
   const [copied, setCopied] = useState<'id' | 'report' | null>(null);
+  const pendingGcRef = useRef(0);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  async function copy(kind: 'id' | 'report') {
+  // Pre-read pendingGc so clicking "Support report" never awaits IndexedDB
+  // before calling navigator.clipboard.writeText(): WebKit / WKWebView on
+  // macOS and iOS drops transient user activation across async awaits and
+  // rejects the clipboard write with NotAllowedError.
+  useEffect(() => {
+    let active = true;
+    void db.blobGC.count().then((count) => {
+      if (active) pendingGcRef.current = count;
+    }).catch(() => {
+      if (active) pendingGcRef.current = 0;
+    });
+    return () => { active = false; };
+  }, [pubkey, log, unsynced, pendingCount]);
+
+  useEffect(() => () => {
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+  }, []);
+
+  function copy(kind: 'id' | 'report') {
     let text: string;
     if (kind === 'id') {
       text = pubkey;
     } else {
-      const pendingGc = await db.blobGC.count().catch(() => 0);
+      const pendingGc = pendingGcRef.current;
       const cached = storageReport ? null : readPanelCache(pubkey)?.quota ?? null;
       const localBytes = storageReport?.localBytes ?? localStorageBytes;
       const storage = storageReport
         ? { ...storageReport, localBytes, pendingGc }
-        : cached
+        : cached && Number.isFinite(cached.totalBytes) && Number.isFinite(cached.imageBytes)
           ? { serverNotesBytes: cached.totalBytes, serverFilesBytes: cached.imageBytes, localBytes, pendingGc }
           : undefined;
       text = buildSupportReport({
@@ -832,6 +904,7 @@ function AccountIdRow({
         ownStorage: filesInOwnStorage(pubkey),
         unsynced,
         pendingUploads: pendingCount,
+        refusedUploads: refusedCount,
         lastOkAt: lastOkSyncAt(),
         failed: failed.map((f) => ({ id: f.id, reason: f.failure.reason, chars: f.chars })),
         passes: log,
@@ -839,12 +912,40 @@ function AccountIdRow({
         breadcrumbs: readAuthLog(20),
       });
     }
-    try {
-      await navigator.clipboard.writeText(text);
+    const markCopied = () => {
       setCopied(kind);
-      setTimeout(() => setCopied(null), 1800);
-    } catch {
-      /* clipboard not available */
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = setTimeout(() => setCopied(null), 1800);
+    };
+    const fallbackCopy = (): boolean => {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      ta.style.pointerEvents = 'none';
+      document.body.appendChild(ta);
+      try {
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        document.body.removeChild(ta);
+      }
+    };
+    const clipboard = navigator.clipboard;
+    if (clipboard?.writeText) {
+      try {
+        void clipboard.writeText(text).then(markCopied, () => {
+          if (fallbackCopy()) markCopied();
+        });
+      } catch {
+        if (fallbackCopy()) markCopied();
+      }
+    } else if (fallbackCopy()) {
+      markCopied();
     }
   }
 
@@ -863,12 +964,12 @@ function AccountIdRow({
         <CopyButton
           label={t('accountId.copyId')}
           copied={copied === 'id'}
-          onClick={() => void copy('id')}
+          onClick={() => copy('id')}
         />
         <CopyButton
           label={t('accountId.report')}
           copied={copied === 'report'}
-          onClick={() => void copy('report')}
+          onClick={() => copy('report')}
         />
       </div>
       {hint && <p className="mt-2 text-small text-pn-muted">{hint}</p>}

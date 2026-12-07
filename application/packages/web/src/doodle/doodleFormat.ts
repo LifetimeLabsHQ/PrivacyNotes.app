@@ -35,7 +35,8 @@ export type DoodleData = {
   strokes: DoodleStroke[];
 };
 
-const HEX = /^#[0-9a-f]{6}$/i;
+export const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+const HEX = HEX_COLOR_RE;
 
 export function clampBoardHeight(raw: number): number | null {
   if (!Number.isFinite(raw)) return null;

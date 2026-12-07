@@ -5,7 +5,7 @@
  * object URLs, so a picture opened from any of them is decrypted once.
  */
 import { fetchLocalPicture, loadEncryptedImageUrl, readEncryptedImageUrl, saveStoredImage } from './EncryptedImage';
-import { loadAttachmentData, loadAttachmentUrl, readAttachmentUrl } from './EncryptedAttachment';
+import { loadAttachmentUrl, readAttachmentUrl, saveStoredAttachment } from './EncryptedAttachment';
 import { FILE_REF_PREFIX, IMAGE_REF_PREFIX, type MediaRef } from './mediaRefs';
 import { saveBlob, type SaveResult } from './saveFile';
 import { isSameOriginPath } from './sameOriginPath';
@@ -51,8 +51,5 @@ export async function saveMedia(ref: MediaRef): Promise<SaveResult | null> {
     return file ? saveBlob(file, file.name) : null;
   }
   if (!ref.src.startsWith(FILE_REF_PREFIX)) return null;
-  const att = await loadAttachmentData(ref.src.slice(FILE_REF_PREFIX.length));
-  if (!att) return null;
-  const mime = att.meta.mime || 'application/octet-stream';
-  return saveBlob(new Blob([att.data as BlobPart], { type: mime }), ref.name || att.meta.name || 'download');
+  return saveStoredAttachment(ref.src.slice(FILE_REF_PREFIX.length), ref.name);
 }

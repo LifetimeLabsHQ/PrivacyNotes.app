@@ -36,8 +36,10 @@
     "subscript": "下標",
     "math": "數學公式",
     "blockMath": "區塊公式",
+    "music": "樂譜",
     "align": "對齊",
     "font": "字型",
+    "fontSize": "字體大小",
     "pictureFromFiles": "圖庫",
     "date": "日期",
     "dateTime": "日期與時間",
@@ -63,6 +65,8 @@
       "large": "大",
       "huge": "特大"
     },
+    "increaseSize": "放大字體",
+    "decreaseSize": "縮小字體",
     "reset": "重設字型"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "插入",
     "blocks": "區塊",
     "notation": "標記"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "篩選，或使用 / 或 Ninja（{{shortcut}}）執行快速動作",
+    "filterPlaceholderShort": "篩選，/ 或 Ninja 執行快速動作"
   },
   "table": {
     "addRowAbove": "在上方插入列",
@@ -297,6 +305,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX 原始碼"
+  },
+  "abc": {
+    "title": "ABC 記譜法",
+    "sourceLabel": "ABC 記譜原始碼",
+    "guitarTab": "吉他六線譜",
+    "editHint": "點一下即可編輯 ABC 記譜",
+    "empty": "空白樂譜",
+    "controls": "練習控制項",
+    "transpose": "移調",
+    "transposeDown": "降調",
+    "transposeUp": "升調",
+    "transposeReset": "重設移調",
+    "tempo": "速度",
+    "loop": "循環播放",
+    "downloadMidi": "下載 MIDI"
   },
   "noteLink": {
     "open": "開啟筆記",

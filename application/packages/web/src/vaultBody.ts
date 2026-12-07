@@ -20,7 +20,7 @@ export function storedVaultKeys(previous: string): Record<string, unknown> {
 }
 
 /** The form items whose JSON body has a freeform `notes` field. */
-const NOTES_FIELD_TYPES = new Set(['contact', 'link', 'login', 'card', 'ssh-key']);
+const NOTES_FIELD_TYPES = new Set(['contact', 'link', 'login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
 
 /**
  * The freeform notes of a contact, bookmark, login, card or SSH key, or '' for
@@ -145,7 +145,7 @@ export function vaultFiles(body: string): VaultFile[] {
   });
 }
 
-const VAULT_FILE_TYPES = new Set(['login', 'card', 'ssh-key']);
+const VAULT_FILE_TYPES = new Set(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
 
 /**
  * The files a note names, read the way its body is written. A note body is

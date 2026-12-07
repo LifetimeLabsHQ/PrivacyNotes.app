@@ -38,11 +38,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from './ConfirmModal';
-import { ArrowsClockwise, BookOpenText, ChartPieSlice, Check, CheckCircle, Circle, Cloud, Flask, FolderSimple, Globe, HardDrives, Key, PauseCircle, ShieldCheck, Warning, WarningCircle, XCircle } from './icons';
-import { Badge, Button, Callout, Checkbox, CompareTiles, Disclosure, FeaturePitch, IconTile, ProgressBar, ProMark, SectionEyebrow, Spinner, StatusLine, TextField, useProGate } from './ui';
+import { ArrowsClockwise, ChartPieSlice, Check, CheckCircle, Circle, Cloud, Flask, FolderSimple, Globe, HardDrives, Key, PauseCircle, ShieldCheck, Warning, WarningCircle, XCircle } from './icons';
+import { Badge, Button, ButtonRow, Callout, Checkbox, CompareTiles, Disclosure, FeaturePitch, IconTile, ProgressBar, ProMark, SectionEyebrow, Spinner, StatusLine, TextField, useProGate } from './ui';
 import { SETTINGS_HELP } from './settingsUI';
 import { activeLocale, intlLocale } from './languages';
 import { helpPath } from './localeRoutes';
+import { NinjaIcon } from './NinjaIcon';
+import { openNinjaHelpArticle } from './ninjaHelpOpener';
 import { siteHref } from './siteLinks';
 import { openExternal } from './openExternal';
 import { LocalOnlyNotice } from './LocalOnlyNotice';
@@ -61,11 +63,12 @@ import { runDavTest } from './ownStorageDavTest';
 import { FOLDER_FILE_LIMIT, FOLDER_WARN_AT, folderCount } from './webdavListing';
 import { runStorageTest, STEP_TITLES, type Msg, type StepResult, type TestOutcome } from './ownStorageTest';
 import { nativeS3Transport, type S3Transport } from './s3Transport';
+import { pageReaches, requestOf, s3Target, settingsOf, settingsOfFields } from './ownStorageKind';
 import type { StorageRequest, StorageStatus } from './ownStorageNative';
 import { storageSecretPromptHere } from './ownStoragePlatform';
 import { awsButtonFields, devicesWithoutStorage, endpointForRegion, fieldErrors, isIpHost, nativeFieldError, pinIsRecord, promptLine, type Fields } from './ownStorageForm';
 import { askToSendWaiting, bucketFor, hasWebStorageSecret, pinChanging, resetOwnStorage, setWebStorageSecret } from './ownStorageUse';
-import { formatFileSize, perFileLimit } from './attachmentValidation';
+import { FILE_SIZE_LIMIT_PRO_APP, formatFileSize } from './attachmentValidation';
 import type { Fit, MoveCounts, MoveStop } from './ownStorageMove';
 import type { NotesMoveCounts } from './ownStorageNotesMove';
 import type { NotesStorageCheck, StorageCheck } from './ownStorageCheck';
@@ -100,7 +103,7 @@ const retireAfter = (r: LoadedRecord): string | null =>
  * where it opens.
  */
 /** A record of a kind this build reaches: S3, and a WebDAV folder in the apps (PR 5); another waits for the app that manages it. */
-const reaches = (r: LoadedRecord): boolean => r.record.kind === 's3' || (r.record.kind === 'webdav' && inNativeShell());
+const reaches = (r: LoadedRecord): boolean => pageReaches(r.record) || (r.record.kind === 'webdav' && inNativeShell());
 /** S1: an account on files only, whose notes can still move (the record `active`, no `notes` yet). */
 const notesCanMove = (r: LoadedRecord): boolean => r.record.state === 'active' && r.record.notes !== 'storage';
 const viewAfterFailure = (r: LoadedRecord, v: View, started: boolean): View =>
@@ -400,9 +403,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
   const davElsewhere = isLoaded(loaded) && otherKind && loaded.record.kind === 'webdav';
   const pinned = native && record !== null && pinIsRecord(status?.pinned, record, account);
 
-  const request = (style: 'path' | 'host' = 'path'): StorageRequest => fields.kind === 'webdav'
-    ? { kind: 'webdav', account, address: fields.address.trim(), user: fields.user.trim() }
-    : { kind: 's3', account, endpoint: fields.endpoint.trim().replace(/\/+$/, ''), bucket: fields.bucket.trim(), region: fields.region.trim(), style, keyId: fields.keyId.trim() };
+  const request = (style: 'path' | 'host' = 'path'): StorageRequest => requestOf(settingsOfFields(fields, style), account);
 
   /** A field typed again: an earlier test says nothing about it any more. */
   const edit = (patch: Partial<Fields>) => {
@@ -431,9 +432,9 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
   async function pendingTransport(req: StorageRequest): Promise<Opened> {
     if (!native) {
       // WebDAV runs only through the command (PR 5): the web dev build never offers it.
-      if (req.kind !== 's3') return { line: promptLine('failed') };
+      if (!pageReaches(req)) return { line: promptLine('failed') };
       const { signedS3Transport } = await import('./s3SignedTransport');
-      return signedS3Transport({ endpoint: req.endpoint, bucket: req.bucket, region: req.region, style: req.style, keyId: req.keyId }, fields.secret, account);
+      return signedS3Transport(s3Target(req), fields.secret, account);
     }
     // No window for a tab that is gone.
     if (!alive.current) return { line: promptLine('cancelled') };
@@ -517,9 +518,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
     try {
       const prev = isLoaded(loaded) ? loaded : null;
       // Over the record it replaces: a new key or password keeps where the notes are (recordOver says why).
-      const next = recordOver(prev?.record ?? null, tested.kind === 'webdav'
-        ? { kind: 'webdav', address: tested.address, user: tested.user, state }
-        : { kind: 's3', endpoint: tested.endpoint, bucket: tested.bucket, region: tested.region, style: tested.style, keyId: tested.keyId, state });
+      const next = recordOver(prev?.record ?? null, { ...settingsOf(tested), state });
       const { nonce } = await saveRecord(supabase, account, next, { key: authed.encryptionKey, epoch: currentKeyEpoch() }, prev);
       // Before the pin is committed: a lookup that began before the save found
       // no record, and must not take the pin that comes next for a stale one
@@ -805,17 +804,19 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
               label: t('offBody'),
             }}
           />
-          <div className={`grid gap-2 ${canStart ? 'grid-cols-1 @sm:grid-cols-2' : 'grid-cols-1'}`}>
+          <ButtonRow>
             <Button
-              className="w-full justify-center"
-              icon={<BookOpenText aria-hidden="true" />}
-              onClick={() => void openExternal(siteHref(`${helpPath(activeLocale())}/own-storage-supported`))}
+              icon={<NinjaIcon size={16} tone="real" />}
+              onClick={() => {
+                if (!openNinjaHelpArticle('own-storage-supported')) {
+                  void openExternal(siteHref(`${helpPath(activeLocale())}/own-storage-supported`));
+                }
+              }}
             >
               {t('supportedGuide')}
             </Button>
             {canStart && (
               <Button
-                className="w-full justify-center"
                 variant={proUnlocked(isPro) ? 'primary' : 'secondary'}
                 pro={!proUnlocked(isPro)}
                 icon={<HardDrives aria-hidden="true" />}
@@ -824,7 +825,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
                 {t('setUp')}
               </Button>
             )}
-          </div>
+          </ButtonRow>
           <div className="space-y-2.5 pt-1">
             <SectionEyebrow icon={Globe}>{t('where.title')}</SectionEyebrow>
             <div className="grid gap-2.5 @lg:grid-cols-3">
@@ -925,10 +926,10 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
             </Callout>
           )}
           <Checkbox card label={t('before.understand')} checked={understood} onChange={(e) => setUnderstood(e.currentTarget.checked)} />
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonRow>
             <Button className="w-full justify-center" action="cancel" onClick={() => go('intro')} />
             <Button className="w-full justify-center" action="next" variant="primary" iconEnd disabled={!understood} onClick={() => go('connect')} />
-          </div>
+          </ButtonRow>
         </div>
       )}
 
@@ -949,19 +950,19 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
               <SectionEyebrow icon={Key}>{t(fields.kind === 'webdav' ? 'connected.newPassword' : 'connected.newKey')}</SectionEyebrow>
             )}
             {view === 'connect' && fields.kind === 'webdav' && (
-              <div className="grid grid-cols-1 @sm:grid-cols-3 gap-2">
+              <ButtonRow>
                 <Button className="w-full justify-center" icon={<Cloud aria-hidden="true" />} onClick={() => edit({ address: fields.address || t('connect.nextcloudAddress') })}>{t('connect.nextcloud')}</Button>
                 <Button className="w-full justify-center" icon={<HardDrives aria-hidden="true" />} onClick={() => edit({ address: fields.address || t('connect.synologyAddress') })}>{t('connect.synology')}</Button>
                 {/* Nothing to suggest: a template a preset left goes, for the address typed. */}
                 <Button className="w-full justify-center" icon={<HardDrives aria-hidden="true" />} onClick={() => edit({ address: fields.address.includes('<') ? '' : fields.address })}>{t('connect.otherDav')}</Button>
-              </div>
+              </ButtonRow>
             )}
             {view === 'connect' && fields.kind === 's3' && (
-              <div className="grid grid-cols-1 @sm:grid-cols-3 gap-2">
+              <ButtonRow>
                 <Button className="w-full justify-center" icon={<Cloud aria-hidden="true" />} onClick={() => edit({ endpoint: fields.endpoint || t('connect.r2Endpoint'), region: 'auto' })}>{t('connect.r2')}</Button>
                 <Button className="w-full justify-center" icon={<Cloud aria-hidden="true" />} onClick={() => edit(awsButtonFields(fields.endpoint))}>{t('connect.aws')}</Button>
                 <Button className="w-full justify-center" icon={<HardDrives aria-hidden="true" />} onClick={() => edit({ region: fields.region || 'us-east-1' })}>{t('connect.other')}</Button>
-              </div>
+              </ButtonRow>
             )}
             {fields.kind === 'webdav' ? (
               <div className="grid gap-4 @sm:grid-cols-2">
@@ -1001,7 +1002,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
             </section>
           )}
           {view === 'newKey' && outcome && <Callout tone={toneOf(outcome)}>{say(outcome.summary)}</Callout>}
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonRow>
             {/* Not while a test or a save runs: its window and its storage under test belong to this view. */}
             <Button className="w-full justify-center" action={view === 'newKey' ? 'cancel' : 'back'} disabled={busy} onClick={() => {
               const back = view === 'newKey';
@@ -1016,7 +1017,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
                 {view === 'newKey' ? t('newKey.save') : t('connect.test')}
               </Button>
             )}
-          </div>
+          </ButtonRow>
         </div>
       )}
 
@@ -1030,12 +1031,12 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
             {line && <StatusLine tone={line.tone}>{say(line.msg)}</StatusLine>}
           </section>
           {outcome && <Callout tone={toneOf(outcome)}>{say(outcome.summary)}</Callout>}
-          <div className={`grid gap-2 ${(outcome && !outcome.passed) || (outcome?.passed && tested) ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <ButtonRow>
             {/* Back to the fields: the next test is a new storage under test, so this one goes (rule 2). */}
             <Button className="w-full justify-center" action="back" disabled={busy} onClick={() => { void dropPending(); go('connect'); setOutcome(null); setTested(null); setSteps(null); setLine(null); }} />
             {outcome && !outcome.passed && <Button className="w-full justify-center" variant="primary" icon={<Key aria-hidden="true" />} disabled={busy} onClick={() => runTest()}>{t('connect.test')}</Button>}
             {outcome?.passed && tested && <Button className="w-full justify-center" action="save" variant="primary" disabled={busy || noTable} onClick={() => finishSetup()}>{t('test.save')}</Button>}
-          </div>
+          </ButtonRow>
         </div>
       )}
 
@@ -1108,10 +1109,10 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
           {record.kind === 'webdav' && record.state === 'active' && (folderCount(account) ?? 0) >= FOLDER_WARN_AT && (
             <Callout tone="warning" title={t('connected.davLarge', { count: new Intl.NumberFormat(intlLocale()).format(folderCount(account) ?? 0) })}>
               <p>{t('connected.davLargeBody', { limit: new Intl.NumberFormat(intlLocale()).format(FOLDER_FILE_LIMIT) })}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
+              <ButtonRow className="mt-2">
                 {onShowLargest && <Button icon={<ChartPieSlice aria-hidden="true" />} disabled={busy} onClick={onShowLargest}>{t('connected.seeLargest')}</Button>}
                 <Button icon={<ArrowsClockwise aria-hidden="true" />} disabled={busy} onClick={() => go('back')}>{t('back.title')}</Button>
-              </div>
+              </ButtonRow>
             </Callout>
           )}
           {/* S1: files only is no longer a mode of its own. The notes move is the person's step, offered on each device. */}
@@ -1156,9 +1157,7 @@ export default function OwnStorageTab({ onOpenSync, isPro, onUpgrade, onShowLarg
                   setWorking(true);
                   setLine(null);
                   const n = await import('./ownStorageNative');
-                  const req: StorageRequest = record.kind === 'webdav'
-                    ? { kind: 'webdav', account, address: record.address, user: record.user }
-                    : { kind: 's3', account, endpoint: record.endpoint, bucket: record.bucket, region: record.region, style: record.style, keyId: record.keyId };
+                  const req = requestOf(record, account);
                   try {
                     // As before a commit: an older lookup must not take the pin that comes next for a stale one (rule 10).
                     pinChanging(account);
@@ -1410,7 +1409,7 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
         notesBytes,
         ...(historyBytes !== undefined ? { historyBytes } : {}),
         // As our storage counts a file: sealed. The listing's sizes are too.
-        maxFileBytes: perFileLimit(true, true) + SEALED_EXTRA,
+        maxFileBytes: FILE_SIZE_LIMIT_PRO_APP + SEALED_EXTRA,
         maxImageBytes: usage.maxImageBytes,
         maxTotalBytes: usage.maxTotalBytes,
       }));
@@ -1463,6 +1462,8 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
       const [{ ourBlobBackend }, { moveRun }] = await Promise.all([import('./blobStore'), import('./ownStorageMove')]);
       const ours = ourBlobBackend(supabase, account);
       const [from, to] = back ? [choice.backend, ours] : [ours, choice.backend];
+      // Back: a name our store lists is our good copy and stays, at any size the storage lists (ownStorageMove.ts).
+      const keep = back ? { replace: false } : {};
       copyBegan.current = true;
       // The move back has a state of its own while it copies: no device retires our copies meanwhile (4.5).
       if (back && r.record.state === 'active') {
@@ -1481,7 +1482,7 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
         setMinutesLeft(rate > 0 ? Math.max(1, Math.ceil((c.totalBytes - c.copiedBytes) / rate / 60_000)) : null);
       };
       for (let i = 0; i < (notesOnly ? 0 : 2); i++) {
-        const end = await moveRun(from, to, onCounts, stopped);
+        const end = await moveRun(from, to, onCounts, stopped, keep);
         if (!alive.current) return;
         setCounts(end.counts);
         if (!end.done) return pause(end.why);
@@ -1527,7 +1528,7 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
         return;
       }
       // What reached the store being left between the last listing and the switch: one more run copies only that.
-      await moveRun(from, to, () => {}, () => !alive.current).catch(() => null);
+      await moveRun(from, to, () => {}, () => !alive.current, keep).catch(() => null);
       if (back && r.record.notes === 'storage') {
         const { moveNotesBackRun } = await import('./ownStorageNotesMove');
         await moveNotesBackRun({
@@ -1604,11 +1605,11 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
           <StatusLine tone="danger">{pausedTitle}</StatusLine>
           {cancelLine}
         </section>
-        <div className="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-          {onCancel && <Button className="w-full justify-center" action="cancel" onClick={() => void cancel()} />}
-          {why === 'closed' && <Button className="w-full justify-center" icon={<Key aria-hidden="true" />} onClick={onSecret}>{t('app.enterSecret')}</Button>}
-          <Button className="w-full justify-center" variant="primary" icon={<ArrowsClockwise aria-hidden="true" />} onClick={() => { if (cancelling.current) return; setCancelFailed(false); setPhase('loading'); setListTick((n) => n + 1); }}>{t('move.tryNow')}</Button>
-        </div>
+        <ButtonRow>
+          {onCancel && <Button action="cancel" onClick={() => void cancel()} />}
+          {why === 'closed' && <Button icon={<Key aria-hidden="true" />} onClick={onSecret}>{t('app.enterSecret')}</Button>}
+          <Button variant="primary" icon={<ArrowsClockwise aria-hidden="true" />} onClick={() => { if (cancelling.current) return; setCancelFailed(false); setPhase('loading'); setListTick((n) => n + 1); }}>{t('move.tryNow')}</Button>
+        </ButtonRow>
       </div>
     );
   }
@@ -1649,10 +1650,10 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
             <li>{t('move.keepOpen')}</li>
           </ul>
         </section>
-        <div className={`grid gap-2 ${onCancel ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <ButtonRow>
           {onCancel && <Button className="w-full justify-center" action="cancel" onClick={() => void cancel()} />}
           <Button className="w-full justify-center" icon={<ArrowsClockwise aria-hidden="true" />} variant="primary" onClick={() => void run()}>{t('move.notesStart')}</Button>
-        </div>
+        </ButtonRow>
       </div>
     );
   }
@@ -1686,10 +1687,10 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
             </ul>
           ) : <p className={SETTINGS_HELP}>{t('back.makeRoom')}</p>}
         </section>
-        <div className={`grid gap-2 ${onCancel && fits.fits ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <ButtonRow>
           {onCancel && <Button className="w-full justify-center" action="cancel" onClick={() => void cancel()} />}
           {fits.fits && <Button className="w-full justify-center" icon={<ArrowsClockwise aria-hidden="true" />} variant="primary" onClick={() => void run()}>{t('back.start')}</Button>}
-        </div>
+        </ButtonRow>
       </div>
     );
   }
@@ -1708,10 +1709,10 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
             <li>{t('move.keepOpen')}</li>
           </ul>
         </section>
-        <div className={`grid gap-2 ${onBack ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <ButtonRow>
           {onBack && <Button className="w-full justify-center" action="back" onClick={onBack} />}
           <Button className="w-full justify-center" icon={<ArrowsClockwise aria-hidden="true" />} variant="primary" onClick={() => void run()}>{t('move.start')}</Button>
-        </div>
+        </ButtonRow>
       </div>
     );
   }
@@ -1736,7 +1737,6 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
     );
   }
   if (phase === 'paused' || phase === 'switchFailed') {
-    const hasSecondary = Boolean(onCancel) || (Boolean(onBack) && phase === 'paused' && why === 'unopenable' && !copyBegan.current) || (phase === 'paused' && why === 'closed');
     return (
       <div className="space-y-4">
         <section className="rounded-xl border border-divider bg-surface-2 p-4 space-y-3">
@@ -1747,13 +1747,13 @@ function MovePanel({ direction, notesOnly = false, account, supabase, encryption
           {phase === 'paused' && <p className={`${SETTINGS_HELP} text-pretty`}>{t(why === 'unopenable' ? 'move.unopenableBody' : why === 'offline' ? 'move.pausedOfflineBody' : inNotes ? 'move.notesPausedBody' : 'move.pausedBody')}</p>}
           {cancelLine}
         </section>
-        <div className={`grid gap-2 ${hasSecondary ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <ButtonRow>
           {onCancel && <Button className="w-full justify-center" action="cancel" onClick={() => void cancel()} />}
           {/* D8 stopped a new setup before anything was copied: fig 6's Back still undoes the save. */}
           {onBack && phase === 'paused' && why === 'unopenable' && !copyBegan.current && <Button className="w-full justify-center" action="back" onClick={onBack} />}
           {phase === 'paused' && why === 'closed' && <Button className="w-full justify-center" icon={<Key aria-hidden="true" />} onClick={onSecret}>{t('app.enterSecret')}</Button>}
           <Button className="w-full justify-center" variant="primary" icon={<ArrowsClockwise aria-hidden="true" />} onClick={() => void run()}>{t('move.tryNow')}</Button>
-        </div>
+        </ButtonRow>
       </div>
     );
   }

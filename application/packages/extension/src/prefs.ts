@@ -20,10 +20,16 @@ const LOCK_DEFAULT: LockAfter = 900;
 /** Seconds before a copied secret is cleared from the clipboard (0 = off). */
 export type ClearClipboardAfter = 0 | 10 | 20 | 30 | 60 | 120 | 300;
 export const CLEAR_CLIPBOARD_CHOICES: readonly ClearClipboardAfter[] = [0, 10, 20, 30, 60, 120, 300];
-const CLEAR_CLIPBOARD_DEFAULT: ClearClipboardAfter = 30;
+export const CLEAR_CLIPBOARD_DEFAULT: ClearClipboardAfter = 60;
 
 /** The type pill: every kind, or one of them. */
 export type TypeFilter = 'all' | CopyKind;
+
+/** When the inline autofill icon and dropdown appear on qualifying fields.
+ *  Spec: docs/internal/specs/inline-autofill-menu.md (section 8.2) */
+export type InlineMenuMode = 'focus' | 'click' | 'off';
+export const INLINE_MENU_CHOICES: readonly InlineMenuMode[] = ['focus', 'click', 'off'];
+const INLINE_MENU_DEFAULT: InlineMenuMode = 'focus';
 
 /** The popup's two tabs. It always opens on the one used last (owner,
  *  2026-11-11); a menu item, the address bar or a shortcut opens the one its
@@ -47,15 +53,58 @@ export interface Prefs {
   /** "Offer passkeys": off, every passkey request goes to the browser.
    *  Spec: docs/contrib/passkeys.md (P29) */
   offerPasskeys: boolean;
+  /** Automatically trigger biometric unlock when the locked popup opens (default on). */
+  biometricAutoPrompt: boolean;
   /** Whether the "Folder & tags" section starts expanded (default collapsed). */
   organizeOpen: boolean;
+  /** Inline autofill menu visibility on login, 2FA, and new-password fields. */
+  inlineMenu: InlineMenuMode;
+  /** Fill matching logins automatically when a page finishes loading (off by default). */
+  autofillOnPageLoad: boolean;
+  /** Offer to save newly submitted logins in the post-submit notification bar. */
+  askToSaveLogins: boolean;
+  /** Offer to update existing saved passwords when a password change is submitted. */
+  askToUpdatePasswords: boolean;
+  /** Copy the live 2FA code to the clipboard after autofilling a login with TOTP. */
+  copyTotpOnFill: boolean;
+  /** Normalized hostnames/registrable domains excluded from post-submit save prompts. */
+  neverSaveDomains: string[];
 }
 
+export const NEVER_SAVE_DOMAINS_MAX = 200;
 const KEY = 'prefs';
+
+/** Normalize a domain/host entry for `neverSaveDomains`, returning `null` if invalid. */
+export function sanitizeNeverDomain(raw: string): string | null {
+  const s = raw.trim().toLowerCase().replace(/^\.+|\.+$/g, '');
+  if (!s || s.length > 253 || !/^[a-z0-9.-]+$/.test(s)) return null;
+  if (s.includes('..') || s.startsWith('-') || s.endsWith('-')) return null;
+  return s;
+}
+
+function sanitizeNeverDomains(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const norm = sanitizeNeverDomain(item);
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    out.push(norm);
+    if (out.length >= NEVER_SAVE_DOMAINS_MAX) break;
+  }
+  return out;
+}
 
 export async function readPrefs(): Promise<Prefs> {
   const got = (await browser.storage.local.get(KEY))[KEY] as Partial<Prefs> | undefined;
   const lock = got?.lockAfter as LockAfter | 'popup' | undefined;
+  const inlineMenu: InlineMenuMode = INLINE_MENU_CHOICES.includes(got?.inlineMenu as InlineMenuMode)
+    ? (got!.inlineMenu as InlineMenuMode)
+    : INLINE_MENU_DEFAULT;
+  // Preserve THREAT_MODEL Off contract when upgrading an install that set Autofill menu to Off.
+  const absentDefault = inlineMenu !== 'off';
   return {
     pictures: got?.pictures !== false,
     // The retired "when the popup closes" becomes the shortest time left.
@@ -70,10 +119,23 @@ export async function readPrefs(): Promise<Prefs> {
     totpBar: got?.totpBar !== false,
     favicons: got?.favicons !== false,
     offerPasskeys: got?.offerPasskeys !== false,
+    biometricAutoPrompt: got?.biometricAutoPrompt !== false,
     organizeOpen: got?.organizeOpen === true,
+    inlineMenu,
+    autofillOnPageLoad: got?.autofillOnPageLoad === true,
+    askToSaveLogins: typeof got?.askToSaveLogins === 'boolean' ? got.askToSaveLogins : absentDefault,
+    askToUpdatePasswords: typeof got?.askToUpdatePasswords === 'boolean' ? got.askToUpdatePasswords : absentDefault,
+    copyTotpOnFill: got?.copyTotpOnFill === true,
+    neverSaveDomains: sanitizeNeverDomains(got?.neverSaveDomains),
   };
 }
 
 export async function writePrefs(patch: Partial<Prefs>): Promise<void> {
-  await browser.storage.local.set({ [KEY]: { ...(await readPrefs()), ...patch } });
+  const cur = await readPrefs();
+  const next: Prefs = {
+    ...cur,
+    ...patch,
+    ...(patch.neverSaveDomains !== undefined ? { neverSaveDomains: sanitizeNeverDomains(patch.neverSaveDomains) } : {}),
+  };
+  await browser.storage.local.set({ [KEY]: next });
 }

@@ -1,36 +1,268 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLineDown } from './icons';
-import { MonthGrid, addDays, dayAtNoon } from './MonthGrid';
-import { CalendarItemRow } from './JournalCalendar';
+import { ArrowLineDown, ArrowLineUp, Eye, Funnel, Gift, GridNine, ListDashes, Plus } from './icons';
+import { MonthGrid, addDays, dayAtNoon, dayKindColor, monthCells, useWeekStart } from './MonthGrid';
+import { CalendarItemRow, useEntryLook } from './JournalCalendar';
 import { formatInstant, relativeDayName, toLocalIso } from './intlFormat';
 import { intlLocale } from './languages';
 import { textTermsMatcher } from './textMatch';
 import { setItemDragImage, writeItemDrag, type ItemDragPayload } from './itemDrag';
-import type { DayEntry, DayIndex } from './notesViewUtils';
+import type { DayEntry, DayIndex, DayKind } from './notesViewUtils';
 import { dayNumber } from './schedule';
 import { ReminderPermissionHint } from './notesView/useReminders';
 import { useProgressiveReveal } from './useProgressiveReveal';
 import { routeItemClick } from './itemList';
 import { DayMarks, TrackersMenu, type CalendarTrackers } from './CalendarTrackers';
-import { Button, EmptyState } from './ui';
+import { CALENDAR_KINDS, filterDayIndex, setHiddenKinds, useHiddenKinds } from './calendarLegend';
+import { dayChips, entryKey, lanesUsed, weekBars } from './calendarLayout';
+import { feedIdOf } from './calendarFeeds';
+import { feedLookKey, lookOf } from './itemStyles';
+import { LooksContext, useItemLookResolver } from './looks/LookGlyph';
+import { typeGlyph } from './NoteRow';
+import { HoverLabel } from './HoverLabel';
+import { Switch } from './Switch';
+import { Button, EmptyState, Popover, SETTINGS_TRACK, settingsSegClass } from './ui';
+import { PhoneSheet } from './ui/misc';
 
 /**
  * The Calendar pillar's list pane: the agenda. The coming days with their
  * items, all-day first and then by time, under a sticky header per day. It
- * starts a week back and reaches two months ahead, and grows as it scrolls.
- * Days with nothing fold into one thin line. A Today pill floats in while
- * today is out of view. On a phone a week strip with dots heads it, pulled
- * down to a month by its grab bar or its title, and a tap on a day scrolls
- * the agenda there.
+ * starts a week back and reaches two months ahead, and grows both ways as it
+ * scrolls (or via Show earlier at the top), respecting the shared calendar
+ * kind filters. Days with nothing fold into one thin line. A Today pill
+ * floats in while today is out of view. On a phone a week strip with dots
+ * heads it, pulled down to a month by its grab bar or its title, and a tap on
+ * a day scrolls the agenda there.
  * Spec: docs/internal/specs/calendar-pillar-spec.md (step 3)
  */
 
 const BACK_DAYS = 7;
 const AHEAD_DAYS = 60;
+const PAST_STEP_DAYS = 90;
 const SEARCH_DAYS = 366;
+const MAX_RANGE_DAYS = 3 * SEARCH_DAYS;
 /** How far the grab bar travels before the strip opens or folds. */
 const PULL_PX = 40;
+const PHONE_CAL_VIEW_KEY = 'privacynotes.ui.phoneCalendarView';
+const PHONE_CHIP_PX = 17;
+const PHONE_NUMBER_PX = 28;
+const NO_TAGS: readonly string[] = [];
+
+type PhoneCalView = 'agenda' | 'month';
+
+function readPhoneCalView(): PhoneCalView {
+  try {
+    return window.localStorage.getItem(PHONE_CAL_VIEW_KEY) === 'month' ? 'month' : 'agenda';
+  } catch {
+    return 'agenda';
+  }
+}
+
+function writePhoneCalView(next: PhoneCalView): void {
+  try {
+    window.localStorage.setItem(PHONE_CAL_VIEW_KEY, next);
+  } catch { /* ignore storage restrictions */ }
+}
+
+/** Compact colored title pill for a day cell in the portrait phone Month grid (#1129). */
+function PhoneMonthChip({ entry, onTapDay }: { entry: DayEntry; onTapDay: () => void }) {
+  const { t } = useTranslation('common');
+  const { icon: ink } = useEntryLook(entry);
+  const title = entry.title || t('state.untitled');
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onTapDay();
+      }}
+      style={ink}
+      className={`shrink-0 w-full h-4 px-1 rounded-[3px] text-meta leading-4 font-medium text-start truncate border-s-2 border-current bg-current/15 ${entry.repeating ? 'pn-repeat' : ''} ${dayKindColor(entry.kind)}`}
+    >
+      <span className="text-pn">{title}</span>
+    </button>
+  );
+}
+
+/** Multi-day span bars spanning across a week row in the portrait phone Month grid (#1129). */
+function PhoneMonthBars({
+  days,
+  index,
+  weekCol,
+  onOpen,
+  onPickDay,
+}: {
+  days: readonly string[];
+  index: DayIndex;
+  weekCol: string;
+  onOpen: (id: string, occurrence?: string) => void;
+  onPickDay: (day: string) => void;
+}) {
+  const { t } = useTranslation('common');
+  const { bars } = weekBars(days, index);
+  const n = days.length;
+  return (
+    <>
+      {bars.map((b) => {
+        const title = b.entry.title || t('state.untitled');
+        const span = b.endCol - b.startCol + 1;
+        return (
+          <PhoneMonthBarItem
+            key={entryKey(b.entry)}
+            entry={b.entry}
+            title={title}
+            lane={b.lane}
+            startCol={b.startCol}
+            span={span}
+            totalCols={n}
+            weekCol={weekCol}
+            contStart={b.contStart}
+            contEnd={b.contEnd}
+            onClick={() => {
+              if (span > 1) onOpen(b.entry.id, b.entry.occurrence ?? b.entry.span?.start);
+              else onPickDay(days[b.startCol]!);
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function PhoneMonthBarItem({
+  entry,
+  title,
+  lane,
+  startCol,
+  span,
+  totalCols,
+  weekCol,
+  contStart,
+  contEnd,
+  onClick,
+}: {
+  entry: DayEntry;
+  title: string;
+  lane: number;
+  startCol: number;
+  span: number;
+  totalCols: number;
+  weekCol: string;
+  contStart: boolean;
+  contEnd: boolean;
+  onClick: () => void;
+}) {
+  const { icon: ink } = useEntryLook(entry);
+  return (
+    <div
+      className={`absolute h-4 z-[1] px-0.5 ${dayKindColor(entry.kind)}`}
+      style={{
+        ...ink,
+        top: PHONE_NUMBER_PX + lane * PHONE_CHIP_PX,
+        insetInlineStart: `calc(${weekCol} + (100% - ${weekCol}) * ${startCol} / ${totalCols})`,
+        width: `calc((100% - ${weekCol}) * ${span} / ${totalCols})`,
+      }}
+    >
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+        className={`w-full h-full flex items-center px-1 text-meta leading-4 font-medium bg-current/20 border-s-2 border-current text-start truncate ${entry.repeating ? 'pn-repeat' : ''} ${contStart ? 'rounded-s-none border-s-0' : 'rounded-s-[3px]'} ${contEnd ? 'rounded-e-none' : 'rounded-e-[3px]'}`}
+      >
+        <span className="min-w-0 truncate text-pn">{title}</span>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Next past window size when loading earlier days (#1122). Expands by at
+ * least `step` days; when that slice holds no matching items (e.g. filtered to
+ * Birthdays only), scans earlier up to `max` so one action lands on the next
+ * earlier item instead of stepping through empty months.
+ */
+export function nextPastRange(
+  currentBack: number,
+  today: string,
+  index: DayIndex,
+  step = PAST_STEP_DAYS,
+  max = MAX_RANGE_DAYS,
+): number {
+  if (currentBack >= max) return max;
+  const target = Math.min(currentBack + step, max);
+  for (let i = currentBack + 1; i <= target; i++) {
+    if (index.has(addDays(today, -i))) return target;
+  }
+  for (let i = target + 1; i <= max; i++) {
+    if (index.has(addDays(today, -i))) return Math.min(i + 14, max);
+  }
+  return max;
+}
+
+/**
+ * Compact kind filter menu for the phone week strip, where the desktop
+ * CalendarPane legend is hidden (#1122). Reads and writes the same device
+ * list (`calendarLegend.ts`) so desktop and phone stay in lockstep.
+ */
+function CalendarKindsMenu({ hiddenKinds }: { hiddenKinds: ReadonlySet<DayKind> }) {
+  const { t } = useTranslation('shell');
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement | null>(null);
+  const label = t('calendar.legendLabel');
+  const active = hiddenKinds.size > 0;
+  const shownCount = CALENDAR_KINDS.length - hiddenKinds.size;
+  return (
+    <>
+      <HoverLabel label={label} position="below">
+        <button
+          ref={anchor}
+          type="button"
+          aria-label={label}
+          aria-expanded={open}
+          data-agenda-kinds=""
+          onClick={() => setOpen((v) => !v)}
+          className={`inline-flex items-center gap-1 min-h-6 text-small transition ${active ? 'text-accent' : 'text-pn-muted hover:text-pn'}`}
+        >
+          <Funnel aria-hidden="true" weight={active ? 'fill' : undefined} />
+          {active && <span className="text-meta font-semibold tabular-nums">{shownCount}</span>}
+        </button>
+      </HoverLabel>
+      <Popover open={open} anchorRef={anchor} onClose={() => setOpen(false)} title={label} align="end">
+        <div className="space-y-0.5">
+          {CALENDAR_KINDS.map((kind) => {
+            const off = hiddenKinds.has(kind);
+            const { Icon } = typeGlyph(kind);
+            const Glyph = kind === 'contact' ? Gift : Icon;
+            return (
+              <Switch
+                key={kind}
+                label={
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Glyph aria-hidden="true" className={`shrink-0 ${dayKindColor(kind)}`} />
+                    <span className="truncate">{t(`calendar.kinds.${kind}`)}</span>
+                  </span>
+                }
+                checked={!off}
+                onChange={(on) => setHiddenKinds(on ? [...hiddenKinds].filter((k) => k !== kind) : [...hiddenKinds, kind])}
+                className="gap-2 py-1"
+                labelClassName="text-small text-pn min-w-0"
+              />
+            );
+          })}
+        </div>
+        {active && (
+          <div className="mt-2 pt-2 border-t border-divider">
+            <Button variant="secondary" icon={<Eye aria-hidden="true" />} onClick={() => setHiddenKinds([])} className="w-full">
+              {t('calendar.feedsAllOn')}
+            </Button>
+          </div>
+        )}
+      </Popover>
+    </>
+  );
+}
 
 type Props = {
   index: DayIndex;
@@ -39,6 +271,8 @@ type Props = {
    *  and its legend never show. Spec: docs/internal/specs/tracker-focus-771.md (section 6) */
   trackers?: CalendarTrackers | null;
   onOpen: (id: string, occurrence?: string) => void;
+  /** Opens the new-event sheet for a specific day (portrait Month grid day drawer, #1129). */
+  onAdd?: (day: string) => void;
   search: string;
   /** The week strip above the agenda, on a phone. */
   strip: boolean;
@@ -87,9 +321,37 @@ function dayHeader(day: string, today: string): { word: string | null; date: str
   return { word: null, date };
 }
 
-export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbers, todaySignal = 0, dragPayload, onItemMenu, selection, trackers = null }: Props) {
+export default function CalendarAgenda({ index, onOpen, onAdd, search, strip, weekNumbers, todaySignal = 0, dragPayload, onItemMenu, selection, trackers = null }: Props) {
   const { t } = useTranslation('shell');
   const today = toLocalIso(new Date());
+  const weekStart = useWeekStart();
+  const hiddenKinds = useHiddenKinds();
+  const shown = useMemo(() => filterDayIndex(index, hiddenKinds), [index, hiddenKinds]);
+  const lookFor = useItemLookResolver();
+  const { styles: lookStyles } = useContext(LooksContext);
+  // Resolve each entry's own color (event/note color, tag/folder tint, or feed color)
+  // so mini-calendar dots reflect what matters instead of identical teal dots (#1129).
+  const markedForStrip = useMemo(() => ({
+    has: (day: string) => shown.has(day),
+    entriesOf: (day: string) => shown.entriesOf(day).map((e) => {
+      if (e.feed) {
+        const fid = feedIdOf(e.id);
+        const c = fid ? lookOf(lookStyles, feedLookKey(fid))?.color : null;
+        return c ? { ...e, color: `var(--pn-label-${c}-ink)` } : e;
+      }
+      const c = lookFor({ id: e.id, tags: e.tags ?? NO_TAGS, folderId: e.folderId ?? null }).icon?.color;
+      return typeof c === 'string' ? { ...e, color: c } : e;
+    }),
+  }), [shown, lookFor, lookStyles]);
+  const [phoneView, setPhoneView] = useState<PhoneCalView>(() => readPhoneCalView());
+  const setPhoneViewAndSave = useCallback((next: PhoneCalView) => {
+    setPhoneView(next);
+    writePhoneCalView(next);
+  }, []);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const monthWrapRef = useRef<HTMLDivElement | null>(null);
+  const [cellH, setCellH] = useState(96);
+  const [back, setBack] = useState(BACK_DAYS);
   const [ahead, setAhead] = useState(AHEAD_DAYS);
   const [weeks, setWeeks] = useState<1 | 6>(1);
   const [stripDay, setStripDay] = useState(today);
@@ -98,18 +360,51 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
   const scroller = useRef<HTMLDivElement | null>(null);
   const pending = useRef<string | null>(today);
   const tail = useRef<HTMLDivElement | null>(null);
+  const prependRef = useRef<{
+    anchorDay: string | null;
+    anchorOffset: number;
+    scrollHeight: number;
+    scrollTop: number;
+    revealNewlyLoaded: boolean;
+  } | null>(null);
+  const lastScrollTop = useRef(0);
+  // Remember the agenda's scroll offset across `display: none` hide/show on
+  // phones (WebKit drops scrollTop to 0 when the list pane hides while viewing
+  // an item, #1148).
+  const savedScrollRef = useRef<{ scrollTop: number; wasHidden: boolean }>({ scrollTop: 0, wasHidden: false });
+  // Only allow upward-scroll auto-load after a real user scroll gesture, so
+  // focus restoration or layout shifts when closing a modal never pull months
+  // of past days above the viewport.
+  const userGestureAt = useRef(0);
   const query = search.trim();
   const reveal = useProgressiveReveal();
+  const showPhoneMonth = strip && phoneView === 'month' && !query;
+
+  // Measure the portrait full-month grid's cell height so each day cell renders
+  // whole colored title pills + "+N more" without clipping mid-chip (#1129).
+  useLayoutEffect(() => {
+    if (!showPhoneMonth) return;
+    const host = monthWrapRef.current;
+    if (!host) return;
+    const measure = () => {
+      const cell = host.querySelector<HTMLElement>('[data-cell]');
+      if (cell && cell.clientHeight > 0) setCellH(cell.clientHeight);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [showPhoneMonth, stripFocus]);
 
   const days = useMemo(() => {
-    const back = query ? SEARCH_DAYS : BACK_DAYS;
-    const forward = query ? SEARCH_DAYS : ahead;
+    const past = query ? 2 * SEARCH_DAYS : back;
+    const forward = query ? 2 * SEARCH_DAYS : ahead;
     const match = query ? textTermsMatcher(query) : null;
     const out: { day: string; entries: readonly DayEntry[]; offset: number }[] = [];
     let offset = 0;
-    for (let i = -back; i <= forward; i++) {
+    for (let i = -past; i <= forward; i++) {
       const day = addDays(today, i);
-      let entries = index.has(day) ? byTime(index.entriesOf(day)) : [];
+      let entries = shown.has(day) ? byTime(shown.entriesOf(day)) : [];
       if (match) entries = entries.filter((e) => match(e.title));
       // Today always has its header, so the agenda has an anchor.
       if (entries.length || (day === today && !query)) {
@@ -118,7 +413,7 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
       }
     }
     return out;
-  }, [index, today, ahead, query]);
+  }, [shown, today, back, ahead, query]);
 
   /** The events in agenda order, once each, for a shift-click range. */
   const eventOrder = useMemo(
@@ -127,7 +422,12 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
   );
 
   function openRow(entry: DayEntry, e: React.MouseEvent) {
-    const open = () => onOpen(entry.id, entry.occurrence ?? entry.span?.start);
+    const open = () => {
+      if (scroller.current && scroller.current.scrollTop > 0) {
+        savedScrollRef.current = { scrollTop: scroller.current.scrollTop, wasHidden: true };
+      }
+      onOpen(entry.id, entry.occurrence ?? entry.span?.start);
+    };
     if (!selection || entry.kind !== 'event' || entry.feed) {
       if (!selection?.mode) open();
       return;
@@ -145,34 +445,114 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
   useLayoutEffect(() => {
     reveal.reset();
     pending.current = query ? null : today;
+    prependRef.current = null;
     if (scroller.current) scroller.current.scrollTop = 0;
+    lastScrollTop.current = 0;
     if (!query) reveal.ensure(days.find((d) => d.day === today)?.offset ?? 0);
     // A changed index keeps the reading position and revealed rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, today]);
 
+  // Hold the reader's place when earlier days prepend above the viewport (#1122).
+  // Clicking "Show earlier" scrolls up into the newly loaded slice so the result
+  // is immediately visible; upward-scroll auto-load anchors to the same day
+  // element so progressive reveal or spacer changes never jump into the past.
+  useLayoutEffect(() => {
+    const snap = prependRef.current;
+    if (!snap) return;
+    const anchorRow = snap.anchorDay ? days.find((d) => d.day >= snap.anchorDay!) : days.find((d) => d.day === today);
+    if (anchorRow && anchorRow.offset + 20 >= reveal.visible) {
+      reveal.ensure(anchorRow.offset + 40);
+      return;
+    }
+    prependRef.current = null;
+    const root = scroller.current;
+    if (!root) return;
+    const anchorEl = snap.anchorDay
+      ? root.querySelector<HTMLElement>(`[data-agenda-day="${snap.anchorDay}"]`)
+      : null;
+    if (anchorEl) {
+      const targetTop = Math.max(0, anchorEl.offsetTop - snap.anchorOffset);
+      root.scrollTop = snap.revealNewlyLoaded
+        ? Math.max(0, targetTop - Math.round((root.clientHeight || 400) * 0.65))
+        : targetTop;
+      lastScrollTop.current = root.scrollTop;
+      return;
+    }
+    const delta = root.scrollHeight - snap.scrollHeight;
+    if (delta > 0) {
+      root.scrollTop = snap.revealNewlyLoaded
+        ? Math.max(0, delta - Math.min(delta, Math.round((root.clientHeight || 400) * 0.65)))
+        : snap.scrollTop + delta;
+      lastScrollTop.current = root.scrollTop;
+      savedScrollRef.current.scrollTop = root.scrollTop;
+    }
+  }, [days, reveal.visible, reveal.ensure, today]);
+
   // The space under the last day: enough for today's header to reach the top
-  // when few days follow it (GitHub #822). It never shrinks under the reading
-  // position: more days come in slices, and a shorter list would scroll up.
-  // Set on the node, so no re-render.
+  // when few days follow it (GitHub #822). Also restores scrollTop after the
+  // list pane comes back from `display: none` in WebKit/iOS (#1148).
   useLayoutEffect(() => {
     const root = scroller.current;
     const spacer = tail.current;
     if (!root || !spacer) return;
-    const fit = () => {
+    let rafId = 0;
+    const restore = () => {
+      if (root.clientHeight === 0) {
+        savedScrollRef.current.wasHidden = true;
+        return;
+      }
+      const restoring = savedScrollRef.current.wasHidden;
+      const target = savedScrollRef.current.scrollTop;
       // The spacer's top is the list's end; scrollHeight never reads below
       // the pane's height, so it cannot measure a short list.
       const el = root.querySelector<HTMLElement>(`[data-agenda-day="${today}"]`);
       const end = spacer.offsetTop;
       const below = end - (el?.offsetTop ?? 0);
-      const keep = root.scrollTop + root.clientHeight - end;
+      const effectiveTop = restoring && root.scrollTop === 0 ? target : root.scrollTop;
+      const keep = effectiveTop + root.clientHeight - end;
       spacer.style.height = `${Math.max(0, root.clientHeight - below, keep)}px`;
+      if (restoring && target > 0) {
+        savedScrollRef.current.wasHidden = false;
+        if (root.scrollTop === 0) {
+          root.scrollTop = target;
+          lastScrollTop.current = root.scrollTop;
+          // WebKit can apply a post-layout scroll reset on the frame after
+          // `display: none` lifts; re-apply once on the next frame if needed.
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            if (root.clientHeight > 0 && root.scrollTop === 0) {
+              root.scrollTop = target;
+              lastScrollTop.current = root.scrollTop;
+            }
+          });
+        }
+      }
     };
-    fit();
-    const ro = new ResizeObserver(fit);
+    restore();
+    const ro = new ResizeObserver(restore);
     ro.observe(root);
-    return () => ro.disconnect();
-  }, [days, reveal.visible, today, query]);
+    // WebKit does not always fire a 0x0 ResizeObserver callback when an
+    // ancestor flips to `display: none`; IntersectionObserver fires reliably on
+    // both hide and show.
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(([entry]) => {
+          if (!entry) return;
+          if (!entry.isIntersecting && root.clientHeight === 0) {
+            savedScrollRef.current.wasHidden = true;
+          } else if (entry.isIntersecting) {
+            restore();
+          }
+        })
+      : null;
+    io?.observe(root);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      ro.disconnect();
+      io?.disconnect();
+    };
+  }, [days, reveal.visible, today, query, showPhoneMonth]);
 
   // Scroll a day's header to the top: today on open, a picked strip day.
   useLayoutEffect(() => {
@@ -186,10 +566,15 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
     const el = scroller.current?.querySelector<HTMLElement>(`[data-agenda-day="${day}"]`)
       ?? [...(scroller.current?.querySelectorAll<HTMLElement>('[data-agenda-day]') ?? [])].find((h) => (h.dataset.agendaDay ?? '') >= day);
     if (el && scroller.current) {
-      scroller.current.scrollTop = el.offsetTop;
+      // When Today is already the first day in the list (no items in the initial
+      // past window), leave the subtle "Show earlier" button visible at the top.
+      const keepTop = day === today && days[0]?.day === today && !query;
+      scroller.current.scrollTop = keepTop ? 0 : el.offsetTop;
+      lastScrollTop.current = scroller.current.scrollTop;
+      savedScrollRef.current.scrollTop = scroller.current.scrollTop;
       pending.current = null;
     }
-  }, [days, reveal.visible, reveal.ensure]);
+  }, [days, reveal.visible, reveal.ensure, today, query, showPhoneMonth]);
 
   // The Today pill: shown while today's header is out of view.
   useEffect(() => {
@@ -208,9 +593,37 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
     return () => io.disconnect();
   }, [days, today, reveal.visible]);
 
+  function loadEarlier(revealNewlyLoaded: boolean) {
+    const next = nextPastRange(back, today, shown);
+    if (next <= back) return;
+    const root = scroller.current;
+    if (root) {
+      const headers = Array.from(root.querySelectorAll<HTMLElement>('[data-agenda-day]'));
+      const firstVisible = headers.find((h) => h.offsetTop + h.offsetHeight >= root.scrollTop) ?? headers[0] ?? null;
+      prependRef.current = {
+        anchorDay: firstVisible?.dataset.agendaDay ?? null,
+        anchorOffset: firstVisible ? firstVisible.offsetTop - root.scrollTop : 0,
+        scrollHeight: root.scrollHeight,
+        scrollTop: root.scrollTop,
+        revealNewlyLoaded,
+      };
+    }
+    setBack(next);
+  }
+
   function goTo(day: string) {
-    if (dayNumber(day) - dayNumber(today) > ahead) setAhead(dayNumber(day) - dayNumber(today) + 14);
+    const diff = dayNumber(day) - dayNumber(today);
+    let expanding = false;
+    if (diff > ahead) {
+      setAhead(Math.min(diff + 14, MAX_RANGE_DAYS));
+      expanding = true;
+    }
+    if (-diff > back) {
+      setBack(Math.min(-diff + 14, MAX_RANGE_DAYS));
+      expanding = true;
+    }
     pending.current = day;
+    if (expanding) return;
     const target = days.find((d) => d.day >= day);
     if (target) reveal.ensure(target.offset);
     const el = scroller.current?.querySelector<HTMLElement>(`[data-agenda-day="${day}"]`)
@@ -243,8 +656,24 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
 
   function onScroll(e: React.UIEvent<HTMLDivElement>) {
     const el = e.currentTarget;
+    const recentUserGesture = Date.now() - userGestureAt.current < 1000;
+    // WebKit resets scrollTop to 0 when the list pane hides (`display: none`) and
+    // can fire a synthetic scroll(0) on return before ResizeObserver runs (#1148).
+    if (savedScrollRef.current.wasHidden && el.clientHeight > 0 && el.scrollTop === 0 && savedScrollRef.current.scrollTop > 0 && !recentUserGesture) {
+      el.scrollTop = savedScrollRef.current.scrollTop;
+      lastScrollTop.current = el.scrollTop;
+      savedScrollRef.current.wasHidden = false;
+      return;
+    }
+    const scrollingUp = el.scrollTop < lastScrollTop.current;
+    lastScrollTop.current = el.scrollTop;
+    if (el.clientHeight > 0 && (el.scrollTop > 0 || !savedScrollRef.current.wasHidden || recentUserGesture)) {
+      savedScrollRef.current.scrollTop = el.scrollTop;
+      if (el.scrollTop > 0) savedScrollRef.current.wasHidden = false;
+    }
     reveal.onScroll(el, totalRows);
-    if (!query && reveal.visible >= totalRows && el.scrollTop + el.clientHeight > el.scrollHeight - 400) setAhead((n) => Math.min(n + AHEAD_DAYS, 3 * SEARCH_DAYS));
+    if (!query && recentUserGesture && scrollingUp && el.scrollTop < 160 && back < MAX_RANGE_DAYS && !prependRef.current) loadEarlier(false);
+    if (!query && reveal.visible >= totalRows && el.scrollTop + el.clientHeight > el.scrollHeight - 400) setAhead((n) => Math.min(n + AHEAD_DAYS, MAX_RANGE_DAYS));
   }
 
   /** The grab bar: a drag down past `PULL_PX` opens the month, up folds it. */
@@ -262,12 +691,153 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
     target.addEventListener('pointerup', up);
   }
 
+  /** Compact Agenda / Month switch for portrait phones (#1129). */
+  const phoneViewSwitch = strip ? (
+    <div
+      role="group"
+      aria-label={t('calendar.viewLabel')}
+      data-phone-cal-view={phoneView}
+      className={`${SETTINGS_TRACK} !p-0.5 shrink-0`}
+    >
+      <button
+        type="button"
+        aria-pressed={phoneView === 'agenda'}
+        aria-label={t('calendar.showAgenda')}
+        onClick={() => { setPhoneViewAndSave('agenda'); pending.current = stripDay; }}
+        className={`${settingsSegClass(phoneView === 'agenda', false)} !px-2 !py-1 inline-flex items-center justify-center`}
+      >
+        <ListDashes size={15} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-pressed={phoneView === 'month'}
+        aria-label={t('calendar.views.month')}
+        onClick={() => setPhoneViewAndSave('month')}
+        className={`${settingsSegClass(phoneView === 'month', false)} !px-2 !py-1 inline-flex items-center justify-center`}
+      >
+        <GridNine size={15} aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
+
+  const stripTools = (
+    <div className="flex items-center gap-1.5">
+      <CalendarKindsMenu hiddenKinds={hiddenKinds} />
+      {trackers && trackers.choices.length > 0 && <TrackersMenu trackers={trackers} />}
+      {phoneViewSwitch}
+    </div>
+  );
+
+  if (showPhoneMonth) {
+    const weekCol = weekNumbers ? '2rem' : '0px';
+    const cells = monthCells(stripFocus, weekStart);
+    const rowLanes = new Map<string, { lanes: number; over: Map<string, number> }>();
+    for (let i = 0; i < cells.length; i += 7) {
+      const weekDays = cells.slice(i, i + 7);
+      const { bars, hidden: over } = weekBars(weekDays, shown);
+      for (const d of weekDays) rowLanes.set(d, { lanes: lanesUsed(bars), over });
+    }
+    const pickedEntries = pickedDay ? byTime(shown.entriesOf(pickedDay)) : [];
+    const pickedMixed = new Set(pickedEntries.map((e) => e.space)).size > 1;
+    return (
+      <div ref={monthWrapRef} data-phone-month-grid="" className="relative flex-1 min-h-0 flex flex-col">
+        <ReminderPermissionHint />
+        <div className="flex-1 min-h-0 flex flex-col">
+          <MonthGrid
+            size="large"
+            marked={markedForStrip}
+            focus={stripFocus}
+            onFocusChange={setStripFocus}
+            onToday={() => { setStripFocus(today); setStripDay(today); }}
+            onPick={(day) => { setStripDay(day); setPickedDay(day); }}
+            onAdd={(day) => { setStripDay(day); setPickedDay(day); }}
+            headerEnd={stripTools}
+            weekNumbers={weekNumbers}
+            renderDay={(day) => {
+              const row = rowLanes.get(day);
+              const lanes = row?.lanes ?? 0;
+              const fit = Math.max(1, Math.floor((cellH - PHONE_NUMBER_PX - 4 - lanes * PHONE_CHIP_PX) / PHONE_CHIP_PX));
+              const { chips, more } = dayChips(shown.entriesOf(day), fit, row?.over.get(day) ?? 0);
+              return (
+                <>
+                  {lanes > 0 && <div aria-hidden="true" style={{ height: lanes * PHONE_CHIP_PX }} className="shrink-0" />}
+                  {chips.map((e) => (
+                    <PhoneMonthChip key={entryKey(e)} entry={e} onTapDay={() => { setStripDay(day); setPickedDay(day); }} />
+                  ))}
+                  {more > 0 && (
+                    <button
+                      type="button"
+                      onClick={(ev) => { ev.stopPropagation(); setStripDay(day); setPickedDay(day); }}
+                      className="shrink-0 self-start px-0.5 text-meta font-semibold text-accent"
+                    >
+                      +{more}
+                    </button>
+                  )}
+                </>
+              );
+            }}
+            renderWeek={(weekDays) => (
+              <PhoneMonthBars
+                days={weekDays}
+                index={shown}
+                weekCol={weekCol}
+                onOpen={onOpen}
+                onPickDay={(day) => { setStripDay(day); setPickedDay(day); }}
+              />
+            )}
+          />
+        </div>
+        {pickedDay && (
+          <PhoneSheet
+            onClose={() => setPickedDay(null)}
+            title={formatInstant(dayAtNoon(pickedDay), 'weekdayDate')}
+            footer={onAdd ? (
+              <Button
+                variant="primary"
+                icon={<Plus aria-hidden="true" />}
+                onClick={() => {
+                  const target = pickedDay;
+                  setPickedDay(null);
+                  onAdd(target);
+                }}
+                className="w-full"
+              >
+                {t('calendar.newOnDay')}
+              </Button>
+            ) : undefined}
+          >
+            {pickedEntries.length === 0 ? (
+              <EmptyState compact>{t('calendar.nothingToday')}</EmptyState>
+            ) : (
+              <div className="flex flex-col gap-0.5 pb-1">
+                {pickedEntries.map((entry) => (
+                  <CalendarItemRow
+                    key={`${entry.id}|${entry.occurrence ?? ''}${entry.taskLine !== undefined ? `|t${entry.taskLine}` : ''}`}
+                    entry={entry}
+                    day={pickedDay}
+                    mixed={pickedMixed}
+                    size="agenda"
+                    onOpen={(e) => {
+                      setPickedDay(null);
+                      onOpen(e.id, e.occurrence ?? e.span?.start);
+                    }}
+                    onMenu={entry.taskLine === undefined ? onItemMenu : undefined}
+                  />
+                ))}
+              </div>
+            )}
+          </PhoneSheet>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="relative flex-1 min-h-0 flex flex-col">
       {strip && (
         <div className="shrink-0 px-4 pt-2 bg-surface-2 border-b border-divider">
           <MonthGrid
-            marked={index}
+            marked={markedForStrip}
             selected={stripDay}
             focus={stripFocus}
             onFocusChange={setStripFocus}
@@ -277,7 +847,7 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
             weeks={weeks}
             onToggleWeeks={() => setWeeks((w) => (w === 6 ? 1 : 6))}
             onPick={(day) => { setStripDay(day); goTo(day); }}
-            {...(trackers && trackers.choices.length > 0 ? { headerEnd: <TrackersMenu trackers={trackers} /> } : {})}
+            headerEnd={stripTools}
           />
           <div
             role="presentation"
@@ -289,7 +859,25 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
         </div>
       )}
       <ReminderPermissionHint />
-      <div ref={scroller} onScroll={onScroll} className="@container/agenda relative flex-1 min-h-0 overflow-y-auto overscroll-contain pb-16">
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        onWheel={() => { userGestureAt.current = Date.now(); }}
+        onTouchMove={() => { userGestureAt.current = Date.now(); }}
+        className="@container/agenda relative flex-1 min-h-0 overflow-y-auto overscroll-contain pb-16"
+      >
+        {!query && back < MAX_RANGE_DAYS && (
+          <div className="px-4 pt-3 pb-1 flex justify-center">
+            <Button
+              variant="secondary"
+              icon={<ArrowLineUp aria-hidden="true" />}
+              onClick={() => loadEarlier(true)}
+              data-agenda-earlier=""
+            >
+              {t('calendar.showEarlier')}
+            </Button>
+          </div>
+        )}
         {days.length === 0 && <EmptyState compact>{t('notes:empty.noMatches')}</EmptyState>}
         <ul>
           {days.filter((d) => d.offset < reveal.visible).map(({ day, entries, offset }, i) => {
@@ -315,7 +903,21 @@ export default function CalendarAgenda({ index, onOpen, search, strip, weekNumbe
                       <div className="sticky top-0 z-10 bg-surface-1/95 backdrop-blur-sm border-b border-divider/50 px-4 pt-2.5 pb-1.5 flex items-baseline gap-2 min-w-0">
                         {word && <span className={`text-compact font-semibold shrink-0 ${tone}`}>{word}</span>}
                         <span className={`text-compact truncate ${word ? 'text-pn-muted' : `font-semibold ${tone}`}`}>{date}</span>
-                        {trackers && trackers.shown.length > 0 && <span className="ms-auto self-center min-w-0 flex"><DayMarks day={day} marks={trackers.marks(day)} onOpenEntry={trackers.onOpenEntry} onOpenStats={trackers.onOpenStats} max={6} /></span>}
+                        {trackers && (trackers.shown.length > 0 || trackers.wellnessMark) && (
+                          <span className="ms-auto self-center min-w-0 flex">
+                            <DayMarks
+                              day={day}
+                              marks={trackers.marks(day)}
+                              summary={trackers.dayWellness(day)}
+                              wellnessMark={trackers.wellnessMark}
+                              onOpenEntry={trackers.onOpenEntry}
+                              onOpenDay={trackers.onOpenDay}
+                              onOpenStats={trackers.onOpenStats}
+                              dayEdit={trackers.dayEdit}
+                              max={6}
+                            />
+                          </span>
+                        )}
                       </div>
                     );
                   })()}

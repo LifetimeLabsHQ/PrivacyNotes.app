@@ -32,10 +32,10 @@ const oddChar = (s: string) => /[\p{Cc}\p{Cf}]/u.test(s) || [...s].some((c) => {
   return (cp >= 0xfdd0 && cp <= 0xfdef) || (cp & 0xfffe) === 0xfffe;
 });
 
-/** A WebDAV user name as pin.rs takes it (`valid_user`): 1 to 256 characters, no colon, no control or format character. */
+/** A WebDAV user name as pin.rs takes it (`valid_user`): 1 to 256 characters, no colon, no control or format character, no white space but the plain space. */
 function validUser(u: string): boolean {
   const n = [...u].length;
-  return n >= 1 && n <= 256 && !u.includes(':') && !/[\p{Cc}\p{Cf}]/u.test(u);
+  return n >= 1 && n <= 256 && !u.includes(':') && !/[\p{Cc}\p{Cf}]/u.test(u) && !/[^\S ]/u.test(u);
 }
 
 /** The folder of a WebDAV address as pin.rs takes it (`normal_folder`): each segment decoded once, none empty, `.` or `..`, nothing odd in it. */

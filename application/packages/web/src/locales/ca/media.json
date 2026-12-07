@@ -60,6 +60,7 @@
     "saveFailed": "No s'ha pogut desar, així que el fitxer pot estar buit o incomplet.",
     "pageCount_one": "{{count}} pàgina",
     "pageCount_other": "{{count}} pàgines",
+    "pageOf": "Pàgina {{page}} de {{count}}",
     "pageLabel": "{{name}}, pàgina {{page}} de {{count}}"
   },
   "mail": {
@@ -72,6 +73,17 @@
     "noSubject": "(Sense assumpte)",
     "empty": "Aquest correu no té text.",
     "attachments": "Adjunts"
+  },
+  "textView": {
+    "loading": "S'està obrint el fitxer...",
+    "failed": "No es pot llegir aquest fitxer. Baixa'l per obrir-lo amb una altra app.",
+    "binary": "Aquest fitxer conté dades binàries i no es pot mostrar com a text. Baixa'l per obrir-lo amb una altra app.",
+    "empty": "Aquest fitxer és buit.",
+    "findPlaceholder": "Cerca al fitxer...",
+    "matchCountCapped": "{{index}} de {{count}}+",
+    "truncated": "Es mostren els primers {{shown}} de {{total}}. Baixa el fitxer per llegir la resta.",
+    "copied": "Text copiat",
+    "addedTruncated": "S'han afegit els primers {{shown}} de {{total}}."
   },
   "picker": {
     "title": "Imatges a Fitxers",

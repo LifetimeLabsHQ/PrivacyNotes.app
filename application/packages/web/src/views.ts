@@ -1,4 +1,5 @@
 import type { NoteType } from '@notes/shared';
+import type { CanvasKind } from './canvas/doc';
 
 /**
  * The app shell's pillar/view union - the single source of truth.
@@ -55,7 +56,13 @@ export type View =
  * loginBody.ts). One union here, as `View` above, for the list and the view.
  * Spec: docs/contrib/passkeys.md (section 5.1, Kinds; section 7)
  */
-export type VaultFilter = 'all' | 'login' | 'passkey' | 'card' | 'ssh-key';
+export type VaultFilter = 'all' | 'login' | 'passkey' | 'card' | 'identity' | 'ssh-key' | 'wifi' | 'persona';
+
+/**
+ * Canvas kind filter, the header-right dropdown in the Canvas view.
+ * Spec: docs/internal/specs/canvas-xyflow.md (section 2.3)
+ */
+export type CanvasFilter = 'all' | CanvasKind | 'drawing' | 'doodle';
 
 /**
  * Whether a view's row is drawn, given the user's hidden list and the view
@@ -99,23 +106,28 @@ export const VIEW_NOTE_TYPES: Partial<Record<View, NoteType[]>> = {
   tasks: ['task'],
   journal: ['journal'],
   files: ['file'],
-  vault: ['login', 'card', 'ssh-key'],
+  // A persona is behind the Vault's lock only through this list.
+  // Spec: docs/contrib/personas.md (section 9.4)
+  vault: ['login', 'card', 'identity', 'ssh-key', 'wifi', 'persona'],
   bookmarks: ['link'],
   contacts: ['contact'],
   calendar: ['event'],
-  drawings: ['drawing'],
+  drawings: ['drawing', 'canvas', 'doodle'],
 };
 
 /**
  * Whether entering `view` clears active folder and tag filters.
- * Trash lists deleted items (contradicting active folder/tag counts), and Home
- * and Calendar draw their own surfaces that ignore folder and tag filters, so a
- * filter kept on any of them would sit visibly active while filtering nothing.
+ * Trash lists deleted items (contradicting active folder/tag counts), Pinned
+ * shows every pinned item across the vault (pinned items in a folder already
+ * float to the top of that folder's list, #1164), and Home and Calendar draw
+ * their own surfaces that ignore folder and tag filters, so a filter kept on
+ * any of them would sit visibly active while filtering nothing or hiding what
+ * the person came to see.
  * Spec: docs/internal/specs/dashboard.md (section 2)
  * Spec: docs/internal/specs/calendar-pillar-spec.md (section 6, step 3)
  */
 export function isFilterExclusiveView(view: View): boolean {
-  return view === 'trash' || view === 'dashboard' || view === 'calendar';
+  return view === 'trash' || view === 'dashboard' || view === 'calendar' || view === 'starred';
 }
 
 /**

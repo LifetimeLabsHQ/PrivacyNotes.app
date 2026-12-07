@@ -1240,7 +1240,9 @@ interface SingleInput {
 async function parseSingleExports(
   texts: SingleInput[],
   mediaFiles: Map<string, JSZip.JSZipObject>,
-  onProgress?: (msg: string) => void
+  onProgress?: (msg: string) => void,
+  /** The file a cap left part of out, to name in the import log. */
+  partLeftOutOf?: string
 ): Promise<ParsedImport> {
   onProgress?.(msg('foundExported', { count: texts.length }));
 
@@ -1342,6 +1344,7 @@ async function parseSingleExports(
   if (flags.missingFiles > 0) {
     warnings.push(msg('missingFilesInZip', { count: flags.missingFiles }));
   }
+  if (partLeftOutOf) warnings.push(i18n.t('importLog:shared.partLeftOut', { file: partLeftOutOf }));
 
   const transforms: string[] = [];
   const tagged = out.filter((n) => n.tags.length > 0).length;
@@ -1475,7 +1478,9 @@ export async function parseUpNote(
     // though: with a note file at the top, a nested .zip is that note's
     // ATTACHMENT and expanding it would destroy it. (Media basenames are
     // assumed unique across one batch; a collision keeps the last file.)
+    let truncated = false;
     if (noteFiles.length === 0) {
+      if (outerZips.length > MAX_INNER_ZIPS) truncated = true;
       for (const { entry: nz } of outerZips.slice(0, MAX_INNER_ZIPS)) {
         try {
           const inner = await openZip(await zipEntryBytes(nz), budget);
@@ -1515,7 +1520,7 @@ export async function parseUpNote(
       for (const { name, entry, kind } of picked) {
         texts.push({ name, text: await zipEntryText(entry), date: entry.date ?? null, kind });
       }
-      return await parseSingleExports(texts, mediaFiles, onProgress);
+      return await parseSingleExports(texts, mediaFiles, onProgress, truncated ? file.name : undefined);
     }
     throw new Error(msg('notABackup'));
   }

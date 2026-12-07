@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowSquareOut, ArrowsClockwise, Check, DownloadSimple, Heartbeat } from './icons';
+import { ArrowSquareOut, ArrowsClockwise, ChartBar, Check, DownloadSimple, Heartbeat } from './icons';
 import { Switch } from './Switch';
 import {
   ROW_TITLE,
@@ -23,6 +23,7 @@ import {
   settingsChipClass,
 } from './settingsUI';
 import { Button, Callout, FeedbackButton, ProgressBar, StatusLine } from './ui';
+import { ConfirmModal } from './ConfirmModal';
 import { TRACKER_ICONS } from './trackers/icons';
 import { BUILTIN_TRACKER_COLORS, enableBuiltinTracker, type TrackerSettings } from './trackerTypes';
 import { formatInstant } from './intlFormat';
@@ -46,7 +47,7 @@ const HEALTH_BACKFILL_DAYS: Record<HealthBackfillPreset, number> = {
 };
 import { nativeHealthSyncPort } from './healthSyncBridge';
 import { readHealthSyncPrefs, updateHealthSyncPrefs, useHealthSyncPrefs } from './healthSyncPrefs';
-import type { HealthSyncProgress, HealthSyncRunResult } from './healthSyncEngine';
+import { healthSyncSummaryKind, type HealthSyncProgress, type HealthSyncRunResult } from './healthSyncEngine';
 
 export interface HealthSyncActions {
   runManualSync: (params: {
@@ -55,9 +56,23 @@ export interface HealthSyncActions {
     toDay: string;
     isBackfill: boolean;
     updateCursor?: boolean;
+    /** Only from the confirmed takeover row: the offered days (spec 4.2). */
+    takeOverDays?: readonly string[];
     signal?: AbortSignal;
     onProgress?: (p: HealthSyncProgress) => void;
   }) => Promise<HealthSyncRunResult>;
+  /** Opens Wellness Statistics directly from a completed sync/import notice. */
+  onOpenStats?: () => void;
+}
+
+type NoticeSlot = 'sync' | 'import' | 'section';
+
+interface HealthSyncNotice {
+  slot: NoticeSlot;
+  tone: 'success' | 'info' | 'warning' | 'danger';
+  text: string;
+  showStats?: boolean;
+  showOpenHealth?: boolean;
 }
 
 export function HealthSyncSection({
@@ -80,11 +95,13 @@ export function HealthSyncSection({
   const platform = healthSyncPlatform();
   const [status, setStatus] = useState<HealthStatus | null>(null);
   const [preset, setPreset] = useState<HealthBackfillPreset>('1y');
-  const [busy, setBusy] = useState<'sync' | 'import' | null>(null);
+  const [busy, setBusy] = useState<'sync' | 'import' | 'takeover' | null>(null);
   const [progress, setProgress] = useState<HealthSyncProgress | null>(null);
-  const [notice, setNotice] = useState<{ tone: 'success' | 'info' | 'warning' | 'danger'; text: string } | null>(null);
+  const [notice, setNotice] = useState<HealthSyncNotice | null>(null);
+  const [confirmTakeOver, setConfirmTakeOver] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const sectionRef = useRef<HTMLDivElement | null>(null);
+  const noticeRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!canUseHealthSync()) return;
@@ -100,6 +117,12 @@ export function HealthSyncSection({
       sectionRef.current.scrollIntoView({ block: 'nearest' });
     }
   }, [scrollIntoViewOnMount]);
+
+  useEffect(() => {
+    if (notice && noticeRef.current) {
+      noticeRef.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [notice]);
 
   // If opened from Door 1 on a specific metric, add that metric ONCE and clear
   // the parent's preselect state so unticking or switching tabs never re-adds it.
@@ -151,14 +174,15 @@ export function HealthSyncSection({
     permStatus: HealthStatus,
     wantHistory: boolean,
     updateCursor = true,
+    takeOverDays?: readonly string[],
   ): Promise<void> {
     if (!actions || metrics.length === 0) return;
     const today = toLocalIso(new Date());
     const daysBack = mode === 'import' ? HEALTH_BACKFILL_DAYS[preset] : 7;
-    const fromDay = shiftDay(today, -(daysBack - 1));
+    const fromDay = takeOverDays?.[0] ?? shiftDay(today, -(daysBack - 1));
     const historyLimited = !isIos && wantHistory && permStatus.historyGranted === false;
 
-    setBusy(mode);
+    setBusy(takeOverDays ? 'takeover' : mode);
     setProgress(null);
     const controller = new AbortController();
     abortRef.current = controller;
@@ -169,41 +193,47 @@ export function HealthSyncSection({
         toDay: today,
         isBackfill: mode === 'import',
         updateCursor,
+        ...(takeOverDays ? { takeOverDays } : {}),
         signal: controller.signal,
         onProgress: (p) => setProgress(p),
       });
 
       if (res.status === 'ok') {
         const parts: string[] = [];
-        parts.push(
-          res.daysUpdated > 0
-            ? t('healthSync.updatedSummary', { count: res.daysUpdated })
-            : t('healthSync.noNewData'),
-        );
+        const kind = healthSyncSummaryKind(res);
+        const iosEmpty = isIos && kind === 'empty';
+        if (kind === 'updated') parts.push(t('healthSync.updatedSummary', { count: res.daysUpdated }));
+        else if (kind === 'kept') parts.push(t('healthSync.keptSummary'));
+        else if (kind === 'upToDate') parts.push(t('healthSync.upToDate'));
+        else if (kind === 'empty') parts.push(isIos ? t('healthSync.noDataIos') : t('healthSync.noNewData'));
         if (historyLimited) parts.push(t('healthSync.androidHistoryLimit'));
         if (res.quotaStopped) parts.push(t('healthSync.quotaStopped'));
         setNotice({
-          tone: res.daysUpdated > 0 ? 'success' : 'info',
+          slot: mode,
+          tone: res.daysUpdated > 0 ? 'success' : iosEmpty ? 'warning' : 'info',
           text: parts.join(' '),
+          showStats: res.daysUpdated > 0 || res.daysKept > 0,
+          showOpenHealth: iosEmpty,
         });
       } else if (res.status === 'busy') {
-        setNotice({ tone: 'info', text: t('healthSync.syncing') });
+        setNotice({ slot: mode, tone: 'info', text: t('healthSync.syncing') });
       } else if (res.status === 'paused') {
         setNotice({
+          slot: mode,
           tone: 'info',
           text: res.errorCode === 'rate-limited'
             ? t('healthSync.pausedRateLimit')
             : t('healthSync.pausedBackground'),
         });
       } else if (res.status === 'locked') {
-        setNotice({ tone: 'warning', text: t('healthSync.errorLocked') });
+        setNotice({ slot: mode, tone: 'warning', text: t('healthSync.errorLocked') });
       } else if (res.status === 'denied') {
-        setNotice({ tone: 'warning', text: t('healthSync.errorDenied') });
+        setNotice({ slot: mode, tone: 'warning', text: t('healthSync.errorDenied'), showOpenHealth: true });
       } else if (res.status !== 'cancelled') {
-        setNotice({ tone: 'danger', text: t('healthSync.errorGeneric') });
+        setNotice({ slot: mode, tone: 'danger', text: t('healthSync.errorGeneric') });
       }
     } catch {
-      setNotice({ tone: 'danger', text: t('healthSync.errorGeneric') });
+      setNotice({ slot: mode, tone: 'danger', text: t('healthSync.errorGeneric') });
     } finally {
       abortRef.current = null;
       setBusy(null);
@@ -215,7 +245,7 @@ export function HealthSyncSection({
     setNotice(null);
     if (!nextOn) {
       abortRef.current?.abort();
-      updateHealthSyncPrefs({ enabled: false });
+      updateHealthSyncPrefs({ enabled: false, lastReadEmpty: false });
       return;
     }
     if (busy) return;
@@ -235,7 +265,7 @@ export function HealthSyncSection({
         return;
       }
       if (!isIos && nextStatus.grantedMetrics && nextStatus.grantedMetrics.length === 0) {
-        setNotice({ tone: 'warning', text: t('healthSync.errorDenied') });
+        setNotice({ slot: 'section', tone: 'warning', text: t('healthSync.errorDenied'), showOpenHealth: true });
         updateHealthSyncPrefs({ enabled: false, metrics: defaultMetrics() });
         return;
       }
@@ -257,7 +287,7 @@ export function HealthSyncSection({
         await runSyncWithStatus(initialMode, targetMetrics, nextStatus, wantHistory);
       }
     } catch {
-      setNotice({ tone: 'danger', text: t('healthSync.errorGeneric') });
+      setNotice({ slot: 'section', tone: 'danger', text: t('healthSync.errorGeneric') });
     }
   }
 
@@ -287,7 +317,7 @@ export function HealthSyncSection({
           await runSyncWithStatus('sync', [metric], nextStatus, false, false);
         }
       } catch {
-        setNotice({ tone: 'warning', text: t('healthSync.errorDenied') });
+        setNotice({ slot: 'sync', tone: 'warning', text: t('healthSync.errorDenied'), showOpenHealth: true });
       }
     }
   }
@@ -303,14 +333,18 @@ export function HealthSyncSection({
     await enableMetricWithPermission(metric);
   }
 
-  async function executeSync(mode: 'sync' | 'import'): Promise<void> {
+  /** `takeOverDays`: the offered days (sorted) of the confirmed takeover (spec 4.2). */
+  async function executeSync(mode: 'sync' | 'import', takeOverDays?: readonly string[]): Promise<void> {
     if (!actions || busy) return;
     const metrics = defaultMetrics();
     if (metrics.length === 0) return;
     setNotice(null);
 
     const daysBack = mode === 'import' ? HEALTH_BACKFILL_DAYS[preset] : 7;
-    const wantHistory = mode === 'import' && daysBack > 30;
+    // A takeover reaching past 30 days needs Android's history access, as an import does.
+    const wantHistory = takeOverDays?.[0]
+      ? takeOverDays[0] < shiftDay(toLocalIso(new Date()), -29)
+      : mode === 'import' && daysBack > 30;
 
     try {
       // Request permissions (including Android READ_HEALTH_DATA_HISTORY when >30d).
@@ -321,14 +355,14 @@ export function HealthSyncSection({
       setStatus(permStatus);
       if (!permStatus.available) return;
       if (!isIos && permStatus.grantedMetrics && permStatus.grantedMetrics.length === 0) {
-        setNotice({ tone: 'warning', text: t('healthSync.errorDenied') });
+        setNotice({ slot: prefs.enabled ? mode : 'section', tone: 'warning', text: t('healthSync.errorDenied'), showOpenHealth: true });
         return;
       }
       await ensureMetricsEnabled(metrics);
       if (!prefs.enabled) updateHealthSyncPrefs({ enabled: true, metrics });
-      await runSyncWithStatus(mode, metrics, permStatus, wantHistory);
+      await runSyncWithStatus(mode, metrics, permStatus, wantHistory, true, takeOverDays);
     } catch {
-      setNotice({ tone: 'danger', text: t('healthSync.errorGeneric') });
+      setNotice({ slot: prefs.enabled ? mode : 'section', tone: 'danger', text: t('healthSync.errorGeneric') });
     }
   }
 
@@ -336,10 +370,34 @@ export function HealthSyncSection({
     ? prefs.metrics.filter((m) => !unsupportedSet.has(m) && !status.grantedMetrics!.includes(m))
     : [];
 
+  const takeOverDays = prefs.otherWriterDays?.length ?? 0;
+
   const presetOptions = HEALTH_BACKFILL_PRESETS.map((p) => ({
     value: p,
     label: p === '30d' ? t('stats:range.30d') : t(`healthSync.preset${p === 'all' ? 'All' : p}`),
   }));
+
+  function renderNotice(n: HealthSyncNotice) {
+    const action = n.showOpenHealth ? (
+      <FeedbackButton
+        icon={<ArrowSquareOut aria-hidden="true" />}
+        onClick={() => void nativeHealthSyncPort.openSettings()}
+      >
+        {isIos ? t('healthSync.openAppleHealth') : t('healthSync.managePermissions')}
+      </FeedbackButton>
+    ) : n.showStats && actions?.onOpenStats ? (
+      <FeedbackButton icon={<ChartBar aria-hidden="true" />} onClick={actions.onOpenStats}>
+        {t('notes:settings.statsLabel')}
+      </FeedbackButton>
+    ) : undefined;
+    return (
+      <div ref={noticeRef}>
+        <Callout tone={n.tone} action={action}>
+          {n.text}
+        </Callout>
+      </div>
+    );
+  }
 
   return (
     <div ref={sectionRef} data-setting="trackers.healthSync" className="pt-6 flex flex-col gap-3">
@@ -421,23 +479,58 @@ export function HealthSyncSection({
                 )}
               </div>
 
-              <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
-                <StatusLine>
-                  {busy === 'sync'
-                    ? t('healthSync.syncing')
-                    : prefs.lastSyncAt
-                      ? t('healthSync.lastSynced', { time: formatInstant(prefs.lastSyncAt, 'dateTime') })
-                      : t('healthSync.neverSynced')}
-                </StatusLine>
-                <Button
-                  variant="secondary"
-                  icon={<ArrowsClockwise aria-hidden="true" />}
-                  disabled={busy !== null || prefs.metrics.length === 0 || !actions}
-                  onClick={() => void executeSync('sync')}
-                >
-                  {t('settings:syncPanel.syncNow')}
-                </Button>
+              <div className="px-4 py-3.5 flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusLine>
+                    {busy === 'sync' || busy === 'takeover'
+                      ? t('healthSync.syncing')
+                      : prefs.lastSyncAt
+                        ? t('healthSync.lastSynced', { time: formatInstant(prefs.lastSyncAt, 'dateTime') })
+                        : t('healthSync.neverSynced')}
+                  </StatusLine>
+                  <Button
+                    variant="secondary"
+                    icon={<ArrowsClockwise aria-hidden="true" />}
+                    disabled={busy !== null || prefs.metrics.length === 0 || !actions}
+                    onClick={() => void executeSync('sync')}
+                  >
+                    {t('settings:syncPanel.syncNow')}
+                  </Button>
+                </div>
+                {notice?.slot === 'sync' && renderNotice(notice)}
+                {!notice && busy === null && isIos && prefs.lastReadEmpty && (
+                  <Callout
+                    tone="warning"
+                    action={
+                      <FeedbackButton
+                        icon={<ArrowSquareOut aria-hidden="true" />}
+                        onClick={() => void nativeHealthSyncPort.openSettings()}
+                      >
+                        {t('healthSync.openAppleHealth')}
+                      </FeedbackButton>
+                    }
+                  >
+                    {t('healthSync.noDataIos')}
+                  </Callout>
+                )}
               </div>
+
+              {(takeOverDays > 0 || busy === 'takeover') && (
+                <div className="px-4 py-3.5">
+                  {busy === 'takeover' ? (
+                    <Button action="cancel" onClick={() => abortRef.current?.abort()} />
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      icon={<ArrowsClockwise aria-hidden="true" />}
+                      disabled={busy !== null || prefs.metrics.length === 0 || !actions}
+                      onClick={() => setConfirmTakeOver(true)}
+                    >
+                      {t('healthSync.takeOverLabel')}
+                    </Button>
+                  )}
+                </div>
+              )}
 
               <div className="px-4 py-3.5 flex flex-col gap-2.5">
                 <div className={ROW_TITLE}>{t('healthSync.importHeading')}</div>
@@ -476,10 +569,15 @@ export function HealthSyncSection({
                     </p>
                   </div>
                 )}
+                {notice?.slot === 'import' && renderNotice(notice)}
               </div>
 
               <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
-                {isIos && <p className={`${SETTINGS_HELP} flex-1 min-w-[14rem]`}>{t('healthSync.iosAccessHint')}</p>}
+                {(isIos || prefs.metrics.includes('steps')) && (
+                  <p className={`${SETTINGS_HELP} flex-1 min-w-[14rem]`}>
+                    {isIos ? t('healthSync.iosAccessHint') : t('healthSync.androidStepsHint')}
+                  </p>
+                )}
                 <Button
                   variant="secondary"
                   icon={<ArrowSquareOut aria-hidden="true" />}
@@ -493,7 +591,22 @@ export function HealthSyncSection({
         </div>
       )}
 
-      {notice && <Callout tone={notice.tone}>{notice.text}</Callout>}
+      {notice && (!prefs.enabled || notice.slot === 'section') && renderNotice(notice)}
+
+      {confirmTakeOver && (
+        <ConfirmModal
+          title={t('healthSync.takeOverLabel')}
+          confirmLabel={t('common:actions.confirm')}
+          variant="info"
+          onConfirm={() => {
+            const days = readHealthSyncPrefs().otherWriterDays;
+            if (days) void executeSync('sync', days);
+          }}
+          onClose={() => setConfirmTakeOver(false)}
+        >
+          {t('healthSync.takeOverBody', { count: takeOverDays, source: title })}
+        </ConfirmModal>
+      )}
     </div>
   );
 }

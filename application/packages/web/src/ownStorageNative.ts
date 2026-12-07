@@ -36,10 +36,14 @@ export type StorageFolder = { kind: 'notes' | 'history'; shard?: string } | { ki
  * MKCOL or PROPFIND with no `folder` is the account's own folder, as in step 2.
  */
 export type StorageOp =
-  | { kind: 'get'; uuid: string; versionId?: string }
+  | { kind: 'get'; uuid: string; versionId?: string; range?: string }
   | { kind: 'head'; uuid: string }
   | { kind: 'put'; uuid: string; cond: 'none' | 'create' | { match: string } }
   | { kind: 'delete'; uuid: string }
+  | { kind: 'mpCreate'; uuid: string }
+  | { kind: 'mpPart'; uuid: string; uploadId: string; partNumber: number }
+  | { kind: 'mpComplete'; uuid: string; uploadId: string; parts: Array<{ partNumber: number; etag: string }> }
+  | { kind: 'mpAbort'; uuid: string; uploadId: string }
   | { kind: 'list'; startAfter?: string; continuation?: string; maxKeys: number }
   | { kind: 'bucketHead' }
   | { kind: 'mkcol' }
@@ -127,7 +131,7 @@ export function unframe(framed: ArrayBuffer): StorageAnswer {
  */
 export async function storageRequest(target: StorageTarget, account: string, op: StorageOp, bytes?: Uint8Array): Promise<StorageAnswer> {
   const call = { which: target, account, op };
-  if (op.kind !== 'put') return unframe(await command<ArrayBuffer>('own_storage_request', { call }));
+  if (op.kind !== 'put' && op.kind !== 'mpPart') return unframe(await command<ArrayBuffer>('own_storage_request', { call }));
   if (!bytes) throw new StorageCommandError('bad-request');
   const framed =
     detectPlatform() === 'android'
@@ -175,7 +179,7 @@ export type RestoreStorageRequest =
   | { kind: 'webdav'; address: string; user: string };
 
 /** A step 3 object a restore reads. History stays in the storage, unread (S6). */
-export type RestoreObject = { kind: 'note'; id: string; nonce: string } | { kind: 'settings' | 'list'; nonce: string };
+type RestoreObject = { kind: 'note'; id: string; nonce: string } | { kind: 'settings' | 'list'; nonce: string };
 
 /**
  * One read of a restore (8.10), and nothing else: the storage's top level

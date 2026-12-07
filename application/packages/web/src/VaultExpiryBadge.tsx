@@ -12,8 +12,10 @@ export function VaultExpiryBadge({ status }: { status: VaultExpiryStatus | null 
       ? t('vaultItem.expiresToday')
       : t('vaultItem.expiresIn', { count: status.daysDiff });
   return (
-    <Badge tone={status.state === 'expired' ? 'danger' : 'warning'}>
-      {label}
-    </Badge>
+    <span className="inline-flex shrink-0 whitespace-nowrap">
+      <Badge tone={status.state === 'expired' ? 'danger' : 'warning'}>
+        {label}
+      </Badge>
+    </span>
   );
 }

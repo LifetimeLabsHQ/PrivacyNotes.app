@@ -28,6 +28,10 @@
       "configured": "Almacenamiento lleno. Algunas notas no se pudieron sincronizar. Libera espacio o añade más almacenamiento.",
       "unconfigured": "Almacenamiento lleno. Algunas notas no se pudieron sincronizar. Libera espacio recortando notas."
     },
+    "itemLimit": {
+      "free": "Has alcanzado el límite de elementos ({{freeLimit}} elementos). Algunos elementos nuevos no se pudieron sincronizar. Vacía la papelera, elimina elementos o mejora a Pro para tener hasta {{proLimit}} elementos.",
+      "pro": "Has alcanzado el límite de elementos ({{proLimit}} elementos). Algunos elementos nuevos no se pudieron sincronizar. Vacía la papelera o elimina elementos para siempre para liberar espacio."
+    },
     "deletedSpace": "El espacio de los archivos eliminados vuelve alrededor de un día después de eliminarlos.",
     "manageStorage": "Gestionar almacenamiento",
     "viewUsage": "Ver uso"

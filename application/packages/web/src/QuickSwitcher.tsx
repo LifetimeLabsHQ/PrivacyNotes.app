@@ -1,12 +1,15 @@
-import { cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import type { FileItem } from './FilesList';
 import type { DirectoryEntry } from './markdownFolder/fileAccess';
-import { editedAtOf, journalOn, noteMatchesStrictTerms } from './notesViewUtils';
+import { editedAtOf, isHealthOnlyJournal, journalOn, noteMatchesStrictTerms } from './notesViewUtils';
 import type { ContextMenuItem } from './ContextMenu';
 import { indexedPlaceText, notesHolding, searchIndexReady, searchNotes } from './search';
-import { CREATE_PREFIX, FOLDER_PREFIX, TAG_PREFIX, appendLines, asWebAddress, dayOfQuery, spanOfQuery, emptyMessage, quotePart, readSwitcherQuery, splitAppend, textHit, bodySnippet, transformBeforeAppend } from './switcherQuery';
+import { CREATE_PREFIX, FOLDER_PREFIX, HELP_PREFIX, TAG_PREFIX, appendLines, asWebAddress, dayOfQuery, spanOfQuery, emptyMessage, quotePart, readSwitcherQuery, splitAppend, textHit, bodySnippet, transformBeforeAppend } from './switcherQuery';
+import { helpIdFromHref, type HelpLocaleBundle } from './helpIndexData';
+import { findHelpArticle, loadHelpIndex, searchHelpBundle, type HelpArticle, type HelpSearchHit } from './helpSearch';
+import { HelpArticlePreview } from './HelpArticlePreview';
 import { typeGlyph } from './NoteRow';
 import i18n from './i18n';
 import { intlLocale } from './languages';
@@ -19,14 +22,14 @@ import { useEscapeToClose } from './useEscapeToClose';
 import { isImeComposing } from './imeComposing';
 import { foldForMatch, queryMatchesFields, textMatcher, textTermsMatcher, type TextMatch, type TextTermsMatch } from './textMatch';
 import { formatDay, formatRelative, relativeDayName, toLocalIso } from './intlFormat';
-import { dayNumber } from './schedule';
+import { dayNumber, defaultEventTimes } from './schedule';
 import { countDays } from './dayCount';
 import { hhmm } from './localDate';
 import { activeLocale, ensureSettingsSearchLoaded } from './i18n';
-import { NEW_GLYPHS, ArrowElbowDownRight, ArrowSquareOut, ArrowsHorizontal, BellSimple, Ruler, Briefcase, CalendarBlank, CalendarDot, Check, Clock, DotsThreeOutlineVertical, ArrowLeft, Flag, Folder, Hash, ListChecks, MapPin, PencilSimple, Compass, MagnifyingGlass, Palette, Plus, Repeat, Sparkle, Terminal, X, type Icon, type IconProps } from './icons';
+import { NEW_GLYPHS, ArrowCounterClockwise, ArrowElbowDownRight, ArrowSquareOut, ArrowsHorizontal, BellSimple, BookOpenText, Copy, Eye, NotePencil, Paragraph, Ruler, Briefcase, CalendarBlank, CalendarDot, Check, Clock, DotsThreeOutlineVertical, ArrowLeft, Flag, Folder, Hash, ListChecks, MapPin, PencilSimple, Compass, MagnifyingGlass, Palette, Plus, Repeat, Sparkle, Terminal, type Icon, type IconProps } from './icons';
+import { LOREM_PRESETS, generateLorem, loremPreview, loremShorthand, parseLoremQuery, type LoremSpec } from './loremIpsum';
 import { HoverLabel } from './HoverLabel';
-import { KATANA_LINE, NinjaIcon } from './NinjaIcon';
-import { isTouchOnly } from './touchOnly';
+import { KATANA_AFTER_KEY, NinjaIcon } from './NinjaIcon';
 import { isNinjaDragHandle } from './ninjaHost';
 import { helpPath } from './localeRoutes';
 import { openExternal } from './openExternal';
@@ -38,7 +41,11 @@ import { railLabels, runSettingsSearch, tabOf } from './settingsSearch/SettingsS
 import { FolderGlyph, PathGlyph, TagGlyph, useItemLookResolver, useNoteIconPaths } from './looks/LookGlyph';
 import { normalizeTag } from './notesRepo';
 import { foldText } from './textFold';
-import { Button, ProMark, SETTINGS_EYEBROW } from './ui';
+import { Button, CloseButton, IconButton, ProMark, SETTINGS_EYEBROW } from './ui';
+import { useIsSmallScreen, useIsTouchDevice } from './useIsMobile';
+import { HideKeyboardButton } from './HideKeyboardButton';
+import { dismissSoftKeyboard } from './softKeyboard';
+import { keyboardViewportHeightClass, useKeyboardOpen } from './useKeyboardOpen';
 import { SECTIONS_IN_FEATURES, noteRecentCommand, readRecentCommands } from './ninjaFeatures';
 import { DARK_THEMES, LIGHT_THEMES, THEME_DISPLAY_NAME, customChoice, isFreeTheme, themeSwatch, useTheme, type CustomSnapshot, type Theme, type ThemeChoice } from './theme';
 import { customThemeEntries, teamThemeEntries } from './customThemeUI';
@@ -63,6 +70,8 @@ const TEXT_MIN = 3;
 const LINES_JOIN = ' · ';
 /** How many items a ">>" offers to add to. */
 const APPEND_LIMIT = 5;
+/** How many Help articles show in Help mode ("?" or "help ") at most. */
+const HELP_LIMIT = 15;
 /** The types whose body is Markdown: a snippet of any other would read as data. */
 const SNIPPET_TYPES: ReadonlySet<LocalNote['type']> = new Set(['note', 'task', 'journal', 'event']);
 /** The first line of a Kanban board in a body, read as the callout rule in
@@ -70,13 +79,15 @@ const SNIPPET_TYPES: ReadonlySet<LocalNote['type']> = new Set(['note', 'task', '
 const KANBAN_BODY = /^>\s?\[!kanban(?:\|[\w-]+)?\]/im;
 /** The command list's entries that type a prefix instead of running. The
  *  quick add's own command types "+" there, as its other doors do. */
-const PREFIX_ENTRY = { tags: 'jump:tags', folders: 'jump:folders', newTag: 'new:tag', newFolder: 'new:folder', quickAdd: 'cmd:quickAdd' } as const;
+const PREFIX_ENTRY = { tags: 'jump:tags', folders: 'jump:folders', help: 'jump:help', newTag: 'new:tag', newFolder: 'new:folder', quickAdd: 'cmd:quickAdd', lorem: 'feature:lorem' } as const;
 const PREFIX_OF: Record<string, { prefix: string; creating: boolean }> = {
   [PREFIX_ENTRY.tags]: { prefix: TAG_PREFIX, creating: false },
   [PREFIX_ENTRY.folders]: { prefix: FOLDER_PREFIX, creating: false },
+  [PREFIX_ENTRY.help]: { prefix: HELP_PREFIX, creating: false },
   [PREFIX_ENTRY.newTag]: { prefix: TAG_PREFIX, creating: true },
   [PREFIX_ENTRY.newFolder]: { prefix: FOLDER_PREFIX, creating: true },
   [PREFIX_ENTRY.quickAdd]: { prefix: CREATE_PREFIX, creating: false },
+  [PREFIX_ENTRY.lorem]: { prefix: 'lorem ', creating: false },
 };
 
 const KEYCAP = 'inline-flex min-w-6 h-6 shrink-0 items-center justify-center rounded-md border border-b-2 border-divider bg-surface-1 px-1.5 font-sans text-compact font-medium leading-none text-pn';
@@ -190,7 +201,10 @@ const MAKERS = [
   // Spec: docs/internal/specs/quick-note-694.md (section 5.1)
   { id: 'writeNote', glyph: PencilSimple, tone: 'note', takes: 'name' },
   { id: 'kanban', glyph: NEW_GLYPHS.kanban, tone: 'task', takes: 'name' },
+  { id: 'mindmap', glyph: NEW_GLYPHS.mindmap, tone: 'canvas', takes: 'name' },
+  { id: 'board', glyph: NEW_GLYPHS.board, tone: 'canvas', takes: 'name' },
   { id: 'drawing', glyph: NEW_GLYPHS.drawing, tone: 'drawing', takes: 'name' },
+  { id: 'doodle', glyph: NEW_GLYPHS.doodle, tone: 'doodle', takes: 'name' },
   { id: 'login', glyph: NEW_GLYPHS.login, tone: 'login', takes: 'name' },
   { id: 'file', glyph: NEW_GLYPHS.file, tone: 'file', takes: 'none' },
   { id: 'contact', glyph: NEW_GLYPHS.contact, tone: 'contact', takes: 'name' },
@@ -209,6 +223,7 @@ type Row =
   | { kind: 'text'; n: LocalNote; snippet: Snippet; place?: true }
   | { kind: 'day'; day: string }
   | { kind: 'count'; from: string; to: string }
+  | { kind: 'lorem'; spec: Pick<LoremSpec, 'unit' | 'count'>; action: 'copy' | 'insert' | 'create' }
   | { kind: 'append'; n: LocalNote; lines: string[]; asTasks: boolean }
   | { kind: 'appendNew'; title: string; lines: string[] }
   | { kind: 'appendHint'; text: string }
@@ -223,6 +238,9 @@ type Row =
   | { kind: 'folder'; id: string; name: string; path: string; m: Mark }
   | { kind: 'newFilter'; scope: 'tags' | 'folders'; name: string }
   | { kind: 'setting'; hit: ReturnType<typeof runSettingsSearch>[number] }
+  | { kind: 'helpHit'; hit: HelpSearchHit }
+  | { kind: 'helpSwitch'; query: string }
+  | { kind: 'helpExternal'; query: string }
   | { kind: 'search'; everything: boolean }
   | { kind: 'create'; type: QuickAddType; parsed: QuickAdd; lead: boolean }
   | { kind: 'syntax'; id: SyntaxId }
@@ -286,6 +304,7 @@ type Group = { header?: string; rows: Row[]; only?: { prefix: string; label: str
  */
 export default function QuickSwitcher({
   initialQuery = '',
+  initialHelpId,
   notes,
   recentIds,
   titleOf,
@@ -313,12 +332,15 @@ export default function QuickSwitcher({
   countBoth = false,
   daySection,
   themes,
+  lorem,
   remote,
   learn,
   onClose,
 }: {
   /** ">" opens it in command mode, "+" in the quick add. */
   initialQuery?: string;
+  /** Opens directly into Ninja's offline Help reader for this `/help/<id>` entry. */
+  initialHelpId?: string;
   /**
    * The Ninja box above another app shows this switcher (ninjaHost.ts): the
    * overlay is invisible here, and the dialog goes to this ref.
@@ -343,6 +365,13 @@ export default function QuickSwitcher({
    * pane, where its preview lives.
    */
   themes?: { unlocked: boolean; customThemes: CustomThemes; onLocked: () => void };
+  /** Inline Lorem ipsum generator (`lorem`, `lorem 3p`, `lorem 50w`, `lorem 3s`). */
+  lorem?: {
+    canInsert: boolean;
+    onCopy: (text: string, amount: string) => void;
+    onInsert: (text: string) => void;
+    onCreate: (text: string) => void;
+  };
   /** The items opened last, newest first. */
   recentIds: string[];
   /** The title the list shows: a note behind the PIN shows no body text. */
@@ -448,6 +477,29 @@ export default function QuickSwitcher({
   onClose: () => void;
 }) {
   const { t } = useTranslation('common');
+  const isSmallScreen = useIsSmallScreen();
+  const isTouch = useIsTouchDevice();
+  const keyboardUp = useKeyboardOpen();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const hideKeyboard = useCallback(() => {
+    inputRef.current?.blur();
+    dismissSoftKeyboard();
+  }, []);
+  const listTouchY = useRef<number | null>(null);
+  const onListTouchStart = useCallback((e: ReactTouchEvent) => {
+    listTouchY.current = e.touches[0]?.clientY ?? null;
+  }, []);
+  const onListTouchMove = useCallback((e: ReactTouchEvent) => {
+    if (listTouchY.current === null) return;
+    const y = e.touches[0]?.clientY;
+    if (y !== undefined && Math.abs(y - listTouchY.current) > 8) {
+      listTouchY.current = null;
+      hideKeyboard();
+    }
+  }, [hideKeyboard]);
+  const onListTouchEnd = useCallback(() => {
+    listTouchY.current = null;
+  }, []);
   const itemLook = useItemLookResolver();
   const [query, setQuery] = useState(initialQuery);
   // Tab on an item lists its own menu in place of the rows; the query typed
@@ -459,7 +511,23 @@ export default function QuickSwitcher({
     setActionsFor(null);
     setActive(actionsFor.row);
   };
-  useEscapeToClose(() => (actionsFor ? leaveActions() : onClose()));
+  // Offline Help article preview stack: clicking Read (or Shift+Enter) on a
+  // Help row, or clicking an in-app guide link (`initialHelpId`), opens the
+  // article right inside Ninja; internal /help/<id> links push onto the stack.
+  const [helpPreviewStack, setHelpPreviewStack] = useState<HelpArticle[]>([]);
+  const [initialHelpDone, setInitialHelpDone] = useState(!initialHelpId);
+  const previewArticle = helpPreviewStack.length ? helpPreviewStack[helpPreviewStack.length - 1]! : null;
+  const previewScrollRef = useRef<HTMLDivElement>(null);
+  const leaveHelpPreview = () => {
+    setHelpPreviewStack((prev) => prev.slice(0, -1));
+  };
+  useEscapeToClose(() => (
+    previewArticle
+      ? (helpPreviewStack.length > 1 || !initialHelpId ? leaveHelpPreview() : onClose())
+      : actionsFor
+        ? leaveActions()
+        : onClose()
+  ));
   // The focus goes back where it was when the box closes and nothing else
   // took it (Esc, a ">>", a command that opens nothing): the caret returns to
   // the note being written, so the next key types there and is no shortcut.
@@ -506,9 +574,9 @@ export default function QuickSwitcher({
     pointer.current = { x: e.clientX, y: e.clientY };
     if (last && (last.x !== e.clientX || last.y !== e.clientY)) setActive(i);
   };
-  // On a bookmark row: 0 is Open link, 1 is Edit. Kept with the row it was
-  // set on, so a new row starts on the link.
-  const [actionAt, setActionAt] = useState<{ row: number; which: 0 | 1 }>({ row: -1, which: 0 });
+  // On dual-action rows (bookmarks: Open/Edit; Help: Preview/Open), keep the
+  // chosen pill sticky across rows of the same kind while arrowing up/down.
+  const [actionAt, setActionAt] = useState<{ kind: 'link' | 'help'; which: 0 | 1 } | null>(null);
   // The settings search also reads the keyword lists, which load here.
   const [settingsReady, setSettingsReady] = useState(false);
   useEffect(() => {
@@ -526,15 +594,55 @@ export default function QuickSwitcher({
     const english = bundle('en') ?? {};
     return [...new Set([...readWords(english, english).add, ...readWords(bundle(activeLocale()), english).add])];
   }, [hasQuickAdd]);
-  // The first character, or an add word, picks the mode (switcherQuery.ts).
+  // The words that enter Help search as "?" does: English "help" everywhere,
+  // plus the active language's Help label (e.g. "hilfe" in German). Results
+  // themselves always stay in the active language.
+  const helpWords = useMemo(() => {
+    const local = foldForMatch(t('notes:settings.helpLabel'));
+    return local && local !== 'help' ? ['help', local] : ['help'];
+  }, [t]);
+  // The first character, or an add/help word, picks the mode (switcherQuery.ts).
   // After it the quick add's own "#tag" and "/Folder" keep their meaning.
-  const typed = readSwitcherQuery(query, !!filters, addWords);
+  const typed = readSwitcherQuery(query, !!filters, addWords, helpWords);
   const read = actionsFor || (typed.mode === 'create' && !quickAdd) ? { mode: 'jump' as const, text: query.trim() } : typed;
   const mode = read.mode;
   const creating = mode === 'create';
   const commandMode = mode === 'commands';
+  const helpMode = mode === 'help';
   const scope: 'tags' | 'folders' | null = mode === 'tags' || mode === 'folders' ? mode : null;
   const q = read.text;
+  // Lazy-load this locale's stripped full-text Help index only once the user
+  // enters Help mode ("?" or "help "), so normal Ninja use loads zero FAQ bytes.
+  const locale = activeLocale();
+  const [helpBundle, setHelpBundle] = useState<{ locale: string; data: HelpLocaleBundle } | null>(null);
+  useEffect(() => {
+    if (!helpMode || helpBundle?.locale === locale) return;
+    let live = true;
+    void loadHelpIndex(locale)
+      .then((data) => {
+        if (live) setHelpBundle({ locale, data });
+      })
+      .catch((err) => console.warn('[switcher] help index failed to load:', err));
+    return () => {
+      live = false;
+    };
+  }, [helpMode, locale, helpBundle?.locale]);
+  useEffect(() => {
+    if (!initialHelpId || initialHelpDone || helpBundle?.locale !== locale) return;
+    setInitialHelpDone(true);
+    const article = findHelpArticle(helpBundle.data, initialHelpId);
+    if (article) {
+      setHelpPreviewStack([article]);
+      if (isTouch || keyboardUp) hideKeyboard();
+      return;
+    }
+    onClose();
+    openExternal(siteHref(`${helpPath(locale)}/${initialHelpId}`));
+  }, [initialHelpId, initialHelpDone, helpBundle, locale, isTouch, keyboardUp, hideKeyboard, onClose]);
+  const helpRows = useMemo((): Row[] => {
+    if (!helpMode || helpBundle?.locale !== locale) return [];
+    return searchHelpBundle(helpBundle.data, q, HELP_LIMIT).map((hit): Row => ({ kind: 'helpHit', hit }));
+  }, [helpMode, helpBundle, locale, q]);
   // "milk, eggs >> groc": the Create rows read the text, the Add rows the name.
   // ">>" reads the same with or without the "+": a title seldom holds it.
   // A jump typed as a whole title ("Tom >> Jerry") opens that item.
@@ -552,6 +660,7 @@ export default function QuickSwitcher({
   // command list also teaches "#" and "/".
   const [entries] = useState(() => [
     ...commands().filter((e) => e.id !== 'cmd:quickSwitcher'),
+    { id: PREFIX_ENTRY.help, group: 'goTo', label: t('quickSwitcher.searchHelp'), keys: HELP_PREFIX, icon: BookOpenText, run: () => {} } satisfies PaletteEntry,
     ...(filters
       ? [
           { id: PREFIX_ENTRY.tags, group: 'goTo', label: t('quickSwitcher.goToTag'), keys: TAG_PREFIX, icon: Hash, run: () => {} } satisfies PaletteEntry,
@@ -621,8 +730,8 @@ export default function QuickSwitcher({
   }, [creating, readCtx, quickAdd, q, createText]);
 
   const items = useMemo(() => {
-    if (commandMode || scope || actionsFor || (q && !itemText)) return [];
-    const live = notes.filter((n) => n.trashed !== 1);
+    if (commandMode || helpMode || scope || actionsFor || (q && !itemText)) return [];
+    const live = notes.filter((n) => n.trashed !== 1 && !isHealthOnlyJournal(n));
     const recentRank = new Map(recentIds.map((id, i) => [id, i]));
     const byRecency = (a: LocalNote, b: LocalNote) =>
       (recentRank.get(a.id) ?? Infinity) - (recentRank.get(b.id) ?? Infinity) ||
@@ -662,7 +771,7 @@ export default function QuickSwitcher({
         (a.n && b.n ? byRecency(a.n, b.n) : a.n ? -1 : b.n ? 1 : 0))
       .slice(0, LIMIT)
       .map((h) => h.row);
-  }, [commandMode, scope, actionsFor, q, itemText, notes, recentIds, titleOf, files, markdown]);
+  }, [commandMode, helpMode, scope, actionsFor, q, itemText, notes, recentIds, titleOf, files, markdown]);
 
   // A new function each render from the view; read through a ref so the
   // index is not searched again on every hover.
@@ -693,7 +802,7 @@ export default function QuickSwitcher({
       // match the reader cannot see; past a few dozen, stop looking.
       if (++looked > TEXT_SCAN) break;
       const n = byId.get(id);
-      if (!n || n.trashed === 1 || titled.has(id)) continue;
+      if (!n || n.trashed === 1 || titled.has(id) || isHealthOnlyJournal(n)) continue;
       const body = bodyOfRef.current(n);
       if (body === null) continue;
       if (!noteMatchesStrictTerms(n, q)) continue;
@@ -744,7 +853,7 @@ export default function QuickSwitcher({
     };
   }, [filters?.folders]);
   const tagRows = useMemo((): Row[] => {
-    if (!filters || commandMode || scope === 'folders' || (!scope && !q)) return [];
+    if (!filters || commandMode || helpMode || scope === 'folders' || (!scope && !q)) return [];
     const match = q ? textMatcher(q) : null;
     const hits: { row: Row; rank: number }[] = [];
     for (const [tag, count] of filters.tags) {
@@ -754,9 +863,9 @@ export default function QuickSwitcher({
     }
     // The sidebar's order among equal ranks: the sort is stable.
     return hits.sort((a, b) => b.rank - a.rank).slice(0, scope ? LIMIT : FILTERS_LIMIT).map((h) => h.row);
-  }, [filters, commandMode, scope, q]);
+  }, [filters, commandMode, helpMode, scope, q]);
   const folderRows = useMemo((): Row[] => {
-    if (!filters || commandMode || scope === 'tags' || (!scope && !q)) return [];
+    if (!filters || commandMode || helpMode || scope === 'tags' || (!scope && !q)) return [];
     const match = q ? textMatcher(q) : null;
     const hits: { row: Row; rank: number }[] = [];
     for (const f of filters.folders) {
@@ -765,7 +874,7 @@ export default function QuickSwitcher({
       hits.push({ row: { kind: 'folder', id: f.id, name: f.name, path: folderPath(f), m }, rank: m?.rank ?? 0 });
     }
     return hits.sort((a, b) => b.rank - a.rank).slice(0, scope ? LIMIT : FILTERS_LIMIT).map((h) => h.row);
-  }, [filters, commandMode, scope, q, folderPath]);
+  }, [filters, commandMode, helpMode, scope, q, folderPath]);
 
   // A name no tag or folder has yet, offered under the hits in "#" and "/".
   const newFilterRows = useMemo((): Row[] => {
@@ -778,15 +887,53 @@ export default function QuickSwitcher({
     return filters.folders.some((f) => foldText(f.name) === foldText(name)) ? [] : [{ kind: 'newFilter', scope, name }];
   }, [filters, scope, q]);
 
+  // Inline Lorem ipsum generator (`lorem`, `lorem 3p`, `lorem 50w`, `lorem 3s`)
+  // in both jump mode (Copy first) and `+` quick-add mode (New note first).
+  const loremRows = useMemo((): Row[] => {
+    if (!lorem || !(mode === 'jump' || creating) || actionsFor || append || !q) return [];
+    const parsed = parseLoremQuery(q);
+    if (!parsed) return [];
+    if (creating) {
+      if (parsed.explicit) {
+        return [
+          { kind: 'lorem', spec: parsed, action: 'create' },
+          { kind: 'lorem', spec: parsed, action: 'copy' },
+          ...(lorem.canInsert ? [{ kind: 'lorem', spec: parsed, action: 'insert' } as Row] : []),
+        ];
+      }
+      return [
+        { kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'create' },
+        { kind: 'lorem', spec: { unit: 'paragraphs', count: 3 }, action: 'create' },
+        { kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'copy' },
+        ...(lorem.canInsert ? [{ kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'insert' } as Row] : []),
+      ];
+    }
+    if (parsed.explicit) {
+      return [
+        { kind: 'lorem', spec: parsed, action: 'copy' },
+        ...(lorem.canInsert ? [{ kind: 'lorem', spec: parsed, action: 'insert' } as Row] : []),
+        { kind: 'lorem', spec: parsed, action: 'create' },
+      ];
+    }
+    return [
+      ...LOREM_PRESETS.map((spec): Row => ({ kind: 'lorem', spec, action: 'copy' })),
+      ...(lorem.canInsert ? [{ kind: 'lorem', spec: { unit: 'paragraphs', count: 1 }, action: 'insert' } as Row] : []),
+      { kind: 'lorem', spec: { unit: 'paragraphs', count: 3 }, action: 'create' },
+    ];
+  }, [lorem, mode, creating, actionsFor, append, q]);
+
   const commandRows = useMemo(() => {
-    if (scope || (!commandMode && !q)) return [];
+    if (scope || helpMode || (!commandMode && !q)) return [];
     const match = q ? textMatcher(q) : null;
     // Theme rows in ">" past two characters, so an empty ">" stays short.
     // Without ">" they have a group of their own (themeRows).
-    const pool = commandMode && q.length >= THEMES_MIN ? [...entries, ...themeEntries] : entries;
+    const baseEntries = !commandMode && loremRows.length > 0
+      ? entries.filter((e) => e.id !== PREFIX_ENTRY.lorem)
+      : entries;
+    const pool = commandMode && q.length >= THEMES_MIN ? [...baseEntries, ...themeEntries] : baseEntries;
     const found = matchEntries(pool, q).map((entry): Row => ({ kind: 'command', entry, m: match?.(entry.label) }));
     return commandMode ? found : found.slice(0, COMMANDS_LIMIT);
-  }, [commandMode, scope, q, entries, themeEntries]);
+  }, [commandMode, helpMode, scope, q, entries, themeEntries, loremRows.length]);
   // Without ">": the themes that match, in a group of their own, so "theme"
   // lists themes and "frost" finds Frost; the header's button lists them all.
   const { themeRows, themesAsked } = useMemo((): { themeRows: Row[]; themesAsked: boolean } => {
@@ -820,7 +967,7 @@ export default function QuickSwitcher({
   const sectionLabels = useMemo(railLabels, []);
   const settings = useMemo(
     () =>
-      !settingsReady || !q || scope
+      !settingsReady || !q || scope || helpMode
         ? []
         : commandMode
           // In ">", the settings sections by name ("> stats"), each once.
@@ -828,7 +975,7 @@ export default function QuickSwitcher({
               .filter((hit) => hit.entry.isSection && !SECTIONS_IN_FEATURES.has(hit.entry.id))
               .map((hit): Row => ({ kind: 'setting', hit }))
           : runSettingsSearch(q, sectionLabels).slice(0, SETTINGS_LIMIT).map((hit): Row => ({ kind: 'setting', hit })),
-    [settingsReady, q, commandMode, scope, sectionLabels],
+    [settingsReady, q, commandMode, helpMode, scope, sectionLabels],
   );
 
   // Without ">": a command, a theme or a setting whose name is the query
@@ -854,7 +1001,7 @@ export default function QuickSwitcher({
   }, [mode, actionsFor, q, items, commandRows, themeRows, settings, titleOf]);
 
   const createRows = useMemo((): Row[] => {
-    if (!quickAdd || !readCtx || commandMode || scope || actionsFor || (!q && !creating)) return [];
+    if (!quickAdd || !readCtx || commandMode || helpMode || scope || actionsFor || (!q && !creating)) return [];
     // A cell's day and hour belong to the "+" it opened: Backspace over the
     // "+" leaves them behind, and a "+" typed again brings them back.
     const defaultDay = creating ? quickAdd.defaultDay : undefined;
@@ -870,6 +1017,13 @@ export default function QuickSwitcher({
         parsed.time = quickAdd.time;
         if (quickAdd.timeEnd) parsed.timeEnd = quickAdd.timeEnd;
       }
+      // Single-day new events default to the next rounded hour (1h span)
+      // instead of All day; multi-day spans stay All day.
+      if (as === 'event' && !parsed.time && !parsed.end) {
+        const slot = defaultEventTimes(now);
+        parsed.time = slot.time;
+        parsed.timeEnd = slot.timeEnd;
+      }
       return parsed;
     };
     const plain = read('event');
@@ -880,7 +1034,7 @@ export default function QuickSwitcher({
     const first: QuickAddType = plain.type ?? (plain.priority && !dated && !defaultDay ? 'task' : creating || dated || defaultDay ? 'event' : 'note');
     return ([first, ...(['event', 'note', 'task', 'journal'] as const).filter((x) => x !== first)])
       .map((type, k): Row => ({ kind: 'create', type, parsed: type === 'event' ? plain : read(type), lead: k === 0 }));
-  }, [quickAdd, readCtx, commandMode, scope, actionsFor, creating, q, createText]);
+  }, [quickAdd, readCtx, commandMode, helpMode, scope, actionsFor, creating, q, createText]);
 
   // The rest of the New menu, under the four the parser reads. A web address
   // puts the bookmark and the clip first: that is what a link is typed for.
@@ -1010,6 +1164,9 @@ export default function QuickSwitcher({
   );
 
   const groups = useMemo((): Group[] => {
+    if (helpMode) {
+      return helpRows.length ? [{ header: t('notes:settings.helpLabel'), rows: helpRows }] : [];
+    }
     if (commandMode) {
       const recent = new Set(recentRows.map((r) => (r.kind === 'command' ? r.entry.id : '')));
       return [
@@ -1060,6 +1217,7 @@ export default function QuickSwitcher({
     return [
       { header: t('ninja.topHit'), rows: topRows },
       ...(themesAsked ? [themeGroup] : []),
+      { header: t('ninja.features.lorem.label'), rows: loremRows },
       // A date alone: the day first, before any title that holds the word.
       { header: t('quickSwitcher.goToDay'), rows: dayRows },
       { header: tShell('calendar.count.tool'), rows: countRows },
@@ -1069,7 +1227,7 @@ export default function QuickSwitcher({
       ...(creating
         ? [{ header: tShell('quickAdd.linkGroup'), rows: linkRows }, create, { header: tShell('quickAdd.examplesGroup'), rows: exampleRows }, { header: tShell('quickAdd.syntax.group'), rows: syntaxRows }]
         : []),
-      { header: q ? (creating || dayRows.length || countRows.length ? tShell('quickAdd.items') : undefined) : t('quickSwitcher.recent'), rows: items },
+      { header: q ? (creating || dayRows.length || countRows.length || loremRows.length ? tShell('quickAdd.items') : undefined) : t('quickSwitcher.recent'), rows: items },
       { header: t('quickSwitcher.inText'), rows: textRows },
       tagGroup,
       folderGroup,
@@ -1079,20 +1237,24 @@ export default function QuickSwitcher({
       ...(themesAsked ? [] : [themeGroup]),
       // Explicit under the hits: Enter on a hit still opens the hit.
       ...(creating ? [] : [create]),
+      // Quiet door into offline Help search under everything personal.
+      { header: t('notes:settings.helpLabel'), rows: !creating && !append && q ? [{ kind: 'helpSwitch' as const, query: q }] : [] },
     ].filter((g) => g.rows.length);
-  }, [commandMode, scope, creatingFilter, q, items, tagRows, folderRows, newFilterRows, commandRows, themeRows, themesAsked, recentRows, topRows, entries, settings, t, tShell, createRows, exampleRows, syntaxRows, creating, actionsFor, actionRows, titleOf, dayRows, countRows, appendRows, textRows, makeRows, webAddress, append, createText]);
+  }, [commandMode, helpMode, helpRows, scope, creatingFilter, q, items, tagRows, folderRows, newFilterRows, commandRows, themeRows, themesAsked, recentRows, topRows, entries, settings, t, tShell, createRows, exampleRows, syntaxRows, creating, actionsFor, actionRows, titleOf, dayRows, countRows, loremRows, appendRows, textRows, makeRows, webAddress, append, createText]);
 
-  const searchRow = !!listSearch && !!q && !commandMode && !scope && !actionsFor && !creating;
-  // "Search everything" is always offered; the open section's own search
-  // follows it when the list is narrower than everything.
-  const searchRows = useMemo(
+  const searchRow = !!listSearch && !!q && !commandMode && !helpMode && !scope && !actionsFor && !creating;
+  // "Search everything" is always offered in jump mode; in Help mode the
+  // fallback link to the Help center (with ?q= prefilled) stays pinned here.
+  const pinnedRows = useMemo(
     (): Row[] =>
-      searchRow
-        ? [{ kind: 'search', everything: true }, ...(listSearch!.scoped ? [{ kind: 'search', everything: false } as Row] : [])]
-        : [],
-    [searchRow, listSearch],
+      helpMode
+        ? [{ kind: 'helpExternal', query: q }]
+        : searchRow
+          ? [{ kind: 'search', everything: true }, ...(listSearch!.scoped ? [{ kind: 'search', everything: false } as Row] : [])]
+          : [],
+    [helpMode, q, searchRow, listSearch],
   );
-  const rows = useMemo(() => [...groups.flatMap((g) => g.rows), ...searchRows], [groups, searchRows]);
+  const rows = useMemo(() => [...groups.flatMap((g) => g.rows), ...pinnedRows], [groups, pinnedRows]);
   // The fade at the list's lower edge: its offset above the pinned search
   // row while more rows sit below, null at the bottom.
   const listRef = useRef<HTMLDivElement>(null);
@@ -1111,7 +1273,7 @@ export default function QuickSwitcher({
   useLayoutEffect(measureFade, [rows, measureFade]);
   const count = rows.length;
   const at = Math.min(active, Math.max(0, count - 1));
-  const searchIndex = count - searchRows.length;
+  const searchIndex = count - pinnedRows.length;
 
   const move = (step: number) => {
     if (!count) return;
@@ -1127,9 +1289,16 @@ export default function QuickSwitcher({
     const row = rows[i];
     return row?.kind === 'item' ? (linkOf?.(row.n) ?? null) : null;
   };
-  const selectedLink = linkAt(at);
-  const action: 0 | 1 = actionAt.row === at ? actionAt.which : 0;
-  const setAction = (which: 0 | 1) => setActionAt({ row: at, which });
+  /** Rows with two inline pills: bookmarks (Edit + Open) and Help hits (Preview + Open). */
+  const dualAt = (i: number): 'link' | 'help' | null => {
+    if (linkAt(i)) return 'link';
+    return rows[i]?.kind === 'helpHit' ? 'help' : null;
+  };
+  const selectedDual = dualAt(at);
+  const action: 0 | 1 = selectedDual && actionAt?.kind === selectedDual ? actionAt.which : 0;
+  const setAction = (which: 0 | 1) => {
+    if (selectedDual) setActionAt({ kind: selectedDual, which });
+  };
 
   /** The item a row stands for, when Tab can list its menu. */
   const noteAt = (i: number): LocalNote | null => {
@@ -1140,7 +1309,7 @@ export default function QuickSwitcher({
     setActionsFor({ n, query, row });
     setQuery('');
     setActive(0);
-    setActionAt({ row: -1, which: 0 });
+    setActionAt(null);
   };
 
   /** Open a row. A bookmark row opens its link unless `edit` asks for the
@@ -1172,6 +1341,16 @@ export default function QuickSwitcher({
       setActive(0);
       return;
     }
+    if (row.kind === 'helpSwitch') {
+      setQuery(`${HELP_PREFIX}${row.query}`);
+      setActive(0);
+      return;
+    }
+    if (row.kind === 'helpHit' && !edit) {
+      if (isTouch || keyboardUp) hideKeyboard();
+      setHelpPreviewStack([row.hit]);
+      return;
+    }
     const typed = row.kind === 'command' ? PREFIX_OF[row.entry.id] : undefined;
     if (typed) {
       setQuery(typed.prefix);
@@ -1191,6 +1370,15 @@ export default function QuickSwitcher({
     if (row.kind === 'action') row.item.onSelect();
     else if (row.kind === 'day') onGoToDay!(row.day);
     else if (row.kind === 'count') onCountDays!(row.from, row.to);
+    else if (row.kind === 'lorem') {
+      const text = generateLorem(row.spec);
+      const amount = row.spec.unit === 'words'
+        ? t('editor:wordCount.words', { count: row.spec.count, formatted: String(row.spec.count) })
+        : t(`ninja.lorem.${row.spec.unit}`, { count: row.spec.count });
+      if (row.action === 'copy') lorem!.onCopy(text, amount);
+      else if (row.action === 'insert') lorem!.onInsert(text);
+      else lorem!.onCreate(text);
+    }
     else if (row.kind === 'append') quickAdd!.onAppend(row.n, row.lines, row.asTasks);
     else if (row.kind === 'appendNew') quickAdd!.onAppendNew(row.title, row.lines);
     else if (row.kind === 'make') quickAdd!.makers[row.maker.id]?.(row.text);
@@ -1210,6 +1398,11 @@ export default function QuickSwitcher({
     else if (row.kind === 'newFilter') (row.scope === 'tags' ? filters!.onCreateTag : filters!.onCreateFolder)(row.name);
     else if (row.kind === 'search') listSearch!.run(q, row.everything);
     else if (row.kind === 'create') quickAdd!.onCreate(row.parsed, row.type);
+    else if (row.kind === 'helpHit') openExternal(siteHref(`${helpPath(activeLocale())}/${row.hit.id}`));
+    else if (row.kind === 'helpExternal') {
+      const base = helpPath(activeLocale());
+      openExternal(siteHref(row.query ? `${base}?q=${encodeURIComponent(row.query)}` : base));
+    }
     // The help center is a site, not a pane, as it is in the settings rail.
     else if (row.hit.entry.section === 'help') openExternal(siteHref(helpPath(activeLocale())));
     else onOpenSetting(row.hit.entry);
@@ -1243,7 +1436,7 @@ export default function QuickSwitcher({
     RowIcon: ComponentType<IconProps> | ReactNode | undefined,
     title: ReactNode,
     detail: ReactNode,
-    opts: { keys?: string; accent?: boolean; tone?: string; toneStyle?: CSSProperties; rowStyle?: CSSProperties; strong?: boolean; link?: boolean; more?: () => void; ownText?: 'title' | 'both' } = {},
+    opts: { keys?: string; accent?: boolean; tone?: string; toneStyle?: CSSProperties; rowStyle?: CSSProperties; strong?: boolean; dual?: 'link' | 'help'; more?: () => void; ownText?: 'title' | 'both' } = {},
   ) => {
     const selected = i === at;
     // The "Search everything" row wears an accent title: it is the one row
@@ -1290,31 +1483,41 @@ export default function QuickSwitcher({
             <DotsThreeOutlineVertical aria-hidden="true" />
           </button>
         )}
-        {opts.link ? (
-          // A bookmark: Edit and Open link, the one Enter runs marked. On a
-          // touch screen, where no row is selected, every bookmark row shows
-          // them and a tap on the row opens the link.
+        {opts.dual ? (
+          // A bookmark (Edit + Open) or Help hit (Read + Open), the one Enter
+          // runs marked. On narrow mobile screens (< sm) only the icon renders
+          // so titles keep room; HoverLabel gives desktop hover and 400ms
+          // touch-hold tooltips for the action name.
           <span className={`shrink-0 items-center gap-1 ${selected ? 'flex' : 'hidden [@media(hover:none)]:flex'}`}>
-            {([1, 0] as const).map((which) => (
-              <button
-                key={which}
-                type="button"
-                tabIndex={-1}
-                onMouseDown={(e) => e.preventDefault()}
-                onMouseEnter={() => selected && setAction(which)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  open(i, false, which === 1);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-small transition ${
-                  selected && action === which ? 'border-accent text-accent-strong bg-accent/10' : 'border-pn-muted/50 text-pn-soft hover:text-pn hover:border-pn-muted'
-                }`}
-              >
-                {which === 1 ? <PencilSimple aria-hidden="true" /> : <ArrowSquareOut aria-hidden="true" />}
-                {which === 1 ? t('actions.edit') : t('shell:contacts.open')}
-                <kbd aria-hidden="true" className={`${KEYCAP} [@media(hover:none)]:hidden`}>{which === 1 ? '⇧↵' : '↵'}</kbd>
-              </button>
-            ))}
+            {([1, 0] as const).map((which) => {
+              const actionLabel = which === 1
+                ? (opts.dual === 'help' ? t('shell:contacts.open') : t('actions.edit'))
+                : (opts.dual === 'help' ? t('quickSwitcher.readHelp') : t('shell:contacts.open'));
+              return (
+                <HoverLabel key={which} label={actionLabel} position="above-end" className="flex">
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={actionLabel}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => selected && setAction(which)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      open(i, false, which === 1);
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-md border max-sm:h-8 max-sm:w-8 max-sm:px-0 sm:px-1.5 sm:py-0.5 text-small transition cursor-pointer ${
+                      selected && action === which ? 'border-accent text-accent-strong bg-accent/10' : 'border-pn-muted/50 text-pn-soft hover:text-pn hover:border-pn-muted'
+                    }`}
+                  >
+                    {which === 1
+                      ? (opts.dual === 'help' ? <ArrowSquareOut aria-hidden="true" /> : <PencilSimple aria-hidden="true" />)
+                      : (opts.dual === 'help' ? <Eye aria-hidden="true" /> : <ArrowSquareOut aria-hidden="true" />)}
+                    <span className="max-sm:hidden">{actionLabel}</span>
+                    <kbd aria-hidden="true" className={`${KEYCAP} [@media(hover:none)]:hidden`}>{which === 1 ? '⇧↵' : '↵'}</kbd>
+                  </button>
+                </HoverLabel>
+              );
+            })}
           </span>
         ) : (keys || selected) && (
           <kbd aria-hidden="true" className={`${KEYCAP} [@media(hover:none)]:hidden`}>{selected ? '↵' : keys}</kbd>
@@ -1452,7 +1655,7 @@ export default function QuickSwitcher({
           {row.n.archived === 1 ? `${t('notes:noteRow.archived')} · ` : ''}
           {formatRelative(editedAtOf(row.n))}
         </>,
-        { tone: toneOf(row.n.type), ...lookOf(row.n), strong: true, link: !forceNewTab && !!linkOf?.(row.n), more: moreFor(i), ownText: 'title' },
+        { tone: toneOf(row.n.type), ...lookOf(row.n), strong: true, dual: !forceNewTab && !!linkOf?.(row.n) ? 'link' : undefined, more: moreFor(i), ownText: 'title' },
       );
     }
     if (row.kind === 'text') {
@@ -1485,6 +1688,27 @@ export default function QuickSwitcher({
         tShell('stats:wellness.week.range', { start: formatDay(row.from, 'weekdayDate'), end: formatDay(row.to, 'weekdayDate') }),
         tShell('stats:wellness.units.days', { count: days }),
         { tone: toneOf('event') },
+      );
+    }
+    if (row.kind === 'lorem') {
+      const amount = row.spec.unit === 'words'
+        ? t('editor:wordCount.words', { count: row.spec.count, formatted: String(row.spec.count) })
+        : t(`ninja.lorem.${row.spec.unit}`, { count: row.spec.count });
+      const icon = row.action === 'copy' ? Copy : row.action === 'insert' ? Paragraph : NotePencil;
+      const label = row.action === 'copy'
+        ? tShell('vaultItem.copyField', { label: amount })
+        : t(`ninja.lorem.${row.action}`, { amount });
+      return option(
+        i,
+        `lorem:${row.action}:${row.spec.unit}:${row.spec.count}`,
+        icon,
+        label,
+        loremPreview(row.spec),
+        {
+          keys: loremShorthand(row.spec),
+          strong: true,
+          ...(row.action === 'create' ? { tone: toneOf('note') } : {}),
+        },
       );
     }
     if (row.kind === 'append') {
@@ -1728,6 +1952,50 @@ export default function QuickSwitcher({
         { tone: toneOf(type), strong: true },
       );
     }
+    if (row.kind === 'helpHit') {
+      const { hit } = row;
+      return option(
+        i,
+        `help:${hit.id}`,
+        BookOpenText,
+        <Highlighted text={hit.q} mark={hit.titleMark} />,
+        hit.snippet ? (
+          <Highlighted text={hit.snippet.text} mark={hit.snippet} />
+        ) : (
+          <>
+            {hit.groupLabel}
+            {hit.lead ? ` · ${hit.lead}` : ''}
+          </>
+        ),
+        { strong: true, dual: 'help' },
+      );
+    }
+    if (row.kind === 'helpSwitch') {
+      return option(
+        i,
+        'help-switch',
+        BookOpenText,
+        t('quickSwitcher.searchHelpFor', { query: row.query }),
+        null,
+        { keys: HELP_PREFIX },
+      );
+    }
+    if (row.kind === 'helpExternal') {
+      return option(
+        i,
+        'help-external',
+        ArrowSquareOut,
+        row.query && settingsReady ? (
+          <Trans ns="settingsSearch" i18nKey="searchHelp" values={{ query: row.query }} components={{ q: <bdi /> }} />
+        ) : row.query ? (
+          t('quickSwitcher.searchHelpFor', { query: row.query })
+        ) : (
+          t('quickSwitcher.openHelpCenter')
+        ),
+        null,
+        { accent: true },
+      );
+    }
     if (row.everything) {
       return option(
         i,
@@ -1757,7 +2025,7 @@ export default function QuickSwitcher({
     // it shrinks from the bottom, so the field never moves under the typing.
     // A touch screen keeps it high, above the on-screen keyboard.
     <div
-      className={`fixed inset-0 z-50 bg-black/50 dark:bg-black/70 flex justify-center items-start pt-[12vh] [@media(hover:hover)]:pt-[max(1rem,calc(25dvh-56px))] px-4${remote ? ' invisible' : ''}`}
+      className={`fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} z-[80] bg-black/50 dark:bg-black/70 flex justify-center items-start pt-[max(0.75rem,calc(var(--pn-safe-top)+0.5rem))] pb-[max(0.75rem,var(--pn-safe-bottom))] [@media(hover:hover)]:pt-[max(1rem,calc(25dvh-56px))] [@media(hover:hover)]:pb-4 px-3 sm:px-4${remote ? ' invisible' : ''}`}
       onClick={() => {
         if (dragged.current) dragged.current = false;
         else onClose();
@@ -1769,22 +2037,23 @@ export default function QuickSwitcher({
         aria-modal="true"
         aria-label={t('quickSwitcher.label')}
         onClick={(e) => e.stopPropagation()}
-        // A press on a header, a rule or the footer keeps the caret in the
-        // field, so the next key still types the query.
+        // Under a pointer, clicking a header, rule or footer keeps the caret in
+        // the field so typing continues. On touch, tapping a non-interactive
+        // region is allowed to blur and fold the soft keyboard.
         onMouseDown={(e) => {
-          if (!(e.target as HTMLElement).closest('input, button, a')) e.preventDefault();
+          if (!isTouch && !(e.target as HTMLElement).closest('input, button, a')) e.preventDefault();
         }}
         onPointerDown={startDrag}
         // 640px, the width of the box above other apps (WIDTH in ninja.rs), so
         // the placeholder fits whole in both. Spec: docs/internal/plans/ninja-anywhere-694.md (section 3)
         style={offset.x || offset.y ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
-        className="w-full max-w-[40rem] bg-surface-2 border border-divider rounded-lg shadow-xl overflow-hidden"
+        className="w-full max-w-[40rem] max-h-full flex flex-col bg-surface-2 border border-divider rounded-lg shadow-xl overflow-hidden"
       >
         {/* A launcher's field, as Alfred's: a large query on a tall header,
             the same in the app and in the box above other apps (owner,
             2026-11-10). The placeholder keeps a smaller size, so its whole
             hint fits. */}
-        <div className="flex items-center gap-3.5 px-4.5 border-b border-divider">
+        <div className="shrink-0 flex items-center gap-2.5 sm:gap-3.5 px-3.5 sm:px-4.5 border-b border-divider">
           {/* The mark in its real colors, where the rows below show theirs:
               the box says its own name. Spec: docs/internal/design/patterns/145-150.md
               section 146 */}
@@ -1802,8 +2071,7 @@ export default function QuickSwitcher({
                 tabIndex={-1}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
-                  if (!isTouchOnly()) learn.onOverview();
-                  else learn.onQuickTasks();
+                  learn.onOverview();
                   onClose();
                 }}
                 aria-label={t('settings:ninjaGuide.learnTip')}
@@ -1819,124 +2087,204 @@ export default function QuickSwitcher({
               <NinjaIcon size={40} tone="real" />
             </span>
           )}
-          {/* Commands, dates and names, not prose: no red lines, no autocorrect. */}
-          <input
-            autoFocus
-            {...NO_TEXT_ASSIST}
-            autoComplete="off"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              if (!/^[#/]/.test(e.target.value)) setCreatingFilter(false);
-              setActive(0);
-              setActionAt({ row: -1, which: 0 });
-            }}
-            // A pasted list of lines keeps one line a part: the field holds
-            // one line, so each break becomes the comma ">>" splits at, and
-            // "milk / eggs / bread" are three tasks, not "milk eggs bread".
-            onPaste={(e) => {
-              const text = e.clipboardData.getData('text/plain');
-              const lines = text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?/, '').trim()).filter(Boolean);
-              if (lines.length < 2) return;
+          {/* Commands, dates and names, not prose: no red lines, no autocorrect.
+              Wrapped in a form so Android IME Enter/Done submits even when
+              keydown arrived while composing (keyCode 229 / isComposing). */}
+          <form
+            onSubmit={(e) => {
               e.preventDefault();
-              const el = e.currentTarget;
-              const from = el.selectionStart ?? query.length;
-              const to = el.selectionEnd ?? from;
-              const insert = lines.join(', ');
-              setQuery(query.slice(0, from) + insert + query.slice(to));
-              setActive(0);
-              requestAnimationFrame(() => el.setSelectionRange(from + insert.length, from + insert.length));
-            }}
-            onKeyDown={(e) => {
-              if (isImeComposing(e)) return;
-              // The window listener would open the switcher again behind the
-              // close, so the key stops here.
-              if (matchesKey(e.nativeEvent, APP_KEYS.quickSwitcher, true)) {
-                e.preventDefault();
-                e.nativeEvent.stopPropagation();
+              if (previewArticle) {
                 onClose();
-              } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault();
-                move(e.key === 'ArrowDown' ? 1 : -1);
-              } else if (selectedLink && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.shiftKey) {
-                // On a bookmark row the arrows move between Edit and Open
-                // link; the caret still moves while it is inside the query.
-                const input = e.currentTarget;
-                const atEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
-                const toEdit = (e.key === 'ArrowLeft') !== (document.dir === 'rtl');
-                if (toEdit && action === 0 && atEnd) {
-                  e.preventDefault();
-                  setAction(1);
-                } else if (!toEdit && action === 1) {
-                  e.preventDefault();
-                  setAction(0);
-                }
-              } else if (e.key === 'Tab' && !e.shiftKey && noteAt(at)) {
-                // Tab lists the selected item's own menu in place of the rows.
-                e.preventDefault();
-                enterActions(noteAt(at)!);
-              } else if (actionsFor && ((e.key === 'Tab' && e.shiftKey) || (e.key === 'Backspace' && !query))) {
-                e.preventDefault();
-                leaveActions();
-              } else if (actionsFor && e.key === 'Tab') {
-                // Already in the menu: the focus stays in the field.
-                e.preventDefault();
-              } else if (e.key === 'Enter') {
-                e.preventDefault();
-                if (searchRow && (KEY_OS === 'mac' ? e.metaKey : e.ctrlKey)) open(searchIndex, false);
-                else open(at, e.altKey, e.shiftKey || action === 1);
+                openExternal(siteHref(`${helpPath(activeLocale())}/${previewArticle.id}`));
+                return;
               }
+              open(at, false, action === 1);
             }}
-            placeholder={actionsFor ? t('quickSwitcher.actionsPlaceholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : t('quickSwitcher.placeholder')}
-            aria-label={creating ? tShell('quickAdd.placeholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : t('quickSwitcher.placeholder')}
-            role="combobox"
-            aria-expanded
-            aria-controls="pn-quick-switcher-list"
-            aria-activedescendant={count ? optionId(at) : undefined}
-            className="flex-1 min-w-0 h-18 bg-transparent text-display-3 font-medium text-pn placeholder:text-display placeholder:font-normal placeholder:text-pn-muted outline-none"
-          />
-          {/* Always shown: it clears the query, and with no query it closes
-              the switcher, so a pointer never needs Escape. */}
-          <HoverLabel label={t(query ? 'actions.clearSearch' : 'actions.close')} position="below-end" className="-me-2 flex shrink-0">
-            <button
-              type="button"
-              data-ninja-close
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (!query) return onClose();
-                setQuery('');
-                setCreatingFilter(false);
+            className="flex-1 min-w-0 flex"
+          >
+            <input
+              ref={inputRef}
+              autoFocus={!initialHelpId}
+              {...NO_TEXT_ASSIST}
+              autoComplete="off"
+              enterKeyHint={creating ? 'done' : 'go'}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (!/^[#/]/.test(e.target.value)) setCreatingFilter(false);
+                if (helpPreviewStack.length) setHelpPreviewStack([]);
                 setActive(0);
+                setActionAt(null);
               }}
-              aria-label={t(query ? 'actions.clearSearch' : 'actions.close')}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-md text-pn-muted hover:text-pn hover:bg-pn/5 transition"
-            >
-              <X />
-            </button>
-          </HoverLabel>
+              // A pasted list of lines keeps one line a part: the field holds
+              // one line, so each break becomes the comma ">>" splits at, and
+              // "milk / eggs / bread" are three tasks, not "milk eggs bread".
+              onPaste={(e) => {
+                const text = e.clipboardData.getData('text/plain');
+                const lines = text.split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)?/, '').trim()).filter(Boolean);
+                if (lines.length < 2) return;
+                e.preventDefault();
+                const el = e.currentTarget;
+                const from = el.selectionStart ?? query.length;
+                const to = el.selectionEnd ?? from;
+                const insert = lines.join(', ');
+                setQuery(query.slice(0, from) + insert + query.slice(to));
+                if (helpPreviewStack.length) setHelpPreviewStack([]);
+                setActive(0);
+                requestAnimationFrame(() => el.setSelectionRange(from + insert.length, from + insert.length));
+              }}
+              onKeyDown={(e) => {
+                if (isImeComposing(e)) return;
+                // The window listener would open the switcher again behind the
+                // close, so the key stops here.
+                if (matchesKey(e.nativeEvent, APP_KEYS.quickSwitcher, true)) {
+                  e.preventDefault();
+                  e.nativeEvent.stopPropagation();
+                  onClose();
+                } else if (previewArticle) {
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    previewScrollRef.current?.scrollBy({ top: e.key === 'ArrowDown' ? 72 : -72, behavior: 'smooth' });
+                  } else if (e.key === 'Tab' && e.shiftKey) {
+                    e.preventDefault();
+                    leaveHelpPreview();
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    onClose();
+                    openExternal(siteHref(`${helpPath(activeLocale())}/${previewArticle.id}`));
+                  }
+                } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  move(e.key === 'ArrowDown' ? 1 : -1);
+                } else if (selectedDual && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.shiftKey) {
+                  // On a bookmark or Help row the arrows move between the
+                  // secondary (Edit / Preview) and Open pills; the caret still
+                  // moves while it is inside the query.
+                  const input = e.currentTarget;
+                  const atEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
+                  const toSecondary = (e.key === 'ArrowLeft') !== (document.dir === 'rtl');
+                  if (toSecondary && action === 0 && atEnd) {
+                    e.preventDefault();
+                    setAction(1);
+                  } else if (!toSecondary && action === 1) {
+                    e.preventDefault();
+                    setAction(0);
+                  }
+                } else if (e.key === 'Tab' && !e.shiftKey && noteAt(at)) {
+                  // Tab lists the selected item's own menu in place of the rows.
+                  e.preventDefault();
+                  enterActions(noteAt(at)!);
+                } else if (actionsFor && ((e.key === 'Tab' && e.shiftKey) || (e.key === 'Backspace' && !query))) {
+                  e.preventDefault();
+                  leaveActions();
+                } else if (actionsFor && e.key === 'Tab') {
+                  // Already in the menu: the focus stays in the field.
+                  e.preventDefault();
+                } else if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (searchRow && (KEY_OS === 'mac' ? e.metaKey : e.ctrlKey)) open(searchIndex, false);
+                  else open(at, e.altKey, e.shiftKey || action === 1);
+                }
+              }}
+              placeholder={actionsFor ? t('quickSwitcher.actionsPlaceholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : t(isSmallScreen ? 'quickSwitcher.placeholderCompact' : 'quickSwitcher.placeholder')}
+              aria-label={creating ? tShell('quickAdd.placeholder') : forceNewTab ? tShell('tabStrip.openInTabPrompt') : t('quickSwitcher.placeholder')}
+              role="combobox"
+              aria-expanded
+              aria-controls="pn-quick-switcher-list"
+              aria-activedescendant={!previewArticle && count ? optionId(at) : undefined}
+              className="flex-1 min-w-0 h-18 bg-transparent text-title sm:text-display-3 font-medium text-pn placeholder:text-body sm:placeholder:text-display placeholder:font-normal placeholder:text-pn-muted outline-none"
+            />
+          </form>
+          {/* Trailing actions: clear (when typed beyond a bare prefix), hide
+              soft keyboard (on touch while the keyboard is up, matching the
+              editor format bar), and close X. */}
+          <div className="-me-2 flex shrink-0 items-center gap-0.5">
+            {query.length > 0 && query !== CREATE_PREFIX && query !== COMMAND_PREFIX && query !== HELP_PREFIX && (
+              <IconButton
+                data-ninja-clear=""
+                label={t('actions.clearSearch')}
+                position="below-end"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  const keepPrefix = (initialQuery === CREATE_PREFIX || initialQuery === COMMAND_PREFIX || initialQuery === HELP_PREFIX) && query.startsWith(initialQuery);
+                  setQuery(keepPrefix ? initialQuery : '');
+                  setCreatingFilter(false);
+                  if (helpPreviewStack.length) setHelpPreviewStack([]);
+                  setActive(0);
+                }}
+                className="[@media(hover:none)]:!min-w-9"
+              >
+                <ArrowCounterClockwise aria-hidden="true" />
+              </IconButton>
+            )}
+            <HideKeyboardButton open={!remote && keyboardUp} onHide={hideKeyboard} />
+            <span data-ninja-close className="flex shrink-0">
+              <CloseButton
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={onClose}
+                className="[@media(hover:none)]:!min-w-9"
+              />
+            </span>
+          </div>
         </div>
-        <div id="pn-quick-switcher-list" ref={listRef} onScroll={measureFade} role="listbox" className="max-h-[max(33vh,15rem)] overflow-y-auto pt-1 [&:not(:has(.sticky))]:pb-1">
-          {learn && !q && !commandMode && !scope && !creating && !actionsFor && (
+        {previewArticle ? (
+          <HelpArticlePreview
+            article={previewArticle}
+            scrollRef={previewScrollRef}
+            onBack={leaveHelpPreview}
+            onReadingTouch={hideKeyboard}
+            onOpenExternal={() => {
+              onClose();
+              openExternal(siteHref(`${helpPath(activeLocale())}/${previewArticle.id}`));
+            }}
+            onFollowLink={(href) => {
+              const targetId = helpIdFromHref(href);
+              if (targetId && helpBundle?.locale === locale) {
+                const linked = findHelpArticle(helpBundle.data, targetId);
+                if (linked) {
+                  setHelpPreviewStack((prev) => [...prev, linked]);
+                  return;
+                }
+              }
+              onClose();
+              openExternal(/^https?:/i.test(href) ? href : siteHref(href));
+            }}
+          />
+        ) : initialHelpId && !initialHelpDone ? (
+          <div className="min-h-32 flex-1" aria-busy="true" />
+        ) : (
+        <div
+          id="pn-quick-switcher-list"
+          ref={listRef}
+          onScroll={measureFade}
+          onTouchStart={onListTouchStart}
+          onTouchMove={onListTouchMove}
+          onTouchEnd={onListTouchEnd}
+          onTouchCancel={onListTouchEnd}
+          role="listbox"
+          className="min-h-0 flex-1 sm:max-h-[max(33vh,15rem)] overflow-y-auto overscroll-contain pt-1 [&:not(:has(.sticky))]:pb-1"
+        >
+          {learn && !q && !commandMode && !helpMode && !scope && !creating && !actionsFor && (
             <div className="pb-1">
               <div className={GROUP_HEADER}>{t('shell:helpMenu.learn')}</div>
               <div className="flex flex-wrap items-center gap-1.5 px-3.5 pt-0.5 pb-1">
-                {!isTouchOnly() && (
-                  <Button
-                    icon={<NinjaIcon size={16} />}
-                    tabIndex={-1}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => { learn.onOverview(); onClose(); }}
-                  >
-                    {t('settings:ninjaGuide.overviewTab')}
-                  </Button>
-                )}
+                <Button
+                  icon={<NinjaIcon size={16} />}
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { learn.onOverview(); onClose(); }}
+                >
+                  <span className="sm:hidden">{t('quickSwitcher.jumpTo')}</span>
+                  <span className="hidden sm:inline">{t('settings:ninjaGuide.overviewTab')}</span>
+                </Button>
                 <Button
                   icon={<NinjaIcon size={16} />}
                   tabIndex={-1}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => { learn.onQuickTasks(); onClose(); }}
                 >
-                  {t('settings:ninjaGuide.tasksTab')}
+                  <span className="sm:hidden">{tShell('tagsRail.tasks')}</span>
+                  <span className="hidden sm:inline">{t('settings:ninjaGuide.tasksTab')}</span>
                 </Button>
                 <Button
                   icon={<NinjaIcon size={16} />}
@@ -1944,19 +2292,20 @@ export default function QuickSwitcher({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => { learn.onQuickEvents(); onClose(); }}
                 >
-                  {t('settings:ninjaGuide.eventsTab')}
+                  <span className="sm:hidden">{tShell('calendar.kinds.event')}</span>
+                  <span className="hidden sm:inline">{t('settings:ninjaGuide.eventsTab')}</span>
                 </Button>
               </div>
             </div>
           )}
-          {count === 0 && (
+          {(count === 0 || (helpMode && helpBundle?.locale === locale && !!q && helpRows.length === 0)) && (
             <div className="px-3.5 py-3 text-compact text-pn-muted">
               {t(emptyMessage(mode, query, !!quickAdd))}
             </div>
           )}
           {groups.map((g, gi) => {
             const headerId = `pn-quick-switcher-group-${gi}`;
-            const hasRuleAbove = gi > 0 || (!!learn && !q && !commandMode && !scope && !creating && !actionsFor);
+            const hasRuleAbove = gi > 0 || (!!learn && !q && !commandMode && !helpMode && !scope && !creating && !actionsFor);
             return (
               <div key={gi} role="group" aria-labelledby={g.header ? headerId : undefined}>
                 {g.header && (
@@ -2006,35 +2355,48 @@ export default function QuickSwitcher({
             <div aria-hidden="true" className={LIST_FADE} style={{ bottom: fadeAt }} />
           )}
           {/* Pinned under the scrolling rows, so it is in view at any length. */}
-          {searchRow && (
-            <div ref={pinRef} className={`sticky bottom-0 py-1 bg-surface-2 ${groups.length ? 'mt-1 border-t border-divider' : '-mt-1'}`}>
-              {searchRows.map((row) => renderRow(row, index++))}
+          {pinnedRows.length > 0 && (
+            <div ref={pinRef} className={`sticky bottom-0 py-1 bg-surface-2 ${groups.length || (helpMode && helpBundle?.locale === locale && !!q) ? 'mt-1 border-t border-divider' : '-mt-1'}`}>
+              {pinnedRows.map((row) => renderRow(row, index++))}
             </div>
           )}
         </div>
+        )}
         {/* Key hints only: a touch screen has no keys to name. */}
         <div className="flex flex-nowrap gap-x-2.5 px-3.5 py-2 border-t border-divider text-small text-pn-muted [@media(hover:none)]:hidden">
-          <FooterHint keys={['↑', '↓']}>{t('quickSwitcher.move')}</FooterHint>
-          <FooterHint keys={['↵']}>{t('quickSwitcher.open')}</FooterHint>
-          {selectedLink && <FooterHint keys={['⇧↵']}>{t('quickSwitcher.edit')}</FooterHint>}
-          {noteAt(at) && <FooterHint keys={['Tab']}>{t('quickSwitcher.actions')}</FooterHint>}
-          {actionsFor && <FooterHint keys={['⇧Tab']}>{t('quickSwitcher.back')}</FooterHint>}
-          {canOpenInTab && !forceNewTab && !commandMode && !scope && !actionsFor && !creating && (
-            <FooterHint keys={[KEY_OS === 'mac' ? '⌥↵' : 'Alt+↵']}>{t('quickSwitcher.openInTab')}</FooterHint>
-          )}
-          {/* The prefixes, named while the field is empty and they can be typed. */}
-          {quickAdd && !query && !actionsFor && <FooterHint keys={[CREATE_PREFIX]}>{t('quickSwitcher.onlyCreate')}</FooterHint>}
-          {filters && !query && !actionsFor && (
+          {previewArticle ? (
             <>
-              <FooterHint keys={[TAG_PREFIX]}>{t('quickSwitcher.onlyTags')}</FooterHint>
-              {filters.folders.length > 0 && <FooterHint keys={[FOLDER_PREFIX]}>{t('quickSwitcher.onlyFolders')}</FooterHint>}
+              <FooterHint keys={['↑', '↓']}>{t('quickSwitcher.move')}</FooterHint>
+              <FooterHint keys={['↵']}>{t('quickSwitcher.open')}</FooterHint>
+              <FooterHint keys={['Esc']}>{t('quickSwitcher.back')}</FooterHint>
+            </>
+          ) : (
+            <>
+              <FooterHint keys={['↑', '↓']}>{t('quickSwitcher.move')}</FooterHint>
+              <FooterHint keys={['↵']}>{t(selectedDual === 'help' ? 'quickSwitcher.read' : 'quickSwitcher.open')}</FooterHint>
+              {selectedDual === 'link' && <FooterHint keys={['⇧↵']}>{t('quickSwitcher.edit')}</FooterHint>}
+              {selectedDual === 'help' && <FooterHint keys={['⇧↵']}>{t('quickSwitcher.open')}</FooterHint>}
+              {noteAt(at) && <FooterHint keys={['Tab']}>{t('quickSwitcher.actions')}</FooterHint>}
+              {actionsFor && <FooterHint keys={['⇧Tab']}>{t('quickSwitcher.back')}</FooterHint>}
+              {canOpenInTab && !forceNewTab && !commandMode && !helpMode && !scope && !actionsFor && !creating && (
+                <FooterHint keys={[KEY_OS === 'mac' ? '⌥↵' : 'Alt+↵']}>{t('quickSwitcher.openInTab')}</FooterHint>
+              )}
+              {/* The prefixes, named while the field is empty and they can be typed. */}
+              {quickAdd && !query && !actionsFor && <FooterHint keys={[CREATE_PREFIX]}>{t('quickSwitcher.onlyCreate')}</FooterHint>}
+              {filters && !query && !actionsFor && (
+                <>
+                  <FooterHint keys={[TAG_PREFIX]}>{t('quickSwitcher.onlyTags')}</FooterHint>
+                  {filters.folders.length > 0 && <FooterHint keys={[FOLDER_PREFIX]}>{t('quickSwitcher.onlyFolders')}</FooterHint>}
+                </>
+              )}
+              {!query && !actionsFor && <FooterHint keys={[HELP_PREFIX]}>{t('quickSwitcher.onlyHelp')}</FooterHint>}
+              <FooterHint keys={['Esc']}>{t('quickSwitcher.close')}</FooterHint>
             </>
           )}
-          <FooterHint keys={['Esc']}>{t('quickSwitcher.close')}</FooterHint>
           {/* The key's memory trick, at the free end of the row. */}
           <span className="ms-auto inline-flex min-w-0 items-center gap-1.5 self-center ps-2 text-compact font-semibold text-pn-soft" dir="ltr">
             <kbd className={KEYCAP}>{KEY_OS === 'mac' ? '⌘K' : 'Ctrl+K'}</kbd>
-            <span className="truncate">{KATANA_LINE}</span>
+            <span className="truncate">{KATANA_AFTER_KEY}</span>
           </span>
         </div>
       </div>

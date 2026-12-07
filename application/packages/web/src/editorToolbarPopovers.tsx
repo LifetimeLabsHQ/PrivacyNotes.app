@@ -1,19 +1,47 @@
-import type { ReactNode, RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { Editor as TipTapEditor } from '@tiptap/react';
-import { Trash as TrashIcon, type Icon } from './icons';
+import { ArrowCounterClockwise, CaretDown, CaretRight, TextAa, Trash as TrashIcon, type Icon } from './icons';
 import { HoverLabel } from './HoverLabel';
 import { ColorSwatch } from './ColorSwatch';
-import { TEXT_COLORS, HIGHLIGHT_COLORS, FONT_FAMILIES, FONT_SIZES } from './editorColors';
+import {
+  DEFAULT_FONT_SIZE,
+  FONT_FAMILIES,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
+  FONT_SIZE_PRESETS,
+  HIGHLIGHT_COLORS,
+  TEXT_COLORS,
+  cssToFontSize,
+} from './editorColors';
 import { CALLOUT_PICKER_TYPES } from './calloutTypes';
+import { applyToolbarCallout } from './Callout';
 import { CalloutGrid } from './CalloutGrid';
 import { writeColorPref } from './editorPrefs';
 import type { ALIGNMENT_VALUES } from './editorExtensions';
 import type { PopoverPos } from './usePopoverPosition';
 import { setCellFill } from './editorTables';
-import { noteFontStack, useTheme, type NoteFont } from './theme';
-import { TB_BTN_ACTIVE, TB_BTN_PLAIN, TB_BTN_REST, TB_ICON, normalizeCssColor, runOnCaretWord, smartToggleHeading } from './editorToolbarParts';
+import { NOTE_FONTS, noteFontStack, useTheme, type NoteFont } from './theme';
+import { BUNDLED_FONT_NAMES, inlineCustomFontStack, parseInlineFontFamily, type NoteFontOverride } from './noteFont';
+import { FontNameList, NoteFontPicker } from './FontNamePicker';
+import { BackRow } from './ui/BackRow';
+import { isImeComposing } from './imeComposing';
+import { SETTINGS_TRACK, TextField, settingsSegClass } from './ui';
+import { SETTINGS_SELECT } from './settingsUI';
+import { suppressSoftKeyboard } from './softKeyboard';
+import {
+  TB_BTN_ACTIVE,
+  TB_BTN_PLAIN,
+  TB_BTN_REST,
+  TB_ICON,
+  applyFontSize,
+  normalizeCssColor,
+  runOnCaretWord,
+  smartToggleHeading,
+  stepEditorFontSize,
+  toolbarChain,
+} from './editorToolbarParts';
 
 // The panels the toolbar's popovers open. Each is portaled to document.body
 // so it escapes the toolbar's overflow clipping, and placed by the toolbar's
@@ -37,6 +65,7 @@ function ToolbarPanel({ popoverRef, pos, className, children, ...aria }: {
       style={{
         top: pos?.top ?? 0,
         left: pos?.left ?? 0,
+        ...(pos?.maxHeight !== undefined ? { maxHeight: pos.maxHeight } : {}),
         visibility: pos ? 'visible' : 'hidden',
       }}
     >
@@ -44,6 +73,24 @@ function ToolbarPanel({ popoverRef, pos, className, children, ...aria }: {
     </div>,
     document.body,
   );
+}
+
+/**
+ * Keep the editor focused and its selection intact while a popover button is
+ * pressed, arm `suppressSoftKeyboard` on touch/pen taps so a closed keyboard
+ * stays closed (#1173), and run the action on `click` instead of `pointerdown`
+ * so on touch a scroll swipe never triggers an entry and closing the menu never
+ * lets the trailing click fall through to whatever sits underneath (GitHub #1140).
+ */
+function keepEditorFocus(e: { preventDefault(): void }): void {
+  e.preventDefault();
+}
+
+function keepEditorPointerDown(editor: TipTapEditor) {
+  return (e: { preventDefault(): void; pointerType?: string }) => {
+    e.preventDefault();
+    if (e.pointerType && e.pointerType !== 'mouse') suppressSoftKeyboard(editor.view?.dom);
+  };
 }
 
 export function HeadingPanel({ popoverRef, pos, onClose, editor, activeHeading }: {
@@ -54,13 +101,15 @@ export function HeadingPanel({ popoverRef, pos, onClose, editor, activeHeading }
   activeHeading: number;
 }) {
   const { t } = useTranslation('editor');
+  const onPointerDown = keepEditorPointerDown(editor);
   return (
-    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-40">
+    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-40 overflow-y-auto overscroll-contain">
       <button
         type="button"
-        onPointerDown={(e) => {
-          e.preventDefault();
-          editor.chain().focus().setParagraph().run();
+        onMouseDown={keepEditorFocus}
+        onPointerDown={onPointerDown}
+        onClick={() => {
+          toolbarChain(editor).setParagraph().run();
           onClose();
         }}
         className={`w-full text-start px-3 py-1.5 text-body [@media(hover:hover)]:hover:bg-pn/5 active:bg-pn/5 transition ${
@@ -73,8 +122,9 @@ export function HeadingPanel({ popoverRef, pos, onClose, editor, activeHeading }
         <button
           key={level}
           type="button"
-          onPointerDown={(e) => {
-            e.preventDefault();
+          onMouseDown={keepEditorFocus}
+          onPointerDown={onPointerDown}
+          onClick={() => {
             smartToggleHeading(editor, level);
             onClose();
           }}
@@ -98,6 +148,7 @@ export function TextColorPanel({ popoverRef, pos, onClose, editor, currentColor,
   setTextMemory: (name: string) => void;
 }) {
   const { t } = useTranslation('editor');
+  const onPointerDown = keepEditorPointerDown(editor);
   return (
     <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg p-2 w-[220px]">
       <div className="grid grid-cols-7 gap-1.5">
@@ -107,8 +158,8 @@ export function TextColorPanel({ popoverRef, pos, onClose, editor, currentColor,
             label={t(`color.names.${c.name.toLowerCase()}`)}
             background={c.value}
             selected={currentColor?.toLowerCase() === c.value.toLowerCase()}
-            onPointerDown={(e) => {
-              e.preventDefault();
+            onPointerDown={onPointerDown}
+            onClick={() => {
               runOnCaretWord(editor, (chain) => chain.setColor(c.value));
               // Every pick trains the button. Remove does not: it is
               // not a choice of colour.
@@ -122,8 +173,8 @@ export function TextColorPanel({ popoverRef, pos, onClose, editor, currentColor,
           label={t('color.remove')}
           none
           selected={!currentColor}
-          onPointerDown={(e) => {
-            e.preventDefault();
+          onPointerDown={onPointerDown}
+          onClick={() => {
             runOnCaretWord(editor, (chain) => chain.unsetColor());
             onClose();
           }}
@@ -141,17 +192,15 @@ export function CalloutPanel({ popoverRef, pos, onClose, editor, isActive }: {
   isActive: (name: string) => boolean;
 }) {
   const { t } = useTranslation('editor');
+  const onPointerDown = keepEditorPointerDown(editor);
   return (
-    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg p-2 w-[240px] max-h-[calc(100dvh-16px)] overflow-y-auto" role="menu" aria-label={t('callout.pickerLabel')}>
+    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg p-2 w-[240px] max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain" role="menu" aria-label={t('callout.pickerLabel')}>
       <CalloutGrid
         types={CALLOUT_PICKER_TYPES}
+        onPointerDown={onPointerDown}
         onPick={(type) => {
           onClose();
-          if (editor.isActive('callout')) {
-            editor.chain().focus().setCalloutType(type).run();
-          } else {
-            editor.chain().focus().insertCallout(type).run();
-          }
+          applyToolbarCallout(editor, type);
         }}
       />
       {/* When the cursor is inside a callout, offer an explicit way to remove
@@ -161,10 +210,11 @@ export function CalloutPanel({ popoverRef, pos, onClose, editor, isActive }: {
         <div className="mt-1.5 pt-1.5 border-t border-divider">
           <button
             type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
+            onMouseDown={keepEditorFocus}
+            onPointerDown={onPointerDown}
+            onClick={() => {
               onClose();
-              editor.chain().focus().removeCallout().run();
+              toolbarChain(editor).removeCallout().run();
             }}
             className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-2 text-compact text-pn-soft [@media(hover:hover)]:hover:bg-pn/5 transition"
           >
@@ -177,84 +227,366 @@ export function CalloutPanel({ popoverRef, pos, onClose, editor, isActive }: {
   );
 }
 
-export function FontPanel({ popoverRef, pos, onClose, editor, currentFontFamily, currentFontSize }: {
+/**
+ * Shared numeric font-size stepper + 4x3 preset grid used by both scopes of
+ * the Font popover (`This note` and `Selected text`).
+ */
+function FontSizeControls({ activeSize, onApplySize, onStepSize, onClose, onEscapeFocus, onButtonPointerDown }: {
+  activeSize: number | null;
+  onApplySize: (size: number, focusEditor?: boolean) => void;
+  onStepSize: (direction: 1 | -1, focusEditor?: boolean) => number;
+  onClose: () => void;
+  onEscapeFocus: () => void;
+  onButtonPointerDown: (e: { preventDefault(): void; pointerType?: string }) => void;
+}) {
+  const { t } = useTranslation('editor');
+  const displaySize = activeSize ?? DEFAULT_FONT_SIZE;
+  const [draft, setDraft] = useState(String(displaySize));
+  const [editing, setEditing] = useState(false);
+  // True only while the user has typed a partial/uncommitted value (< min).
+  const pendingDraftRef = useRef(false);
+
+  useEffect(() => {
+    if (!editing) setDraft(String(displaySize));
+  }, [displaySize, editing]);
+
+  const commitDraft = (focusEditor: boolean) => {
+    pendingDraftRef.current = false;
+    const parsed = Number.parseInt(draft.trim(), 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const clamped = Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, parsed));
+      onApplySize(clamped, focusEditor);
+      setDraft(String(clamped));
+    } else {
+      setDraft(String(displaySize));
+    }
+  };
+
+  return (
+    <div className="px-2 py-1.5">
+      <div className="flex items-center gap-1 mb-1.5">
+        <button
+          type="button"
+          aria-label={t('font.decreaseSize')}
+          disabled={displaySize <= FONT_SIZE_MIN}
+          onMouseDown={keepEditorFocus}
+          onPointerDown={onButtonPointerDown}
+          onClick={() => {
+            pendingDraftRef.current = false;
+            const next = onStepSize(-1, editing ? false : undefined);
+            setDraft(String(next));
+          }}
+          className={`${TB_BTN_PLAIN} ${TB_BTN_REST} text-body font-medium`}
+        >
+          -
+        </button>
+        <TextField
+          size="sm"
+          type="text"
+          inputMode="numeric"
+          aria-label={t('toolbar.fontSize')}
+          value={draft}
+          onFocus={(e) => {
+            setEditing(true);
+            e.currentTarget.select();
+          }}
+          onChange={(e) => {
+            const next = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
+            setDraft(next);
+            const parsed = Number.parseInt(next, 10);
+            // Apply live once >= min (8) so 2-digit numbers like "24" or "45"
+            // don't flash down to 8 on the first keystroke, and keep input focus.
+            if (Number.isFinite(parsed) && parsed >= FONT_SIZE_MIN) {
+              pendingDraftRef.current = false;
+              onApplySize(parsed, false);
+            } else {
+              pendingDraftRef.current = next.length > 0;
+            }
+          }}
+          onBlur={() => {
+            setEditing(false);
+            if (pendingDraftRef.current) {
+              commitDraft(false);
+            } else {
+              setDraft(String(displaySize));
+            }
+          }}
+          onKeyDown={(e) => {
+            if (isImeComposing(e)) return;
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              setEditing(false);
+              commitDraft(true);
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              pendingDraftRef.current = false;
+              setEditing(false);
+              setDraft(String(displaySize));
+              onClose();
+              onEscapeFocus();
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              pendingDraftRef.current = false;
+              setDraft(String(onStepSize(1, false)));
+            } else if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              pendingDraftRef.current = false;
+              setDraft(String(onStepSize(-1, false)));
+            }
+          }}
+          className="flex-1 text-center tabular-nums font-medium"
+        />
+        <button
+          type="button"
+          aria-label={t('font.increaseSize')}
+          disabled={displaySize >= FONT_SIZE_MAX}
+          onMouseDown={keepEditorFocus}
+          onPointerDown={onButtonPointerDown}
+          onClick={() => {
+            pendingDraftRef.current = false;
+            const next = onStepSize(1, editing ? false : undefined);
+            setDraft(String(next));
+          }}
+          className={`${TB_BTN_PLAIN} ${TB_BTN_REST} text-body font-medium`}
+        >
+          +
+        </button>
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {FONT_SIZE_PRESETS.map((size) => {
+          const selected = size === DEFAULT_FONT_SIZE ? activeSize === null : activeSize === size;
+          return (
+            <button
+              key={size}
+              type="button"
+              aria-pressed={selected}
+              onMouseDown={keepEditorFocus}
+              onPointerDown={onButtonPointerDown}
+              onClick={() => {
+                pendingDraftRef.current = false;
+                setDraft(String(size));
+                onApplySize(size);
+              }}
+              className={`rounded-md py-1 text-compact tabular-nums text-center transition ${
+                selected
+                  ? 'bg-accent/15 text-accent-strong font-semibold'
+                  : 'text-pn-soft [@media(hover:hover)]:hover:bg-pn/5 active:bg-pn/5'
+              }`}
+            >
+              {size}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Centered footer reset action matching CalloutPanel's footer anatomy. */
+function PanelResetButton({ label, onClick, onPointerDown }: {
+  label: string;
+  onClick: () => void;
+  onPointerDown: (e: { preventDefault(): void; pointerType?: string }) => void;
+}) {
+  return (
+    <div className="mt-1 px-2 pt-1.5 pb-0.5 border-t border-divider">
+      <button
+        type="button"
+        onMouseDown={keepEditorFocus}
+        onPointerDown={onPointerDown}
+        onClick={onClick}
+        className="flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-compact font-medium text-pn-soft [@media(hover:hover)]:hover:bg-pn/5 [@media(hover:hover)]:hover:text-pn active:bg-pn/5 transition"
+      >
+        <ArrowCounterClockwise aria-hidden="true" />
+        <span>{label}</span>
+      </button>
+    </div>
+  );
+}
+
+export function FontPanel({ popoverRef, pos, onClose, editor, currentFontFamily, currentFontSize, noteFont, onSetNoteFont }: {
   popoverRef: RefObject<HTMLDivElement | null>;
   pos: PopoverPos | null;
   onClose: () => void;
   editor: TipTapEditor;
   currentFontFamily: string | undefined;
   currentFontSize: string | undefined;
+  noteFont?: NoteFontOverride;
+  onSetNoteFont?: (font: NoteFontOverride | null) => void;
 }) {
-  const { t } = useTranslation('editor');
-  const { customFonts } = useTheme();
+  const { t } = useTranslation(['editor', 'settings']);
+  const { noteFont: globalNoteFont, customFonts } = useTheme();
+  const [subview, setSubview] = useState<'main' | 'inlineFace' | 'noteFont'>('main');
+
+  const parsedInline = parseInlineFontFamily(currentFontFamily);
+  const inheritedFamily: NoteFont = noteFont?.family ?? globalNoteFont;
+  const activeInlineFamily: NoteFont = parsedInline?.family ?? inheritedFamily;
+  const [browseFamily, setBrowseFamily] = useState<NoteFont>(activeInlineFamily);
+
+  const openInlineFacePicker = () => {
+    setBrowseFamily(activeInlineFamily);
+    setSubview('inlineFace');
+  };
+
+  if (subview === 'noteFont' && onSetNoteFont) {
+    return (
+      <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-[276px] overflow-y-auto overscroll-contain">
+        <BackRow title={t('settings:appearance.noteFontTitle')} onBack={() => setSubview('main')} />
+        <div className="px-2 pb-1.5">
+          <NoteFontPicker
+            noteFont={noteFont}
+            onSetNoteFont={onSetNoteFont}
+            autoFocus
+            onEscape={() => setSubview('main')}
+          />
+        </div>
+      </ToolbarPanel>
+    );
+  }
+
+  if (subview === 'inlineFace') {
+    const browseDefaultFace = customFonts[browseFamily] || BUNDLED_FONT_NAMES[browseFamily];
+    const browseDefaultStack = customFonts[browseFamily]
+      ? noteFontStack(browseFamily, customFonts)
+      : `var(--font-${browseFamily})`;
+    const bucketStack = FONT_FAMILIES.find((f) => f.name.toLowerCase() === browseFamily)?.value ?? FONT_FAMILIES[0]!.value;
+    return (
+      <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1 w-[276px] overflow-y-auto overscroll-contain">
+        <BackRow title={t('toolbar.font')} onBack={() => setSubview('main')} />
+        <div className="px-2 pb-1.5 space-y-2">
+          <div role="group" aria-label={t('toolbar.font')} className={`${SETTINGS_TRACK} w-full ring-1 ring-divider/60`}>
+            {NOTE_FONTS.map((font) => {
+              const custom = customFonts[font];
+              return (
+                <button
+                  key={font}
+                  type="button"
+                  aria-pressed={browseFamily === font}
+                  onClick={() => setBrowseFamily(font)}
+                  className={`${settingsSegClass(browseFamily === font, true)} !px-2 truncate`}
+                  style={{ fontFamily: custom ? noteFontStack(font, customFonts) : `var(--font-${font})` }}
+                >
+                  {t(`font.families.${font}`)}
+                </button>
+              );
+            })}
+          </div>
+          <FontNameList
+            font={browseFamily}
+            value={parsedInline?.family === browseFamily ? (parsedInline.name ?? '') : ''}
+            defaultFaceName={browseDefaultFace}
+            defaultFamily={browseDefaultStack}
+            autoFocus
+            maxListClass="max-h-44"
+            onEscape={() => setSubview('main')}
+            onSelect={(name) => {
+              const stack = name ? inlineCustomFontStack(browseFamily, name) : bucketStack;
+              runOnCaretWord(editor, (chain) => chain.setFontFamily(stack));
+              setSubview('main');
+            }}
+          />
+        </div>
+      </ToolbarPanel>
+    );
+  }
+
+  const inlineShownFace = parsedInline?.name
+    ?? (parsedInline
+      ? (customFonts[parsedInline.family] || BUNDLED_FONT_NAMES[parsedInline.family])
+      : (noteFont?.name || customFonts[inheritedFamily] || BUNDLED_FONT_NAMES[inheritedFamily]));
+  const inlineShownStack = parsedInline?.name
+    ? noteFontStack(parsedInline.family, { [parsedInline.family]: parsedInline.name })
+    : parsedInline
+      ? (customFonts[parsedInline.family] ? noteFontStack(parsedInline.family, customFonts) : `var(--font-${parsedInline.family})`)
+      : (noteFont?.name
+          ? noteFontStack(inheritedFamily, { [inheritedFamily]: noteFont.name })
+          : customFonts[inheritedFamily]
+            ? noteFontStack(inheritedFamily, customFonts)
+            : `var(--font-${inheritedFamily})`);
+
+  const noteFontLabel = noteFont
+    ? (noteFont.name || t(`font.families.${noteFont.family}`))
+    : t('settings:appearance.contentWidthDefault');
+
+  const onPointerDown = keepEditorPointerDown(editor);
+
   return (
-    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1 min-w-44 max-w-72">
-      {FONT_FAMILIES.map((f) => {
-        const selected = currentFontFamily === f.value;
-        // The reader's own font for this choice (Settings > Editor), which
-        // the mark draws in on this device (#809); the mark keeps f.value.
-        const font = f.name.toLowerCase() as NoteFont;
-        const custom = customFonts[font];
-        return (
-          <button
-            key={f.value}
-            type="button"
-            aria-pressed={selected}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              if (selected) editor.chain().focus().unsetFontFamily().run();
-              else editor.chain().focus().setFontFamily(f.value).run();
-              onClose();
-            }}
-            className={`w-full flex items-center justify-between gap-3 text-start px-3 py-1.5 text-body [@media(hover:hover)]:hover:bg-pn/5 active:bg-pn/5 transition ${
-              selected ? 'text-accent' : 'text-pn-soft'
-            }`}
+    <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg py-1.5 w-[236px] overflow-y-auto overscroll-contain">
+      <div className="px-2 pb-1">
+        <div role="group" aria-label={t('toolbar.font')} className={`${SETTINGS_TRACK} w-full ring-1 ring-divider/60`}>
+          {FONT_FAMILIES.map((f) => {
+            const font = f.name.toLowerCase() as NoteFont;
+            const selected = parsedInline?.family === font;
+            const custom = customFonts[font];
+            return (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={selected}
+                title={custom || undefined}
+                onMouseDown={keepEditorFocus}
+                onPointerDown={onPointerDown}
+                onClick={() => {
+                  const isExactBucket = currentFontFamily === f.value;
+                  runOnCaretWord(editor, (chain) => (isExactBucket ? chain.unsetFontFamily() : chain.setFontFamily(f.value)));
+                }}
+                className={`${settingsSegClass(selected, true)} !px-2 truncate`}
+                style={{ fontFamily: custom ? noteFontStack(font, customFonts) : `var(--font-${font})` }}
+              >
+                {t(`font.families.${font}`)}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          aria-label={t('settings:appearance.noteFontCustomLabel', { font: t(`font.families.${activeInlineFamily}`) })}
+          aria-haspopup="listbox"
+          onClick={openInlineFacePicker}
+          className={`${SETTINGS_SELECT} mt-1.5 inline-flex w-full items-center justify-between gap-1.5 text-start`}
+        >
+          <span
+            className={`min-w-0 truncate ${parsedInline ? 'text-pn' : 'text-pn-muted'}`}
+            style={{ fontFamily: inlineShownStack }}
           >
-            <span style={{ fontFamily: custom ? noteFontStack(font, customFonts) : f.value }}>{t(`font.families.${font}`)}</span>
-            {custom && <span className="min-w-0 truncate text-meta text-pn-muted">{custom}</span>}
-          </button>
-        );
-      })}
+            {inlineShownFace}
+          </span>
+          <CaretDown className="shrink-0 text-pn-muted" aria-hidden="true" />
+        </button>
+      </div>
       <div className="my-1 h-px bg-divider" aria-hidden="true" />
-      {FONT_SIZES.map((s) => {
-        const selected = currentFontSize === s.value;
-        return (
-          <button
-            key={s.value}
-            type="button"
-            aria-pressed={selected}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              if (selected) editor.chain().focus().unsetFontSize().run();
-              else editor.chain().focus().setFontSize(s.value).run();
-              onClose();
-            }}
-            className={`w-full flex items-center justify-between text-start px-3 py-1.5 [@media(hover:hover)]:hover:bg-pn/5 active:bg-pn/5 transition ${
-              selected ? 'text-accent' : 'text-pn-soft'
-            }`}
-            style={{ fontSize: `calc(0.875rem * ${parseFloat(s.value)})` }}
-          >
-            {t(`font.sizes.${s.name.toLowerCase()}`)}
-          </button>
-        );
-      })}
-      {/* One reset for both axes - the two "unset" paths above only clear
-          the entry you re-picked, and a run can carry either or both. */}
+      <FontSizeControls
+        activeSize={cssToFontSize(currentFontSize)}
+        onApplySize={(size, focusEditor) => applyFontSize(editor, size, focusEditor)}
+        onStepSize={(direction, focusEditor) => stepEditorFontSize(editor, direction, focusEditor)}
+        onClose={onClose}
+        onEscapeFocus={() => editor.commands.focus()}
+        onButtonPointerDown={onPointerDown}
+      />
       {(currentFontFamily || currentFontSize) && (
-        <>
-          <div className="my-1 h-px bg-divider" aria-hidden="true" />
+        <PanelResetButton
+          label={t('font.reset')}
+          onPointerDown={onPointerDown}
+          onClick={() => runOnCaretWord(editor, (chain) => chain.unsetFontFamily().unsetFontSize())}
+        />
+      )}
+      {onSetNoteFont && (
+        <div className="mt-1 px-2 pt-1.5 pb-0.5 border-t border-divider">
           <button
             type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().unsetFontFamily().unsetFontSize().run();
-              onClose();
-            }}
-            className="w-full text-start px-3 py-1.5 text-body text-pn-soft [@media(hover:hover)]:hover:bg-pn/5 active:bg-pn/5 transition"
+            onClick={() => setSubview('noteFont')}
+            className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-compact text-pn-soft [@media(hover:hover)]:hover:bg-pn/5 [@media(hover:hover)]:hover:text-pn active:bg-pn/5 transition"
           >
-            {t('font.reset')}
+            <span className="inline-flex items-center gap-1.5 min-w-0 font-medium">
+              <TextAa className="shrink-0 text-pn-muted" aria-hidden="true" />
+              <span className="truncate">{t('settings:appearance.noteFontTitle')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 min-w-0 text-small text-pn-muted">
+              <span className={`truncate max-w-[84px] ${noteFont ? 'text-accent-strong font-medium' : ''}`}>{noteFontLabel}</span>
+              <CaretRight className="shrink-0" aria-hidden="true" />
+            </span>
           </button>
-        </>
+        </div>
       )}
     </ToolbarPanel>
   );
@@ -269,6 +601,7 @@ export function AlignPanel({ popoverRef, pos, onClose, editor, alignments, curre
   currentAlign: Alignment | null;
 }) {
   const { t } = useTranslation('editor');
+  const onPointerDown = keepEditorPointerDown(editor);
   return (
     <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg p-1 flex items-center gap-0.5">
       {alignments.map(({ value, Icon }) => (
@@ -277,16 +610,17 @@ export function AlignPanel({ popoverRef, pos, onClose, editor, alignments, curre
             type="button"
             aria-label={t(`align.${value}`)}
             aria-pressed={currentAlign === value}
-            onPointerDown={(e) => {
-              e.preventDefault();
+            onMouseDown={keepEditorFocus}
+            onPointerDown={onPointerDown}
+            onClick={() => {
               // 'left' unsets rather than sets - it is the unstyled default,
               // and storing it would only add an HTML blob to the markdown
               // source. Re-picking the active alignment also clears it, so
               // the block goes back to inheriting.
               if (value === 'left' || currentAlign === value) {
-                editor.chain().focus().unsetTextAlign().run();
+                toolbarChain(editor).unsetTextAlign().run();
               } else {
-                editor.chain().focus().setTextAlign(value).run();
+                toolbarChain(editor).setTextAlign(value).run();
               }
               onClose();
             }}
@@ -305,12 +639,13 @@ export function AlignPanel({ popoverRef, pos, onClose, editor, alignments, curre
  * The highlight panel and the table's cell color panel both draw it, so a
  * cell and a highlighted word in it pick from the same colors.
  */
-function HighlightSwatchGrid({ isSelected, onPick, noneLabel, noneSelected, onNone }: {
+function HighlightSwatchGrid({ isSelected, onPick, noneLabel, noneSelected, onNone, onPointerDown }: {
   isSelected: (c: (typeof HIGHLIGHT_COLORS)[number]) => boolean;
   onPick: (c: (typeof HIGHLIGHT_COLORS)[number]) => void;
   noneLabel: string;
   noneSelected: boolean;
   onNone: () => void;
+  onPointerDown: (e: { preventDefault(): void; pointerType?: string }) => void;
 }) {
   const { t } = useTranslation('editor');
   return (
@@ -327,20 +662,16 @@ function HighlightSwatchGrid({ isSelected, onPick, noneLabel, noneSelected, onNo
           background={c.value ?? undefined}
           className={c.value ? '' : 'pn-hl-default'}
           selected={isSelected(c)}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            onPick(c);
-          }}
+          onPointerDown={onPointerDown}
+          onClick={() => onPick(c)}
         />
       ))}
       <ColorSwatch
         label={noneLabel}
         none
         selected={noneSelected}
-        onPointerDown={(e) => {
-          e.preventDefault();
-          onNone();
-        }}
+        onPointerDown={onPointerDown}
+        onClick={onNone}
       />
     </div>
   );
@@ -356,9 +687,11 @@ export function HighlightPanel({ popoverRef, pos, onClose, editor, highlightOn, 
   setHighlightMemory: (name: string) => void;
 }) {
   const { t } = useTranslation('editor');
+  const onPointerDown = keepEditorPointerDown(editor);
   return (
     <ToolbarPanel popoverRef={popoverRef} pos={pos} className="bg-surface-1 border border-divider rounded-lg shadow-lg p-2 w-[220px]">
       <HighlightSwatchGrid
+        onPointerDown={onPointerDown}
         // A swatch is selected only when the run is actually
         // highlighted: without that check the palette's first entry
         // (color === null) would read as selected on unhighlighted text.
@@ -399,9 +732,11 @@ export function CellFillPanel({ popoverRef, pos, onClose, editor, current }: {
   current: string | null;
 }) {
   const { t } = useTranslation('editor');
+  const onPointerDown = keepEditorPointerDown(editor);
   return (
     <ToolbarPanel popoverRef={popoverRef} pos={pos} role="group" aria-label={t('table.cellColor')} className="bg-surface-1 border border-divider rounded-lg shadow-lg p-2 w-[220px]">
       <HighlightSwatchGrid
+        onPointerDown={onPointerDown}
         isSelected={(c) => current === c.name.toLowerCase()}
         onPick={(c) => {
           setCellFill(editor, c.name.toLowerCase());

@@ -12,6 +12,7 @@ version = "0.1.0"
 description = "The backup folder on Android and iOS, reached from Rust only"
 edition = "2021"
 rust-version = "1.77"
+build = "build.rs"
 links = "tauri-plugin-backup-folder"
 publish = false
 

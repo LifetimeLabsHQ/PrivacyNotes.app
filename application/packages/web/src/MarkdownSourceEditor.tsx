@@ -2,7 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from './theme';
-import { registerEditorCommand } from './editorCommands';
+import { registerEditorCommand, registerEditorTextInserter } from './editorCommands';
 import { formatInstant } from './intlFormat';
 import { APP_KEYS, matchesKey } from './shortcutMatch';
 import { isImeComposing } from './imeComposing';
@@ -13,7 +13,7 @@ import { MarkdownSourceBar } from './MarkdownSourceBar';
 import type { SourcePreviewControls } from './sourcePreviewButtons';
 import { applySourceAction, type SourceAction } from './markdownSourceFormat';
 import { sourceFoldSummary } from './markdownSourceFolds';
-import { suppressSoftKeyboard } from './softKeyboard';
+import { dismissSoftKeyboard, shouldFocusEditorOnAction, suppressSoftKeyboard } from './softKeyboard';
 import { EditorSlotPill } from './EditorSlotPill';
 import { useCopyToClipboard } from './clipboard';
 import { Check, Copy } from './icons';
@@ -56,7 +56,13 @@ type Props = {
   idle?: boolean;
 };
 
-export type MarkdownSourceHandle = { focus: () => boolean };
+export type MarkdownSourceHandle = {
+  focus: () => boolean;
+  /** Insert text at the current selection (with optional relative cursor offset). */
+  insertText: (inserted: string, cursorOffset?: number | null) => boolean;
+  /** Place caret at a character offset (used by `New -> From template` `{{cursor}}`). */
+  setCursor: (offset: number) => boolean;
+};
 
 /**
  * Plain markdown source editor: a textarea bound to the note body.
@@ -85,7 +91,31 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
       ref.current?.focus();
       return !!ref.current;
     },
-  }), []);
+    insertText: (inserted: string, cursorOffset?: number | null) => {
+      const el = ref.current;
+      if (!el || readOnly) return false;
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? start;
+      const next = el.value.slice(0, start) + inserted + el.value.slice(end);
+      el.value = next;
+      onChange(next);
+      setText(next);
+      const pos = cursorOffset !== null && cursorOffset !== undefined
+        ? Math.min(next.length, start + cursorOffset)
+        : start + inserted.length;
+      el.focus();
+      el.setSelectionRange(pos, pos);
+      return true;
+    },
+    setCursor: (offset: number) => {
+      const el = ref.current;
+      if (!el) return false;
+      const pos = Math.max(0, Math.min(offset, el.value.length));
+      el.focus();
+      el.setSelectionRange(pos, pos);
+      return true;
+    },
+  }), [onChange, readOnly]);
   const rootRef = useRef<HTMLDivElement>(null);
   const spellcheck = useTheme().spellcheck && !noSpellcheck;
   const [text, setText] = useState(value);
@@ -151,17 +181,22 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
     if (back && back !== el) back.focus();
   }
 
+  function insertRawText(text: string) {
+    const el = ref.current;
+    if (!el) return;
+    const focus = shouldFocusEditorOnAction(el);
+    if (focus) el.focus();
+    const canExec = focus || document.activeElement === el;
+    if (canExec && document.execCommand?.('insertText', false, text)) return;
+    el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
+    change(el.value);
+  }
+
   /** The date, or the date and time, at the caret, through the same change as
    *  typing. insertText keeps the field's own undo, which the tag row's undo
    *  drives; setRangeText is the way where the browser has no insertText. */
   function insertDate(style: 'date' | 'dateTime') {
-    const el = ref.current;
-    if (!el) return;
-    const text = formatInstant(new Date(), style);
-    el.focus();
-    if (document.execCommand?.('insertText', false, text)) return;
-    el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
-    change(el.value);
+    insertRawText(formatInstant(new Date(), style));
   }
 
   /** A toolbar press: one replacement through the same change as typing, so
@@ -285,14 +320,17 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
   }, [hits]);
 
   // The rich editor is not mounted in this view, so the field registers the
-  // date inserts and takes their keys itself.
+  // date and plain-text inserts and takes their keys itself.
   const insertRef = useRef(insertDate);
   insertRef.current = insertDate;
+  const insertRawRef = useRef(insertRawText);
+  insertRawRef.current = insertRawText;
   useEffect(() => {
     if (readOnly || idle) return;
     const off = [
       registerEditorCommand('insertDate', () => insertRef.current('date')),
       registerEditorCommand('insertDateTime', () => insertRef.current('dateTime')),
+      registerEditorTextInserter((text) => insertRawRef.current(text)),
     ];
     return () => off.forEach((f) => f());
   }, [readOnly, idle]);
@@ -329,7 +367,7 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
       // same --pn-text-scale knob. Its own 14px base is kept (monospace
       // runs visually larger than the prose face at the same size).
       style={{ fontSize: 'calc(14px * var(--pn-text-scale))' }}
-      className="pn-source-field relative w-full resize-none overflow-hidden border-0 bg-transparent p-0 font-mono leading-relaxed text-pn outline-none [grid-area:1/1]"
+      className="pn-source-field relative min-w-0 w-full resize-none overflow-hidden border-0 bg-transparent px-0 pt-0 pb-[clamp(6rem,25vh,14rem)] font-mono leading-relaxed text-pn outline-none [grid-area:1/1]"
     />
   );
 
@@ -349,9 +387,16 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
     <MarkdownSourceBar
       onAction={format}
       onInsertDate={insertDate}
+      onInsertLorem={() => {
+        void import('./loremIpsum').then((m) => insertRawRef.current(m.generateLorem({ unit: 'paragraphs', count: 1 })));
+      }}
       onHistory={history}
       folds={folds}
-      onHideKeyboard={() => ref.current?.blur()}
+      getEditable={() => ref.current}
+      onHideKeyboard={() => {
+        ref.current?.blur();
+        dismissSoftKeyboard();
+      }}
       onShowFormatted={toolbar.onShowFormatted}
       rootRef={barAtTop ? sourceBarRef : undefined}
       atBottom={toolbar.atBottom}
@@ -417,7 +462,7 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
       aria-hidden="true"
       inert
       style={{ fontSize: 'calc(14px * var(--pn-text-scale))' }}
-      className={`pn-source-marks pointer-events-none whitespace-pre-wrap break-words font-mono leading-relaxed text-transparent [grid-area:1/1]${numbered ? ' pn-source-lines' : ''}`}
+      className={`pn-source-marks pointer-events-none min-w-0 whitespace-pre-wrap break-words pb-[clamp(6rem,25vh,14rem)] font-mono leading-relaxed text-transparent [grid-area:1/1]${numbered ? ' pn-source-lines' : ''}`}
     >
       {copy}
       {numbered ? null : '\u200b'}
@@ -480,7 +525,7 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
         </div>
       )}
       <div
-        className="relative mt-11 grid min-h-[60vh]"
+        className="relative mt-11 grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]"
         style={numbered ? { paddingInlineStart: lineGutter(text.split('\n').length, 12) } : undefined}
       >
         {marks}
@@ -489,13 +534,13 @@ export function MarkdownSourceEditor({ value, onChange, readOnly = false, noSpel
     </>
   );
   return (
-    <div ref={rootRef} className={preview ? 'flex flex-1 flex-col' : undefined}>
+    <div ref={rootRef} className="flex min-w-0 flex-1 flex-col">
       {/* The bar pins itself under the tag row (ToolbarFrame). */}
       {barAtTop && sourceBar}
       {showBar && toolbar.atBottom && toolbar.slot && createPortal(sourceBar, toolbar.slot)}
       {preview ? (
         <div className="grid flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-6">
-          <div className="min-w-0">{field}</div>
+          <div className="flex min-w-0 flex-col">{field}</div>
           {preview(text, numbered && caret.known ? caret.from : null, readOnly ? undefined : fromPreview)}
         </div>
       ) : field}

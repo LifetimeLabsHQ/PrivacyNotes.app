@@ -16,7 +16,7 @@ import type { ThemeBuilderTarget } from './notesView/useThemeBuilder';
 import { ConfirmModal } from './ConfirmModal';
 import { CardMenuButton, QuickStarButton } from './ThemeCardMenuButton';
 import { ArrowSquareOut, CaretDown, CaretUp, Copy, PencilSimple, Trash } from './icons';
-import { Button, IconUpgrade, TextField, ThemeSwatchCard } from './ui';
+import { Button, ButtonRow, IconUpgrade, TextField, ThemeSwatchCard } from './ui';
 
 /**
  * The team and custom theme UI of Settings > Design and of
@@ -443,7 +443,7 @@ export function ThemePasteField({ ctx, onClose }: { ctx: ThemeGalleryCtx; onClos
         </p>
       )}
       {entry && !passes && <p className="mt-1 text-small text-warning">{t('appearance.custom.pasteHard')}</p>}
-      <div className="mt-2 flex flex-wrap gap-2">
+      <ButtonRow className="mt-2">
         {entry && passes && savable && (
           <Button action="save" variant="primary" onClick={save} />
         )}
@@ -458,7 +458,7 @@ export function ThemePasteField({ ctx, onClose }: { ctx: ThemeGalleryCtx; onClos
           </Button>
         )}
         <Button action="cancel" onClick={onClose} />
-      </div>
+      </ButtonRow>
     </div>
   );
 }

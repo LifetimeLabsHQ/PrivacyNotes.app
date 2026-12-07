@@ -29,6 +29,7 @@ import { contactBirthday, contactDisplayName, parseContactBody } from '../contac
 import { computeStats, type Stats } from '../stats';
 import { milestoneLabel, milestoneProgress } from '../milestones';
 import { folderScope } from '../folders';
+import { noteHasTag } from '../inlineTags';
 import { capitalize, formatDay, formatInstant, relativeDayName } from '../intlFormat';
 import { intlLocale } from '../languages';
 import { MARKDOWN_NOTE_TYPES } from '../noteTypes';
@@ -313,8 +314,12 @@ export function BookmarksWidget() {
 
 export function TagWidget({ tag }: { tag: string }) {
   const { t } = useTranslation('shell');
-  const { pool } = useDashboardEnv();
-  const notes = useMemo(() => pool.filter((n) => n.tags.includes(tag)).sort(byEdited).slice(0, MAX_ROWS), [pool, tag]);
+  const { pool, isNoteLocked, gatedKey } = useDashboardEnv();
+  const notes = useMemo(
+    () => pool.filter((n) => noteHasTag(n, tag, isNoteLocked(n))).sort(byEdited).slice(0, MAX_ROWS),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- gatedKey invalidates when a PIN window opens or closes
+    [pool, tag, isNoteLocked, gatedKey],
+  );
   return notes.length ? <Rows notes={notes} /> : <Empty>{t('dashboard.empty.tag')}</Empty>;
 }
 

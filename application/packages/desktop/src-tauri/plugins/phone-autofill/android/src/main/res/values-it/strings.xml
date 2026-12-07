@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">Cifrato su questo dispositivo e aggiunto alla tua Cassaforte la prossima volta che apri PrivacyNotes.</string>
     <string name="pn_af_save_button">Salva accesso</string>
     <string name="pn_af_create_new_login">Crea un nuovo accesso</string>
+    <string name="pn_af_save_and_fill">Salva e compila</string>
+    <string name="pn_af_use_password">Usa password</string>
+    <string name="pn_af_password_rules_note">Adattata alle regole per le password di questo sito</string>
+    <string name="pn_af_password_too_long">Le password possono avere al massimo 1.000 caratteri.</string>
+    <string name="pn_af_update_existing_login">Aggiorna un accesso esistente</string>
+    <string name="pn_af_uppercase_label">Lettere maiuscole</string>
+    <string name="pn_af_lowercase_label">Lettere minuscole</string>
+    <string name="pn_af_open_privacy_notes_action">Cerca o aggiungi in PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Salvare la passkey in PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Collegare l\'app a questo accesso?</string>
     <string name="pn_af_pin_app_confirm_body">Associa il certificato di firma di {{package}} a \"{{name}}\" così verrà riconosciuta automaticamente la prossima volta.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Codice 2FA copiato</string>
     <string name="pn_af_create_passkey_button">Salva passkey</string>
+    <string name="pn_af_add_login">Aggiungi accesso</string>
+    <string name="pn_af_regenerate">Rigenera</string>
+    <string name="pn_af_show_password">Mostra password</string>
+    <string name="pn_af_hide_password">Nascondi password</string>
+    <string name="pn_af_generate_password">Genera password</string>
+    <string name="pn_af_length_label">Lunghezza</string>
+    <string name="pn_af_digits_label">Cifre</string>
+    <string name="pn_af_symbols_label">Simboli</string>
+    <string name="pn_af_password_placeholder">Inserisci la password</string>
+    <string name="pn_af_update_title">Aggiornare la password salvata?</string>
+    <string name="pn_af_update_button">Aggiorna password</string>
     <string name="pn_af_active_one">Attiva - {{count}} accesso pronto offline</string>
     <string name="pn_af_active_other">Attiva - {{count}} accessi pronti offline</string>
 </resources>

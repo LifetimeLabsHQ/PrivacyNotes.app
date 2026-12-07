@@ -36,8 +36,10 @@
     "subscript": "下标",
     "math": "数学公式",
     "blockMath": "块级公式",
+    "music": "乐谱",
     "align": "对齐",
     "font": "字体",
+    "fontSize": "字号",
     "pictureFromFiles": "图库",
     "date": "日期",
     "dateTime": "日期和时间",
@@ -63,6 +65,8 @@
       "large": "大",
       "huge": "特大"
     },
+    "increaseSize": "增大字号",
+    "decreaseSize": "减小字号",
     "reset": "重置字体"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "插入",
     "blocks": "块",
     "notation": "符号"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "筛选，或用 / 或 Ninja（{{shortcut}}）执行快捷操作",
+    "filterPlaceholderShort": "筛选，/ 或 Ninja 执行快捷操作"
   },
   "table": {
     "addRowAbove": "在上方添加行",
@@ -297,6 +305,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX 源码"
+  },
+  "abc": {
+    "title": "ABC 记谱法",
+    "sourceLabel": "ABC 记谱源码",
+    "guitarTab": "吉他六线谱",
+    "editHint": "点击编辑 ABC 乐谱",
+    "empty": "空乐谱",
+    "controls": "练习控件",
+    "transpose": "移调",
+    "transposeDown": "降调",
+    "transposeUp": "升调",
+    "transposeReset": "重置移调",
+    "tempo": "速度",
+    "loop": "循环",
+    "downloadMidi": "下载 MIDI"
   },
   "noteLink": {
     "open": "打开笔记",

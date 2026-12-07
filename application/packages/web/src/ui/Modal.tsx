@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useEscapeToClose } from '../useEscapeToClose';
-import { CloseButton } from './Button';
+import { keyboardViewportHeightClass } from '../useKeyboardOpen';
+import { HideKeyboardButton } from '../HideKeyboardButton';
+import { needsInAppKeyboardDismiss } from '../softKeyboard';
+import { ButtonRow, CloseButton } from './Button';
 
 /**
  * @catalog Modal
@@ -52,7 +55,7 @@ export function Modal({
   useWindowFocus(panelRef, !embedded);
   if (embedded) return <div {...rest} className={embeddedClassName}>{children}</div>;
   const head = (
-    <div className={`flex items-start justify-between gap-3${header === 'bar' ? ' shrink-0 border-b border-divider px-6 py-4' : ''}`}>
+    <div className={`flex items-start justify-between gap-3${header === 'bar' ? ' shrink-0 border-b border-divider px-4 py-3 sm:px-6 sm:py-4' : ''}`}>
       <div className="min-w-0">
         <h2 id={titleId} className="flex items-center gap-2 text-heading font-semibold text-pn">
           {icon && <span className="shrink-0 text-accent" aria-hidden="true">{icon}</span>}
@@ -60,13 +63,19 @@ export function Modal({
         </h2>
         {subtitle && <p className="mt-0.5 text-body text-pn-muted">{subtitle}</p>}
       </div>
-      {onClose && escape && <CloseButton onClick={onClose} className="-me-2 -mt-1" />}
+      {((onClose && escape) || needsInAppKeyboardDismiss()) && (
+        <div className="flex shrink-0 items-center gap-0.5 -me-2 -mt-1">
+          <HideKeyboardButton />
+          {onClose && escape && <CloseButton onClick={onClose} />}
+        </div>
+      )}
     </div>
   );
+  const callerOwnsOverflow = /\b(overflow-hidden|overflow-y-auto|flex-col)\b/.test(className);
   return (
     <div
       {...rest}
-      className={`fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center p-4 sm:p-6 ${layer}`}
+      className={`fixed top-0 inset-x-0 ${keyboardViewportHeightClass()} bg-black/50 dark:bg-black/70 flex items-center justify-center pt-[max(1rem,calc(var(--pn-safe-top)+0.5rem))] pb-[max(1rem,calc(var(--pn-safe-bottom)+0.5rem))] ps-[max(1rem,calc(var(--pn-safe-left)+0.5rem))] pe-[max(1rem,calc(var(--pn-safe-right)+0.5rem))] sm:pt-[max(1.5rem,calc(var(--pn-safe-top)+0.5rem))] sm:pb-[max(1.5rem,calc(var(--pn-safe-bottom)+0.5rem))] sm:ps-[max(1.5rem,calc(var(--pn-safe-left)+0.5rem))] sm:pe-[max(1.5rem,calc(var(--pn-safe-right)+0.5rem))] ${layer}`}
       onClick={onClose && closeOnBackdrop ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}
     >
       <div
@@ -76,9 +85,7 @@ export function Modal({
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={(e) => keepTabInside(e, panelRef.current)}
-        // A wide window (max-w-lg and up) ends its footer at the end; a narrow one splits it in halves.
-        data-wide={/\bmax-w-(lg|[2-7]?xl)\b/.test(className) || undefined}
-        className={`group/window bg-surface-2 border border-divider text-pn rounded-lg w-full outline-none${className ? ` ${className}` : ''}`}
+        className={`group/window bg-surface-2 border border-divider text-pn rounded-lg w-full max-h-full${callerOwnsOverflow ? '' : ' overflow-y-auto'} outline-none${className ? ` ${className}` : ''}`}
       >
         {head}
         {children}
@@ -89,16 +96,14 @@ export function Modal({
 
 /**
  * @catalog ModalFooter
- * use: the last row of every window: `<Button action="cancel" />` then the primary action, each from the action map. In a narrow window (narrower than max-w-lg) and on a phone the buttons split the row in equal halves, a single one spans it; in a wide window they sit at the end, as wide as their words. `bar` puts a rule over it, for a window with a title bar. Cancel is the only secondary a footer has: Close is the X at the top, and an information window has no footer.
+ * use: the last row of every window: `<Button action="cancel" />` then the primary action, each from the action map. Uses `ButtonRow`: full-width two-column equal halves whenever every button fits on one line, automatically stacking below each other at full width whenever a label would squeeze or wrap (a single button or odd last button spans full width). `bar` puts a rule over it, for a window with a title bar. Cancel is the only secondary a footer has: Close is the X at the top, and an information window has no footer.
  * never: a footer "Close" (the X closes); actions at the start; a footer row of your own.
  */
 export function ModalFooter({ bar = false, children }: { bar?: boolean; children: ReactNode }) {
   return (
-    <div
-      className={`grid grid-cols-2 gap-2 [&>:only-child]:col-span-2 sm:group-data-[wide=true]/window:flex sm:group-data-[wide=true]/window:justify-end${bar ? ' shrink-0 border-t border-divider px-6 py-4' : ' pt-2'}`}
-    >
+    <ButtonRow className={bar ? 'shrink-0 border-t border-divider px-4 py-3 sm:px-6 sm:py-4' : 'pt-2'}>
       {children}
-    </div>
+    </ButtonRow>
   );
 }
 

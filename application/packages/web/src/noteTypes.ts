@@ -39,15 +39,22 @@ const TYPE_TRAITS: Record<NoteType, NoteTypeTraits> = {
   note: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: 'note', translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.note' },
   task: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: null, translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.task' },
   journal: { body: 'markdown', dated: 'entry', tagRow: true, autoPlace: 'journal', translate: true, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.journal' },
-  // An event has no tag row: its card above the body holds the schedule.
-  event: { body: 'markdown', dated: 'schedule', tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.event' },
+  event: { body: 'markdown', dated: 'schedule', tagRow: true, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.event' },
   file: { body: 'markdown', dated: null, tagRow: true, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'shell:fileTypes.file' },
   link: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderLink', labelKey: 'notes:newMenu.bookmark' },
   contact: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'shell:contacts.menuName', labelKey: 'notes:newMenu.contact' },
   login: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderLogin', labelKey: 'notes:newMenu.login' },
   card: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderCard', labelKey: 'shell:vaultItem.badgeCard' },
   'ssh-key': { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'common:sshKeyForm.labelPlaceholder', labelKey: 'notes:vaultNew.sshKey' },
+  identity: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderIdentity', labelKey: 'shell:vaultItem.badgeIdentity' },
+  wifi: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderWifi', labelKey: 'shell:vaultItem.badgeWifi' },
+  // A made-up sign-up identity. Spec: docs/contrib/personas.md (section 4)
+  persona: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholderPersona', labelKey: 'shell:vaultItem.badgePersona' },
   drawing: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.drawing' },
+  canvas: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'notes:newMenu.canvas' },
+  doodle: { body: 'form', dated: null, tagRow: false, autoPlace: null, translate: false, titleKey: 'notes:editor.titlePlaceholder', labelKey: 'editor:doodle.title' },
+  // Reusable markdown blueprint; isolated from regular pillars (docs/internal/specs/templates.md).
+  template: { body: 'markdown', dated: null, tagRow: true, autoPlace: null, translate: false, titleKey: 'notes:templates.namePlaceholder', labelKey: 'notes:templates.label' },
 };
 
 /** What a type this build does not know gets: nothing, and a form body. */
@@ -65,9 +72,25 @@ export function traitsOf(type: string | undefined): NoteTypeTraits {
   return Object.hasOwn(TYPE_TRAITS, key) ? TYPE_TRAITS[key as NoteType] : UNKNOWN_TYPE;
 }
 
-/** The markdown pillars: the note types whose body the editor writes. */
+/** The markdown pillars: the pillar note types whose body the editor writes
+ *  (excludes non-pillar `'template'`). */
 export const MARKDOWN_NOTE_TYPES: readonly NoteType[] = (Object.keys(TYPE_TRAITS) as NoteType[])
-  .filter((type) => TYPE_TRAITS[type].body === 'markdown');
+  .filter((type) => type !== 'template' && TYPE_TRAITS[type].body === 'markdown');
+
+/** Whether the markdown editor owns this note type's body (includes `'template'`). */
+export function isMarkdownEditorType(type: string | undefined): boolean {
+  return traitsOf(type).body === 'markdown';
+}
+
+/**
+ * Whether a body conflict on this type may merge line by line (bodyMerge.ts).
+ * Only markdown bodies: a file note's body is its attachment card, a form
+ * type's body is JSON, and an unknown type reads as a form.
+ * Spec: docs/contrib/sync-protocol.md
+ */
+export function isTextMergeableType(type: string | undefined): boolean {
+  return type !== 'file' && isMarkdownEditorType(type);
+}
 
 /**
  * Whether this build knows the note type. A newer build can add a pillar, and
@@ -88,9 +111,9 @@ export function isKnownNoteType(type: string | undefined): boolean {
 export const CONVERT_TARGETS = ['note', 'task', 'journal', 'event'] as const;
 export type ConvertTarget = (typeof CONVERT_TARGETS)[number];
 
-/** Whether the "..." menu offers Convert to: the editor writes the body. */
+/** Whether the "..." menu offers Convert to: the editor writes the body (excluding templates). */
 export function isConvertSource(type: string | undefined): boolean {
-  return traitsOf(type).body === 'markdown';
+  return type !== 'template' && traitsOf(type).body === 'markdown';
 }
 
 /**

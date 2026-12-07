@@ -16,10 +16,10 @@
 import { cardExpiryYear, parseCardBody } from './cardBody';
 import { dayNumber, isTime, MAX_ALERTS } from './schedule';
 
-export type VaultItemType = 'login' | 'card' | 'ssh-key';
+export type VaultItemType = 'login' | 'card' | 'ssh-key' | 'identity' | 'wifi' | 'persona';
 
-const VAULT_EXPIRY_KEY = 'vaultExpiry';
-const VAULT_EXPIRY_ALERTS_KEY = 'vaultExpiryAlerts';
+export const VAULT_EXPIRY_KEY = 'vaultExpiry';
+export const VAULT_EXPIRY_ALERTS_KEY = 'vaultExpiryAlerts';
 
 /** Lead-time presets (days before expiration) offered in Settings and forms. */
 export const VAULT_EXPIRY_ALERT_DAYS = [0, 1, 7, 14, 30] as const;
@@ -39,7 +39,7 @@ export type VaultExpiryStatus = {
 };
 
 export function isVaultItemType(type: string): type is VaultItemType {
-  return type === 'login' || type === 'card' || type === 'ssh-key';
+  return type === 'login' || type === 'card' || type === 'ssh-key' || type === 'identity' || type === 'wifi' || type === 'persona';
 }
 
 /** Validate a calendar ISO day `YYYY-MM-DD` (rejects impossible dates like Feb 30). */
@@ -82,7 +82,7 @@ export function vaultExpiryDay(note: {
   trackers?: Record<string, unknown>;
 }): string | null {
   if (note.type === 'card') return cardExpiryDay(note.body);
-  if (note.type === 'login' || note.type === 'ssh-key') return storedVaultExpiryDay(note.trackers);
+  if (note.type === 'login' || note.type === 'ssh-key' || note.type === 'identity' || note.type === 'wifi' || note.type === 'persona') return storedVaultExpiryDay(note.trackers);
   return null;
 }
 

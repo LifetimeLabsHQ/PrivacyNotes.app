@@ -82,7 +82,19 @@ export interface SyncBase {
    *  written before the field, or when the stamp is not known.
    *  Spec: docs/internal/plans/payload-row-binding.md (section 4) */
   a?: string;
+  /** The body of that generation, kept only while a text note holds a body
+   *  edit not yet synced, so the conflict path can merge the two sides line
+   *  by line (bodyMerge.ts). Every sync landing writes a fresh base without
+   *  it. Absent on a clean row, over `BASE_BODY_MAX_CHARS`, and on any base
+   *  written before the field. Sealed with the rest of the base at rest.
+   *  Spec: docs/contrib/sync-protocol.md */
+  b?: string;
 }
+
+/** The longest body kept as `SyncBase.b`, in UTF-16 code units. A longer
+ *  body never merges line by line; its conflict opens the dialog.
+ *  Spec: docs/contrib/sync-protocol.md */
+export const BASE_BODY_MAX_CHARS = 256_000;
 
 /**
  * A 53-bit string hash in base 36 (the cyrb53 construction, public
@@ -108,7 +120,7 @@ export function hash53(seed: number, s: string): string {
 
 /** Strings hash as they are, with no copy of a long body; anything else
  *  hashes as stable JSON under another seed, so the two never meet. */
-function fingerprint(value: unknown): string {
+export function fingerprint(value: unknown): string {
   return typeof value === 'string' ? hash53(1, value) : hash53(2, canonical(value));
 }
 
@@ -183,14 +195,16 @@ function isHealthAutoOwned(trackers: Record<string, unknown> | undefined, metric
 }
 
 /** True when a side holds a manual edit or a deliberate user clear (absent
- *  value while Health Sync provenance remembers a prior synced write). */
+ *  value while Health Sync provenance remembers a prior synced write). For
+ *  `sleep` the provenance must carry the clear mark `c`: a reader below
+ *  0.885.0 drops an hours-only `sleep`, and that gap is not the person's. */
 function isManualOrCleared(trackers: Record<string, unknown> | undefined, metric: HealthMetricId): boolean {
   const hs = isRecord(trackers?.healthSync) ? trackers.healthSync[metric] : undefined;
   const val = metric === 'sleep'
     ? (isRecord(trackers?.sleep) ? trackers.sleep.hours : undefined)
     : trackers?.[metric];
   if (val !== undefined) return !isRecord(hs) || canonical(val) !== canonical(hs.v);
-  return isRecord(hs);
+  return isRecord(hs) && (hs.c === true || metric !== 'sleep');
 }
 
 /** True when a side automatically retracted a synced metric along with its
@@ -232,6 +246,7 @@ export function trustedBase(raw: unknown, syncedNonce: string | undefined): Sync
   if (b.d !== undefined && typeof b.d !== 'string') return undefined;
   if (b.r !== undefined && typeof b.r !== 'string') return undefined;
   if (b.a !== undefined && typeof b.a !== 'string') return undefined;
+  if (b.b !== undefined && typeof b.b !== 'string') return undefined;
   if (b.k !== undefined && (b.k === null || typeof b.k !== 'object' || Array.isArray(b.k) || !Object.values(b.k).every((x) => typeof x === 'string'))) {
     return undefined;
   }

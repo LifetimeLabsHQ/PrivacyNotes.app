@@ -26,6 +26,7 @@ import { isUnsyncedLocalVault, LocalOnlyNetworkBlockedError } from './localOnly'
 import { APEX_ORIGIN } from './hosts';
 import type { LookColor } from './itemStyles';
 import { NOTE_FONTS, readCheckedTaskStyle, readLineSpacing, readNestedNumbers, type NoteFont } from './theme';
+import type { NoteFontOverride } from './noteFont';
 
 // Lightweight anon client - burn shares don't require auth.
 // persistSession: false avoids creating a duplicate GoTrueClient
@@ -64,6 +65,7 @@ export async function createBurnLink(
   readSeconds: number,
   lifetimeHours: number,
   color?: LookColor | null,
+  noteFont?: NoteFontOverride,
 ): Promise<BurnResult> {
   // Demo mode makes zero server calls. A burn link is a real row in
   // burn_notes, so the sandbox has to decline rather than write one.
@@ -91,11 +93,16 @@ export async function createBurnLink(
 
   // The sender's line spacing, typography, note background color, and reading
   // time travel along so the viewer renders the note as the sender saw it.
+  // A per-note font override wins over the sender's global Note font setting;
+  // when a note has no override, only the global bucket (serif/mono) travels,
+  // never the sender's device-local custom font list.
   const spacing = readLineSpacing();
   const rawFont = typeof document !== 'undefined' ? document.documentElement.dataset.noteFont : undefined;
-  const font: NoteFont | undefined = rawFont && rawFont !== 'sans' && (NOTE_FONTS as readonly string[]).includes(rawFont)
+  const globalFont: NoteFont | undefined = rawFont && rawFont !== 'sans' && (NOTE_FONTS as readonly string[]).includes(rawFont)
     ? (rawFont as NoteFont)
     : undefined;
+  const font: NoteFont | undefined = noteFont ? noteFont.family : globalFont;
+  const fontName = noteFont?.name || undefined;
   const nestedNumbers = readNestedNumbers();
   const checkedTaskStyle = readCheckedTaskStyle();
   const content = {
@@ -106,6 +113,7 @@ export async function createBurnLink(
     readSeconds,
     ...(color ? { color } : {}),
     ...(font ? { font } : {}),
+    ...(fontName ? { fontName } : {}),
     ...(nestedNumbers !== 'flat' ? { nestedNumbers } : {}),
     ...(checkedTaskStyle !== 'fade-strike' ? { checkedTaskStyle } : {}),
   };
@@ -183,9 +191,9 @@ export async function createBurnLink(
 export function prepareBurnPayload(
   note: LocalNote,
 ): { body: string; stripped: boolean; fields?: VaultField[] } | null {
-  // A drawing has no text a burn viewer can show.
-  // Spec: docs/internal/specs/drawing.md (section 4, no burn link)
-  if (note.type === 'drawing') return null;
+  // A drawing or template has no shareable burn payload.
+  // Spec: docs/internal/specs/drawing.md (section 4, no burn link), docs/internal/specs/templates.md
+  if (note.type === 'drawing' || note.type === 'canvas' || note.type === 'doodle' || note.type === 'template') return null;
   // A vault item's body is the JSON blob its form reads, so send the
   // labelled rows instead and let the item's own notes be the body.
   const vault = vaultContent(note);

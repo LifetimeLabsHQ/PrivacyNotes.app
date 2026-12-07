@@ -7,6 +7,7 @@ import { THEME_ICON_PX } from './customIcons';
 import { snapshotOf } from './customThemeUI';
 import { NO_TEXT_ASSIST } from './formFields';
 import { ensureLooksLoaded } from './i18n';
+import { useSpaces } from './SpacesContext';
 import type { ThemeBuilderTarget } from './notesView/useThemeBuilder';
 import * as tc from './themeCode';
 import type { CheckId, CustomTheme, MoreKey, SeedKey, ThemeCheck } from './themeCode';
@@ -30,6 +31,7 @@ import {
 import {
   Badge,
   Button,
+  ButtonRow,
   Callout,
   CloseButton,
   FIELD_CLASS,
@@ -103,6 +105,7 @@ export function ThemeBuilder({
   const { t } = useTranslation('settings');
   const { t: tLooks } = useTranslation('looks');
   const { theme: paintedMode, pickTheme } = useTheme();
+  const { isOn } = useSpaces();
   const idRef = useRef(target.id ?? newCustomThemeId());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pinned] = useState<CSSProperties>(() => {
@@ -253,7 +256,8 @@ export function ThemeBuilder({
       return;
     }
     // The screen moves to the theme's mode, as a click on a theme card does.
-    pickTheme(snapshot.mode, snapshot, target.space);
+    const writeSpace = target.space && target.space !== 'all' && !isOn(target.space) ? 'all' : target.space;
+    pickTheme(snapshot.mode, snapshot, writeSpace);
     shownMode.current = null;
     onSave(idRef.current, snapshot.code, customIcon);
     setSavedState({ code: snapshot.code, icon: customIcon });
@@ -466,7 +470,7 @@ export function ThemeBuilder({
 
           {customIcon ? (
             <div
-              className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-2 transition ${
+              className={`relative flex items-center gap-2.5 rounded-lg border px-2.5 py-2 transition ${
                 iconDragOver ? 'border-accent bg-accent/10' : 'border-divider bg-track/60'
               }`}
             >
@@ -515,7 +519,7 @@ export function ThemeBuilder({
             </div>
           ) : (
             <label
-              className={`flex w-full items-center gap-2.5 rounded-lg border border-dashed px-3 py-2.5 transition ${
+              className={`relative flex w-full items-center gap-2.5 rounded-lg border border-dashed px-3 py-2.5 transition ${
                 iconBusy
                   ? 'border-divider/60 bg-track/40 opacity-60 cursor-not-allowed'
                   : iconDragOver
@@ -641,7 +645,7 @@ export function ThemeBuilder({
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 [&>:only-child]:col-span-2">
+        <ButtonRow className="mt-3">
           {!isCleanAfterSave && (
             <Button action="cancel" onClick={onClose} className="w-full justify-center" />
           )}
@@ -671,7 +675,7 @@ export function ThemeBuilder({
               {t('appearance.custom.saveWithPro')}
             </Button>
           )}
-        </div>
+        </ButtonRow>
 
         {!authorOk && <p className="mt-1.5 text-meta text-danger">{t('appearance.custom.creditInvalid')}</p>}
         {full && <Callout tone="danger" className="mt-2">{t('appearance.custom.themeLimit', { max: CUSTOM_THEME_MAX })}</Callout>}

@@ -104,6 +104,8 @@ interface DocStats {
   tooLargeMedia: number;
   skippedLegacyDoc: number;
   skippedEncrypted: number;
+  /** Files a cap left part of, named in the import log. */
+  leftOut: string[];
 }
 
 interface DocOutput {
@@ -113,6 +115,8 @@ interface DocOutput {
   hadFormatting: boolean;
   tableCount: number;
   hadChecklist: boolean;
+  /** `MAX_ODT_COL_REPEAT` left repeated table cells of this file out; the import says so. */
+  truncated?: true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -508,8 +512,16 @@ async function parseDocxZip(
       return out;
     };
 
+    // Content controls, insertions and smart tags are read in place with a list of their own, not one call per level:
+    // thousands of them nested in a stranger's file overflowed the call stack and failed the import.
     const walkChildren = async (container: Element): Promise<void> => {
-      for (const ch of childElements(container)) {
+      const todo = childElements(container).reverse();
+      const readInPlace = (el: Element) => {
+        const kids = childElements(el);
+        for (let i = kids.length - 1; i >= 0; i--) todo.push(kids[i]!);
+      };
+      while (todo.length > 0) {
+        const ch = todo.pop()!;
         const ln = localName(ch);
         if (ln === 'r') {
           text += await renderRun(ch, baseMarks);
@@ -536,9 +548,9 @@ async function parseDocxZip(
             continue;
           }
           const sdtContent = firstChild(ch, 'sdtContent');
-          if (sdtContent) await walkChildren(sdtContent);
+          if (sdtContent) readInPlace(sdtContent);
         } else if (ln === 'ins' || ln === 'smartTag') {
-          await walkChildren(ch);
+          readInPlace(ch);
         }
       }
     };
@@ -598,15 +610,8 @@ async function parseDocxZip(
     }
   };
 
-  const processBlock = async (el: Element): Promise<void> => {
+  const processLeafBlock = async (el: Element): Promise<void> => {
     const ln = localName(el);
-    if (ln === 'sdt') {
-      const content = firstChild(el, 'sdtContent');
-      if (content) {
-        for (const child of childElements(content)) await processBlock(child);
-      }
-      return;
-    }
 
     if (ln === 'tbl') {
       flushList();
@@ -642,7 +647,8 @@ async function parseDocxZip(
       const numIdEl = firstChild(numPr, 'numId');
       const ilvlEl = firstChild(numPr, 'ilvl');
       numId = numIdEl ? attr(numIdEl, 'val') : null;
-      ilvl = ilvlEl ? Math.max(0, Number.parseInt(attr(ilvlEl, 'val') ?? '0', 10) || 0) : 0;
+      // Word's list levels run 0 to 8; the level sets the indent of each line.
+      ilvl = ilvlEl ? Math.min(8, Math.max(0, Number.parseInt(attr(ilvlEl, 'val') ?? '0', 10) || 0)) : 0;
       if (numId === '0') numId = null;
     }
 
@@ -735,6 +741,22 @@ async function parseDocxZip(
       blocks.push(applyAlignment(guarded, align));
     }
     for (const img of images) blocks.push(img);
+  };
+
+  // Content controls are opened in place with a list of their own, not one call per level: thousands of them nested
+  // in a stranger's file overflowed the call stack and failed the import.
+  const processBlock = async (el: Element): Promise<void> => {
+    const todo = [el];
+    while (todo.length > 0) {
+      const cur = todo.pop()!;
+      if (localName(cur) !== 'sdt') {
+        await processLeafBlock(cur);
+        continue;
+      }
+      const content = firstChild(cur, 'sdtContent');
+      const kids = content ? childElements(content) : [];
+      for (let i = kids.length - 1; i >= 0; i--) todo.push(kids[i]!);
+    }
   };
 
   for (const child of childElements(bodyEl)) {
@@ -876,6 +898,9 @@ function collectOdtListStyles(doc: Document, map: Map<string, Map<number, 'order
   }
 }
 
+/** How deep ODT lists nest before the deeper ones continue the item they sit in; a list style defines 10 levels. */
+const ODT_LIST_NEST_CAP = 64;
+
 async function parseOdtZip(
   zip: JSZip,
   fallbackIso: string,
@@ -912,13 +937,19 @@ async function parseOdtZip(
 
   let hadFormatting = false;
   let tableCount = 0;
+  let truncated = false;
 
-  const renderInline = async (
+  // An inline element the walk below steps into: its marks, the next child to read, its text so far, and the target
+  // when it is a link (its text becomes the label).
+  type InlineFrame = { el: Element; marks: InlineMarks; next: number; out: string; href: string | null };
+
+  /** A leaf's text, or the frame of an element whose children are read next. */
+  const openInline = async (
     node: Node,
     inherited: InlineMarks,
     inTableCell: boolean,
     images: string[],
-  ): Promise<string> => {
+  ): Promise<string | InlineFrame> => {
     if (node.nodeType === 3) {
       const val = node.nodeValue ?? '';
       return val ? formatInlineRun(val, inherited, inTableCell) : '';
@@ -947,14 +978,7 @@ async function parseOdtZip(
       return '';
     }
 
-    if (ln === 'a') {
-      const href = attr(el, 'href') ?? '';
-      let label = '';
-      for (let i = 0; i < el.childNodes.length; i++) {
-        label += await renderInline(el.childNodes[i]!, inherited, inTableCell, images);
-      }
-      return formatLink(label, href);
-    }
+    if (ln === 'a') return { el, marks: inherited, next: 0, out: '', href: attr(el, 'href') ?? '' };
 
     if (ln === 'span') {
       const styleName = attr(el, 'style-name');
@@ -970,42 +994,84 @@ async function parseOdtZip(
       ) {
         hadFormatting = true;
       }
-      const merged: InlineMarks = { ...inherited, ...resolved.marks };
-      let out = '';
-      for (let i = 0; i < el.childNodes.length; i++) {
-        out += await renderInline(el.childNodes[i]!, merged, inTableCell, images);
-      }
-      return out;
+      return { el, marks: { ...inherited, ...resolved.marks }, next: 0, out: '', href: null };
     }
 
     // Skip notes/annotations metadata wrappers cleanly; walk other inline containers.
     if (ln === 'note-citation') return '';
-    let out = '';
-    for (let i = 0; i < el.childNodes.length; i++) {
-      out += await renderInline(el.childNodes[i]!, inherited, inTableCell, images);
+    return { el, marks: inherited, next: 0, out: '', href: null };
+  };
+
+  // Walked with a stack of its own, not one call per level: spans or links nested thousands deep in a stranger's
+  // file overflowed the call stack and failed the import. The text is the same, in the same order.
+  const renderInline = async (
+    node: Node,
+    inherited: InlineMarks,
+    inTableCell: boolean,
+    images: string[],
+  ): Promise<string> => {
+    const stack: InlineFrame[] = [];
+    let result = '';
+    const emit = (text: string) => {
+      const top = stack[stack.length - 1];
+      if (top) top.out += text;
+      else result += text;
+    };
+    const step = async (n: Node, marks: InlineMarks) => {
+      const opened = await openInline(n, marks, inTableCell, images);
+      if (typeof opened === 'string') emit(opened);
+      else stack.push(opened);
+    };
+    await step(node, inherited);
+    while (stack.length > 0) {
+      const top = stack[stack.length - 1]!;
+      if (top.next < top.el.childNodes.length) {
+        await step(top.el.childNodes[top.next++]!, top.marks);
+        continue;
+      }
+      stack.pop();
+      emit(top.href === null ? top.out : formatLink(top.out, top.href));
     }
-    return out;
+    return result;
   };
 
   const renderOdtTable = async (tableEl: Element): Promise<string> => {
     const rows: string[][] = [];
     const fills: (string | null)[][] = [];
     const rowEls: Element[] = [];
-    const collectRows = (parent: Element) => {
-      for (const ch of childElements(parent)) {
-        const ln = localName(ch);
-        if (ln === 'table-row') rowEls.push(ch);
-        else if (ln === 'table-header-rows' || ln === 'table-row-group') collectRows(ch);
+    // Row groups are opened in place on a list, not one call per level: thousands nested overflowed the stack.
+    const todo = childElements(tableEl).reverse();
+    while (todo.length > 0) {
+      const ch = todo.pop()!;
+      const ln = localName(ch);
+      if (ln === 'table-row') rowEls.push(ch);
+      else if (ln === 'table-header-rows' || ln === 'table-row-group') {
+        const kids = childElements(ch);
+        for (let i = kids.length - 1; i >= 0; i--) todo.push(kids[i]!);
       }
-    };
-    collectRows(tableEl);
+    }
 
+    const MAX_ODT_COL_REPEAT = 64;
     for (const rowEl of rowEls) {
       const cells: string[] = [];
       const rowFills: (string | null)[] = [];
-      for (const cellEl of childElements(rowEl, 'table-cell')) {
+      const rawCells = childElements(rowEl).filter((ch) => {
+        const ln = localName(ch);
+        return ln === 'table-cell' || ln === 'covered-table-cell';
+      });
+      for (let ci = 0; ci < rawCells.length; ci++) {
+        const cellEl = rawCells[ci]!;
+        const ln = localName(cellEl);
+        const repRaw = Number.parseInt(attr(cellEl, 'number-columns-repeated') ?? '1', 10);
+        const repeat = Number.isFinite(repRaw) && repRaw > 1 ? Math.min(repRaw, MAX_ODT_COL_REPEAT) : 1;
+        if (ln === 'covered-table-cell') {
+          for (let k = 0; k < repeat; k++) {
+            cells.push('');
+            rowFills.push(null);
+          }
+          continue;
+        }
         const style = resolveOdtStyle(styles, attr(cellEl, 'style-name'));
-        rowFills.push(style.fill);
         const parts: string[] = [];
         for (const p of childElements(cellEl, 'p')) {
           const images: string[] = [];
@@ -1016,7 +1082,14 @@ async function parseOdtZip(
           const combined = [line.trim(), ...images].filter(Boolean).join(' ');
           if (combined) parts.push(combined);
         }
-        cells.push(parts.join('<br>'));
+        const cellText = parts.join('<br>');
+        const count = !cellText && !style.fill && ci === rawCells.length - 1 ? 1 : repeat;
+        // Blank repeats past the cap drop nothing a person wrote; a cell with text or a fill does.
+        if ((cellText || style.fill) && repRaw > MAX_ODT_COL_REPEAT) truncated = true;
+        for (let k = 0; k < count; k++) {
+          cells.push(cellText);
+          rowFills.push(style.fill);
+        }
       }
       if (cells.length > 0) {
         rows.push(cells);
@@ -1046,8 +1119,10 @@ async function parseOdtZip(
     outLines: string[],
   ): Promise<void> => {
     const styleName = attr(listEl, 'style-name') ?? inheritedStyleName;
-    const kind = styleName ? listStyles.get(styleName)?.get(depth + 1) ?? 'bullet' : 'bullet';
-    const indent = '  '.repeat(depth);
+    // ODT list levels run 1 to 10; deeper nesting keeps the deepest indent.
+    const level = Math.min(depth, 9);
+    const kind = styleName ? listStyles.get(styleName)?.get(level + 1) ?? 'bullet' : 'bullet';
+    const indent = '  '.repeat(level);
     let counter = 0;
 
     for (const itemEl of childElements(listEl, 'list-item')) {
@@ -1055,7 +1130,13 @@ async function parseOdtZip(
       const marker = kind === 'ordered' ? `${counter}. ` : '- ';
       let wroteFirst = false;
 
-      for (const ch of childElements(itemEl)) {
+      // Past ODT_LIST_NEST_CAP the deeper lists are walked here, with no further call: each level of nesting was one
+      // more frame of the stack, and a stranger file of thousands of levels overflowed it. Their paragraphs, in
+      // document order, continue this item.
+      const flat = depth + 1 >= ODT_LIST_NEST_CAP;
+      const todo = childElements(itemEl).reverse();
+      while (todo.length > 0) {
+        const ch = todo.pop()!;
         const ln = localName(ch);
         if (ln === 'p' || ln === 'h') {
           const images: string[] = [];
@@ -1072,6 +1153,12 @@ async function parseOdtZip(
             outLines.push(`${indent}  ${img}`);
             wroteFirst = true;
           }
+        } else if (ln === 'list' && flat) {
+          // One push each: a spread of an item's children is one argument each, and too many overflow the stack too.
+          for (const item of childElements(ch, 'list-item').reverse()) {
+            const kids = childElements(item);
+            for (let i = kids.length - 1; i >= 0; i--) todo.push(kids[i]!);
+          }
         } else if (ln === 'list') {
           await renderList(ch, depth + 1, styleName, outLines);
         }
@@ -1079,11 +1166,16 @@ async function parseOdtZip(
     }
   };
 
+  // Sections are read in place with a list of their own, not one call per level: sections nested thousands deep in a
+  // stranger's file overflowed the call stack and failed the import.
   const walkBlocks = async (container: Element): Promise<void> => {
-    for (const ch of childElements(container)) {
+    const todo = childElements(container).reverse();
+    while (todo.length > 0) {
+      const ch = todo.pop()!;
       const ln = localName(ch);
       if (ln === 'section') {
-        await walkBlocks(ch);
+        const kids = childElements(ch);
+        for (let i = kids.length - 1; i >= 0; i--) todo.push(kids[i]!);
         continue;
       }
 
@@ -1156,6 +1248,7 @@ async function parseOdtZip(
     hadFormatting,
     tableCount,
     hadChecklist: false,
+    ...(truncated ? { truncated: true as const } : {}),
   };
 }
 
@@ -1182,6 +1275,7 @@ function recordDocNote(
   dirPaths: Set<string>,
   stats: DocStats,
 ): void {
+  if (output.truncated) stats.leftOut.push(fileName);
   if (!output.body.trim()) return;
   stats.docCount++;
   if (output.hadFormatting) stats.formattedDocs++;
@@ -1232,6 +1326,7 @@ async function parseDocumentsRaw(
     tooLargeMedia: 0,
     skippedLegacyDoc: 0,
     skippedEncrypted: 0,
+    leftOut: [],
   };
 
   const budget = new ImportBudget();
@@ -1364,6 +1459,7 @@ async function parseDocumentsRaw(
   if (stats.skippedEncrypted > 0) {
     warnings.push(msg('skippedEncrypted', { count: stats.skippedEncrypted }));
   }
+  for (const name of stats.leftOut) warnings.push(i18n.t('importLog:shared.partLeftOut', { file: name }));
 
   return {
     notes,

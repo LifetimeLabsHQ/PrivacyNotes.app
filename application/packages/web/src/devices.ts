@@ -40,7 +40,7 @@ import { signInStamp, signedOutSince } from './liveSignIn';
 import { onLocalDataKeyCleared, onLocalDataKeyReplaced } from './localKey';
 import { isRecord } from './isRecord';
 import { db } from './db';
-import { FREE_BASE_STORAGE_BYTES, PRO_BASE_STORAGE_BYTES } from './pricing';
+import { FREE_BASE_STORAGE_BYTES, FREE_MAX_NOTES, PRO_BASE_STORAGE_BYTES, PRO_MAX_NOTES } from './pricing';
 import { VERSION } from './version';
 
 const DEVICE_SECRET_KEY = 'privacynotes.deviceSecret';
@@ -104,6 +104,7 @@ type TauriWindow = Window & {
 };
 
 export function detectPlatform(): Platform {
+  if (typeof window === 'undefined') return 'web';
   const w = window as TauriWindow;
   if (w.__TAURI__ || w.__TAURI_INTERNALS__) {
     // The build knows what it is; the browser only has opinions. Tauri sets
@@ -1419,9 +1420,9 @@ export class QuotaUnavailableError extends Error {
   }
 }
 
-// Spec: docs/internal/pro-features.md (Free: 50 MB combined, 10k notes; Pro: 1 GB combined, 10k notes)
-const FALLBACK_FREE = { maxNotes: 10000, maxTotalBytes: FREE_BASE_STORAGE_BYTES, maxImageBytes: FREE_BASE_STORAGE_BYTES };
-const FALLBACK_PRO = { maxNotes: 10000, maxTotalBytes: PRO_BASE_STORAGE_BYTES, maxImageBytes: PRO_BASE_STORAGE_BYTES };
+// Spec: docs/internal/pro-features.md (Free: 50 MB combined, 10k items; Pro: 1 GB combined, 100k items)
+const FALLBACK_FREE = { maxNotes: FREE_MAX_NOTES, maxTotalBytes: FREE_BASE_STORAGE_BYTES, maxImageBytes: FREE_BASE_STORAGE_BYTES };
+const FALLBACK_PRO = { maxNotes: PRO_MAX_NOTES, maxTotalBytes: PRO_BASE_STORAGE_BYTES, maxImageBytes: PRO_BASE_STORAGE_BYTES };
 
 /**
  * Fetch quota usage + dynamic limits from the server.
@@ -1481,7 +1482,7 @@ export async function fetchQuotaUsage(
       throw new QuotaUnavailableError('malformed status response');
     }
     const limits = {
-      maxNotes: (r.max_notes as number) ?? FALLBACK_PRO.maxNotes,
+      maxNotes: (r.max_notes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxNotes,
       maxTotalBytes: (r.max_total_bytes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxTotalBytes,
       maxImageBytes: (r.max_image_bytes as number) ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxImageBytes,
     };
@@ -1536,7 +1537,7 @@ export async function fetchQuotaUsage(
   } else {
     const row = Array.isArray(fallbackRes.data) ? fallbackRes.data[0] : fallbackRes.data;
     limits = {
-      maxNotes: (row as Record<string, number>)?.max_notes ?? FALLBACK_PRO.maxNotes,
+      maxNotes: (row as Record<string, number>)?.max_notes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxNotes,
       maxTotalBytes: (row as Record<string, number>)?.max_total_bytes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxTotalBytes,
       maxImageBytes: (row as Record<string, number>)?.max_image_bytes ?? (isPro ? FALLBACK_PRO : FALLBACK_FREE).maxImageBytes,
     };

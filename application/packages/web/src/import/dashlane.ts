@@ -155,7 +155,7 @@ function payments(items: ManagerItems, t: Table): void {
  *  personal info becomes a note with its filled columns. */
 function personalInfo(items: ManagerItems, t: Table): void {
   const cell = cellOf(t);
-  const PLACED = ['type', 'item_name', 'title', 'first_name', 'middle_name', 'last_name', 'login', 'email', 'phone_number', 'address', 'city', 'state', 'zip', 'country'];
+  const PLACED = ['type', 'item_name', 'title', 'first_name', 'middle_name', 'last_name', 'date_of_birth', 'login', 'email', 'phone_number', 'address', 'city', 'state', 'zip', 'country'];
   for (const r of t.rows) {
     if (cell(r, 'type').trim() !== 'name') {
       rowAsNote(items, t, r, cell(r, 'item_name') || cell(r, 'type'), ['type', 'item_name']);
@@ -166,6 +166,7 @@ function personalInfo(items: ManagerItems, t: Table): void {
       firstName: cell(r, 'first_name'),
       middleName: cell(r, 'middle_name'),
       lastName: cell(r, 'last_name'),
+      birthDate: cell(r, 'date_of_birth'),
       username: cell(r, 'login'),
       email: cell(r, 'email'),
       phone: cell(r, 'phone_number'),

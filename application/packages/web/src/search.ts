@@ -15,7 +15,10 @@ import {
 import { perfSpan } from './perf';
 import { contactSearchText, parseContactBody } from './contactBody';
 import { parseScene, sceneText } from './drawing/scene';
-import { cardExtrasOf, isPublicField, loginExtrasOf, sshExtrasOf } from './loginExtras';
+import { canvasText } from './canvas/doc';
+import { cardExtrasOf, identityExtrasOf, isPublicField, loginExtrasOf, personaExtrasOf, sshExtrasOf, wifiExtrasOf } from './loginExtras';
+import { parsePersonaBody, personaSearchText } from './personaBody';
+import { identitySearchText, parseIdentityBody } from './identityBody';
 import { withoutDoodleData } from './doodle/doodleFence';
 import { readLocation } from './noteLocation';
 import { effectiveNoteTags } from './inlineTags';
@@ -83,6 +86,10 @@ export function indexedBodyText(n: LocalNote): string {
     const scene = parseScene(n.body);
     return scene ? sceneText(scene) : '';
   }
+  // A Canvas indexes readable node labels, cards, checklists, and links, never raw JSON.
+  if (n.type === 'canvas') return canvasText(n.body);
+  // A standalone Doodle holds freehand strokes with no text to search.
+  if (n.type === 'doodle') return '';
   // A type this build does not know is opaque: its body is neither indexed
   // nor kept for the find bar, so a field a newer pillar keeps private is
   // not searchable on a build that cannot read it.
@@ -93,8 +100,20 @@ export function indexedBodyText(n: LocalNote): string {
     return notes ? `${url} ${notes}` : url;
   }
   // A doodle block's text is stroke data, never words.
-  if (n.type !== 'login' && n.type !== 'card' && n.type !== 'ssh-key') return withoutDoodleData(n.body);
+  if (n.type !== 'login' && n.type !== 'card' && n.type !== 'ssh-key' && n.type !== 'identity' && n.type !== 'wifi' && n.type !== 'persona') return withoutDoodleData(n.body);
   try {
+    // A persona indexes its names, username, email, city and company, and its
+    // custom fields' names; never the PIN or a security answer.
+    // Spec: docs/contrib/personas.md (section 4.3)
+    if (n.type === 'persona') {
+      const extras = personaExtrasOf(n.trackers).fields.flatMap((f) => (isPublicField(f) ? [f.label, f.value] : [f.label]));
+      return [personaSearchText(parsePersonaBody(n.body)), ...extras].filter(Boolean).join(' ');
+    }
+    if (n.type === 'identity') {
+      const e = identityExtrasOf(n.trackers);
+      const extras = e.fields.flatMap((f) => (isPublicField(f) ? [f.label, f.value] : [f.label]));
+      return [identitySearchText(parseIdentityBody(n.body)), ...extras].filter(Boolean).join(' ');
+    }
     const d = JSON.parse(n.body);
     if (n.type === 'login') {
       // Extra websites and custom field names are searchable; a field's
@@ -109,6 +128,11 @@ export function indexedBodyText(n: LocalNote): string {
       const e = cardExtrasOf(n.trackers);
       const extras = e.fields.flatMap((f) => (isPublicField(f) ? [f.label, f.value] : [f.label]));
       return [d.cardholderName ?? '', d.notes ?? '', ...extras].join(' ');
+    }
+    if (n.type === 'wifi') {
+      const e = wifiExtrasOf(n.trackers);
+      const extras = e.fields.flatMap((f) => (isPublicField(f) ? [f.label, f.value] : [f.label]));
+      return [d.ssid ?? '', d.security ?? '', d.notes ?? '', ...extras].join(' ');
     }
     const e = sshExtrasOf(n.trackers);
     const extras = e.fields.flatMap((f) => (isPublicField(f) ? [f.label, f.value] : [f.label]));

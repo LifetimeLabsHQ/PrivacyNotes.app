@@ -3,15 +3,15 @@
  *
  * Manages per-computer sealed settings (`bridgeStore.ts`), scope (Agent folder
  * locked in, notes outside folders, extra folders, or all notes), per-action
- * switches (Read, Add notes, Move and tag, Edit notes, Move to trash), the
- * three plain safety lines, the tray hint, and the newest 50 activity rows.
+ * switches (Read, Add notes, Organize, Pictures, Edit notes, Move to trash),
+ * the three plain safety lines, the tray hint, and the newest 50 activity rows.
  *
  * Shown only when `localAccessShown()` and never in demo mode (L12, L16).
  * Works on local-only vaults without needing a server connection.
  *
- * Spec: docs/internal/plans/cli-local-access.md (sections 5.1, 5.7, 6)
+ * Spec: docs/internal/specs/cli-local-access.md (sections 5.1, 5.7, 6)
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import { folderNamePath, type FolderDef } from './folders';
@@ -19,6 +19,7 @@ import {
   BookOpen,
   Download,
   Folder,
+  Image as ImageIcon,
   Laptop,
   PencilSimple,
   Plus,
@@ -49,9 +50,10 @@ import {
 import { useProGate } from './ui/proGate';
 import { proUnlocked } from './demo';
 import type { UserSettings } from './userSettingsShape';
-import { BRIDGE_UI_LOG_LIMIT } from './bridge/bridgeLimits';
+import { BRIDGE_UI_LOG_LIMIT, BRIDGE_UI_LOG_WRITE_SHARE } from './bridge/bridgeLimits';
 import { defaultBridgeSettings, effectiveBridgeSettings, type BridgeSettings } from './bridge/bridgePolicy';
 import {
+  capBridgeLog,
   clearBridgeLog,
   readBridgeLog,
   readBridgeSettings,
@@ -86,6 +88,9 @@ const METHOD_LABEL: Record<string, string> = {
   'notes.search': 'search',
   'notes.read': 'cat',
   'folders.list': 'folders',
+  'folders.create': 'folders create',
+  'folders.rename': 'folders rename',
+  'folders.delete': 'folders rm',
   'tags.list': 'tags',
   'notes.create': 'save',
   'notes.move': 'mv',
@@ -93,6 +98,8 @@ const METHOD_LABEL: Record<string, string> = {
   'notes.edit': 'edit',
   'notes.trash': 'rm',
   'notes.restore': 'restore',
+  'notes.readImage': 'image',
+  'notes.attachImage': 'attach',
 };
 
 export function LocalAccessCard({
@@ -116,9 +123,15 @@ export function LocalAccessCard({
   const [log, setLog] = useState<BridgeLogEntry[]>([]);
   const [busy, setBusy] = useState(false);
 
+  // Each write from this card bumps it. A reload that read before a write
+  // (an answered agent call ticks one) keeps the newer card state: its late
+  // `on: true` would show local access on again after a switch-off, and the
+  // next switch would store it (S6-12).
+  const writes = useRef(0);
   const loadState = useCallback(async () => {
+    const at = writes.current;
     const [s, l] = await Promise.all([readBridgeSettings(account), readBridgeLog(account)]);
-    setStored(s);
+    if (writes.current === at) setStored(s);
     setLog(l);
   }, [account]);
 
@@ -146,6 +159,7 @@ export function LocalAccessCard({
   }, [settings.folders]);
 
   const saveAndSync = useCallback(async (next: BridgeSettings, sync = false) => {
+    writes.current += 1;
     setStored(next);
     await writeBridgeSettings(account, next);
     if (sync) await bridgeState?.syncListener({ manual: true });
@@ -230,8 +244,9 @@ export function LocalAccessCard({
         ? <Badge tone="danger">{t('cli.localStatusError')}</Badge>
         : null;
 
-  // `appendBridgeLog` stores newest entries first (index 0).
-  const recentLog = log.slice(0, BRIDGE_UI_LOG_LIMIT);
+  // `appendBridgeLog` stores newest entries first (index 0). Part of the rows
+  // is held for the newest changes, so read calls cannot hide them (5.7).
+  const recentLog = capBridgeLog(log, BRIDGE_UI_LOG_LIMIT, BRIDGE_UI_LOG_WRITE_SHARE);
 
   return (
     <section className="mx-auto max-w-3xl space-y-4 rounded-xl border border-divider bg-surface-2 p-4">
@@ -381,8 +396,19 @@ export function LocalAccessCard({
                   icon={<Tag />}
                   label={t('cli.localActOrganize')}
                   labelClassName={ROW_TITLE}
+                  description={t('cli.localActOrganizeHelp')}
                   checked={effective.can.organize}
                   onChange={(organize) => void saveAndSync({ ...effective, can: { ...effective.can, organize } })}
+                />
+              </div>
+              <div className="px-3.5 py-2.5">
+                <Switch
+                  icon={<ImageIcon />}
+                  label={t('cli.localActPictures')}
+                  labelClassName={ROW_TITLE}
+                  description={t('cli.localActPicturesHelp')}
+                  checked={effective.can.pictures}
+                  onChange={(pictures) => void saveAndSync({ ...effective, can: { ...effective.can, pictures } })}
                 />
               </div>
               <div className="px-3.5 py-2.5">
@@ -445,7 +471,7 @@ export function LocalAccessCard({
               {recentLog.map((entry, idx) => {
                 const label = METHOD_LABEL[entry.method] ?? entry.method;
                 const target = entry.ids.length === 1
-                  ? noteTitles.get(entry.ids[0]!) ?? entry.ids[0]!.slice(0, 8)
+                  ? noteTitles.get(entry.ids[0]!) ?? folderPaths.get(entry.ids[0]!) ?? entry.ids[0]!.slice(0, 8)
                   : entry.ids.length > 1
                     ? t('settings:danger.unsyncedNotes', { count: entry.ids.length })
                     : entry.count !== undefined

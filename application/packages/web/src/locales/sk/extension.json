@@ -8,7 +8,8 @@
     "commandGenerate": "Vygenerovať heslo a skopírovať ho",
     "commandSaveBookmark": "Uložiť stránku ako záložku",
     "commandSaveTabs": "Uložiť otvorené karty ako záložky",
-    "commandNewNote": "Napísať novú poznámku"
+    "commandNewNote": "Napísať novú poznámku",
+    "commandAddLogin": "Pridať prihlasovacie údaje pre túto stránku"
   },
   "menu": {
     "savePageNote": "Uložiť stránku ako poznámku",
@@ -99,7 +100,7 @@
     "none": "Pre tento web nemáš žiadne prihlasovacie údaje.",
     "off": "Prihlasovacie údaje sú pre tento prehliadač vypnuté. Zapni Trezor, keď ho budeš pripájať.",
     "copyCode": "Kopírovať kód 2FA",
-    "fill": "Vyplniť",
+    "fill": "Automaticky vyplniť",
     "usernameCopied": "Používateľské meno skopírované",
     "passwordCopied": "Heslo skopírované",
     "codeCopied": "Kód 2FA skopírovaný",
@@ -109,9 +110,13 @@
     "search": "Hľadať vo všetkých prihlasovacích údajoch",
     "noMatch": "Žiadne prihlasovacie údaje sa nezhodujú.",
     "openSite": "Otvoriť web",
+    "savedFor": "Uložené pre {{site}}",
     "duplicate": "Pre tento web už máš prihlasovacie údaje s týmto používateľským menom.",
     "editTitle": "Upraviť prihlasovacie údaje",
-    "saved": "Zmeny sú uložené."
+    "saved": "Zmeny sú uložené.",
+    "scanQrTab": "Naskenovať QR na stránke",
+    "qrDropPasteHint": "Snímku obrazovky s QR kódom môžeš aj pretiahnuť alebo vložiť.",
+    "qrReadFailed": "Nenašiel sa žiadny čitateľný QR kód 2FA. Skontroluj, či je QR kód na stránke viditeľný, alebo vlož snímku obrazovky."
   },
   "account": {
     "confirmDisconnect": "Odpojiť?",
@@ -155,13 +160,21 @@
     "expiryCopied": "Platnosť skopírovaná",
     "cvvCopied": "Bezpečnostný kód skopírovaný",
     "publicKeyCopied": "Verejný kľúč skopírovaný",
+    "nameCopied": "Meno skopírované",
+    "emailCopied": "E-mail skopírovaný",
+    "phoneCopied": "Telefón skopírovaný",
+    "addressCopied": "Adresa skopírovaná",
     "autoLock": "Automatické zamknutie",
-    "lockHeader": "Zamknúť trezor po",
     "clearClipboard": "Vymazať schránku",
     "unlockToCopy": "Odomkni a kopíruj",
     "omniboxDefault": "Hľadať %s v trezore PrivacyNotes",
     "omniboxUnlock": "Odomkni PrivacyNotes a hľadaj",
     "moreOptions": "Ďalšie možnosti",
+    "waitingForApp": "Čaká sa na aplikáciu",
+    "waitingForAppTitle_one": "1 zmena čaká na PrivacyNotes",
+    "waitingForAppTitle_few": "{{count}} zmeny čakajú na PrivacyNotes",
+    "waitingForAppTitle_other": "{{count}} zmien čaká na PrivacyNotes",
+    "waitingForAppBody": "Otvor PrivacyNotes na ktoromkoľvek zariadení a dokonči synchronizáciu do trezora a ostatných prehliadačov.",
     "editNotSaved": "Tvoja zmena v položke {{name}} sa nedostala do Trezora, takže prihlasovacie údaje majú pôvodné hodnoty. Uprav ich znova a zmenu ulož.",
     "editCustomFieldsHelp": "Nové polia sa pridajú pri najbližšej synchronizácii. Existujúce polia zostávajú v PrivacyNotes.",
     "customFieldTooLong": "Názov vlastného poľa (max. 200) alebo jeho hodnota (max. 4 000) je príliš dlhá."
@@ -169,6 +182,10 @@
   "cards": {
     "addTitle": "Pridať kartu",
     "editTitle": "Upraviť kartu"
+  },
+  "identities": {
+    "addTitle": "Pridať identitu",
+    "editTitle": "Upraviť identitu"
   },
   "ssh": {
     "addTitle": "Pridať SSH kľúč",
@@ -190,7 +207,8 @@
     "notSet": "Nenastavené",
     "addressBar": "Hľadať v trezore z panela s adresou",
     "change": "Zmeniť skratky",
-    "changeHint": "Klávesy si pamätá tvoj prehliadač. Zmeň ich tam alebo priraď klávesy skratke, ktorá žiadne nemá.",
+    "changeHint": "Skratky spravuj alebo nastav v prehliadači.",
+    "macOptionHint": "Na Macu skratky s klávesom Option píšu symboly, keď je aktívne textové pole. Prepni radšej na Control+Shift.",
     "loginHint": "<key/> vyplní tieto prihlasovacie údaje. Na stránke bez poľa na prihlásenie skopíruje používateľské meno, potom heslo.",
     "loginHintMany": "<key/> vyplní prihlasovacie údaje na vrchu zoznamu.<br/>Stlač znova do 3 sekúnd a vyplnia sa ďalšie."
   },
@@ -203,6 +221,7 @@
     "copyFailed": "Nepodarilo sa skopírovať",
     "loginSaved": "Prihlasovacie údaje uložené",
     "cardSaved": "Karta uložená",
+    "identitySaved": "Identita uložená",
     "sshSaved": "SSH kľúč uložený",
     "vaultNextSync": "Zobrazí sa v Trezore pri najbližšej synchronizácii",
     "noteSaved": "Poznámka uložená",
@@ -214,13 +233,20 @@
     "notFilled": "Nevyplnené",
     "couldNot": "Nepodarilo sa vyplniť",
     "nothing": "Na tejto stránke nie je pole na prihlásenie",
+    "nothingIdentity": "Na tejto stránke nie sú žiadne zodpovedajúce polia formulára",
     "signup": "Tento formulár žiada nové heslo",
     "insecure": "Táto stránka nie je zabezpečená (http)",
     "otherAccount": "Stránka žiada iný účet",
     "tooLong": "Pole na stránke je príliš krátke",
     "copyInstead": "Namiesto toho skopíruj hodnoty",
     "usernameOnly": "Používateľské meno vyplnené",
-    "usernameOnlyNext": "Pre heslo znova vyber Vyplniť"
+    "usernameOnlyNext": "Pre heslo znova vyber Vyplniť",
+    "pageChanged": "Stránka sa zmenila. Otvor okno znova.",
+    "nowShowing": "Teraz sa zobrazuje {{site}}",
+    "mismatchTitle": "Vyplniť na {{site}}?",
+    "mismatchBody": "Tieto prihlasovacie údaje sú uložené pre {{saved}}. Vyplň ich iba vtedy, ak dôveruješ {{site}}.",
+    "mismatchBodyNoUrl": "Tieto prihlasovacie údaje nemajú uloženú webovú stránku. Vyplň ich iba vtedy, ak dôveruješ {{site}}.",
+    "fillAnyway": "Napriek tomu vyplniť"
   },
   "settings": {
     "codes": "Kódy 2FA",
@@ -230,9 +256,45 @@
     "iconsHelp": "Cez náš proxy server: vidí doménu, nikdy nie teba.",
     "disconnect": "Odpojiť rozšírenie",
     "biometric": "Biometrické odomknutie",
+    "biometricAuto": "Spýtať sa pri otvorení",
+    "biometricAutoHelp": "Spustiť biometrické odomknutie, keď sa otvorí zamknuté vyskakovacie okno.",
     "biometricPin": "Na nastavenie zadaj svoj PIN.",
     "biometricPasscode": "Na nastavenie zadaj svoj prístupový kód.",
-    "biometricOff": "Biometrické odomknutie je vypnuté"
+    "biometricOff": "Biometrické odomknutie je vypnuté",
+    "biometricRedo": "Biometrické odomknutie treba nastaviť znova. Znova ho zapni v Nastaveniach.",
+    "inlineMenu": "Ponuka automatického vypĺňania v poliach",
+    "inlineMenuFocus": "Keď je pole vybraté",
+    "inlineMenuClick": "Po kliknutí na ikonu",
+    "autofillOnPageLoad": "Automaticky vyplniť pri načítaní stránky",
+    "autofillOnPageLoadDesc": "Po otvorení stránky automaticky vyplní zodpovedajúce prihlasovacie údaje.",
+    "askToSaveLogins": "Ponúkať uloženie prihlasovacích údajov",
+    "askToSaveLoginsDesc": "Ponúkne uloženie nových prihlasovacích údajov, keď sa prihlásiš alebo zaregistruješ.",
+    "askToUpdatePasswords": "Ponúkať aktualizáciu hesiel",
+    "askToUpdatePasswordsDesc": "Ponúkne aktualizáciu prihlasovacích údajov, keď zmeníš ich heslo.",
+    "copyTotpOnFill": "Kopírovať kód 2FA po automatickom vyplnení",
+    "copyTotpOnFillDesc": "Pri vypĺňaní prihlasovacích údajov skopíruje aktuálny kód 2FA do schránky.",
+    "neverSaveDomains": "Nikdy neukladať na týchto stránkach"
+  },
+  "inline": {
+    "listLabel": "Návrhy automatického vypĺňania PrivacyNotes",
+    "viewItem": "Zobraziť položku",
+    "suggestedPassword": "Navrhované heslo",
+    "fillPassword": "Vyplniť heslo",
+    "saveGenerated": "Uložiť prihlasovacie údaje do PrivacyNotes",
+    "httpWarning": "Nešifrovaná stránka HTTP"
+  },
+  "notify": {
+    "saveTitle": "Uložiť tieto prihlasovacie údaje?",
+    "updateTitle": "Aktualizovať uložené heslo?",
+    "unlockTitle": "Odomknúť PrivacyNotes a uložiť tieto prihlasovacie údaje?",
+    "updateButton": "Aktualizovať heslo",
+    "saveAsNew": "Uložiť ako nové",
+    "neverHere": "Tu nikdy neukladať",
+    "unlockButton": "Odomknúť a uložiť",
+    "updated": "Prihlasovacie údaje aktualizované",
+    "updateFailed": "Tieto prihlasovacie údaje sa nepodarilo aktualizovať.",
+    "editTip": "Upraviť údaje pred uložením",
+    "neverTip": "Na tejto stránke nikdy neponúkať uloženie"
   },
   "passkey": {
     "saveTitle": "Uložiť prístupový kľúč pre {{site}}?",

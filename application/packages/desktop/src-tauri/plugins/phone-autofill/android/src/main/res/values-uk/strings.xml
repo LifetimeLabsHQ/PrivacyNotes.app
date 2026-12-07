@@ -31,6 +31,14 @@
     <string name="pn_af_save_subtitle">Зашифровується на цьому пристрої й додається до Сейфу під час наступного відкриття PrivacyNotes.</string>
     <string name="pn_af_save_button">Зберегти логін</string>
     <string name="pn_af_create_new_login">Створити новий логін</string>
+    <string name="pn_af_save_and_fill">Зберегти й заповнити</string>
+    <string name="pn_af_use_password">Використати пароль</string>
+    <string name="pn_af_password_rules_note">Змінено відповідно до правил паролів цього сайту</string>
+    <string name="pn_af_password_too_long">Пароль може містити щонайбільше 1 000 символів.</string>
+    <string name="pn_af_update_existing_login">Оновити наявний логін</string>
+    <string name="pn_af_uppercase_label">Великі літери</string>
+    <string name="pn_af_lowercase_label">Малі літери</string>
+    <string name="pn_af_open_privacy_notes_action">Знайти або додати в PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Зберегти ключ доступу в PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Пов’язати застосунок із цим логіном?</string>
     <string name="pn_af_pin_app_confirm_body">Закріпити сертифікат підпису {{package}} за «{{name}}», щоб наступного разу збіг визначався автоматично.</string>
@@ -55,6 +63,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Код 2FA скопійовано</string>
     <string name="pn_af_create_passkey_button">Зберегти ключ доступу</string>
+    <string name="pn_af_add_login">Додати логін</string>
+    <string name="pn_af_regenerate">Згенерувати знову</string>
+    <string name="pn_af_show_password">Показати пароль</string>
+    <string name="pn_af_hide_password">Сховати пароль</string>
+    <string name="pn_af_generate_password">Згенерувати пароль</string>
+    <string name="pn_af_length_label">Довжина</string>
+    <string name="pn_af_digits_label">Цифри</string>
+    <string name="pn_af_symbols_label">Символи</string>
+    <string name="pn_af_password_placeholder">Введіть пароль</string>
+    <string name="pn_af_update_title">Оновити збережений пароль?</string>
+    <string name="pn_af_update_button">Оновити пароль</string>
     <string name="pn_af_active_one">Активно - {{count}} логін готовий офлайн</string>
     <string name="pn_af_active_other">Active - {{count}} logins ready offline</string>
 </resources>

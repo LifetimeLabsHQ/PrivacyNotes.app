@@ -60,6 +60,7 @@
     "saveFailed": "L'enregistrement a échoué, donc le fichier peut être vide ou incomplet.",
     "pageCount_one": "{{count}} page",
     "pageCount_other": "{{count}} pages",
+    "pageOf": "Page {{page}} sur {{count}}",
     "pageLabel": "{{name}}, page {{page}} sur {{count}}"
   },
   "mail": {
@@ -72,6 +73,17 @@
     "noSubject": "(Sans objet)",
     "empty": "Cet e-mail ne contient aucun texte.",
     "attachments": "Pièces jointes"
+  },
+  "textView": {
+    "loading": "Ouverture du fichier...",
+    "failed": "Impossible de lire ce fichier. Télécharge-le pour l'ouvrir dans une autre app.",
+    "binary": "Ce fichier contient des données binaires et ne peut pas s'afficher en texte. Télécharge-le pour l'ouvrir dans une autre app.",
+    "empty": "Ce fichier est vide.",
+    "findPlaceholder": "Rechercher dans le fichier...",
+    "matchCountCapped": "{{index}} sur {{count}}+",
+    "truncated": "Affichage des {{shown}} premiers sur {{total}}. Télécharge le fichier pour lire la suite.",
+    "copied": "Texte copié",
+    "addedTruncated": "Les {{shown}} premiers sur {{total}} ont été ajoutés."
   },
   "picker": {
     "title": "Images dans Fichiers",

@@ -10,6 +10,9 @@ export interface PendingUploads {
    *  pending blob is blocked, no upload is actually running - the status
    *  surfaces say "doesn't fit" instead of "uploading". */
   blocked: number;
+  /** Blobs the server refused for good (UPLOAD_REFUSED = 2): cached locally
+   *  as the only copy and never retried automatically. */
+  refused: number;
 }
 
 /**
@@ -73,26 +76,40 @@ export function useQuotaBlockedUuids(): Set<string> {
   return blocked;
 }
 
+const EMPTY_UPLOADS: PendingUploads = { count: 0, blocked: 0, refused: 0 };
+
 export function usePendingUploads(): PendingUploads {
   const localTruth = useLocalTruthOnly();
-  const [state, setState] = useState<PendingUploads>({ count: 0, blocked: 0 });
+  const [state, setState] = useState<PendingUploads>(EMPTY_UPLOADS);
   useEffect(() => {
     if (localTruth) {
-      setState({ count: 0, blocked: 0 });
+      setState(EMPTY_UPLOADS);
       return;
     }
     const sub = liveQuery(async () => {
-      const images = await db.imageDedup.filter((r) => r.pendingUpload === 1).toArray();
-      const attachments = await db.attachmentDedup.filter((r) => r.pendingUpload === 1).toArray();
-      const blocked =
-        images.filter((r) => r.quotaBlocked === 1).length +
-        attachments.filter((r) => r.quotaBlocked === 1).length;
-      return { count: images.length + attachments.length, blocked };
+      const images = await db.imageDedup
+        .filter((r) => r.pendingUpload === 1 || r.pendingUpload === 2)
+        .toArray();
+      const attachments = await db.attachmentDedup
+        .filter((r) => r.pendingUpload === 1 || r.pendingUpload === 2)
+        .toArray();
+      let count = 0;
+      let blocked = 0;
+      let refused = 0;
+      for (const r of [...images, ...attachments]) {
+        if (r.pendingUpload === 2) {
+          refused += 1;
+        } else if (r.pendingUpload === 1) {
+          count += 1;
+          if (r.quotaBlocked === 1) blocked += 1;
+        }
+      }
+      return { count, blocked, refused };
     }).subscribe({
       next: setState,
       error: (err) => console.warn('[syncStatus] pending blob query failed:', err),
     });
     return () => sub.unsubscribe();
   }, [localTruth]);
-  return localTruth ? { count: 0, blocked: 0 } : state;
+  return localTruth ? EMPTY_UPLOADS : state;
 }

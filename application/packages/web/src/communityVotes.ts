@@ -8,7 +8,7 @@
  * Spec: docs/contrib/community-themes.md
  */
 export const COMMUNITY_VOTES: Record<number, number> = {
-  459: 2,
+  459: 3,
   460: 6,
   462: 6,
   463: 5,
@@ -26,12 +26,12 @@ export const COMMUNITY_VOTES: Record<number, number> = {
   481: 3,
   482: 3,
   483: 3,
-  484: 4,
-  485: 6,
+  484: 5,
+  485: 7,
   502: 3,
   505: 2,
   506: 2,
-  507: 3,
+  507: 5,
   520: 1,
   573: 3,
   574: 2,
@@ -55,5 +55,6 @@ export const COMMUNITY_VOTES: Record<number, number> = {
   979: 1,
   980: 1,
   1023: 2,
-  1024: 1,
+  1024: 2,
+  1115: 1,
 };

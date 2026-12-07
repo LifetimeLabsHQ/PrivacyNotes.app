@@ -23,10 +23,11 @@
   "hero": {
     "badge": "オープンソース、監査可能",
     "headline": "<rotate /><br />ひとつのアプリ。<stroke>暗号化。</stroke>",
-    "headlineSr": "あなたのノート、タスク、パスワード、SSH鍵、クレジットカード、ジャーナル、気分、服薬、ファイル、カレンダー、連絡先、ブックマーク、ウェブクリッパー、そしてMarkdown。ひとつのアプリ。暗号化。",
+    "headlineSr": "あなたのノート、タスク、キャンバス、パスワード、SSH鍵、クレジットカード、ジャーナル、気分、服薬、ファイル、カレンダー、連絡先、ブックマーク、ウェブクリッパー、そしてMarkdown。ひとつのアプリ。暗号化。",
     "rotate": {
       "notes": "あなたの<w>ノート</w>。",
       "tasks": "あなたの<w>タスク</w>。",
+      "canvas": "あなたの<w>キャンバス</w>。",
       "vault": "あなたの<w>パスワード</w>。",
       "sshKeys": "あなたの<w>SSH鍵</w>。",
       "cards": "あなたの<w>クレジットカード</w>。",
@@ -40,7 +41,7 @@
       "clipper": "あなたの<w>ウェブクリッパー</w>。",
       "markdown": "あなたの<w>Markdown</w>。"
     },
-    "subhead": "ノート、タスク、パスワード、ジャーナル、ファイル、カレンダー、連絡先、ブックマーク、そして気分と服薬の記録。ひとつのプライベートなアプリです。",
+    "subhead": "ノート、タスク、キャンバス、パスワード、ジャーナル、ファイル、カレンダー、連絡先、ブックマーク、そして気分と服薬の記録。ひとつのプライベートなアプリです。",
     "tryDemo": "デモを試す",
     "microcopy": "ずっと無料。クレジットカード不要。Google、Apple、GitHub、またはリカバリーフレーズだけでサインイン。",
     "alreadyHaveVault": "すでに保管庫をお持ちですか?ログイン",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "7時間眠った翌日が一番調子のよい日"
+    },
+    "canvas": {
+      "meta": "マインドマップ · 5ノード",
+      "root": "リスボン旅行",
+      "b1": "ルート",
+      "b2": "食事",
+      "b3": "荷造り",
+      "b4": "地図",
+      "step1": "日程を決める",
+      "step2": "宿を予約",
+      "step3": "荷物を詰める"
+    },
+    "spaces": {
+      "label": "現在のスペース"
     }
+  },
+  "canvas": {
+    "tileBlurb": "マインドマップ、フローチャート、ボード、ムードボード、Excalidraw のドローイング、手描きの落書き。デバイス上で暗号化され、検索でき、どのプランでも無料です。",
+    "modesLabel": "キャンバスのプレビューモード",
+    "freeBadge": "どのプランでも無料",
+    "mindRoot": "リリース計画",
+    "mindBranch1": "UX",
+    "mindBranch2": "ドキュメント",
+    "mindBranch3": "QA",
+    "mindBranch4": "リリース",
+    "flowStart": "新しいアイデア",
+    "flowCheck": "範囲は明確?",
+    "flowYes": "作る",
+    "flowNo": "まずスケッチ",
+    "moodNoteTitle": "温かみのある紙",
+    "moodNoteBody": "柔らかなインク、くっきりした輪郭、落ち着いたコントラスト。",
+    "moodTask1": "配色を決める",
+    "moodTask2": "ダークモードを試す",
+    "moodDoodleLabel": "手描き"
+  },
+  "spaces": {
+    "tileName": "複数のスペース",
+    "tileBlurb": "ライブラリを最大6つのスペースに分けられます。それぞれに名前、アイコン、絞り込んだカレンダー、カラーテーマを設定できます。暗号化されたライブラリはひとつで、一度にひとつのビューを表示します。",
+    "switcherLabel": "スペースをプレビュー",
+    "chipSix": "最大6つのスペース",
+    "chipIcons": "カスタムアイコン",
+    "chipThemes": "スペースごとのテーマ",
+    "chipCalendars": "絞り込んだカレンダー",
+    "chipHide": "削除せずに非表示",
+    "chipOneKey": "暗号化されたライブラリはひとつ",
+    "study": "勉強",
+    "sideProject": "副業",
+    "foldersLabel": "表示するフォルダ",
+    "calendarLabel": "カレンダーの絞り込み",
+    "themeLabel": "スペースのテーマ",
+    "footerNote": "同じ暗号化ライブラリ · 表示の絞り込みは Pro",
+    "allFolders": "自宅、レシピ、Q4リリース、クライアント、読書、リスボン",
+    "allEvent": "購読中のすべてのカレンダー + スペースの色",
+    "allTheme": "標準テーマ",
+    "personalFolders": "自宅、レシピ、未分類",
+    "personalEvent": "歯医者 · 09:30",
+    "personalTheme": "ウォームクリーム",
+    "workFolders": "Q4リリース、クライアント、請求書",
+    "workEvent": "チーム定例 · 14:00",
+    "workTheme": "スレートブルー",
+    "studyFolders": "生物学、単語カード、論文",
+    "studyEvent": "研究室ゼミ · 11:00",
+    "studyTheme": "フォレストグリーン",
+    "sideProjectFolders": "計画、スケッチ、リリース",
+    "sideProjectEvent": "ベータ締め切り · 金",
+    "sideProjectTheme": "アンバーペーパー",
+    "travelFolders": "リスボン、フライト、荷造り",
+    "travelEvent": "フライト · 金 08:40",
+    "travelTheme": "オーシャンティール"
   },
   "announcement": {
     "ossText": "オープンソースになりました。クライアントの全コードを公開。Web、デスクトップ、モバイル。",
@@ -136,6 +205,22 @@
     "sampleTask2": "ブログ記事の下書き",
     "sampleTag": "#ものづくり",
     "saving": "保存中"
+  },
+  "sweep": {
+    "kicker": "ビフォー・アフター",
+    "heading": "巨大テック企業のアプリ20個。それとも、ひとつ。",
+    "sub": "スクロールを続けて、まとめてゴミ箱へ。",
+    "countApps_other": "{{count}}個のアプリ",
+    "trashCount": "ゴミ箱({{count}})",
+    "afterBody": "20個の代わりにアプリはひとつ。ノートはデバイス上で暗号化されます。ずっと無料、または Pro を一度だけ。",
+    "afterBadge": "巨大テック企業のアプリ20個をゴミ箱に移動しました",
+    "running_other": "{{count}}個のアプリが起動中",
+    "trashAria": "ビフォー・アフターのプレビューを切り替え",
+    "catBackups": "バックアップ",
+    "catPdf": "PDFエディタ",
+    "catPageScan": "ページスキャン",
+    "catVoice": "ボイスメモ",
+    "catGpx": "GPXルート"
   },
   "cli": {
     "kicker": "AIエージェント向けの PrivacyNotes CLI",
@@ -353,7 +438,7 @@
   },
   "pricing": {
     "freeSubLabel": "クレジットカード不要、期間制限なし。",
-    "freeAllPillars": "ノート、タスク、パスワード、ジャーナル、ファイル、カレンダー、連絡先、ブックマーク、そして気分と服薬の記録",
+    "freeAllPillars": "ノート、タスク、キャンバス、パスワード、ジャーナル、ファイル、カレンダー、連絡先、ブックマーク、そして気分と服薬の記録",
     "freeSync": "2台のデバイスで同期",
     "freeVault": "50 MBストレージ、1ファイル5 MBまで",
     "freeImport": "読み込みと書き出し（KeepやObsidianなど）",
@@ -441,10 +526,13 @@
     "usKicker": "すべてをひとつのアプリで、デバイス上で暗号化。",
     "usFreeBig": "ずっと無料",
     "usProOnce": "一度の支払いで、ずっとあなたのもの",
-    "usProLine": "すべてのデバイス、ノートごとに50のバージョン、PINでロックできるノート、ウェルネスのインサイト、1 GBのストレージ(無料プランの20倍)。容量の追加は年${{price}}から。年額で請求するのはこれだけです。"
+    "usProLine": "すべてのデバイス、カスタマイズできる最大6つのスペース、ノートごとに50のバージョン、PINでロックできるノート、ウェルネスのインサイト、1 GBのストレージ(無料プランの20倍)。容量の追加は年${{price}}から。年額で請求するのはこれだけです。"
   },
   "extras": {
     "kicker": "さらに",
+    "canvasBoards": "マインドマップ、フローチャート、ボード",
+    "freehandDoodles": "ドローイングと手描きの落書き",
+    "multipleSpaces": "カスタマイズできる最大6つのスペース",
     "fileVault": "暗号化ファイル保管庫",
     "passwordVault": "パスワード保管庫",
     "cardStorage": "クレジットカードの保存",

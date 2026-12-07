@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Açık kaynak, denetlenebilir",
     "headline": "<rotate /><br />Tek uygulama.<stroke>Şifreli.</stroke>",
-    "headlineSr": "Notlarınız, görevleriniz, parolalarınız, SSH anahtarlarınız, kredi kartlarınız, günlüğünüz, ruh haliniz, ilaçlarınız, dosyalarınız, takviminiz, kişileriniz, yer imleriniz, web kırpıcınız ve Markdown'ınız. Tek uygulama. Şifreli.",
+    "headlineSr": "Notlarınız, görevleriniz, tuvaliniz, parolalarınız, SSH anahtarlarınız, kredi kartlarınız, günlüğünüz, ruh haliniz, ilaçlarınız, dosyalarınız, takviminiz, kişileriniz, yer imleriniz, web kırpıcınız ve Markdown'ınız. Tek uygulama. Şifreli.",
     "rotate": {
       "notes": "<w>Notlarınız</w>.",
       "tasks": "<w>Görevleriniz</w>.",
+      "canvas": "<w>Tuvaliniz</w>.",
       "vault": "<w>Parolalarınız</w>.",
       "sshKeys": "<w>SSH anahtarlarınız</w>.",
       "cards": "<w>Kredi kartlarınız</w>.",
@@ -40,7 +41,7 @@
       "clipper": "<w>Web kırpıcınız</w>.",
       "markdown": "<w>Markdown'ınız</w>."
     },
-    "subhead": "Notlar, görevler, parolalar, günlük, dosyalar, takvim, kişiler ve yer imleri; ruh hali ve ilaç takibiyle birlikte. Tek bir özel uygulama.",
+    "subhead": "Notlar, görevler, tuval, parolalar, günlük, dosyalar, takvim, kişiler ve yer imleri; ruh hali ve ilaç takibiyle birlikte. Tek bir özel uygulama.",
     "tryDemo": "Demoyu deneyin",
     "microcopy": "Sonsuza kadar ücretsiz. Kredi kartı yok. Google, Apple, GitHub veya sadece bir kurtarma ifadesiyle giriş yapın.",
     "alreadyHaveVault": "Kasanız var mı? Giriş yapın",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "En iyi günler 7 saatlik uykunun ardından gelir"
+    },
+    "canvas": {
+      "meta": "Zihin haritası · 5 düğüm",
+      "root": "Lizbon gezisi",
+      "b1": "Rotalar",
+      "b2": "Yemek",
+      "b3": "Bavul",
+      "b4": "Haritalar",
+      "step1": "Tarihleri seç",
+      "step2": "Konaklama ayarla",
+      "step3": "Bavulu hazırla"
+    },
+    "spaces": {
+      "label": "Etkin alan"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Zihin haritaları, akış şemaları, panolar, ilham panoları, Excalidraw çizimleri ve serbest karalamalar. Cihazınızda şifreli, aranabilir ve her planda ücretsiz.",
+    "modesLabel": "Tuval önizleme modları",
+    "freeBadge": "Her planda ücretsiz",
+    "mindRoot": "Lansman planı",
+    "mindBranch1": "UX",
+    "mindBranch2": "Belgeler",
+    "mindBranch3": "Test",
+    "mindBranch4": "Yayın",
+    "flowStart": "Yeni fikir",
+    "flowCheck": "Kapsam net mi?",
+    "flowYes": "Yap",
+    "flowNo": "Önce taslak çiz",
+    "moodNoteTitle": "Sıcak kâğıt",
+    "moodNoteBody": "Yumuşak mürekkep, keskin kenarlar, sakin kontrast.",
+    "moodTask1": "Paleti seç",
+    "moodTask2": "Koyu modu test et",
+    "moodDoodleLabel": "Serbest çizim"
+  },
+  "spaces": {
+    "tileName": "Birden çok alan",
+    "tileBlurb": "Kitaplığınızı kendi adları, simgeleri, filtrelenmiş takvimleri ve renk temaları olan en fazla 6 özelleştirilebilir alana bölün. Tek bir şifreli kitaplık, her seferinde tek bir görünümle.",
+    "switcherLabel": "Bir alanı önizle",
+    "chipSix": "En fazla 6 alan",
+    "chipIcons": "Özel simgeler",
+    "chipThemes": "Alana özel temalar",
+    "chipCalendars": "Filtrelenmiş takvimler",
+    "chipHide": "Silmeden gizle",
+    "chipOneKey": "Tek bir şifreli kitaplık",
+    "study": "Ders",
+    "sideProject": "Yan proje",
+    "foldersLabel": "Görünen klasörler",
+    "calendarLabel": "Takvim filtresi",
+    "themeLabel": "Alan teması",
+    "footerNote": "Aynı şifreli kitaplık · Pro'da görünüm filtresi",
+    "allFolders": "Ev, Tarifler, 4. Çeyrek Lansmanı, Müşteriler, Okuma, Lizbon",
+    "allEvent": "Tüm abone olunan takvimler + alan noktaları",
+    "allTheme": "Varsayılan tema",
+    "personalFolders": "Ev, Tarifler, Klasörsüz",
+    "personalEvent": "Diş hekimi · 09:30",
+    "personalTheme": "Sıcak Krem",
+    "workFolders": "4. Çeyrek Lansmanı, Müşteriler, Faturalar",
+    "workEvent": "Ekip toplantısı · 14:00",
+    "workTheme": "Arduvaz Mavisi",
+    "studyFolders": "Biyoloji, Bilgi kartları, Makaleler",
+    "studyEvent": "Laboratuvar semineri · 11:00",
+    "studyTheme": "Orman Yeşili",
+    "sideProjectFolders": "Roadmap, Eskizler, Sürümler",
+    "sideProjectEvent": "Beta kesimi · Cum",
+    "sideProjectTheme": "Kehribar Kâğıt",
+    "travelFolders": "Lizbon, Uçuşlar, Bavul",
+    "travelEvent": "Uçuş · Cum 08:40",
+    "travelTheme": "Okyanus Turkuazı"
   },
   "announcement": {
     "ossText": "Artık açık kaynak: istemci kodunun tamamı. Web, masaüstü ve mobil.",
@@ -136,6 +205,24 @@
     "sampleTask2": "Blog yazısının taslağını çıkar",
     "sampleTag": "#kendinyap",
     "saving": "Kaydediliyor"
+  },
+  "sweep": {
+    "kicker": "Öncesi ve sonrası",
+    "heading": "20 Büyük Teknoloji uygulaması. Ya da TEK bir uygulama.",
+    "sub": "Hepsini Çöp kutusuna süpürmek için kaydırmaya devam edin.",
+    "countApps_other": "{{count}} uygulama",
+    "trashCount": "Çöp kutusu ({{count}})",
+    "afterBody": "Yirmi uygulama yerine tek bir uygulama, cihazınızda şifreli. Sonsuza kadar ücretsiz ya da bir kez Pro.",
+    "afterBadge": "20 Büyük Teknoloji uygulaması Çöp kutusuna taşındı",
+    "running_other": "{{count}} uygulama çalışıyor",
+    "trashAria": "Öncesi ve sonrası önizlemesini değiştir",
+    "catBackups": "Yedekler",
+    "catPdf": "PDF düzenleyici",
+    "catPageScan": "Sayfa tarama",
+    "catVoice": "Sesli notlar",
+    "catGpx": "GPX rotaları",
+    "running_one": "{{count}} uygulama çalışıyor",
+    "countApps_one": "{{count}} uygulama"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI, yapay zekâ ajanları için",
@@ -353,7 +440,7 @@
   },
   "pricing": {
     "freeSubLabel": "Kredi kartı gerekmez, süre sınırı yok.",
-    "freeAllPillars": "Notlar, görevler, parolalar, günlük, dosyalar, takvim, kişiler ve yer imleri; ruh hali ve ilaç takibiyle birlikte",
+    "freeAllPillars": "Notlar, görevler, tuval, parolalar, günlük, dosyalar, takvim, kişiler ve yer imleri; ruh hali ve ilaç takibiyle birlikte",
     "freeSync": "2 cihaz arasında eşitleme",
     "freeVault": "50 MB depolama, dosya başına 5 MB",
     "freeImport": "İçe ve dışa aktarma, Keep ve Obsidian dâhil",
@@ -444,10 +531,13 @@
     "usKicker": "Hepsi tek bir uygulamada, cihazınızda şifreli.",
     "usFreeBig": "sonsuza kadar ücretsiz",
     "usProOnce": "tek seferlik, ömür boyu sizin",
-    "usProLine": "Her cihaz, her notun 50 sürümü, PIN ile kilitli notlar, sağlık içgörüleri ve 1 GB depolama (ücretsiz planın 20 katı). Yılda ${{price}}'dan başlayan ek alan; yıllık faturalandırdığımız tek şey bu."
+    "usProLine": "Her cihaz, 6'ya kadar özelleştirilebilir alan, her notun 50 sürümü, PIN ile kilitli notlar, sağlık içgörüleri ve 1 GB depolama (ücretsiz planın 20 katı). Yılda ${{price}}'dan başlayan ek alan; yıllık faturalandırdığımız tek şey bu."
   },
   "extras": {
     "kicker": "Bir de şunlar",
+    "canvasBoards": "Zihin haritaları, akış şemaları ve panolar",
+    "freehandDoodles": "Çizimler ve serbest karalamalar",
+    "multipleSpaces": "En fazla 6 özelleştirilebilir alan",
     "fileVault": "Şifreli dosya kasası",
     "passwordVault": "Parola kasası",
     "cardStorage": "Kredi kartı saklama",

@@ -313,7 +313,7 @@ export const TableWithMarkdown = Table.extend<TableOptions & TableFormulaOptions
       // The cell's own markdown, read when a sort needs it: the serializer
       // is set up after the plugins are.
       tableSortPlugin((node) => {
-        const storage = this.editor.storage['markdown'] as { serializer?: { serialize(n: unknown): string } } | undefined;
+        const storage = (this.editor.storage as unknown as Record<string, unknown>)['markdown'] as { serializer?: { serialize(n: unknown): string } } | undefined;
         return storage?.serializer ? storage.serializer.serialize(node) : null;
       }),
       formulaSuggestion(this.editor, this.options.formulasUnlocked),

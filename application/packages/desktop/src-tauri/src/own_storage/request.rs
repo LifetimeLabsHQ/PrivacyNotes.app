@@ -52,9 +52,19 @@ pub enum Depth {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Op {
     Get { name: Name, version_id: Option<String> },
+    /// S3: byte-range GET on a file (`Range: bytes=...`), for format 2 chunked reads.
+    GetRange { name: Name, range: String },
     Head { name: Name },
     Put { name: Name, cond: Cond },
     Delete { name: Name },
+    /// S3: initiate a multipart upload (`POST ?uploads=`) for a format 2 file.
+    MpCreate { name: Name },
+    /// S3: upload one part (`PUT ?partNumber=N&uploadId=ID`) of a format 2 file.
+    MpPart { name: Name, upload_id: String, part_number: u16 },
+    /// S3: complete a multipart upload (`POST ?uploadId=ID`) with XML built here.
+    MpComplete { name: Name, upload_id: String, parts: Vec<(u16, String)> },
+    /// S3: abort a multipart upload (`DELETE ?uploadId=ID`).
+    MpAbort { name: Name, upload_id: String },
     /// S3: one page of a listing.
     List { scope: Scope, start_after: Option<String>, continuation: Option<String>, max_keys: u32 },
     /// S3: a HEAD on the bucket, for `x-amz-bucket-region` (T7).
@@ -101,8 +111,9 @@ pub struct Built {
     pub url: Url,
     /// Lower-case names; values as sent. The signer adds its own for S3.
     pub headers: Vec<(String, String)>,
-    /// A body this module writes itself (PROPFIND); a PUT's body comes from the caller.
-    pub body: Option<&'static str>,
+    /// A body this module writes itself (PROPFIND or S3 CompleteMultipartUpload XML);
+    /// a PUT's body comes from the caller.
+    pub body: Option<String>,
 }
 
 pub fn build(pin: &Pin, op: &Op) -> Result<Built, &'static str> {
@@ -185,7 +196,7 @@ fn build_top(pin: &RestorePin, continuation: Option<&str>) -> Result<Built, &'st
                 method: "PROPFIND",
                 url: parse(&format!("https://{}{folder}", pin.authority()))?,
                 headers: vec![("depth".into(), "1".into()), ("content-type".into(), "application/xml; charset=utf-8".into())],
-                body: Some(PROPFIND_BODY),
+                body: Some(PROPFIND_BODY.to_string()),
             })
         }
     }
@@ -255,9 +266,73 @@ fn build_s3(pin: &Pin, bucket: &str, style: Style, op: &Op) -> Result<Built, &'s
             }
             Built { method: "GET", url, headers: vec![], body: None }
         }
+        Op::GetRange { name, range } => {
+            if !name.is_file() || !is_byte_range(range) {
+                return Err("bad-header");
+            }
+            Built { method: "GET", url: object(name)?, headers: vec![("range".into(), range.clone())], body: None }
+        }
         Op::Head { name } => Built { method: "HEAD", url: object(name)?, headers: vec![], body: None },
         Op::Put { name, cond } => Built { method: "PUT", url: object(name)?, headers: put_headers(name, cond)?, body: None },
         Op::Delete { name } => Built { method: "DELETE", url: object(name)?, headers: vec![], body: None },
+        Op::MpCreate { name } => {
+            if !name.is_file() {
+                return Err("bad-name");
+            }
+            let mut url = object(name)?;
+            set_query(&mut url, &[("uploads", String::new())]);
+            Built { method: "POST", url, headers: vec![("content-type".into(), "application/octet-stream".into())], body: None }
+        }
+        Op::MpPart { name, upload_id, part_number } => {
+            if !name.is_file() {
+                return Err("bad-name");
+            }
+            if !is_token(upload_id) || !(1..=10_000).contains(part_number) {
+                return Err("bad-query");
+            }
+            let mut url = object(name)?;
+            set_query(&mut url, &[("partNumber", part_number.to_string()), ("uploadId", upload_id.clone())]);
+            Built { method: "PUT", url, headers: vec![("content-type".into(), "application/octet-stream".into())], body: None }
+        }
+        Op::MpComplete { name, upload_id, parts } => {
+            if !name.is_file() {
+                return Err("bad-name");
+            }
+            if !is_token(upload_id) || parts.is_empty() || parts.len() > 10_000 {
+                return Err("bad-query");
+            }
+            let mut xml = String::from("<CompleteMultipartUpload>");
+            for (idx, (part_number, etag)) in parts.iter().enumerate() {
+                if usize::from(*part_number) != idx + 1 || !is_part_etag(etag) {
+                    return Err("bad-query");
+                }
+                xml.push_str("<Part><PartNumber>");
+                xml.push_str(&part_number.to_string());
+                xml.push_str("</PartNumber><ETag>");
+                xml.push_str(&escape_xml(etag));
+                xml.push_str("</ETag></Part>");
+            }
+            xml.push_str("</CompleteMultipartUpload>");
+            let mut url = object(name)?;
+            set_query(&mut url, &[("uploadId", upload_id.clone())]);
+            Built {
+                method: "POST",
+                url,
+                headers: vec![("content-type".into(), "application/xml".into())],
+                body: Some(xml),
+            }
+        }
+        Op::MpAbort { name, upload_id } => {
+            if !name.is_file() {
+                return Err("bad-name");
+            }
+            if !is_token(upload_id) {
+                return Err("bad-query");
+            }
+            let mut url = object(name)?;
+            set_query(&mut url, &[("uploadId", upload_id.clone())]);
+            Built { method: "DELETE", url, headers: vec![], body: None }
+        }
         Op::List { scope, start_after, continuation, max_keys } => {
             if !(1..=1000).contains(max_keys) || (start_after.is_some() && continuation.is_some()) {
                 return Err("bad-query");
@@ -316,10 +391,17 @@ fn build_webdav(pin: &Pin, root: &str, op: &Op) -> Result<Built, &'static str> {
                 ("depth".into(), if *depth == Depth::Zero { "0" } else { "1" }.into()),
                 ("content-type".into(), "application/xml; charset=utf-8".into()),
             ],
-            body: Some(PROPFIND_BODY),
+            body: Some(PROPFIND_BODY.to_string()),
         },
         Op::DeleteFolder { kind } => Built { method: "DELETE", url: folder_url(&Folder::Kind(*kind))?, headers: vec![], body: None },
-        Op::List { .. } | Op::BucketHead | Op::Top { .. } => return Err("wrong-kind"),
+        Op::GetRange { .. }
+        | Op::MpCreate { .. }
+        | Op::MpPart { .. }
+        | Op::MpComplete { .. }
+        | Op::MpAbort { .. }
+        | Op::List { .. }
+        | Op::BucketHead
+        | Op::Top { .. } => return Err("wrong-kind"),
     })
 }
 
@@ -345,7 +427,15 @@ fn check_built(pin: &Pin, op: &Op, built: &Built) -> Result<(), &'static str> {
         Target::Webdav { folder, .. } => (pin.host.clone(), folder.clone()),
     };
     let rest = match op {
-        Op::Get { name, .. } | Op::Head { name } | Op::Put { name, .. } | Op::Delete { name } => name.key(&pin.account)?,
+        Op::Get { name, .. }
+        | Op::GetRange { name, .. }
+        | Op::Head { name }
+        | Op::Put { name, .. }
+        | Op::Delete { name }
+        | Op::MpCreate { name }
+        | Op::MpPart { name, .. }
+        | Op::MpComplete { name, .. }
+        | Op::MpAbort { name, .. } => name.key(&pin.account)?,
         Op::List { .. } | Op::BucketHead => String::new(),
         Op::Mkcol { folder } | Op::Propfind { folder, .. } => folder.key(&pin.account)?,
         Op::DeleteFolder { kind } => Folder::Kind(*kind).key(&pin.account)?,
@@ -355,7 +445,15 @@ fn check_built(pin: &Pin, op: &Op, built: &Built) -> Result<(), &'static str> {
     if url.scheme() != "https" || !host_ok || url.port() != pin.port || url.path() != format!("{prefix}{rest}") || !url.username().is_empty() || url.password().is_some() || url.fragment().is_some() {
         return Err("bad-url");
     }
-    let query_allowed = matches!(op, Op::List { .. } | Op::Get { version_id: Some(_), .. });
+    let query_allowed = matches!(
+        op,
+        Op::List { .. }
+            | Op::Get { version_id: Some(_), .. }
+            | Op::MpCreate { .. }
+            | Op::MpPart { .. }
+            | Op::MpComplete { .. }
+            | Op::MpAbort { .. }
+    );
     if url.query().is_some() != query_allowed {
         return Err("bad-url");
     }
@@ -364,6 +462,34 @@ fn check_built(pin: &Pin, op: &Op, built: &Built) -> Result<(), &'static str> {
 
 fn is_token(s: &str) -> bool {
     !s.is_empty() && s.len() <= MAX_TOKEN_BYTES && s.bytes().all(|b| (0x21..=0x7e).contains(&b))
+}
+
+/// Strict single HTTP byte range (`bytes=start-end`, `bytes=start-`, or `bytes=-suffix`).
+fn is_byte_range(s: &str) -> bool {
+    let Some(rest) = s.strip_prefix("bytes=") else { return false };
+    let Some((start, end)) = rest.split_once('-') else { return false };
+    if end.contains('-') {
+        return false;
+    }
+    let digits = |p: &str| !p.is_empty() && p.len() <= 16 && p.bytes().all(|b| b.is_ascii_digit());
+    if start.is_empty() {
+        digits(end)
+    } else if end.is_empty() {
+        digits(start)
+    } else {
+        digits(start) && digits(end)
+    }
+}
+
+/// An S3 part ETag (either quoted `"..."` or unquoted printable ASCII without XML metacharacters).
+fn is_part_etag(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= MAX_ETAG_BYTES
+        && s.bytes().all(|b| (0x21..=0x7e).contains(&b) && b != b'<' && b != b'>' && b != b'&')
+}
+
+fn escape_xml(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 /// One strong entity tag: `"..."`, no `W/`, no `*`, no quote inside.
@@ -450,7 +576,7 @@ mod tests {
         let b = build(&dav(), &Op::Propfind { depth: Depth::One, folder: Folder::Account }).unwrap();
         assert_eq!((b.method, b.url.as_str().to_string()), ("PROPFIND", folder));
         assert_eq!(b.headers.first(), Some(&("depth".to_string(), "1".to_string())));
-        assert_eq!(b.body, Some(PROPFIND_BODY));
+        assert_eq!(b.body.as_deref(), Some(PROPFIND_BODY));
         assert!(b.url.query().is_none());
     }
 
@@ -626,7 +752,7 @@ mod tests {
         assert_eq!(b.url.as_str(), "https://privacynotes.nas.example.net:9000/?list-type=2&delimiter=%2F&continuation-token=1ueGcxLPRx1Tr%2FXY%3D&max-keys=1000");
         let (op, b) = build_restore(&restore_dav(), &top(None)).unwrap();
         assert_eq!(op, Op::Top { continuation: None });
-        assert_eq!((b.method, b.url.as_str(), b.body), ("PROPFIND", "https://cloud.example.net/remote.php/dav/files/anna/PrivacyNotes/", Some(PROPFIND_BODY)));
+        assert_eq!((b.method, b.url.as_str(), b.body.as_deref()), ("PROPFIND", "https://cloud.example.net/remote.php/dav/files/anna/PrivacyNotes/", Some(PROPFIND_BODY)));
         assert_eq!(b.headers.first(), Some(&("depth".to_string(), "1".to_string())));
         assert!(b.url.query().is_none());
         // WebDAV has no pages, and a token is a token.
@@ -704,7 +830,7 @@ mod tests {
                 let Ok((_, b)) = build_restore(&pin, op) else { continue };
                 assert!(matches!(b.method, "GET" | "PROPFIND"), "{op:?} is a {}", b.method);
                 assert!(b.headers.iter().all(|(name, _)| name == "depth" || name == "content-type"), "{op:?}: {:?}", b.headers);
-                assert!(b.body.is_none() || b.body == Some(PROPFIND_BODY));
+                assert!(b.body.is_none() || b.body.as_deref() == Some(PROPFIND_BODY));
             }
         }
         // The last check before a request leaves refuses every method that writes, whatever built it.
@@ -751,5 +877,51 @@ mod tests {
             built.url.set_query(if had_query { None } else { Some("x=1") });
             assert_eq!(check_top(&pin, &built), Err("bad-url"), "the query of the other kind");
         }
+    }
+
+    #[test]
+    fn s3_multipart_and_range_ops_validate_strictly_and_refuse_webdav() {
+        let file = || Name::File { uuid: UUID.into() };
+        let b = build(&s3(Style::Path), &Op::GetRange { name: file(), range: "bytes=-80".into() }).unwrap();
+        assert_eq!((b.method, b.headers.as_slice()), ("GET", &[("range".to_string(), "bytes=-80".to_string())][..]));
+        assert_eq!(build(&s3(Style::Path), &Op::GetRange { name: file(), range: "bytes=0-100,200-300".into() }), Err("bad-header"));
+        assert_eq!(build(&dav(), &Op::GetRange { name: file(), range: "bytes=-80".into() }), Err("wrong-kind"));
+
+        let c = build(&s3(Style::Path), &Op::MpCreate { name: file() }).unwrap();
+        assert_eq!((c.method, c.url.query()), ("POST", Some("uploads=")));
+        assert_eq!(build(&dav(), &Op::MpCreate { name: file() }), Err("wrong-kind"));
+        assert_eq!(build(&s3(Style::Path), &Op::MpCreate { name: note() }), Err("bad-name"));
+
+        let p = build(&s3(Style::Path), &Op::MpPart { name: file(), upload_id: "u1+a".into(), part_number: 2 }).unwrap();
+        assert_eq!((p.method, p.url.query()), ("PUT", Some("partNumber=2&uploadId=u1%2Ba")));
+        assert_eq!(build(&s3(Style::Path), &Op::MpPart { name: file(), upload_id: "u1".into(), part_number: 0 }), Err("bad-query"));
+
+        let done = build(
+            &s3(Style::Path),
+            &Op::MpComplete {
+                name: file(),
+                upload_id: "u1".into(),
+                parts: vec![(1, "\"e1\"".into()), (2, "\"e2\"".into())],
+            },
+        )
+        .unwrap();
+        assert_eq!((done.method, done.url.query()), ("POST", Some("uploadId=u1")));
+        assert_eq!(
+            done.body.as_deref(),
+            Some("<CompleteMultipartUpload><Part><PartNumber>1</PartNumber><ETag>&quot;e1&quot;</ETag></Part><Part><PartNumber>2</PartNumber><ETag>&quot;e2&quot;</ETag></Part></CompleteMultipartUpload>")
+        );
+        // Out-of-order parts or XML injection in ETag are rejected.
+        assert_eq!(
+            build(&s3(Style::Path), &Op::MpComplete { name: file(), upload_id: "u1".into(), parts: vec![(2, "\"e2\"".into())] }),
+            Err("bad-query")
+        );
+        assert_eq!(
+            build(&s3(Style::Path), &Op::MpComplete { name: file(), upload_id: "u1".into(), parts: vec![(1, "<bad>".into())] }),
+            Err("bad-query")
+        );
+
+        let ab = build(&s3(Style::Path), &Op::MpAbort { name: file(), upload_id: "u1".into() }).unwrap();
+        assert_eq!((ab.method, ab.url.query()), ("DELETE", Some("uploadId=u1")));
+        assert_eq!(build(&dav(), &Op::MpAbort { name: file(), upload_id: "u1".into() }), Err("wrong-kind"));
     }
 }

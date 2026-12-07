@@ -23,8 +23,9 @@ import { MAC_DRAG_PROPS } from './macTitlebar';
 import { useTranslation } from 'react-i18next';
 import { HoverLabel } from './HoverLabel';
 import { keyText } from './shortcutMatch';
-import { TagPicker } from './TagPicker';
+import { TOUCH_TARGET } from './touchTarget';
 import { IconUpgrade } from './ui';
+import { useIsTouchDevice } from './useIsMobile';
 import { ContextMenu, useContextMenu, type ContextMenuItem } from './ContextMenu';
 import { X, PushPin, Tag, Folder, Download, Trash, ArrowCounterClockwise, DotsThreeOutlineVertical, iconArchive } from './icons';
 
@@ -41,7 +42,8 @@ type Props = {
   onClear: () => void;
   onFavorite: () => void;
   onArchive: () => void;
-  onTag: (tag: string) => void;
+  /** Opens the shared tag picker for the current selection. */
+  onTag: () => void;
   /** Bulk move to folder (Pro). Opens the shared folder picker, or the
    *  folders upsell when the plan doesn't include them. */
   onMoveToFolder: () => void;
@@ -52,8 +54,6 @@ type Props = {
   onDelete: () => void;
   onRestore: () => void;
   onDeleteForever: () => void;
-  /** All existing tags with note counts, for the tag picker. */
-  allTags?: [string, number][];
   /** Optional context-specific actions prepended to the normal bar (e.g. Merge PDF / Make PDF in Files). */
   extraActions?: Action[];
   /** The bulk actions the bar has no button for, read when More opens. With
@@ -77,16 +77,17 @@ type Action = {
 // gap-1 between every two of them, the exit X included.
 const PAD = 24;
 const BUTTON = 32;
+const TOUCH_BUTTON = 44;
 const GAP = 4;
 
 /** How many actions stay on the bar, counted from the right, in a row whose
  *  inner width is `width`. The last action always stays. `more` says the
  *  More button is there whatever folds, so its slot is always counted. */
-function fittingCount(width: number, total: number, more: boolean): number {
-  const room = width - PAD - BUTTON - GAP;
+function fittingCount(width: number, total: number, more: boolean, buttonPx = BUTTON): number {
+  const room = width - PAD - buttonPx - GAP;
   for (let k = total; k > 1; k--) {
     const slots = k + (k < total || more ? 1 : 0);
-    if (slots * BUTTON + (slots - 1) * GAP <= room) return k;
+    if (slots * buttonPx + (slots - 1) * GAP <= room) return k;
   }
   return 1;
 }
@@ -105,12 +106,10 @@ export function SelectionToolbar({
   onDelete,
   onRestore,
   onDeleteForever,
-  allTags,
   extraActions,
   moreItems,
 }: Props) {
   const { t } = useTranslation('shell');
-  const [tagOpen, setTagOpen] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const menu = useContextMenu();
@@ -131,7 +130,7 @@ export function SelectionToolbar({
             onClick: onArchive,
             icon: iconArchive(allArchived, 16),
           },
-          { key: 'tag', label: t('selectionToolbar.tag'), onClick: () => setTagOpen((v) => !v), icon: <Tag /> },
+          { key: 'tag', label: t('selectionToolbar.tag'), onClick: onTag, icon: <Tag /> },
           {
             key: 'folder',
             label: t('shell:contextMenu.moveToFolder'),
@@ -162,15 +161,17 @@ export function SelectionToolbar({
   const [shown, setShown] = useState(actions.length);
   const total = actions.length;
   const alwaysMore = mode === 'normal' && moreItems !== undefined;
+  const isTouch = useIsTouchDevice();
   useLayoutEffect(() => {
     const el = rowRef.current;
     if (!el) return;
-    const measure = () => setShown(fittingCount(el.clientWidth, total, alwaysMore));
+    const btnPx = isTouch ? TOUCH_BUTTON : BUTTON;
+    const measure = () => setShown(fittingCount(el.clientWidth, total, alwaysMore, btnPx));
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [total, alwaysMore]);
+  }, [total, alwaysMore, isTouch]);
 
   const folded = actions.slice(0, total - shown);
   const visible = actions.slice(total - shown);
@@ -182,8 +183,7 @@ export function SelectionToolbar({
       label: a.label,
       icon: a.icon,
       pro: a.pro,
-      // The tag picker toggles from the bar; from the menu it only opens.
-      onSelect: a.key === 'tag' ? () => setTagOpen(true) : a.onClick,
+      onSelect: a.onClick,
     }));
     const rest = alwaysMore ? moreItems() : [];
     const items = foldedItems.length > 0 && rest.length > 0
@@ -202,12 +202,12 @@ export function SelectionToolbar({
   };
 
   return (
-    <div ref={rowRef} {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 h-11 md:h-14 px-3 border-b border-divider flex items-center justify-between gap-1 bg-accent/5 dark:bg-accent/10">
+    <div ref={rowRef} {...MAC_DRAG_PROPS} className="pn-mac-edge-head shrink-0 min-h-11 md:h-14 px-3 py-1 md:py-0 border-b border-divider flex items-center justify-between gap-1 bg-accent/5 dark:bg-accent/10">
       <HoverLabel label={t('shell:selectionToolbar.exitSelection')} keys={keyText('escape')} position="below">
       <button
         onClick={onClear}
         aria-label={t('selectionToolbar.exitSelection')}
-        className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-md text-pn-soft hover:bg-pn/5 hover:text-pn transition"
+        className={`shrink-0 inline-flex items-center justify-center w-8 h-8 ${TOUCH_TARGET} rounded-md text-pn-soft hover:bg-pn/5 hover:text-pn transition`}
       >
         <X />
       </button>
@@ -225,7 +225,7 @@ export function SelectionToolbar({
             aria-label={t('selectionToolbar.more')}
             aria-haspopup="menu"
             aria-expanded={!!menu.state}
-            className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-md text-pn-soft hover:bg-pn/5 hover:text-pn transition"
+            className={`shrink-0 inline-flex items-center justify-center w-8 h-8 ${TOUCH_TARGET} rounded-md text-pn-soft hover:bg-pn/5 hover:text-pn transition`}
           >
             <DotsThreeOutlineVertical />
           </button>
@@ -233,16 +233,6 @@ export function SelectionToolbar({
         )}
       </div>
 
-      {tagOpen && (
-        <TagPicker
-          allTags={allTags ?? []}
-          onSelect={(tag) => {
-            setTagOpen(false);
-            onTag(tag);
-          }}
-          onClose={() => setTagOpen(false)}
-        />
-      )}
       <ContextMenu state={menu.state} onClose={menu.close} />
     </div>
   );
@@ -266,7 +256,7 @@ const ToolbarButton = forwardRef<
   }
 >(function ToolbarButton({ label, onClick, icon, tone = 'default', pro = false }, ref) {
   const base =
-    'relative shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-md transition';
+    `relative shrink-0 inline-flex items-center justify-center w-8 h-8 ${TOUCH_TARGET} rounded-md transition`;
   const toneClass =
     tone === 'danger'
       ? 'bg-red-500/10 hover:bg-red-500/20 text-danger'

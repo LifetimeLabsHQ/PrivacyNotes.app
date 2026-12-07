@@ -64,6 +64,7 @@
     "pageCount_few": "{{count}} صفحات",
     "pageCount_many": "{{count}} صفحةً",
     "pageCount_other": "{{count}} صفحة",
+    "pageOf": "الصفحة {{page}} من {{count}}",
     "pageLabel": "{{name}}، الصفحة {{page}} من {{count}}"
   },
   "mail": {
@@ -76,6 +77,17 @@
     "noSubject": "(بلا موضوع)",
     "empty": "لا يحتوي هذا البريد الإلكتروني على نص.",
     "attachments": "المرفقات"
+  },
+  "textView": {
+    "loading": "جارٍ فتح الملف...",
+    "failed": "تتعذّر قراءة هذا الملف. نزّله لفتحه في تطبيق آخر.",
+    "binary": "يحتوي هذا الملف على بيانات ثنائية ولا يمكن عرضه كنص. نزّله لفتحه في تطبيق آخر.",
+    "empty": "هذا الملف فارغ.",
+    "findPlaceholder": "البحث في الملف...",
+    "matchCountCapped": "{{index}} من {{count}}+",
+    "truncated": "يُعرض أول {{shown}} من {{total}}. نزّل الملف لقراءة الباقي.",
+    "copied": "تم نسخ النص",
+    "addedTruncated": "أُضيف أول {{shown}} من {{total}}."
   },
   "picker": {
     "title": "الصور في «الملفات»",

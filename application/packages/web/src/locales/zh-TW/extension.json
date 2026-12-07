@@ -8,7 +8,8 @@
     "commandGenerate": "產生密碼並複製",
     "commandSaveBookmark": "把網頁存成書籤",
     "commandSaveTabs": "把開啟的分頁存成書籤",
-    "commandNewNote": "寫一則新筆記"
+    "commandNewNote": "寫一則新筆記",
+    "commandAddLogin": "為這個網站新增登入資訊"
   },
   "menu": {
     "savePageNote": "把網頁存成筆記",
@@ -93,7 +94,7 @@
     "none": "這個網站沒有登入資訊。",
     "off": "這個瀏覽器已關閉登入資訊功能。連結時請開啟「保險庫」。",
     "copyCode": "複製 2FA 驗證碼",
-    "fill": "填入",
+    "fill": "自動填入",
     "usernameCopied": "已複製使用者名稱",
     "passwordCopied": "已複製密碼",
     "codeCopied": "已複製 2FA 驗證碼",
@@ -103,9 +104,13 @@
     "search": "搜尋所有登入資訊",
     "noMatch": "沒有符合的登入資訊。",
     "openSite": "開啟網站",
+    "savedFor": "已為 {{site}} 儲存",
     "duplicate": "你已經有這個網站、這個使用者名稱的登入資訊。",
     "editTitle": "編輯登入資訊",
-    "saved": "變更已儲存。"
+    "saved": "變更已儲存。",
+    "scanQrTab": "掃描頁面上的 QR Code",
+    "qrDropPasteHint": "你也可以拖放或貼上 QR Code 截圖。",
+    "qrReadFailed": "找不到可讀取的 2FA QR Code。請確認 QR Code 在頁面上清楚可見，或貼上截圖。"
   },
   "account": {
     "confirmDisconnect": "要中斷連結嗎？",
@@ -149,13 +154,19 @@
     "expiryCopied": "已複製有效期限",
     "cvvCopied": "已複製安全碼",
     "publicKeyCopied": "已複製公鑰",
+    "nameCopied": "已複製姓名",
+    "emailCopied": "已複製電子郵件",
+    "phoneCopied": "已複製電話",
+    "addressCopied": "已複製地址",
     "autoLock": "自動鎖定",
-    "lockHeader": "在多久後鎖定保險庫",
     "clearClipboard": "清除剪貼簿",
     "unlockToCopy": "解鎖後即可複製",
     "omniboxDefault": "在你的 PrivacyNotes 保險庫中搜尋 %s",
     "omniboxUnlock": "解鎖 PrivacyNotes 即可搜尋",
     "moreOptions": "更多選項",
+    "waitingForApp": "等待 App",
+    "waitingForAppTitle_other": "有 {{count}} 項變更正在等待 PrivacyNotes",
+    "waitingForAppBody": "在任一裝置上開啟 PrivacyNotes，即可完成同步到你的保險庫和其他瀏覽器。",
     "editNotSaved": "你對 {{name}} 的變更沒有存入保險庫，因此這筆登入資訊仍保留舊的值。請再編輯一次以儲存變更。",
     "editCustomFieldsHelp": "新欄位會在下次同步時加入。現有欄位會保留在 PrivacyNotes 中。",
     "customFieldTooLong": "自訂欄位名稱（最多 200 字元）或值（最多 4,000 字元）過長。"
@@ -163,6 +174,10 @@
   "cards": {
     "addTitle": "新增卡片",
     "editTitle": "編輯卡片"
+  },
+  "identities": {
+    "addTitle": "新增身分",
+    "editTitle": "編輯身分"
   },
   "ssh": {
     "addTitle": "新增 SSH 金鑰",
@@ -184,7 +199,8 @@
     "notSet": "未設定",
     "addressBar": "從網址列搜尋保險庫",
     "change": "變更快速鍵",
-    "changeHint": "按鍵由你的瀏覽器管理。請在瀏覽器中變更，或為還沒有按鍵的項目指定一個。",
+    "changeHint": "在你的瀏覽器中管理或設定快速鍵。",
+    "macOptionHint": "在 Mac 上，當文字欄位處於焦點時，Option 快速鍵會輸入符號。請改用 Control+Shift。",
     "loginHint": "<key/> 會填入這筆登入資訊。在沒有登入欄位的網頁上，它會先複製使用者名稱，再複製密碼。",
     "loginHintMany": "<key/> 會填入最上方的登入資訊。<br/>在 3 秒內再按一次，即可填入下一筆。"
   },
@@ -197,6 +213,7 @@
     "copyFailed": "無法複製",
     "loginSaved": "已儲存登入資訊",
     "cardSaved": "已儲存卡片",
+    "identitySaved": "已儲存身分",
     "sshSaved": "已儲存 SSH 金鑰",
     "vaultNextSync": "下次同步時會出現在你的「保險庫」中",
     "noteSaved": "已儲存筆記",
@@ -208,13 +225,20 @@
     "notFilled": "未填入",
     "couldNot": "無法填入",
     "nothing": "這個網頁沒有登入欄位",
+    "nothingIdentity": "這個頁面上沒有相符的表單欄位",
     "signup": "這個表單要求設定新密碼",
     "insecure": "這個網頁不安全（http）",
     "otherAccount": "這個網頁要求的是另一個帳號",
     "tooLong": "網頁的欄位太短",
     "copyInstead": "改為複製這些值",
     "usernameOnly": "已填入使用者名稱",
-    "usernameOnlyNext": "再選一次「填入」即可填入密碼"
+    "usernameOnlyNext": "再選一次「填入」即可填入密碼",
+    "pageChanged": "頁面已變更。請重新開啟視窗。",
+    "nowShowing": "目前顯示 {{site}}",
+    "mismatchTitle": "要在 {{site}} 上填入嗎？",
+    "mismatchBody": "這筆登入資訊是為 {{saved}} 儲存的。只有在你信任 {{site}} 時才填入。",
+    "mismatchBodyNoUrl": "這筆登入資訊沒有儲存網站。只有在你信任 {{site}} 時才填入。",
+    "fillAnyway": "仍然填入"
   },
   "settings": {
     "codes": "2FA 驗證碼",
@@ -224,9 +248,45 @@
     "iconsHelp": "透過我們的代理伺服器載入：它只看得到網域，絕不會看到你。",
     "disconnect": "中斷連結擴充功能",
     "biometric": "生物辨識解鎖",
+    "biometricAuto": "開啟時詢問",
+    "biometricAutoHelp": "鎖定的彈出視窗開啟時，自動啟動生物辨識解鎖。",
     "biometricPin": "輸入你的 PIN 碼以進行設定。",
     "biometricPasscode": "輸入你的通行碼以進行設定。",
-    "biometricOff": "生物辨識解鎖已關閉"
+    "biometricOff": "生物辨識解鎖已關閉",
+    "biometricRedo": "生物辨識解鎖需要重新設定。請在設定中再次開啟。",
+    "inlineMenu": "欄位上的自動填入選單",
+    "inlineMenuFocus": "選取欄位時",
+    "inlineMenuClick": "點按圖示時",
+    "autofillOnPageLoad": "頁面載入時自動填入",
+    "autofillOnPageLoadDesc": "開啟頁面時，自動填入相符的登入資訊。",
+    "askToSaveLogins": "詢問是否儲存登入資訊",
+    "askToSaveLoginsDesc": "登入或註冊時，提議儲存新的登入資訊。",
+    "askToUpdatePasswords": "詢問是否更新密碼",
+    "askToUpdatePasswordsDesc": "變更某筆登入資訊的密碼時，提議更新該登入資訊。",
+    "copyTotpOnFill": "自動填入後複製 2FA 驗證碼",
+    "copyTotpOnFillDesc": "填入登入資訊時，將目前的 2FA 驗證碼複製到剪貼簿。",
+    "neverSaveDomains": "永不在這些網站上儲存"
+  },
+  "inline": {
+    "listLabel": "PrivacyNotes 自動填入建議",
+    "viewItem": "檢視項目",
+    "suggestedPassword": "建議的密碼",
+    "fillPassword": "填入密碼",
+    "saveGenerated": "將登入資訊儲存到 PrivacyNotes",
+    "httpWarning": "未加密的 HTTP 頁面"
+  },
+  "notify": {
+    "saveTitle": "要儲存這筆登入資訊嗎？",
+    "updateTitle": "要更新已儲存的密碼嗎？",
+    "unlockTitle": "要解鎖 PrivacyNotes 來儲存這筆登入資訊嗎？",
+    "updateButton": "更新密碼",
+    "saveAsNew": "另存為新項目",
+    "neverHere": "永不在這裡儲存",
+    "unlockButton": "解鎖以儲存",
+    "updated": "已更新登入資訊",
+    "updateFailed": "無法更新這筆登入資訊。",
+    "editTip": "儲存前編輯詳細資料",
+    "neverTip": "永不在這個網站上提議儲存"
   },
   "passkey": {
     "saveTitle": "要為 {{site}} 儲存密碼金鑰嗎？",

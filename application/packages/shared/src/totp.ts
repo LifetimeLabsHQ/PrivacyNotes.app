@@ -8,6 +8,7 @@
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha1 } from '@noble/hashes/legacy.js';
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
+import { hexOfBytes } from './digest.js';
 
 export interface TotpParams {
   secret: Uint8Array;
@@ -16,10 +17,31 @@ export interface TotpParams {
   algorithm: 'SHA1' | 'SHA256' | 'SHA512';
 }
 
+export interface ParsedTotpUri {
+  params: TotpParams;
+  /** Service/site name from `?issuer=` or the `<issuer>:<account>` label prefix. */
+  issuer: string;
+  /** Account/email/username from the label suffix (after `:`) or bare label. */
+  account: string;
+  /** Clean canonical `otpauth://totp/...` URI (or normalized Base32 secret when scanned bare). */
+  uri: string;
+}
+
+export type TotpScanResult =
+  | { ok: true; value: ParsedTotpUri }
+  | { ok: false; reason: 'hotp_unsupported' | 'migration_unsupported' | 'invalid' };
+
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const MAX_TOTP_SCAN_LEN = 2048;
+const MAX_TOTP_URI_LEN = 1024;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
+
+function normalizeBase32(raw: string): string {
+  return raw.toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, '');
+}
 
 function decodeBase32(raw: string): Uint8Array | null {
-  const normalized = raw.toUpperCase().replace(/[\s-]/g, '').replace(/=+$/, '');
+  const normalized = normalizeBase32(raw);
   if (normalized.length < 8) return null;
   for (const ch of normalized) {
     if (!BASE32_ALPHABET.includes(ch)) return null;
@@ -36,6 +58,92 @@ function decodeBase32(raw: string): Uint8Array | null {
     }
   }
   return new Uint8Array(bytes);
+}
+
+function safeDecodePart(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+function cleanLabelText(s: string, maxLen: number): string {
+  return s.replace(CONTROL_CHARS, '').trim().slice(0, maxLen);
+}
+
+/**
+ * Parse a scanned 2FA QR payload (or inbound `otpauth://` deep link) into
+ * validated TOTP parameters, issuer/account metadata, and a clean canonical URI.
+ * Spec: docs/internal/specs/totp-qr-scanning.md (section 1)
+ */
+export function parseTotpScan(raw: string, opts?: { allowBareSecret?: boolean }): TotpScanResult {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_TOTP_SCAN_LEN) return { ok: false, reason: 'invalid' };
+
+  if (/^otpauth-migration:\/\//i.test(trimmed)) {
+    return { ok: false, reason: 'migration_unsupported' };
+  }
+
+  if (/^otpauth:\/\//i.test(trimmed)) {
+    let url: URL;
+    try {
+      url = new URL(trimmed);
+    } catch {
+      return { ok: false, reason: 'invalid' };
+    }
+    if (url.protocol !== 'otpauth:') return { ok: false, reason: 'invalid' };
+    const host = url.host.toLowerCase();
+    if (host === 'hotp') return { ok: false, reason: 'hotp_unsupported' };
+    if (host !== 'totp') return { ok: false, reason: 'invalid' };
+
+    const params = parseTotpInput(trimmed);
+    const secretParam = url.searchParams.get('secret');
+    if (!params || !secretParam) return { ok: false, reason: 'invalid' };
+    const normalizedSecret = normalizeBase32(secretParam);
+
+    const rawPath = safeDecodePart(url.pathname.replace(/^\/+/, ''));
+    const colonIdx = rawPath.indexOf(':');
+    const labelIssuer = colonIdx >= 0 ? cleanLabelText(rawPath.slice(0, colonIdx), 120) : '';
+    const account = cleanLabelText(colonIdx >= 0 ? rawPath.slice(colonIdx + 1) : rawPath, 200);
+    const queryIssuer = cleanLabelText(url.searchParams.get('issuer') ?? '', 120);
+    const issuer = queryIssuer || labelIssuer;
+
+    const buildUri = (iss: string, acc: string): string => {
+      const label = iss && acc
+        ? `${encodeURIComponent(iss)}:${encodeURIComponent(acc)}`
+        : encodeURIComponent(acc || iss || 'Account');
+      const q = new URLSearchParams();
+      q.set('secret', normalizedSecret);
+      if (iss) q.set('issuer', iss);
+      if (params.algorithm !== 'SHA1') q.set('algorithm', params.algorithm);
+      if (params.digits !== 6) q.set('digits', String(params.digits));
+      if (params.period !== 30) q.set('period', String(params.period));
+      return `otpauth://totp/${label}?${q.toString()}`;
+    };
+
+    let uri = buildUri(issuer, account);
+    if (uri.length > MAX_TOTP_URI_LEN) {
+      uri = buildUri(issuer.slice(0, 48), account.slice(0, 64));
+    }
+    if (uri.length > MAX_TOTP_URI_LEN) {
+      uri = buildUri('', '');
+    }
+    if (uri.length > MAX_TOTP_URI_LEN || !parseTotpInput(uri)) {
+      return { ok: false, reason: 'invalid' };
+    }
+    return { ok: true, value: { params, issuer, account, uri } };
+  }
+
+  if (opts?.allowBareSecret && !/^[a-z]+:\/\//i.test(trimmed)) {
+    const params = parseTotpInput(trimmed);
+    if (!params) return { ok: false, reason: 'invalid' };
+    const uri = normalizeBase32(trimmed);
+    if (uri.length > MAX_TOTP_URI_LEN) return { ok: false, reason: 'invalid' };
+    return { ok: true, value: { params, issuer: '', account: '', uri } };
+  }
+
+  return { ok: false, reason: 'invalid' };
 }
 
 function algoFromName(name: string | null): TotpParams['algorithm'] | null {
@@ -115,4 +223,12 @@ export function totpSecondsRemaining(period: number, nowMs: number): number {
   const secs = Math.floor(nowMs / 1000);
   const remainder = secs % period;
   return period - remainder;
+}
+
+const utf8 = new TextEncoder();
+
+/** Synchronous SHA-256 hex digest of an inbound `otpauth://` URL for in-memory
+ *  replay deduplication without ever keeping the raw secret string around. */
+export function totpLinkDigest(raw: string): string {
+  return hexOfBytes(sha256(utf8.encode(raw)));
 }

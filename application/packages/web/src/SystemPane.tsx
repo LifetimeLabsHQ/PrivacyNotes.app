@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AppIconPicker } from './AppIconPicker';
 import { DEFAULT_APP_ICON, setAppIcon } from './appIcon';
+import { appZoomSupported } from './appZoom';
 import { ArrowsInSimple, Desktop, Files, SignIn, Tray } from './icons';
 import { DefaultAppSettingsRow } from './markdownFolder/MarkdownDefaultApp';
 import { markdownDefaultAppSupported } from './markdownFolder/defaultApp';
@@ -59,6 +60,7 @@ function OpenAtLoginRow() {
 
 export function SystemPane() {
   const { t } = useTranslation('settings');
+  const desktop = appZoomSupported();
   const trayMode = useTrayMode();
   // The rows the app owns. Open with stays: the system holds that choice.
   const reset = () => {
@@ -71,30 +73,32 @@ export function SystemPane() {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
       <div className="px-6 py-4 space-y-5 text-pn">
-        <section className="space-y-2">
-          <SectionEyebrow icon={Desktop}>{t('system.startupHeading')}</SectionEyebrow>
-          <div className={`${SETTINGS_GROUP} bg-surface-2 overflow-hidden`}>
-            <NinjaKeyRow />
-            <OpenAtLoginRow />
-            {/* Close and minimize to the tray. Spec: docs/internal/specs/calendar-pillar-spec.md (section 8) */}
-            <div className="px-3.5 py-3">
-              <Switch
-                setting="appearance.tray"
-                icon={<Tray className="text-accent" />}
-                labelClassName={ROW_TITLE}
-                label={t('appearance.trayTitle')}
-                description={t('appearance.trayDesc')}
-                checked={trayMode}
-                onChange={setTrayMode}
-                className="gap-x-5"
-              />
+        {desktop && (
+          <section className="space-y-2">
+            <SectionEyebrow icon={Desktop}>{t('system.startupHeading')}</SectionEyebrow>
+            <div className={`${SETTINGS_GROUP} bg-surface-2 overflow-hidden`}>
+              <NinjaKeyRow />
+              <OpenAtLoginRow />
+              {/* Close and minimize to the tray. Spec: docs/internal/specs/calendar-pillar-spec.md (section 8) */}
+              <div className="px-3.5 py-3">
+                <Switch
+                  setting="appearance.tray"
+                  icon={<Tray className="text-accent" />}
+                  labelClassName={ROW_TITLE}
+                  label={t('appearance.trayTitle')}
+                  description={t('appearance.trayDesc')}
+                  checked={trayMode}
+                  onChange={setTrayMode}
+                  className="gap-x-5"
+                />
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* Which app the system opens a double-clicked file with.
             Spec: docs/internal/specs/default-app-settings.md */}
-        {markdownDefaultAppSupported() && (
+        {desktop && markdownDefaultAppSupported() && (
           <section data-setting="appearance.defaultApps" className="space-y-2">
             <SectionEyebrow icon={Files}>{t('appearance.defaultAppsTitle')}</SectionEyebrow>
             <div className={`${SETTINGS_GROUP} bg-surface-2 px-3.5`}>
@@ -106,7 +110,7 @@ export function SystemPane() {
 
         <AppIconPicker />
 
-        <ResetDefaultsButton onReset={reset} className="pt-1" />
+        {desktop && <ResetDefaultsButton onReset={reset} className="pt-1" />}
       </div>
     </div>
   );

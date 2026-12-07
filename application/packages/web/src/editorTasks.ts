@@ -8,6 +8,7 @@ import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { isSoftKeyboardDevice, suppressSoftKeyboard } from './softKeyboard';
+import { isImeComposing } from './editorIndent';
 import { isStoredAlignment } from './editorAlignment';
 import { dragCard, kanbanCardOf, markCardGrip, openCardMenu } from './kanbanDrag';
 import { isPlaceholderTask, syncKanbanCardOnToggle } from './kanban';
@@ -17,7 +18,7 @@ import { completeRepeatingTaskItem, hasTaskReminderInItem } from './editorTaskRe
 import { hasTaskPriorityInItem } from './editorTaskPriority';
 import { stampTaskItemDone } from './editorTaskDone';
 import { taskDoneNow } from './taskDoneSyntax';
-import { COMPLETED_FOLD_META } from './calloutKeywords';
+import { COMPLETED_FOLD_META, isCompletedFoldCallout } from './calloutKeywords';
 import { triggerCheckboxEffectAt } from './checkboxConfetti';
 
 /**
@@ -74,12 +75,7 @@ function moveTaskToGroupEdge(tr: Transaction, pos: number): number | null {
 
 /** True when `node` is a collapsible Completed fold (`> [!fold|completed]`). */
 function isCompletedFold(node: ProseMirrorNode | null | undefined): boolean {
-  return (
-    !!node &&
-    node.type.name === 'callout' &&
-    node.attrs.type === 'fold' &&
-    String(node.attrs.meta ?? '').toLowerCase() === COMPLETED_FOLD_META
-  );
+  return !!node && node.type.name === 'callout' && isCompletedFoldCallout(node.attrs.type, node.attrs.meta);
 }
 
 /** An empty paragraph, or one holding only `&nbsp;` spaces. */
@@ -90,6 +86,34 @@ function isBlankParagraphNode(node: ProseMirrorNode): boolean {
     if (!child.isText || child.text!.replace(/\u00a0/g, '').trim() !== '') blank = false;
   });
   return blank;
+}
+
+/** Last Completed fold among `parent`'s direct children, or null. */
+function findCompletedFold(
+  parent: ProseMirrorNode,
+  parentStart: number,
+): { node: ProseMirrorNode; pos: number; index: number } | null {
+  let found: { node: ProseMirrorNode; pos: number; index: number } | null = null;
+  let offset = parentStart;
+  parent.forEach((child, _o, index) => {
+    if (isCompletedFold(child)) found = { node: child, pos: offset, index };
+    offset += child.nodeSize;
+  });
+  return found;
+}
+
+/** Where a new Completed fold lands: after the last non-blank body block,
+ *  ahead of trailing blank paragraphs and any terminal `footnotes` section. */
+function bottomInsertTarget(
+  parent: ProseMirrorNode,
+  parentStart: number,
+): { index: number; pos: number } {
+  let index = parent.childCount;
+  if (index > 0 && parent.child(index - 1).type.name === 'footnotes') index--;
+  while (index > 0 && isBlankParagraphNode(parent.child(index - 1))) index--;
+  let pos = parentStart;
+  for (let k = 0; k < index; k++) pos += parent.child(k).nodeSize;
+  return { index, pos };
 }
 
 /** Keep the caret out of a folded callout's hidden body after its source list collapses. */
@@ -109,13 +133,14 @@ function keepSelectionOutOfFoldedBody(tr: Transaction, foldStart: number) {
 /**
  * Moves a toggled task item according to the active checked-item mode:
  * - `group = false`: moves to the open/done boundary within its own list.
- * - `group = true`: checking a top-level task moves it into a collapsible
- *   `Completed` fold (`> [!fold|completed]- Completed`) directly below its
- *   list (creating the fold collapsed on first check, or prepending into an
- *   existing one while preserving its open/folded state); unchecking a task
- *   inside that fold moves it back to the open list above it and removes the
- *   fold once empty. Nested sub-tasks and Kanban column cards stay in their
- *   own list and sink normally.
+ * - `group = true`: checking a top-level task moves it into the container's
+ *   single collapsible `Completed` fold (`> [!fold|completed]+ Completed`) at
+ *   the bottom below all other content (creating the fold expanded on first
+ *   check, or prepending into an existing one while preserving its open/folded
+ *   state); unchecking a task inside that fold moves it back to the open list
+ *   above it (or a fresh list in place) and removes the fold once empty. Nested
+ *   sub-tasks, table-cell tasks and Kanban column cards stay in their own list
+ *   and sink normally.
  *
  * Returns the moved item's new position for slide animation, or null when no
  * animation should run (already in place or moved into a collapsed fold).
@@ -136,8 +161,15 @@ function moveTaskOnToggle(tr: Transaction, pos: number, checked: boolean, group:
   const listDepth = $pos.depth;
   if (list.type.name !== 'taskList' || listDepth < 1) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
   const listParent = $pos.node(listDepth - 1);
-  // Nested sub-tasks and Kanban column cards never leave their own container.
-  if (listParent.type.name === 'taskItem') return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  // Nested sub-tasks, table-cell tasks and Kanban column cards never leave their own container.
+  if (
+    listParent.type.name === 'taskItem' ||
+    listParent.type.name === 'listItem' ||
+    listParent.type.name === 'tableCell' ||
+    listParent.type.name === 'tableHeader'
+  ) {
+    return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+  }
   if (listParent.type.name === 'callout' && listParent.attrs.type === 'column') {
     return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
   }
@@ -146,6 +178,7 @@ function moveTaskOnToggle(tr: Transaction, pos: number, checked: boolean, group:
   const listStart = $pos.before(listDepth);
   const listEnd = $pos.after(listDepth);
   const listIndex = $pos.index(listDepth - 1);
+  const parentStart = $pos.start(listDepth - 1);
   const onlyItem = list.childCount === 1;
   const { callout: calloutType, calloutTitle: titleType, taskList: taskListType } = tr.doc.type.schema.nodes;
 
@@ -153,24 +186,21 @@ function moveTaskOnToggle(tr: Transaction, pos: number, checked: boolean, group:
     // Already inside a Completed fold: just keep open/done ordered inside it.
     if (isCompletedFold(listParent)) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
     if (!calloutType || !titleType || !taskListType) return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
-    if (!listParent.contentMatchAt(listIndex + 1).matchType(calloutType)) {
-      return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
-    }
 
-    const nextSibling = listIndex + 1 < listParent.childCount ? listParent.child(listIndex + 1) : null;
-    if (isCompletedFold(nextSibling)) {
-      const foldStart = listEnd;
-      const wasFolded = Boolean(nextSibling!.attrs.folded);
+    const existing = findCompletedFold(listParent, parentStart);
+    if (existing) {
+      const foldStart = existing.pos;
+      const wasFolded = Boolean(existing.node.attrs.folded);
       let destListPos: number | null = null;
       let blankBody: { from: number; to: number } | null = null;
       let afterTitlePos = foldStart + 1;
       let childPos = foldStart + 1;
-      nextSibling!.forEach((child, _offset, idx) => {
+      existing.node.forEach((child, _offset, idx) => {
         if (idx === 0 && child.type.name === 'calloutTitle') {
           afterTitlePos = childPos + child.nodeSize;
         } else if (destListPos === null && child.type.name === 'taskList') {
           destListPos = childPos;
-        } else if (nextSibling!.childCount === 2 && idx === 1 && isBlankParagraphNode(child)) {
+        } else if (existing.node.childCount === 2 && idx === 1 && isBlankParagraphNode(child)) {
           blankBody = { from: childPos, to: childPos + child.nodeSize };
         }
         childPos += child.nodeSize;
@@ -202,6 +232,10 @@ function moveTaskOnToggle(tr: Transaction, pos: number, checked: boolean, group:
       return { movedTo: insertAt, foldedAt: null };
     }
 
+    const dest = bottomInsertTarget(listParent, parentStart);
+    if (!listParent.contentMatchAt(dest.index).matchType(calloutType)) {
+      return { movedTo: moveTaskToGroupEdge(tr, pos), foldedAt: null };
+    }
     const titleText = i18n.t('editor:completedTasks.title', { defaultValue: 'Completed' });
     const titleNode = titleType.create(null, titleText ? tr.doc.type.schema.text(titleText) : null);
     const foldNode = calloutType.create(
@@ -209,13 +243,14 @@ function moveTaskOnToggle(tr: Transaction, pos: number, checked: boolean, group:
       [titleNode, taskListType.create(null, item)],
     );
     let foldPos: number;
-    if (onlyItem) {
+    if (onlyItem && dest.index === listIndex + 1) {
       tr.replaceWith(listStart, listEnd, foldNode);
       foldPos = listStart;
     } else {
       const delStep = tr.steps.length;
-      tr.delete(pos, pos + item.nodeSize);
-      foldPos = tr.mapping.slice(delStep).map(listEnd);
+      if (onlyItem) tr.delete(listStart, listEnd);
+      else tr.delete(pos, pos + item.nodeSize);
+      foldPos = tr.mapping.slice(delStep).map(dest.pos);
       tr.insert(foldPos, foldNode);
     }
     // Position of `item` inside `[callout, calloutTitle, taskList, item]`.
@@ -754,9 +789,11 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
   /** Whether a ticked task moves below the open ones. Read at each tick, so
    *  the setting applies to an editor that is already open. */
   sinkChecked: () => boolean;
-  /** When `sinkChecked` is on, whether checked tasks move into a collapsible
-   *  `Completed` fold below their list instead of staying in the same list. */
+  /** When `sinkChecked` is on, whether checked tasks move into a single
+   *  collapsible `Completed` fold at the bottom of the container. */
   groupChecked: () => boolean;
+  /** Whether ticking a task stamps a `:done[...]` completion date chip (#1080). */
+  stampDone: () => boolean;
   /** Opens the per-checkbox reminder picker anchored to the row's bell button. */
   onOpenReminder?: (anchor: HTMLElement, taskPos: number) => void;
   /** Opens the per-checkbox priority picker anchored to the row's flag button. */
@@ -767,6 +804,7 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       ...(this.parent?.() as TaskItemOptions),
       sinkChecked: () => true,
       groupChecked: () => false,
+      stampDone: () => true,
       onOpenReminder: undefined,
       onOpenPriority: undefined,
     };
@@ -810,6 +848,15 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
         contentElement: (element: HTMLElement) => element.querySelector(':scope > label + div') ?? element,
       },
     ];
+  },
+
+  addKeyboardShortcuts() {
+    const parent = this.parent?.() ?? {};
+    const wrapped: typeof parent = {};
+    for (const [key, handler] of Object.entries(parent)) {
+      wrapped[key] = (props) => (isImeComposing(props.editor.view) ? false : handler(props));
+    }
+    return wrapped;
   },
 
   addProseMirrorPlugins() {
@@ -895,6 +942,7 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       const priorityLabel = i18n.t('shell:taskPriority.set', { defaultValue: 'Set priority' });
       const priorityBtn = document.createElement('button');
       priorityBtn.type = 'button';
+      priorityBtn.tabIndex = -1;
       priorityBtn.className = 'pn-task-priority-btn';
       priorityBtn.contentEditable = 'false';
       priorityBtn.setAttribute('aria-label', priorityLabel);
@@ -916,6 +964,7 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       const remindLabel = i18n.t('shell:taskReminder.set', { defaultValue: 'Set date' });
       const remindBtn = document.createElement('button');
       remindBtn.type = 'button';
+      remindBtn.tabIndex = -1;
       remindBtn.className = 'pn-task-remind-btn';
       remindBtn.contentEditable = 'false';
       remindBtn.setAttribute('aria-label', remindLabel);
@@ -939,13 +988,15 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       const checkbox = document.createElement('input');
       const content = document.createElement('div');
 
-      const updateA11Y = () => {
-        checkbox.setAttribute(
-          'aria-label',
-          `Task item checkbox for ${node.textContent || 'empty task item'}`,
-        );
+      let lastA11yLabel = '';
+      const updateA11Y = (current: ProseMirrorNode) => {
+        const next = `Task item checkbox for ${current.textContent || 'empty task item'}`;
+        if (next !== lastA11yLabel) {
+          lastA11yLabel = next;
+          checkbox.setAttribute('aria-label', next);
+        }
       };
-      updateA11Y();
+      updateA11Y(node);
 
       checkboxWrapper.contentEditable = 'false';
       // The shared task checkbox styles follow the native checked state.
@@ -953,6 +1004,7 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       checkboxStyler.setAttribute('aria-hidden', 'true');
       checkboxStyler.append(svgCopy(CHECK_SVG));
       checkbox.type = 'checkbox';
+      checkbox.tabIndex = -1;
       checkbox.className = 'pn-task-checkbox';
       checkbox.dataset.pnEditorTask = '1';
       checkbox.addEventListener('mousedown', (event) => event.preventDefault());
@@ -990,8 +1042,9 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
               }
               const sink = this.options.sinkChecked();
               const group = sink && this.options.groupChecked();
+              const stamp = this.options.stampDone();
               if (checked) {
-                const donePos = completeRepeatingTaskItem(tr, position, toLocalIso(new Date()));
+                const donePos = completeRepeatingTaskItem(tr, position, toLocalIso(new Date()), stamp ? taskDoneNow() : null);
                 if (donePos !== null) {
                   const kanbanMoved = syncKanbanCardOnToggle(tr, donePos, true);
                   move =
@@ -1009,8 +1062,8 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
                 ...currentNode?.attrs,
                 checked,
               });
-              // Ticking writes when it was done; unticking takes it off.
-              stampTaskItemDone(tr, position, checked ? taskDoneNow() : null);
+              // Ticking writes when it was done (when enabled); unticking always clears it.
+              stampTaskItemDone(tr, position, checked && stamp ? taskDoneNow() : null);
               const kanbanMoved = wasPlaceholder ? null : syncKanbanCardOnToggle(tr, position, checked);
               move =
                 kanbanMoved !== null
@@ -1100,6 +1153,10 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       Object.entries(this.options.HTMLAttributes).forEach(([key, value]) => {
         listItem.setAttribute(key, value as string);
       });
+      // Match `parseHTML()` (`li[data-type="taskItem"]`) so any browser/IME DOM
+      // re-parse of this node view recognizes it as a taskItem instead of
+      // falling back to a plain listItem and dropping the checkbox (#1102).
+      listItem.setAttribute('data-type', this.name);
       listItem.dataset.checked = String(node.attrs.checked);
       listItem.dataset.hasReminder = hasTaskReminderInItem(node) ? 'true' : 'false';
       listItem.dataset.hasPriority = hasTaskPriorityInItem(node) ? 'true' : 'false';
@@ -1113,19 +1170,27 @@ export const TaskItemMobileSafe = TaskItem.extend<TaskItemOptions & {
       return {
         dom: listItem,
         contentDOM: content,
-        // A drag restyles the item and its grip; that is not an edit.
-        ignoreMutation: (mutation) =>
-          mutation.type === 'attributes' &&
-          (mutation.target === listItem || mutation.target === grip || mutation.target === remindBtn || mutation.target === priorityBtn),
+        // Ignore attribute mutations on the item itself (drag styles, dir,
+        // checked) and any mutation inside its non-editable chrome (checkbox,
+        // buttons, grip). Letting ProseMirror observe chrome mutations marks
+        // the entire taskItem dirty and triggers DOM re-parsing mid-IME (#1102).
+        ignoreMutation: (mutation) => {
+          if (mutation.type === 'selection') return false;
+          if (mutation.target === listItem) return mutation.type === 'attributes';
+          return !content.contains(mutation.target);
+        },
         update: (updatedNode: typeof node) => {
           if (updatedNode.type !== this.type) {
             return false;
           }
-          listItem.dataset.checked = String(updatedNode.attrs.checked);
-          listItem.dataset.hasReminder = hasTaskReminderInItem(updatedNode) ? 'true' : 'false';
-          listItem.dataset.hasPriority = hasTaskPriorityInItem(updatedNode) ? 'true' : 'false';
-          checkbox.checked = updatedNode.attrs.checked;
-          updateA11Y();
+          const nextChecked = String(updatedNode.attrs.checked);
+          if (listItem.dataset.checked !== nextChecked) listItem.dataset.checked = nextChecked;
+          const nextReminder = hasTaskReminderInItem(updatedNode) ? 'true' : 'false';
+          if (listItem.dataset.hasReminder !== nextReminder) listItem.dataset.hasReminder = nextReminder;
+          const nextPriority = hasTaskPriorityInItem(updatedNode) ? 'true' : 'false';
+          if (listItem.dataset.hasPriority !== nextPriority) listItem.dataset.hasPriority = nextPriority;
+          if (checkbox.checked !== updatedNode.attrs.checked) checkbox.checked = updatedNode.attrs.checked;
+          updateA11Y(updatedNode);
           return true;
         },
       };
@@ -1206,7 +1271,8 @@ export const TaskListWithMarkdown = TaskList.extend({
           }
           // tiptap-markdown's own task-list serializer, verbatim - it borrows
           // the bullet-list one, and overriding `serialize` replaces it.
-          const marker = this.editor.storage['markdown'].options.bulletListMarker || '-';
+          const mdStorage = (this.editor.storage as unknown as Record<string, { options?: { bulletListMarker?: string } }>)['markdown'];
+          const marker = mdStorage?.options?.bulletListMarker || '-';
           state.renderList(node, '  ', () => `${marker} `);
         },
       },

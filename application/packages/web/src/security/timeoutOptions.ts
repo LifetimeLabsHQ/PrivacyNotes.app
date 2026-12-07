@@ -11,7 +11,7 @@
  * Labels are keys rather than text: both call sites already hold the
  * `security` namespace, so each one resolves its own option list.
  */
-export const TIMEOUT_OPTIONS: Array<{ value: number; labelKey: string }> = [
+export const TIMEOUT_OPTIONS: Array<{ value: number; labelKey: string; nativeLabelKey?: string }> = [
   { value: 1, labelKey: 'timeout.min1' },
   { value: 5, labelKey: 'timeout.min5' },
   { value: 15, labelKey: 'timeout.min15' },
@@ -20,5 +20,5 @@ export const TIMEOUT_OPTIONS: Array<{ value: number; labelKey: string }> = [
   { value: 240, labelKey: 'timeout.hour4' },
   { value: 480, labelKey: 'timeout.hour8' },
   { value: 720, labelKey: 'timeout.hour12' },
-  { value: -1, labelKey: 'timeout.browserRestart' },
+  { value: -1, labelKey: 'timeout.browserRestart', nativeLabelKey: 'timeout.appRestart' },
 ];

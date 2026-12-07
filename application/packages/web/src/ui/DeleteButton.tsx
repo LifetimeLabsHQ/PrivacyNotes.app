@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Trash, type Icon } from '../icons';
+import { TOUCH_ROW } from '../touchTarget';
 import { useEscapeToClose } from '../useEscapeToClose';
 import { IconButton } from './Button';
 
@@ -50,10 +51,12 @@ export function DeleteButton({ label, onConfirm, kind = 'delete', confirmLabel, 
         type="button"
         onMouseDown={keepFocus}
         onClick={(e) => { e.stopPropagation(); disarm(); onConfirm(); }}
-        className="inline-flex h-8 shrink-0 select-none items-center gap-1 rounded-lg bg-danger/10 px-2.5 text-small font-medium text-danger transition hover:bg-danger/15"
+        className={`group inline-flex items-center ${TOUCH_ROW} [@media(hover:none)]:-my-1.5 shrink-0 select-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-danger/40`}
       >
-        <Glyph aria-hidden="true" />
-        {confirmLabel ?? t(kind === 'remove' ? 'actions.removeConfirm' : 'actions.deleteConfirm')}
+        <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-danger/10 px-2.5 text-small font-medium text-danger transition group-hover:bg-danger/15">
+          <Glyph aria-hidden="true" />
+          {confirmLabel ?? t(kind === 'remove' ? 'actions.removeConfirm' : 'actions.deleteConfirm')}
+        </span>
       </button>
     );
   }

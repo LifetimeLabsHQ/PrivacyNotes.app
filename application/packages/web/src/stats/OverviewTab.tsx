@@ -279,7 +279,11 @@ export function OverviewTab({ notes, stats, isNoteLocked, trackerSettings, facto
             <MoodMark mood={Math.round(moodAvg * 10) / 10} size={36} />
             <span className="flex-1 min-w-0">
               <span className="block text-body font-semibold text-pn">{t('overview.moodMonth', { word: moodWord(Math.round(moodAvg)) })}</span>
-              {moodDelta !== null && <span className={`block text-meta ${moodDelta >= 0 ? 'text-success' : 'text-danger'}`}>{t('home.delta', { delta: formatDelta(moodDelta) })}</span>}
+              {moodDelta !== null && (() => {
+                const rounded = Math.round(moodDelta * 10) / 10;
+                const cls = rounded === 0 ? 'text-pn-muted' : rounded > 0 ? 'text-success' : 'text-danger';
+                return <span className={`block text-meta ${cls}`}>{t('home.delta', { delta: formatDelta(moodDelta) })}</span>;
+              })()}
             </span>
             <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />
           </button>

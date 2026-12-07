@@ -46,16 +46,16 @@ async function dropExpired(nowMs: number): Promise<void> {
 }
 
 /** The copies that make room for one more, from a list newest first.
- *  A bridge copy replaces the oldest copy at the cap, and the same-day run
- *  branch never evicts a bridge copy (cli-local-access.md section 5.5 step 5). */
-function makeRoom(list: ReplacedCopy[], nowMs: number, by?: 'bridge'): string[] {
+ *  A bridge or 2FA-replace copy replaces the oldest copy at the cap, and
+ *  the same-day run branch never evicts one (cli-local-access.md section 5.5 step 5). */
+function makeRoom(list: ReplacedCopy[], nowMs: number, by?: 'bridge' | 'totp'): string[] {
   if (list.length < MAX_COPIES_PER_NOTE) return [];
-  const inRun = by !== 'bridge' && list[0]!.by !== 'bridge' && nowMs - Date.parse(list[0]!.at) < RUN_MS;
+  const inRun = !by && !list[0]!.by && nowMs - Date.parse(list[0]!.at) < RUN_MS;
   const out = inRun ? [list[0]!, ...list.slice(MAX_COPIES_PER_NOTE)] : list.slice(MAX_COPIES_PER_NOTE - 1);
   return out.map((c) => c.id);
 }
 
-function copyOf(old: LocalNote, nowMs: number, by?: 'bridge'): ReplacedCopy {
+function copyOf(old: LocalNote, nowMs: number, by?: 'bridge' | 'totp'): ReplacedCopy {
   return {
     id: crypto.randomUUID(),
     noteId: old.id,
@@ -66,6 +66,7 @@ function copyOf(old: LocalNote, nowMs: number, by?: 'bridge'): ReplacedCopy {
     tags: [...old.tags],
     ...(old.trackers ? { trackers: old.trackers } : {}),
     type: old.type,
+    ...(old.pinProtected === 1 ? { pinProtected: true as const } : {}),
     ...(by ? { by } : {}),
   };
 }
@@ -102,7 +103,7 @@ export async function keepReplacedCopies(pairs: PullReplacement[], nowMs = Date.
  * extension edit of a login. The change is then never the only copy of
  * what it replaces. No second copy of the same text.
  */
-export async function keepCurrentText(note: LocalNote, nowMs = Date.now(), opts?: { by?: 'bridge' }): Promise<void> {
+export async function keepCurrentText(note: LocalNote, nowMs = Date.now(), opts?: { by?: 'bridge' | 'totp' }): Promise<void> {
   if (isDemoMode()) return;
   await db.transaction('rw', db.replacedCopies, async () => {
     await dropExpired(nowMs);
@@ -147,7 +148,7 @@ export async function listCopiesOfGoneNotes(nowMs = Date.now()): Promise<Replace
  * still works; it goes after 30 days like every copy. Answers the new note.
  */
 export async function restoreCopyAsNote(copy: ReplacedCopy): Promise<LocalNote> {
-  const note = await createNote(copy.title, copy.body, copy.tags, false, copy.type ?? 'note', null, { counted: false });
+  const note = await createNote(copy.title, copy.body, copy.tags, false, copy.type ?? 'note', null, { counted: false, pinProtected: copy.pinProtected === true });
   if (!copy.trackers) return note;
   await db.notes.update(note.id, { trackers: copy.trackers });
   return { ...note, trackers: copy.trackers };

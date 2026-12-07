@@ -11,7 +11,7 @@ import { OverflowTip } from '../OverflowTip';
 import { HoverLabel } from '../HoverLabel';
 import { isItemDrag, readItemDrag } from '../itemDrag';
 import { MAC_DRAG_PROPS } from '../macTitlebar';
-import { DRAG_SOURCE, DropLine, halfOf, nearestRow, usePointerReorder } from '../ui';
+import { DRAG_SOURCE, DragPreview, DropLine, halfOf, nearestRow, usePointerReorder } from '../ui';
 
 /** The width of a pinned tab, which is its icon alone (`w-10` on the tab). */
 const PINNED_WIDTH = 40;
@@ -99,7 +99,7 @@ export default function TabStrip({
   };
   // A tab moves on the shared reorder engine (ui/reorder.tsx), like every
   // list a person arranges.
-  const { drag, pressProps, endedDrag } = usePointerReorder<Slot>({
+  const { drag, pressProps, endedDrag, preview } = usePointerReorder<Slot>({
     resolve: (id, x, y) => {
       const slot = slotAt(x, y, pinnedIds.has(id));
       const before = beforeIdOf(slot);
@@ -138,10 +138,11 @@ export default function TabStrip({
   // there is an unpinned tab for them to close.
   const menuFor = (id: string): ContextMenuItem[] => {
     const pinned = pinnedIds.has(id);
+    const isTemplate = tabs.find((n) => n.id === id)?.type === 'template';
     const closable = tabs.filter((n) => !pinnedIds.has(n.id));
-    const items: ContextMenuItem[] = [
-      { label: t(pinned ? 'contextMenu.unpinTab' : 'contextMenu.pinTab'), icon: <PushPin weight={pinned ? 'fill' : 'bold'} />, onSelect: () => onTogglePin(id) },
-    ];
+    const items: ContextMenuItem[] = isTemplate && !pinned
+      ? []
+      : [{ label: t(pinned ? 'contextMenu.unpinTab' : 'contextMenu.pinTab'), icon: <PushPin weight={pinned ? 'fill' : 'bold'} />, onSelect: () => onTogglePin(id) }];
     if (sideBySide?.offers(id)) items.push({ label: t('contextMenu.openSideBySide'), icon: <Columns />, onSelect: () => sideBySide.open(id) });
     if (!pinned) items.push({ label: t('contextMenu.closeTab'), icon: <X />, onSelect: () => onClose(id) });
     if (closable.some((n) => n.id !== id)) items.push({ label: t('contextMenu.closeOtherTabs'), icon: <ArrowsInLineHorizontal />, onSelect: () => onCloseOthers(id) });
@@ -293,6 +294,13 @@ export default function TabStrip({
         </button>
       </HoverLabel>
     )}
+    <DragPreview active={!!drag} preview={preview} variant="row">
+      {(() => {
+        const dragged = drag ? tabs.find((n) => n.id === drag.id) : null;
+        if (!dragged) return null;
+        return <span className="truncate font-medium" dir="auto">{titleOf(dragged)}</span>;
+      })()}
+    </DragPreview>
     </div>
   );
 }

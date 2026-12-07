@@ -1,7 +1,9 @@
 package app.privacynotes
 
+import android.app.assist.AssistContent
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -33,6 +35,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
+import android.view.contentcapture.ContentCaptureManager
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
@@ -48,7 +52,12 @@ import java.util.concurrent.Executors
 import kotlin.math.max
 import org.json.JSONObject
 
-class MainActivity : TauriActivity() {
+// Named AppActivity so `.MainActivity` in AndroidManifest.xml can stay the
+// default enabled `<activity-alias>` (preserving existing home-screen icons on
+// upgrade while keeping this target activity always enabled for share intents
+// and deep links, Signal pattern #1154). File stays MainActivity.kt to match
+// the tracked carve-out in packages/desktop/.gitignore.
+class AppActivity : TauriActivity() {
   // Bar strip colors pushed by the web layer through the __pnBars bridge
   // below. Null until the first push, which is a cold start before the
   // app's JS has run; applyDecorBackground() then falls back to the
@@ -90,6 +99,7 @@ class MainActivity : TauriActivity() {
   private var pendingClipboardGen = 0L
   private var pendingClipboardDeadlineMs = 0L
   private var clipboardClearRunnable: Runnable? = null
+  private var keyboardRetryRunnable: Runnable? = null
   // Back press routing (#174). TauriActivity sets wry's
   // handleBackNavigation to false, so with no callback of our own a
   // back press finishes the activity - the app appears to quit from
@@ -120,7 +130,12 @@ class MainActivity : TauriActivity() {
     webView.addJavascriptInterface(InstallerBridge(), "__pnInstaller")
     webView.addJavascriptInterface(PrivacyBridge(), "__pnPrivacy")
     webView.addJavascriptInterface(ClipboardBridge(), "__pnClipboard")
+    webView.addJavascriptInterface(KeyboardBridge(), "__pnKeyboard")
+    webView.addJavascriptInterface(AppIconBridge(), "__pnAppIcon")
     mainWebView = webView
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      webView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+    }
     watchFillUi()
     // The web view's own dialogs (own-storage.md, PR 4, rule 13). wry sets
     // its chrome client right after this call returns, so a client set here
@@ -164,6 +179,11 @@ class MainActivity : TauriActivity() {
     // Spec: docs/internal/android-setup.md (re-apply checklist)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
       window.isNavigationBarContrastEnforced = false
+      // Disable Android Content Capture for the activity and exclude the view
+      // tree (OS-level AI / Android System Intelligence scraping, #1155). No
+      // impact on screenshots, screen sharing, autofill, or TalkBack.
+      getSystemService(ContentCaptureManager::class.java)?.isContentCaptureEnabled = false
+      window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
     applyDecorBackground()
     // A restored activity carries the intent it was started with; that share
@@ -180,6 +200,21 @@ class MainActivity : TauriActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     takeShare(intent)
+  }
+
+  /**
+   * Refuse Android Assist / on-device AI context requests (#1155).
+   * Skipping `super` prevents Android from handing the launch intent or
+   * structured content to an assistant. Always active, with no impact on
+   * user screenshots, screen sharing, or TalkBack.
+   */
+  override fun onProvideAssistData(data: Bundle?) {
+    data?.clear()
+  }
+
+  override fun onProvideAssistContent(outContent: AssistContent) {
+    outContent.webUri = null
+    outContent.structuredData = null
   }
 
   /**
@@ -233,10 +268,10 @@ class MainActivity : TauriActivity() {
   @Suppress("DEPRECATION")
   private fun sharedStreams(intent: Intent, multiple: Boolean): List<Uri> =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      if (multiple) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+      if (multiple) sharedStreamList(intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java))
       else listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
     } else {
-      if (multiple) intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+      if (multiple) sharedStreamList(intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))
       else listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM))
     }
 
@@ -412,6 +447,8 @@ class MainActivity : TauriActivity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
       }
       hidePrivacyCover()
+      // First moment a copied secret's clip is readable again: run a clear that came due while away.
+      if (pendingClipboardGen != 0L) clearClipboardIfUnchanged(pendingClipboardGen)
     } else if (privacyScreenArmed) {
       window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
       if (!fillUiShown) showPrivacyCover()
@@ -459,13 +496,6 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  override fun onResume() {
-    super.onResume()
-    if (pendingClipboardGen != 0L && SystemClock.elapsedRealtime() >= pendingClipboardDeadlineMs) {
-      clearClipboardIfUnchanged(pendingClipboardGen)
-    }
-  }
-
   override fun onDestroy() {
     clipboardClearRunnable?.let { clipboardHandler.removeCallbacks(it) }
     clipboardClearRunnable = null
@@ -479,12 +509,15 @@ class MainActivity : TauriActivity() {
 
   private fun clearClipboardIfUnchanged(gen: Long) {
     if (pendingClipboardGen != gen) return
+    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    val descGen = cm.primaryClipDescription?.let { it.extras?.getLong(CLIP_GEN_EXTRA, -1L) ?: -1L }
+    val currentGen = clipGenOf(descGen, Build.VERSION.SDK_INT, hasWindowFocus())
+    val step = clipClearStep(gen, pendingClipboardDeadlineMs, SystemClock.elapsedRealtime(), currentGen)
+    if (step == ClipClear.WAIT) return
     pendingClipboardGen = 0L
     pendingClipboardDeadlineMs = 0L
     clipboardClearRunnable = null
-    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-    val currentGen = cm.primaryClipDescription?.extras?.getLong(CLIP_GEN_EXTRA, -1L) ?: -1L
-    if (currentGen != gen) return
+    if (step == ClipClear.DROP) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
       cm.clearPrimaryClip()
     } else {
@@ -551,7 +584,8 @@ class MainActivity : TauriActivity() {
     /**
      * The capture block. On raises FLAG_SECURE at once and keeps it up; off
      * clears it unless the window is away with the cover armed, where focus
-     * returning clears it instead.
+     * returning clears it instead. Also toggles view-level accessibility and
+     * content sensitivity flags on Android 14+/15+ (#1155).
      */
     @JavascriptInterface
     fun block(enabled: Boolean) {
@@ -562,7 +596,20 @@ class MainActivity : TauriActivity() {
         } else if (hasWindowFocus() || !privacyScreenArmed) {
           window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+        applyViewCaptureSensitivity(enabled)
       }
+    }
+  }
+
+  private fun applyViewCaptureSensitivity(enabled: Boolean) {
+    val views = listOfNotNull(window?.decorView, mainWebView)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      val mode = if (enabled) View.ACCESSIBILITY_DATA_SENSITIVE_YES else View.ACCESSIBILITY_DATA_SENSITIVE_AUTO
+      for (v in views) v.setAccessibilityDataSensitive(mode)
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+      val mode = if (enabled) View.CONTENT_SENSITIVITY_SENSITIVE else View.CONTENT_SENSITIVITY_AUTO
+      for (v in views) v.contentSensitivity = mode
     }
   }
 
@@ -627,7 +674,7 @@ class MainActivity : TauriActivity() {
     @JavascriptInterface
     fun print(html: String, jobName: String) {
       runOnUiThread {
-        val webView = WebView(this@MainActivity)
+        val webView = WebView(this@AppActivity)
         webView.webViewClient = object : WebViewClient() {
           override fun onPageFinished(view: WebView, url: String) {
             val manager = getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
@@ -705,6 +752,142 @@ class MainActivity : TauriActivity() {
   }
 
   /**
+   * Raises or dismisses the soft keyboard on the lock screen (#1103). Android
+   * WebView focuses an input programmatically without popping the IME until a
+   * native show call runs on the focused web view.
+   * Tracked in git; restore after any `tauri android init`.
+   */
+  inner class KeyboardBridge {
+    @JavascriptInterface
+    fun show() {
+      runOnUiThread {
+        val wv = mainWebView ?: return@runOnUiThread
+        keyboardRetryRunnable?.let { wv.removeCallbacks(it) }
+        val tryShow = {
+          if (hasWindowFocus() && privacyCover?.visibility != View.VISIBLE) {
+            wv.requestFocus()
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(wv, 0)
+            WindowCompat.getInsetsController(window, wv).show(WindowInsetsCompat.Type.ime())
+          }
+        }
+        tryShow()
+        val retry = Runnable {
+          val imeVisible = ViewCompat.getRootWindowInsets(wv)
+            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+          if (!imeVisible) tryShow()
+        }
+        keyboardRetryRunnable = retry
+        wv.postDelayed(retry, 120L)
+      }
+    }
+
+    @JavascriptInterface
+    fun hide() {
+      runOnUiThread {
+        val wv = mainWebView ?: return@runOnUiThread
+        keyboardRetryRunnable?.let { wv.removeCallbacks(it) }
+        keyboardRetryRunnable = null
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(wv.windowToken, 0)
+      }
+    }
+  }
+
+  /**
+   * Alternative Android launcher icons via `<activity-alias>` (#1154), closely
+   * following Signal's `AppIconUtility.kt`:
+   *   1. Enable the target alias FIRST (`DONT_KILL_APP`),
+   *   2. Disable the previously active alias SECOND,
+   *   3. Sweep all remaining aliases disabled so a mid-swap crash never leaves
+   *      zero or duplicate launcher icons.
+   * Reading the active icon self-heals back to `"default"` if none is enabled.
+   */
+  private inner class AppIconBridge {
+    private val presets: List<Pair<String, String>> = listOf(
+      "default" to ".MainActivity",
+      "dark" to ".LauncherAltDark",
+      "tinted" to ".LauncherAltTinted",
+      "liquid" to ".LauncherAltLiquid",
+      "note-boy" to ".LauncherAltNoteBoy",
+      "plain-page" to ".LauncherAltPlainPage",
+      "minimal-fold" to ".LauncherAltMinimalFold",
+      "journal" to ".LauncherAltJournal",
+      "weather" to ".LauncherAltWeather",
+      "utilities" to ".LauncherAltUtilities",
+      "camera" to ".LauncherAltCamera",
+    )
+
+    private fun componentFor(suffix: String): ComponentName =
+      ComponentName(applicationContext, "${applicationContext.packageName}$suffix")
+
+    private fun readActiveId(): String {
+      val pm = applicationContext.packageManager
+      for ((id, suffix) in presets) {
+        val state = pm.getComponentEnabledSetting(componentFor(suffix))
+        if (id == "default" && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+          return id
+        }
+        if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+          return id
+        }
+      }
+      // Self-heal if PackageManager reports every alias disabled.
+      applyIcon("default", null)
+      return "default"
+    }
+
+    private fun applyIcon(desiredId: String, previousId: String?): Boolean {
+      val desired = presets.firstOrNull { it.first == desiredId } ?: return false
+      val pm = applicationContext.packageManager
+      pm.setComponentEnabledSetting(
+        componentFor(desired.second),
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+        PackageManager.DONT_KILL_APP,
+      )
+      val prev = previousId?.let { id -> presets.firstOrNull { it.first == id } }
+      if (prev != null && prev.first != desired.first) {
+        pm.setComponentEnabledSetting(
+          componentFor(prev.second),
+          PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+          PackageManager.DONT_KILL_APP,
+        )
+      }
+      for ((id, suffix) in presets) {
+        if (id == desired.first || id == prev?.first) continue
+        val comp = componentFor(suffix)
+        if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+          pm.setComponentEnabledSetting(
+            comp,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP,
+          )
+        }
+      }
+      return true
+    }
+
+    @JavascriptInterface
+    fun get(): String = try {
+      readActiveId()
+    } catch (_: Throwable) {
+      "default"
+    }
+
+    @JavascriptInterface
+    fun set(id: String): Boolean {
+      if (presets.none { it.first == id }) return false
+      return try {
+        val prev = readActiveId()
+        if (prev == id) return true
+        applyIcon(id, prev)
+      } catch (_: Throwable) {
+        false
+      }
+    }
+  }
+
+  /**
    * The web view's chrome client: wry's, with its script dialogs and file
    * pickers gated (own-storage.md, PR 4, rule 13). `prompt()` never opens, so
    * a script cannot ask for the storage secret in a box that hands the text
@@ -776,4 +959,40 @@ class MainActivity : TauriActivity() {
     const val CLIP_MAX_SECRET_CHARS = 256 * 1024
     const val CLIP_MAX_CLEAR_SECS = 3600
   }
+}
+
+internal enum class ClipClear { CLEAR, WAIT, DROP }
+
+/**
+ * The entries of an ACTION_SEND_MULTIPLE stream list. Any installed app can send
+ * that intent, and its list can hold a null or, below Android 13 where the read
+ * is untyped, an entry that is not a Uri: the copy thread would stop on it and
+ * take the app down, so only Uri entries are kept.
+ */
+internal fun sharedStreamList(list: List<*>?): List<Uri> = list.orEmpty().filterIsInstance<Uri>()
+
+/**
+ * The generation stamp of the current clip for [clipClearStep]. `descGen` is the
+ * stamp read from the clip description (-1 when it carries none), or null when
+ * the description itself is null. Android 10 (API 29) and later return null to
+ * an app without window focus, so null there means unreadable (null result);
+ * with focus, or below Android 10, a null description means an empty clipboard
+ * (-1, not ours).
+ */
+internal fun clipGenOf(descGen: Long?, sdk: Int, focused: Boolean): Long? =
+  descGen ?: if (sdk >= 29 && !focused) null else -1L
+
+/**
+ * The timed clear of a copied vault secret: clear once the deadline has passed,
+ * and only if the clip still carries our generation stamp. `currentGen` is null
+ * when the clip description cannot be read (Android 10 and later hide it from an
+ * app without input focus, the normal case when the person switched away to
+ * paste). Unreadable is not "replaced", so it keeps waiting for the window to
+ * regain focus.
+ */
+internal fun clipClearStep(pendingGen: Long, deadlineMs: Long, nowMs: Long, currentGen: Long?): ClipClear = when {
+  nowMs < deadlineMs -> ClipClear.WAIT
+  currentGen == null -> ClipClear.WAIT
+  currentGen == pendingGen -> ClipClear.CLEAR
+  else -> ClipClear.DROP
 }

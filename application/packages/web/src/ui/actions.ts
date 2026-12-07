@@ -17,6 +17,7 @@ import {
   PencilSimple,
   Password,
   ArrowsClockwise,
+  DiceFive,
   Plus,
   Trash,
   XSquare,
@@ -58,6 +59,7 @@ export const ACTIONS = {
   export: { icon: BoxArrowUp, label: null, variant: 'secondary' },
   generate: { icon: Password, label: null, variant: 'primary' },
   regenerate: { icon: ArrowsClockwise, label: null, variant: 'secondary' },
+  roll: { icon: DiceFive, label: null, variant: 'secondary' },
   retry: { icon: ArrowClockwise, label: null, variant: 'secondary' },
 } as const satisfies Record<string, { icon: ComponentType<IconProps>; label: string | null; variant: Variant }>;
 

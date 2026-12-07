@@ -64,6 +64,22 @@ export type ListPrefs = {
    */
   showTags: boolean;
   /**
+   * Whether a row carries the icon before its title: the icon set on the
+   * item, a mood face, a photo, a site icon, or the glyph of its type. Off
+   * takes every one of them, so the titles of a list start at one edge.
+   * Default true. Named "Icon" in the interface.
+   * Spec: docs/internal/design/ui-patterns.md section 224
+   */
+  showIcon: boolean;
+  /**
+   * Whether a row carries its status icons: pinned, protected, read-only,
+   * archived, and the counts of files, pictures and reminders. A warning
+   * (not backed up, on this device only) is not one of them and always
+   * shows. Default true. Named "Status icons" in the interface.
+   * Spec: docs/internal/design/ui-patterns.md section 224
+   */
+  showStatus: boolean;
+  /**
    * Whether notes marked "Read-only" (locked) appear in the
    * list. Turn off to hide them entirely - handy if you use locks
    * on reference material you rarely open. Default true.
@@ -177,6 +193,8 @@ const DEFAULT_PREFS: ListPrefs = {
   showDate: true,
   showSize: true,
   showTags: true,
+  showIcon: true,
+  showStatus: true,
   showLocked: true,
   showProtected: true,
   showAttachedNotes: true,
@@ -269,6 +287,8 @@ function hydratePrefs(raw: unknown): ListPrefs {
   if (typeof obj.showDate === 'boolean') base.showDate = obj.showDate;
   if (typeof obj.showSize === 'boolean') base.showSize = obj.showSize;
   if (typeof obj.showTags === 'boolean') base.showTags = obj.showTags;
+  if (typeof obj.showIcon === 'boolean') base.showIcon = obj.showIcon;
+  if (typeof obj.showStatus === 'boolean') base.showStatus = obj.showStatus;
   if (typeof obj.showLocked === 'boolean') base.showLocked = obj.showLocked;
   if (typeof obj.showProtected === 'boolean') base.showProtected = obj.showProtected;
   if (typeof obj.showAttachedNotes === 'boolean') base.showAttachedNotes = obj.showAttachedNotes;

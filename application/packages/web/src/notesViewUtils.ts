@@ -6,11 +6,12 @@
 import { isUntouchedKanbanBody } from './kanbanLayout';
 import type { NoteType } from '@notes/shared';
 import type { LocalNote } from './db';
-import type { Space } from './spaces';
+import { SPACE_SLOTS, type SpaceId } from './spaces';
 import { gatedSearchCopy, indexedBodyText, indexedPlaceText, isPhraseQuery, notesHolding, searchNotes } from './search';
 import { foldForMatch, parseSearchQuery, queryMatchesFields, textMatcher } from './textMatch';
 import { effectiveNoteTags } from './inlineTags';
-import { MARKDOWN_NOTE_TYPES, isKnownNoteType, traitsOf } from './noteTypes';
+import { isKnownNoteType, isMarkdownEditorType, traitsOf } from './noteTypes';
+import { hasTemplateDefaultTitle } from './templates/templateMeta';
 import { SCHEDULE_KEYS, dayNumber, occurrencesOf, scheduleOf, shiftDay, spanLength, withSchedule, type Schedule } from './schedule';
 export { MARKDOWN_NOTE_TYPES, isKnownNoteType } from './noteTypes';
 import type { ListPrefs } from './listPrefs';
@@ -20,10 +21,12 @@ import { formatDay, formatInstant, formatPattern, toLocalIso, writtenDateLocale 
 import { parseLinkBody, linkDomain } from './linkBody';
 import { contactBirthday, contactDisplayName, contactOtherDates, contactPhotoBytes, contactSecondLine, parseContactBody } from './contactBody';
 import { isEmptyScene, parseScene, sceneText } from './drawing/scene';
+import { canvasText, isEmptyCanvas, isUntouchedCanvasPreset } from './canvas/doc';
+import { isEmptyDoodle } from './doodle/doodleBody';
 import type { PinGatePurpose } from './ProtectedNoteGate';
 import type { NoteConflict } from './sync';
 import { isDelimiterRow, isTableMarker } from './tableDelimiterRow';
-import { hasLoggedTrackers } from './trackerTypes';
+import { hasLoggedTrackers, hasManualTrackers } from './trackerTypes';
 import { attachmentLinks } from './fileNames';
 import { ANY_PICTURE, FILE_LINK, MEDIA_PICTURE, markdownLinks } from './linkScan';
 import { INLINE_ICON_RE } from './editorIconSyntax';
@@ -31,6 +34,9 @@ import { extractDatedOpenTasksFromBody, parseTaskReminderSpec, TASK_REMINDER_RE,
 import { TASK_PRIORITY_RE } from './taskPrioritySyntax';
 import { parseTaskDoneSpec, TASK_DONE_RE } from './taskDoneSyntax';
 import { withoutDoodleData } from './doodle/doodleFence';
+import { emptyIdentityData, identitySubtitle, parseIdentityBody } from './identityBody';
+import { EMPTY_WIFI_BODY, parseWifiBody } from './wifiBody';
+import { parsePersonaBody, personaSubtitle, serializePersonaBody } from './personaBody';
 import { effectiveVaultAlerts, isVaultItemType, vaultExpiryDay, type VaultDayAlert } from './vaultExpiry';
 
 // ── Server-cost estimation ────────────────────────────────────────
@@ -473,7 +479,7 @@ export function noteMatchesStrictTerms(n: LocalNote, query: string): boolean {
  * any order across title, body, tags and place, with exact-phrase hits ranked
  * first; quoted phrases (`"..."`) and single punctuated tokens stay strict.
  * Used by both `NotesView` and the desktop bridge host.
- * Spec: docs/internal/plans/cli-local-access.md (section 5.4)
+ * Spec: docs/internal/specs/cli-local-access.md (section 5.4)
  */
 export function filterNotesByListSearch(
   query: string,
@@ -563,6 +569,9 @@ export function firstBodyLine(body: string): string {
 export function deriveTitleFromContent(n: LocalNote): string {
   const t = (n.title ?? '').trim();
   if (t) return t;
+  // Templates carry an explicit name (or render "Untitled template") and must
+  // not commit a first metadata/token line like "Date: {{date}}" as their title.
+  if (n.type === 'template') return '';
   // Bookmarks: the domain IS the default name (render-time fallback, per
   // docs/internal/specs/bookmarks-pillar.md section 2 - never stored).
   if (n.type === 'link') return linkDomain(parseLinkBody(n.body).url);
@@ -588,6 +597,10 @@ export function deriveDisplayTitle(n: LocalNote, gated = false): string {
   if (n.type === 'login') return i18n.t('shell:vaultItem.untitledLogin');
   if (n.type === 'card') return i18n.t('shell:vaultItem.untitledCard');
   if (n.type === 'ssh-key') return i18n.t('shell:vaultItem.untitledKey');
+  if (n.type === 'identity') return i18n.t('shell:vaultItem.untitledIdentity');
+  if (n.type === 'wifi') return i18n.t('shell:vaultItem.untitledWifi');
+  if (n.type === 'persona') return i18n.t('shell:vaultItem.untitledPersona');
+  if (n.type === 'template') return i18n.t('notes:templates.untitled');
   return i18n.t('common:state.untitled');
 }
 
@@ -601,9 +614,9 @@ export function deriveDisplayTitle(n: LocalNote, gated = false): string {
  */
 export function emptyExcerptLabel(n: LocalNote): string {
   if (n.type === 'file') return i18n.t('shell:fileTypes.file');
-  if (n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'link') return i18n.t('notes:noteRow.empty');
-  // A drawing without words is not empty: its shapes are its content.
-  if (n.type === 'contact' || n.type === 'drawing') return '';
+  if (n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona' || n.type === 'link') return i18n.t('notes:noteRow.empty');
+  // Visual items (drawing, canvas, doodle) have non-text graphical content.
+  if (n.type === 'contact' || n.type === 'drawing' || n.type === 'canvas' || n.type === 'doodle') return '';
   return i18n.t('notes:noteRow.noContent');
 }
 
@@ -621,7 +634,7 @@ export function emptyExcerptLabel(n: LocalNote): string {
  * Test: tests/unknownNoteType.test.ts
  */
 export function hasStructuredBody(type: string | undefined): boolean {
-  return !MARKDOWN_NOTE_TYPES.includes((type ?? 'note') as NoteType);
+  return !isMarkdownEditorType(type);
 }
 
 /**
@@ -648,6 +661,9 @@ export function isPlaceholderTitle(n: LocalNote): boolean {
   if (n.type === 'login') return t === 'Untitled login';
   if (n.type === 'card') return t === 'Untitled card';
   if (n.type === 'ssh-key') return t === 'Untitled key';
+  if (n.type === 'identity') return t === 'Untitled identity';
+  if (n.type === 'wifi') return t === 'Untitled Wi-Fi';
+  if (n.type === 'persona') return t === 'Untitled persona';
   return false;
 }
 
@@ -717,6 +733,13 @@ export function gateExportAll(
 ): (ns: LocalNote[]) => Promise<void> {
   return (ns) => runBehindGate(ns.some(isProtected), requestPinGate, () => run(ns), 'export');
 }
+
+/**
+ * The same gate for an export the Transfer window builds itself (Places,
+ * Trackers): `run` waits for a fresh PIN when any item in `ns`, the items it
+ * writes, is protected.
+ */
+export type GateExport = (ns: LocalNote[], run: () => Promise<void>) => Promise<void>;
 
 /**
  * Whether a click on a row opens a bookmark's address rather than selecting
@@ -937,12 +960,28 @@ export function deriveExcerpt(n: LocalNote, long = false): string {
       return host || label || i18n.t('shell:noteRow.noLabel');
     } catch { return ''; }
   }
+  if (n.type === 'identity') {
+    return identitySubtitle(parseIdentityBody(n.body), n.title ?? '');
+  }
+  if (n.type === 'wifi') {
+    const w = parseWifiBody(n.body);
+    const sec = w.security === 'none' ? i18n.t('common:wifiForm.securityNone') : w.security;
+    return [w.ssid, sec].filter(Boolean).join(' · ');
+  }
+  if (n.type === 'persona') {
+    return personaSubtitle(parsePersonaBody(n.body), n.title ?? '');
+  }
   // Drawings: the words of its text boxes, never the scene JSON.
   if (n.type === 'drawing') {
     const scene = parseScene(n.body);
     const lines = scene ? sceneText(scene).split('\n') : [];
     return long ? lines.slice(0, LONG_EXCERPT_LINES).join('\n').slice(0, LONG_EXCERPT_CHARS) : (lines[0] ?? '').slice(0, 80);
   }
+  if (n.type === 'canvas') {
+    const lines = canvasText(n.body).split('\n').filter(Boolean);
+    return long ? lines.slice(0, LONG_EXCERPT_LINES).join('\n').slice(0, LONG_EXCERPT_CHARS) : (lines[0] ?? '').slice(0, 80);
+  }
+  if (n.type === 'doodle') return '';
   const explicitTitle = (n.title ?? '').trim();
   // The literal stays English on purpose: it matches a title an IMPORTER wrote
   // (the Evernote one names an untitled note that), not a stand-in this file
@@ -1040,6 +1079,22 @@ export function isCheckIn(n: LocalNote): boolean {
   return hasLoggedTrackers(trackers, false);
 }
 
+/**
+ * A passive phone Health Sync shell: a textless journal entry whose only
+ * logged values came from Apple Health / Health Connect, with no manual
+ * writing, tags, star, folder, or manual tracker edits. It feeds Wellness
+ * Statistics, the Check-in card, Calendar's calm wellness mark, and Tracker
+ * Focus, and upgrades into a normal journal entry as soon as the user writes
+ * or logs manually.
+ */
+export function isHealthOnlyJournal(n: LocalNote): boolean {
+  if (!isCheckIn(n)) return false;
+  if (n.tags.length > 0 || n.starred === 1 || n.folderId != null) return false;
+  const trackers = n.trackers as Record<string, unknown> | undefined;
+  if (!trackers || typeof trackers.healthSync !== 'object' || trackers.healthSync === null) return false;
+  return !hasManualTrackers(trackers, true);
+}
+
 /** The live journal entry written for a day, tracker values or not. */
 export function journalOn(notes: LocalNote[], date: string): LocalNote | undefined {
   return notes.find((n) => n.type === 'journal' && n.deleted === 0 && n.trashed === 0 && journalDateOf(n) === date);
@@ -1081,7 +1136,7 @@ export type DayKind = 'event' | 'journal' | 'note' | 'task' | 'contact' | 'vault
 export type DayEntry = {
   id: string;
   kind: DayKind;
-  space: Space | null;
+  space: SpaceId | null;
   title: string;
   time?: string;
   timeEnd?: string;
@@ -1112,26 +1167,32 @@ export type JournalDays = ReadonlyMap<string, string> & {
   entriesOf(day: string): readonly DayEntry[];
 };
 
-/** The day map with the space of each entry. A day with entries in both
+/** The day map with the space of each entry. A day with entries in multiple
  *  spaces lists the open space first. Spec: docs/internal/specs/spaces.md (section 9) */
 export function journalDaysIndex(
   notes: readonly LocalNote[],
-  spaces?: { spaceOf: (n: LocalNote) => Space; open: Space; titleOf: (n: LocalNote) => string },
+  spaces?: {
+    spaceOf: (n: LocalNote) => SpaceId;
+    open: SpaceId;
+    titleOf: (n: LocalNote) => string;
+    order?: readonly SpaceId[];
+  },
 ): JournalDays {
   const newest = journalEntriesByDay(notes);
-  const bySpace = new Map<string, Map<Space, LocalNote>>();
+  const bySpace = new Map<string, Map<SpaceId, LocalNote>>();
   if (spaces) {
     for (const n of notes) {
       if (n.type !== 'journal' || n.deleted !== 0 || n.trashed !== 0 || n.archived === 1) continue;
       const day = entryDayOf(n);
       const space = spaces.spaceOf(n);
-      const held = bySpace.get(day) ?? new Map<Space, LocalNote>();
+      const held = bySpace.get(day) ?? new Map<SpaceId, LocalNote>();
       const prev = held.get(space);
       if (!prev || n.createdAt > prev.createdAt) held.set(space, n);
       bySpace.set(day, held);
     }
   }
-  const order: Space[] = spaces?.open === 'work' ? ['work', 'personal'] : ['personal', 'work'];
+  const order: readonly SpaceId[] = spaces?.order
+    ?? (spaces ? [spaces.open, ...SPACE_SLOTS.filter((s) => s !== spaces.open)] : SPACE_SLOTS);
   return Object.assign(newest, {
     entriesOf(day: string): readonly DayEntry[] {
       if (!spaces) {
@@ -1289,6 +1350,10 @@ function itemDayOf(n: LocalNote): string | null {
  *  inside its body, or a birthday or another labelled date on a contact its PIN
  *  does not guard. */
 export function isOnCalendar(n: LocalNote, isGated: (n: LocalNote) => boolean): boolean {
+  if (n.type === 'template') return false;
+  // Textless check-ins and passive Health Sync days show on Calendar through
+  // the single calm wellness mark rather than spawning empty date chips.
+  if (n.type === 'journal' && !isGated(n) && isCheckIn(n)) return false;
   if (itemDayOf(n) !== null) return true;
   if (isGated(n)) return false;
   if (n.type === 'contact') {
@@ -1341,10 +1406,10 @@ export function calendarIndex(
     /** Settings › Calendar default alert for vault expirations, used to show
      *  the alert bell on calendar entries. */
     vaultAlertDefault?: VaultDayAlert | null;
-    /** The space of an item, or null for one that shows in both (a
+    /** The space of an item, or null for one that shows in all spaces (a
      *  subscribed calendar set to All, #772). */
-    spaceOf?: (n: LocalNote) => Space | null;
-    open?: Space;
+    spaceOf?: (n: LocalNote) => SpaceId | null;
+    open?: SpaceId;
     openOnly?: boolean;
     /** The calendar a subscribed event comes from, or null for an item.
      *  Spec: docs/internal/specs/calendar-pillar-spec.md (section 14) */
@@ -1361,7 +1426,10 @@ export function calendarIndex(
   const byDate = new Map<string, Dated[]>();
   const series: { n: LocalNote; s: Schedule; len: number }[] = [];
   for (const n of notes) {
-    if (n.deleted !== 0 || n.trashed !== 0 || n.archived === 1) continue;
+    if (n.deleted !== 0 || n.trashed !== 0 || n.archived === 1 || n.type === 'template') continue;
+    // Textless check-ins and passive Health Sync days show on Calendar through
+    // the single calm wellness mark rather than spawning empty date chips.
+    if (n.type === 'journal' && !opts.isGated(n) && isCheckIn(n)) continue;
     if (opts.openOnly && opts.spaceOf) {
       const space = opts.spaceOf(n);
       if (space !== null && space !== (opts.open ?? 'personal')) continue;
@@ -1448,7 +1516,7 @@ export function calendarIndex(
     });
     return out;
   };
-  const spaceRank = (sp: Space | null) => (sp === null || sp === (opts.open ?? 'personal') ? 0 : 1);
+  const spaceRank = (sp: SpaceId | null) => (sp === null || sp === (opts.open ?? 'personal') ? 0 : 1);
   const cache = new Map<string, readonly DayEntry[]>();
   const entriesOf = (day: string): readonly DayEntry[] => {
     const held = cache.get(day);
@@ -1621,6 +1689,10 @@ export const VAULT_EMPTY_BODIES: Record<string, string> = {
   login: JSON.stringify({ url: '', username: '', password: '', notes: '' }),
   card: JSON.stringify({ cardholderName: '', cardNumber: '', expMonth: '', expYear: '', cvv: '', billingZip: '', notes: '' }),
   'ssh-key': JSON.stringify({ label: '', host: '', privateKey: '', publicKey: '', passphrase: '', notes: '' }),
+  identity: JSON.stringify(emptyIdentityData()),
+  wifi: EMPTY_WIFI_BODY,
+  // Spec: docs/contrib/personas.md (section 5.5)
+  persona: serializePersonaBody({}),
   // A contact stores only what exists, so its empty body is the empty document.
   contact: '{}',
 };
@@ -1677,6 +1749,13 @@ export function isNoteEmpty(note: LocalNote | undefined): boolean {
     const scene = parseScene(note.body ?? '');
     return !!scene && isEmptyScene(scene) && !hasTitle && !hasTags;
   }
+  if (note.type === 'canvas') {
+    const b = note.body ?? '';
+    return (isEmptyCanvas(b) || (isUntouchedCanvasPreset(b, (key) => i18n.t(key)) && untouched)) && !hasTitle && !hasTags;
+  }
+  if (note.type === 'doodle') {
+    return isEmptyDoodle(note.body ?? '') && !hasTitle && !hasTags;
+  }
   // Task & journal titles are auto-generated - body is the real
   // signal, but only while the draft is still untouched (#122).
   // A new task list starts with one empty checkbox, which is no content.
@@ -1689,8 +1768,19 @@ export function isNoteEmpty(note: LocalNote | undefined): boolean {
       || (note.type === 'journal' && hasLoggedTrackers(trackers));
     return !content && !hasTags && note.createdAt === note.updatedAt;
   }
+  if (note.type === 'template') {
+    return !hasTitle && !hasBody && !hasTags && !hasTemplateDefaultTitle(trackers);
+  }
   if (hasTitle) return false;
   if (hasBody) return false;
   if (hasTags) return false;
   return true;
+}
+
+/** The related index's input before the first note opens. */
+export const NO_NOTES: LocalNote[] = [];
+
+/** "Split note" runs on a plain note that can be edited and has no PIN gate. */
+export function canSplitNote(n: LocalNote): boolean {
+  return (n.type ?? 'note') === 'note' && n.locked !== 1 && n.pinProtected !== 1 && n.trashed !== 1;
 }

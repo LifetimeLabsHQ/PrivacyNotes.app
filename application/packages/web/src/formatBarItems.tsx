@@ -29,6 +29,7 @@ import {
   Code,
   MathOperations,
   Sigma,
+  MusicNotes,
   TextSuperscript,
   TextSubscript,
   EyeSlash,
@@ -46,6 +47,7 @@ import {
   TextOutdent,
   Shapes,
   MapPin,
+  Paragraph,
   ScribbleLoop,
   ArrowsInLineVertical,
   ArrowUUpLeft,
@@ -90,12 +92,14 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
   fromFiles: { Icon: Images, label: 'toolbar.pictureFromFiles' },
   date: { Icon: Calendar, label: 'toolbar.date' },
   dateTime: { Icon: Clock, label: 'toolbar.dateTime' },
+  template: { Icon: ClipboardText, label: 'notes:templates.label' },
   // The note menu's own label, so the two read the same.
   icon: { Icon: Shapes, label: 'shell:noteOptionsMenu.icon' },
   // A map of a place in the body (PlaceMapNode.tsx); the window is the note's place window.
   location: { Icon: MapPin, label: 'notes:location.insertTitle' },
   // A pen drawing saved as a picture (doodle/DoodlePad.tsx).
   doodle: { Icon: ScribbleLoop, label: 'doodle.title' },
+  lorem: { Icon: Paragraph, label: 'common:ninja.features.lorem.label' },
   quote: { Icon: Quotes, label: 'toolbar.quote' },
   codeblock: { Icon: CodeBlock, label: 'toolbar.codeBlock' },
   copybox: { Icon: Copy, label: 'toolbar.copyBox' },
@@ -104,6 +108,7 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
   inlinecode: { Icon: Code, label: 'toolbar.inlineCode' },
   math: { Icon: MathOperations, label: 'toolbar.math' },
   blockmath: { Icon: Sigma, label: 'toolbar.blockMath' },
+  music: { Icon: MusicNotes, label: 'toolbar.music' },
   superscript: { Icon: TextSuperscript, label: 'toolbar.superscript' },
   subscript: { Icon: TextSubscript, label: 'toolbar.subscript' },
   spoiler: { Icon: EyeSlash, label: 'toolbar.spoiler' },
@@ -135,11 +140,54 @@ export const FORMAT_BAR_LOOK: Record<string, { Icon: Icon; label: string }> = {
 export const FORMAT_BAR_HINT = {
   bold: '**x**', italic: '*x*', strike: '~~x~~', tasks: '[]', notelink: '[[',
   hr: '---', bullets: '-', numbered: '1.', quote: '>', codeblock: '```', copybox: '```copy',
-  inlinecode: '`x`', math: '$x$', blockmath: '$$x$$', spoiler: '||x||', footnote: '[^1]',
-  highlight: '==x==', callout: '> [!note]',
+  inlinecode: '`x`', math: '$x$', blockmath: '$$x$$', music: '```abc', spoiler: '||x||', footnote: '[^1]',
+  highlight: '==x==', callout: '> [!note]', lorem: '/lorem',
 } as const satisfies Record<string, string>;
 
 /** The hint for any key, or null where the item has none. */
 export function formatBarHint(key: string): string | null {
   return (FORMAT_BAR_HINT as Record<string, string | undefined>)[key] ?? null;
 }
+
+/**
+ * Extra search keywords for format-bar and insert-menu items so people find
+ * entries under common Markdown, LaTeX, or app-specific names in both the '/'
+ * slash menu and the '+' insert menu.
+ */
+export const FORMAT_BAR_SEARCH_KEYWORDS: Readonly<Record<string, string>> = {
+  tasks: 'todo checklist checkbox []',
+  bullets: 'unordered ul list -',
+  numbered: 'ordered ol list 1.',
+  indent: 'tab shift nest',
+  outdent: 'unindent shift tab',
+  table: 'grid spreadsheet',
+  hr: 'divider rule line separator ---',
+  callout: 'admonition alert box > [!',
+  quote: 'blockquote citation >',
+  codeblock: 'fence snippet pre ```',
+  copybox: 'clipboard snippet ```copy',
+  kanban: 'board cards columns',
+  columns: 'layout side by side grid',
+  notelink: 'note link mention [[',
+  link: 'url href web address',
+  date: 'today calendar',
+  dateTime: 'now timestamp clock',
+  template: 'template snippet boilerplate reuse pattern',
+  icon: 'emoji logo glyph symbol',
+  location: 'map place pin address gpx kml kmz geojson track route hike',
+  doodle: 'draw sketch pen scribble',
+  lorem: 'lorem ipsum placeholder dummy filler text',
+  image: 'photo picture upload',
+  fromFiles: 'gallery files vault picture',
+  attach: 'file pdf document paperclip upload',
+  scan: 'ocr camera page document',
+  audio: 'voice record microphone memo',
+  inlinecode: 'code span monospace',
+  math: 'latex equation katex inline',
+  blockmath: 'latex equation sigma display',
+  music: 'abc sheet score notes tab guitar staff melody ```abc',
+  spoiler: 'hidden blur secret ||',
+  footnote: 'reference citation [^1]',
+  superscript: 'sup exponent',
+  subscript: 'sub index',
+};

@@ -93,10 +93,12 @@ class PnAutofillService : AutofillService() {
             } else {
                 SaveInfo.SAVE_DATA_TYPE_PASSWORD
             }
-            val saveBuilder = SaveInfo.Builder(saveType, passwordIds.toTypedArray())
-            if (usernameIds.isNotEmpty()) {
-                saveBuilder.setOptionalIds(usernameIds.toTypedArray())
+            val saveBuilder = SaveInfo.Builder(saveType, arrayOf(passwordIds.first()))
+            val optionalIds = (passwordIds.drop(1) + usernameIds).distinct()
+            if (optionalIds.isNotEmpty()) {
+                saveBuilder.setOptionalIds(optionalIds.toTypedArray())
             }
+            saveBuilder.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
             return saveBuilder.build()
         }
     }
@@ -148,6 +150,10 @@ class PnAutofillService : AutofillService() {
             emptyList()
         }
 
+        val initialUsername = parsed.usernameFields
+            .firstNotNullOfOrNull { it.value?.takeIf { v -> v.isNotBlank() && !AssistStructureParser.isObfuscatedMask(v) } }
+            ?: ""
+
         // Keep verified origin/package/field metadata in process RAM under a 128-bit
         // token so FLAG_MUTABLE PendingIntent fillIn() can never spoof extras.
         // Uses Dataset-level authentication (matching Bitwarden's buildVaultItemDataset)
@@ -165,6 +171,7 @@ class PnAutofillService : AutofillService() {
                 otpIds = otpIds,
                 ignoredAutofillIds = parsed.ignoredAutofillIds,
                 inlineSpecs = inlineSpecs,
+                initialUsername = initialUsername,
             )
         )
         val authIntent = Intent(this, UnlockActivity::class.java).apply {
@@ -241,8 +248,17 @@ class PnAutofillService : AutofillService() {
             responseBuilder.setIgnoredIds(*parsed.ignoredAutofillIds.toTypedArray())
         }
 
-        buildSaveInfo(usernameIds, passwordIds, !meta.inboxPublicB64.isNullOrBlank())?.let {
-            responseBuilder.setSaveInfo(it)
+        val compatMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            (request.flags and FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST) != 0
+        val isLoginForm = parsed.newPasswordFields.isEmpty()
+        if (!(compatMode && isLoginForm)) {
+            val savePasswordIds = (
+                parsed.newPasswordFields.mapNotNull { it.autofillId } +
+                    passwordIds
+                ).distinct()
+            buildSaveInfo(usernameIds, savePasswordIds, !meta.inboxPublicB64.isNullOrBlank())?.let {
+                responseBuilder.setSaveInfo(it)
+            }
         }
 
         debugLog(
@@ -266,20 +282,48 @@ class PnAutofillService : AutofillService() {
             callback.onSuccess()
             return
         }
-        val latest = request.fillContexts.lastOrNull()?.structure
+        val contexts = request.fillContexts
+        val latest = contexts.lastOrNull()?.structure
         if (latest == null) {
             callback.onSuccess()
             return
         }
-        val parsed = AssistStructureParser.parse(latest, this)
-        if (parsed == null || parsed.callingPackage == packageName) {
+        val anchor = AssistStructureParser.parse(latest, this)
+        if (anchor == null || anchor.callingPackage == packageName) {
             callback.onSuccess()
             return
         }
 
-        val username = parsed.usernameFields.firstNotNullOfOrNull { it.value?.takeIf { v -> v.isNotBlank() } } ?: ""
-        val password = parsed.passwordFields.firstNotNullOfOrNull { it.value?.takeIf { v -> v.isNotBlank() } } ?: ""
-        if (username.isEmpty() && password.isEmpty()) {
+        fun sameCallerScope(candidate: ParsedAutofillRequest): Boolean {
+            if (candidate.callingPackage != anchor.callingPackage ||
+                candidate.callingCertSha256 != anchor.callingCertSha256 ||
+                candidate.isVerifiedBrowser != anchor.isVerifiedBrowser
+            ) {
+                return false
+            }
+            if (!anchor.isVerifiedBrowser) return true
+            if (candidate.webOrigin == anchor.webOrigin && anchor.webOrigin != null) return true
+            val anchorReg = anchor.webHost?.let { SiteMatcher.registrableDomain(it) }
+            val candReg = candidate.webHost?.let { SiteMatcher.registrableDomain(it) }
+            return anchorReg != null && anchorReg == candReg
+        }
+
+        val matchingParsedNewestFirst = contexts
+            .asReversed()
+            .mapNotNull { AssistStructureParser.parse(it.structure, this) }
+            .filter(::sameCallerScope)
+            .ifEmpty { listOf(anchor) }
+
+        fun firstValidValue(fields: List<ParsedField>): String? =
+            fields.firstNotNullOfOrNull { f ->
+                f.value?.takeIf { v -> v.isNotBlank() && !AssistStructureParser.isObfuscatedMask(v) }
+            }
+
+        val username = firstValidValue(matchingParsedNewestFirst.flatMap { it.usernameFields }) ?: ""
+        val password = firstValidValue(matchingParsedNewestFirst.flatMap { it.newPasswordFields })
+            ?: firstValidValue(matchingParsedNewestFirst.flatMap { it.passwordFields })
+            ?: ""
+        if (password.isEmpty() || password.length > 1000) {
             callback.onSuccess()
             return
         }
@@ -287,11 +331,11 @@ class PnAutofillService : AutofillService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val token = AutofillRequestVault.storeSave(
                 SavePendingRequest(
-                    callingPackage = parsed.callingPackage,
-                    callingCertSha256 = parsed.callingCertSha256,
-                    isVerifiedBrowser = parsed.isVerifiedBrowser,
-                    webOrigin = parsed.webOrigin,
-                    webHost = parsed.webHost,
+                    callingPackage = anchor.callingPackage,
+                    callingCertSha256 = anchor.callingCertSha256,
+                    isVerifiedBrowser = anchor.isVerifiedBrowser,
+                    webOrigin = anchor.webOrigin,
+                    webHost = anchor.webHost,
                     username = username,
                     password = password,
                 )
@@ -309,20 +353,20 @@ class PnAutofillService : AutofillService() {
             )
             callback.onSuccess(pi.intentSender)
         } else {
-            val androidUri = if (!parsed.isVerifiedBrowser && !parsed.callingCertSha256.isNullOrBlank()) {
-                "androidapp://${parsed.callingPackage}#sha256:${parsed.callingCertSha256}"
+            val androidUri = if (!anchor.isVerifiedBrowser && !anchor.callingCertSha256.isNullOrBlank()) {
+                "androidapp://${anchor.callingPackage}#sha256:${anchor.callingCertSha256}"
             } else {
                 null
             }
             runCatching {
                 SaveActivity.sealLoginToOutbox(
                     store = store,
-                    name = parsed.webHost ?: parsed.callingPackage,
-                    webUrl = if (parsed.isVerifiedBrowser) (parsed.webOrigin ?: "") else "",
+                    name = anchor.webHost ?: anchor.callingPackage,
+                    webUrl = if (anchor.isVerifiedBrowser) (anchor.webOrigin ?: "") else "",
                     extraAndroidAppUri = androidUri,
                     username = username,
                     password = password,
-                )
+                ) != null
             }
             callback.onSuccess()
         }

@@ -151,8 +151,11 @@ export function useKeyboardOpen(): boolean {
       document.documentElement.style.setProperty('--pn-stable-vh', `${maxHeight.current}px`);
     };
 
-    // Seed with the larger of innerHeight and current viewport height.
-    maxHeight.current = Math.max(window.innerHeight, vv.height);
+    // Seed with the largest of innerHeight, current viewport height, and any
+    // previously measured stable height so lazily mounted overlays (like Ninja)
+    // still recognize an already-open Android keyboard where innerHeight shrunk.
+    const stableVh = parseFloat(document.documentElement.style.getPropertyValue('--pn-stable-vh')) || 0;
+    maxHeight.current = Math.max(window.innerHeight, vv.height, stableVh);
     lastWidth.current = vv.width;
     publish();
 

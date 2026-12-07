@@ -71,6 +71,9 @@ export function startTrayMode(): void {
       listen('pn-tray-settings', () => window.dispatchEvent(new Event(TRAY_SETTINGS_EVENT))),
     ]))
     .catch(() => {});
+  i18n.on('languageChanged', () => {
+    if (getTrayMode()) void push(true);
+  });
   if (getTrayMode()) void push(true);
 }
 

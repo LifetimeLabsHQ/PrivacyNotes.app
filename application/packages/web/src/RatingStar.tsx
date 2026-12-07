@@ -6,6 +6,6 @@ import { Star } from './icons';
  * light surface. A module of its own, so the account screens on the boot path
  * do not pull in the rate links.
  */
-export function RatingStar({ size }: { size: number }) {
-  return <Star size={size} weight="fill" className="pn-rating-star shrink-0 text-amber-400" aria-hidden="true" />;
+export function RatingStar({ size }: { size?: number }) {
+  return <Star {...(size ? { size } : {})} weight="fill" className="pn-rating-star shrink-0 text-amber-400" aria-hidden="true" />;
 }

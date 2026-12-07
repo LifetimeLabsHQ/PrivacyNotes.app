@@ -2,17 +2,19 @@ import { TOUCH_TARGET } from './touchTarget';
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowsOutSimple, BellSimple, Calendar, Gift, Globe, Repeat } from './icons';
-import { SPACE_ICONS } from './SpaceSwitch';
+import { ArrowsOutSimple, BellSimple, Calendar, Gift, Globe, Heartbeat, Repeat } from './icons';
+import { MoodMark } from './moodMark';
+import { useSpaces } from './SpacesContext';
+import { SpaceGlyph } from './SpaceSwitch';
 import { typeGlyph } from './NoteRow';
 import { HoverLabel } from './HoverLabel';
 import { useEscapeToClose } from './useEscapeToClose';
 import { usePopoverPosition } from './usePopoverPosition';
 import { formatDay, formatInstant, toLocalIso } from './intlFormat';
-import { Button } from './ui';
+import { Button, SectionEyebrow } from './ui';
+import type { NewMenuOption } from './NewButton';
 import { MonthGrid, dayAtNoon, dayKindColor } from './MonthGrid';
 import type { DayEntry, DayIndex } from './notesViewUtils';
-import type { Space } from './spaces';
 import { dayNumber } from './schedule';
 import { PathGlyph, useFeedLook, useItemLook } from './looks/LookGlyph';
 import { feedIdOf } from './calendarFeeds';
@@ -45,7 +47,7 @@ type Props = {
   /** Creates the host's type for today. */
   onToday: () => void;
   /** The host's own type, named on the first create button of a picked day. */
-  creates: 'journal' | 'note' | 'task';
+  creates: 'journal' | 'note' | 'task' | 'event';
   /** Opens Quick add for an event on an ISO day. */
   onEvent: (isoDate: string) => void;
   /** Called when the user clicks outside or presses Escape. */
@@ -57,6 +59,8 @@ type Props = {
   /** Whether a Today row heads the grid. The New menu has one; the footer
    *  button does not, because today's cell already does the same. */
   todayRow?: boolean;
+  /** Optional journal template quick-create rows shown below the calendar in the New popover. */
+  templateOptions?: NewMenuOption[];
 };
 
 type DayHandlers = Pick<Props, 'entries' | 'onOpen' | 'onPick' | 'onToday' | 'creates' | 'onEvent'>;
@@ -77,7 +81,16 @@ export function createOnDay(day: string, { onPick, onToday }: Pick<DayHandlers, 
  * the focus, so Enter creates; Escape folds the panel.
  * Spec: docs/internal/issues/0552.md (Spec)
  */
-function DayPanel({ day, handlers, onDone, onFold, inline = false }: { day: string; handlers: DayHandlers; onDone: () => void; onFold: () => void; inline?: boolean }) {
+export type DayWellnessInfo = { mood: number | null; text: string; entryId: string };
+
+function DayPanel({ day, handlers, wellness, onDone, onFold, inline = false }: {
+  day: string;
+  handlers: DayHandlers;
+  wellness?: DayWellnessInfo | null;
+  onDone: () => void;
+  onFold: () => void;
+  inline?: boolean;
+}) {
   const { t } = useTranslation(['notes', 'shell']);
   const panel = useRef<HTMLDivElement | null>(null);
   // After the item list's own focus effect, which runs first as a child's.
@@ -86,11 +99,12 @@ function DayPanel({ day, handlers, onDone, onFold, inline = false }: { day: stri
   }, [day]);
   useEscapeToClose(onFold, true, inline);
   const held = handlers.entries.entriesOf(day).length > 0;
+  const kinds = handlers.creates === 'event' ? (['event'] as const) : ([handlers.creates, 'event'] as const);
   return (
     <div ref={panel} className="mt-2 pt-2 border-t border-divider">
       <p className="text-compact font-medium text-pn">{formatDay(day, 'weekdayDate')}</p>
-      <div className="mt-1.5 grid grid-cols-2 gap-2">
-        {([handlers.creates, 'event'] as const).map((kind) => {
+      <div className={`mt-1.5 grid gap-2 ${kinds.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+        {kinds.map((kind) => {
           const { Icon, color } = typeGlyph(kind);
           return (
             <Button
@@ -108,6 +122,20 @@ function DayPanel({ day, handlers, onDone, onFold, inline = false }: { day: stri
           );
         })}
       </div>
+      {wellness && wellness.text && (
+        <button
+          type="button"
+          onClick={() => { handlers.onOpen(wellness.entryId); onDone(); }}
+          className="mt-1.5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-compact text-start text-pn hover:bg-pn/5 transition"
+        >
+          {wellness.mood !== null ? (
+            <MoodMark mood={wellness.mood} size={20} />
+          ) : (
+            <Heartbeat aria-hidden="true" className="shrink-0 text-accent" />
+          )}
+          <span className="min-w-0 flex-1 truncate text-pn-muted">{wellness.text}</span>
+        </button>
+      )}
       {held && (
         <div className="mt-1.5">
           <DayChooser
@@ -131,14 +159,26 @@ export function timeLabel(day: string, time: string): string {
   return formatInstant(d, 'time');
 }
 
+/** The single clock time a multi-day timed event shows on its first or last
+ *  day, or null on middle / all-day spans. */
+function spanBoundaryTime(entry: DayEntry, day: string): string | null {
+  if (!entry.span) return null;
+  if (day === entry.span.start && entry.time) return timeLabel(day, entry.time);
+  if (day === entry.span.end && entry.timeEnd) return timeLabel(day, entry.timeEnd);
+  return null;
+}
+
 /** What an item's row says about its time on a day: "day 2 of 3" for a
- *  multi-day item, its time or its time range, or nothing for an all-day one. */
+ *  multi-day item (with the start/end time on its first/last day), its time
+ *  or its time range, or nothing for an all-day one. */
 function entryWhen(entry: DayEntry, day: string, t: (...args: [key: string] | [key: string, opts: Record<string, unknown>]) => string): string {
   if (entry.span) {
-    return t('notes:noteRow.dayOf', {
+    const dayOf = t('notes:noteRow.dayOf', {
       n: dayNumber(day) - dayNumber(entry.span.start) + 1,
       total: dayNumber(entry.span.end) - dayNumber(entry.span.start) + 1,
     });
+    const edgeTime = spanBoundaryTime(entry, day);
+    return edgeTime ? `${dayOf} · ${edgeTime}` : dayOf;
   }
   if (!entry.time) return '';
   return entry.timeEnd ? `${timeLabel(day, entry.time)} - ${timeLabel(day, entry.timeEnd)}` : timeLabel(day, entry.time);
@@ -181,6 +221,7 @@ export function CalendarItemRow({ entry, day, mixed, onOpen, onMenu, onKeyDown, 
   select?: { selected: boolean; onToggle: (e: React.MouseEvent) => void };
 }) {
   const { t } = useTranslation(['shell', 'common', 'notes']);
+  const { spaceName } = useSpaces();
   const { Icon: TypeGlyph } = typeGlyph(entry.kind);
   const color = dayKindColor(entry.kind);
   // An event of a subscribed calendar wears a globe (#619).
@@ -194,13 +235,13 @@ export function CalendarItemRow({ entry, day, mixed, onOpen, onMenu, onKeyDown, 
   const title = entry.title || t('common:state.untitled');
   const when = entryWhen(entry, day, t);
   const start = entry.time && !entry.span ? timeLabel(day, entry.time) : when;
-  const spaceLabel = entry.space === null ? '' : t(entry.space === 'work' ? 'spaces.work' : 'spaces.personal');
-  const SpaceGlyph = mixed && entry.space !== null ? SPACE_ICONS[entry.space] : null;
-  const marks = entry.alerted || entry.repeating || SpaceGlyph ? (
+  const spaceLabel = entry.space === null ? '' : spaceName(entry.space);
+  const showSpace = mixed && entry.space !== null;
+  const marks = entry.alerted || entry.repeating || showSpace ? (
     <span className={`shrink-0 inline-flex items-center gap-1.5 ${size === 'agenda' ? 'text-pn-muted' : 'text-accent'}`}>
       {entry.alerted && <BellSimple aria-hidden="true" />}
       {entry.repeating && <Repeat aria-hidden="true" />}
-      {SpaceGlyph && <SpaceGlyph size={13} aria-hidden="true" />}
+      {showSpace && entry.space !== null && <SpaceGlyph space={entry.space} size={13} />}
     </span>
   ) : null;
   return (
@@ -234,21 +275,29 @@ export function CalendarItemRow({ entry, day, mixed, onOpen, onMenu, onKeyDown, 
             {/* A time stays on one line. "All day" wraps instead: Tutto il giorno
                 and Toute la journée are wider than the column, and the column
                 keeps one width so the color bars line up row after row. */}
-            <span className={`text-compact ${entry.time && !entry.span ? 'whitespace-nowrap font-medium text-pn' : 'break-words text-pn-muted'}`}>
-              {entry.time && !entry.span ? timeLabel(day, entry.time) : t('calendar.allDay')}
-            </span>
-            {entry.time && entry.timeEnd && !entry.span && (
-              <span className="text-small text-pn-muted whitespace-nowrap">{timeLabel(day, entry.timeEnd)}</span>
-            )}
+            {(() => {
+              const spanTime = spanBoundaryTime(entry, day);
+              const primaryTime = entry.time && !entry.span ? timeLabel(day, entry.time) : spanTime;
+              return (
+                <>
+                  <span className={`text-compact ${primaryTime ? 'whitespace-nowrap font-medium text-pn' : 'break-words text-pn-muted'}`}>
+                    {primaryTime ?? t('calendar.allDay')}
+                  </span>
+                  {entry.time && entry.timeEnd && !entry.span && (
+                    <span className="text-small text-pn-muted whitespace-nowrap">{timeLabel(day, entry.timeEnd)}</span>
+                  )}
+                </>
+              );
+            })()}
           </span>
           <span aria-hidden="true" className={`w-[3px] shrink-0 rounded-full bg-current opacity-80 ${color}`} />
           <span className="min-w-0 flex-1 flex flex-col text-start leading-5">
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span data-slot="icon" className="shrink-0 inline-flex">
+            <span className="flex items-start gap-1.5 min-w-0">
+              <span data-slot="icon" className="shrink-0 inline-flex mt-[3px]">
                 {icon}
               </span>
-              <span data-slot="title" dir="auto" className="min-w-0 truncate font-medium">{title}</span>
-              {marks && <span className="hidden @min-[270px]/agenda:inline-flex ms-0.5">{marks}</span>}
+              <span data-slot="title" dir="auto" className="min-w-0 line-clamp-2 break-words font-medium">{title}</span>
+              {marks && <span className="hidden @min-[270px]/agenda:inline-flex ms-0.5 mt-[3px]">{marks}</span>}
             </span>
             {(entry.span || entry.time || marks) && (
               // The time keeps its line whole; the marks wrap under it when both do not fit.
@@ -477,11 +526,13 @@ export type CalendarCardExtras = {
   weekNumbers?: boolean;
 };
 
-export function JournalCalendarCard({ grid, home = false, onExpand, drop, weekNumbers, moodOf, marks, style, className, controls, reorderId, ...handlers }: DayHandlers & CalendarCardExtras & {
+export function JournalCalendarCard({ grid, home = false, onExpand, drop, weekNumbers, moodOf, dayWellness, marks, style, className, controls, reorderId, ...handlers }: DayHandlers & CalendarCardExtras & {
   grid: boolean;
   /** On Home: the layout sets the tile's box, and the month shows when it fits there. */
   home?: boolean;
-  moodOf?: (day: string) => number | 'written' | undefined;
+  moodOf?: (day: string) => number | 'written' | 'tracked' | undefined;
+  /** Optional check-in/health summary shown in the unfolded day panel. */
+  dayWellness?: (day: string) => DayWellnessInfo | null;
   /** The dots in place of the day's items: the days of the tracker in focus
    *  in Journals, each in the tone of its value. The day panel keeps every item. */
   marks?: ComponentProps<typeof MonthGrid>['marked'];
@@ -572,14 +623,14 @@ export function JournalCalendarCard({ grid, home = false, onExpand, drop, weekNu
         )}
       />
       {choosing && (
-        <DayPanel inline day={choosing} handlers={handlers} onDone={() => setChoosing(null)} onFold={() => setChoosing(null)} />
+        <DayPanel inline day={choosing} handlers={handlers} wellness={dayWellness?.(choosing)} onDone={() => setChoosing(null)} onFold={() => setChoosing(null)} />
       )}
       {controls}
     </li>
   );
 }
 
-export function JournalCalendarPopover({ entries, onOpen, onPick, onToday, creates, onEvent, onClose, anchorRef, align = 'end', todayRow = true }: Props) {
+export function JournalCalendarPopover({ entries, onOpen, onPick, onToday, creates, onEvent, onClose, anchorRef, align = 'end', todayRow = true, templateOptions }: Props) {
   const { t } = useTranslation('shell');
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const pos = usePopoverPosition(true, anchorRef, popoverRef, { align });
@@ -616,6 +667,22 @@ export function JournalCalendarPopover({ entries, onOpen, onPick, onToday, creat
         <MonthGrid wide marked={entries} selected={choosing ?? undefined} onPick={pick} onToday={todayRow ? () => { onToday(); onClose(); } : undefined} />
         {choosing && (
           <DayPanel day={choosing} handlers={handlers} onDone={onClose} onFold={() => setChoosing(null)} />
+        )}
+        {!choosing && templateOptions && templateOptions.length > 0 && (
+          <div className="mt-2 border-t border-divider pt-1.5">
+            <SectionEyebrow className="px-2 pb-0.5">{t('notes:templates.title')}</SectionEyebrow>
+            {templateOptions.map(({ key, label, icon, onSelect }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => { onSelect(); onClose(); }}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-body text-start text-pn-soft hover:bg-pn/5 transition cursor-pointer"
+              >
+                <span className="shrink-0 text-accent">{icon}</span>
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </div>
         )}
       </div>
     </div>,

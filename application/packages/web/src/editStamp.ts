@@ -10,6 +10,7 @@
 import { BOOKKEEPING_KEYS, trackersEqual } from './trackerTypes';
 import { SCHEDULE_KEYS } from './schedule';
 import { LOCATION_KEY } from './noteLocation';
+import { TEMPLATE_KEY } from './templates/templateMeta';
 
 /** What a person wrote into a note. */
 interface Content {
@@ -38,7 +39,7 @@ export function withTrackerContent(
   trackers: Record<string, unknown> | undefined,
   values: Record<string, unknown>,
 ): Record<string, unknown> {
-  const kept = (key: string) => BOOKKEEPING_KEYS.has(key) || SCHEDULE_KEY_SET.has(key) || key === LOCATION_KEY;
+  const kept = (key: string) => BOOKKEEPING_KEYS.has(key) || SCHEDULE_KEY_SET.has(key) || key === LOCATION_KEY || key === TEMPLATE_KEY;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
     if (!kept(key)) out[key] = value;

@@ -62,7 +62,18 @@ export function runSettingsSearch(query: string, railLabels: ReadonlyMap<string,
     const section = at === lng ? sectionOf.get(key) : undefined;
     return (section && railLabels.get(section)) || fromCatalog(at, key);
   };
-  return searchSettings(query, lng, resolve, isShown);
+  const raw = searchSettings(query, lng, resolve, isShown);
+  // Drop a whole-section hit when a concrete setting row in the same section
+  // already carries the exact same visible label (e.g. searching "local"
+  // matched both section.language and language.language as "Language", SA-16).
+  const rowLabelsBySection = new Map<string, Set<string>>();
+  for (const hit of raw) {
+    if (hit.entry.isSection) continue;
+    let set = rowLabelsBySection.get(hit.entry.section);
+    if (!set) { set = new Set(); rowLabelsBySection.set(hit.entry.section, set); }
+    set.add(hit.label);
+  }
+  return raw.filter((hit) => !(hit.entry.isSection && rowLabelsBySection.get(hit.entry.section)?.has(hit.label)));
 }
 
 /**
@@ -71,7 +82,15 @@ export function runSettingsSearch(query: string, railLabels: ReadonlyMap<string,
  * English in some languages, through the same helper.
  */
 export function railLabels(): Map<string, string> {
-  return new Map(Object.entries(SECTION_LABEL).map(([section, key]) => [section, i18n.t(key, exemptOpts(key))]));
+  const touchOnly = isTouchOnly();
+  return new Map(
+    Object.entries(SECTION_LABEL).map(([section, key]) => {
+      if (section === 'hotkeys' && touchOnly) {
+        return [section, i18n.t('settings:ninjaGuide.overviewTab')];
+      }
+      return [section, i18n.t(key, exemptOpts(key))];
+    }),
+  );
 }
 
 /** The id the results list gives each option, for `aria-activedescendant`. */

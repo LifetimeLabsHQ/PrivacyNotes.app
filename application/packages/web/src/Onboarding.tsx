@@ -5,6 +5,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { generatePhrase, isValidPhrase } from '@notes/shared';
 import { ArrowCounterClockwise, CaretDown, Check, Copy, Download, Eye, EyeSlash, FileText, Fingerprint, Key, KeyReturn, Lock, Password, QrCode, Scales, Scan, Upload } from './icons';
 import { QRCodeCanvas } from 'qrcode.react';
+import { copySecretText } from './clipboard';
 import { buildPhraseFile, PHRASE_FILE_NAME } from './phraseFile';
 import { buildSignInCode, extractPhraseFromScan } from './qrSignIn';
 import {
@@ -34,6 +35,7 @@ import { ensureOwnStorageLoaded } from './i18n';
 import { ConfirmModal } from './ConfirmModal';
 import { switchWouldWipe } from './authStorage';
 import { LoadingScreen } from './LoadingScreen';
+import { RevealGate } from './RevealGate';
 import { LandingPage, FX_CSS } from './LandingPage';
 import { LogoIcon } from './LogoIcon';
 import { Brand } from './Brand';
@@ -42,11 +44,10 @@ import { PHRASE_CHANGE_PREVIEW } from './phraseLaunch';
 import { isSyncPaused, setSyncPaused } from './syncPause';
 import { isUnsyncedLocalVault } from './localOnly';
 import { marketingHomeHref } from './siteLinks';
-import { Badge, Button, Callout, Checkbox, IconButton, IconTile, StatusLine, TextField } from './ui';
+import { Badge, Button, ButtonRow, Callout, Checkbox, IconButton, IconTile, StatusLine, TextField } from './ui';
 import { PHRASE_INPUT_IDLE_CLEAR_SECONDS, PhraseInput } from './PhraseInput';
 import { isImeComposing } from './imeComposing';
 import { AppleIcon, GithubIcon, GoogleIcon, PROVIDER_CONTINUE_KEY, PROVIDER_ORDER } from './providerIcons';
-import { useOwnStorageOpen } from './ownStorageRelease';
 
 /** Native (Tauri) build - desktop or mobile wrapper, not the web app.
  *  Checked dynamically so tests and embedded shells see the live runtime. */
@@ -170,7 +171,6 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
 
   // Track which mode spawned the sign-in step so Back returns there.
   const [preSignInMode, setPreSignInMode] = useState<'create' | 'import'>('import');
-  const ownOpen = useOwnStorageOpen();
 
   // Installed apps creating a phrase vault with Sync off start completely
   // offline and must not pre-warm backend edge functions.
@@ -235,7 +235,9 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
   }
 
   function handleSignInBack() {
-    setPendingPhrase(null);
+    // Keep pendingPhrase when stepping back from a failed sign-in so
+    // CreatePhrase shows the EXACT words the user already wrote down (SO-02)
+    // and ImportPhrase keeps what they typed.
     setMode(preSignInMode);
   }
 
@@ -269,8 +271,9 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
     } else if (mode === 'import') {
       content = (
         <ImportPhrase
+          initialPhrase={preSignInMode === 'import' ? pendingPhrase ?? undefined : undefined}
           onReady={onPhraseReady}
-          onBack={() => setMode('choose')}
+          onBack={() => { setPendingPhrase(null); setMode('choose'); }}
           trustDevice={trustDevice}
           onTrustDeviceChange={setTrustDevice}
         />
@@ -291,11 +294,12 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
   return (
     <LandingPage onAuthedEnterApp={onAuthedEnterApp} scrollResetKey={mode}>
       {mode === 'choose' ? (
-        <ChooseMode onPick={setMode} />
+        <ChooseMode onPick={(next) => { setPendingPhrase(null); setMode(next); }} />
       ) : mode === 'create' ? (
         <CreatePhrase
+          initialPhrase={preSignInMode === 'create' ? pendingPhrase ?? undefined : undefined}
           onReady={onPhraseReady}
-          onBack={() => setMode('choose')}
+          onBack={() => { setPendingPhrase(null); setMode('choose'); }}
           trustDevice={trustDevice}
           onTrustDeviceChange={setTrustDevice}
           syncOn={syncOn}
@@ -303,12 +307,13 @@ export function Onboarding({ onAuthedEnterApp }: { onAuthedEnterApp?: () => void
         />
       ) : mode === 'import' ? (
         <ImportPhrase
+          initialPhrase={preSignInMode === 'import' ? pendingPhrase ?? undefined : undefined}
           onReady={onPhraseReady}
-          onBack={() => setMode('choose')}
+          onBack={() => { setPendingPhrase(null); setMode('choose'); }}
           trustDevice={trustDevice}
           onTrustDeviceChange={setTrustDevice}
         />
-      ) : ownOpen && mode === 'restore' ? (
+      ) : mode === 'restore' ? (
         <Suspense fallback={<LoadingScreen inline />}>
           <RestoreFromStorage onBack={() => setMode('choose')} />
         </Suspense>
@@ -433,24 +438,21 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
     };
   }, [resumable]);
 
-  // Restore from my storage (S6), a developer build only: offered on a device that holds no account's data, and
-  // where this app cannot ask for a storage's secret, a line that names the apps that can. OWN_STORAGE_ON keeps it
-  // hidden, as it does the setting, in a release that carries the code before the setting opens.
-  const ownOpen = useOwnStorageOpen();
+  // Restore from my storage (S6): offered on a device that holds no account's data, and where this app cannot ask
+  // for a storage's secret, a line that names the apps that can (restoreEntryHere). It does not wait for the server
+  // switch (ownStorageRelease.ts): only a signed-in view reads that, and the restore needs nothing of ours.
   const [restoreEntry, setRestoreEntry] = useState<'offer' | 'apps' | null>(null);
   useEffect(() => {
     let cancelled = false;
-    if (ownOpen) {
-      void import('./RestoreFromStorage')
-        .then(async (restore) => {
-          await ensureOwnStorageLoaded();
-          const entry = await restore.restoreEntryHere();
-          if (!cancelled) setRestoreEntry(entry);
-        })
-        .catch(() => {});
-    }
+    void import('./RestoreFromStorage')
+      .then(async (restore) => {
+        await ensureOwnStorageLoaded();
+        const entry = await restore.restoreEntryHere();
+        if (!cancelled) setRestoreEntry(entry);
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
-  }, [ownOpen]);
+  }, []);
 
   // Reset "Redirecting..." state when the user navigates back via browser
   // Back button. The OAuth redirect navigates away entirely; if the user
@@ -595,34 +597,33 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
             </div>
           </div>
           <div className="flex-1 min-w-0 space-y-2">
-            <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-              <TextField
-                type="text"
-                autoFocus
-                spellCheck={false}
-                autoCapitalize="none"
-                autoCorrect="off"
-                value={pastedCode}
-                onChange={(e) => setPastedCode(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e)) void handlePastedCode(); }}
-                placeholder={t('chooseMode.desktopCodePlaceholder')}
-                className="basis-full sm:basis-0 flex-1 font-mono"
+            <TextField
+              type="text"
+              autoFocus
+              spellCheck={false}
+              autoCapitalize="none"
+              autoCorrect="off"
+              value={pastedCode}
+              onChange={(e) => setPastedCode(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e)) void handlePastedCode(); }}
+              placeholder={t('chooseMode.desktopCodePlaceholder')}
+              className="w-full font-mono"
+            />
+            <ButtonRow>
+              <Button
+                action="cancel"
+                disabled={pasteBusy}
+                onClick={() => { setPastedCode(null); setOauthError(null); }}
               />
               <Button
                 action="next"
                 variant="primary"
                 disabled={pasteBusy || !pastedCode.trim()}
                 onClick={() => void handlePastedCode()}
-                className="flex-1 sm:flex-none"
               >
                 {pasteBusy ? t('auth:chooseMode.resumeWorking') : t('auth:chooseMode.resumeAction')}
               </Button>
-              <Button
-                action="cancel"
-                disabled={pasteBusy}
-                onClick={() => { setPastedCode(null); setOauthError(null); }}
-              />
-            </div>
+            </ButtonRow>
             {oauthError && (
               <p className="text-body text-danger">{oauthError}</p>
             )}
@@ -632,7 +633,7 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
 
       <div className="grid sm:grid-cols-2 gap-4">
         {/* Easy & Convenient - OAuth providers */}
-        <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-bg)] shadow-sm p-5 flex flex-col gap-3">
+        <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-bg)] shadow-sm p-3.5 sm:p-5 flex flex-col gap-3">
           <div className="flex-1 flex flex-col items-center text-center">
             <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
               <Badge tone="info">{t('chooseMode.oneClickLogin')}</Badge>
@@ -668,7 +669,7 @@ function ChooseMode({ onPick }: { onPick: (m: Mode) => void }) {
         </div>
 
         {/* Local-only (apps) / Anonymous phrase (web) */}
-        <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-bg)] shadow-sm p-5 flex flex-col gap-3">
+        <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-bg)] shadow-sm p-3.5 sm:p-5 flex flex-col gap-3">
           <div className="flex-1 flex flex-col items-center text-center">
             <div className="mb-2 flex flex-wrap items-center justify-center gap-1.5">
               {installed ? (
@@ -1100,6 +1101,7 @@ function SyncCheckbox({ syncOn, onSyncOnChange, restoreBy, localOnly = false }: 
 }
 
 function CreatePhrase({
+  initialPhrase,
   onReady,
   onBack,
   trustDevice,
@@ -1107,6 +1109,7 @@ function CreatePhrase({
   syncOn,
   onSyncOnChange,
 }: {
+  initialPhrase?: string;
   onReady: (phrase: string) => void;
   onBack: () => void;
   trustDevice: boolean;
@@ -1115,9 +1118,10 @@ function CreatePhrase({
   onSyncOnChange: (v: boolean) => void;
 }) {
   const { t } = useTranslation('auth');
-  const [phrase, setPhrase] = useState(() => generatePhrase());
-  // The new phrase is on screen for as long as this step is: no capture of it.
-  useSecretOnScreen(true);
+  const [phrase, setPhrase] = useState(() => initialPhrase || generatePhrase());
+  const [sealed, setSealed] = useState(true);
+  // The new phrase is on screen only while revealed: no capture of it.
+  useSecretOnScreen(!sealed);
   const [confirmed, setConfirmed] = useState(false);
   const [copied, setCopied] = useState(false);
   // The phrase files whose last save failed. A failed native save can leave an
@@ -1140,7 +1144,7 @@ function CreatePhrase({
 
   async function copyPhrase() {
     try {
-      await navigator.clipboard.writeText(phrase);
+      await copySecretText(phrase);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -1194,45 +1198,67 @@ function CreatePhrase({
 
       {PHRASE_CHANGE_PREVIEW && <Suspense fallback={null}><PhraseLengthChoice words={words.length} onChange={switchLength} /></Suspense>}
 
-      {/* Two columns below sm: at 375px a three-column cell holds 69px of
-          content, and an eight-letter word plus its index needs 87px, so
-          the longest words in the BIP-39 list painted over the cell border
-          and into the next one. */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" dir="ltr">
-        {/* rtl-ok: BIP-39 phrase words, always LTR */}
-        {words.map((w, i) => (
-          <div
-            key={i}
-            className="rounded-md bg-[var(--wl-bg)] border border-[var(--wl-line)] text-[var(--wl-ink)] px-3 py-2 text-body font-mono"
-          >
-            <span className="text-[var(--wl-muted)] text-small me-1">{i + 1}.</span>
-            {w}
+      {sealed ? (
+        <RevealGate
+          compact
+          tone="warning"
+          glyph={EyeSlash}
+          heading={t('security:phraseView.sealedHeading')}
+          body={t('security:phraseView.sealedBody', { count: words.length })}
+          actionLabel={t('security:phraseView.sealedReveal')}
+          onReveal={() => setSealed(false)}
+        />
+      ) : (
+        <>
+          {/* Two columns below sm: at 375px a three-column cell holds 69px of
+              content, and an eight-letter word plus its index needs 87px, so
+              the longest words in the BIP-39 list painted over the cell border
+              and into the next one. */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" dir="ltr">
+            {/* rtl-ok: BIP-39 phrase words, always LTR */}
+            {words.map((w, i) => (
+              <div
+                key={i}
+                className="rounded-md bg-[var(--wl-bg)] border border-[var(--wl-line)] text-[var(--wl-ink)] px-3 py-2 text-body font-mono"
+              >
+                <span className="text-[var(--wl-muted)] text-small me-1">{i + 1}.</span>
+                {w}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
+          <Button
+            variant="primary"
+            icon={<EyeSlash aria-hidden="true" />}
+            onClick={() => setSealed(true)}
+            className="w-full"
+          >
+            {t('security:phraseView.hidePhrase')}
+          </Button>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <Button
-          variant={copied ? 'primary' : 'secondary'}
-          icon={copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          onClick={copyPhrase}
-        >
-          {copied ? t('createPhrase.copied') : t('common:actions.copy')}
-        </Button>
-        <Button
-          icon={<FileText aria-hidden="true" />}
-          onClick={() => { void handleDownloadTxt(); }}
-        >
-          {t('createPhrase.downloadTxt')}
-        </Button>
-        <Button
-          icon={<QrCode aria-hidden="true" />}
-          onClick={() => { void handleDownloadQR(); }}
-        >
-          {t('createPhrase.downloadQr')}
-        </Button>
-      </div>
+          <ButtonRow>
+            <Button
+              variant={copied ? 'primary' : 'secondary'}
+              icon={copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+              onClick={copyPhrase}
+            >
+              {copied ? t('createPhrase.copied') : t('common:actions.copy')}
+            </Button>
+            <Button
+              icon={<FileText aria-hidden="true" />}
+              onClick={() => { void handleDownloadTxt(); }}
+            >
+              {t('createPhrase.downloadTxt')}
+            </Button>
+            <Button
+              icon={<QrCode aria-hidden="true" />}
+              onClick={() => { void handleDownloadQR(); }}
+            >
+              {t('createPhrase.downloadQr')}
+            </Button>
+          </ButtonRow>
+        </>
+      )}
 
       {failedFiles.size > 0 && (
         <p className="text-body text-danger">{t('createPhrase.saveFailed')}</p>
@@ -1268,7 +1294,7 @@ function CreatePhrase({
         );
       })()}
 
-      <div className="grid grid-cols-2 gap-2">
+      <ButtonRow>
         <Button action="back" onClick={onBack}>
           {t('createPhrase.oneClickInstead')}
         </Button>
@@ -1280,7 +1306,7 @@ function CreatePhrase({
         >
           {t('continue')}
         </Button>
-      </div>
+      </ButtonRow>
 
     </div>
   );
@@ -1298,11 +1324,13 @@ const PASSKEY_FAILURE = {
 } as const;
 
 function ImportPhrase({
+  initialPhrase,
   onReady,
   onBack,
   trustDevice,
   onTrustDeviceChange,
 }: {
+  initialPhrase?: string;
   onReady: (phrase: string) => void;
   onBack: () => void;
   trustDevice: boolean;
@@ -1310,7 +1338,7 @@ function ImportPhrase({
 }) {
   const { t } = useTranslation('auth');
   const { supabase } = useAuth();
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => initialPhrase ?? '');
   const [error, setError] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
   const [showScanner, setShowScanner] = useState(false);
@@ -1512,18 +1540,17 @@ function ImportPhrase({
           trustDevice={trustDevice}
           onTrustDeviceChange={onTrustDeviceChange}
         />
-        <div className="flex gap-2 pt-1">
+        <ButtonRow className="pt-1">
           <Button action="back" disabled={passkeyUnlocking} onClick={dismissPendingPasskey} />
           <Button
             action="next"
             variant="primary"
             type="submit"
             disabled={passkeyUnlocking || !passkeyPassword}
-            className="flex-1"
           >
             {passkeyUnlocking ? t('passkeySignIn.passwordUnlocking') : t('passkeySignIn.passwordUnlock')}
           </Button>
-        </div>
+        </ButtonRow>
       </form>
     );
   }
@@ -1606,18 +1633,17 @@ function ImportPhrase({
         trustDevice={trustDevice}
         onTrustDeviceChange={onTrustDeviceChange}
       />
-      <div className="flex gap-2 pt-1">
+      <ButtonRow className="pt-1">
         <Button action="back" onClick={onBack} />
         <Button
           action="next"
           variant="primary"
           onClick={handleSubmit}
           disabled={!input.trim()}
-          className="flex-1"
         >
           {t('continue')}
         </Button>
-      </div>
+      </ButtonRow>
       <div className="flex items-center gap-3 pt-1">
         <span className="h-px flex-1 bg-[var(--wl-line)]" />
         <span className="text-small text-[var(--wl-muted)]">{t('importPhrase.orOtherWays')}</span>
@@ -1637,23 +1663,21 @@ function ImportPhrase({
           {passkeyError && <p role="alert" className="text-body text-danger">{passkeyError}</p>}
         </div>
       )}
-      <div className="grid gap-2 grid-cols-1 sm:grid-cols-2">
+      <ButtonRow>
         <Button
           icon={<Upload aria-hidden="true" className="text-accent" />}
           onClick={() => fileInputRef.current?.click()}
           disabled={scanning}
-          className="w-full"
         >
           {scanning ? t('qrScanner.readingImage') : t('importPhrase.uploadQr')}
         </Button>
         <Button
           icon={<Scan aria-hidden="true" className="text-accent" />}
           onClick={() => setShowScanner(true)}
-          className="w-full"
         >
           {t('importPhrase.scanQr')}
         </Button>
-      </div>
+      </ButtonRow>
       {qrError && <p role="alert" className="text-body text-danger">{qrError}</p>}
       <input
         ref={fileInputRef}
@@ -1687,6 +1711,24 @@ function ImportPhrase({
  *  token must NOT be spent on any other siteverify call first.
  *  PIN and biometric setup are deliberately not part of onboarding - both
  *  are available later from Security settings. */
+/** Turn raw transport / Edge Function strings into plain human copy so users
+ *  never see internal function names or "Edge Function" jargon (SO-04). */
+function friendlySignInError(raw: string | undefined, t: ReturnType<typeof useTranslation<'auth'>>['t']): string {
+  const msg = (raw ?? '').trim();
+  if (!msg) return t('signIn.failedUnexpectedly');
+  if (
+    /failed to send a request to the edge function|failed to fetch|networkerror|load failed|fetch failed|econn|offline/i.test(msg)
+    || (typeof navigator !== 'undefined' && navigator.onLine === false)
+  ) {
+    return t('notesChrome:burnView.error.network');
+  }
+  if (/^(link-pubkey|register-device)\s+failed:/i.test(msg)) {
+    console.warn('[auth] sign-in failure:', msg);
+    return t('signIn.failedUnexpectedly');
+  }
+  return msg;
+}
+
 function SignInStep({
   phrase,
   trustDevice,
@@ -1839,13 +1881,15 @@ function SignInStep({
         // internal 'session_expired' taxonomy string as its message -
         // show the generic failure copy instead of that raw token.
         setError(
-          result.captchaRequired ? t('signIn.failedUnexpectedly') : result.error,
+          result.captchaRequired
+            ? t('signIn.failedUnexpectedly')
+            : friendlySignInError(result.error, t),
         );
       }
     } catch (err) {
       if (syncOn !== undefined) setSyncPaused(pausedBefore);
       captchaTokenRef.current = null;
-      setError((err as Error).message || t('signIn.failedUnexpectedly'));
+      setError(friendlySignInError((err as Error).message, t));
       setBusy(false);
     }
   }
@@ -1908,11 +1952,10 @@ function SignInStep({
         <Callout tone="danger">
           {error}
         </Callout>
-        <div className="flex gap-2">
+        <ButtonRow>
           <Button
             action="back"
             onClick={onBack}
-            className={retryable ? '' : 'flex-1'}
           />
           {retryable && (
             <Button
@@ -1935,12 +1978,11 @@ function SignInStep({
                   void finish();
                 }
               }}
-              className="flex-1"
             >
               {t('signIn.tryAgain')}
             </Button>
           )}
-        </div>
+        </ButtonRow>
         {needsChallenge && (
           <TurnstileWidget
             key={turnstileKey}

@@ -31,7 +31,7 @@ import { secretReady, type SecretKind } from '../secretKind';
 import { ROW_TITLE, SectionEyebrow, SETTINGS_GROUP, SETTINGS_HELP } from '../settingsUI';
 import { Switch } from '../Switch';
 import { isTrustedDevice } from '../trustStorage';
-import { Button, Callout, FeedbackButton } from '../ui';
+import { Button, ButtonRow, Callout, FeedbackButton } from '../ui';
 
 type PinAction = 'enable' | 'resume-suspended' | 'restore-secret' | 'enable-bio';
 
@@ -522,18 +522,17 @@ function PhoneAutofillSection({
             />
           </div>
           {pinError && <p className="text-body text-danger text-center">{pinError}</p>}
-          <div className="flex gap-2">
+          <ButtonRow>
             <Button
               action="confirm"
               variant="primary"
               onClick={() => void submitPinAction(pinValue)}
               disabled={!secretReady(secretKind, pinValue) || busy}
-              className="flex-1"
             >
               {busy ? t('security:lockScreen.checking') : t('pinTab.verify')}
             </Button>
-            <Button action="cancel" onClick={closePinPrompt} disabled={busy} className="flex-1" />
-          </div>
+            <Button action="cancel" onClick={closePinPrompt} disabled={busy} />
+          </ButtonRow>
         </div>
       )}
 

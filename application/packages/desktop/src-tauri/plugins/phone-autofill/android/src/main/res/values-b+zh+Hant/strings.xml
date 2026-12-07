@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">在這台裝置上加密，下次開啟 PrivacyNotes 時加入你的保險庫。</string>
     <string name="pn_af_save_button">儲存登入資訊</string>
     <string name="pn_af_create_new_login">建立新的登入資訊</string>
+    <string name="pn_af_save_and_fill">儲存並填入</string>
+    <string name="pn_af_use_password">使用密碼</string>
+    <string name="pn_af_password_rules_note">已依照這個網站的密碼規則調整</string>
+    <string name="pn_af_password_too_long">密碼最多 1,000 個字元。</string>
+    <string name="pn_af_update_existing_login">更新現有的登入資訊</string>
+    <string name="pn_af_uppercase_label">大寫字母</string>
+    <string name="pn_af_lowercase_label">小寫字母</string>
+    <string name="pn_af_open_privacy_notes_action">在 PrivacyNotes 中搜尋或新增</string>
     <string name="pn_af_create_passkey_title">要將密碼金鑰儲存在 PrivacyNotes 中嗎？</string>
     <string name="pn_af_pin_app_confirm_title">要將應用程式連結至這筆登入資訊嗎？</string>
     <string name="pn_af_pin_app_confirm_body">將 {{package}} 的簽章憑證釘選至「{{name}}」，下次就會自動比對。</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">已複製 2FA 驗證碼</string>
     <string name="pn_af_create_passkey_button">儲存密碼金鑰</string>
+    <string name="pn_af_add_login">新增登入資訊</string>
+    <string name="pn_af_regenerate">重新產生</string>
+    <string name="pn_af_show_password">顯示密碼</string>
+    <string name="pn_af_hide_password">隱藏密碼</string>
+    <string name="pn_af_generate_password">產生密碼</string>
+    <string name="pn_af_length_label">長度</string>
+    <string name="pn_af_digits_label">數字</string>
+    <string name="pn_af_symbols_label">符號</string>
+    <string name="pn_af_password_placeholder">輸入密碼</string>
+    <string name="pn_af_update_title">要更新已儲存的密碼嗎？</string>
+    <string name="pn_af_update_button">更新密碼</string>
     <string name="pn_af_active_one">已啟用 - {{count}} 筆登入資訊可離線使用</string>
     <string name="pn_af_active_other">已啟用 - {{count}} 筆登入資訊可離線使用</string>
 </resources>

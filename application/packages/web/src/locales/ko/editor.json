@@ -36,8 +36,10 @@
     "subscript": "아래 첨자",
     "math": "수학 수식",
     "blockMath": "블록 수식",
+    "music": "악보",
     "align": "정렬",
     "font": "글꼴",
+    "fontSize": "글자 크기",
     "pictureFromFiles": "갤러리",
     "date": "날짜",
     "dateTime": "날짜와 시간",
@@ -63,6 +65,8 @@
       "large": "크게",
       "huge": "아주 크게"
     },
+    "increaseSize": "글자 크기 키우기",
+    "decreaseSize": "글자 크기 줄이기",
     "reset": "글꼴 초기화"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "삽입",
     "blocks": "블록",
     "notation": "표기"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "필터, 또는 / 나 Ninja({{shortcut}})로 빠른 작업",
+    "filterPlaceholderShort": "필터, / 또는 Ninja로 빠른 작업"
   },
   "table": {
     "addRowAbove": "위에 행 추가",
@@ -297,6 +305,21 @@
   },
   "math": {
     "sourceLabel": "LaTeX 소스"
+  },
+  "abc": {
+    "title": "ABC 악보",
+    "sourceLabel": "ABC 악보 소스",
+    "guitarTab": "기타 타브 악보",
+    "editHint": "클릭해서 ABC 악보 편집",
+    "empty": "빈 악보",
+    "controls": "연습 컨트롤",
+    "transpose": "조옮김",
+    "transposeDown": "반음 내리기",
+    "transposeUp": "반음 올리기",
+    "transposeReset": "조옮김 초기화",
+    "tempo": "템포",
+    "loop": "반복 재생",
+    "downloadMidi": "MIDI 다운로드"
   },
   "noteLink": {
     "open": "노트 열기",

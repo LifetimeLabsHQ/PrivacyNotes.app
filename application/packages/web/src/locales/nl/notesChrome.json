@@ -28,6 +28,10 @@
       "configured": "Opslag vol. Sommige notities konden niet synchroniseren. Maak ruimte vrij of neem meer opslag.",
       "unconfigured": "Opslag vol. Sommige notities konden niet synchroniseren. Maak ruimte vrij door notities op te ruimen."
     },
+    "itemLimit": {
+      "free": "Itemlimiet bereikt ({{freeLimit}} items). Sommige nieuwe items konden niet synchroniseren. Leeg de Prullenbak, verwijder items of upgrade naar Pro voor maximaal {{proLimit}} items.",
+      "pro": "Itemlimiet bereikt ({{proLimit}} items). Sommige nieuwe items konden niet synchroniseren. Leeg de Prullenbak of verwijder items definitief om ruimte vrij te maken."
+    },
     "deletedSpace": "Ruimte van verwijderde bestanden komt ongeveer een dag nadat je ze verwijdert terug.",
     "manageStorage": "Opslag beheren",
     "viewUsage": "Gebruik bekijken"

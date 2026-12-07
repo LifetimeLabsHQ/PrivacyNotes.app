@@ -48,9 +48,9 @@ const FORM_GLYPHS: Record<MedicationForm, Icon> = {
 };
 
 /** A medication's glyph: the one of its form, or a pill without one. */
-export function MedicationGlyph({ form, size = 12, className, style }: { form?: MedicationForm; size?: number; className?: string; style?: CSSProperties }) {
+export function MedicationGlyph({ form, size, className, style }: { form?: MedicationForm; size?: number; className?: string; style?: CSSProperties }) {
   const Glyph = form ? FORM_GLYPHS[form] : Pill;
-  return <Glyph size={size} className={className} style={style} aria-hidden="true" />;
+  return <Glyph {...(size ? { size } : {})} className={className} style={style} aria-hidden="true" />;
 }
 
 /**

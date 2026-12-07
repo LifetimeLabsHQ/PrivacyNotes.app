@@ -60,6 +60,7 @@ class UnlockActivity : AppCompatActivity() {
     private var passwordIds: List<AutofillId> = emptyList()
     private var otpIds: List<AutofillId> = emptyList()
     private var inlineSpecs: List<Any> = emptyList()
+    private var initialUsername: String = ""
 
     private var requestToken: String? = null
     private var meta: FillMeta? = null
@@ -91,9 +92,13 @@ class UnlockActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         unlockedItems = emptyList()
+        clearActiveFillKey()
+        worker.shutdownNow()
+    }
+
+    private fun clearActiveFillKey() {
         FillCrypto.zeroize(activeFillKey)
         activeFillKey = null
-        worker.shutdownNow()
     }
 
     private fun readRequestFromVault(): Boolean {
@@ -109,6 +114,7 @@ class UnlockActivity : AppCompatActivity() {
         passwordIds = pending.passwordIds
         otpIds = pending.otpIds
         inlineSpecs = pending.inlineSpecs
+        initialUsername = pending.initialUsername
         return true
     }
 
@@ -239,11 +245,7 @@ class UnlockActivity : AppCompatActivity() {
                             val sealed = PnBase64.decode(bioWrap.sealed)
                             fillKey = unlockedCipher.doFinal(sealed)
                             val items = store.loadUnlockedLogins(fillKey, account)
-                            val keyCopy = if (!isVerifiedBrowser && callingPackage.isNotBlank() && !callingCertSha256.isNullOrBlank()) {
-                                fillKey.copyOf()
-                            } else {
-                                null
-                            }
+                            val keyCopy = fillKey.copyOf()
                             runOnUiThread {
                                 busy = false
                                 // Dismissed while unlocking: onDestroy already ran, so this copy is the last one.
@@ -251,7 +253,7 @@ class UnlockActivity : AppCompatActivity() {
                                     FillCrypto.zeroize(keyCopy)
                                     return@runOnUiThread
                                 }
-                                FillCrypto.zeroize(activeFillKey)
+                                clearActiveFillKey()
                                 activeFillKey = keyCopy
                                 handleUnlocked(items)
                             }
@@ -497,11 +499,7 @@ class UnlockActivity : AppCompatActivity() {
             try {
                 fillKey = store.unlockWithSecret(secret, account)
                 val items = store.loadUnlockedLogins(fillKey, account)
-                val keyCopy = if (!isVerifiedBrowser && callingPackage.isNotBlank() && !callingCertSha256.isNullOrBlank()) {
-                    fillKey.copyOf()
-                } else {
-                    null
-                }
+                val keyCopy = fillKey.copyOf()
                 runOnUiThread {
                     busy = false
                     // Dismissed while unlocking: onDestroy already ran, so this copy is the last one.
@@ -509,7 +507,7 @@ class UnlockActivity : AppCompatActivity() {
                         FillCrypto.zeroize(keyCopy)
                         return@runOnUiThread
                     }
-                    FillCrypto.zeroize(activeFillKey)
+                    clearActiveFillKey()
                     activeFillKey = keyCopy
                     handleUnlocked(items)
                 }
@@ -574,6 +572,7 @@ class UnlockActivity : AppCompatActivity() {
         if (canAutoFillSingle) {
             val single = siteMatches.first()
             if (buildConcreteDataset(single, inlineSpecs.firstOrNull(), copyTotpNow = false) != null) {
+                clearActiveFillKey()
                 completeWithLogin(single)
                 return
             }
@@ -585,7 +584,7 @@ class UnlockActivity : AppCompatActivity() {
     private fun canPopulateRequestedFields(entry: FillLoginEntry): Boolean {
         if (usernameIds.isNotEmpty() && entry.username.isNotEmpty()) return true
         if (passwordIds.isNotEmpty() && entry.password.isNotEmpty()) return true
-        if (otpIds.isNotEmpty() && meta?.isPro == true && TotpGenerator.parse(entry.totp) != null) return true
+        if (otpIds.isNotEmpty() && TotpGenerator.parse(entry.totp) != null) return true
         return false
     }
 
@@ -599,15 +598,30 @@ class UnlockActivity : AppCompatActivity() {
         cardContainer.removeAllViews()
         val targetLabel = webHost ?: callingPackage.ifBlank { null }
         renderHeader(getString(R.string.pn_af_title), targetLabel)
+        val canAddLogin = !meta?.inboxPublicB64.isNullOrBlank() && activeFillKey != null
 
         val searchBox = AutofillUiChrome.buildSearchBox(this, getString(R.string.pn_af_search_placeholder))
         cardContainer.addView(searchBox)
+
+        if (canAddLogin) {
+            val addTopBtn = AutofillUiChrome.buildSecondaryActionPill(
+                this,
+                "+ ${getString(R.string.pn_af_add_login)}",
+            ) {
+                renderAddLoginForm(exactMatches, unpinnedManual, allItems)
+            }
+            addTopBtn.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(8) }
+            cardContainer.addView(addTopBtn)
+        }
 
         val listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(360),
+                dp(340),
             )
             addView(listContainer)
         }
@@ -667,9 +681,20 @@ class UnlockActivity : AppCompatActivity() {
                         text = getString(R.string.pn_af_no_matches)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                         setTextColor(color(R.color.pn_af_text_muted))
-                        setPadding(dp(4), dp(16), dp(4), dp(16))
+                        setPadding(dp(4), dp(16), dp(4), dp(8))
                     }
                 )
+                if (canAddLogin) {
+                    listContainer.addView(
+                        AutofillUiChrome.buildPrimaryButton(
+                            this,
+                            "+ ${getString(R.string.pn_af_add_login)}",
+                            topMarginDp = 6,
+                        ) {
+                            renderAddLoginForm(exactMatches, unpinnedManual, allItems)
+                        }
+                    )
+                }
             }
         }
 
@@ -681,6 +706,98 @@ class UnlockActivity : AppCompatActivity() {
                 populate(s?.toString() ?: "")
             }
         })
+    }
+
+    private fun renderAddLoginForm(
+        exactMatches: List<FillLoginEntry>,
+        unpinnedManual: List<FillLoginEntry>,
+        allItems: List<FillLoginEntry>,
+    ) {
+        cardContainer.visibility = View.VISIBLE
+        pinFallbackInput = null
+        cardContainer.removeAllViews()
+        val targetLabel = webHost ?: callingPackage.ifBlank { null }
+        cardContainer.addView(
+            AutofillUiChrome.buildBrandHeader(
+                context = this,
+                title = getString(R.string.pn_af_add_login),
+                subtitle = targetLabel,
+                isWebTarget = isVerifiedBrowser,
+                onCancel = { renderLoginPicker(exactMatches, unpinnedManual, allItems) },
+            )
+        )
+        val handle = AutofillUiChrome.buildInlineAddLoginForm(
+            context = this,
+            initialName = webHost ?: callingPackage.ifBlank { "" },
+            initialUrl = if (isVerifiedBrowser) (webOrigin ?: "") else "",
+            readOnlyPackageLabel = if (!isVerifiedBrowser && callingPackage.isNotBlank()) callingPackage else null,
+            isEditableWebUrl = isVerifiedBrowser,
+            initialUsername = initialUsername,
+            actionLabel = getString(R.string.pn_af_save_and_fill),
+        ) { name, enteredUrl, username, password ->
+            sealAddLoginAndFill(name, enteredUrl, username, password)
+        }
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+            addView(handle.content)
+        }
+        cardContainer.addView(scroll)
+    }
+
+    private fun sealAddLoginAndFill(
+        name: String,
+        enteredUrl: String,
+        username: String,
+        password: String,
+    ) {
+        val account = meta?.account
+        val fillKey = activeFillKey
+        if (account.isNullOrBlank() || fillKey == null || password.isEmpty() || password.length > 1000) {
+            finishCancelled()
+            return
+        }
+        val cleanUrl = if (isVerifiedBrowser) SaveActivity.normalizeWebUrl(enteredUrl) else ""
+        val androidUri = if (!isVerifiedBrowser && callingPackage.isNotBlank() && !callingCertSha256.isNullOrBlank()) {
+            "androidapp://$callingPackage#sha256:$callingCertSha256"
+        } else {
+            null
+        }
+        val rowId = runCatching {
+            SaveActivity.sealLoginToOutbox(
+                store = store,
+                name = name,
+                webUrl = cleanUrl,
+                extraAndroidAppUri = androidUri,
+                username = username,
+                password = password,
+            )
+        }.getOrNull()
+        if (rowId == null) {
+            finishCancelled()
+            return
+        }
+        val fallbackName = SiteMatcher.matchableHost(cleanUrl)
+            ?: webHost
+            ?: callingPackage.ifBlank { username }
+        val entryUrls = buildList {
+            if (cleanUrl.isNotEmpty()) add(cleanUrl)
+            if (!androidUri.isNullOrBlank()) add(androidUri)
+        }
+        val optimistic = FillLoginEntry(
+            item = "pending:$rowId",
+            name = PasskeyAuthenticator.clipUtf16(name.trim().ifEmpty { fallbackName }, 1000),
+            pinned = false,
+            username = PasskeyAuthenticator.clipUtf16(username, 1000),
+            password = password,
+            totp = "",
+            urls = entryUrls,
+        )
+        runCatching { store.upsertPendingLogin(optimistic, fillKey, account) }
+        clearActiveFillKey()
+        completeWithLogin(optimistic)
     }
 
     private fun confirmAndFillUnpinned(entry: FillLoginEntry) {
@@ -750,8 +867,7 @@ class UnlockActivity : AppCompatActivity() {
     }
 
     private fun loginRow(entry: FillLoginEntry, isMatchedSite: Boolean, onClick: () -> Unit): View {
-        val isPro = meta?.isPro == true
-        val hasTotp = isPro && TotpGenerator.parse(entry.totp) != null
+        val hasTotp = TotpGenerator.parse(entry.totp) != null
         val hasPasskey = entry.passkeys.isNotEmpty()
         val badges = buildList {
             if (hasPasskey) add(getString(R.string.pn_af_badge_passkey))
@@ -772,13 +888,8 @@ class UnlockActivity : AppCompatActivity() {
         specObj: Any?,
         copyTotpNow: Boolean,
     ): Dataset? {
-        val isPro = meta?.isPro == true
-        val totpCode = if (isPro) {
-            TotpGenerator.parse(entry.totp)?.let {
-                TotpGenerator.generateCode(it, System.currentTimeMillis())
-            }
-        } else {
-            null
+        val totpCode = TotpGenerator.parse(entry.totp)?.let {
+            TotpGenerator.generateCode(it, System.currentTimeMillis())
         }
 
         val title = entry.name.ifBlank { entry.urls.firstOrNull() ?: getString(R.string.pn_af_title) }
@@ -863,6 +974,7 @@ class UnlockActivity : AppCompatActivity() {
     }
 
     private fun completeWithLogin(entry: FillLoginEntry) {
+        clearActiveFillKey()
         val dataset = buildConcreteDataset(entry, inlineSpecs.firstOrNull(), copyTotpNow = true)
         if (dataset == null) {
             finishCancelled()
@@ -877,6 +989,7 @@ class UnlockActivity : AppCompatActivity() {
     }
 
     private fun finishCancelled() {
+        clearActiveFillKey()
         setResult(Activity.RESULT_CANCELED)
         finish()
     }

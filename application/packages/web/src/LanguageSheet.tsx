@@ -115,16 +115,16 @@ export function LanguageSheet({ embedded = false }: Props) {
                 key={tile.value}
                 type="button"
                 onClick={() => choose(tile.value)}
-                className={`relative flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-start transition ${
+                className={`relative flex items-center gap-1.5 sm:gap-2.5 rounded-lg border px-2 sm:px-2.5 py-2 text-start transition ${
                   active
                     ? 'border-accent ring-1 ring-accent/30'
                     : 'border-divider hover:border-pn-muted'
                 }`}
               >
                 {tile.icon}
-                <span className="min-w-0 pe-4 text-body font-medium text-pn truncate">{tile.title}</span>
+                <span className="min-w-0 flex-1 text-compact sm:text-body font-medium leading-snug text-pn break-words">{tile.title}</span>
                 {active && (
-                  <span className="absolute top-1/2 -translate-y-1/2 end-2 inline-flex h-4 w-4 items-center justify-center rounded-full bg-accent/15 text-accent-strong">
+                  <span className="shrink-0 inline-flex h-4 w-4 items-center justify-center rounded-full bg-accent/15 text-accent-strong">
                     <Check size={11} />
                   </span>
                 )}
@@ -229,7 +229,7 @@ function DateTimeSection({
           <RowTitle icon={CalendarBlank}>{t('language.dateFormat')}</RowTitle>
           <p className={`${SETTINGS_HELP} mt-0.5`}>{t('language.exampleDate', { date: today })}</p>
         </div>
-        <div className={SETTINGS_TRACK}>
+        <div className={`${SETTINGS_TRACK} max-sm:grid max-sm:grid-cols-2`}>
           {orders.map(({ value, label }) => (
             <button key={value} type="button" onClick={() => onDateOrderChange(value)} aria-pressed={dateOrder === value} className={settingsSegClass(dateOrder === value)}>
               {label}

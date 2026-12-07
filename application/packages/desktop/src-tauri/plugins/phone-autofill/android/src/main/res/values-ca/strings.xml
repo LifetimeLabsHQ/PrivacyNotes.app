@@ -29,6 +29,14 @@
     <string name="pn_af_save_subtitle">Xifrat en aquest dispositiu i afegit a la teva Caixa forta la propera vegada que obris PrivacyNotes.</string>
     <string name="pn_af_save_button">Desa l\'inici de sessió</string>
     <string name="pn_af_create_new_login">Crea un inici de sessió nou</string>
+    <string name="pn_af_save_and_fill">Desa i emplena</string>
+    <string name="pn_af_use_password">Utilitza la contrasenya</string>
+    <string name="pn_af_password_rules_note">Ajustada a les regles de contrasenya d\'aquest lloc</string>
+    <string name="pn_af_password_too_long">Les contrasenyes poden tenir com a màxim 1.000 caràcters.</string>
+    <string name="pn_af_update_existing_login">Actualitza un inici de sessió existent</string>
+    <string name="pn_af_uppercase_label">Lletres majúscules</string>
+    <string name="pn_af_lowercase_label">Lletres minúscules</string>
+    <string name="pn_af_open_privacy_notes_action">Cerca o afegeix a PrivacyNotes</string>
     <string name="pn_af_create_passkey_title">Vols desar la clau d\'accés a PrivacyNotes?</string>
     <string name="pn_af_pin_app_confirm_title">Vols vincular l\'app a aquest inici de sessió?</string>
     <string name="pn_af_pin_app_confirm_body">Fixa el certificat de signatura de {{package}} a \"{{name}}\" perquè coincideixi automàticament la propera vegada.</string>
@@ -53,6 +61,17 @@
     <string name="pn_af_badge_totp">2FA</string>
     <string name="pn_af_totp_copied">Codi 2FA copiat</string>
     <string name="pn_af_create_passkey_button">Desa la clau d\'accés</string>
+    <string name="pn_af_add_login">Afegeix un inici de sessió</string>
+    <string name="pn_af_regenerate">Torna a generar</string>
+    <string name="pn_af_show_password">Mostra la contrasenya</string>
+    <string name="pn_af_hide_password">Amaga la contrasenya</string>
+    <string name="pn_af_generate_password">Genera una contrasenya</string>
+    <string name="pn_af_length_label">Longitud</string>
+    <string name="pn_af_digits_label">Xifres</string>
+    <string name="pn_af_symbols_label">Símbols</string>
+    <string name="pn_af_password_placeholder">Introdueix la contrasenya</string>
+    <string name="pn_af_update_title">Vols actualitzar la contrasenya desada?</string>
+    <string name="pn_af_update_button">Actualitza la contrasenya</string>
     <string name="pn_af_active_one">Actiu - {{count}} inici de sessió a punt fora de línia</string>
     <string name="pn_af_active_other">Actiu - {{count}} inicis de sessió a punt fora de línia</string>
 </resources>

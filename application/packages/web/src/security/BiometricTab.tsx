@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppWindow, FileLock, Fingerprint, LockKey, ShieldSlash, Timer } from '../icons';
 import { ConfirmModal } from '../ConfirmModal';
-import { Button, Callout, FeedbackButton, Select, StatusLine } from '../ui';
+import { Button, ButtonRow, Callout, FeedbackButton, Select, StatusLine } from '../ui';
 import {
   answerBindingOffer,
   biometricKeyInSoftware,
@@ -222,9 +222,10 @@ export function BiometricTab({
   const fingerprintOnlyLock = appLockOn && enrolled && pinSet && trusted && !hasPinWrappedPhrase();
   const appTimerId = useId();
   const pinTimerId = useId();
+  const isNative = detectPlatform() !== 'web';
   const timeoutOptions = TIMEOUT_OPTIONS.map((opt) => (
     <option key={opt.value} value={opt.value}>
-      {t(opt.labelKey)}
+      {t(isNative && opt.nativeLabelKey ? opt.nativeLabelKey : opt.labelKey)}
     </option>
   ));
   // The fingerprint is offered in the setup card while it is the other way
@@ -609,13 +610,12 @@ export function BiometricTab({
                 {pinConfirmError}
               </p>
             )}
-            <div className="flex gap-2">
+            <ButtonRow>
               <Button
                 action="confirm"
                 variant="primary"
                 onClick={() => void confirmPinForAppLock(pinConfirmValue)}
                 disabled={!secretReady(pinConfirmKind, pinConfirmValue) || pinConfirmBusy}
-                className="flex-1"
               >
                 {pinConfirmBusy ? t('security:lockScreen.checking') : t('pinTab.verify')}
               </Button>
@@ -626,9 +626,8 @@ export function BiometricTab({
                   setPinConfirmValue('');
                   setPinConfirmError(null);
                 }}
-                className="flex-1"
               />
-            </div>
+            </ButtonRow>
           </div>
         )}
       </div>
@@ -719,7 +718,7 @@ export function BiometricTab({
                 {offerBind ? (
                   <Callout>
                     <p>{t('biometricTab.bindOffer')}</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <ButtonRow className="mt-2">
                       <Button
                         variant="primary"
                         icon={<Fingerprint aria-hidden="true" />}
@@ -735,7 +734,7 @@ export function BiometricTab({
                       >
                         {t('biometricTab.bindOfferLater')}
                       </Button>
-                    </div>
+                    </ButtonRow>
                   </Callout>
                 ) : (
                   <Button

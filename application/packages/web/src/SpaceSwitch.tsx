@@ -1,58 +1,117 @@
 import { TOUCH_ROW, TOUCH_TARGET } from './touchTarget';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { HoverLabel } from './HoverLabel';
 import { ProGlyph } from './ui';
-import { Briefcase, CaretDown, House, Stack, type Icon } from './icons';
+import { Briefcase, CaretDown, Cube, House, Plus, SlidersHorizontal, Stack, type IconWeight } from './icons';
 import { Brand } from './Brand';
 import { OverflowTip } from './OverflowTip';
-import { ContextMenu, type ContextMenuState } from './ContextMenu';
-import type { Space, SpaceView } from './spaces';
+import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
+import { setItemLook } from './itemStyles';
+import type { CustomIcons } from './customIcons';
+import { isLiveLookIcon, LooksContext, PathGlyph } from './looks/LookGlyph';
+import { useLookPaths } from './looks/lookIconsLoader';
+import { useSpaces } from './SpacesContext';
+import { defaultSpaceIcon, type SpaceDefaultIcon, type SpaceId, type SpaceView } from './spaces';
 
-/** The one glyph of each space, wherever a space is named: the switch, the
- *  move rows, the folder picker, the calendar. A house, not a person: the
- *  person glyph is a contact's and the account's. */
-export const SPACE_ICONS: Record<Space, Icon> = { personal: House, work: Briefcase };
+const LookPicker = lazy(() => import('./looks/LookPicker').then((m) => ({ default: m.LookPicker })));
 
-const MOVE_KEY: Record<Space, string> = { personal: 'shell:spaces.moveToPersonal', work: 'shell:spaces.moveToWork' };
+function DefaultSpaceIcon({ space, size, weight, className }: {
+  space: SpaceView;
+  size?: number;
+  weight?: IconWeight;
+  className?: string;
+}) {
+  if (space === 'all') return <Stack size={size} weight={weight} className={className} aria-hidden="true" />;
+  const kind = defaultSpaceIcon(space);
+  const Glyph = kind === 'house' ? House : kind === 'briefcase' ? Briefcase : Cube;
+  return <Glyph size={size} weight={weight} className={className} aria-hidden="true" />;
+}
 
-/** "Move to Work" with the space's name in bold, for every menu row that
- *  moves an item or a folder to the other space. */
-export function SpaceMoveLabel({ to }: { to: Space }) {
-  return <Trans i18nKey={MOVE_KEY[to]} components={{ b: <b className="font-semibold" /> }} />;
+/**
+ * The one glyph for any space (`'all'`, `'personal'`, `'work'`, `'s1'`-`'s4'`),
+ * reading custom icons synchronously via `LooksContext` + `useLookPaths` and
+ * falling back to its default Phosphor glyph.
+ */
+export function SpaceGlyph({
+  space,
+  iconOverride,
+  size,
+  weight,
+  className,
+}: {
+  space: SpaceView;
+  iconOverride?: string | null;
+  size?: number;
+  weight?: IconWeight;
+  className?: string;
+}) {
+  const { spaceById, spaceSlots } = useSpaces();
+  const { customIcons } = useContext(LooksContext);
+  const resolvedIcon = space === 'all'
+    ? null
+    : iconOverride !== undefined
+      ? iconOverride
+      : (spaceById.get(space)?.icon ?? spaceSlots[`${space}.icon`]?.v ?? null);
+  const strokeWeight = weight && weight !== 'fill' && weight !== 'duotone' ? weight : undefined;
+  const paths = useLookPaths(resolvedIcon, customIcons, strokeWeight);
+  if (space === 'all' || !paths) {
+    return <DefaultSpaceIcon space={space} size={size} weight={weight} className={className} />;
+  }
+  return <PathGlyph paths={paths} size={size} className={className} />;
+}
+
+/** "Move to <space>" with the space's resolved name in bold. */
+export function SpaceMoveLabel({ to }: { to: SpaceId }) {
+  const { spaceName } = useSpaces();
+  return <Trans i18nKey="shell:spaces.moveToSpace" values={{ space: spaceName(to) }} components={{ b: <b className="font-semibold" /> }} />;
 }
 
 /** The same words as plain text, where only a string fits (a title). */
-export function spaceMoveText(t: TFunction, to: Space): string {
-  return t(MOVE_KEY[to]).replace(/<\/?b>/g, '');
+export function spaceMoveText(t: TFunction, name: string): string {
+  return t('shell:spaces.moveToSpace', { space: name }).replace(/<\/?b>/g, '');
 }
 
-// All comes first: it is the whole library, and the one view a free account
-// has.
-// `label` is the short name on the Graph window's track; `menuLabel` is the
-// name in the sidebar header and its menu, where "All" alone would read as
-// the All list beside it.
-const VIEWS: readonly { key: SpaceView; icon: Icon; label: 'spaces.all' | 'spaces.personal' | 'spaces.work'; menuLabel: 'spaces.allSpaces' | 'spaces.personal' | 'spaces.work' }[] = [
-  { key: 'all', icon: Stack, label: 'spaces.all', menuLabel: 'spaces.allSpaces' },
-  { key: 'personal', icon: SPACE_ICONS.personal, label: 'spaces.personal', menuLabel: 'spaces.personal' },
-  { key: 'work', icon: SPACE_ICONS.work, label: 'spaces.work', menuLabel: 'spaces.work' },
-];
+/** Icon-only LookPicker wrapper for a space slot or draft space. */
+export function SpaceIconPicker({
+  name,
+  icon,
+  defaultIcon,
+  onPick,
+  onClose,
+}: {
+  name: string;
+  icon: string | null;
+  defaultIcon: SpaceDefaultIcon;
+  onPick: (icon: string | null) => void;
+  onClose: () => void;
+}) {
+  const [before] = useState(icon);
+  const { styles: ctxStyles } = useContext(LooksContext);
+  const lookKey = 'space:draft';
+  const styles = useMemo(() => setItemLook(ctxStyles, lookKey, { icon }), [ctxStyles, icon]);
+  return (
+    <Suspense fallback={null}>
+      <LookPicker
+        target={{ kind: 'space', lookKey, name, defaultIcon }}
+        styles={styles}
+        noteColors="off"
+        onNoteColors={() => {}}
+        onPick={(patch) => onPick(patch.icon ?? null)}
+        onCancel={() => onPick(before)}
+        onClose={onClose}
+      />
+    </Suspense>
+  );
+}
 
 // The header name steps down through these type roles until it fits, largest
 // first. Past the last one it keeps that size and ends in an ellipsis; the
 // tip and the menu still spell it out.
 const NAME_ROLES = ['text-heading', 'text-title', 'text-row', 'text-body'] as const;
 
-/**
- * Fit the space name to the room the header leaves it. A translated name can
- * be twice as long as the English one, and the sidebar is dragged from 200px
- * to 420px, so nothing can pick the size up front: each role is applied and
- * then measured (`scrollWidth` read straight after the write flushes it), the
- * way the collapsed rail picks its fit tier. Runs again when the name or the
- * width of the row changes.
- */
-function useFitName(ref: RefObject<HTMLSpanElement | null>, name: string) {
+function useFitName(ref: RefObject<HTMLSpanElement | null>, name: string, hasGlyph = false) {
   useLayoutEffect(() => {
     const el = ref.current;
     const row = el?.closest('button')?.parentElement;
@@ -61,7 +120,6 @@ function useFitName(ref: RefObject<HTMLSpanElement | null>, name: string) {
       for (const role of NAME_ROLES) {
         el.classList.remove(...NAME_ROLES);
         el.classList.add(role);
-        // 1px of slack: both numbers are rounded off fractional widths.
         if (el.scrollWidth - el.clientWidth <= 1) return;
       }
     };
@@ -69,21 +127,29 @@ function useFitName(ref: RefObject<HTMLSpanElement | null>, name: string) {
     const ro = new ResizeObserver(fit);
     ro.observe(row);
     return () => ro.disconnect();
-  }, [ref, name]);
+  }, [ref, name, hasGlyph]);
 }
 
 /**
- * The space switch: the open space's name in the sidebar header, with a
- * menu of All spaces, Personal and Work behind it. It took the place of the
- * wordmark there, and of a track of three icons whose names only showed on
- * hover. On the collapsed rail (`rail`) it is one icon, the open space's
- * glyph, with the same menu beside it.
- *
- * `locked` marks Personal and Work as Pro: on a free account, where the
- * parent's `onChange` opens the upgrade window, and in the demo, where both
- * open. `noAll` is a free account: All is its only view, so the header keeps
- * the wordmark as the name and the menu lists the two Pro spaces, two ways
- * into the upgrade window.
+ * Whether the expanded sidebar header renders `<SpaceGlyph>` beside the space name.
+ * Non-personal spaces always show their glyph; Personal shows it only when a live
+ * custom icon is set, keeping the default Personal header uncluttered (#1165).
+ */
+export function shouldShowSpaceHeaderGlyph(
+  active: SpaceView,
+  noAll: boolean,
+  customIcon: string | null | undefined,
+  customIcons?: CustomIcons,
+): boolean {
+  if (noAll || active === 'all') return false;
+  if (active !== 'personal') return true;
+  return Boolean(customIcon && isLiveLookIcon(customIcon, customIcons));
+}
+
+/**
+ * The space switch: the open space's name in the sidebar header (or Graph
+ * header when `compact` is set), with a dropdown menu of All spaces and every
+ * live space, plus New space / Manage spaces in the sidebar footer.
  * Spec: docs/internal/specs/spaces.md (section 6)
  */
 export function SpaceMenu({
@@ -92,47 +158,87 @@ export function SpaceMenu({
   locked = false,
   noAll = false,
   rail = false,
+  footer = true,
+  compact = false,
   tabIndex,
+  onBeforeAction,
 }: {
   active: SpaceView;
   onChange: (view: SpaceView) => void;
-  /** Not Pro: Personal and Work carry the Pro mark. */
+  /** Not Pro: non-active options carry the Pro mark. */
   locked?: boolean;
   noAll?: boolean;
   rail?: boolean;
+  footer?: boolean;
+  compact?: boolean;
   tabIndex?: number;
+  onBeforeAction?: () => void;
 }) {
   const { t } = useTranslation(['shell', 'settings']);
+  const { liveSpaces, spaceById, spaceSlots, spaceName, emptyOffSlot, openCreateSpace, openManageSpaces } = useSpaces();
+  const { customIcons } = useContext(LooksContext);
   const [menu, setMenu] = useState<ContextMenuState>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLSpanElement>(null);
-  const current = VIEWS.find((v) => v.key === active) ?? VIEWS[0]!;
-  const name = t(current.menuLabel);
-  // Header shows the shorter "Spaces" when viewing all spaces so it fits
-  // cleanly across narrow sidebars and long translations; the dropdown keeps
-  // "All spaces" so the active option reads unambiguously.
+  const name = active === 'all' ? t('spaces.allSpaces') : spaceName(active);
   const headerName = active === 'all' ? t('settings:appearance.spacesTitle') : name;
-  useFitName(nameRef, headerName);
+  const activeCustomIcon = active === 'all' ? null : (spaceById.get(active)?.icon ?? spaceSlots[`${active}.icon`]?.v ?? null);
+  const strongRail = !noAll && active !== 'all' && active !== 'personal';
+  const showHeaderGlyph = shouldShowSpaceHeaderGlyph(active, noAll, activeCustomIcon, customIcons);
+  useFitName(nameRef, compact || rail ? '' : headerName, showHeaderGlyph);
   const tip = noAll ? t('spaces.label') : `${t('spaces.label')}: ${name}`;
   const toggle = () => {
     if (menu) { setMenu(null); return; }
     const rect = buttonRef.current?.getBoundingClientRect();
     if (!rect) return;
+    const items: ContextMenuItem[] = [];
+    if (!noAll) {
+      items.push({
+        label: t('spaces.allSpaces'),
+        icon: <SpaceGlyph space="all" />,
+        checked: active === 'all',
+        onSelect: () => onChange('all'),
+      });
+    }
+    for (const s of liveSpaces) {
+      items.push({
+        label: <span dir="auto" className="truncate">{s.name}</span>,
+        icon: <SpaceGlyph space={s.id} />,
+        checked: !noAll && active === s.id,
+        pro: locked && (noAll || active !== s.id),
+        onSelect: () => onChange(s.id),
+      });
+    }
+    if (footer && !noAll) {
+      items.push({ type: 'separator' });
+      if (emptyOffSlot !== null) {
+        items.push({
+          label: t('spaces.newSpace'),
+          icon: <Plus aria-hidden="true" />,
+          pro: locked,
+          onSelect: () => {
+            onBeforeAction?.();
+            openCreateSpace();
+          },
+        });
+      }
+      items.push({
+        label: t('spaces.manageSpaces'),
+        icon: <SlidersHorizontal aria-hidden="true" />,
+        pro: locked,
+        onSelect: () => {
+          onBeforeAction?.();
+          openManageSpaces();
+        },
+      });
+    }
     setMenu({
       x: rail ? rect.right + 8 : rect.left,
       y: rail ? rect.top : rect.bottom + 4,
-      items: VIEWS.filter((v) => !noAll || v.key !== 'all').map(({ key, icon: SpaceIcon, menuLabel }) => ({
-        label: t(menuLabel),
-        icon: <SpaceIcon aria-hidden="true" />,
-        checked: !noAll && active === key,
-        // The open space shows its check alone: a Pro mark beside the check
-        // crowds the row, and says nothing about a space already open.
-        pro: locked && key !== 'all' && (noAll || active !== key),
-        onSelect: () => onChange(key),
-      })),
+      items,
     });
   };
-  const RailIcon = noAll ? SPACE_ICONS.work : current.icon;
+
   return (
     <>
       {rail ? (
@@ -144,11 +250,34 @@ export function SpaceMenu({
             aria-label={tip}
             aria-haspopup="menu"
             aria-expanded={menu !== null}
-            className={`w-9 h-9 flex items-center justify-center rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${TOUCH_TARGET} bg-accent/10 text-accent-strong hover:bg-accent/20`}
+            className={`w-9 h-9 flex items-center justify-center rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${TOUCH_TARGET} ${
+              strongRail
+                ? 'bg-accent-fill text-white hover:bg-accent-fill-hover'
+                : 'bg-accent/10 text-accent-strong hover:bg-accent/20'
+            }`}
           >
-            <ProGlyph pro={noAll}><RailIcon size={20} weight={noAll ? 'regular' : 'fill'} aria-hidden="true" /></ProGlyph>
+            <ProGlyph pro={noAll}>
+              {noAll
+                ? <Stack size={20} weight="regular" aria-hidden="true" />
+                : <SpaceGlyph space={active} size={20} weight="fill" />}
+            </ProGlyph>
           </button>
         </HoverLabel>
+      ) : compact ? (
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={toggle}
+          aria-label={tip}
+          aria-haspopup="menu"
+          aria-expanded={menu !== null}
+          tabIndex={tabIndex}
+          className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-accent/10 px-2.5 py-1.5 text-compact font-medium text-accent-strong transition-colors hover:bg-accent/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        >
+          <SpaceGlyph space={active} weight={active !== 'all' ? 'fill' : 'regular'} className="shrink-0" />
+          <span dir="auto" className="truncate max-w-36">{compact ? name : headerName}</span>
+          <CaretDown className={`shrink-0 text-accent-strong/70 transition-transform duration-150 ${menu ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
       ) : (
         <button
           ref={buttonRef}
@@ -160,58 +289,14 @@ export function SpaceMenu({
           tabIndex={tabIndex}
           className={`flex min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-heading font-semibold tracking-tight text-pn transition-colors [@media(hover:hover)]:hover:bg-pn/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${TOUCH_ROW}`}
         >
-          {/* The role on this span is set by useFitName, not here: React
-              leaves a class list alone while the prop does not change. */}
+          {showHeaderGlyph && <SpaceGlyph space={active} weight="fill" className="text-accent shrink-0" />}
           <OverflowTip text={noAll ? t('spaces.label') : headerName} className="min-w-0">
-            <span ref={nameRef} className="block truncate">{noAll ? <Brand /> : headerName}</span>
+            <span ref={nameRef} dir="auto" className="block truncate">{noAll ? <Brand /> : headerName}</span>
           </OverflowTip>
           <CaretDown className={`shrink-0 text-pn-muted transition-transform duration-150 ${menu ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       )}
       <ContextMenu state={menu} onClose={() => setMenu(null)} />
     </>
-  );
-}
-
-/**
- * The space track of the Graph window: All, Personal and Work, one click
- * each, icons with a tip. Open Work takes the accent fill. The sidebar draws
- * `SpaceMenu` above instead. `locked` marks Personal and Work as Pro; both
- * tips say Pro, but only Work wears the rocket: two rockets side by side
- * crowd a three-segment track.
- * Spec: docs/internal/specs/spaces.md (section 6)
- */
-export function SpaceSwitch({
-  active,
-  onChange,
-  locked = false,
-}: {
-  active: SpaceView;
-  onChange: (view: SpaceView) => void;
-  /** Not Pro: Personal and Work carry the Pro mark. */
-  locked?: boolean;
-}) {
-  const { t } = useTranslation('shell');
-  return (
-    <div role="group" aria-label={t('spaces.label')} className="flex shrink-0 gap-0.5 rounded-md bg-accent/10 p-0.5">
-      {VIEWS.map(({ key, icon: SpaceIcon, label }) => {
-        const on = active === key;
-        // Active space uses the raised surface-2 pill consistently across All, Personal and Work.
-        const look = `flex items-center justify-center gap-1.5 rounded transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 ${
-          on
-            ? 'bg-surface-2 text-accent-strong'
-            : 'text-accent-strong/60 hover:text-accent-strong hover:bg-surface-2/60'
-        }`;
-        const pro = locked && key !== 'all';
-        return (
-          <HoverLabel key={key} label={t(label)} pro={pro} position="below">
-            <button type="button" onClick={() => onChange(key)} aria-pressed={on} aria-label={pro ? `${t(label)} (Pro)` : t(label)} className={`${look} min-w-8 h-7`}>
-              {/* Outline while closed, solid while open: the state reads without color. */}
-              <ProGlyph pro={pro && key === 'work'}><SpaceIcon size={18} weight={on ? 'fill' : 'regular'} aria-hidden="true" /></ProGlyph>
-            </button>
-          </HoverLabel>
-        );
-      })}
-    </div>
   );
 }

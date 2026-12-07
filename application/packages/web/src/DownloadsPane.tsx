@@ -38,6 +38,11 @@ import {
   type LinuxArch,
 } from './downloadLinks';
 import { openExternal } from './openExternal';
+import { activeLocale } from './languages';
+import { helpPath } from './localeRoutes';
+import { NinjaIcon } from './NinjaIcon';
+import { handleNinjaHelpClick } from './ninjaHelpOpener';
+import { siteHref } from './siteLinks';
 import { usePaneTab } from './settingsPaneTab';
 import {
   ROW_TITLE,
@@ -52,6 +57,7 @@ import {
 } from './settingsUI';
 import { Badge, Button, Callout, SettingsTabLabel, TerminalBlock } from './ui';
 import { useUpdateAvailable } from './updateAvailable';
+import { isTouchOnly } from './touchOnly';
 import { VERSION } from './version';
 
 type DownloadsTab = 'extension' | 'plugins' | 'apps';
@@ -113,7 +119,7 @@ function AppsDownloadTab() {
         type="button"
         onClick={opts.onClick}
         aria-expanded={opts.active}
-        className={`${SETTINGS_CARD} ${opts.active || isCurrent ? SETTINGS_CARD_ON : SETTINGS_CARD_REST} flex items-center gap-3 p-3 text-start transition hover:border-accent/50 cursor-pointer`}
+        className={`${SETTINGS_CARD} ${opts.active || isCurrent ? SETTINGS_CARD_ON : SETTINGS_CARD_REST} text-body flex items-center gap-3 p-3 text-start transition hover:border-accent/50 cursor-pointer`}
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-accent">
           {opts.icon}
@@ -155,8 +161,10 @@ function AppsDownloadTab() {
         </Callout>
       )}
 
+      {/* Platform cards: on phones/tablets put Phones & tablets first (SE-47). */}
+      <div className="flex flex-col gap-5">
       {/* Desktop apps */}
-      <section className="flex flex-col gap-2.5">
+      <section className={`flex flex-col gap-2.5 ${isTouchOnly() ? 'order-2' : ''}`}>
         <SectionEyebrow icon={Desktop}>{t('settings:downloads.desktop')}</SectionEyebrow>
         <div className="grid grid-cols-1 @md:grid-cols-3 gap-2">
           {platformCard({
@@ -185,7 +193,6 @@ function AppsDownloadTab() {
             onClick: () => setExpanded((cur) => (cur === 'linux' ? null : 'linux')),
             trailing: (
               <CaretDown
-                size={14}
                 aria-hidden="true"
                 className={`shrink-0 text-pn-muted transition-transform ${expanded === 'linux' ? 'rotate-180' : ''}`}
               />
@@ -274,7 +281,7 @@ function AppsDownloadTab() {
       </section>
 
       {/* Mobile apps */}
-      <section className="flex flex-col gap-2.5">
+      <section className={`flex flex-col gap-2.5 ${isTouchOnly() ? 'order-1' : ''}`}>
         <SectionEyebrow icon={DeviceMobile}>{t('settings:downloads.phones')}</SectionEyebrow>
         <div className="grid grid-cols-1 @sm:grid-cols-2 gap-2">
           {platformCard({
@@ -284,7 +291,7 @@ function AppsDownloadTab() {
             subtitle: t('landing:downloads.appStore'),
             version: versions.iOS,
             onClick: () => openExternal(APP_STORE_URL),
-            trailing: <ArrowSquareOut size={14} aria-hidden="true" className="shrink-0 text-pn-muted" />,
+            trailing: <ArrowSquareOut aria-hidden="true" className="shrink-0 text-pn-muted" />,
           })}
           {platformCard({
             os: 'Android',
@@ -296,7 +303,6 @@ function AppsDownloadTab() {
             onClick: () => setExpanded((cur) => (cur === 'android' ? null : 'android')),
             trailing: (
               <CaretDown
-                size={14}
                 aria-hidden="true"
                 className={`shrink-0 text-pn-muted transition-transform ${expanded === 'android' ? 'rotate-180' : ''}`}
               />
@@ -325,6 +331,7 @@ function AppsDownloadTab() {
                   <a href={ZAPSTORE_SITE_URL} target="_blank" rel="noopener noreferrer" className="text-small font-semibold text-pn hover:underline">
                     Zapstore
                   </a>
+                  {versions.Android && <span className="font-mono text-meta text-pn-muted">v{versions.Android}</span>}
                   <Badge tone="success">{t('landing:downloads.recommended')}</Badge>
                   <Badge tone="success">{t('landing:downloads.autoUpdates')}</Badge>
                 </div>
@@ -346,6 +353,7 @@ function AppsDownloadTab() {
                     <a href={OBTAINIUM_SITE_URL} target="_blank" rel="noopener noreferrer" className="text-small font-semibold text-pn hover:underline">
                       Obtainium
                     </a>
+                    {versions.Android && <span className="font-mono text-meta text-pn-muted">v{versions.Android}</span>}
                     <Badge tone="success">{t('landing:downloads.autoUpdates')}</Badge>
                   </div>
                   <p className="text-meta text-pn-muted mt-0.5">{t('landing:downloads.obtainiumDesc')}</p>
@@ -376,6 +384,7 @@ function AppsDownloadTab() {
           </div>
         )}
       </section>
+      </div>
 
       {/* Package managers (Homebrew / winget) */}
       <section className="flex flex-col gap-2">
@@ -392,18 +401,18 @@ function AppsDownloadTab() {
         {pkgOpen && (
           <div className={SETTINGS_GROUP}>
             <div className="px-3.5 py-3 flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <AppleLogo size={15} weight="fill" className="text-accent" aria-hidden="true" />
-                <span className="text-small font-semibold text-pn">macOS (Homebrew)</span>
+              <div className="flex flex-wrap items-center gap-1.5 text-small">
+                <AppleLogo weight="fill" className="text-accent" aria-hidden="true" />
+                <span className="font-semibold text-pn">macOS (Homebrew)</span>
                 <Badge tone="success">{t('landing:downloads.autoUpdates')}</Badge>
               </div>
               <p className="text-meta text-pn-muted">{t('landing:downloads.pkgBrewDesc')}</p>
               <TerminalBlock value={HOMEBREW_CMD} copyLabel={t('common:actions.copy')} />
             </div>
             <div className="px-3.5 py-3 flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <WindowsLogo size={14} weight="fill" className="text-accent" aria-hidden="true" />
-                <span className="text-small font-semibold text-pn">Windows (winget)</span>
+              <div className="flex flex-wrap items-center gap-1.5 text-small">
+                <WindowsLogo weight="fill" className="text-accent" aria-hidden="true" />
+                <span className="font-semibold text-pn">Windows (winget)</span>
                 <Badge tone="success">{t('landing:downloads.autoUpdates')}</Badge>
               </div>
               <p className="text-meta text-pn-muted">{t('landing:downloads.pkgWingetDesc')}</p>
@@ -418,7 +427,17 @@ function AppsDownloadTab() {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-divider bg-surface-1 px-3.5 py-2.5">
         <div className="min-w-0">
           <p className="text-small font-medium text-pn">{t('landing:downloads.availability')}</p>
-          <p className="text-meta text-pn-muted">{t('landing:downloads.githubNote')}</p>
+          <a
+            href={siteHref(`${helpPath(activeLocale())}/verify-download`)}
+            data-pn-ninja-help="verify-download"
+            onClick={(e) => handleNinjaHelpClick(e, 'verify-download')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-meta text-pn-muted hover:text-accent hover:underline transition"
+          >
+            <NinjaIcon size={14} tone="real" className="shrink-0" />
+            <span>{t('landing:downloads.githubNote')}</span>
+          </a>
         </div>
         <Button variant="secondary" icon={<GithubLogo aria-hidden="true" />} onClick={() => openExternal(GITHUB_RELEASES_URL)}>
           {t('landing:downloads.githubLink')}
@@ -449,7 +468,11 @@ export function DownloadsPane({
       ? 'plugins'
       : initialTab === 'apps'
         ? 'apps'
-        : 'extension',
+        : initialTab === 'extension'
+          ? 'extension'
+          : isTouchOnly()
+            ? 'apps'
+            : 'extension',
   );
   const tabs: { id: DownloadsTab; label: string; shortLabel?: string; icon: ReactNode }[] = [
     { id: 'extension', label: t('shell:apps.title'), shortLabel: t('shell:apps.railLabel'), icon: <PuzzlePiece aria-hidden="true" /> },

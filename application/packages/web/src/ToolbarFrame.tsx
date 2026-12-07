@@ -1,8 +1,9 @@
 import type { ReactElement, ReactNode, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CaretLineDown as HideKeyboardIcon, DotsThree as MoreIcon } from './icons';
-import { TB_ICON, TipSideContext, ToolbarBtn } from './editorToolbarParts';
+import { TB_ICON, TipSideContext, ToolbarBtn, ToolbarSoftKeyboardContext } from './editorToolbarParts';
 import { ToolbarInsertMenu, type InsertMenuItem, type ToolbarPress } from './ToolbarInsertMenu';
+import { needsInAppKeyboardDismiss } from './softKeyboard';
 import { useKeyboardOpen } from './useKeyboardOpen';
 import type { useToolbarFit } from './useToolbarFit';
 
@@ -24,6 +25,8 @@ type Props = {
   /** A touch screen: one strip that scrolls sideways. */
   strip: boolean;
   onHideKeyboard: () => void;
+  /** Active editable element so touch taps on toolbar buttons keep a closed keyboard down (#1173). */
+  getEditable?: () => HTMLElement | null | undefined;
   tabIndex?: number;
   rootRef?: Ref<HTMLDivElement>;
   /** What belongs to the bar but is not in it: file inputs, portals. */
@@ -40,15 +43,19 @@ type Props = {
  * row at the bottom.
  * Spec: docs/internal/specs/format-bar.md
  */
-export function ToolbarFrame({ fit, row, holdOpen = false, menu, press, end, atBottom, strip, onHideKeyboard, tabIndex, rootRef, children }: Props) {
+export function ToolbarFrame({ fit, row, holdOpen = false, menu, press, end, atBottom, strip, onHideKeyboard, getEditable, tabIndex, rootRef, children }: Props) {
   const { t } = useTranslation('editor');
-  // The iOS app removes the system Done bar above the keyboard (GitHub #533),
-  // so the strip carries the only control that closes it. It sits outside
-  // the arrangeable items: a person who could hide it could lose the way out.
+  // Only show the in-app hide-keyboard button when the runtime has no system
+  // Done bar (the native iOS app, where `keyboard_accessory.rs` strips it for
+  // #533). Mobile Safari draws its own `^ v Done` bar and Android has its
+  // system chevron/Back gesture; showing CaretLineDown there duplicates the OS
+  // control. Outside the arrangeable items so it can never be hidden on iOS.
   const keyboardUp = useKeyboardOpen();
+  const showHideKeyboard = strip && keyboardUp && needsInAppKeyboardDismiss();
   const tipSide = atBottom ? 'above' : 'below';
   const rowTwoOpen = fit.expanded || holdOpen;
   return (
+    <ToolbarSoftKeyboardContext.Provider value={getEditable ?? null}>
     <TipSideContext.Provider value={tipSide}>
     <div ref={rootRef} className={`pn-editor-toolbar border-divider ${
       atBottom ? 'pn-toolbar-bottom flex flex-col-reverse' : 'sticky z-10 -mx-4 sm:-mx-6 bg-surface-2/90 backdrop-blur [overscroll-behavior:contain] top-[var(--pn-tagrow-h,0px)] border-b'
@@ -99,7 +106,7 @@ export function ToolbarFrame({ fit, row, holdOpen = false, menu, press, end, atB
           </div>
           </>
           )}
-          {strip && keyboardUp && (
+          {showHideKeyboard && (
             <>
               <span aria-hidden="true" className="shrink-0 mx-0.5 h-4 w-px bg-pn-muted/35" />
               <ToolbarBtn onClick={onHideKeyboard} label={t('toolbar.hideKeyboard')} tabIndex={tabIndex}>
@@ -122,5 +129,6 @@ export function ToolbarFrame({ fit, row, holdOpen = false, menu, press, end, atB
       {children}
     </div>
     </TipSideContext.Provider>
+    </ToolbarSoftKeyboardContext.Provider>
   );
 }

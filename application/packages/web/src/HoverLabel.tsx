@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isTouchOnly } from './touchOnly';
 
 // Spec: docs/internal/design/ui-patterns.md (section 18 - instant CSS hover labels)
 
@@ -320,7 +321,7 @@ export function HoverLabel({
           <>
             <span>{label}</span>
             {/* rtl-ok: a key sequence never reorders */}
-            {keys && <span dir="ltr" /* theme-ok: on the dark tooltip pill */ className={`text-neutral-400${multiline ? ' ms-2' : ''}`}>{keys}</span>}
+            {keys && !isTouchOnly() && <span dir="ltr" /* theme-ok: on the dark tooltip pill */ className={`text-neutral-400${multiline ? ' ms-2' : ''}`}>{keys}</span>}
             {count != null && <span /* theme-ok: on the dark tooltip pill */ className="text-neutral-400 tabular-nums">{count}</span>}
             {/* Gold in every theme: the pill is dark in every theme, and the
                 theme's own Pro colour is bronze on a light one. */}

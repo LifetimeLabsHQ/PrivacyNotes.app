@@ -13,16 +13,18 @@ import { PasswordGenerator } from '@web/PasswordGeneratorPanel';
 import type { GeneratorTab, PwGen } from '@web/passwordGen';
 import { APP_URL } from '../../src/config';
 import { copyAndClear, copyPlain } from '../../src/copy';
-import { proHint } from '../../src/logins';
+import { PRO_HINT_KEY, proHint, SESSION_KEY } from '../../src/logins';
 import { readPrefs, writePrefs } from '../../src/prefs';
 import { useNotify } from './Footer';
 import { useViewPrefs } from './SettingsView';
 
-export function GeneratorView({ onGenerate, initialMode, siteHint, syncedAlias, onTabChange }: {
+export function GeneratorView({ onGenerate, initialMode, siteHint, syncedAlias, pro: proProp, onTabChange }: {
   onGenerate?: (value: string, kind: 'password' | 'username') => void;
   initialMode?: GeneratorTab;
   siteHint?: string;
   syncedAlias?: { email?: string; domain?: string };
+  /** Known Pro state from the parent popup; falls back to live session / stored proHint. */
+  pro?: boolean;
   onTabChange?: (tab: GeneratorTab) => void;
 }) {
   const { t } = useTranslation('extension');
@@ -31,22 +33,33 @@ export function GeneratorView({ onGenerate, initialMode, siteHint, syncedAlias, 
   const [ready, setReady] = useState<{ pwGen: PwGen; pro: boolean } | null>(null);
 
   useEffect(() => {
-    void Promise.all([readPrefs(), proHint()]).then(([prefs, pro]) => {
+    void Promise.all([readPrefs(), proHint()]).then(([prefs, hint]) => {
       const merged: PwGen = {
         ...prefs.pwGen,
         aliasEmail: prefs.pwGen.aliasEmail || syncedAlias?.email || '',
         aliasDomain: prefs.pwGen.aliasDomain || syncedAlias?.domain || '',
       };
-      setReady({ pwGen: merged, pro });
+      setReady({ pwGen: merged, pro: hint });
     });
   }, [syncedAlias?.email, syncedAlias?.domain]);
 
+  useEffect(() => {
+    const onChange = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+      if ((area === 'local' && PRO_HINT_KEY in changes) || (area === 'session' && SESSION_KEY in changes)) {
+        void proHint().then((hint) => setReady((prev) => (prev ? { ...prev, pro: hint } : prev)));
+      }
+    };
+    browser.storage.onChanged.addListener(onChange);
+    return () => browser.storage.onChanged.removeListener(onChange);
+  }, []);
+
   if (!ready) return null;
+  const isPro = proProp === true || ready.pro;
   return (
-    <div className="p-2.5">
+    <div className="p-2">
       <div className="rounded-lg border border-divider bg-surface-2 shadow-xs">
         <PasswordGenerator
-          isPro={ready.pro}
+          isPro={isPro}
           onOpenUpgrade={() => void browser.tabs.create({ url: APP_URL })}
           onGenerate={onGenerate}
           initial={ready.pwGen}

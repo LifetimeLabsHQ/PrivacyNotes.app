@@ -17,6 +17,7 @@ import { isBigLoss, LOSS_GAP_MS, planVersion, type VersionSession } from './vers
 import type { ImageStore } from './imageStore';
 import type { AttachmentStore } from './attachmentStore';
 import { sha256Hex } from './sha256Hex';
+import { noteEdited } from './editorMergeGuard';
 
 interface UseNoteEditingArgs {
   auth: { isPro: boolean; pubkey: string; encryptionKey: Uint8Array };
@@ -468,6 +469,7 @@ export function useNoteEditing({
     const stored = await getNote(id);
     const latest = latestNotesRef.current;
     const renamed = latest.find((n) => n.id === id);
+    if (renamed?.type === 'template' || stored?.type === 'template') return 0;
     const storedLocked = Boolean(stored && locked(stored));
     if (storedLocked && stored!.title !== renamed?.title) return 0;
     const renamedLocked = Boolean((renamed && locked(renamed)) || storedLocked);
@@ -481,7 +483,7 @@ export function useNoteEditing({
     // Leaving those links alone is the only answer that cannot retarget a
     // link at the wrong note.
     const key = noteLinkKey(from);
-    if (latest.some((n) => n.id !== id && n.trashed === 0 && noteLinkKey(noteLinkName(n, locked(n))) === key)) {
+    if (latest.some((n) => n.id !== id && n.trashed === 0 && n.type !== 'template' && noteLinkKey(noteLinkName(n, locked(n))) === key)) {
       return 0;
     }
 
@@ -494,7 +496,7 @@ export function useNoteEditing({
     // The other live notes by name, so `[[C# tips]]` is not read as a link
     // to "C" at the heading "tips" when "C# tips" is a note of its own.
     const others = new Set(
-      latest.filter((n) => n.id !== id && n.trashed === 0).map((n) => noteLinkKey(noteLinkName(n, locked(n)))),
+      latest.filter((n) => n.id !== id && n.trashed === 0 && n.type !== 'template').map((n) => noteLinkKey(noteLinkName(n, locked(n)))),
     );
     const hasOtherNote = (name: string) => others.has(noteLinkKey(name));
     // Skipped on purpose, each for its own reason:
@@ -507,7 +509,8 @@ export function useNoteEditing({
     // Structured bodies are JSON consumed by a form, not markdown. Rewriting
     // inside one would corrupt a stored field. Same exemption, and the same
     // reasoning, that `import/linkify.ts` carries.
-    const skipped = (n: LocalNote) => n.id === id || n.trashed !== 0 || hasStructuredBody(n.type);
+    // Templates stay untouched: they hold reusable blueprints, never live links.
+    const skipped = (n: LocalNote) => n.id === id || n.trashed !== 0 || n.type === 'template' || hasStructuredBody(n.type);
     // The notes this view shows linking the old title are the ones read
     // again; the rewrite is made from each row inside the write, so a body a
     // pull stored since this view last drew it is rewritten, not replaced.
@@ -605,6 +608,9 @@ export function useNoteEditing({
     const prevBody = editingBodyRef.current.get(id)
       ?? latestNotesRef.current.find((n) => n.id === id)?.body;
     if (prevBody === body) return;
+    // Every editor's save (the Markdown view's text box too) holds back
+    // another tab's line merge of this note for a while.
+    noteEdited(id);
 
     // Track old body for image GC (only set once per editing session)
     if (!editingBodyOldRef.current.has(id)) {

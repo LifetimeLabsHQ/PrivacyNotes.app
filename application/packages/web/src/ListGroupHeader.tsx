@@ -12,6 +12,7 @@ import { capitalize, monthName, relativeDayName, toLocalIso } from './intlFormat
 import { parseDay } from './localDate';
 import { deriveDisplayTitle, editedAtOf, entryDayOf } from './notesViewUtils';
 import { CaretDown } from './icons';
+import { SETTINGS_EYEBROW } from './ui';
 import {
   OTHER_KEY,
   PINNED_KEY,
@@ -90,6 +91,8 @@ const TYPE_LABEL_KEYS: Record<string, string> = {
   'type:login': 'notes:vaultFilter.logins',
   'type:card': 'notes:vaultFilter.cards',
   'type:ssh-key': 'notes:vaultFilter.keys',
+  'type:identity': 'notes:vaultFilter.identities',
+  'type:persona': 'notes:vaultFilter.personas',
   'type:image': 'notes:settings.imagesLabel',
   'type:audio': 'shell:filesList.filterAudio',
   'type:document': 'shell:filesList.filterFiles',
@@ -129,6 +132,7 @@ const ListGroupHeader = memo(function ListGroupHeader({
   collapsed,
   foldable,
   grid,
+  first = false,
   as = 'li',
   onToggle,
   onContextMenu,
@@ -139,6 +143,8 @@ const ListGroupHeader = memo(function ListGroupHeader({
   /** False in selection mode, where every item stays on screen. */
   foldable: boolean;
   grid: boolean;
+  /** True for the first group in the list (omits the top section hairline). */
+  first?: boolean;
   /** `'div'` for panes whose list container is a `div` (Files); `'li'` for `ul` panes. */
   as?: 'li' | 'div';
   onToggle: (e: React.MouseEvent) => void;
@@ -152,7 +158,14 @@ const ListGroupHeader = memo(function ListGroupHeader({
       // padding, so in the grid the header reaches up through it (-top-4 with
       // pt-4): tiles never show above it. -mt-3 takes back the grid's gap-3
       // and no more, so the header's box never covers the tile above it.
-      className={`sticky z-10 bg-surface-1 ${grid ? 'col-span-full -top-4 -mt-3 pt-4' : 'top-0 border-b border-divider/50'}`}
+      // In list view, non-first groups get a subtle top hairline + extra top
+      // breathing room so Pinned / Other / date groups read as distinct bands
+      // while individual rows stay line-free.
+      className={`pn-list-group sticky z-10 bg-surface-1 ${
+        grid
+          ? 'col-span-full -top-4 -mt-3 pt-4'
+          : `top-0 border-b border-divider/50${first ? '' : ' mt-2 pt-1.5 border-t border-divider/60'}`
+      }`}
       onContextMenu={foldable ? onContextMenu : undefined}
     >
       <button
@@ -160,16 +173,18 @@ const ListGroupHeader = memo(function ListGroupHeader({
         onClick={foldable ? onToggle : undefined}
         aria-expanded={foldable ? !collapsed : undefined}
         aria-disabled={foldable ? undefined : true}
-        className={`w-full flex items-center gap-1.5 text-start text-small font-semibold text-pn-muted select-none ${
-          grid ? 'py-1.5' : 'px-4 py-1.5'
-        } ${foldable ? 'cursor-pointer hover:text-pn' : 'cursor-default'}`}
+        className={`w-full flex items-center gap-1.5 text-start select-none ${
+          grid
+            ? 'py-1.5 text-small font-semibold text-pn-muted'
+            : `px-4 py-1.5 ${SETTINGS_EYEBROW} !text-pn-muted`
+        } ${foldable ? 'cursor-pointer hover:!text-pn' : 'cursor-default'}`}
       >
         <CaretDown
           aria-hidden="true"
           className={`shrink-0 transition-transform ${foldable ? '' : 'opacity-40'} ${collapsed ? '-rotate-90 rtl:rotate-90' : ''}`}
         />
         <span className="min-w-0 truncate" dir="auto">{label}</span>
-        <span className="ms-auto shrink-0 font-normal tabular-nums">{count}</span>
+        <span className="ms-auto shrink-0 font-normal normal-case tracking-normal tabular-nums">{count}</span>
       </button>
     </Tag>
   );
@@ -344,6 +359,7 @@ export function useItemGroups<T>({
   const header = (entry: { kind: 'header'; group: ListGroup; collapsed: boolean }, grid: boolean) => {
     const { group, collapsed } = entry;
     const groupKeys = groups ? groups.map((g) => g.key) : [];
+    const first = !!groups && groups.length > 0 && groups[0]!.key === group.key && groups[0]!.start === group.start;
     return (
       <ListGroupHeader
         key={`h:${group.key}:${group.start}`}
@@ -352,6 +368,7 @@ export function useItemGroups<T>({
         collapsed={collapsed}
         foldable={!selectionMode}
         grid={grid}
+        first={first}
         as={as}
         onToggle={(e) =>
           fold.update((prev) => {
@@ -379,7 +396,10 @@ export function useItemGroups<T>({
     );
   };
 
-  return { entries, header };
+  // The list draws a Pinned header, so every pinned row sits under it and a
+  // pin on the row would only repeat the header (ui-patterns.md section 224).
+  const pinnedGroup = groups?.some((g) => g.key === PINNED_KEY) ?? false;
+  return { entries, header, pinnedGroup };
 }
 
 /**
@@ -494,5 +514,5 @@ export function useListGroups({
       e.kind === 'header' ? e : { kind: 'note', note: e.item },
     );
   }, [grouped.entries]);
-  return { entries, header: grouped.header };
+  return { entries, header: grouped.header, pinnedGroup: grouped.pinnedGroup };
 }

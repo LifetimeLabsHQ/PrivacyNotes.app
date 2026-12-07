@@ -328,7 +328,7 @@ export function completeRepeatingTaskItem(
   tr: Transaction,
   pos: number,
   todayIso: string,
-  done: TaskDone = taskDoneNow(),
+  done: TaskDone | null = taskDoneNow(),
 ): number | null {
   const item = tr.doc.nodeAt(pos);
   if (!item || item.type.name !== 'taskItem' || !item.firstChild?.isTextblock) return null;

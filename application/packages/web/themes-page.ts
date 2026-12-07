@@ -321,7 +321,7 @@ function iconChip(t: ThemeCard, eager: boolean): string {
   if (!ALL_THEME_LOGOS[t.id]) {
     throw new Error(`themes-page: "${t.name}" (${t.id}) has no sidebar icon; add one in themeLogos*.tsx and themeLogoResolver.ts`);
   }
-  return `<span class="tc-icon" style="background:${t.colors['surface-0']};border-color:${t.colors['divider']}" aria-hidden="true"><img src="/${THEME_ICON_DIR}/${t.id}.svg" width="32" height="32" alt="" loading="${eager ? 'eager' : 'lazy'}" decoding="async" draggable="false"></span>`;
+  return `<span class="tc-icon" aria-hidden="true"><img src="/${THEME_ICON_DIR}/${t.id}.svg" width="40" height="40" alt="" loading="${eager ? 'eager' : 'lazy'}" decoding="async" draggable="false"></span>`;
 }
 
 function card(t: ThemeCard, i: number, discussionsUrl: string): string {
@@ -416,7 +416,7 @@ const PAGE_CSS = `.hero{display:flex;align-items:flex-end;justify-content:space-
 .tc-body{display:flex;flex-direction:column;gap:10px;padding:14px 16px 16px}
 .tc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
 .tc-title{display:flex;align-items:center;gap:10px;min-width:0}
-.tc-icon{width:40px;height:40px;flex-shrink:0;padding:3px;border-radius:10px;border:1px solid;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.tc-icon{width:40px;height:40px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
 .tc-icon img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 2px rgb(0 0 0/.24))}
 .tc-head h2{font-size:var(--fs-heading);font-weight:650;margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sw{display:flex;gap:4px;list-style:none;margin:0;padding:0;flex-shrink:0}

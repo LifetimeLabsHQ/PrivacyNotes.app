@@ -18,6 +18,9 @@
  *  purpose (owner, 2026-10-23): the K is the key's letter, so a translation
  *  would lose the joke. Never move it into a catalog. */
 export const KATANA_LINE = 'K for Katana';
+/** The same trick straight after the key cap itself, where the full line
+ *  would say the K twice: "[⌘K] for Katana" (owner, 2026-12-04). */
+export const KATANA_AFTER_KEY = 'for Katana';
 
 export function NinjaIcon({ size = 16, tone = 'theme', className }: { size?: number; tone?: 'theme' | 'real'; className?: string }) {
   return (

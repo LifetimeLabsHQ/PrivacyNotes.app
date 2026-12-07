@@ -25,6 +25,62 @@ const MAX_CLEAR_AFTER_SECS: u64 = 3600;
 #[cfg_attr(any(target_os = "ios", target_os = "android"), allow(dead_code))]
 static COPY_GEN: AtomicU64 = AtomicU64::new(0);
 
+/// The clipboard mark a secret was written under: the macOS `changeCount` or
+/// the Windows clipboard sequence number. Another write changes it.
+#[cfg(target_os = "macos")]
+type ClipMark = isize;
+#[cfg(target_os = "windows")]
+type ClipMark = u32;
+
+/// The newest secret copy that recorded itself, and the clear it still owes
+/// (its mark; none when it asked for no clear or the clear ran). The timed
+/// clear and the clear at quit both take it, so a secret is cleared at most
+/// once, and only while the clipboard still holds it.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+static PENDING_CLEAR: std::sync::Mutex<(u64, Option<ClipMark>)> = std::sync::Mutex::new((0, None));
+
+/// Record the clear a copy owes, or none when it asked for no clear. Only a
+/// copy at least as new as the recorded one replaces it: two copies at once
+/// can record in either order, and the newest one's clear must stay.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn set_pending_clear(gen: u64, mark: Option<ClipMark>) {
+    let mut slot = PENDING_CLEAR.lock().unwrap_or_else(|e| e.into_inner());
+    if gen >= slot.0 {
+        *slot = (gen, mark);
+    }
+}
+
+/// Take the owed clear: for the copy `gen` only (the timer), or whichever is
+/// owed (`None`, at quit).
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn take_pending_clear(gen: Option<u64>) -> Option<ClipMark> {
+    let mut slot = PENDING_CLEAR.lock().unwrap_or_else(|e| e.into_inner());
+    if gen.is_some_and(|want| want != slot.0) {
+        return None;
+    }
+    slot.1.take()
+}
+
+/// At quit, clear a copied secret whose timed clear has not run yet, if the
+/// clipboard still holds it. The timer lives in this process, so without this
+/// a quit inside the timeout leaves the secret behind on macOS and Windows
+/// (Linux drops its copy at quit: no `store()`). Returns whether it cleared.
+#[cfg_attr(any(target_os = "ios", target_os = "android"), allow(dead_code))]
+pub fn clear_pending_secret_at_quit() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        take_pending_clear(None).is_some_and(apple::clear_macos_if_unchanged)
+    }
+    #[cfg(target_os = "windows")]
+    {
+        take_pending_clear(None).is_some_and(win::clear_if_unchanged)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        false
+    }
+}
+
 fn validate_secret_copy(text: &str, clear_after_secs: u64) -> Result<u64, String> {
     if text.len() > MAX_SECRET_BYTES {
         return Err("secret too large for clipboard".into());
@@ -60,12 +116,15 @@ const MAX_ENTRIES: usize = 500;
 #[cfg_attr(not(any(target_os = "macos", target_os = "ios")), allow(dead_code))]
 const MAX_STRING_BYTES: usize = 16 * 1024;
 
-/// Write a vault secret to the OS clipboard with concealed/sensitive flags so
-/// clipboard managers and OS clipboard history ignore it, and auto-clear after
-/// `clear_after_secs` seconds (if > 0) only if nothing else replaced it.
+/// Write a vault secret to the OS clipboard with concealed/sensitive flags (on
+/// Linux the `x-kde-passwordManagerHint` target) so clipboard managers and OS
+/// clipboard history ignore it, and auto-clear after `clear_after_secs` seconds
+/// (if > 0) only if nothing else replaced it. On macOS and Windows a quit
+/// before that runs the same clear (`clear_pending_secret_at_quit`).
 ///
 /// Android handles this directly through `MainActivity.ClipboardBridge` so it
-/// can attach `EXTRA_IS_SENSITIVE` and sweep on `onResume` without extra JNI.
+/// can attach `EXTRA_IS_SENSITIVE` and retry an overdue clear when the window
+/// regains focus, without extra JNI.
 #[tauri::command]
 pub async fn pasteboard_copy_secret(
     #[allow(unused_variables)] app: tauri::AppHandle,
@@ -307,13 +366,13 @@ mod apple {
     pub fn copy_secret_macos(text: &str, clear_after_secs: u64) -> Result<(), String> {
         let gen = super::COPY_GEN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         let saved_count = write_macos_concealed(text)?;
+        super::set_pending_clear(gen, (clear_after_secs > 0).then_some(saved_count));
         if clear_after_secs > 0 {
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(clear_after_secs)).await;
-                if super::COPY_GEN.load(std::sync::atomic::Ordering::SeqCst) != gen {
-                    return;
+                if let Some(saved_count) = super::take_pending_clear(Some(gen)) {
+                    clear_macos_if_unchanged(saved_count);
                 }
-                clear_macos_if_unchanged(saved_count);
             });
         }
         Ok(())
@@ -484,23 +543,29 @@ mod win {
             GetClipboardSequenceNumber()
         };
 
+        super::set_pending_clear(gen, (clear_after_secs > 0).then_some(saved_seq));
         if clear_after_secs > 0 {
             tokio::spawn(async move {
                 tokio::time::sleep(std::time::Duration::from_secs(clear_after_secs)).await;
-                if super::COPY_GEN.load(Ordering::SeqCst) != gen {
-                    return;
-                }
-                unsafe {
-                    if GetClipboardSequenceNumber() == saved_seq && OpenClipboard(None).is_ok() {
-                        if GetClipboardSequenceNumber() == saved_seq {
-                            let _ = EmptyClipboard();
-                        }
-                        let _ = CloseClipboard();
-                    }
+                if let Some(saved_seq) = super::take_pending_clear(Some(gen)) {
+                    clear_if_unchanged(saved_seq);
                 }
             });
         }
         Ok(())
+    }
+
+    /// Empty the clipboard only if its sequence number is still the one the
+    /// secret was written under. Returns whether it emptied it.
+    pub(super) fn clear_if_unchanged(saved_seq: u32) -> bool {
+        unsafe {
+            if GetClipboardSequenceNumber() != saved_seq || OpenClipboard(None).is_err() {
+                return false;
+            }
+            let cleared = GetClipboardSequenceNumber() == saved_seq && EmptyClipboard().is_ok();
+            let _ = CloseClipboard();
+            cleared
+        }
     }
 }
 
@@ -509,15 +574,44 @@ mod linux {
     use std::sync::atomic::Ordering;
     use sha2::{Digest, Sha256};
 
+    /// The targets a secret is offered as: text (`info` 0), plus the hint that
+    /// KDE Klipper and other Linux clipboard managers skip when it reads
+    /// `secret` (`info` 1).
+    pub(super) const SECRET_TARGETS: [(&str, u32); 7] = [
+        ("UTF8_STRING", 0),
+        ("COMPOUND_TEXT", 0),
+        ("text/plain;charset=utf-8", 0),
+        ("text/plain", 0),
+        ("STRING", 0),
+        ("TEXT", 0),
+        ("x-kde-passwordManagerHint", 1),
+    ];
+
+    /// No `store()`: a secret is not handed to a clipboard persistence manager,
+    /// so on X11 with a clipboard manager it no longer survives quitting the
+    /// app. The closure owns the text until the selection is replaced or cleared.
+    pub(super) fn write_secret(cb: &gtk::Clipboard, text: String) -> bool {
+        let targets: Vec<_> = SECRET_TARGETS
+            .iter()
+            .map(|&(name, info)| gtk::TargetEntry::new(name, gtk::TargetFlags::empty(), info))
+            .collect();
+        cb.set_with_data(&targets, move |_, sel, info| {
+            if info == 1 {
+                sel.set(&sel.target(), 8, b"secret");
+            } else {
+                sel.set_text(&text);
+            }
+        })
+    }
+
     pub fn copy_secret(app: tauri::AppHandle, text: String, clear_after_secs: u64) -> Result<(), String> {
         let gen = super::COPY_GEN.fetch_add(1, Ordering::SeqCst) + 1;
         let expected_hash: [u8; 32] = Sha256::digest(text.as_bytes()).into();
         let (tx, rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
         app.run_on_main_thread(move || {
             let cb = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
-            cb.set_text(&text);
-            cb.store();
-            let _ = tx.send(Ok(()));
+            let written = write_secret(&cb, text);
+            let _ = tx.send(if written { Ok(()) } else { Err("clipboard write failed".into()) });
         })
         .map_err(|e| format!("main thread dispatch failed: {e}"))?;
         rx.recv().map_err(|_| "clipboard write cancelled".to_string())??;
@@ -573,9 +667,82 @@ mod tests {
         assert!(validate_secret_copy(&huge, 30).is_err());
     }
 
+    /// The tests below write the real pasteboard and share the owed clear.
+    #[cfg(target_os = "macos")]
+    static BOARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[cfg(target_os = "macos")]
+    fn board() -> std::sync::MutexGuard<'static, ()> {
+        BOARD.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_owed_clear_is_taken_once_and_only_by_its_own_copy() {
+        let _board = board();
+        // Generations of their own, ahead of the copies so far; later real copies are newer still.
+        let base = super::COPY_GEN.fetch_add(20, std::sync::atomic::Ordering::SeqCst);
+        super::set_pending_clear(base + 5, Some(10));
+        assert_eq!(super::take_pending_clear(Some(base + 4)), None);
+        assert_eq!(super::take_pending_clear(Some(base + 5)), Some(10));
+        assert_eq!(super::take_pending_clear(None), None);
+        // A copy that asked for no clear replaces an older copy's clear.
+        super::set_pending_clear(base + 6, Some(11));
+        super::set_pending_clear(base + 7, None);
+        assert_eq!(super::take_pending_clear(None), None);
+        // Two copies at once: the older one records last and must not drop the newer one's clear.
+        super::set_pending_clear(base + 9, Some(13));
+        super::set_pending_clear(base + 8, Some(12));
+        assert_eq!(super::take_pending_clear(Some(base + 8)), None);
+        assert_eq!(super::take_pending_clear(Some(base + 9)), Some(13));
+        super::set_pending_clear(base + 10, Some(14));
+        super::set_pending_clear(base + 8, None);
+        assert_eq!(super::take_pending_clear(None), Some(14));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn macos_quit_clears_a_pending_secret_only_while_the_clipboard_holds_it() {
+        let _board = board();
+        let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        rt.block_on(quit_clear_cases());
+    }
+
+    #[cfg(target_os = "macos")]
+    async fn quit_clear_cases() {
+        let count = || super::apple::write_macos_concealed("pn-test-probe").unwrap();
+
+        // A secret still waiting for its timed clear is cleared at quit, once.
+        super::apple::copy_secret_macos("pn-test-secret", 3600).unwrap();
+        assert!(super::clear_pending_secret_at_quit());
+        assert!(!super::clear_pending_secret_at_quit());
+
+        // Something else was copied after the secret: quit leaves it alone.
+        super::apple::copy_secret_macos("pn-test-secret", 3600).unwrap();
+        let other = count();
+        assert!(!super::clear_pending_secret_at_quit());
+        assert!(!super::apple::clear_macos_if_unchanged(other - 1));
+        assert!(super::apple::clear_macos_if_unchanged(other), "the other copy was cleared");
+
+        // A copy that asked for no clear, or one that replaced a timed copy, is not cleared.
+        super::apple::copy_secret_macos("pn-test-secret", 0).unwrap();
+        assert!(!super::clear_pending_secret_at_quit());
+        super::apple::copy_secret_macos("pn-test-secret", 3600).unwrap();
+        super::apple::copy_secret_macos("pn-test-secret", 0).unwrap();
+        assert!(!super::clear_pending_secret_at_quit());
+
+        // The timed clear ran first: nothing is owed at quit.
+        super::apple::copy_secret_macos("pn-test-secret", 1).unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+        assert!(!super::clear_pending_secret_at_quit());
+        let after = count();
+        assert!(super::apple::clear_macos_if_unchanged(after));
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_concealed_copy_clears_only_when_change_count_matches() {
+        let _board = board();
         let count = super::apple::write_macos_concealed("pn-test-secret").unwrap();
         // Mismatched count simulates another app replacing the clipboard: must not clear.
         assert!(!super::apple::clear_macos_if_unchanged(count - 1));
@@ -583,6 +750,35 @@ mod tests {
         assert!(super::apple::clear_macos_if_unchanged(count));
         // Second call sees a new changeCount after clearContents and does nothing.
         assert!(!super::apple::clear_macos_if_unchanged(count));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_secret_targets_offer_text_and_the_kde_password_hint() {
+        let targets = super::linux::SECRET_TARGETS;
+        assert!(targets.contains(&("x-kde-passwordManagerHint", 1)));
+        assert!(targets.contains(&("UTF8_STRING", 0)));
+        assert_eq!(targets.iter().filter(|(_, info)| *info == 1).count(), 1);
+    }
+
+    /// Needs an X display:
+    /// `GDK_BACKEND=x11 xvfb-run -a cargo test --lib pasteboard -- --ignored`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "needs an X display for a real GTK clipboard"]
+    fn linux_secret_copy_offers_the_kde_password_hint() {
+        gtk::init().unwrap();
+        let cb = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
+        assert!(super::linux::write_secret(&cb, "pn-test-secret".into()));
+        let targets: Vec<String> =
+            cb.wait_for_targets().unwrap_or_default().iter().map(|a| a.name().to_string()).collect();
+        assert!(targets.iter().any(|t| t == "x-kde-passwordManagerHint"), "targets: {targets:?}");
+        assert!(targets.iter().any(|t| t == "COMPOUND_TEXT"), "targets: {targets:?}");
+        let hint = cb.wait_for_contents(&gtk::gdk::Atom::intern("x-kde-passwordManagerHint"));
+        assert_eq!(hint.map(|d| d.data()).as_deref(), Some(&b"secret"[..]));
+        assert_eq!(cb.wait_for_text().as_deref(), Some("pn-test-secret"));
+        cb.clear();
+        assert_eq!(cb.wait_for_text(), None);
     }
 
     /// Manual: copy text and a picture in Safari on this Mac, then run

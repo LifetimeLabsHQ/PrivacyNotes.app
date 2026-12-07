@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from 'react';
+import { TOUCH_ROW } from '../touchTarget';
 
 /**
  * @catalog Checkbox
@@ -12,9 +13,9 @@ export function Checkbox({ label, description, card = false, className = '', ...
 }) {
   return (
     <label
-      className={`flex items-start gap-2.5 text-body text-pn ${rest.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}${card ? ' rounded-lg border border-divider p-3 hover:bg-surface-1 transition' : ''}${className ? ` ${className}` : ''}`}
+      className={`flex ${description ? 'items-start' : 'items-start [@media(hover:none)]:items-center'} gap-2.5 ${TOUCH_ROW} [@media(hover:none)]:py-1.5 text-body text-pn ${rest.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}${card ? ' rounded-lg border border-divider p-3 hover:bg-surface-1 transition' : ''}${className ? ` ${className}` : ''}`}
     >
-      <input type="checkbox" {...rest} className="mt-0.5 h-4 w-4 shrink-0 accent-accent" />
+      <input type="checkbox" {...rest} className="mt-0.5 [@media(hover:none)]:mt-0 h-4 w-4 [@media(hover:none)]:h-5 [@media(hover:none)]:w-5 shrink-0 accent-accent" />
       <span className="min-w-0">
         <span className="block">{label}</span>
         {description && <span className="mt-0.5 block text-small text-pn-muted">{description}</span>}

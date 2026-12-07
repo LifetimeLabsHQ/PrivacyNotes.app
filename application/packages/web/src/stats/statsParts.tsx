@@ -11,7 +11,7 @@ import { formatDay, weekdayDate, weekdayLabel } from '../intlFormat';
 import { toLocalIso } from '../notesViewUtils';
 import { Button, GlyphTile } from '../ui';
 import type { CompareResult, DaySeries, TrackerDescriptor, TrackerValue } from '../wellnessTypes';
-import { formatNumber, formatValue, hasData, levelLabel, trackerName, type WellnessModel } from './wellnessModel';
+import { formatDelta, formatNumber, formatValue, hasData, levelLabel, trackerName, type WellnessModel } from './wellnessModel';
 import { PILL_TONE, type PillTone } from '../trackerTone';
 
 /**
@@ -32,9 +32,10 @@ const SURE_TWO = 14;
 const SURE_THREE = 30;
 
 /** The tone of a change: good, bad, or neither, by the tracker's better direction. */
-export function changeTone(d: TrackerDescriptor, delta: number): 'good' | 'bad' | 'neutral' {
-  if (delta === 0 || d.source !== 'builtin' || NEUTRAL.has(d.id)) return 'neutral';
-  const up = delta > 0;
+export function changeTone(d: TrackerDescriptor, delta: number, digits = 1): 'good' | 'bad' | 'neutral' {
+  const rounded = Math.round(delta * 10 ** digits) / 10 ** digits;
+  if (rounded === 0 || d.source !== 'builtin' || NEUTRAL.has(d.id)) return 'neutral';
+  const up = rounded > 0;
   return up !== LOWER_IS_BETTER.has(d.id) ? 'good' : 'bad';
 }
 export const TONE_TEXT = { good: 'text-success', bad: 'text-danger', neutral: 'text-pn-muted' } as const;
@@ -66,7 +67,7 @@ export function StatPill({ icon, children, muted = false, tone, tint }: { icon?:
 
 /** A tracker's pill: its glyph and a value. A neutral pill keeps the glyph in the tracker's own color. */
 export function TrackerPill({ d, children, muted, tone, icon, tint }: { d: TrackerDescriptor; children: ReactNode; muted?: boolean; tone?: PillTone; icon?: ReactNode; tint?: string }) {
-  const glyph = icon ?? glyphOf(d, 12);
+  const glyph = icon ?? <TrackerIcon d={d} />;
   const shown = tone === 'neutral' && !icon ? <span className="inline-flex" style={{ color: d.color }}>{glyph}</span> : glyph;
   return <StatPill icon={shown} muted={muted} tone={tone} tint={tint}>{children}</StatPill>;
 }
@@ -165,11 +166,13 @@ export function EffectBarRow({ d, label, sub, delta, sure, share, text, tone, on
   tone?: 'good' | 'bad' | 'neutral';
   onOpen?: () => void;
 }) {
-  const up = delta > 0;
-  const mood = tone ?? (up ? 'good' : 'bad');
+  const rounded = Math.round(delta * 10) / 10;
+  const isZero = rounded === 0;
+  const up = rounded > 0;
+  const mood = tone ?? (isZero ? 'neutral' : up ? 'good' : 'bad');
   const bar = mood === 'good' ? 'bg-success' : mood === 'bad' ? 'bg-danger' : 'bg-pn-muted';
-  const width = Math.min(50, Math.max(0, share) * 50);
-  const signed = text ?? `${up ? '+' : '-'}${formatNumber(Math.abs(delta), 1)}`;
+  const width = isZero ? 0 : Math.min(50, Math.max(0, share) * 50);
+  const signed = text ?? formatDelta(delta, 1);
   const body = (
     <>
       <TrackerTile d={d} />

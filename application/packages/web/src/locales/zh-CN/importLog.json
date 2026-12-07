@@ -43,7 +43,8 @@
     "parsed": "已解析 {{done}}/{{total}}……",
     "importedJournalEntries_other": "已将 {{count}} 个条目导入为日记条目，每条都放在写下它的那一天。",
     "foundPhotos_other": "找到 {{count}} 张要导入的照片。",
-    "backupUseRestore": "这是 PrivacyNotes 备份。请在“设置 > 备份 > 恢复 > 完整备份（.zip）”中恢复它，这样你的笔记会按 id 匹配，保险库项目也会留在保险库中。"
+    "backupUseRestore": "这是 PrivacyNotes 备份。请在“设置 > 备份 > 恢复 > 完整备份（.zip）”中恢复它，这样你的笔记会按 id 匹配，保险库项目也会留在保险库中。",
+    "partLeftOut": "{{file}} 超出了导入可处理的大小，因此其中一部分未被导入。"
   },
   "upnote": {
     "perNoteMarkdownWarning": "这是 UpNote 的单条笔记 Markdown 导出。它保留文本、列表、表格、代码、公式、链接、图片和附件，但 UpNote 在写入前会抹平标注、文本颜色、对齐方式以及上标和下标，而且不包含笔记本、置顶和原始日期。在手机上，“Export to HTML”会保留这些格式；在电脑上，“Settings > Backup”会保留全部内容。",
@@ -219,7 +220,8 @@
     "importedCards_other": "已将 {{count}} 张卡片导入为保险库项目。",
     "importedSecureNotes_other": "已导入 {{count}} 条安全笔记。",
     "importedSshKeys_other": "已将 {{count}} 个 SSH 密钥导入为保险库项目。",
-    "convertedIdentities_other": "已将 {{count}} 个身份转为笔记（PrivacyNotes 没有身份类型）。",
+    "importedIdentities_other": "已将 {{count}} 条身份信息导入为保险库项目。",
+    "importedWifis_other": "已将 {{count}} 个 Wi-Fi 网络导入为保险库项目。",
     "keptLoginFields_other": "已将 {{count}} 个登录信息自定义字段保留为自定义字段。",
     "keptExtraUrls_other": "已在登录信息上保留 {{count}} 个附加网站。",
     "preservedCustomFields_other": "已在备注部分保留 {{count}} 个自定义字段。",
@@ -429,7 +431,8 @@
     "encrypted": "这个 Proton Pass 导出文件已用 PGP 加密，无法读取。请重新导出并选择 ZIP。",
     "leftTrash_other": "未导入回收站中的 {{count}} 个项目。",
     "aliasAddress": "别名地址",
-    "keptAliases_other": "已将 {{count}} 个 hide-my-email 别名连同地址保存为笔记。只要你的 Proton 账户仍然有效，Proton 会继续转发它们的邮件。"
+    "keptAliases_other": "已将 {{count}} 个 hide-my-email 别名连同地址保存为笔记。只要你的 Proton 账户仍然有效，Proton 会继续转发它们的邮件。",
+    "wifiCsvLimited_other": "{{count}} 个 Wi-Fi 网络来自 Proton Pass 的 CSV 导出，其中不包含网络 SSID 和安全类型。在 Proton Pass 中导出为 ZIP，即可一并导入这些信息。"
   },
   "keepass": {
     "kdbxFile": "这是 KeePass 数据库本身，它处于锁定状态。请在 KeePass 或 KeePassXC 中将其导出为 XML，然后导入该文件。",

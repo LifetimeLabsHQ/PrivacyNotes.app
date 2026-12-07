@@ -7,7 +7,7 @@ import { Button, EmptyState } from './ui';
 import type { LocalNote } from './db';
 import { setPillarPrefs, type ListPrefs, type ListPrefsStore } from './listPrefs';
 import type { View } from './views';
-import { SiteChip, CardGlyph, CompactSiteIcon, itemDragSelection, typeGlyph } from './NoteRow';
+import { CardGlyph, itemDragSelection, typeGlyph } from './NoteRow';
 import { WindowedNoteRow as NoteRow, WindowedNoteCard as NoteCard } from './WindowedNoteItem';
 import { ListNav } from './notesView/ListNav';
 import { ListSearchInput } from './ListSearchInput';
@@ -20,9 +20,8 @@ import { SelectionToolbar } from './SelectionToolbar';
 import type { ContextMenuItem } from './ContextMenu';
 import { SelectionCountStrip } from './SelectionCountStrip';
 import { HoverLabel } from './HoverLabel';
-import { ItemRow, ItemTile, applyCompactRows, type ListItem } from './listItem';
+import { ItemRow, ItemTile, type ListItem } from './listItem';
 import { ItemList, useContextTarget, useItemList } from './itemList';
-import { useCompactRows } from './viewMode';
 import { ImportPromptEntry, importPromptFor, type ImportOffer } from './ImportPrompt';
 import { normalizeUrl, linkDomain, linkDedupeKey, duplicateBookmarkId } from './linkBody';
 import { queryMatchesFields } from './textMatch';
@@ -112,6 +111,7 @@ export function BookmarksList({
   onRowContextMenu,
   onContextMenu,
   onRowMenu,
+  onOpenMenu,
   onOpenImport,
   selectionMode,
   selectedIds,
@@ -132,7 +132,6 @@ export function BookmarksList({
   onBulkExport,
   onBulkTrash,
   foldersUnlocked,
-  allTags,
   selectionMore,
   viewMode,
   focusSignal,
@@ -200,6 +199,9 @@ export function BookmarksList({
   /** The same menu from the touch "..." button. A tap is not a right-click,
    *  so it cannot go through the context-menu path, which swallows touch. */
   onRowMenu: (note: LocalNote, e: React.MouseEvent) => void;
+  /** Opens a menu directly from a tap/click (e.g. derived link rows and their
+   *  touch "..." button) without going through the right-click touch filter (#1090). */
+  onOpenMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
   onOpenImport: () => void;
   // Multi-select - the same machinery every list shares (useMultiSelect
   // in NotesView owns the state; SelectionToolbar swaps into the title row).
@@ -217,12 +219,11 @@ export function BookmarksList({
   onSelectAllVisible: () => void;
   onBulkFavorite: () => void;
   onBulkArchive: () => void;
-  onBulkTag: (tag: string) => void;
+  onBulkTag: () => void;
   onBulkMoveToFolder: () => void;
   onBulkExport: () => void;
   onBulkTrash: () => void;
   foldersUnlocked: boolean;
-  allTags: [string, number][];
   /** The selection bar's More menu rows (contextMenus buildSelectionMore). */
   selectionMore?: () => ContextMenuItem[];
   /** List rows or the shared NoteCard grid - the vault's exact pair. */
@@ -251,9 +252,10 @@ export function BookmarksList({
 
 
   function submitQuickAdd(force = false) {
-    const url = normalizeUrl(draft);
+    const raw = quickInputRef.current?.value ?? draft;
+    const url = normalizeUrl(raw);
     if (!url) {
-      setUrlError(draft.trim().length > 0);
+      setUrlError(raw.trim().length > 0);
       return;
     }
     // Soft duplicate warning (#998): users may intentionally file the same URL
@@ -275,7 +277,7 @@ export function BookmarksList({
     const rows: DerivedLink[] = [];
     const seen = new Set<string>();
     for (const n of scanNotes) {
-      if (n.type === 'link' || n.type === 'file' || n.type === 'login' || n.type === 'card' || n.type === 'ssh-key') continue;
+      if (n.type === 'link' || n.type === 'file' || n.type === 'login' || n.type === 'card' || n.type === 'ssh-key' || n.type === 'identity' || n.type === 'wifi' || n.type === 'persona') continue;
       if (n.pinProtected === 1) continue; // protected content stays out of a casual list
       for (const l of extractBodyLinks(n.body)) {
         const key = linkDedupeKey(l.url);
@@ -347,7 +349,6 @@ export function BookmarksList({
   const bookmarkRowCount = grouping.entries ? grouping.entries.length : bookmarks.length;
   // Saved bookmarks and links found in notes share one scroll budget.
   const list = useItemList([search, activeFolderName, activeTag], bookmarkRowCount + filteredDerived.length, place);
-  const compactRows = useCompactRows();
   // The links found in notes wait until every saved bookmark is revealed, or
   // they would sit in the middle of a long list and move down as it grew.
   const shownDerived = filteredDerived.slice(0, Math.max(0, list.reveal.visible - bookmarkRowCount));
@@ -395,7 +396,6 @@ export function BookmarksList({
           onDelete={onBulkTrash}
           onRestore={() => {}}
           onDeleteForever={() => {}}
-          allTags={allTags}
           moreItems={selectionMore}
         />
       ) : (
@@ -426,7 +426,14 @@ export function BookmarksList({
       {/* ── Search row + sort button - matches the other lists ───── */}
       <div className="shrink-0 px-3 py-2 md:p-3 border-b border-divider relative">
         <div className="flex items-stretch gap-2">
-          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-start">
+          <ListSearchInput
+            inputRef={searchInputRef}
+            tabIndex={mobileTabIndex}
+            value={search}
+            onChange={setSearch}
+            placeholder={t('bookmarks.searchPlaceholder')}
+          />
+          <HoverLabel label={t('shell:tasksList.sortOptions')} position="above-end">
             <button
               ref={sortBtnRef}
               type="button"
@@ -443,13 +450,6 @@ export function BookmarksList({
               <FunnelSimple />
             </button>
           </HoverLabel>
-          <ListSearchInput
-            inputRef={searchInputRef}
-            tabIndex={mobileTabIndex}
-            value={search}
-            onChange={setSearch}
-            placeholder={t('bookmarks.searchPlaceholder')}
-          />
         </div>
         {sortOpen && (
           <ListPrefsPopover
@@ -457,7 +457,7 @@ export function BookmarksList({
             onChange={onListPrefsChange}
             onClose={() => setSortOpen(false)}
             anchorRef={sortBtnRef}
-            className="absolute start-3 top-full mt-1"
+            className="absolute end-3 top-full mt-1"
             pillar="bookmarks"
             groupOptions={groupOptionsForView('bookmarks')}
           />
@@ -471,7 +471,13 @@ export function BookmarksList({
             and a pasted link otherwise sits in the field with no visible way
             forward. min-h holds the bar's height when the button comes and
             goes, so nothing below it jumps. */}
-        <div className={`flex items-center gap-2 min-h-10 rounded-md bg-surface-2 border ps-3 py-1 ${draft.trim() ? 'pe-1' : 'pe-3'} focus-within:border-accent ${urlError || dupWarn ? (dupWarn ? 'border-amber-500' : 'border-red-500') : 'border-divider'}`}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitQuickAdd();
+          }}
+          className={`flex items-center gap-2 min-h-10 rounded-md bg-surface-2 border ps-3 py-1 ${draft.trim() ? 'pe-1' : 'pe-3'} focus-within:border-accent ${urlError || dupWarn ? (dupWarn ? 'border-amber-500' : 'border-red-500') : 'border-divider'}`}
+        >
           <Plus className="text-pn-muted shrink-0" />
           <input
             ref={quickInputRef}
@@ -504,7 +510,7 @@ export function BookmarksList({
               {dupWarn ? t('clipper.saveAnyway') : t('common:actions.add')}
             </button>
           )}
-        </div>
+        </form>
         {urlError && (
           <div className="text-small font-medium text-danger mt-1 px-1">{t('bookmarks.urlInvalid')}</div>
         )}
@@ -601,6 +607,7 @@ export function BookmarksList({
                   else onToggleSelected(n.id);
                 }}
                 showTypeIcons
+                underPinned={grouping.pinnedGroup}
                 sortAwareDate
                 trailing={itemActions(n)}
               />
@@ -628,6 +635,7 @@ export function BookmarksList({
                   else onToggleSelected(n.id);
                 }}
                 showTypeIcons
+                underPinned={grouping.pinnedGroup}
                 sortAwareDate
                 trailing={itemActions(n)}
               />
@@ -678,11 +686,12 @@ export function BookmarksList({
                 link={d}
                 grid={viewMode === 'grid'}
                 showPreview={listPrefs.showPreview}
-                compact={compactRows}
+                showIcon={listPrefs.showIcon}
                 onOpen={onOpen}
                 onOpenNote={onOpenNote}
                 onSave={onSaveDerived}
-                onOpenMenu={onContextMenu}
+                onOpenMenu={onOpenMenu ?? onContextMenu}
+                onContextMenu={onContextMenu}
               />
             ))}
           </>
@@ -701,32 +710,30 @@ export function BookmarksList({
  * source-note and save-as-bookmark fade in beside Open on hover with tooltips.
  * Spec: docs/internal/plans/list-grid-parity.md (section 5)
  */
-function DerivedLinkItem({ link: d, grid, showPreview, compact, onOpen, onOpenNote, onSave, onOpenMenu }: {
+function DerivedLinkItem({ link: d, grid, showPreview, showIcon, onOpen, onOpenNote, onSave, onOpenMenu, onContextMenu }: {
   link: DerivedLink;
   grid: boolean;
   showPreview: boolean;
-  compact: boolean;
+  showIcon: boolean;
   onOpen: (url: string) => void;
   onOpenNote: (noteId: string) => void;
   onSave: (draft: BookmarkDraft) => void;
   onOpenMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
+  onContextMenu?: (e: React.MouseEvent, items: ContextMenuItem[]) => void;
 }) {
   const { t } = useTranslation('shell');
   const isTouch = useIsTouchDevice();
   const domain = linkDomain(d.url);
-  const item: ListItem = applyCompactRows({
-    icon: <SiteChip domain={domain} fallback="globe" />,
-    glyph: <CardGlyph type="link" domain={domain} />,
-    compactIcon: domain ? <CompactSiteIcon domain={domain} /> : null,
+  const item: ListItem = {
+    glyph: showIcon ? <CardGlyph type="link" domain={domain} /> : null,
     title: d.name || domain,
     preview: showPreview ? { text: d.url, long: false, dir: 'ltr' } : null,
     date: null,
     size: null,
     flags: [],
     chips: null,
-    ribbon: null,
     look: null,
-  }, compact);
+  };
   const position = grid ? 'above-start' : 'start';
   const button = 'shrink-0 w-7 h-7 rounded-md border border-divider bg-surface-1 inline-flex items-center justify-center transition hover:border-accent';
   const { Icon: SourceGlyph, color: sourceColor } = typeGlyph(d.noteType);
@@ -753,6 +760,10 @@ function DerivedLinkItem({ link: d, grid, showPreview, compact, onOpen, onOpenNo
     e.stopPropagation();
     if (onOpenMenu) onOpenMenu(e, menuItems());
     else onOpen(d.url);
+  };
+  const openContextMenu = (e: React.MouseEvent) => {
+    if (onContextMenu) onContextMenu(e, menuItems());
+    else openMenu(e);
   };
   const openBtn = (
     <button
@@ -819,7 +830,7 @@ function DerivedLinkItem({ link: d, grid, showPreview, compact, onOpen, onOpenNo
     <Layout
       item={item}
       state={{ selectionMode: false, selected: false, open: false, contextTarget: false }}
-      rootProps={{ onClick: openMenu, onContextMenu: openMenu }}
+      rootProps={{ onClick: openMenu, onContextMenu: openContextMenu }}
       trailing={trailing}
     />
   );

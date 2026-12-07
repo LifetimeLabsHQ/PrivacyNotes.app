@@ -35,15 +35,61 @@ export function folderCount(account: string): number | null {
 /** A DAV element's namespace prefix as servers write it: `D:`, `d:`, `lp1:` or none (a default namespace). */
 const PREFIX = '([A-Za-z_][\\w.-]*:)?';
 
-/** Each `<tag>` element's inner text in `xml`, whatever its prefix; the closing tag must carry the same prefix. */
+/**
+ * Each `<tag>` element's inner text in `xml`, whatever its prefix; the closing tag must carry the same prefix. The
+ * same reading as `<P:tag(\s[^>]*)?>([\s\S]*?)</P:tag\s*>` matched in turn, in one pass: an answer with many elements
+ * left open would make that match walk to the end of the body once per opening, minutes of the page's own thread.
+ */
 function elements(xml: string, tag: string): string[] {
-  const re = new RegExp(`<${PREFIX}${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</\\1${tag}\\s*>`, 'g');
-  return [...xml.matchAll(re)].map((m) => m[2]!);
+  // Every closing tag of the name, by its prefix, in order.
+  const closes = new Map<string, Array<[number, number]>>();
+  for (const m of xml.matchAll(new RegExp(`</${PREFIX}${tag}\\s*>`, 'g'))) {
+    const at = closes.get(m[1] ?? '') ?? [];
+    at.push([m.index, m.index + m[0].length]);
+    closes.set(m[1] ?? '', at);
+  }
+  const passed = new Map<string, number>();
+  const open = new RegExp(`<${PREFIX}${tag}(?=[\\s>])`, 'g');
+  const out: string[] = [];
+  let gt = -1;
+  for (let m = open.exec(xml); m; m = open.exec(xml)) {
+    // The opening ends at the first `>` after its name; none there, none after it either.
+    if (gt < open.lastIndex) gt = xml.indexOf('>', open.lastIndex);
+    if (gt < 0) break;
+    const prefix = m[1] ?? '';
+    const at = closes.get(prefix) ?? [];
+    let i = passed.get(prefix) ?? 0;
+    while (i < at.length && at[i]![0] <= gt) i++;
+    passed.set(prefix, i);
+    if (i === at.length) {
+      // Never closed: the next try starts one character on, as a match would.
+      open.lastIndex = m.index + 1;
+      continue;
+    }
+    out.push(xml.slice(gt + 1, at[i]![0]));
+    open.lastIndex = at[i]![1];
+  }
+  return out;
 }
 
-/** How many `<tag ...>` openings (not self-closed) `xml` holds, whatever their prefix. */
+/** How many `<tag ...>` openings (not self-closed) `xml` holds, whatever their prefix: `<P:tag(\s[^>]*)?(/?)>` matched in turn, in one pass. */
 function openings(xml: string, tag: string): number {
-  return [...xml.matchAll(new RegExp(`<${PREFIX}${tag}(?:\\s[^>]*)?(/?)>`, 'g'))].filter((m) => m[2] !== '/').length;
+  const open = new RegExp(`<${PREFIX}${tag}(?=[\\s>/])`, 'g');
+  let count = 0;
+  let gt = -1;
+  for (let m = open.exec(xml); m; m = open.exec(xml)) {
+    const end = open.lastIndex;
+    if (xml[end] === '/') {
+      // `<tag/>` is self-closed and passed over; `<tag/` with anything else is no tag.
+      open.lastIndex = xml[end + 1] === '>' ? end + 2 : m.index + 1;
+      continue;
+    }
+    if (gt < end) gt = xml.indexOf('>', end);
+    if (gt < 0) break;
+    count++;
+    open.lastIndex = gt + 1;
+  }
+  return count;
 }
 
 /** The path of an `href` (a path, or a whole URL), its segments decoded; null when it does not decode. */
@@ -63,6 +109,16 @@ function hrefPath(href: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * `path` without its trailing slashes. A loop, not `/\/+$/`: that tries the match again at every slash of a run, so
+ * a storage's path of many slashes followed by one other character takes quadratic time.
+ */
+export function withoutTrailingSlashes(path: string): string {
+  let end = path.length;
+  while (end > 0 && path.charCodeAt(end - 1) === 47) end--;
+  return path.slice(0, end);
 }
 
 export interface DavEntry {
@@ -121,9 +177,9 @@ export function parseMultistatus(xml: string): DavEntry[] | null {
  * the others must sit directly in. Null without it.
  */
 export function filesOf(entries: DavEntry[], account: string): BlobEntry[] | null {
-  const self = entries.find((e) => e.folder && e.path.replace(/\/+$/, '').endsWith(`/${account}`));
+  const self = entries.find((e) => e.folder && withoutTrailingSlashes(e.path).endsWith(`/${account}`));
   if (!self) return null;
-  const base = `${self.path.replace(/\/+$/, '')}/`;
+  const base = `${withoutTrailingSlashes(self.path)}/`;
   const files: BlobEntry[] = [];
   for (const e of entries) {
     if (e.folder || !e.path.startsWith(base)) continue;

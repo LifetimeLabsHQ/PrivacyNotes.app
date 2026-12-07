@@ -21,10 +21,15 @@ type VaultItemLocation = 'active' | 'archive' | 'trash';
 
 const STRUCTURED_TYPES: ReadonlySet<string> = new Set([
   'drawing',
+  'canvas',
+  'doodle',
   'contact',
   'login',
   'card',
   'ssh-key',
+  'identity',
+  'wifi',
+  'persona',
   'link',
 ]);
 

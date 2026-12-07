@@ -122,6 +122,7 @@
     "subtitle": "Fins a 50 versions per element. Les més antigues s'eliminen automàticament.",
     "replacedSubtitle": "Text que una sincronització ha substituït en aquest dispositiu, conservat aquí durant {{days}} dies.",
     "replacedBySync": "Substituït per una sincronització",
+    "replacedTotp": "Desat abans del canvi de 2FA",
     "empty": "Encara no hi ha historial. Les versions es comencen a acumular a partir de la propera edició. Torna més tard.",
     "loadFailed": "No s'ha pogut carregar l'historial. Comprova la connexió i torna-ho a provar.",
     "selectPrompt": "Selecciona una versió per previsualitzar-la.",

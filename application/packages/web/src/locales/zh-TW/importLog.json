@@ -43,7 +43,8 @@
     "parsed": "已解析 {{done}} 個，共 {{total}} 個...",
     "importedJournalEntries_other": "已將 {{count}} 則項目匯入為日誌紀錄，日期為各自撰寫的那一天。",
     "foundPhotos_other": "找到 {{count}} 張要匯入的照片。",
-    "backupUseRestore": "這是 PrivacyNotes 備份。請到「設定 > 備份 > 還原 > 完整備份（.zip）」還原，這樣你的筆記才會依 ID 比對，保險庫項目也會留在保險庫中。"
+    "backupUseRestore": "這是 PrivacyNotes 備份。請到「設定 > 備份 > 還原 > 完整備份（.zip）」還原，這樣你的筆記才會依 ID 比對，保險庫項目也會留在保險庫中。",
+    "partLeftOut": "{{file}} 超過匯入可處理的大小，因此有一部分被略過。"
   },
   "upnote": {
     "perNoteMarkdownWarning": "這是 UpNote 的單篇筆記 Markdown 匯出。它會保留文字、清單、表格、程式碼、數學公式、連結、圖片和附件，但 UpNote 在寫出檔案前會把標註、文字顏色、對齊和上下標攤平，也不包含筆記本、釘選或原始日期。在手機上，「Export to HTML」會保留這些格式；在電腦上，Settings > Backup 會保留所有內容。",
@@ -219,7 +220,8 @@
     "importedCards_other": "已將 {{count}} 張卡片匯入為保險庫項目。",
     "importedSecureNotes_other": "已匯入 {{count}} 篇安全筆記。",
     "importedSshKeys_other": "已將 {{count}} 個 SSH 金鑰匯入為保險庫項目。",
-    "convertedIdentities_other": "已將 {{count}} 個身分轉換為筆記（PrivacyNotes 沒有身分類型）。",
+    "importedIdentities_other": "已將 {{count}} 筆身分匯入為保險庫項目。",
+    "importedWifis_other": "已將 {{count}} 個 Wi-Fi 網路匯入為保險庫項目。",
     "keptLoginFields_other": "已將 {{count}} 個登入資訊的自訂欄位保留為自訂欄位。",
     "keptExtraUrls_other": "已保留登入資訊上的 {{count}} 個其他網站。",
     "preservedCustomFields_other": "已在筆記區段中保留 {{count}} 個自訂欄位。",
@@ -429,7 +431,8 @@
     "encrypted": "這個 Proton Pass 匯出檔以 PGP 加密，因此無法讀取。請再匯出一次並選取 ZIP。",
     "leftTrash_other": "已略過垃圾桶中的 {{count}} 個項目。",
     "aliasAddress": "別名地址",
-    "keptAliases_other": "已將 {{count}} 個 hide-my-email 別名連同地址保留為筆記。只要你的 Proton 帳號仍在使用，Proton 就會繼續轉寄寄到這些別名的郵件。"
+    "keptAliases_other": "已將 {{count}} 個 hide-my-email 別名連同地址保留為筆記。只要你的 Proton 帳號仍在使用，Proton 就會繼續轉寄寄到這些別名的郵件。",
+    "wifiCsvLimited_other": "{{count}} 個 Wi-Fi 網路來自 Proton Pass 的 CSV 匯出，這種匯出不包含網路 SSID 和安全性類型。請在 Proton Pass 中改用 ZIP 匯出，把這些資訊也帶過來。"
   },
   "keepass": {
     "kdbxFile": "這是 KeePass 資料庫本身，而且已鎖定。請在 KeePass 或 KeePassXC 中將它匯出為 XML，再匯入那個檔案。",

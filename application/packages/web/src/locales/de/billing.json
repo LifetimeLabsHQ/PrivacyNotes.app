@@ -122,6 +122,7 @@
     "subtitle": "Bis zu 50 Versionen pro Eintrag. Älteste werden automatisch entfernt.",
     "replacedSubtitle": "Text, den eine Synchronisierung auf diesem Gerät ersetzt hat. Er wird hier {{days}} Tage aufbewahrt.",
     "replacedBySync": "Durch eine Synchronisierung ersetzt",
+    "replacedTotp": "Vor der 2FA-Änderung gespeichert",
     "empty": "Noch kein Verlauf. Versionen sammeln sich nach der nächsten Bearbeitung an. Schau später wieder vorbei.",
     "loadFailed": "Der Verlauf konnte nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
     "selectPrompt": "Wähle eine Version für die Vorschau.",

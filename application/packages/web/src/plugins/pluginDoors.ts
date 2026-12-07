@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { detectDeviceOs } from '../deviceFingerprint';
 import { detectPlatform } from '../devices';
 import { pluginsShown } from '../onDeviceAi';
+import { clearDuplicatesSession } from './duplicatesSession';
 import { speechIsTooOld } from './pluginState';
 
 /**
@@ -139,6 +140,7 @@ export function openPluginSheet(request: PluginRequest): void {
 export function closePluginSheet(): void {
   current = null;
   for (const l of listeners) l();
+  clearDuplicatesSession();
 }
 
 export function usePluginRequest(): PluginRequest | null {

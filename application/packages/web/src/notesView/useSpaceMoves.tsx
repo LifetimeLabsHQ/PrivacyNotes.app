@@ -1,28 +1,33 @@
 import { useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
-import { SPACE_ICONS, SpaceMoveLabel, spaceMoveText } from '../SpaceSwitch';
+import { Stack } from '../icons';
+import { SpaceGlyph, SpaceMoveLabel, spaceMoveText } from '../SpaceSwitch';
 import type { LocalNote } from '../db';
 import type { FolderDef } from '../folders';
-import { foldersIn, inSpace, type Space, type SpaceView } from '../spaces';
+import type { ItemStyles } from '../itemStyles';
+import { foldersIn, noteSpace, storedRootSpace, type ResolvedSpace, type SpaceId, type SpaceView } from '../spaces';
 import type { UpgradeTrigger } from '../UpgradeModal';
 import type { useFolderActions } from './useFolderActions';
 
 type FolderActions = ReturnType<typeof useFolderActions>;
 
 /**
- * Moving folders and items between the Personal and Work spaces, and the
- * space switch the sidebar draws. Spaces filter the lists only; nothing here
- * touches sync or export. Spec: docs/internal/specs/spaces.md
+ * Moving folders and items between active spaces, and the space menu state
+ * the sidebar draws. Spaces filter the lists only; nothing here touches sync
+ * or export. Spec: docs/internal/specs/spaces.md
  */
 export function useSpaceMoves({
   t,
   notes,
   folders,
+  itemStyles,
   spacesOn,
   foldersUnlocked,
   proMark,
   view,
   filterSpace,
+  liveSpaces,
+  spaceName,
   setActiveSpace,
   spaceOfFolder,
   handleMoveFolderToSpace,
@@ -36,14 +41,17 @@ export function useSpaceMoves({
   t: TFunction;
   notes: LocalNote[];
   folders: FolderDef[];
+  itemStyles: ItemStyles;
   spacesOn: boolean;
   foldersUnlocked: boolean;
-  /** Not Pro: Personal and Work carry the rocket, also in the demo where they work. */
+  /** Not Pro: non-active options carry the rocket, also in the demo where they work. */
   proMark: boolean;
   /** The open view of the switch. */
   view: SpaceView;
   /** The space the lists show, or null while All is open. */
-  filterSpace: Space | null;
+  filterSpace: SpaceId | null;
+  liveSpaces: ResolvedSpace[];
+  spaceName: (view: SpaceView) => string;
   setActiveSpace: (view: SpaceView) => void;
   spaceOfFolder: Parameters<typeof foldersIn>[1];
   handleMoveFolderToSpace: FolderActions['handleMoveFolderToSpace'];
@@ -54,28 +62,31 @@ export function useSpaceMoves({
   setDrawerOpen: (open: boolean) => void;
   setShowUpgrade: (next: { trigger: UpgradeTrigger }) => void;
 }) {
-  // A root folder moved to the other space leaves the tree on screen, so the
-  // toast names where it went and offers the way back.
-  const [spaceToast, setSpaceToast] = useState<{ id: string; name: string; to: Space } | null>(null);
+  // A root folder moved to another space leaves the tree on screen, so the
+  // toast names where it went and offers Undo back to its stored slot.
+  const [spaceToast, setSpaceToast] = useState<{ id: string; name: string; from: SpaceId; to: SpaceId } | null>(null);
   const spaceToastTimer = useRef<number | undefined>(undefined);
-  const moveFolderToSpace = (id: string, to: Space) => {
+  const [spacePicker, setSpacePicker] = useState<{ excludeSpace?: SpaceId; onPick: (space: SpaceId) => void } | null>(null);
+
+  const moveFolderToSpace = (id: string, to: SpaceId) => {
+    const from = storedRootSpace(itemStyles, id);
     handleMoveFolderToSpace(id, to);
     const name = folders.find((f) => f.id === id)?.name ?? '';
-    setSpaceToast({ id, name, to });
+    setSpaceToast({ id, name, from, to });
     window.clearTimeout(spaceToastTimer.current);
     spaceToastTimer.current = window.setTimeout(() => setSpaceToast(null), 5000);
   };
-  /** "Move to Work" from Personal, "Move to Personal" from Work: one or more
-   *  items, through the picker of the other space's folders. Work with no
-   *  folder yet gets one named "Work", and the items go straight in. */
-  const spaceMoveLabel = (to: Space) => spaceMoveText(t, to);
-  const moveItemsToSpace = (ids: string[], to: Space) => {
-    if (to === 'work' && foldersIn(folders, spaceOfFolder, 'work').length === 0) {
-      const id = handleCreateFolder(t('shell:spaces.work'), null);
+
+  /** Move one or more items into another space via its FolderPicker. When a
+   *  non-Personal space has no folder yet, creates one named after it atomically
+   *  and moves the items straight in. */
+  const spaceMoveLabel = (to: SpaceId) => spaceMoveText(t, spaceName(to));
+  const moveItemsToSpace = (ids: string[], to: SpaceId) => {
+    if (to !== 'personal' && foldersIn(folders, spaceOfFolder, to).length === 0) {
+      const id = handleCreateFolder(spaceName(to), null, to);
       if (!id) return;
-      handleMoveFolderToSpace(id, 'work');
       void handleMoveNotesToFolder(ids, id);
-      flashToast(t('shell:spaces.itemMovedToWork'));
+      flashToast(t('shell:spaces.itemMovedToSpace', { space: spaceName(to) }));
       return;
     }
     const folderIds = new Set(ids.map((id) => notes.find((n) => n.id === id)?.folderId ?? null));
@@ -86,42 +97,66 @@ export function useSpaceMoves({
       space: to,
     });
   };
-  /** The space these items move to: the one that is not open, or, while All
-   *  shows both, the other space of the items when they share one. */
-  const moveTarget = (ids: string[]): Space | null => {
-    if (filterSpace) return filterSpace === 'work' ? 'personal' : 'work';
-    const inWork = ids.map((id) => {
-      const n = notes.find((x) => x.id === id);
-      return !!n && inSpace(n, 'work', spaceOfFolder);
-    });
-    if (inWork.every(Boolean)) return 'personal';
-    if (!inWork.some(Boolean)) return 'work';
-    return null;
+
+  const folderMove = (id: string) => {
+    const cur = spaceOfFolder.get(id) ?? 'personal';
+    if (liveSpaces.length <= 2) {
+      const to = liveSpaces.find((s) => s.id !== cur)?.id;
+      if (!to) return undefined;
+      return {
+        label: <SpaceMoveLabel to={to} />,
+        icon: <SpaceGlyph space={to} />,
+        run: () => moveFolderToSpace(id, to),
+      };
+    }
+    return {
+      label: t('shell:spaces.moveToSpacePicker'),
+      icon: <Stack aria-hidden="true" />,
+      run: () => setSpacePicker({
+        excludeSpace: cur,
+        onPick: (to) => moveFolderToSpace(id, to),
+      }),
+    };
   };
+
   const spaceMove = spacesOn
     ? (ids: string[]) => {
-        const to = moveTarget(ids);
-        if (!to) return undefined;
-        const Glyph = SPACE_ICONS[to];
-        return { label: <SpaceMoveLabel to={to} />, icon: <Glyph aria-hidden="true" />, run: (picked: string[]) => moveItemsToSpace(picked, to) };
+        const distinct = filterSpace
+          ? new Set<SpaceId>([filterSpace])
+          : new Set(ids.map((id) => {
+              const n = notes.find((x) => x.id === id);
+              return n ? noteSpace(n, spaceOfFolder) : 'personal';
+            }));
+        const shared = distinct.size === 1 ? [...distinct][0]! : null;
+        if (liveSpaces.length <= 2) {
+          if (!shared) return undefined;
+          const to = liveSpaces.find((s) => s.id !== shared)?.id;
+          if (!to) return undefined;
+          return {
+            label: <SpaceMoveLabel to={to} />,
+            icon: <SpaceGlyph space={to} />,
+            run: (picked: string[]) => moveItemsToSpace(picked, to),
+          };
+        }
+        return {
+          label: t('shell:spaces.moveToSpacePicker'),
+          icon: <Stack aria-hidden="true" />,
+          run: (picked: string[]) => setSpacePicker({
+            excludeSpace: shared ?? undefined,
+            onPick: (to) => moveItemsToSpace(picked, to),
+          }),
+        };
       }
     : undefined;
-  /** The same move for one item to a named space, as a menu row draws it. */
-  const spaceMoveTo = spacesOn
-    ? (to: Space) => {
-        const Glyph = SPACE_ICONS[to];
-        return { label: <SpaceMoveLabel to={to} />, icon: <Glyph aria-hidden="true" />, run: (ids: string[]) => moveItemsToSpace(ids, to) };
-      }
-    : undefined;
-  // A free account sees the switch too, on All: Personal and Work close the
-  // drawer, which would cover the window, and open the upgrade window. A Pro
-  // account that switched Spaces off sees no switch.
+
+  // A free account sees the switch too, on All: picking another space closes
+  // the drawer, which would cover the window, and opens the upgrade window.
+  // A Pro account that switched Spaces off sees no switch.
   const spacesRail = spacesOn
     ? {
         active: view,
         onChange: setActiveSpace,
-        onMoveFolder: moveFolderToSpace,
-        folderSpace: (id: string) => spaceOfFolder.get(id) ?? 'personal',
+        folderMove,
         locked: proMark,
       }
     : !foldersUnlocked
@@ -138,5 +173,15 @@ export function useSpaceMoves({
         }
       : undefined;
 
-  return { spaceToast, setSpaceToast, spaceToastTimer, spaceMoveLabel, spaceMove, spaceMoveTo, spacesRail };
+  return {
+    spaceToast,
+    setSpaceToast,
+    spaceToastTimer,
+    spacePicker,
+    setSpacePicker,
+    moveFolderToSpace,
+    spaceMoveLabel,
+    spaceMove,
+    spacesRail,
+  };
 }

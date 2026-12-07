@@ -23,8 +23,10 @@ struct CredentialListView: View {
   let allLogins: [FillLoginEntry]
   let passkeyChoices: [PasskeyChoice]
   let isPro: Bool
+  let canAddLogin: Bool
   let onSelectLogin: (FillLoginEntry) -> Void
   let onSelectPasskey: ((FillSitePasskey) -> Void)?
+  let onAddLogin: (() -> Void)?
   let onCancel: () -> Void
 
   init(
@@ -34,8 +36,10 @@ struct CredentialListView: View {
     allLogins: [FillLoginEntry],
     passkeyChoices: [PasskeyChoice] = [],
     isPro: Bool,
+    canAddLogin: Bool = false,
     onSelectLogin: @escaping (FillLoginEntry) -> Void,
     onSelectPasskey: ((FillSitePasskey) -> Void)? = nil,
+    onAddLogin: (() -> Void)? = nil,
     onCancel: @escaping () -> Void
   ) {
     self.mode = mode
@@ -44,8 +48,10 @@ struct CredentialListView: View {
     self.allLogins = allLogins
     self.passkeyChoices = passkeyChoices
     self.isPro = isPro
+    self.canAddLogin = canAddLogin
     self.onSelectLogin = onSelectLogin
     self.onSelectPasskey = onSelectPasskey
+    self.onAddLogin = onAddLogin
     self.onCancel = onCancel
   }
 
@@ -151,10 +157,21 @@ struct CredentialListView: View {
         }
 
         if filteredPasskeys.isEmpty && filteredMatches.isEmpty && filteredOther.isEmpty {
-          ContentUnavailableView(
-            AutofillStrings.text("noMatches", fallback: "No matching logins"),
-            systemImage: "magnifyingglass"
-          )
+          Section {
+            ContentUnavailableView(
+              AutofillStrings.text("noMatches", fallback: "No matching logins"),
+              systemImage: "magnifyingglass"
+            )
+            if canAddLogin, let onAddLogin, mode == .password || mode == .passkeyAndPassword {
+              Button(action: onAddLogin) {
+                Label(
+                  AutofillStrings.text("addLogin", fallback: "Add login"),
+                  systemImage: "plus"
+                )
+                .frame(maxWidth: .infinity)
+              }
+            }
+          }
         }
       }
       .listStyle(.insetGrouped)
@@ -168,6 +185,14 @@ struct CredentialListView: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(AutofillStrings.text("cancel", fallback: "Cancel"), action: onCancel)
+        }
+        if canAddLogin, let onAddLogin, mode == .password || mode == .passkeyAndPassword {
+          ToolbarItem(placement: .primaryAction) {
+            Button(action: onAddLogin) {
+              Image(systemName: "plus")
+            }
+            .accessibilityLabel(AutofillStrings.text("addLogin", fallback: "Add login"))
+          }
         }
       }
       .onReceive(timer) { date in
@@ -248,7 +273,7 @@ private struct CredentialRow: View {
                 color: .accentColor
               )
             }
-            if isPro, TotpGenerator.parse(entry.totp) != nil {
+            if TotpGenerator.parse(entry.totp) != nil {
               pill(
                 AutofillStrings.text("badgeTotp", fallback: "2FA"),
                 color: .secondary

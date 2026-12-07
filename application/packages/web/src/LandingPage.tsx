@@ -3,6 +3,8 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 import { AddressBook, AndroidLogo, AppleLogo, Archive, ArrowLeft, ArrowLineRight, ArrowRight, ArrowUpRight, Bell, Book, Bookmarks, CalendarBlank, CalendarCheck, CalendarDots, CalendarPlus, CaretDown, ChartBar, Check, CheckCircle, Clock, ClockCounterClockwise, Copy, Cube, Export, Eye, FileText, Folder, GithubLogo, Hash, Image as ImageIcon, Key, LinkSimple, ListChecks, Lock, LockSimple, Megaphone, Moon, MusicNotes, Package, PencilSimple, Pill, Play, PlusCircle, Repeat, SealCheck, Shield, Smiley, Sparkle, Sun, TerminalWindow, UserCheck, VideoCamera, WindowsLogo, X } from './icons';
 import { LandingCli } from './LandingCli';
+import { LandingCanvasTile, LandingSpacesTile } from './LandingShowcase';
+import { LandingAppSweep } from './LandingAppSweep';
 import { CmdBlock } from './LandingCmdBlock';
 import { NinjaBox } from './NinjaBox';
 import { HeroApp } from './HeroApp';
@@ -269,8 +271,8 @@ function TuxMark({ size = 46 }: { size?: number }) {
 
 /**
  * The extension's three shortcuts, as the homepage's extension band shows
- * them: the letter and the label key. Alt and Shift are the same for all
- * three. Spec: packages/extension/wxt.config.ts (`commands`)
+ * them: the letter and the label key. Control and Shift on Mac, Alt and Shift
+ * elsewhere. Spec: packages/extension/wxt.config.ts (`commands`)
  */
 const EXTENSION_KEYS = [
   { key: 'S', label: 'downloads.extensionKeyOpen' },
@@ -473,7 +475,7 @@ const READ_IT_DOCS = [
  * widest at 480), so the long names take a short form: "medication", not
  * "medication tracker".
  */
-const HERO_WORDS = ['notes', 'tasks', 'vault', 'sshKeys', 'cards', 'journal', 'mood', 'medication', 'files', 'calendar', 'contacts', 'bookmarks', 'clipper', 'markdown'] as const;
+const HERO_WORDS = ['notes', 'tasks', 'canvas', 'vault', 'sshKeys', 'cards', 'journal', 'mood', 'medication', 'files', 'calendar', 'contacts', 'bookmarks', 'clipper', 'markdown'] as const;
 
 const ROTATE_MS = 3200;
 const DECRYPT_FRAME_MS = 32;
@@ -928,7 +930,7 @@ function AuthCardShell({
             </span>
           )}
         </div>
-        <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-card)] shadow-sm p-4 sm:p-6">
+        <div className="rounded-2xl border border-[var(--wl-line)] bg-[var(--wl-card)] shadow-sm p-2.5 sm:p-6">
           {children}
         </div>
       </div>
@@ -1006,7 +1008,7 @@ export function LandingPage({
   const brandRef = useRef<HTMLDivElement>(null);
   const measurerRef = useRef<HTMLDivElement>(null);
   const navItems = useNavItems();
-  const navMode = useNavMode(headerRef, brandRef, measurerRef);
+  const navMode = useNavMode(headerRef, brandRef, measurerRef, !authIntent);
   // The overlay belongs to the hamburger modes; a window widened past them
   // must not leave it open with no button to close it from.
   useEffect(() => {
@@ -1265,7 +1267,7 @@ export function LandingPage({
             aria-label={t('header.menuLabel')}
             className="fixed inset-0 z-[70] overflow-y-auto bg-[var(--wl-bg)]"
           >
-            <div className="mx-auto flex min-h-full max-w-5xl flex-col px-5 sm:px-8 pt-[calc(var(--pn-safe-top)+0.75rem)] pb-10">
+            <div className="mx-auto flex min-h-full max-w-5xl flex-col px-3 sm:px-8 pt-[calc(var(--pn-safe-top)+0.75rem)] pb-10">
               <div className="mb-10 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <LogoIcon size={40} className="text-accent" />
@@ -1703,6 +1705,11 @@ export function LandingPage({
             </div>
             <NinjaBox />
           </div>
+          {/* Canvas (mind maps, flowcharts, boards, moodboards, drawings & doodles)
+              and Multiple spaces (up to 6 customizable view filters): full-width
+              interactive showcase tiles in the Pillar Band. */}
+          <LandingCanvasTile />
+          <LandingSpacesTile />
           {/* The ninth pillar takes the full width under the grid, above the
               Markdown slab: a ninth small tile would leave a row of one, and a
               new pillar earns more room than its siblings for a while. The right
@@ -1784,6 +1791,7 @@ export function LandingPage({
             </div>
             <MarkdownDemo />
           </div>
+          <LandingAppSweep />
         </div>
 
         {/* ── Downloads ─────────────────────────────────────────
@@ -1915,6 +1923,7 @@ export function LandingPage({
                 <div className="min-w-[175px] flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-[var(--wl-ink)]">
                     <a href={ZAPSTORE_SITE_URL} target="_blank" rel="noopener" className="underline hover:no-underline">Zapstore</a>
+                    {platformVersions.Android && <span className="font-mono text-meta font-normal text-[var(--wl-muted)]">v{platformVersions.Android}</span>}
                     <UpdatePill auto />
                   </span>
                   <span className="mt-0.5 block text-body text-[var(--wl-sub)]">
@@ -1948,6 +1957,7 @@ export function LandingPage({
                   <div className="min-w-[175px] flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-[var(--wl-ink)]">
                       <a href={OBTAINIUM_SITE_URL} target="_blank" rel="noopener" className="underline hover:no-underline">Obtainium</a>
+                      {platformVersions.Android && <span className="font-mono text-meta font-normal text-[var(--wl-muted)]">v{platformVersions.Android}</span>}
                       <UpdatePill auto />
                     </span>
                     <span className="mt-0.5 block text-body text-[var(--wl-sub)]">{t('downloads.obtainiumDesc')}</span>
@@ -1990,6 +2000,7 @@ export function LandingPage({
                       <span aria-hidden="true" className="shrink-0 text-accent"><AndroidLogo weight="fill" /></span>
                       APK
                     </a>
+                    {platformVersions.Android && <span className="font-mono text-meta font-normal text-[var(--wl-muted)]">v{platformVersions.Android}</span>}
                     <UpdatePill auto={false} />
                     <ChecksumLink href={ANDROID_APK_URL} label="APK" className="ms-auto" />
                   </span>
@@ -2049,7 +2060,12 @@ export function LandingPage({
             </a>
           </div>
           <p className="mt-4 font-mono text-meta font-semibold uppercase tracking-[0.18em] leading-relaxed text-[var(--wl-emerald)]">
-            {t('downloads.githubNote')}
+            <a
+              href={`${helpPath(activeLocale())}/verify-download`}
+              className="hover:underline"
+            >
+              {t('downloads.githubNote')}
+            </a>
           </p>
           {pkgOpen && (
             <div dir="ltr" className="mx-auto mt-5 max-w-lg overflow-hidden rounded-2xl border border-[var(--wl-ink)]/15 bg-[var(--wl-card)]/70 text-left"> {/* rtl-ok: code sample stays LTR */}
@@ -2094,7 +2110,7 @@ export function LandingPage({
                 <div key={key} className="flex flex-col-reverse items-center gap-1.5">
                   <dt className="text-body text-[var(--wl-sub)]">{t(label)}</dt>
                   <dd dir="ltr" className="flex gap-1">
-                    {(KEY_OS === 'mac' ? ['⌥', '⇧', key] : ['Alt', 'Shift', key]).map((k) => <Kbd key={k}>{k}</Kbd>)}
+                    {(KEY_OS === 'mac' ? ['⌃', '⇧', key] : ['Alt', 'Shift', key]).map((k) => <Kbd key={k}>{k}</Kbd>)}
                   </dd>
                 </div>
               ))}
@@ -2533,6 +2549,9 @@ export function LandingPage({
           <Kicker>{t('extras.kicker')}</Kicker>
         </div>
         <div className="pn-fx-popmix flex flex-wrap gap-2 text-small text-[var(--wl-sub)] mb-14 mx-auto">
+          <FeaturePill>{t('extras.canvasBoards')}</FeaturePill>
+          <FeaturePill>{t('extras.freehandDoodles')}</FeaturePill>
+          <FeaturePill>{t('extras.multipleSpaces')}</FeaturePill>
           <FeaturePill>{t('extras.fileVault')}</FeaturePill>
           <FeaturePill>{t('extras.passwordVault')}</FeaturePill>
           <FeaturePill>{t('extras.cardStorage')}</FeaturePill>
@@ -2817,7 +2836,7 @@ export function LandingPage({
                     className="group flex min-w-0 items-center gap-2 rounded-lg border-[1.5px] border-[var(--wl-line)] bg-[var(--wl-card)] px-2.5 py-2 text-small leading-tight font-semibold text-[var(--wl-chip-text)] transition hover:border-[var(--wl-edge)] hover:bg-[var(--wl-bg)]"
                   >
                     {meta.icon ? (
-                      <img src={`/help/icons/${meta.icon}`} alt="" width={16} height={16} loading="lazy" className="h-4 w-4 shrink-0" />
+                      <img src={`/help/icons/${meta.icon}`} alt="" width={16} height={16} loading="lazy" className={`h-4 w-4 shrink-0${meta.icon === 'markdown.svg' ? ' dark:invert' : ''}`} />
                     ) : id === 'contacts' ? (
                       // A guide with no app logo wears the pillar glyph instead.
                       <AddressBook aria-hidden="true" className="h-4 w-4 shrink-0" />

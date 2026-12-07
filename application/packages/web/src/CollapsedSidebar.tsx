@@ -31,12 +31,14 @@ interface CollapsedSidebarProps {
   view: View;
   /** View the sidebar logo opens: follows "Show when app opens", falling back to Home when "Reopen where I left off" is on. */
   logoTargetView?: View;
+  /** Right-click menu on the sidebar logo (GitHub #1157). */
+  onLogoContextMenu?: (e: React.MouseEvent) => void;
   handleSelectView: (next: View) => void;
   /** The box a list's New button moves into on the rail (see NewButton). */
   newSlotRef: (node: HTMLDivElement | null) => void;
   /** Opens the quick switcher. */
   onJump: () => void;
-  /** The Personal and Work switch, while spaces are on. */
+  /** The space switch, while spaces are on. */
   spaces?: { active: SpaceView; onChange: (view: SpaceView) => void; locked?: boolean; noAll?: boolean };
   onExpand: () => void;
   onExpandToTags: () => void;
@@ -130,6 +132,7 @@ const dimIconBtn = (active: boolean) =>
 export function CollapsedSidebar({
   view,
   logoTargetView = 'home',
+  onLogoContextMenu,
   handleSelectView,
   newSlotRef,
   onJump,
@@ -328,6 +331,7 @@ export function CollapsedSidebar({
           <button
             type="button"
             onClick={() => handleSelectView(logoTargetView)}
+            onContextMenu={onLogoContextMenu}
             aria-label={logoLabel}
             className="pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded"
           >
@@ -340,6 +344,7 @@ export function CollapsedSidebar({
           <button
             type="button"
             onClick={() => handleSelectView(logoTargetView)}
+            onContextMenu={onLogoContextMenu}
             aria-label={logoLabel}
             className="pn-logo-host hover:opacity-80 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 rounded"
           >

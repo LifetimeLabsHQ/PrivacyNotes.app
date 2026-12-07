@@ -19,6 +19,16 @@
  *  4. dayLedger - counts only, one row a day: unsealed rows seal in one
  *     transaction with an in-transaction read.
  *  5. replacedCopies - converted like the notes, in step 1's pages.
+ *     A copy of a note step 1 saw behind the PIN gets the PIN mark on its
+ *     raw row, the blob untouched and never opened, so a copy kept before
+ *     the PIN went on, or one that does not open, never restores without it.
+ *     When the account has a PIN, a copy whose note row is gone from this
+ *     device gets the mark too: nothing here says whether that note was
+ *     behind the PIN, so the copy asks for it (the fail-safe side; a copy of
+ *     a note that never had the PIN asks too). The note row is looked up
+ *     again by key inside the write, so a row that came back meanwhile keeps
+ *     its copies as they are. The mark only goes on (owner card 19). Spec:
+ *     docs/contrib/sync-protocol.md (section 3, replaced copies)
  *     Steps 1 and 5 also move the row type into the blob of a sealed row
  *     while the move is on (localSeal.ts `sealPending`, `lateFields`); a row
  *     that does not open is passed by with a breadcrumb, never the pass.
@@ -30,7 +40,8 @@
  *     starts a pass soon (lazy on read, localSeal.ts onStaleSealRead).
  *     Spec: docs/internal/plans/phrase-change.md (6.4, item 1)
  *
- * Failure policy: ANY page failure ends the pass - one raw-connection
+ * Failure policy: ANY page failure ends the pass (after step 5's copies
+ * pages, which still run after a notes page failed) - one raw-connection
  * reopen absorbs the iOS severed-IndexedDB case, then stop with a
  * breadcrumb. The next session's pass is the retry; no hot loops. A
  * zeroed key (sign-out) aborts between pages. Demo never sweeps. A Web
@@ -52,6 +63,7 @@ import { resealSealedSettings } from './settingsSeal';
 import { PUBKEY_OWNER_KEY } from './authStorage';
 import { isDemoMode } from './demo';
 import { logAuthEvent } from './authDiag';
+import { hasPin } from './pin';
 
 const PAGE_ROWS = 200;
 const PAGE_BYTES = 2_000_000;
@@ -71,7 +83,39 @@ function keyGone(): boolean {
   return false;
 }
 
-async function sweepRows(name: 'notes' | 'replacedCopies'): Promise<void> {
+/** The note a raw copy row belongs to, when the row has no PIN mark yet. */
+function unmarkedNoteId(name: 'notes' | 'replacedCopies', row: object): string | null {
+  const r = row as { noteId?: string; pinProtected?: unknown };
+  return name === 'replacedCopies' && r.pinProtected !== true && r.noteId ? r.noteId : null;
+}
+
+/** A raw copy row whose note step 1 saw behind the PIN, or whose note row is
+ *  gone while the account has a PIN, without the mark. */
+function owesPinMark(name: 'notes' | 'replacedCopies', row: object, pinned: ReadonlySet<string>, gone: ReadonlySet<string>): boolean {
+  const noteId = unmarkedNoteId(name, row);
+  return noteId !== null && (pinned.has(noteId) || gone.has(noteId));
+}
+
+/** The ids among the copies' notes that have no row in the notes table: a
+ *  lookup by key, no row read. Empty unless the account has a PIN. A local
+ *  tombstone (`deleted: 1`) is a row, and step 1 reads its PIN flag, so a
+ *  copy of it is judged by `pinned` instead; the Trash calls both gone. */
+async function goneNoteIds(name: 'notes' | 'replacedCopies', rows: readonly (object | undefined)[], pinned: ReadonlySet<string>, pinSet: boolean): Promise<Set<string>> {
+  if (!pinSet) return new Set();
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const noteId = row ? unmarkedNoteId(name, row) : null;
+    if (noteId !== null && !pinned.has(noteId)) ids.add(noteId);
+  }
+  if (ids.size === 0) return ids;
+  for (const id of (await raw().notes.where(':id').anyOf([...ids]).primaryKeys()) as string[]) ids.delete(id);
+  return ids;
+}
+
+/** `pinned` collects the ids of the notes behind the PIN on the notes pass,
+ *  and the copies pass marks their copies from it; with `pinSet`, it also
+ *  marks the copies whose note row is gone. */
+async function sweepRows(name: 'notes' | 'replacedCopies', pinned: Set<string>, pinSet = false): Promise<void> {
   const table = raw()[name] as unknown as ReturnType<typeof openRawDb>['notes'];
   let last: string | null = null;
   for (;;) {
@@ -83,23 +127,31 @@ async function sweepRows(name: 'notes' | 'replacedCopies'): Promise<void> {
     last = page[page.length - 1]!.id;
     // Byte-capped chunks: 200 unbounded rows could be 100+ MB of
     // synchronous crypto inside one transaction.
-    let chunk: string[] = [];
+    // `recheck`: the chunk holds a copy of a gone note.
+    let chunk = { ids: [] as string[], recheck: false };
     let bytes = 0;
-    const chunks: string[][] = [];
+    const chunks: (typeof chunk)[] = [];
+    if (name === 'notes') for (const row of page) if (row.pinProtected === 1) pinned.add(row.id);
+    const gonePage = await goneNoteIds(name, page, pinned, pinSet);
     for (const row of page) {
-      if (!sealPending(name, row as never)) continue;
-      chunk.push(row.id);
+      if (!sealPending(name, row as never) && !owesPinMark(name, row, pinned, gonePage)) continue;
+      const goneCopy = gonePage.has(unmarkedNoteId(name, row) ?? '');
+      chunk.ids.push(row.id);
+      chunk.recheck ||= goneCopy;
       bytes += isSealedRow(row) ? sealedBytes(row as never) : (row.body?.length ?? 0) + (row.title?.length ?? 0);
-      if (chunk.length >= PAGE_ROWS || bytes >= PAGE_BYTES) {
+      if (chunk.ids.length >= PAGE_ROWS || bytes >= PAGE_BYTES) {
         chunks.push(chunk);
-        chunk = [];
+        chunk = { ids: [], recheck: false };
         bytes = 0;
       }
     }
-    if (chunk.length) chunks.push(chunk);
-    for (const ids of chunks) {
+    if (chunk.ids.length) chunks.push(chunk);
+    for (const { ids, recheck } of chunks) {
       if (keyGone()) throw new Error('key cleared mid-sweep');
-      await raw().transaction('rw', table, async () => {
+      // Only a chunk with a copy of a gone note also holds the notes table,
+      // so the note row is looked up again inside the same write.
+      const scope = recheck ? [table, raw().notes] : [table];
+      await raw().transaction('rw', scope, async () => {
         // The gate from this connection: an older bundle may have added the
         // type index back since the app's connection last opened.
         noteInstalledSchema(raw().core.schema);
@@ -107,20 +159,30 @@ async function sweepRows(name: 'notes' | 'replacedCopies'): Promise<void> {
         // land between the page read and this write; the fresh row
         // wins and an already-sealed row is skipped.
         const fresh = await table.bulkGet(ids);
+        const gone = recheck ? await goneNoteIds(name, fresh, pinned, pinSet) : new Set<string>();
         const updates: LocalNote[] = [];
-        for (const row of fresh) {
-          if (!row || !sealPending(name, row as never)) continue;
+        for (const found of fresh) {
+          if (!found) continue;
+          const mark = owesPinMark(name, found, pinned, gone);
+          // The mark sits beside the blob: it goes on without opening it.
+          const row = mark ? ({ ...found, pinProtected: true } as unknown as LocalNote) : found;
+          if (!sealPending(name, row as never)) {
+            if (mark) updates.push(row);
+            continue;
+          }
           if (!isSealedRow(row)) {
             updates.push(sealRow(name, row as never) as unknown as LocalNote);
             continue;
           }
           // Moving a late field opens the blob: a row that does not open
-          // stays as it is, and the pass goes on.
+          // stays as it is, with the PIN mark when it owes one, and the
+          // pass goes on.
           try {
             updates.push(sealRow(name, row as never) as unknown as LocalNote);
           } catch (err) {
             if (err instanceof LocalSealKeyMissing) throw err;
             logAuthEvent('seal:move-skipped', { message: name });
+            if (mark) updates.push(row);
           }
         }
         if (updates.length) await table.bulkPut(updates);
@@ -232,8 +294,19 @@ async function resealOlderEpochs(): Promise<void> {
 }
 
 async function sweepOnce(): Promise<void> {
-  await sweepRows('notes');
-  await sweepRows('replacedCopies');
+  const pinned = new Set<string>();
+  // The copies pass runs even when a notes page fails: the PIN marks come
+  // from the pages read, and a notes failure that recurs every session must
+  // not hold them back. The failure still ends the pass after it.
+  let notesFailure: unknown = null;
+  try {
+    await sweepRows('notes', pinned);
+  } catch (err) {
+    notesFailure = err;
+  }
+  // Read once per pass from the local PIN cache: no decrypt.
+  await sweepRows('replacedCopies', pinned, hasPin());
+  if (notesFailure !== null) throw notesFailure;
   await sweepDocCache();
   await sweepBlobTable('imageCache');
   await sweepBlobTable('attachmentCache');

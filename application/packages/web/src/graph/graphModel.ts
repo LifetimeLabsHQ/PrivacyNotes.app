@@ -346,7 +346,8 @@ export function clearSavedGraphLayout(): void {
 // ------------------------------------------------------------------
 
 // Spec: docs/internal/specs/graph-view.md (section 3)
-const EXCLUDED_VAULT_TYPES = new Set<string>(['login', 'card', 'ssh-key']);
+// Spec: docs/contrib/personas.md (section 9.4)
+const EXCLUDED_VAULT_TYPES = new Set<string>(['login', 'card', 'ssh-key', 'identity', 'wifi', 'persona']);
 
 const KIND_BY_NOTE_TYPE: Record<string, GraphNodeKind> = {
   note: 'note',
@@ -356,6 +357,8 @@ const KIND_BY_NOTE_TYPE: Record<string, GraphNodeKind> = {
   link: 'link',
   file: 'file',
   drawing: 'drawing',
+  canvas: 'drawing',
+  doodle: 'drawing',
   event: 'event',
 };
 
@@ -364,6 +367,7 @@ export function isEligibleGraphItem(note: LocalNote, isNoteLocked: (n: LocalNote
   if (note.deleted !== 0 || note.trashed !== 0) return false;
   if (note.pinProtected === 1) return false;
   if (isNoteLocked(note)) return false;
+  if (note.type === 'template') return false;
   if (EXCLUDED_VAULT_TYPES.has(note.type ?? 'note')) return false;
   return true;
 }
@@ -480,7 +484,6 @@ function collapsedFolderFor(
   expandedFolderIds: ReadonlySet<string>,
 ): string | null {
   if (!folderId || !foldersById.has(folderId)) return null;
-  if (expandedFolderIds.has(folderId)) return null;
   const chain: string[] = [];
   const seen = new Set<string>();
   let current: FolderDef | undefined = foldersById.get(folderId);

@@ -687,95 +687,96 @@ export function MarkdownFilePane({
           Spec: docs/internal/design/ui-patterns.md (editor header) */}
       {/* data-pn-dock-header: the docked Settings panel starts below it (#741). */}
       <div {...MAC_DRAG_PROPS} data-pn-dock-header className="pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 sm:py-0 sm:h-14 border-b border-divider shrink-0">
-        <div className="flex items-center gap-2 px-4 sm:px-6 pn-content-col" data-split={split ? '' : undefined}>
-          {/* The way back, in the one slot every editor in this app puts it.
-              Both variants are `NoteEditorPane`'s, class for class: below md the
-              list column is `hidden`, and in grid mode the grid is hidden below
-              1400px, so in both cases this pane is the whole window and the
-              control is the only exit. */}
-          {gridMode ? (
-            <IconButton
-              label={t('notes:editor.backToGrid')}
-              position="below-start"
-              onClick={onClose}
-              className="-ms-1"
-            >
-              <X aria-hidden="true" />
-            </IconButton>
-          ) : (
-            <span className="md:hidden inline-flex">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1.5 px-4 sm:px-6 pn-content-col min-w-0" data-split={split ? '' : undefined}>
+          {/* Row 1 on phones: Back + full-width filename + status so the title
+              never collapses to a single letter behind the action controls. */}
+          <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-auto sm:flex-1">
+            {gridMode ? (
               <IconButton
-                label={t('notes:editor.backToList')}
+                label={t('notes:editor.backToGrid')}
                 position="below-start"
                 onClick={onClose}
-                className="-ms-1"
+                className="-ms-1 shrink-0"
               >
-                <ArrowLeft aria-hidden="true" />
+                <X aria-hidden="true" />
               </IconButton>
-            </span>
-          )}
-          <span
-            className="flex-1 min-w-0 truncate text-title sm:text-display lg:text-display-2 font-semibold tracking-tight text-pn"
-            title={opened.ref.location}
-          >
-            {opened.adapted.title}
-          </span>
-          <span className="shrink-0 text-small text-pn-muted">{statusLabel(state, t)}</span>
-          {/* File type glyph sits at the start of the action group so the
-              leading slot stays reserved for back/close navigation. Keyed off
-              extension rather than editor mode (`isTextFile`). */}
-          {isTextFile(opened.ref.name)
-            ? <FileTxt className="shrink-0 text-pn-muted" />
-            : <FileMd className="shrink-0 text-pn-muted" />}
-          {/* Header trigger for Find & Replace across both editor modes
-              (matching Cmd/Ctrl+F and Option+Cmd+F). */}
-          <IconButton
-            label={t('common:palette.commands.findReplace')}
-            keys={keyText('findReplace')}
-            position="below"
-            onClick={() => (mode === 'rich' ? editorRef.current?.toggleReplace() : editorCommands.findReplace?.())}
-          >
-            <Swap size={20} aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            label={t('markdown.saveToNotes')}
-            tone="accent"
-            position="below"
-            onClick={() => {
-              editorRef.current?.flushPendingSave();
-              const latestRaw = pending.current?.target.ref.location === opened.ref.location
-                ? pending.current.text
-                : opened.raw;
-              onImportToNotes(opened.ref.name, latestRaw);
-            }}
-          >
-            <Lock size={20} aria-hidden="true" />
-          </IconButton>
-          {onDelete && (
-            <IconButton
-              label={t('common:actions.delete')}
-              tone="danger"
-              position="below"
-              onClick={onDelete}
+            ) : (
+              <span className="md:hidden inline-flex shrink-0">
+                <IconButton
+                  label={t('notes:editor.backToList')}
+                  position="below-start"
+                  onClick={onClose}
+                  className="-ms-1"
+                >
+                  <ArrowLeft aria-hidden="true" />
+                </IconButton>
+              </span>
+            )}
+            <span
+              className="flex-1 min-w-0 truncate text-heading sm:text-display lg:text-display-2 font-semibold tracking-tight text-pn"
+              title={opened.ref.location}
             >
-              <Trash size={20} aria-hidden="true" />
+              {opened.adapted.title}
+            </span>
+            <span className="shrink-0 text-small text-pn-muted">{statusLabel(state, t)}</span>
+          </div>
+          <div className="flex items-center gap-1.5 sm:gap-2 basis-full sm:basis-auto sm:shrink-0">
+            {/* File type glyph sits at the start of the action group so the
+                leading slot stays reserved for back/close navigation. Keyed off
+                extension rather than editor mode (`isTextFile`). */}
+            {isTextFile(opened.ref.name)
+              ? <FileTxt className="shrink-0 text-pn-muted" />
+              : <FileMd className="shrink-0 text-pn-muted" />}
+            {/* Header trigger for Find & Replace across both editor modes
+                (matching Cmd/Ctrl+F and Option+Cmd+F). */}
+            <IconButton
+              label={t('common:palette.commands.findReplace')}
+              keys={keyText('findReplace')}
+              position="below"
+              onClick={() => (mode === 'rich' ? editorRef.current?.toggleReplace() : editorCommands.findReplace?.())}
+            >
+              <Swap size={20} aria-hidden="true" />
             </IconButton>
-          )}
-          {/* Segmented toggle AND the footer link below both drive `mode` -
-              two affordances, one state. The footer link is the app's existing
-              pattern and stays for consistency; this one is here because the
-              choice matters more in a folder of foreign files than it does for
-              a note, and having it in reach beats remembering it exists. */}
-          <SettingsSegmented
-            label={t('markdown.modeRich')}
-            value={mode}
-            onChange={setMode}
-            className="shrink-0"
-            options={[
-              { value: 'rich', label: t('markdown.modeRich') },
-              { value: 'source', label: t('markdown.modeSource') },
-            ]}
-          />
+            <IconButton
+              label={t('markdown.saveToNotes')}
+              tone="accent"
+              position="below"
+              onClick={() => {
+                editorRef.current?.flushPendingSave();
+                const latestRaw = pending.current?.target.ref.location === opened.ref.location
+                  ? pending.current.text
+                  : opened.raw;
+                onImportToNotes(opened.ref.name, latestRaw);
+              }}
+            >
+              <Lock size={20} aria-hidden="true" />
+            </IconButton>
+            {onDelete && (
+              <IconButton
+                label={t('common:actions.delete')}
+                tone="danger"
+                position="below"
+                onClick={onDelete}
+              >
+                <Trash size={20} aria-hidden="true" />
+              </IconButton>
+            )}
+            {/* Segmented toggle AND the footer link below both drive `mode` -
+                two affordances, one state. The footer link is the app's existing
+                pattern and stays for consistency; this one is here because the
+                choice matters more in a folder of foreign files than it does for
+                a note, and having it in reach beats remembering it exists. */}
+            <SettingsSegmented
+              label={t('markdown.modeRich')}
+              value={mode}
+              onChange={setMode}
+              className="shrink-0 ms-auto sm:ms-0"
+              options={[
+                { value: 'rich', label: t('markdown.modeRich') },
+                { value: 'source', label: t('markdown.modeSource') },
+              ]}
+            />
+          </div>
         </div>
       </div>
       {/* flex-col + min-h-full so the footer's `mt-auto` reaches the bottom of

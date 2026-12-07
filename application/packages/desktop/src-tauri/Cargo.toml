@@ -1,6 +1,6 @@
 [package]
 name = "privacynotes"
-version = "0.921.8"
+version = "0.974.1"
 description = "PrivacyNotes - private notes, encrypted on your device"
 authors = ["Lifetime Labs LLC <hi@lifetimelabs.dev>"]
 homepage = "https://privacynotes.app"
@@ -104,6 +104,10 @@ tauri-plugin-window-state = "2"
 # commands, and the webview gets no permission for it.
 # Spec: docs/internal/plans/desktop-fs-casefold.md (section 2, option A)
 tauri-plugin-persisted-scope = "=2.4.0"
+# Clean PNG re-encoding for theme app icons (src/app_icon.rs). Already in the
+# tree via tauri's `image-png` feature; naming it directly lets Rust decode and
+# re-encode incoming webview PNGs from raw RGBA with zero new crate downloads.
+png = "0.18"
 
 # Native biometric gate (src/biometric.rs). Embedded webviews expose no WebAuthn
 # platform authenticator, so that path is dead in every native build and the OS
@@ -159,9 +163,11 @@ objc2-foundation = { version = "0.3", features = [
   "NSString",
   "NSGeometry",
   "objc2-core-foundation",
-  # src/share_inbox.rs: the app group folder the iOS share extension writes.
+  # src/share_inbox.rs: the app group folder the iOS share extension writes,
+  # and its backup-exclusion mark (an NSNumber resource value).
   "NSFileManager",
   "NSURL",
+  "NSValue",
 ] }
 
 # windows-future carries IAsyncOperation, which the UserConsentVerifier interop
@@ -214,7 +220,7 @@ windows = { version = "0.62", features = [
   "Win32_System_DataExchange",
   "Win32_System_Memory",
   # src/bridge.rs: current-user DACL for the local CLI/MCP named pipe.
-  # Spec: docs/internal/plans/cli-local-access.md (section 4.1)
+  # Spec: docs/internal/specs/cli-local-access.md (section 4.1)
   "Win32_Security",
   "Win32_Security_Authorization",
   "Win32_System_Threading",

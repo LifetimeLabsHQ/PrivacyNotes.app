@@ -1,6 +1,6 @@
 import { BackRow } from './ui/BackRow';
-import { ActionItem, Group, OptionsMenu, ProBadge, ToggleItem, TONE_TEXT, type Tone } from './OptionsMenu';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { ActionItem, Group, OptionsMenu, ToggleItem, ToggleTrack, TONE_TEXT, type Tone } from './OptionsMenu';
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { LocalNote } from './db';
 import { proUnlocked } from './demo';
@@ -9,7 +9,14 @@ import { formatInstant } from './intlFormat';
 import { prepareBurnPayload } from './burnShare';
 import { COLOR_MENU_WIDTH, ColorSwatchRow } from './ColorSwatch';
 import { NOTE_NO_COLOR, type LookColor, type NoteOwnColor } from './itemStyles';
-import { ArrowsOut, PencilSimpleSlash, Shield, LockSimple, ClockCounterClockwise, PushPin, Export, Trash, Repeat, Copy, Folder, Fire, ArrowCounterClockwise, ArticleMedium, TextAa, TextAUnderline, Swap, ListChecks, Broom, SortAscending, Palette, Shapes, MapPin, Info, CaretLeft, Calendar, Check, Translate, Flag, X, iconArchive, MarkdownLogo } from './icons';
+import { ArrowsOut, ClipboardText, PencilSimpleSlash, Shield, LockSimple, ClockCounterClockwise, PushPin, Export, Trash, Repeat, Copy, Folder, Fire, ArrowCounterClockwise, ArticleMedium, TextAa, TextAUnderline, TextT, Swap, ListChecks, Broom, SortAscending, Palette, Shapes, MapPin, Info, CaretRight, Calendar, Check, Translate, Flag, X, UserPlus, iconArchive } from './icons';
+import type { NoteFontOverride } from './noteFont';
+import { NoteFontPicker } from './FontNamePicker';
+import { IconUpgrade } from './proMark';
+import { Kbd, SectionEyebrow, SETTINGS_BTN, SETTINGS_BTN_DANGER, SETTINGS_CARD, SETTINGS_CARD_ON, SETTINGS_CARD_REST } from './ui';
+import { isTouchOnly } from './touchOnly';
+import { TOUCH_HIT_Y, TOUCH_ROW } from './touchTarget';
+import { useIsSmallScreen } from './useIsMobile';
 import { priorityOfTrackers, taskPriorityLabel, type TaskPriority } from './taskPrioritySyntax';
 import { keyText } from './shortcutMatch';
 import { typeGlyph } from './NoteRow';
@@ -54,7 +61,7 @@ export interface NoteColorInfo {
   inherited: { color: LookColor; kind: 'tag' | 'folder'; name: string } | null;
 }
 
-/** "Move to Work" or "Move to Personal": the name, its glyph, and the move. */
+/** Move to another space row: its label, its glyph, and the move. */
 export type SpaceMove = { label: React.ReactNode; icon: React.ReactNode; run: (ids: string[]) => void };
 
 type Props = NoteActionGuardDeps & {
@@ -65,8 +72,12 @@ type Props = NoteActionGuardDeps & {
 
   // Actions
   onDuplicate: () => void;
+  /** Save a copy of this note/task/journal/event as a reusable template. */
+  onSaveAsTemplate?: () => void;
   /** Translate notes (a plugin); absent where the note cannot be translated. Spec: docs/internal/plans/plugins.md (section 6.5) */
   onTranslate?: () => void;
+  /** "Save as contact" on a Vault identity; absent on every other type. */
+  onSaveAsContact?: () => void;
   /** Toggle pin/star. */
   onToggleStar?: () => void;
   /** Move to trash. */
@@ -115,9 +126,10 @@ type Props = NoteActionGuardDeps & {
    *  device switch is on, on an editable markdown body.
    *  Spec: docs/internal/specs/note-spell-check.md */
   spellcheck?: { on: boolean; onToggle: () => void };
-  /** The format bar's switch, while the header is too narrow to hold its
-   *  button (a phone): what the header drops, this menu holds (pattern 80). */
-  toolbar?: { on: boolean; onToggle: () => void };
+  /** Per-note font override (`note.trackers.font`, GitHub #1099). */
+  noteFont?: NoteFontOverride;
+  /** Sets or clears this note's per-note font override. */
+  onSetNoteFont?: (font: NoteFontOverride | null) => void;
   /**
    * Open the find-and-replace bar. Present only while the note shows the
    * rich editor: the bar drives that editor's search plugin, which the
@@ -174,7 +186,7 @@ const TYPE_LABEL = {
  */
 const CONVERT_WIDTH = 'w-max min-w-48';
 
-export type NoteOptionsView = 'main' | 'color' | 'details' | 'schedule' | 'convert' | 'priority';
+export type NoteOptionsView = 'main' | 'color' | 'font' | 'details' | 'schedule' | 'convert' | 'priority';
 
 // The Schedule view loads with the menu, outside the boot chunk.
 const loadScheduleView = () => import('./ScheduleView');
@@ -186,7 +198,9 @@ export function NoteOptionsMenu({
   onClose,
   anchorRef,
   onDuplicate,
+  onSaveAsTemplate,
   onTranslate,
+  onSaveAsContact,
   onSetLocked,
   onSetPinProtected,
   onOpenUpgrade,
@@ -212,7 +226,8 @@ export function NoteOptionsMenu({
   onToggleEditorMode,
   onFullScreen,
   spellcheck,
-  toolbar,
+  noteFont,
+  onSetNoteFont,
   onFindReplace,
   onUncheckAllTasks,
   onDeleteCheckedTasks,
@@ -229,6 +244,7 @@ export function NoteOptionsMenu({
 }: Props) {
   const { t } = useTranslation('shell');
   const { t: tEditor } = useTranslation('editor');
+  const isPhone = useIsSmallScreen();
   const [view, setView] = useState<NoteOptionsView>(initialView);
 
   // The "Pro" badges below key off isPro, never the demo unlock, so the
@@ -241,13 +257,14 @@ export function NoteOptionsMenu({
     onOpenUpgrade, onOpenHistory, localHistory, onSetPin, onMoveToFolder,
   });
 
+  const isTemplate = note.type === 'template';
   const showModeRow = !isTrash && !!onToggleEditorMode && !!editorMode;
   const showReplaceRow = !isTrash && !!onFindReplace;
   const showSpellRow = !isTrash && !!spellcheck;
+  const showFontRow = !isTrash && !!onSetNoteFont;
   const showUncheckRow = !isTrash && !!onUncheckAllTasks;
   const showDeleteCheckedRow = !isTrash && !!onDeleteCheckedTasks;
   const showSortTasksRow = !isTrash && !!onSortTasksByStatus;
-  const showTaskRows = showUncheckRow || showDeleteCheckedRow || showSortTasksRow;
   const showConvertRow = !!onConvertType && isConvertSource(note.type);
   const itemPriority = priorityOfTrackers(note.trackers as Record<string, unknown> | undefined);
   const showPriorityRow = !isTrash && !!onSetPriority && (note.type === 'task' || itemPriority !== null);
@@ -266,6 +283,254 @@ export function NoteOptionsMenu({
   const iconPaths = useNoteIconPaths(note.id);
   const colorName = shownColor === NOTE_NO_COLOR ? t('noteOptionsMenu.colorNone') : tEditor(`color.names.${shownColor}`);
 
+  const designItems: NoteMenuEntry[] = [];
+  if (color && onSetColor) {
+    designItems.push({
+      key: 'color',
+      label: t('noteOptionsMenu.color'),
+      icon: <Palette aria-hidden="true" />,
+      value: (
+        <span className="inline-flex items-center gap-1.5 min-w-0">
+          <span
+            aria-hidden
+            className="shrink-0 w-3.5 h-3.5 rounded-full border border-divider"
+            style={shownColor === NOTE_NO_COLOR ? undefined : { background: `var(--pn-label-${shownColor}-ink)` }}
+          />
+          <span className="truncate">{colorName}</span>
+        </span>
+      ),
+      chevron: true,
+      onClick: () => setView('color'),
+    });
+  }
+  if (showFontRow) {
+    designItems.push({
+      key: 'font',
+      label: tEditor('toolbar.font'),
+      icon: <TextT aria-hidden="true" />,
+      value: noteFont ? (noteFont.name || tEditor(`font.families.${noteFont.family}`)) : t('settings:appearance.contentWidthDefault'),
+      chevron: true,
+      onClick: () => setView('font'),
+    });
+  }
+  if (color && onSetColor && onPickIcon) {
+    designItems.push({
+      key: 'icon',
+      label: t('noteOptionsMenu.icon'),
+      icon: <Shapes aria-hidden="true" />,
+      pro: !isPro,
+      value: iconPaths ? <PathGlyph paths={iconPaths} size={15} className="text-pn-soft" /> : undefined,
+      onClick: () => { onClose(); onPickIcon(); },
+    });
+  }
+  if (onAddLocation) {
+    designItems.push({
+      key: 'location',
+      label: t('notes:location.add'),
+      icon: <MapPin aria-hidden="true" />,
+      onClick: () => { onClose(); onAddLocation(); },
+    });
+  }
+
+  const organizeItems: NoteMenuEntry[] = [];
+  if (showPriorityRow) {
+    organizeItems.push({
+      key: 'priority',
+      label: t('quickAdd.syntax.priority.label'),
+      icon: <Flag weight={itemPriority ? 'fill' : 'bold'} className={itemPriority === 1 ? 'text-danger' : itemPriority === 2 ? 'text-warning' : itemPriority === 3 ? 'text-accent' : undefined} aria-hidden="true" />,
+      value: itemPriority ? taskPriorityLabel(itemPriority) : t('noteOptionsMenu.colorNone'),
+      chevron: true,
+      onClick: () => setView('priority'),
+    });
+  }
+  if (onSetJournalDate && !isTrash && dated === 'entry') {
+    organizeItems.push({
+      key: 'entryDate',
+      label: t('noteOptionsMenu.entryDate'),
+      icon: <Calendar aria-hidden="true" />,
+      value: scheduleValue(noteSchedule, formatInstant(dayAtNoon(entryDayOf(note)), 'tile')),
+      chevron: true,
+      onClick: () => setView('schedule'),
+    });
+  }
+  if (onSetNoteDate && !isTrash && dated === 'schedule') {
+    organizeItems.push({
+      key: 'schedule',
+      label: t('noteOptionsMenu.schedule'),
+      icon: <Calendar aria-hidden="true" />,
+      value: noteDay ? scheduleValue(noteSchedule, formatInstant(dayAtNoon(noteDay), 'tile')) : t('noteOptionsMenu.noDate'),
+      chevron: true,
+      onClick: () => setView('schedule'),
+    });
+  }
+  if (onMoveToFolder) {
+    organizeItems.push({
+      key: 'folder',
+      label: t('shell:contextMenu.moveToFolder'),
+      icon: <Folder aria-hidden="true" />,
+      pro: !isPro,
+      onClick: act.moveToFolder,
+    });
+  }
+  if (spaceMove) {
+    organizeItems.push({
+      key: 'space',
+      label: spaceMove.label,
+      icon: spaceMove.icon,
+      pro: !isPro,
+      onClick: () => { onClose(); spaceMove.run([note.id]); },
+    });
+  }
+  if (showConvertRow) {
+    organizeItems.push({
+      key: 'convert',
+      label: t('noteOptionsMenu.convertTo'),
+      icon: <Repeat aria-hidden="true" />,
+      chevron: true,
+      onClick: () => setView('convert'),
+    });
+  }
+
+  const toolsItems: NoteMenuEntry[] = [];
+  if (showModeRow) {
+    toolsItems.push({
+      key: 'mode',
+      label: editorMode === 'markdown' ? t('notes:editor.showFormatted') : t('editor:formatBar.items.markdownView'),
+      // The glyph names the DESTINATION, so it changes with the label.
+      icon: editorMode === 'markdown' ? <TextAa aria-hidden="true" /> : <ArticleMedium aria-hidden="true" />,
+      shortcut: keyText('markdownView'),
+      onClick: () => { onToggleEditorMode?.(); onClose(); },
+    });
+  }
+  if (onFullScreen) {
+    toolsItems.push({
+      key: 'fullScreen',
+      label: t('notes:drawing.fullScreen'),
+      icon: <ArrowsOut aria-hidden="true" />,
+      shortcut: keyText('fullScreen'),
+      onClick: () => { onFullScreen(); onClose(); },
+    });
+  }
+  if (showReplaceRow) {
+    toolsItems.push({
+      key: 'findReplace',
+      label: t('common:palette.commands.findReplace'),
+      icon: <Swap aria-hidden="true" />,
+      pro: !isPro,
+      shortcut: keyText('findReplace'),
+      onClick: () => { onFindReplace?.(); onClose(); },
+    });
+  }
+  if (onSaveAsContact) {
+    toolsItems.push({
+      key: 'saveAsContact',
+      label: t('shell:contextMenu.saveAsContact'),
+      icon: <UserPlus aria-hidden="true" />,
+      onClick: () => { onClose(); onSaveAsContact(); },
+    });
+  }
+  if (onTranslate) {
+    toolsItems.push({
+      key: 'translate',
+      label: t('notes:translate.action'),
+      icon: <Translate aria-hidden="true" />,
+      pro: !isPro,
+      onClick: () => { onClose(); onTranslate(); },
+    });
+  }
+  toolsItems.push({
+    key: 'history',
+    label: t('noteOptionsMenu.noteHistory'),
+    icon: <ClockCounterClockwise aria-hidden="true" />,
+    pro: !isPro,
+    disabled: unlocked && !onOpenHistory,
+    value: unlocked && !onOpenHistory ? t('noteOptionsMenu.comingSoon') : undefined,
+    onClick: act.openHistory,
+  });
+  if (onSaveAsTemplate && !isTrash && !isTemplate) {
+    toolsItems.push({
+      key: 'template',
+      label: t('notes:templates.saveAsTemplate'),
+      icon: <ClipboardText aria-hidden="true" />,
+      onClick: () => { onClose(); onSaveAsTemplate(); },
+    });
+  }
+
+  const taskItems: NoteMenuEntry[] = [];
+  if (showUncheckRow) {
+    taskItems.push({
+      key: 'uncheckAll',
+      label: t('noteOptionsMenu.uncheckAllTasks'),
+      icon: <ListChecks aria-hidden="true" />,
+      onClick: () => { onUncheckAllTasks?.(); onClose(); },
+    });
+  }
+  if (showDeleteCheckedRow) {
+    taskItems.push({
+      key: 'deleteChecked',
+      label: t('noteOptionsMenu.deleteCheckedTasks'),
+      icon: <Broom aria-hidden="true" />,
+      onClick: () => { onDeleteCheckedTasks?.(); onClose(); },
+    });
+  }
+  if (showSortTasksRow) {
+    taskItems.push({
+      key: 'sortTasks',
+      label: t('noteOptionsMenu.sortTasksByStatus'),
+      icon: <SortAscending aria-hidden="true" />,
+      onClick: () => { onSortTasksByStatus?.(); onClose(); },
+    });
+  }
+
+  const leftGroups: NoteMenuGroup[] = [
+    ...(designItems.length > 0 ? [{ key: 'design', label: t('notes:settings.appearanceLabel'), items: designItems }] : []),
+    ...(organizeItems.length > 0 ? [{ key: 'organize', label: t('noteOptionsMenu.groupOrganize'), items: organizeItems }] : []),
+  ];
+  const rightGroups: NoteMenuGroup[] = [
+    ...(toolsItems.length > 0 ? [{ key: 'tools', label: t('common:hotkeys.groups.drawTools'), items: toolsItems }] : []),
+    ...(taskItems.length > 0 ? [{ key: 'tasks', label: t('shell:tagsRail.tasks'), items: taskItems }] : []),
+  ];
+  const hasTwoCols = leftGroups.length > 0 && rightGroups.length > 0;
+  const allGroups = [...leftGroups, ...rightGroups];
+
+  const mainFooter = !isTrash && view === 'main' ? (
+    <div className="px-3 py-2.5 bg-surface-1/60 flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => setView('details')}
+        className={`${SETTINGS_BTN} flex-1 min-w-[9rem] !justify-between bg-surface-2 !px-2.5 text-pn-soft`}
+      >
+        <span className="flex items-center gap-1.5 min-w-0">
+          <Info className="shrink-0 text-pn-muted" aria-hidden="true" />
+          <span className="truncate">{t('noteOptionsMenu.details')}</span>
+          <span className="hidden sm:inline text-small text-pn-muted shrink-0">· {formatBytes(bytes)}</span>
+        </span>
+        <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />
+      </button>
+      {!isTemplate && onToggleArchive && (
+        <button
+          type="button"
+          onClick={() => { onToggleArchive(); onClose(); }}
+          className={`${SETTINGS_BTN} shrink-0 bg-surface-2 !px-2.5`}
+        >
+          <span className="shrink-0 text-accent">{iconArchive(note.archived === 1, 16)}</span>
+          <span>{note.archived === 1 ? t('shell:contextMenu.unarchive') : t('shell:contextMenu.archive')}</span>
+        </button>
+      )}
+      {onTrash && (
+        <button
+          type="button"
+          title={!isTouchOnly() ? keyText('moveToTrash') : undefined}
+          onClick={() => { onTrash(); onClose(); }}
+          className={`${SETTINGS_BTN_DANGER} shrink-0 !px-2.5`}
+        >
+          <Trash className="shrink-0" aria-hidden="true" />
+          <span>{t('common:actions.delete')}</span>
+        </button>
+      )}
+    </div>
+  ) : undefined;
+
   return (
     <OptionsMenu
       anchorRef={anchorRef}
@@ -273,7 +538,16 @@ export function NoteOptionsMenu({
       view={view}
       onClose={onClose}
       onEscape={() => (view === 'main' ? onClose() : setView('main'))}
-      className={view === 'convert' ? CONVERT_WIDTH : view === 'color' ? COLOR_MENU_WIDTH : 'w-80'}
+      className={
+        view === 'convert'
+          ? CONVERT_WIDTH
+          : view === 'color'
+            ? COLOR_MENU_WIDTH
+            : !isTrash && view === 'main' && hasTwoCols
+              ? 'w-[34rem]'
+              : 'w-80'
+      }
+      footer={mainFooter}
     >
       {/* Find-in-note deliberately does NOT live here: the magnifier sits in
           the editor's corner, on every note long enough to search. Find AND
@@ -338,6 +612,13 @@ export function NoteOptionsMenu({
             {...(onOpenColorSettings ? { onOpenSettings: () => { onClose(); onOpenColorSettings(); } } : {})}
           />
         </>
+      ) : view === 'font' && onSetNoteFont ? (
+        <>
+          <BackRow title={tEditor('toolbar.font')} onBack={() => setView('main')} />
+          <div className="px-3 py-2.5">
+            <NoteFontPicker noteFont={noteFont} onSetNoteFont={onSetNoteFont} />
+          </div>
+        </>
       ) : view === 'schedule' && (onSetJournalDate || onSetNoteDate) && schedule ? (
         <Suspense fallback={null}>
           <ScheduleViewLazy
@@ -394,11 +675,11 @@ export function NoteOptionsMenu({
         </>
       ) : (
         <>
-          {/* The three actions reached for most, as big targets. Share joins
+          {/* The most-used actions as framed tiles at the top. Share joins
               them only where the header hides its own copy (zen, a compact
               header), because two copies at one width would read as one
               control drawn twice. */}
-          <div className="flex items-stretch p-1.5">
+          <div className="flex items-stretch gap-1.5 p-2.5">
             {onToggleStar && (
               <StripButton
                 label={note.starred === 1 ? t('shell:contextMenu.unpin') : t('shell:contextMenu.pin')}
@@ -431,236 +712,115 @@ export function NoteOptionsMenu({
             )}
           </div>
 
-          {color && onSetColor && (
-            <Group>
-              <ActionItem
-                label={t('noteOptionsMenu.color')}
-                icon={<Palette aria-hidden="true" />}
-                value={
-                  <span className="inline-flex items-center gap-2 min-w-0">
-                    <span
-                      aria-hidden
-                      className="shrink-0 w-4 h-4 rounded-full border border-divider"
-                      style={shownColor === NOTE_NO_COLOR ? undefined : { background: `var(--pn-label-${shownColor}-ink)` }}
+          {isPhone ? (
+            <div className="p-3 space-y-3">
+              {allGroups.map((group) => (
+                <div key={group.key}>
+                  <SectionEyebrow className="px-1 pb-1.5">{group.label}</SectionEyebrow>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {group.items.map((item) => (
+                      <NoteMenuTile key={item.key} item={item} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className={hasTwoCols ? 'grid grid-cols-2 divide-x divide-divider rtl:divide-x-reverse' : ''}>
+              {leftGroups.length > 0 && (
+                <div className="p-2 space-y-2.5 min-w-0">
+                  {leftGroups.map((group) => (
+                    <NoteMenuColumnGroup key={group.key} group={group} />
+                  ))}
+                </div>
+              )}
+              {rightGroups.length > 0 && (
+                <div className="p-2 space-y-2.5 min-w-0">
+                  {rightGroups.map((group) => (
+                    <NoteMenuColumnGroup key={group.key} group={group} />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {(showSpellRow || !isTemplate) && (
+            isPhone ? (
+              <Group>
+                {showSpellRow && (
+                  <ToggleItem
+                    label={t('noteOptionsMenu.spellCheck')}
+                    icon={<TextAUnderline aria-hidden="true" />}
+                    checked={spellcheck.on}
+                    onClick={spellcheck.onToggle}
+                  />
+                )}
+                {!isTemplate && (
+                  <>
+                    <ToggleItem
+                      label={t('notes:noteRow.readOnly')}
+                      icon={<PencilSimpleSlash aria-hidden="true" />}
+                      checked={note.locked === 1}
+                      pro={!isPro}
+                      onClick={act.toggleLock}
                     />
-                    <span className="truncate">{colorName}</span>
-                  </span>
-                }
-                chevron
-                onClick={() => setView('color')}
-              />
-              {onPickIcon && (
-                <ActionItem
-                  label={t('noteOptionsMenu.icon')}
-                  icon={<Shapes aria-hidden="true" />}
-                  pro={!isPro}
-                  value={iconPaths ? <PathGlyph paths={iconPaths} size={16} className="text-pn-soft" /> : undefined}
-                  onClick={() => { onClose(); onPickIcon(); }}
-                />
-              )}
-            </Group>
-          )}
-
-          {onAddLocation && (
-            <Group>
-              <ActionItem
-                label={t('notes:location.add')}
-                icon={<MapPin aria-hidden="true" />}
-                onClick={() => { onClose(); onAddLocation(); }}
-              />
-            </Group>
-          )}
-
-          {(showModeRow || onFullScreen || showReplaceRow || showSpellRow || showTaskRows || onTranslate || (toolbar && !isTrash)) && (
-            <Group>
-              {toolbar && !isTrash && (
-                <ToggleItem
-                  label={t('notes:editor.showToolbar')}
-                  icon={<MarkdownLogo aria-hidden="true" />}
-                  checked={toolbar.on}
-                  onClick={toolbar.onToggle}
-                />
-              )}
-              {showModeRow && (
-                <ActionItem
-                  label={editorMode === 'markdown' ? t('notes:editor.showFormatted') : t('editor:formatBar.items.markdownView')}
-                  // The glyph names the DESTINATION, so it changes with the label.
-                  icon={editorMode === 'markdown' ? <TextAa aria-hidden="true" /> : <ArticleMedium aria-hidden="true" />}
-                  shortcut={keyText('markdownView')}
-                  onClick={() => { onToggleEditorMode?.(); onClose(); }}
-                />
-              )}
-              {onFullScreen && (
-                <ActionItem
-                  label={t('notes:drawing.fullScreen')}
-                  icon={<ArrowsOut aria-hidden="true" />}
-                  shortcut={keyText('fullScreen')}
-                  onClick={() => { onFullScreen(); onClose(); }}
-                />
-              )}
-              {showReplaceRow && (
-                <ActionItem
-                  label={t('common:palette.commands.findReplace')}
-                  icon={<Swap aria-hidden="true" />}
-                  pro={!isPro}
-                  shortcut={keyText('findReplace')}
-                  onClick={() => { onFindReplace?.(); onClose(); }}
-                />
-              )}
-              {showSpellRow && (
-                <ToggleItem
-                  label={t('noteOptionsMenu.spellCheck')}
-                  icon={<TextAUnderline aria-hidden="true" />}
-                  checked={spellcheck.on}
-                  onClick={spellcheck.onToggle}
-                />
-              )}
-              {onTranslate && (
-                <ActionItem
-                  label={t('notes:translate.action')}
-                  icon={<Translate aria-hidden="true" />}
-                  pro={!isPro}
-                  onClick={() => { onClose(); onTranslate(); }}
-                />
-              )}
-              {showUncheckRow && (
-                <ActionItem
-                  label={t('noteOptionsMenu.uncheckAllTasks')}
-                  icon={<ListChecks aria-hidden="true" />}
-                  onClick={() => { onUncheckAllTasks?.(); onClose(); }}
-                />
-              )}
-              {showDeleteCheckedRow && (
-                <ActionItem
-                  label={t('noteOptionsMenu.deleteCheckedTasks')}
-                  icon={<Broom aria-hidden="true" />}
-                  onClick={() => { onDeleteCheckedTasks?.(); onClose(); }}
-                />
-              )}
-              {showSortTasksRow && (
-                <ActionItem
-                  label={t('noteOptionsMenu.sortTasksByStatus')}
-                  icon={<SortAscending aria-hidden="true" />}
-                  onClick={() => { onSortTasksByStatus?.(); onClose(); }}
-                />
-              )}
-            </Group>
-          )}
-
-          <Group>
-            {showPriorityRow && (
-              <ActionItem
-                label={t('quickAdd.syntax.priority.label')}
-                icon={<Flag weight={itemPriority ? 'fill' : 'bold'} className={itemPriority === 1 ? 'text-danger' : itemPriority === 2 ? 'text-warning' : itemPriority === 3 ? 'text-accent' : undefined} aria-hidden="true" />}
-                value={itemPriority ? taskPriorityLabel(itemPriority) : t('noteOptionsMenu.colorNone')}
-                chevron
-                onClick={() => setView('priority')}
-              />
-            )}
-            {onSetJournalDate && !isTrash && dated === 'entry' && (
-              <ActionItem
-                label={t('noteOptionsMenu.entryDate')}
-                icon={<Calendar aria-hidden="true" />}
-                value={scheduleValue(noteSchedule, formatInstant(dayAtNoon(entryDayOf(note)), 'tile'))}
-                chevron
-                onClick={() => setView('schedule')}
-              />
-            )}
-            {onSetNoteDate && !isTrash && dated === 'schedule' && (
-              <ActionItem
-                label={t('noteOptionsMenu.schedule')}
-                icon={<Calendar aria-hidden="true" />}
-                value={noteDay ? scheduleValue(noteSchedule, formatInstant(dayAtNoon(noteDay), 'tile')) : t('noteOptionsMenu.noDate')}
-                chevron
-                onClick={() => setView('schedule')}
-              />
-            )}
-            {onMoveToFolder && (
-              <ActionItem
-                label={t('shell:contextMenu.moveToFolder')}
-                icon={<Folder aria-hidden="true" />}
-                pro={!isPro}
-                onClick={act.moveToFolder}
-              />
-            )}
-            {spaceMove && (
-              <ActionItem
-                label={spaceMove.label}
-                icon={spaceMove.icon}
-                pro={!isPro}
-                onClick={() => { onClose(); spaceMove.run([note.id]); }}
-              />
-            )}
-            <ActionItem
-              label={t('noteOptionsMenu.noteHistory')}
-              icon={<ClockCounterClockwise aria-hidden="true" />}
-              pro={!isPro}
-              disabled={unlocked && !onOpenHistory}
-              value={unlocked && !onOpenHistory ? t('noteOptionsMenu.comingSoon') : undefined}
-              onClick={act.openHistory}
-            />
-            {showConvertRow && (
-              <ActionItem
-                label={t('noteOptionsMenu.convertTo')}
-                icon={<Repeat aria-hidden="true" />}
-                chevron
-                onClick={() => setView('convert')}
-              />
-            )}
-          </Group>
-
-          <Group>
-            <ToggleItem
-              label={t('notes:noteRow.readOnly')}
-              icon={<PencilSimpleSlash aria-hidden="true" />}
-              checked={note.locked === 1}
-              pro={!isPro}
-              onClick={act.toggleLock}
-            />
-            <ToggleItem
-              label={t('noteOptionsMenu.protect')}
-              icon={<Shield aria-hidden="true" />}
-              checked={note.pinProtected === 1}
-              pro={!isPro}
-              onClick={act.toggleProtect}
-            />
-            {onLockProtected && (
-              <ActionItem
-                label={t('notes:editor.lockNow')}
-                icon={<LockSimple aria-hidden="true" />}
-                onClick={() => { onClose(); onLockProtected(); }}
-              />
-            )}
-            {onToggleArchive && (
-              <ActionItem
-                label={note.archived === 1 ? t('shell:contextMenu.unarchive') : t('shell:contextMenu.archive')}
-                icon={iconArchive(note.archived === 1, 16)}
-                onClick={() => { onToggleArchive(); onClose(); }}
-              />
-            )}
-          </Group>
-
-          <Group>
-            <ActionItem
-              label={t('noteOptionsMenu.details')}
-              icon={<Info aria-hidden="true" />}
-              tone="muted"
-              value={formatBytes(bytes)}
-              chevron
-              onClick={() => setView('details')}
-            />
-          </Group>
-
-          {onTrash && (
-            <Group>
-              <ActionItem
-                label={t('common:actions.delete')}
-                icon={<Trash aria-hidden="true" />}
-                tone="danger"
-                shortcut={keyText('moveToTrash')}
-                onClick={() => { onTrash(); onClose(); }}
-              />
-            </Group>
+                    <ToggleItem
+                      label={t('noteOptionsMenu.protect')}
+                      icon={<Shield aria-hidden="true" />}
+                      checked={note.pinProtected === 1}
+                      pro={!isPro}
+                      onClick={act.toggleProtect}
+                    />
+                    {onLockProtected && (
+                      <ActionItem
+                        label={t('notes:editor.lockNow')}
+                        icon={<LockSimple aria-hidden="true" />}
+                        onClick={() => { onClose(); onLockProtected(); }}
+                      />
+                    )}
+                  </>
+                )}
+              </Group>
+            ) : (
+              <div className="px-3 py-2 flex flex-wrap items-center gap-1.5 bg-surface-1/40">
+                {showSpellRow && (
+                  <TogglePill
+                    label={t('noteOptionsMenu.spellCheck')}
+                    icon={<TextAUnderline aria-hidden="true" />}
+                    checked={spellcheck.on}
+                    onClick={spellcheck.onToggle}
+                  />
+                )}
+                {!isTemplate && (
+                  <>
+                    <TogglePill
+                      label={t('notes:noteRow.readOnly')}
+                      icon={<PencilSimpleSlash aria-hidden="true" />}
+                      checked={note.locked === 1}
+                      pro={!isPro}
+                      onClick={act.toggleLock}
+                    />
+                    <TogglePill
+                      label={t('noteOptionsMenu.protect')}
+                      icon={<Shield aria-hidden="true" />}
+                      checked={note.pinProtected === 1}
+                      pro={!isPro}
+                      onClick={act.toggleProtect}
+                    />
+                    {onLockProtected && (
+                      <button
+                        type="button"
+                        onClick={() => { onClose(); onLockProtected(); }}
+                        className={`${SETTINGS_CARD} ${SETTINGS_CARD_REST} bg-track/55 shrink-0 !py-1.5 !px-2.5 text-small font-medium text-pn ${TOUCH_ROW}`}
+                      >
+                        <span className="shrink-0 text-accent"><LockSimple aria-hidden="true" /></span>
+                        <span>{t('notes:editor.lockNow')}</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )
           )}
         </>
       )}
@@ -712,7 +872,7 @@ function NoteColorPanel({
         <button
           type="button"
           onClick={() => onSetColor(null)}
-          className="mt-2 -ms-2 text-compact font-medium px-2 py-1 [@media(hover:none)]:min-h-11 rounded-md text-accent hover:bg-accent/10 focus-visible:bg-accent/10 outline-none transition"
+          className={`mt-2 -ms-2 text-compact font-medium px-2 py-1 ${TOUCH_HIT_Y} rounded-md text-accent hover:bg-accent/10 focus-visible:bg-accent/10 outline-none transition`}
         >
           {t('noteOptionsMenu.colorUseDefault')}
         </button>
@@ -736,9 +896,132 @@ function NoteColorPanel({
   );
 }
 
-/** The touch floor of the look picker's swatches, which a finger picks from. */
+type NoteMenuEntry = {
+  key: string;
+  label: ReactNode;
+  icon: ReactNode;
+  value?: ReactNode;
+  pro?: boolean;
+  shortcut?: string;
+  chevron?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+};
 
-/** One cell in the strip: a 20px glyph over its own label. */
+type NoteMenuGroup = {
+  key: string;
+  label: string;
+  items: NoteMenuEntry[];
+};
+
+function NoteMenuColumnGroup({ group }: { group: NoteMenuGroup }) {
+  return (
+    <div>
+      <SectionEyebrow className="px-2 pb-1">{group.label}</SectionEyebrow>
+      <div className="space-y-0.5">
+        {group.items.map((item) => (
+          <NoteMenuRow key={item.key} item={item} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** One row inside the desktop/tablet 2-column menu: compact for mouse, 44px on touch. */
+function NoteMenuRow({ item }: { item: NoteMenuEntry }) {
+  return (
+    <button
+      type="button"
+      onClick={item.onClick}
+      disabled={item.disabled}
+      className={`w-full flex items-center gap-2.5 px-2 py-1.5 min-h-8 ${TOUCH_ROW} rounded-md text-start text-body text-pn hover:bg-track/70 focus-visible:bg-track/70 outline-none transition disabled:opacity-45 disabled:cursor-not-allowed`}
+    >
+      <span className="shrink-0 text-accent">{item.icon}</span>
+      <span className="flex-1 min-w-0 truncate">{item.label}</span>
+      {item.pro && (
+        <span className="shrink-0 inline-flex items-center">
+          <IconUpgrade size={13} />
+        </span>
+      )}
+      {item.shortcut && !isTouchOnly() && (
+        <span dir="ltr" className="shrink-0 inline-flex"> {/* rtl-ok: modifier-key sequence never reorders */}
+          <Kbd>{item.shortcut}</Kbd>
+        </span>
+      )}
+      {item.value !== undefined && (
+        <span className="shrink min-w-0 max-w-[44%] text-small text-pn-muted truncate">
+          {item.value}
+        </span>
+      )}
+      {item.chevron && <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** One framed 2-column tile inside the phone bottom sheet (matches ShareMenu's FormatTile). */
+function NoteMenuTile({ item }: { item: NoteMenuEntry }) {
+  return (
+    <button
+      type="button"
+      onClick={item.onClick}
+      disabled={item.disabled}
+      className={`${SETTINGS_CARD} ${SETTINGS_CARD_REST} bg-track/55 min-h-11 !px-2.5 !py-2 !gap-2 last:odd:col-span-2 outline-none disabled:opacity-45 disabled:cursor-not-allowed`}
+    >
+      <span className="shrink-0 text-accent">{item.icon}</span>
+      <span className="flex-1 min-w-0 leading-snug">
+        <span className="flex items-center gap-1 min-w-0">
+          <span className="text-small font-medium text-pn">{item.label}</span>
+          {item.pro && (
+            <span className="shrink-0 inline-flex items-center">
+              <IconUpgrade size={12} />
+            </span>
+          )}
+        </span>
+        {item.value !== undefined && (
+          <span className="block truncate text-meta text-pn-muted mt-0.5">{item.value}</span>
+        )}
+      </span>
+      {item.chevron && <CaretRight className="shrink-0 text-pn-muted" aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** Framed toggle pill for the desktop/tablet bottom toggle strip. */
+function TogglePill({
+  label,
+  icon,
+  checked,
+  pro,
+  onClick,
+}: {
+  label: string;
+  icon: ReactNode;
+  checked: boolean;
+  pro?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={onClick}
+      className={`${SETTINGS_CARD} ${checked ? SETTINGS_CARD_ON : SETTINGS_CARD_REST} bg-track/55 flex-auto min-w-fit !justify-between !gap-2.5 !px-2.5 !py-1.5 ${TOUCH_ROW} outline-none`}
+    >
+      <span className="flex items-center gap-1.5 min-w-0">
+        <span className="shrink-0 text-accent">{icon}</span>
+        <span className="whitespace-nowrap text-small font-medium text-pn">{label}</span>
+        {pro && (
+          <span className="shrink-0 inline-flex items-center">
+            <IconUpgrade size={12} />
+          </span>
+        )}
+      </span>
+      <ToggleTrack checked={checked} />
+    </button>
+  );
+}
+
+/** One cell in the quick-action strip: a framed tile with a 20px glyph over its label. */
 function StripButton({
   label,
   icon,
@@ -764,15 +1047,10 @@ function StripButton({
       disabled={disabled}
       title={title}
       aria-pressed={pressed}
-      className="flex-1 min-w-0 min-h-11 flex flex-col items-center justify-center gap-1 rounded-lg py-2 hover:bg-surface-1 focus-visible:bg-surface-1 outline-none transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+      className={`${SETTINGS_CARD} ${pressed ? SETTINGS_CARD_ON : SETTINGS_CARD_REST} bg-track/55 flex-1 min-w-0 min-h-11 !flex-col !items-center !justify-center !gap-1 !px-1.5 !py-2 outline-none disabled:opacity-40 disabled:cursor-not-allowed`}
     >
       <span className={TONE_TEXT[tone]}>{icon}</span>
-      {/* Four cells across a 320px menu leave ~77px each, which fits the
-          longest of these words in the languages we ship (German's
-          "Duplizieren" measures 59px at this size). Keep any new strip
-          label to one short word. break-words is the safety net, not the
-          plan: a mid-word break here looks like a bug. */}
-      <span className="w-full text-small leading-tight text-center break-words text-pn">
+      <span className="w-full text-small leading-tight text-center break-words font-medium text-pn">
         {label}
       </span>
     </button>

@@ -9,6 +9,7 @@ import { activeMatchRange } from './editorSearch';
 import { canPersistNoteFolds, readNoteFolds, writeNoteFolds } from './editorPrefs';
 import { fnv1a } from './noteShortcut';
 import { textDirection } from './textDirection';
+import { isCompletedFoldCallout } from './calloutKeywords';
 
 /**
  * Heading and list folds (GitHub #727). A top-level heading folds every block
@@ -92,7 +93,13 @@ export function foldablesOf(doc: PMNode): Foldable[] {
     if (node.type.name === 'heading') {
       const level = node.attrs['level'] as number;
       let j = i + 1;
-      while (j < top.length && !(top[j]!.node.type.name === 'heading' && (top[j]!.node.attrs['level'] as number) <= level)) j++;
+      while (
+        j < top.length &&
+        !(top[j]!.node.type.name === 'heading' && (top[j]!.node.attrs['level'] as number) <= level) &&
+        !(top[j]!.node.type.name === 'callout' && isCompletedFoldCallout(top[j]!.node.attrs['type'], top[j]!.node.attrs['meta']))
+      ) {
+        j++;
+      }
       if (j > i + 1 && keyText(node)) {
         const last = top[j - 1]!;
         out.push({
@@ -180,6 +187,7 @@ class FoldGutter {
   private lastLayout: { ox: number; oy: number; vw: number; vh: number; tailBottom: number } | null = null;
   private lastFoldRev = -1;
   private lastStructRev = -1;
+  private selecting = false;
   private touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
 
   constructor(private view: EditorView) {
@@ -188,7 +196,12 @@ class FoldGutter {
     view.dom.parentElement?.insertBefore(this.layer, view.dom);
     this.scope = view.dom.closest<HTMLElement>('[data-pane="editor"]') ?? view.dom.parentElement;
     document.addEventListener('pointermove', this.onMove, { passive: true });
+    document.addEventListener('pointerdown', this.onSelectStart, true);
     document.documentElement.addEventListener('pointerleave', this.onOut);
+    window.addEventListener('mouseup', this.onSelectEnd, true);
+    window.addEventListener('pointercancel', this.onSelectEnd, true);
+    window.addEventListener('dragend', this.onSelectEnd, true);
+    window.addEventListener('blur', this.onSelectEnd);
     view.dom.addEventListener('scroll', this.scheduleDirty, { passive: true });
     view.dom.addEventListener('focus', this.onFocus);
     view.dom.addEventListener('blur', this.onFocus);
@@ -213,7 +226,12 @@ class FoldGutter {
     cancelAnimationFrame(this.moveFrame);
     this.resize?.disconnect();
     document.removeEventListener('pointermove', this.onMove);
+    document.removeEventListener('pointerdown', this.onSelectStart, true);
     document.documentElement.removeEventListener('pointerleave', this.onOut);
+    window.removeEventListener('mouseup', this.onSelectEnd, true);
+    window.removeEventListener('pointercancel', this.onSelectEnd, true);
+    window.removeEventListener('dragend', this.onSelectEnd, true);
+    window.removeEventListener('blur', this.onSelectEnd);
     this.view.dom.removeEventListener('scroll', this.scheduleDirty);
     this.view.dom.removeEventListener('focus', this.onFocus);
     this.view.dom.removeEventListener('blur', this.onFocus);
@@ -233,7 +251,28 @@ class FoldGutter {
     this.frame = requestAnimationFrame(() => this.draw());
   };
 
+  // Chromium hit-tests siblings before `.ProseMirror` while dragging a text
+  // selection: crossing a `.pn-fold-toggle` button makes the selection jump to
+  // the top of the note (#1120). Making the gutter pass pointer events through
+  // while a non-gutter press is held keeps the selection anchored to the text,
+  // and restoring on `mouseup` (not `pointerup`) keeps it suppressed while the
+  // browser finalizes the selection on release.
+  private setSelecting(active: boolean) {
+    if (this.selecting === active) return;
+    this.selecting = active;
+    this.layer.style.pointerEvents = active ? 'none' : '';
+  }
+
+  private onSelectStart = (e: PointerEvent) => {
+    if (e.button !== 0 || e.pointerType === 'touch' || !this.entries.size) return;
+    if (e.target instanceof Node && this.layer.contains(e.target)) return;
+    this.setSelecting(true);
+  };
+
+  private onSelectEnd = () => this.setSelecting(false);
+
   private onMove = (e: PointerEvent) => {
+    if (this.selecting && (e.buttons & 1) === 0) this.setSelecting(false);
     if (e.pointerType !== 'mouse' || !this.entries.size) return;
     // Ignore pointer moves outside the editor pane (e.g. sweeping the sidebar
     // or note list) so they never schedule frames or force editor layout reads.

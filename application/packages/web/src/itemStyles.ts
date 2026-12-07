@@ -29,9 +29,10 @@ export type ItemStyles = Record<string, ItemStyle>;
 /** `notes` is the switch "Show on notes" of a folder or a tag: `NOTES_ON`
  *  while on, a reset while off. Spec: docs/internal/specs/folder-tag-icons.md (section 4.11) */
 export type LookAttr = 'icon' | 'color' | 'notes';
-/** Every register an entry can hold. `space` sits on a root folder only;
- *  spaces.ts reads it. */
-type StyleAttr = LookAttr | 'space';
+/** Every register an entry can hold. `space` sits on a root folder or a
+ *  subscribed calendar (`spaces.ts`); `paused` sits on a subscribed calendar
+ *  (`calendarFeeds.ts`). */
+type StyleAttr = LookAttr | 'space' | 'paused';
 export interface Look {
   icon: string | null;
   color: string | null;

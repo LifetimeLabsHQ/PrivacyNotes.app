@@ -7,7 +7,7 @@
 //! to pull via `bridge_take`, and returns the web view's reply via
 //! `bridge_reply`. All policy and note data live in the web view host.
 //!
-//! Spec: docs/internal/plans/cli-local-access.md (section 4)
+//! Spec: docs/internal/specs/cli-local-access.md (section 4)
 
 use std::collections::{HashMap, VecDeque};
 use std::fs;
@@ -24,10 +24,10 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::{oneshot, Notify, Semaphore};
 
-/// Protocol version spoken by this bridge. Spec: docs/internal/plans/cli-local-access.md (4.3)
+/// Protocol version spoken by this bridge. Spec: docs/internal/specs/cli-local-access.md (4.3)
 pub const PROTOCOL_VERSION: u32 = 1;
-/// Max UTF-8 line length in bytes (request or reply): 4 MiB.
-pub const MAX_LINE_BYTES: usize = 4 * 1024 * 1024;
+/// Max UTF-8 line length in bytes (request or reply): 16 MiB.
+pub const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
 /// Max concurrent client connections; a 9th is closed immediately.
 pub const MAX_CONNECTIONS: usize = 8;
 /// Timeout for each client line (hello, request).
@@ -351,12 +351,12 @@ fn hmac_tag(key: &[u8; 32], parts: &[&[u8]]) -> hmac::Tag {
 }
 
 fn verify_hmac(key: &[u8; 32], parts: &[&[u8]], mac: &[u8]) -> bool {
-    let mut msg = Vec::new();
-    for p in parts {
-        msg.extend_from_slice(p);
-    }
+    // Stream all parts without cloning a 16 MiB buffer, then compare the 32-byte
+    // tag in constant time via ring's audited double-HMAC verification.
+    let tag = hmac_tag(key, parts);
     let k = hmac::Key::new(hmac::HMAC_SHA256, key);
-    hmac::verify(&k, &msg, mac).is_ok()
+    let expected = hmac::sign(&k, tag.as_ref());
+    hmac::verify(&k, mac, expected.as_ref()).is_ok()
 }
 
 fn server_proof(key: &[u8; 32], cn: &str, sn: &str) -> String {
@@ -1297,6 +1297,22 @@ mod tests {
             let line = match read_bounded_line(&mut reader, 4096, Duration::from_secs(1)).await {
                 ReadLineOutcome::Line(l) => l,
                 _ => panic!("expected too_large"),
+            };
+            assert!(line.contains(r#""code":"too_large""#));
+            srv.await.unwrap();
+        }
+
+        // Unauthenticated line 1 (hello) stays capped at 4096 bytes even though MAX_LINE_BYTES is 16 MiB.
+        assert_eq!(MAX_LINE_BYTES, 16 * 1024 * 1024);
+        {
+            let (mut client, server) = tokio::io::duplex(16384);
+            let srv = tokio::spawn(handle_connection(core.clone(), server));
+            let huge_hello = format!(r#"{{"v":1,"cn":"{}"}}"#, "a".repeat(5000));
+            let _ = write_line(&mut client, &huge_hello).await;
+            let mut reader = BufReader::new(client);
+            let line = match read_bounded_line(&mut reader, 4096, Duration::from_secs(1)).await {
+                ReadLineOutcome::Line(l) => l,
+                _ => panic!("expected too_large for oversized hello"),
             };
             assert!(line.contains(r#""code":"too_large""#));
             srv.await.unwrap();

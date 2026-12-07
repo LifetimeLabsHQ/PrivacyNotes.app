@@ -176,7 +176,7 @@ export interface RestoreResult {
   missing: number;
   /** Note versions that did not open, or are bound to another note. */
   unopened: number;
-  /** Pictures and files the notes name that the storage does not hold or that did not open. */
+  /** Pictures and files the notes name that the storage does not hold, that did not open, or that are over the app's read cap. */
   filesMissing: number;
   /**
    * The account changed its phrase at some time: a list hands on an older key, or the folder is not the phrase's
@@ -185,11 +185,14 @@ export interface RestoreResult {
   phraseChanged: boolean;
 }
 
-/** A secret the storage refuses, or a session the app no longer holds: asking again changes nothing. */
+/**
+ * A secret the storage refuses, a session the app no longer holds, or an object over the app's read cap
+ * (`too-large`, `MAX_OBJECT_BYTES` in send.rs): asking again changes nothing.
+ */
 function final(err: RestoreReadError): boolean {
   return err.code === 'SignatureDoesNotMatch' || err.code === 'InvalidAccessKeyId' || err.code === 'AccessDenied'
     || err.status === 401 || err.status === 403
-    || ['no-session', 'time-up', 'no-folder', 'bad-account', 'bad-name', 'wrong-kind', 'bad-request', 'bad-answer', 'refused-address', 'certificate'].includes(err.code);
+    || ['no-session', 'time-up', 'no-folder', 'bad-account', 'bad-name', 'wrong-kind', 'bad-request', 'bad-answer', 'refused-address', 'certificate', 'too-large'].includes(err.code);
 }
 
 /** One read, asked again when the storage did not answer; a failure that stays ends the restore. */
@@ -286,6 +289,13 @@ function keysFor(pool: KeyPool, epoch: number | undefined): Uint8Array[] {
   const out: Uint8Array[] = [pool.current];
   for (const [, key] of [...pool.ring].sort((a, b) => b[0] - a[0])) if (!out.some((k) => sameKey(k, key))) out.push(key);
   return out;
+}
+
+/** A file in the chunked format (format 2, chunkedBlob.ts), opened whole with the checks the app's ranged reader makes; null when it is none or does not open. */
+async function openFormat2(sealed: Uint8Array, uuid: string, keys: Uint8Array[]): Promise<Uint8Array | null> {
+  const { CHUNKED_TRAILER_BYTES, openChunkedBlob, tryParseChunkedTrailer } = await import('@notes/shared/chunked-blob');
+  if (!tryParseChunkedTrailer(sealed.subarray(Math.max(0, sealed.length - CHUNKED_TRAILER_BYTES)), sealed.length)) return null;
+  return openWith(keys, (key) => openChunkedBlob(sealed, key, uuid));
 }
 
 function openWith<T>(keys: Uint8Array[], open: (key: Uint8Array) => T): T | null {
@@ -696,8 +706,14 @@ export async function restoreVault(
     };
     const fetchFile = async ({ uuid, image }: { uuid: string; image: boolean }): Promise<void> => {
       halt();
-      const sealed = await read(() => store.getFile(account, uuid));
-      const opened = sealed && openWith(keysFor(pool, undefined), (key) => decryptBlob(sealed, key));
+      // A file over the app's read cap stays in the storage: it is counted with the files not brought here, and the
+      // restore goes on. The same answer to any other read still ends the restore.
+      const sealed = await read(() => store.getFile(account, uuid)).catch((err: unknown) => {
+        if (err instanceof RestoreError && err.code === 'too-large') return null;
+        throw err;
+      });
+      const keys = keysFor(pool, undefined);
+      const opened = sealed && (openWith(keys, (key) => decryptBlob(sealed, key)) ?? (image ? null : await openFormat2(sealed, uuid, keys)));
       let kept = false;
       if (opened && image) {
         const data = openedImageBytes(uuid, opened);

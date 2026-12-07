@@ -10,7 +10,7 @@ import { ForgotPinLink, PinRecoveryForm } from './PinRecoveryForm';
 import { signInStamp, signedOutSince } from './liveSignIn';
 import { saveCredential, type UserSettings } from './userSettings';
 import { executeDuressWipe } from './duressWipe';
-import { Button, Callout, Divider, GateCard, Modal, ModalFooter, SectionEyebrow } from './ui';
+import { Button, ButtonRow, Callout, Divider, GateCard, Modal, ModalFooter, SectionEyebrow } from './ui';
 
 /**
  * Inline gate for protected notes. Renders in the editor pane when
@@ -264,16 +264,16 @@ function BiometricMode({
   const controls = (
     <>
       <div className="flex flex-col gap-2">
-        <div className="flex gap-2">
+        <ButtonRow>
           {onCancel && !removing && (
-            <Button action="cancel" onClick={onCancel} className="md:hidden flex-1" />
+            <Button action="cancel" onClick={onCancel} className="md:hidden w-full" />
           )}
           <Button
             variant={removing ? 'danger' : 'primary'}
             icon={removing ? <ShieldSlash aria-hidden="true" /> : <Fingerprint aria-hidden="true" />}
             onClick={() => void run(done)}
             disabled={busy}
-            className="flex-1"
+            className="w-full"
           >
             {busy
               ? t('security:lockScreen.verifying')
@@ -283,7 +283,7 @@ function BiometricMode({
                   ? t('protectedGate.verifyAndExport')
                   : t('security:lockScreen.unlock')}
           </Button>
-        </div>
+        </ButtonRow>
         {showPinFallback && (
           <Button variant="secondary" icon={<Lock aria-hidden="true" />} onClick={onUsePin} className="w-full">
             {pinKind === 'passcode' ? t('protectedGate.usePasscodeInstead') : t('protectedGate.usePinInstead')}
@@ -299,11 +299,11 @@ function BiometricMode({
               <Button action="cancel" onClick={() => { setErr(null); onCancelRemove?.(); }} className="w-full" />
             ) : (
               <Button
-                variant="danger"
+                variant="secondary"
                 icon={<ShieldSlash aria-hidden="true" />}
                 onClick={() => { onStartRemove?.(); void run(onRemoveProtection!); }}
                 disabled={busy}
-                className="w-full"
+                className="w-full hover:!text-danger"
               >
                 {t('protectedGate.disableProtection')}
               </Button>
@@ -489,16 +489,16 @@ function VerifyMode({
         </p>
       )}
       <div className="flex flex-col gap-2">
-        <div className="flex gap-2">
+        <ButtonRow>
           {onCancel && !removing && (
-            <Button action="cancel" onClick={onCancel} className="md:hidden flex-1" />
+            <Button action="cancel" onClick={onCancel} className="md:hidden w-full" />
           )}
           <Button
             variant={removing ? 'danger' : 'primary'}
             icon={removing ? <ShieldSlash aria-hidden="true" /> : <LockKeyOpen aria-hidden="true" />}
             onClick={() => void submit(value)}
             disabled={!secretReady(kind, value) || disabled}
-            className="flex-1"
+            className="w-full"
           >
             {busy
               ? t('security:lockScreen.checking')
@@ -506,7 +506,7 @@ function VerifyMode({
                 ? t('protectedGate.disableProtection')
                 : t('security:lockScreen.unlock')}
           </Button>
-        </div>
+        </ButtonRow>
         {showBiometric && (
           <Button
             variant="secondary"
@@ -526,10 +526,10 @@ function VerifyMode({
               <Button action="cancel" onClick={() => { setErr(null); onCancelRemove?.(); }} className="w-full" />
             ) : (
               <Button
-                variant="danger"
+                variant="secondary"
                 icon={<ShieldSlash aria-hidden="true" />}
                 onClick={() => { setErr(null); onStartRemove(); }}
-                className="w-full"
+                className="w-full hover:!text-danger"
               >
                 {t('protectedGate.disableProtection')}
               </Button>
@@ -652,20 +652,20 @@ function BootstrapMode({
           {err}
         </p>
       )}
-      <div className="flex gap-2">
+      <ButtonRow>
         {onCancel && !compact && (
-          <Button action="cancel" onClick={onCancel} className="md:hidden flex-1" />
+          <Button action="cancel" onClick={onCancel} className="md:hidden w-full" />
         )}
         <Button
           variant="primary"
           icon={<Lock aria-hidden="true" />}
           onClick={() => void submit(pin, confirm)}
           disabled={busy || pin.length !== 4 || confirm.length !== 4}
-          className="flex-1"
+          className="w-full"
         >
           {busy ? t('common:state.saving') : t('protectedGate.setPinUnlock')}
         </Button>
-      </div>
+      </ButtonRow>
     </div>
   );
 

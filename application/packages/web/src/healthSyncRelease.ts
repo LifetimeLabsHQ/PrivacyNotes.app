@@ -8,9 +8,12 @@
  * AboutWindow (`tests/desktopCapabilities.test.ts`).
  *
  * Hours-only `sleep` readers ship ungated in `HEALTH_SYNC_GUARD_VERSION`.
- * `HEALTH_SYNC_RELEASED` stays false until `update-policy.json` `minVersion`
- * reaches `HEALTH_SYNC_GUARD_VERSION`, store declarations are live, and
- * physical-device checks pass.
+ * `HEALTH_SYNC_RELEASED` went on in v0.892.0 with `update-policy.json`
+ * `minVersion` still below the guard; raising the floor is owed in
+ * `release-steps-pending.md` (`tests/healthSyncLaunch.test.ts`). A night an
+ * older reader drops is written again by the next automatic sync inside its
+ * window or by a manual import, thanks to the clear mark
+ * (`withHealthClearMarks` in `healthSyncTypes.ts`).
  * Spec: docs/internal/plans/health-sync.md (section 7.1)
  */
 import { isDemoMode } from './demo';

@@ -31,7 +31,7 @@ const bytesToBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString
 const bytesToHex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex');
 const hexToBytes = (hex: string): Uint8Array => new Uint8Array(Buffer.from(hex, 'hex'));
 
-/** Exit codes. Spec: docs/internal/plans/agent-cli.md (section 3.5); docs/internal/plans/cli-local-access.md (section 3.3) */
+/** Exit codes. Spec: docs/internal/plans/agent-cli.md (section 3.5); docs/internal/specs/cli-local-access.md (section 3.3) */
 export const EXIT = { ok: 0, refused: 1, input: 2, notConnected: 3, network: 4, conflict: 5 } as const;
 
 /** A refusal `privacynotes` can explain: an exit code, a stable id for `--json`, the
@@ -104,6 +104,10 @@ export interface Args {
   title?: string;
   tags: string[];
   folder?: string;
+  parent?: string;
+  attach: string[];
+  alt?: string;
+  out?: string;
   type?: string;
   archived: boolean;
   trashed: boolean;
@@ -126,6 +130,7 @@ export function parseArgs(argv: string[]): Args {
     command: null,
     positional: [],
     tags: [],
+    attach: [],
     archived: false,
     trashed: false,
     add: [],
@@ -162,6 +167,10 @@ export function parseArgs(argv: string[]): Args {
     else if (a === '--append') out.append = true;
     else if (a === '--title' || a.startsWith('--title=')) out.title = value('--title');
     else if (a === '--folder' || a.startsWith('--folder=')) out.folder = value('--folder');
+    else if (a === '--parent' || a.startsWith('--parent=')) out.parent = value('--parent');
+    else if (a === '--attach' || a.startsWith('--attach=')) out.attach.push(value('--attach'));
+    else if (a === '--alt' || a.startsWith('--alt=')) out.alt = value('--alt');
+    else if (a === '-o' || a === '--out' || a.startsWith('--out=')) out.out = value(a === '-o' ? '-o' : '--out');
     else if (a === '--type' || a.startsWith('--type=')) out.type = value('--type');
     else if (a === '--cursor' || a.startsWith('--cursor=')) out.cursor = value('--cursor');
     else if (a === '--to' || a.startsWith('--to=')) out.to = value('--to');
@@ -183,6 +192,27 @@ export function parseArgs(argv: string[]): Args {
     else out.positional.push(a);
   }
   return out;
+}
+
+/** Split `folders create <path-or-name> [--parent <id|path>]` into `{ name, parent? }`. */
+export function splitFolderCreateTarget(target: string, parent?: string): { name: string; parent?: string } {
+  if (parent !== undefined) {
+    const name = target.trim();
+    if (!name) throw new CliError(EXIT.input, 'bad_request', 'MISSING NAME', 'Name the folder to create.', 'privacynotes folders create Q4 --parent Work');
+    return { name, parent };
+  }
+  const raw = target.trim();
+  const explicitRoot = raw.startsWith('/');
+  const trimmed = raw.replace(/^\/+|\/+$/g, '');
+  if (!trimmed) throw new CliError(EXIT.input, 'bad_request', 'MISSING NAME', 'Name the folder to create.', 'privacynotes folders create Work/Q4');
+  const slash = trimmed.lastIndexOf('/');
+  if (slash > 0) {
+    const p = trimmed.slice(0, slash).replace(/\/+$/, '');
+    const name = trimmed.slice(slash + 1).trim();
+    if (!name) throw new CliError(EXIT.input, 'bad_request', 'MISSING NAME', 'Name the folder to create.', 'privacynotes folders create Work/Q4');
+    return p ? { name, parent: p } : { name };
+  }
+  return explicitRoot ? { name: trimmed, parent: '/' } : { name: trimmed };
 }
 
 // ── The note row ────────────────────────────────────────────────────
@@ -382,6 +412,9 @@ Usage:
                             else the first line.
       --tag a,b             Tags (repeat or comma-separate).
       --folder F            Folder id or path (requires local access on).
+      --attach FILE         Attach a picture (repeat for multiple; local
+                            access on).
+      --alt TEXT            Alt text for an attached picture.
                             On Windows, pipe the note in (type note.md |
                             privacynotes save): cmd can change % signs
                             and quotes in words typed on the line.
@@ -397,6 +430,12 @@ Usage:
                             Search notes in local access scope.
   privacynotes cat ID       Print one note's Markdown (--json adds metadata).
   privacynotes folders      List folders in local access scope.
+  privacynotes folders create PATH_OR_NAME [--parent F]
+                            Create a folder (splits Parent/Child if no --parent).
+  privacynotes folders rename FOLDER NEW_NAME
+                            Rename a folder in local access scope.
+  privacynotes folders rm FOLDER
+                            Delete an empty folder in local access scope.
   privacynotes tags         List tags on notes in local access scope.
   privacynotes mv ID... --to F
                             Move up to 100 notes into folder F (/ for unfiled).
@@ -406,6 +445,11 @@ Usage:
                             Replace a note's body if rev still matches.
   privacynotes edit ID --append [FILE]
                             Append Markdown to the end of a note.
+  privacynotes attach ID FILE [--alt TEXT]
+                            Attach a PNG, JPEG, GIF or WebP picture to a note.
+  privacynotes image ID IMAGE_ID -o FILE
+                            Save a note's picture to FILE (- for stdout,
+                            or --json).
   privacynotes rm ID...     Move up to 100 notes to the trash.
   privacynotes restore ID...
                             Restore up to 100 trashed notes in scope.

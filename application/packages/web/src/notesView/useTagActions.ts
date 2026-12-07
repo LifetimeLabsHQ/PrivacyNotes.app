@@ -217,6 +217,7 @@ export function useTagActions({
         tag,
         count: movable.length,
         skipped: tagged.length - movable.length,
+        ids: movable.map((n) => n.id),
         onConfirm: () => {
           void (async () => {
             const usedElsewhere = usedOutside(tag);
@@ -276,6 +277,8 @@ export function useTagActions({
     count: number;
     /** Read-only notes held back from a delete-with-notes action. */
     skipped?: number;
+    /** The notes a delete-with-notes action moves to Trash. */
+    ids?: string[];
     onConfirm: () => void;
   } | null>(null);
 

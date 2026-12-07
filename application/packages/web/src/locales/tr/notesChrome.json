@@ -28,6 +28,10 @@
       "configured": "Depolama dolu. Bazı notlar eşitlenemedi. Yer açın ya da depolama alanı ekleyin.",
       "unconfigured": "Depolama dolu. Bazı notlar eşitlenemedi. Not silerek yer açın."
     },
+    "itemLimit": {
+      "free": "Öğe sınırına ulaşıldı ({{freeLimit}} öğe). Bazı yeni öğeler eşitlenemedi. Çöp kutusunu boşaltın, öğe silin ya da {{proLimit}} öğeye kadar Pro'ya yükseltin.",
+      "pro": "Öğe sınırına ulaşıldı ({{proLimit}} öğe). Bazı yeni öğeler eşitlenemedi. Yer açmak için Çöp kutusunu boşaltın veya öğeleri kalıcı olarak silin."
+    },
     "deletedSpace": "Silinen dosyaların kapladığı alan, onları sildikten yaklaşık bir gün sonra geri gelir.",
     "manageStorage": "Depolamayı yönet",
     "viewUsage": "Kullanımı görüntüle"

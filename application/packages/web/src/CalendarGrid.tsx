@@ -4,7 +4,7 @@ import { formatInstant, toLocalIso, weekdayDate, weekdayLabel } from './intlForm
 import { dayAtNoon, type DayCounter } from './MonthGrid';
 import { timedBlocks, type TimedBlock } from './calendarLayout';
 import type { DayEntry, DayIndex } from './notesViewUtils';
-import { shiftDay, timeFromMinutes, weekdayOf } from './schedule';
+import { minutesOf, shiftDay, timeFromMinutes, weekdayOf } from './schedule';
 
 /**
  * The hour layout of the Day and Week views: a day header row, the all-day
@@ -44,9 +44,11 @@ type Props = {
   accepts?: (e: React.DragEvent) => boolean;
   /** The day counter (#815), on the day headers: the same rules as the month's. */
   counter?: DayCounter;
+  /** Highlighted time range kept visible while the event creation dialog is open. */
+  pendingDraft?: { day: string; start: string; end: string } | null;
 };
 
-export function CalendarGrid({ days, index, hidden, firstHour, scrollRef, renderAllDay, renderDayHead, renderBars, renderCard, onCreate, onPickDay, onDropAt, accepts, counter }: Props) {
+export function CalendarGrid({ days, index, hidden, firstHour, scrollRef, renderAllDay, renderDayHead, renderBars, renderCard, onCreate, onPickDay, onDropAt, accepts, counter, pendingDraft }: Props) {
   const { t } = useTranslation('shell');
   const scroller = useRef<HTMLDivElement | null>(null);
   const today = toLocalIso(new Date());
@@ -203,15 +205,23 @@ export function CalendarGrid({ days, index, hidden, firstHour, scrollRef, render
                     {renderCard(b, day)}
                   </div>
                 ))}
-                {draft?.day === day && (
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-x-1 rounded-md bg-accent/20 ring-1 ring-accent pointer-events-none text-meta text-accent-strong px-1.5 py-0.5 tabular-nums"
-                    style={{ top: (draft.from / 60) * HOUR_PX, height: ((draft.to - draft.from) / 60) * HOUR_PX }}
-                  >
-                    {formatInstant(new Date(2026, 0, 1, Math.floor(draft.from / 60), draft.from % 60), 'time')}
-                  </div>
-                )}
+                {(() => {
+                  const activeDraft = draft?.day === day
+                    ? draft
+                    : pendingDraft?.day === day
+                      ? { day, from: minutesOf(pendingDraft.start), to: Math.max(minutesOf(pendingDraft.start) + SNAP, minutesOf(pendingDraft.end)) }
+                      : null;
+                  if (!activeDraft) return null;
+                  return (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-x-1 rounded-md bg-accent/20 ring-1 ring-accent pointer-events-none text-meta text-accent-strong px-1.5 py-0.5 tabular-nums"
+                      style={{ top: (activeDraft.from / 60) * HOUR_PX, height: ((activeDraft.to - activeDraft.from) / 60) * HOUR_PX }}
+                    >
+                      {formatInstant(new Date(2026, 0, 1, Math.floor(activeDraft.from / 60), activeDraft.from % 60), 'time')}
+                    </div>
+                  );
+                })()}
                 {dropAt?.day === day && (
                   <div aria-hidden="true" className="absolute inset-x-0 h-0.5 bg-accent pointer-events-none" style={{ top: (dropAt.minutes / 60) * HOUR_PX }} />
                 )}

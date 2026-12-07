@@ -66,7 +66,7 @@ pub async fn send(target: &Target, op: &Op, built: &Built, payload: Option<Vec<u
 
 async fn send_inner(target: &Target, op: &Op, built: &Built, payload: Option<Vec<u8>>, secret: &Secret<'_>, now: SystemTime) -> Result<Answer, &'static str> {
     let url = &built.url;
-    let payload = match (built.body, payload, built.method) {
+    let payload = match (built.body.as_deref(), payload, built.method) {
         (Some(fixed), None, _) => fixed.as_bytes().to_vec(),
         (None, Some(bytes), "PUT") => bytes,
         (None, None, method) if method != "PUT" => Vec::new(),
@@ -162,9 +162,10 @@ fn take(body: &mut Vec<u8>, chunk: &[u8], cap: usize, refusal: bool) -> Result<b
 }
 
 /// Rule 8's headers: `etag`, `last-modified`, `content-length`, `content-type`,
-/// and for S3 `x-amz-version-id` and `x-amz-bucket-region`. Never `location`.
+/// and for S3 `content-range`, `x-amz-version-id` and `x-amz-bucket-region`. Never `location`.
 fn kept_header(name: &str, s3: bool) -> bool {
-    matches!(name, "etag" | "last-modified" | "content-length" | "content-type") || (s3 && matches!(name, "x-amz-version-id" | "x-amz-bucket-region"))
+    matches!(name, "etag" | "last-modified" | "content-length" | "content-type")
+        || (s3 && matches!(name, "content-range" | "x-amz-version-id" | "x-amz-bucket-region"))
 }
 
 /// Resolve the host and return the addresses to connect to; every answer must

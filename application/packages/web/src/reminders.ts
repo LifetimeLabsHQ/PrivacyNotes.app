@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { toLocalIso } from './intlFormat';
 import { isDemoMode } from './demo';
 import { readJson, writeJson } from './localStore';
-import { occurrencesOf, shiftDay, type Alert, type Schedule } from './schedule';
+import { dayNumber, lastOccurrence, nextOccurrence, occurrencesOf, shiftDay, type Alert, type Schedule } from './schedule';
 
 /**
  * Calendar reminders. Each device plans the alerts of the items it holds and
@@ -43,6 +43,9 @@ export type ReminderItem = {
   /** A vault item expiration reminder: stays generic by default unless the
    *  user opts out of privacy-respecting Vault reminders (GitHub #1009). */
   vaultExpiry?: boolean;
+  /** A task list note's own schedule reminder, governed by the Tasks chip in
+   *  Settings > Calendar > Show titles in reminders (#1088). */
+  taskList?: boolean;
 };
 
 /** One alert the device is to fire. `key` is stable: item, occurrence, offset. */
@@ -111,6 +114,15 @@ function alertKey(itemId: string, day: string, alert: Alert): string {
   return `${itemId}|${day}|${'before' in alert ? `b${alert.before}` : `d${alert.days}@${alert.at}`}`;
 }
 
+/** The live occurrence day a specific-date `{ on, at }` alert refers to: `s.day`
+ *  without a repeat, or the active/next non-skipped occurrence covering `alertOn`. */
+export function fixedAlertOccurrence(s: Schedule, alertOn: string): string {
+  if (!s.repeat) return s.day;
+  const span = s.end ? Math.max(0, dayNumber(s.end) - dayNumber(s.day)) : 0;
+  const earliest = shiftDay(alertOn, -span);
+  return nextOccurrence(s.day, s.repeat, earliest > s.day ? earliest : s.day) ?? lastOccurrence(s.day, s.repeat) ?? s.day;
+}
+
 /** A stable 31-bit id for the OS (the plugin takes a 32-bit integer). FNV-1a. */
 export function notificationId(key: string): number {
   let h = 0x811c9dc5;
@@ -144,8 +156,9 @@ export function planAlerts(items: readonly ReminderItem[], now: number, snoozes:
       const at = snoozes[key] ?? alertInstant(alert.on, s.time, alert);
       if (at < now - GRACE_MS) continue;
       keys.add(key);
-      const startsAt = localMoment(alert.on, alert.at).getTime();
-      out.push({ key, nid: notificationId(key), itemId: item.id, occurrence: s.day, at, startsAt });
+      const occurrence = fixedAlertOccurrence(s, alert.on);
+      const startsAt = localMoment(occurrence, s.time ?? '00:00').getTime();
+      out.push({ key, nid: notificationId(key), itemId: item.id, occurrence, at, startsAt });
       kept++;
     }
     if (relativeAlerts.length === 0 || kept >= limit) continue;
@@ -167,9 +180,10 @@ export function planAlerts(items: readonly ReminderItem[], now: number, snoozes:
   // A snooze of an alert the plan no longer holds (its day passed) still fires.
   for (const [key, at] of Object.entries(snoozes)) {
     if (keys.has(key) || at < now - GRACE_MS) continue;
-    const [itemId = '', day = ''] = key.split('|');
+    const [itemId = '', rawDay = '', kind = ''] = key.split('|');
     const item = items.find((i) => i.id === itemId);
     if (!item) continue;
+    const day = kind.startsWith('on@') ? fixedAlertOccurrence(item.schedule, rawDay) : rawDay;
     // An occurrence the series took out (deleted, detached, or a medication
     // dose already logged) never rings again, snoozed or not.
     if (item.schedule.repeat?.skip?.includes(day)) continue;

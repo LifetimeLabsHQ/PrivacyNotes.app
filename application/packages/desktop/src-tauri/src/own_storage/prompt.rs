@@ -176,6 +176,16 @@ fn describe_old(pin: &Pin) -> String {
     }
 }
 
+/// The storage before with its kind, beside one of another kind or server.
+fn kind_and_old(old: &Pin) -> String {
+    format!("{}: {}", kind_name(old), describe_old(old))
+}
+
+/// What the device kept of its last pin after a removal, with its kind.
+fn kind_and_last(last: &Last) -> String {
+    format!("{}: {}", last.kind.name(), cut(&last.authority(), 80, 50))
+}
+
 /// The storage as it will be reached, a row each. The server is never cut:
 /// it is what the person checks.
 fn rows_of(pin: &Pin) -> Vec<(&'static str, String)> {
@@ -246,11 +256,11 @@ pub fn for_pin(pin: &Pin, before: Before<'_>) -> Ask {
     match before {
         Before::None => first(),
         Before::Pin(old) if old == pin => first(),
-        Before::Pin(old) if old.target_kind() != pin.target_kind() => change(kinds(kind_name(old)), Some(KIND_WARNING), format!("{}: {}", kind_name(old), describe_old(old))),
+        Before::Pin(old) if old.target_kind() != pin.target_kind() => change(kinds(kind_name(old)), Some(KIND_WARNING), kind_and_old(old)),
         Before::Pin(old) => change(format!("{} {}", what_changes(&pin.changes_from(old)), switch_line(pin)), None, describe_old(old)),
         Before::Last(last) if last.kind == pin.target_kind() && last.host == pin.host && last.port == pin.port => first(),
-        Before::Last(last) if last.kind != pin.target_kind() => change(kinds(last.kind.name()), Some(KIND_WARNING), format!("{}: {}", last.kind.name(), cut(&last.authority(), 80, 50))),
-        Before::Last(last) => change(switch_line(pin).into(), None, format!("{}: {}", last.kind.name(), cut(&last.authority(), 80, 50))),
+        Before::Last(last) if last.kind != pin.target_kind() => change(kinds(last.kind.name()), Some(KIND_WARNING), kind_and_last(last)),
+        Before::Last(last) => change(switch_line(pin).into(), None, kind_and_last(last)),
     }
 }
 
@@ -273,12 +283,19 @@ pub fn for_secret(pin: &Pin) -> Ask {
     Ask { kind: Kind::Secret, heading: "Enter your storage secret", lead: lead.into(), warning: None, rows: rows_of(pin), field: field(pin), action: "Save", note: None }
 }
 
+/// The row of the restore's window that names the storage this device used.
+const USED_ROW: &str = "This device used";
+
 /// The restore's window (S6): the storage it will read, with no account, since
 /// the restore finds the account's folder itself, and the field for its
-/// secret. It says first that the app only reads from this storage.
-pub fn for_restore(pin: &RestorePin) -> Ask {
+/// secret. It says first that the app only reads from this storage. Where the
+/// kind or the server differs from the storage this device used, a row names
+/// that one, and a change of kind says so first, as in the window of a new pin
+/// (rule 15): a script could otherwise get a typed S3 secret sent to its own
+/// server as a WebDAV password.
+pub fn for_restore(pin: &RestorePin, before: Before<'_>) -> Ask {
     let kind = ("Kind", pin.target_kind().name().to_string());
-    let (lead, rows, field) = match &pin.target {
+    let (lead, mut rows, field) = match &pin.target {
         Target::S3 { bucket, style, key_id, .. } => {
             // The host a request goes to: with the bucket in front for the host-name style.
             let server = match style {
@@ -297,13 +314,21 @@ pub fn for_restore(pin: &RestorePin) -> Ask {
             "Password",
         ),
     };
-    Ask { kind: Kind::Secret, heading: "Restore from your storage", lead: lead.into(), warning: None, rows, field, action: "Restore", note: Some(RESTORE_NOTE) }
+    let (warning, used) = match before {
+        Before::Pin(old) if old.target_kind() != pin.target_kind() => (Some(KIND_WARNING), Some(kind_and_old(old))),
+        Before::Pin(old) if old.host != pin.host || old.port != pin.port => (None, Some(describe_old(old))),
+        Before::Last(last) if last.kind != pin.target_kind() => (Some(KIND_WARNING), Some(kind_and_last(last))),
+        Before::Last(last) if last.host != pin.host || last.port != pin.port => (None, Some(kind_and_last(last))),
+        _ => (None, None),
+    };
+    rows.extend(used.map(|used| (USED_ROW, used)));
+    Ask { kind: Kind::Secret, heading: "Restore from your storage", lead: lead.into(), warning, rows, field, action: "Restore", note: Some(RESTORE_NOTE) }
 }
 
 /// Near the end of a restore's two hours (S6): the same storage, as the same rows, and a Yes or No to go
 /// on reading from it. No field: the secret is still held, and the window can take none.
 pub fn for_restore_continue(pin: &RestorePin) -> Ask {
-    let first = for_restore(pin);
+    let first = for_restore(pin, Before::None);
     let lead = match pin.target {
         Target::S3 { .. } => "The restore is still running. Go on reading from this storage?",
         Target::Webdav { .. } => "The restore is still running. Go on reading from this folder?",
@@ -336,9 +361,10 @@ fn confirm(app: &tauri::AppHandle, window: &tauri::WebviewWindow, ask: &Ask) -> 
 mod platform {
     use super::{Ask, Reply};
 
-    pub fn ask(_app: &tauri::AppHandle, window: &tauri::WebviewWindow, ask: &Ask) -> Result<Reply, &'static str> {
+    pub fn ask(app: &tauri::AppHandle, window: &tauri::WebviewWindow, ask: &Ask) -> Result<Reply, &'static str> {
         let owner = window.hwnd().map_err(|_| "failed")?;
-        super::window::ask(owner, super::app_dark(window), ask)
+        let on_main = |job: Box<dyn FnOnce() + Send>| app.run_on_main_thread(job).is_ok();
+        super::window::ask(owner, super::app_dark(window), ask, &on_main)
     }
 }
 
@@ -1043,7 +1069,7 @@ mod tests {
             region: "us-east-1".into(),
             style: Style::Path,
             key_id: "AKIAEXAMPLE".into(),
-        }).unwrap());
+        }).unwrap(), Before::None);
         assert_eq!(restore.note, Some(RESTORE_NOTE));
         assert!(!RESTORE_NOTE.contains("Stays on this"));
         assert_eq!(for_restore_continue(&RestorePin::parse(&RestoreRequest::S3 {
@@ -1058,7 +1084,7 @@ mod tests {
     #[test]
     fn the_restore_window_names_the_storage_and_no_account() {
         let s3 = |endpoint: &str, style| RestorePin::parse(&RestoreRequest::S3 { endpoint: endpoint.into(), bucket: "privacynotes".into(), region: "us-east-1".into(), style, key_id: "PNTESTKEY0000001".into() }).unwrap();
-        let ask = for_restore(&s3("https://nas.example.net:9000", Style::Path));
+        let ask = for_restore(&s3("https://nas.example.net:9000", Style::Path), Before::None);
         assert_eq!((ask.kind, ask.heading, ask.action, ask.field), (Kind::Secret, "Restore from your storage", "Restore", "Secret access key"));
         assert_eq!(
             ask.rows,
@@ -1071,11 +1097,11 @@ mod tests {
         );
         // It says first that the app only reads, and asks for the secret.
         assert_eq!(ask.lead, "PrivacyNotes only reads from this storage. Paste its secret access key to restore your notes.");
-        assert_eq!(ask.warning, None);
+        assert_eq!(ask.warning, None, "no storage before it, no warning");
         // The host-name style names the host the requests go to.
-        assert_eq!(row(&for_restore(&s3("https://s3.example.com", Style::Host)), "Server"), Some("privacynotes.s3.example.com"));
+        assert_eq!(row(&for_restore(&s3("https://s3.example.com", Style::Host), Before::None), "Server"), Some("privacynotes.s3.example.com"));
         let dav = RestorePin::parse(&RestoreRequest::Webdav { address: "https://bücher.example:8443/remote.php/dav/files/anna/Privacy%20Notes".into(), user: "anna".into() }).unwrap();
-        let ask = for_restore(&dav);
+        let ask = for_restore(&dav, Before::None);
         assert_eq!((ask.kind, ask.heading, ask.action, ask.field), (Kind::Secret, "Restore from your storage", "Restore", "Password"));
         assert_eq!(ask.lead, "PrivacyNotes only reads from this folder. Type its password to restore your notes.");
         assert_eq!(
@@ -1087,15 +1113,48 @@ mod tests {
                 ("User", "anna".to_string()),
             ]
         );
-        for ask in [for_restore(&dav), for_restore(&s3("https://nas.example.net:9000", Style::Path))] {
-            assert!(ask.rows.iter().all(|(label, _)| *label != "Account" && *label != "Replaces"), "no account and no storage before it: {:?}", ask.rows);
+        for ask in [for_restore(&dav, Before::None), for_restore(&s3("https://nas.example.net:9000", Style::Path), Before::None)] {
+            assert!(ask.rows.iter().all(|(label, _)| *label != "Account" && *label != "Replaces" && *label != USED_ROW), "no account and, with no storage before it, none named: {:?}", ask.rows);
             assert!(!ask.text().contains("Account"), "{}", ask.text());
         }
         // The longest folder and user are cut as in every window; the server shows whole.
         let long = RestorePin::parse(&RestoreRequest::Webdav { address: format!("https://{}.example:65535/{}", "z".repeat(63), "f".repeat(900)), user: "u".repeat(256) }).unwrap();
-        let ask = for_restore(&long);
+        let ask = for_restore(&long, Before::None);
         assert_eq!(row(&ask, "Server"), Some(format!("{}.example:65535", "z".repeat(63)).as_str()));
         assert!(row(&ask, "Folder").unwrap().contains('\u{2026}') && row(&ask, "User").unwrap().contains('\u{2026}'));
+    }
+
+    #[test]
+    fn the_restore_window_names_the_storage_this_device_used_when_it_differs() {
+        let restore_dav = |address: &str| RestorePin::parse(&RestoreRequest::Webdav { address: address.into(), user: "anna".into() }).unwrap();
+        let look_alike = restore_dav("https://c1oud.example.net/PrivacyNotes");
+        // An S3 pin in use, and a WebDAV restore: the warning first, and the old storage named whole.
+        let old = s3("https://nas.example.net:9000", Style::Path, "PN7QK3M2H8XD4T6W");
+        let ask = for_restore(&look_alike, Before::Pin(&old));
+        assert_eq!(ask.warning, Some(KIND_WARNING));
+        assert_eq!(row(&ask, USED_ROW), Some("S3: bucket privacynotes at nas.example.net:9000, key PN7QK3M2H8XD4T6W"));
+        assert_eq!((ask.heading, ask.action, row(&ask, "Server")), ("Restore from your storage", "Restore", Some("c1oud.example.net")));
+        assert!(ask.text().starts_with(KIND_WARNING), "{}", ask.text());
+        // After a removal, only the kind, host and port the device kept.
+        let last = Last { kind: StorageKind::S3, host: "nas.example.net".into(), port: Some(9000) };
+        let ask = for_restore(&look_alike, Before::Last(&last));
+        assert_eq!((ask.warning, row(&ask, USED_ROW)), (Some(KIND_WARNING), Some("S3: nas.example.net:9000")));
+        // WebDAV before and WebDAV now, at another host: no warning, but the old host is named.
+        let ask = for_restore(&look_alike, Before::Pin(&dav("https://cloud.example.net/PrivacyNotes")));
+        assert_eq!(ask.warning, None);
+        assert!(row(&ask, USED_ROW).is_some_and(|used| used.starts_with("cloud.example.net,")), "{:?}", ask.rows);
+        let moved = Last { kind: StorageKind::Webdav, host: "cloud.example.net".into(), port: None };
+        assert_eq!((for_restore(&look_alike, Before::Last(&moved)).warning, row(&for_restore(&look_alike, Before::Last(&moved)), USED_ROW)), (None, Some("WebDAV: cloud.example.net")));
+        // The same server as before keeps today's window: a device signed out of the same account.
+        let same = Last { kind: StorageKind::Webdav, host: "c1oud.example.net".into(), port: None };
+        // The same host on another port is another server: the row names the old one.
+        let other_port = restore_dav("https://c1oud.example.net:8443/PrivacyNotes");
+        assert_eq!((for_restore(&other_port, Before::Last(&same)).warning, row(&for_restore(&other_port, Before::Last(&same)), USED_ROW)), (None, Some("WebDAV: c1oud.example.net")));
+        assert!(row(&for_restore(&other_port, Before::Pin(&dav("https://c1oud.example.net/PrivacyNotes"))), USED_ROW).is_some_and(|used| used.starts_with("c1oud.example.net,")));
+        assert_eq!(for_restore(&look_alike, Before::Last(&same)), for_restore(&look_alike, Before::None));
+        assert_eq!(for_restore(&look_alike, Before::Pin(&dav("https://c1oud.example.net/Other"))), for_restore(&look_alike, Before::None));
+        // The window that asks to go on keeps the rows of a window with nothing before it.
+        assert_eq!(for_restore_continue(&look_alike).rows, for_restore(&look_alike, Before::None).rows);
     }
 
     #[test]
@@ -1103,7 +1162,7 @@ mod tests {
         let s3 = RestorePin::parse(&RestoreRequest::S3 { endpoint: "https://s3.example.com".into(), bucket: "privacynotes".into(), region: "us-east-1".into(), style: Style::Host, key_id: "PN7QK3M2H8XD4T6W".into() }).unwrap();
         let dav = RestorePin::parse(&RestoreRequest::Webdav { address: "https://cloud.example.net/dav".into(), user: "anna".into() }).unwrap();
         for pin in [&s3, &dav] {
-            let (first, ask) = (for_restore(pin), for_restore_continue(pin));
+            let (first, ask) = (for_restore(pin, Before::None), for_restore_continue(pin));
             // The same rows as the window that took the secret, so the person sees which storage goes on being read.
             assert_eq!(ask.rows, first.rows);
             assert_eq!((ask.kind, ask.field, ask.heading, ask.action, ask.warning), (Kind::Confirm, "", "Restore from your storage", "Go on", None));
@@ -1156,7 +1215,7 @@ mod tests {
             region: "us-east-1".into(),
             style: Style::Path,
             key_id: "AKIAEXAMPLE".into(),
-        }).unwrap());
+        }).unwrap(), Before::None);
         assert!(platform::informative_text(&restore).ends_with(RESTORE_NOTE));
         let confirm = for_style(&s3("https://s3.example.com", Style::Host, "PN7QK3M2H8XD4T6W"));
         assert!(!platform::informative_text(&confirm).contains(NOTE));

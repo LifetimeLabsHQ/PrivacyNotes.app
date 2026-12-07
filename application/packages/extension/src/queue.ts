@@ -31,7 +31,8 @@ export interface Queued {
   since?: number;
 }
 
-const KEY = 'queue';
+export const QUEUE_KEY = 'queue';
+const KEY = QUEUE_KEY;
 // Spec: docs/internal/plans/browser-extension-build.md (section 3.3, 50 items and 8 MB)
 const MAX_GROUPS = 50;
 const MAX_BYTES = 8_000_000;
@@ -46,8 +47,8 @@ export const FLUSH_ALARM = 'flush-queue';
 // with no `at` at all. That fallback still trusts two readings of this
 // browser's clock. Spec: docs/contrib/passkeys.md (section 16, finding 6)
 const LOGINEDIT_MAX_AGE_MS = 80 * 24 * 60 * 60 * 1000;
-const EDIT_KINDS: ReadonlySet<InboxKind> = new Set(['loginedit', 'logineditplus', 'cardedit', 'sshedit']);
-const TRACKED_KINDS: ReadonlySet<InboxKind> = new Set(['login', 'loginplus', 'card', 'ssh', 'loginedit', 'logineditplus', 'cardedit', 'sshedit']);
+const EDIT_KINDS: ReadonlySet<InboxKind> = new Set(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
+const TRACKED_KINDS: ReadonlySet<InboxKind> = new Set(['login', 'loginplus', 'card', 'ssh', 'identity', 'loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
 
 async function read(): Promise<Queued[]> {
   return ((await browser.storage.local.get(KEY))[KEY] as Queued[] | undefined) ?? [];
@@ -152,8 +153,12 @@ async function flushOnce(now: () => number): Promise<FlushResult> {
   const sent: string[] = [];
   const dropped: string[] = [];
   if (!connection) return { sent, dropped, left: groups(await read()), revoked: false };
+  // A `tabs` row the day limit refused (it counts as 200 rows, migration 0203)
+  // waits without holding up the rows behind it, and every other `tabs` row
+  // waits unsent with it until the next flush.
+  let skipTabs = false;
   for (;;) {
-    const item = (await read())[0];
+    const item = (await read()).find((r) => !(skipTabs && r.kind === 'tabs'));
     if (!item) break;
     if (EDIT_KINDS.has(item.kind) && item.since === undefined && (item.at === undefined || now() - item.at > LOGINEDIT_MAX_AGE_MS)) {
       await drop(item.group, dropped);
@@ -174,6 +179,10 @@ async function flushOnce(now: () => number): Promise<FlushResult> {
     // Offline, rate limited, full, down, or an answer the function did not
     // write: the row waits for the next try.
     const code = answer.body.error;
+    if (code === 'rate_limited' && item.kind === 'tabs') {
+      skipTabs = true;
+      continue;
+    }
     if (typeof code !== 'string' || !FINAL_REFUSALS.has(code)) break;
     // A refusal that can never pass.
     await drop(item.group, dropped);

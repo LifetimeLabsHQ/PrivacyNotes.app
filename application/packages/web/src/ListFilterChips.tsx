@@ -48,7 +48,7 @@ export const SubfoldersSwitchContext = createContext<{ on: boolean; onToggle: ()
 const UNTAGGED = '__untagged__';
 
 const CHIP_CLASS =
-  'max-w-full inline-flex items-center gap-1.5 rounded-full bg-warning/10 hover:bg-warning/20 text-warning ps-2.5 pe-2 py-1 text-small font-medium transition';
+  'max-w-full inline-flex items-center gap-1.5 rounded-full bg-warning/10 hover:bg-warning/20 text-warning ps-2.5 pe-2 py-1 [@media(hover:none)]:min-h-[30px] text-small font-medium transition';
 
 /**
  * The tracker in focus in Journals, as a third chip: its name and the "x",
@@ -106,7 +106,7 @@ export function ListFilterChips({
           onClick={subfolders.onToggle}
           aria-pressed={subfolders.on}
           aria-label={t('folderChip.subfoldersLabel')}
-          className={`inline-flex items-center gap-1.5 rounded-full border ps-2.5 pe-2.5 py-1 text-small font-medium transition ${
+          className={`inline-flex items-center gap-1.5 rounded-full border ps-2.5 pe-2.5 py-1 [@media(hover:none)]:min-h-[30px] text-small font-medium transition ${
             subfolders.on
               ? 'border-transparent bg-accent-fill hover:bg-accent-fill-hover text-white'
               : 'border-accent/40 text-accent-strong hover:bg-accent/10'
@@ -163,6 +163,7 @@ export function ListFilterChips({
       )}
       {tracker?.answer && (
         <SettingsSegmented<FocusAnswer>
+          compact
           label={t('trackerChip.answerLabel', { tracker: tracker.name })}
           value={tracker.answer.value}
           onChange={tracker.answer.onChange}

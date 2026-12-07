@@ -4,6 +4,7 @@ import type { AttachmentMeta } from './attachmentStore';
 import type { SyncBase } from './noteMerge';
 import { isDemoMode, DEMO_DB_NAME } from './demo';
 import { localSealMiddleware } from './localSeal';
+import { syncBaseCaptureMiddleware } from './syncBaseCapture';
 import { normalizeJournalTrackers } from './trackerTypes';
 import type { LedgerRow } from './dayLedger';
 
@@ -306,13 +307,51 @@ export interface ReplacedCopy {
   /** The note's type, so a copy of a note that is gone comes back as what it
    *  was (the Trash list). Absent on copies kept before the field. */
   type?: NoteType;
-  /** Set when kept before an edit through the local CLI/MCP bridge (cli-local-access.md 5.5). */
-  by?: 'bridge';
+  /** True when the note was behind the PIN, so a restore of a gone note's
+   *  copy is too. Absent on copies kept before the field. */
+  pinProtected?: true;
+  /** Set when kept before a local bridge or 2FA key edit. */
+  by?: 'bridge' | 'totp';
 }
 
 interface KvEntry {
   key: string;
   value: string | CryptoKey;
+}
+
+export interface MultipartUploadPart {
+  partNumber: number;
+  /** HMAC under the local data key of the part's plaintext SHA-256, bound to the uuid and part number; never the bare hash. */
+  plainSha256: string;
+  sealedSha256?: string;
+  etag?: string;
+  receipt?: string;
+}
+
+/**
+ * Resumable state for an in-progress format 2 multipart upload (>50 MB).
+ * Stores zero user filenames or MIME types, and no value a copy of the
+ * device can test a known file against: the key and the part digests are
+ * HMACs under the local data key, the rest is the blob uuid, the server
+ * upload id, random per-file salt/noncePrefix, sizes and receipts. Not sealed.
+ * Spec: docs/internal/plans/r2-migration-spec.md (section 8.3)
+ */
+export interface MultipartUploadState {
+  /** `k1:` + HMAC of name|size|lastModified|mime under the local data key; `reencrypt:<uuid>` for a rewrite's row. A bare 64-hex key (v0.927.0) is dropped unread. */
+  fingerprint: string;
+  uuid: string;
+  uploadId: string;
+  saltHex: string;
+  prefixHex: string;
+  plainSize: number;
+  sealedSize: number;
+  partSize: number;
+  totalParts: number;
+  headerLen: number;
+  /** The key epoch current when the row was made; a resume under another epoch starts again (spec 8.3). Not indexed, so no schema version. */
+  keyEpoch?: number;
+  parts: MultipartUploadPart[];
+  updatedAt: number;
 }
 
 class NotesDb extends Dexie {
@@ -330,6 +369,7 @@ class NotesDb extends Dexie {
   quickNotes!: EntityTable<QueuedQuickNote, 'id'>;
   replacedCopies!: EntityTable<ReplacedCopy, 'id'>;
   appliedInbox!: EntityTable<AppliedInboxRow, 'id'>;
+  multipartUploads!: EntityTable<MultipartUploadState, 'fingerprint'>;
 
   constructor(raw = false) {
     // Demo mode uses a separate, throwaway database so demo data never
@@ -694,6 +734,31 @@ class NotesDb extends Dexie {
       appliedInbox: 'id, account, at',
     });
 
+    // v21 - resumable state for format 2 multipart uploads (chunkedUpload.ts).
+    // Holds opaque upload ids, random per-file salt/prefix, and part digests
+    // and a row key that are HMACs under the local data key (bare SHA-256 in
+    // v0.927.0, dropped by chunkedUpload.ts); never user filenames or MIME
+    // types, so not sealed at rest.
+    // New table, no upgrade function, no key needed at boot.
+    // Spec: docs/internal/plans/r2-migration-spec.md (section 8.3)
+    this.version(21).stores({
+      notes: 'id, updatedAt, dirty, deleted, trashed, starred, folderId',
+      imageCache: 'id, cachedAt',
+      imageDedup: 'hash, uuid',
+      attachmentCache: 'id, cachedAt',
+      attachmentDedup: 'hash, uuid',
+      blobGC: 'uuid, enqueuedAt',
+      editorDocCache: 'noteId, cachedAt',
+      demoVersions: 'id, noteId, createdAt',
+      kv: 'key',
+      dayLedger: 'date',
+      versionQueue: '++id, noteId, hash',
+      quickNotes: 'id, account',
+      replacedCopies: 'id, noteId, at',
+      appliedInbox: 'id, account, at',
+      multipartUploads: 'fingerprint, uuid, updatedAt',
+    });
+
     // The at-rest seal layer. Read surfaces open sealed rows wherever
     // they exist; writes stay plaintext until the writer release turns
     // sealed writes on. Inert in demo mode. The raw escape hatch below
@@ -701,6 +766,12 @@ class NotesDb extends Dexie {
     // stored bytes: the sweep's scan and its conversions.
     // Spec: docs/internal/specs/local-at-rest.md (section 3.3)
     if (!raw) this.use(localSealMiddleware());
+
+    // The synced body of a text note while it holds an unsynced body edit,
+    // for the line merge of a body conflict. Above the seal (level 20), so
+    // the base it writes goes into the sealed envelope, never to disk plain.
+    // Spec: docs/contrib/sync-protocol.md
+    if (!raw) this.use(syncBaseCaptureMiddleware());
 
     // A journal entry's trackers come out in the shape every reader assumes,
     // whatever an import or an older build stored: one wrong-typed field in

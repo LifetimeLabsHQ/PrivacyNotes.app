@@ -20,7 +20,8 @@ import { formatDay, toLocalIso } from './intlFormat';
 import { timeLabel } from './JournalCalendar';
 import { askForRemindersOnce } from './notesView/useReminders';
 import { isTime, type RepeatUnit } from './schedule';
-import { repeatIntervalText } from './scheduleText';
+import { defaultAllDayAlertAt, repeatIntervalText } from './scheduleText';
+import { loadLocalSettings } from './userSettings';
 import {
   taskDatePresets,
   taskReminderPresets,
@@ -109,7 +110,8 @@ export default function TaskReminderPopover({
   const [draftTime, setDraftTime] = useState<string | undefined>(current?.time);
   const [draftAlertDay, setDraftAlertDay] = useState<string | undefined>(current?.alertDay);
   const [alertInputDay, setAlertInputDay] = useState<string | undefined>(current?.alertDay);
-  const [alertInputTime, setAlertInputTime] = useState(current?.time ?? '09:00');
+  const defaultAlertTime = () => defaultAllDayAlertAt(loadLocalSettings().calendar);
+  const [alertInputTime, setAlertInputTime] = useState(() => current?.time ?? defaultAlertTime());
   const [typedTime, setTypedTime] = useState<string | null>(null);
   const [draftRepeat, setDraftRepeat] = useState<TaskRepeat | undefined>(current?.repeat);
 
@@ -142,7 +144,7 @@ export default function TaskReminderPopover({
     setDraftTime(current?.time);
     setDraftAlertDay(current?.alertDay);
     setAlertInputDay(current?.alertDay);
-    setAlertInputTime(current?.time ?? '09:00');
+    setAlertInputTime(current?.time ?? defaultAlertTime());
     setTypedTime(null);
     setDraftRepeat(current?.repeat);
     setRepeatMode(current?.repeat?.mode ?? 'schedule');
@@ -163,7 +165,7 @@ export default function TaskReminderPopover({
 
   const datePresets = useMemo(() => (open ? taskDatePresets(new Date()) : []), [open]);
   const laterToday = useMemo(
-    () => (open ? (taskReminderPresets(new Date(), '09:00').find((p) => p.key === 'laterToday') ?? null) : null),
+    () => (open ? (taskReminderPresets(new Date(), defaultAlertTime()).find((p) => p.key === 'laterToday') ?? null) : null),
     [open],
   );
 
@@ -203,7 +205,7 @@ export default function TaskReminderPopover({
   }
 
   function resolvedAlertTime(): string {
-    return typedTime ?? (isTime(alertInputTime) ? alertInputTime : '09:00');
+    return typedTime ?? (isTime(alertInputTime) ? alertInputTime : defaultAlertTime());
   }
 
   function applyCustomDate() {
@@ -252,7 +254,7 @@ export default function TaskReminderPopover({
     }
     setAlertFrom(origin);
     setAlertInputDay(draftAlertDay);
-    setAlertInputTime(draftTime ?? '09:00');
+    setAlertInputTime(draftTime ?? defaultAlertTime());
     setTypedTime(null);
     setScreen('alert');
   }
@@ -544,7 +546,7 @@ export default function TaskReminderPopover({
                     label={t('quickAdd.syntax.time.label')}
                     onCommit={(v) => { if (v) setAlertInputTime(v); }}
                     onDraft={setTypedTime}
-                    className="w-[5.5rem] h-8 rounded-md border border-divider bg-track px-2 text-body text-pn tabular-nums text-center focus:border-accent outline-none"
+                    className="w-[6.75rem] h-8 rounded-md border border-divider bg-track ps-2.5 text-body text-pn tabular-nums focus:border-accent outline-none"
                   />
                 </div>
               </Group>

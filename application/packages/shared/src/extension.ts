@@ -95,9 +95,11 @@ export type InboxKind =
   | 'cardedit'
   | 'ssh'
   | 'sshedit'
+  | 'identity'
+  | 'identityedit'
   | 'keyhalf';
-export type VaultEditKind = 'loginedit' | 'logineditplus' | 'cardedit' | 'sshedit';
-const EDIT_INBOX_KINDS: ReadonlySet<string> = new Set<VaultEditKind>(['loginedit', 'logineditplus', 'cardedit', 'sshedit']);
+export type VaultEditKind = 'loginedit' | 'logineditplus' | 'cardedit' | 'sshedit' | 'identityedit';
+const EDIT_INBOX_KINDS: ReadonlySet<string> = new Set<VaultEditKind>(['loginedit', 'logineditplus', 'cardedit', 'sshedit', 'identityedit']);
 
 export const INBOX_VERSION = 1;
 /**
@@ -766,6 +768,68 @@ function editUrl(v: unknown): string | null {
 }
 
 /**
+ * The shape check of a `login` / `loginplus` inbox row, shared by the
+ * extension (before sealing) and the app (after opening). Matches every bound
+ * enforced when adopting a login so a bad website or overlong field is refused
+ * in the popup instead of silently dropped on sync.
+ */
+export function parseInboxLogin(value: unknown, rowId: string): InboxLogin | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
+  if (!editText(r.name) || !editText(r.username) || !editText(r.password)) return null;
+  const totp = r.totp === undefined ? '' : r.totp;
+  const notes = r.notes === undefined ? '' : r.notes;
+  if (!editText(totp) || !isBoundedString(notes, INBOX_LOGINEDIT_LIMITS.notes)) return null;
+  const fields = parseInboxCustomFields(r.fields);
+  if (!fields) return null;
+  let expires: string | undefined;
+  if (r.expires !== undefined && r.expires !== '') {
+    if (!isIsoExpiryDay(r.expires)) return null;
+    expires = r.expires;
+  }
+  if (r.pinned !== undefined && typeof r.pinned !== 'boolean') return null;
+  if (r.pinProtected !== undefined && typeof r.pinProtected !== 'boolean') return null;
+  const tags = parseInboxTags(r.tags) ?? [];
+  const folder = parseInboxFolder(r.folder) ?? undefined;
+  const newFolder = parseInboxNewFolder(r.newFolder) ?? undefined;
+  const url = editUrl(r.url);
+  if (url === null) return null;
+  const extraUrls: string[] = [];
+  if (r.extraUrls !== undefined) {
+    if (!Array.isArray(r.extraUrls) || r.extraUrls.length > INBOX_LOGINEDIT_LIMITS.extraUrls) return null;
+    const seen = new Set<string>();
+    for (const raw of r.extraUrls) {
+      const trimmed = typeof raw === 'string' ? raw.trim() : raw;
+      const normalized = isAndroidAppUrl(raw) ? raw : (trimmed === '' ? null : editUrl(trimmed));
+      if (!normalized) return null;
+      if (!seen.has(normalized)) {
+        seen.add(normalized);
+        extraUrls.push(normalized);
+      }
+    }
+  }
+  if (!r.username && !r.password) return null;
+  return {
+    v: 1,
+    id: rowId,
+    name: r.name,
+    url,
+    ...(extraUrls.length ? { extraUrls } : {}),
+    username: r.username,
+    password: r.password,
+    ...(totp ? { totp } : {}),
+    ...(notes ? { notes } : {}),
+    ...(fields.length ? { fields } : {}),
+    ...(expires ? { expires } : {}),
+    ...(r.pinned === true ? { pinned: true } : {}),
+    ...(r.pinProtected === true ? { pinProtected: true } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(folder ? { folder } : {}),
+    ...(newFolder ? { newFolder } : {}),
+  };
+}
+
+/**
  * The shape check of a `loginedit` row, shared by the extension (before it
  * sends) and the app (after it opens). Strict: a `set` key outside
  * LOGIN_EDIT_FIELDS, a passkey that does not parse, a repeated credential id
@@ -1229,6 +1293,193 @@ export function parseInboxSshKeyEdit(value: unknown, rowId: string): InboxSshKey
   return edit;
 }
 
+export const INBOX_IDENTITY_LIMITS = { text: 500, notes: 10_000 } as const;
+
+export const IDENTITY_BODY_FIELDS = [
+  'title',
+  'firstName',
+  'middleName',
+  'lastName',
+  'suffix',
+  'birthDate',
+  'username',
+  'company',
+  'jobTitle',
+  'ssn',
+  'passportNumber',
+  'licenseNumber',
+  'email',
+  'phone',
+  'address1',
+  'address2',
+  'address3',
+  'city',
+  'state',
+  'postalCode',
+  'country',
+] as const;
+export type IdentityBodyField = (typeof IDENTITY_BODY_FIELDS)[number];
+
+export interface InboxIdentity {
+  v: 1;
+  id: string;
+  name: string;
+  title?: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  suffix?: string;
+  birthDate?: string;
+  username?: string;
+  company?: string;
+  jobTitle?: string;
+  ssn?: string;
+  passportNumber?: string;
+  licenseNumber?: string;
+  email?: string;
+  phone?: string;
+  address1?: string;
+  address2?: string;
+  address3?: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: string;
+  notes?: string;
+  fields?: InboxCustomField[];
+  /** Optional expiration date (`YYYY-MM-DD`). */
+  expires?: string;
+  pinned?: boolean;
+  pinProtected?: boolean;
+  tags?: string[];
+  folder?: string;
+  newFolder?: InboxNewFolder;
+}
+
+export const IDENTITY_EDIT_FIELDS = ['name', ...IDENTITY_BODY_FIELDS, 'notes'] as const;
+export type IdentityEditField = (typeof IDENTITY_EDIT_FIELDS)[number];
+
+export interface InboxIdentityEdit {
+  v: 1;
+  id: string;
+  item: string;
+  set: Partial<Record<IdentityEditField, string>>;
+  pinned?: boolean;
+  pinProtected?: true;
+  addFields?: InboxCustomField[];
+  setFields?: InboxCustomField[];
+  /** Optional expiration date update (`YYYY-MM-DD` to set, `null` to clear). */
+  setExpires?: string | null;
+  proof?: { tag: string; mac: string };
+  queuedAt?: number;
+}
+
+/** Shared shape check for an `identity` inbox row. */
+export function parseInboxIdentity(value: unknown, rowId: string): InboxIdentity | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
+  if (!isBoundedString(r.name, INBOX_IDENTITY_LIMITS.text)) return null;
+  const body: Partial<Record<IdentityBodyField, string>> = {};
+  let hasBody = false;
+  for (const key of IDENTITY_BODY_FIELDS) {
+    const raw = r[key];
+    if (raw === undefined || raw === '') continue;
+    if (!isBoundedString(raw, INBOX_IDENTITY_LIMITS.text)) return null;
+    body[key] = raw;
+    hasBody = true;
+  }
+  const notes = r.notes === undefined ? '' : r.notes;
+  if (!isBoundedString(notes, INBOX_IDENTITY_LIMITS.notes)) return null;
+  const fields = parseInboxCustomFields(r.fields);
+  if (!fields) return null;
+  let expires: string | undefined;
+  if (r.expires !== undefined && r.expires !== '') {
+    if (!isIsoExpiryDay(r.expires)) return null;
+    expires = r.expires;
+  }
+  if (r.pinned !== undefined && typeof r.pinned !== 'boolean') return null;
+  if (r.pinProtected !== undefined && typeof r.pinProtected !== 'boolean') return null;
+  const tags = parseInboxTags(r.tags);
+  if (tags === null) return null;
+  const folder = parseInboxFolder(r.folder);
+  if (folder === null) return null;
+  const newFolder = parseInboxNewFolder(r.newFolder);
+  if (newFolder === null) return null;
+  if (!r.name && !hasBody && !notes && !fields.length && !expires) return null;
+  return {
+    v: 1,
+    id: rowId,
+    name: r.name,
+    ...body,
+    ...(notes ? { notes } : {}),
+    ...(fields.length ? { fields } : {}),
+    ...(expires ? { expires } : {}),
+    ...(r.pinned === true ? { pinned: true } : {}),
+    ...(r.pinProtected === true ? { pinProtected: true } : {}),
+    ...(tags.length ? { tags } : {}),
+    ...(folder ? { folder } : {}),
+    ...(newFolder ? { newFolder } : {}),
+  };
+}
+
+/** Shared shape check for an `identityedit` inbox row. */
+export function parseInboxIdentityEdit(value: unknown, rowId: string): InboxIdentityEdit | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || r.id !== rowId) return null;
+  if (typeof r.item !== 'string' || !ITEM_ID.test(r.item)) return null;
+  const set = r.set === undefined ? {} : r.set;
+  if (!set || typeof set !== 'object' || Array.isArray(set)) return null;
+  const cleanSet: Partial<Record<IdentityEditField, string>> = {};
+  for (const [key, v] of Object.entries(set)) {
+    if (!(IDENTITY_EDIT_FIELDS as readonly string[]).includes(key)) return null;
+    const max = key === 'notes' ? INBOX_IDENTITY_LIMITS.notes : INBOX_IDENTITY_LIMITS.text;
+    if (!isBoundedString(v, max)) return null;
+    cleanSet[key as IdentityEditField] = v;
+  }
+  const edit: InboxIdentityEdit = {
+    v: 1,
+    id: rowId,
+    item: r.item,
+    set: cleanSet,
+  };
+  if (r.pinned !== undefined) {
+    if (typeof r.pinned !== 'boolean') return null;
+    edit.pinned = r.pinned;
+  }
+  if (r.pinProtected !== undefined) {
+    if (r.pinProtected !== true) return null;
+    edit.pinProtected = true;
+  }
+  if (r.addFields !== undefined && r.setFields !== undefined) return null;
+  if (r.addFields !== undefined) {
+    const fields = parseInboxCustomFields(r.addFields);
+    if (!fields) return null;
+    if (fields.length) edit.addFields = fields;
+  }
+  if (r.setFields !== undefined) {
+    const fields = parseInboxCustomFields(r.setFields);
+    if (!fields) return null;
+    edit.setFields = fields;
+  }
+  if (r.setExpires !== undefined) {
+    if (r.setExpires !== null && !isIsoExpiryDay(r.setExpires)) return null;
+    edit.setExpires = r.setExpires;
+  }
+  if (r.proof !== undefined) {
+    const proof = parseEditProof(r.proof);
+    if (!proof) return null;
+    edit.proof = proof;
+  }
+  if (r.queuedAt !== undefined) {
+    if (typeof r.queuedAt !== 'number' || !Number.isSafeInteger(r.queuedAt) || r.queuedAt < 0) return null;
+    edit.queuedAt = r.queuedAt;
+  }
+  if (!Object.keys(edit.set).length && edit.pinned === undefined && edit.pinProtected !== true && !edit.addFields?.length && edit.setFields === undefined && edit.setExpires === undefined) {
+    return null;
+  }
+  return edit;
+}
+
 /** A note from the command line `privacynotes`; the app adopts it into the Agent folder.
  *  Spec: docs/internal/plans/agent-cli.md (section 3.3) */
 export interface InboxNote {
@@ -1436,7 +1687,7 @@ export function loginsFingerprint(idKey: Uint8Array, text: string): string {
  * Spec: docs/internal/plans/browser-extension-build.md (section 3.4, the copy)
  */
 export const COPY_VERSION = 2;
-export const COPY_KINDS = ['login', 'card', 'ssh', 'bookmark'] as const;
+export const COPY_KINDS = ['login', 'card', 'identity', 'ssh', 'bookmark'] as const;
 export type CopyKind = (typeof COPY_KINDS)[number];
 
 interface CopyEntryBase {
@@ -1471,7 +1722,21 @@ export interface LoginCopyEntry extends CopyEntryBase, CopyVaultExtras {
   passkeys?: SitePasskey[];
   /** Optional expiration date (`YYYY-MM-DD`); older extensions ignore it. */
   expires?: string;
+  /** The persona the login links to, for the login view to name it; absent
+   *  when it links none, or its persona is in Trash or gone. Older extensions
+   *  ignore it. Spec: docs/contrib/personas.md (decision 11, section 15) */
+  persona?: CopyPersonaLink;
 }
+/** A login's persona as the extension shows it: the persona's id (Open in app
+ *  opens it), its name ('' for none: the extension says Untitled persona), and
+ *  `locked` when it is behind the app's PIN (its stored title only, then). */
+export interface CopyPersonaLink {
+  item: string;
+  name: string;
+  locked?: true;
+}
+/** The longest persona name a copied login carries. */
+export const COPY_PERSONA_NAME_MAX = 200;
 export interface CardCopyEntry extends CopyEntryBase, CopyVaultExtras {
   kind: 'card';
   holder: string;
@@ -1498,6 +1763,32 @@ export interface SshKeyCopyEntry extends CopyEntryBase, CopyVaultExtras {
   /** Optional expiration date (`YYYY-MM-DD`); older extensions ignore it. */
   expires?: string;
 }
+export interface IdentityCopyEntry extends CopyEntryBase, CopyVaultExtras {
+  kind: 'identity';
+  title: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  suffix: string;
+  birthDate: string;
+  username: string;
+  company: string;
+  jobTitle: string;
+  ssn: string;
+  passportNumber: string;
+  licenseNumber: string;
+  email: string;
+  phone: string;
+  address1: string;
+  address2: string;
+  address3: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  /** Optional expiration date (`YYYY-MM-DD`); older extensions ignore it. */
+  expires?: string;
+}
 export interface BookmarkCopyEntry extends CopyEntryBase {
   kind: 'bookmark';
   url: string;
@@ -1506,7 +1797,7 @@ export interface BookmarkCopyEntry extends CopyEntryBase {
   /** When the bookmark was made (ISO). */
   savedAt: string;
 }
-export type CopyEntry = LoginCopyEntry | CardCopyEntry | SshKeyCopyEntry | BookmarkCopyEntry;
+export type CopyEntry = LoginCopyEntry | CardCopyEntry | IdentityCopyEntry | SshKeyCopyEntry | BookmarkCopyEntry;
 
 /** Fixed item id of the single organizer copy row (folders + unlocked tags),
  *  packed into one row under key P so the server never sees folder/tag counts
@@ -1622,6 +1913,14 @@ function sitePasskeys(value: unknown): SitePasskey[] {
   return out;
 }
 
+/** A copied login's persona link when it is whole, else null. */
+function copyPersonaLink(value: unknown): CopyPersonaLink | null {
+  const r = value as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || !str(r.item) || !r.item || !isBoundedString(r.name, COPY_PERSONA_NAME_MAX)) return null;
+  if (r.locked !== undefined && r.locked !== true) return null;
+  return { item: r.item, name: r.name, ...(r.locked === true ? { locked: true as const } : {}) };
+}
+
 function parseCopyVaultExtras(r: Record<string, unknown>): CopyVaultExtras {
   // Copy rows written by apps before `extrasV` carry neither `extrasV: 1` nor
   // notes/fields; treat them as omitted so an updated extension never wipes
@@ -1665,6 +1964,9 @@ export function parseCopyEntry(value: unknown): CopyEntry | null {
       // The login stays when its passkeys do not hold: only those go.
       const passkeys = sitePasskeys(r.passkeys);
       if (passkeys.length) login.passkeys = passkeys;
+      // Likewise a persona link that does not hold: the login stays, unnamed.
+      const persona = copyPersonaLink(r.persona);
+      if (persona) login.persona = persona;
       return login;
     }
     case 'card':
@@ -1681,6 +1983,23 @@ export function parseCopyEntry(value: unknown): CopyEntry | null {
         ...(str(r.host) && r.host ? { host: r.host } : {}),
         ...(isIsoExpiryDay(r.expires) ? { expires: r.expires } : {}),
       };
+    case 'identity': {
+      const fields: Record<IdentityBodyField, string> = {
+        title: '', firstName: '', middleName: '', lastName: '', suffix: '', birthDate: '', username: '', company: '', jobTitle: '',
+        ssn: '', passportNumber: '', licenseNumber: '', email: '', phone: '',
+        address1: '', address2: '', address3: '', city: '', state: '', postalCode: '', country: '',
+      };
+      for (const k of IDENTITY_BODY_FIELDS) {
+        if (r[k] !== undefined) {
+          if (!str(r[k])) return null;
+          fields[k] = r[k];
+        }
+      }
+      return {
+        ...base, ...parseCopyVaultExtras(r), kind: 'identity', ...fields,
+        ...(isIsoExpiryDay(r.expires) ? { expires: r.expires } : {}),
+      };
+    }
     case 'bookmark':
       if (!str(r.url) || !(r.note === null || str(r.note)) || !str(r.savedAt)) return null;
       return { ...base, kind: 'bookmark', url: r.url, note: r.note, savedAt: r.savedAt };

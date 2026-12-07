@@ -7,35 +7,23 @@
  * Add mode seals a `card` inbox row; Edit mode sends only changed fields in a
  * proven `cardedit` row (never touching app-only notes or existing custom fields).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { browser } from 'wxt/browser';
-import { INBOX_CARD_LIMITS, type CardCopyEntry, type InboxNewFolder } from '@notes/shared/extension';
-import { cardExpiryYear, deriveCardTitle, detectCardNetwork, formatCardNumber, isAutoCardTitle } from '@web/cardBody';
-import { Calendar, CreditCard, FloppyDisk, Lock, MapPin, NotePencil, Tag, User } from '@web/icons';
-import { Button } from '@web/ui/Button';
-import { Callout } from '@web/ui/feedback';
+import { INBOX_CARD_LIMITS, type CardCopyEntry } from '@notes/shared/extension';
+import { cardExpiryYear, deriveCardTitle, detectCardNetwork, expectedDigitsForNetwork, formatCardNumber, isAutoCardTitle, maxDigitsForNetwork } from '@web/cardBody';
+import { Calendar, CreditCard, Lock, MapPin, NotePencil, Tag, User } from '@web/icons';
 import { Select } from '@web/ui/fields';
 import { VaultFieldAction } from '@web/ui/VaultFieldAction';
-import { HoverLabel } from '@web/HoverLabel';
-import { bindingKeyText } from '@web/shortcutMatch';
 import { FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from '@web/formFields';
-import type { LoginField } from '@web/loginExtras';
 import { copyAndClear } from '../../src/copy';
-import { clearPopupDraft, entryDraftHash, writePopupDraft, type CardFormDraft } from '../../src/draft';
-import { mergeTags } from '../../src/organize';
+import type { CardFormDraft } from '../../src/draft';
 import { cardEditBase, type CardEditSet } from '../../src/pending';
-import type { LoginEditResult, SaveResult } from '../../src/save';
 import type { OrganizeContext } from './ClipView';
 import type { Notice } from './Footer';
+import { ItemSheetFooter, ItemSheetForm, savedNotice, sheetDraft, useItemSheet, useSheetDraft } from './ItemSheet';
 import { OrganizeFields } from './OrganizeFields';
-import { DONE_HOLD_MS, SaveButton } from './SaveButton';
-import { fromInboxCustomFields, PinToggleButton, sameInboxCustomFields, SheetFooter, SheetHeader, toInboxCustomFields, VaultCustomFields } from './Sheet';
-
-function maxDigitsForNetwork(digits: string): number {
-  const n2 = Number(digits.slice(0, 2));
-  return n2 === 34 || n2 === 37 ? 15 : 19;
-}
+import { PinToggleButton, SheetHeader, VaultCustomFields } from './Sheet';
 
 export function maskCardNumber(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -84,70 +72,31 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
   const [cvv, setCvv] = useState(edit?.cvv ?? '');
   const [showCvv, setShowCvv] = useState(false);
   const [copiedCvv, setCopiedCvv] = useState(false);
-  const fieldsOmitted = !!edit?.fieldsOmitted;
-  const notesOmitted = !!edit?.notesOmitted;
-  const initialFields = useMemo(() => (edit && !edit.fieldsOmitted ? (edit.fields ?? []) : []), [edit]);
   const [billingZip, setBillingZip] = useState(initialDraft?.billingZip ?? edit?.billingZip ?? '');
-  const [customFields, setCustomFields] = useState<LoginField[]>(
-    () => initialDraft?.customFields ?? (edit && !edit.fieldsOmitted ? fromInboxCustomFields(edit.fields) : []),
-  );
   const [notes, setNotes] = useState(initialDraft?.notes ?? (edit && !edit.notesOmitted ? (edit.notes ?? '') : ''));
-  const [pinned, setPinned] = useState(initialDraft?.pinned ?? edit?.pinned ?? false);
-  const [folderId, setFolderId] = useState<string | null>(initialDraft?.folderId ?? null);
-  const [newFolder, setNewFolder] = useState<InboxNewFolder | null>(null);
-  const [tags, setTags] = useState<string[]>(initialDraft?.tags ?? []);
-  const [tagDraft, setTagDraft] = useState(initialDraft?.tagDraft ?? '');
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const sheet = useItemSheet({ edit, initialDraft, organize, onDone });
+  const { fieldsOmitted, notesOmitted, customFields, customItems, customError, pinned, busy, done } = sheet;
 
-  useEffect(() => {
-    if (done || !persistDraft) return;
+  useSheetDraft(!done && persistDraft, () => {
     const hasDraft = edit
       ? Boolean(
+          sheet.draftCommonDirty ||
           name !== edit.name || cardholderName !== edit.holder || cardNumber !== edit.number.replace(/\D/g, '') ||
           expMonth !== initialMonthOpt || expYear !== initialYearOpt ||
-          billingZip !== (edit.billingZip ?? '') || (!notesOmitted && notes !== (edit.notes ?? '')) ||
-          pinned !== edit.pinned || customFields.length !== initialFields.length ||
-          customFields.some((f, i) => f.label !== initialFields[i]?.label || f.value !== initialFields[i]?.value || f.type !== initialFields[i]?.type),
+          billingZip !== (edit.billingZip ?? '') || (!notesOmitted && notes !== (edit.notes ?? '')),
         )
       : Boolean(
+          sheet.draftCommonDirty ||
           name.trim() || cardholderName.trim() || cardNumber || expMonth || expYear ||
-          billingZip.trim() || notes.trim() || customFields.length || pinned ||
-          folderId || tags.length || tagDraft.trim(),
+          billingZip.trim() || notes.trim(),
         );
-    if (!hasDraft) {
-      void clearPopupDraft();
-      return;
-    }
+    if (!hasDraft) return null;
     const data: CardFormDraft = {
       name, cardholderName, cardNumber, expMonth, expYear, billingZip,
-      customFields, notes, pinned, folderId, tags, tagDraft,
+      customFields, notes, ...sheet.draftOrganize,
     };
-    void writePopupDraft(edit
-      ? { kind: 'editCard', itemId: edit.item, baseHash: entryDraftHash(edit), ...(returnTo ? { returnTo } : {}), data }
-      : { kind: 'addCard', data });
-  }, [done, persistDraft, edit, returnTo, initialMonthOpt, initialYearOpt, notesOmitted, initialFields, name, cardholderName, cardNumber, expMonth, expYear, billingZip, customFields, notes, pinned, folderId, tags, tagDraft]);
-
-  const cancel = () => {
-    void clearPopupDraft();
-    onDone(null);
-  };
-
-  const hydrated = organize?.hydrated ?? true;
-  useEffect(() => {
-    if (hydrated && (!organize?.canFolder || !organize.unlocked || !organize.pro) && folderId !== null) {
-      setFolderId(null);
-    }
-  }, [hydrated, organize?.canFolder, organize?.unlocked, organize?.pro, folderId]);
-
-  const parsedCustom = useMemo(() => toInboxCustomFields(customFields), [customFields]);
-  const customError = parsedCustom.valid
-    ? null
-    : parsedCustom.reason === 'tooLong'
-      ? t('vault.customFieldTooLong')
-      : t('shell:vaultItem.fieldNeedsName');
-  const customItems = parsedCustom.valid ? parsedCustom.items : [];
+    return sheetDraft('Card', edit, returnTo, data);
+  }, [edit, returnTo, initialMonthOpt, initialYearOpt, notesOmitted, sheet.draftCommonDirty, sheet.draftOrganize, name, cardholderName, cardNumber, expMonth, expYear, billingZip, customFields, notes]);
 
   const expiryMismatch = Boolean(expMonth) !== Boolean(expYear);
   const isExpired = (() => {
@@ -182,9 +131,7 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
     if (billingZip !== (edit.billingZip ?? '')) changed.billingZip = billingZip.trim();
     if (!notesOmitted && notes !== (edit.notes ?? '')) changed.notes = notes;
   }
-  const fieldsChanged = !!edit && (fieldsOmitted ? customItems.length > 0 : !sameInboxCustomFields(customItems, initialFields));
-  const pinnedChanged = !!edit && pinned !== edit.pinned;
-  const unchanged = !!edit && Object.keys(changed).length === 0 && !pinnedChanged && !fieldsChanged;
+  const unchanged = !!edit && Object.keys(changed).length === 0 && !sheet.pinnedChanged && !sheet.fieldsChanged;
   const hasAnyContent = Boolean(
     name.trim() || cardholderName.trim() || digits || cvv.trim() || billingZip.trim() || notes.trim() || customItems.length > 0,
   );
@@ -206,93 +153,44 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
     syncDerivedTitle(cardNumber);
   };
 
-  const saveEdit = async (card: CardCopyEntry) => {
-    setBusy(true);
-    setError(null);
+  const saveEdit = (card: CardCopyEntry) => sheet.send(() => {
     const request = {
       item: card.item,
       set: changed,
-      ...(pinnedChanged ? { pinned } : {}),
-      ...(fieldsChanged ? (fieldsOmitted ? { addFields: customItems } : { setFields: customItems }) : {}),
+      ...sheet.editExtras(),
       pendingBase: cardEditBase(card),
     };
-    const result = (await browser.runtime.sendMessage({ type: 'saveCardEdit', request }).catch(() => null)) as LoginEditResult | null;
-    setBusy(false);
-    if (result && (result.state === 'sent' || result.state === 'queued')) {
-      setDone(true);
-      void clearPopupDraft();
-      const sent = result.state === 'sent';
-      window.setTimeout(() => onDone(sent
-        ? { title: t('logins.saved'), detail: t('notice.vaultNextSync') }
-        : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') }), DONE_HOLD_MS);
-      return;
-    }
-    setError(result?.state === 'full' ? t('clip.queueFull') : t('clip.failed'));
-  };
+    return browser.runtime.sendMessage({ type: 'saveCardEdit', request });
+  }, savedNotice(t, t('logins.saved')));
 
   const save = async () => {
     if (edit) return saveEdit(edit);
-    setBusy(true);
-    setError(null);
-    const nextTags = mergeTags(tags, tagDraft);
-    const canFolder = Boolean(organize && organize.canFolder && organize.unlocked && organize.pro);
-    const folder = canFolder && !newFolder && folderId && organize!.folders.some((f) => f.id === folderId)
-      ? folderId
-      : undefined;
-    const pendingNew = canFolder && newFolder ? newFolder : undefined;
-    const finalName = name.trim() || deriveCardTitle(cardNumber);
-    const request = {
-      name: finalName,
-      cardholderName: cardholderName.trim(),
-      cardNumber: digits,
-      expMonth,
-      expYear,
-      cvv,
-      billingZip: billingZip.trim(),
-      notes,
-      ...(customItems.length ? { fields: customItems } : {}),
-      ...(pinned ? { pinned: true } : {}),
-      ...(nextTags.length ? { tags: nextTags } : {}),
-      ...(folder ? { folder } : {}),
-      ...(pendingNew ? { newFolder: pendingNew } : {}),
-    };
-    const result = (await browser.runtime.sendMessage({ type: 'saveCard', request }).catch(() => null)) as SaveResult | null;
-    setBusy(false);
-    if (result && (result.state === 'sent' || result.state === 'queued')) {
-      setDone(true);
-      void clearPopupDraft();
-      const sent = result.state === 'sent';
-      window.setTimeout(() => onDone(sent
-        ? { title: t('notice.cardSaved'), detail: t('notice.vaultNextSync') }
-        : { tone: 'info', title: t('notice.savedHere'), detail: t('notice.goesOutOnline') }), DONE_HOLD_MS);
-      return;
-    }
-    setError(result?.state === 'full' ? t('clip.queueFull') : t('clip.failed'));
+    return sheet.send(() => {
+      const organized = sheet.organizeRequest();
+      const finalName = name.trim() || deriveCardTitle(cardNumber);
+      const request = {
+        name: finalName,
+        cardholderName: cardholderName.trim(),
+        cardNumber: digits,
+        expMonth,
+        expYear,
+        cvv,
+        billingZip: billingZip.trim(),
+        notes,
+        ...(customItems.length ? { fields: customItems } : {}),
+        ...(pinned ? { pinned: true } : {}),
+        ...organized,
+      };
+      return browser.runtime.sendMessage({ type: 'saveCard', request });
+    }, savedNotice(t, t('notice.cardSaved')));
   };
 
   return (
-    <form
-      className="space-y-3 px-3 pt-0 pb-0 [&>header]:-mx-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (canSave) void save();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-          if (e.metaKey || e.ctrlKey) {
-            e.preventDefault();
-            if (canSave) void save();
-          } else if (e.target instanceof HTMLInputElement && !e.defaultPrevented) {
-            // Never prematurely save a half-filled card on Enter inside a text input.
-            e.preventDefault();
-          }
-        }
-      }}
-    >
+    <ItemSheetForm canSave={canSave} onSave={() => void save()}>
       <SheetHeader
         title={edit ? t('cards.editTitle') : t('cards.addTitle')}
-        onBack={cancel}
-        end={<PinToggleButton pinned={pinned} onToggle={() => setPinned((p) => !p)} />}
+        onBack={sheet.cancel}
+        end={<PinToggleButton pinned={pinned} onToggle={() => sheet.setPinned((p) => !p)} />}
       />
       <div>
         <FieldLabel icon={<Tag />} htmlFor="pn-card-name">{t('shell:vaultItem.fieldName')}</FieldLabel>
@@ -348,7 +246,7 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
             <div className="text-meta text-pn-muted">{network || t('common:cardForm.unknownNetwork')}</div>
             {tooShort && (
               <div className="text-meta text-warning">
-                {t('common:cardForm.numberTooShort', { count: digits.length, expected: Math.min(16, maxDigitsForNetwork(digits)) })}
+                {t('common:cardForm.numberTooShort', { count: digits.length, expected: expectedDigitsForNetwork(digits) })}
               </div>
             )}
           </div>
@@ -414,7 +312,7 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
           dir="auto"
         />
       </div>
-      <VaultCustomFields fields={customFields} onChange={setCustomFields} appendOnly={fieldsOmitted} />
+      <VaultCustomFields fields={customFields} onChange={sheet.setCustomFields} appendOnly={fieldsOmitted} />
       {customError && <p className="text-small text-danger">{customError}</p>}
       {!notesOmitted && (
         <div>
@@ -431,38 +329,8 @@ export function AddCardView({ organize, onDone, edit, persistDraft = true, initi
           />
         </div>
       )}
-      {!edit && organize && (
-        <OrganizeFields
-          {...organize}
-          folderId={folderId}
-          onFolderChange={setFolderId}
-          newFolder={newFolder}
-          onNewFolderChange={setNewFolder}
-          tags={tags}
-          onTagsChange={setTags}
-          tagDraft={tagDraft}
-          onTagDraftChange={setTagDraft}
-        />
-      )}
-      {error && <Callout look="card" tone="danger">{error}</Callout>}
-      <SheetFooter>
-        <div className="grid grid-cols-2 gap-2">
-          <Button action="cancel" onClick={cancel} disabled={busy || done} className="bg-surface-2 shadow-xs" />
-          <HoverLabel label={t('common:actions.save')} keys={bindingKeyText({ mod: true, key: 'Enter' })} position="above">
-            <SaveButton
-              type="submit"
-              variant="primary"
-              state={done ? 'done' : busy ? 'busy' : 'idle'}
-              disabled={!canSave}
-              icon={<FloppyDisk aria-hidden="true" />}
-              label={t('common:actions.save')}
-              busyLabel={t('common:state.saving')}
-              doneLabel={t('shell:checkIn.saved')}
-              className="w-full"
-            />
-          </HoverLabel>
-        </div>
-      </SheetFooter>
-    </form>
+      {!edit && organize && <OrganizeFields {...organize} {...sheet.organizeProps} />}
+      <ItemSheetFooter error={sheet.error} busy={busy} done={done} canSave={canSave} onCancel={sheet.cancel} />
+    </ItemSheetForm>
   );
 }

@@ -31,7 +31,7 @@ import { useEffect, useRef, useState } from 'react';
 import { IS_MAC_TITLEBAR, MAC_DRAG_PROPS } from './macTitlebar';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowRight, Fingerprint, Key, LockKeyOpen, Pause, Play } from './icons';
-import { Button, Callout, GateCard, IconButton, PhraseInput, StatusLine } from './ui';
+import { Button, ButtonRow, Callout, GateCard, IconButton, PhraseInput, StatusLine } from './ui';
 import { TypewriterRotation } from './LoadingScreen';
 import { linesStartPaused } from './typewriter';
 import {
@@ -64,7 +64,7 @@ import {
 } from './pin';
 import { isValidPhrase } from '@notes/shared';
 import { hasPendingPhraseChange } from './authStorage';
-import { isLinuxNative } from './devices';
+import { detectPlatform, isLinuxNative } from './devices';
 import { Brand } from './Brand';
 import { keyboardViewportHeightClass, useKeyboardOpen } from './useKeyboardOpen';
 
@@ -130,10 +130,52 @@ function kindNow(): SecretKind {
 // PIN is forgotten, not mistyped.
 const HARD_EXHAUSTION_THRESHOLD = 10;
 
+/**
+ * Synchronous foreground check for automatic biometric unlock (GitHub #1186).
+ * Mobile WebViews transition to `visibilityState === 'hidden'` in the
+ * background and may report `document.hasFocus() === false` briefly on a
+ * foreground cold start, so visibility alone decides there. Desktop windows
+ * and browser tabs can remain `visibilityState === 'visible'` behind another
+ * window, so they also require `document.hasFocus()`.
+ */
+function isAutoBiometricDomForeground(): boolean {
+  if (typeof document === 'undefined') return false;
+  if (document.visibilityState !== 'visible') return false;
+  const platform = detectPlatform();
+  if (platform === 'ios' || platform === 'android') return true;
+  return typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+}
+
+/**
+ * On desktop Tauri (measured on Windows 11 WebView2), a minimized window or a
+ * window hidden to the tray can keep `document.visibilityState === 'visible'`
+ * and `document.hasFocus() === true` until another app takes foreground. Query
+ * the native window state before firing an automatic OS biometric prompt.
+ */
+async function isNativeDesktopWindowForeground(): Promise<boolean> {
+  if (!inNativeShell() || detectPlatform() !== 'desktop') return true;
+  try {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    const win = getCurrentWindow();
+    const [focused, visible, minimized] = await Promise.all([
+      typeof win.isFocused === 'function' ? win.isFocused().catch(() => true) : Promise.resolve(true),
+      typeof win.isVisible === 'function' ? win.isVisible().catch(() => true) : Promise.resolve(true),
+      typeof win.isMinimized === 'function' ? win.isMinimized().catch(() => false) : Promise.resolve(false),
+    ]);
+    return focused && visible && !minimized;
+  } catch {
+    return true;
+  }
+}
+
 export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWrapUpgraded, onPinVerified, onPendingPhraseChange, onDuress }: Props) {
   const { t } = useTranslation('security');
   const [view, setView] = useState<View>('main');
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const [biometricAvailable, setBiometricAvailable] = useState(() => hasBiometricCredential());
+  const biometricAvailableRef = useRef(biometricAvailable);
+  biometricAvailableRef.current = biometricAvailable;
   const duressActive = hasDuressPin();
   const [pinWrapped] = useState(() => hasPinWrappedPhrase());
   // No wrap, but a PIN this device knows: checked by its hash, and only while
@@ -146,7 +188,7 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
   // the field must follow the wrap this screen will open.
   useEffect(() => onWrappedBlobChange(() => setKind(kindNow())), []);
   const willAutoBiometric = biometricAvailable && !browserPresenceGateBesidePin() && !duressWithPin;
-  const [biometricBusy, setBiometricBusy] = useState(willAutoBiometric);
+  const [biometricBusy, setBiometricBusy] = useState(() => willAutoBiometric && isAutoBiometricDomForeground());
   const [biometricError, setBiometricError] = useState<string | null>(null);
   const autoTriggered = useRef(false);
   // The automatic first try below is the mount render's handleBiometric, and
@@ -156,9 +198,17 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
   const onUnlockRef = useRef(onUnlock);
   onUnlockRef.current = onUnlock;
 
-  // Auto-trigger biometric on mount. If it fails silently (e.g.
-  // browser requires a user gesture), swallow the error - the user
-  // can tap the button manually.
+  function openView(next: View) {
+    if (next !== 'main') autoTriggered.current = true;
+    setView(next);
+  }
+
+  // Auto-trigger biometric only when the app is genuinely in the foreground
+  // (visible, focused, not minimized/hidden). When an idle re-lock mounts the
+  // lock screen while PrivacyNotes sits behind another app, stay silently
+  // locked and wait until the user returns to the window to prompt once
+  // (GitHub #1186). If it fails silently (e.g. browser requires a user
+  // gesture), swallow the error - the user can tap the button manually.
   // Not where a browser presence gate sits beside the PIN wrap: the PIN typed
   // once proves its wrap opens, and the gate then goes (#842 B). The
   // fingerprint button stays for anyone who does not know the PIN.
@@ -167,14 +217,84 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
   // so simply opening the app and pointing the phone at the user's face does
   // not unlock before they can enter their duress PIN.
   useEffect(() => {
-    if (willAutoBiometric && !autoTriggered.current) {
+    if (!willAutoBiometric || autoTriggered.current) return;
+    let cancelled = false;
+    let checking = false;
+    let queuedSource: 'dom' | 'native' | null = null;
+    let stopListeners: (() => void) | null = null;
+
+    const detach = () => {
+      stopListeners?.();
+      stopListeners = null;
+    };
+
+    const canAutoPrompt = () =>
+      !cancelled && !autoTriggered.current && viewRef.current === 'main' && biometricAvailableRef.current;
+
+    const trigger = () => {
+      if (!canAutoPrompt()) return;
       autoTriggered.current = true;
+      detach();
       void handleBiometric(true);
-    }
+    };
+
+    const tryTrigger = (source: 'mount' | 'dom' | 'native') => {
+      if (!canAutoPrompt()) return;
+      if (checking) {
+        if (source !== 'mount') {
+          queuedSource = source === 'native' || queuedSource === 'native' ? 'native' : 'dom';
+        }
+        return;
+      }
+      const domReady = source === 'native'
+        ? typeof document !== 'undefined' && document.visibilityState === 'visible'
+        : isAutoBiometricDomForeground();
+      if (!domReady) {
+        if (source === 'mount') setBiometricBusy(false);
+        return;
+      }
+      if (!inNativeShell() || detectPlatform() !== 'desktop') {
+        trigger();
+        return;
+      }
+      checking = true;
+      void isNativeDesktopWindowForeground().then((foreground) => {
+        checking = false;
+        const pending = queuedSource;
+        queuedSource = null;
+        if (!canAutoPrompt()) return;
+        if (foreground) {
+          trigger();
+          return;
+        }
+        if (source === 'mount') setBiometricBusy(false);
+        if (pending) tryTrigger(pending);
+      });
+    };
+
+    const onDomForeground = () => tryTrigger('dom');
+    const onNativeForeground = () => tryTrigger('native');
+    const unsubNative = subscribeNativeWindowFocus(onNativeForeground);
+    window.addEventListener('focus', onDomForeground);
+    window.addEventListener('pageshow', onDomForeground);
+    document.addEventListener('visibilitychange', onDomForeground);
+    stopListeners = () => {
+      window.removeEventListener('focus', onDomForeground);
+      window.removeEventListener('pageshow', onDomForeground);
+      document.removeEventListener('visibilitychange', onDomForeground);
+      unsubNative?.();
+    };
+
+    tryTrigger('mount');
+    return () => {
+      cancelled = true;
+      detach();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleBiometric(silent = false) {
+    autoTriggered.current = true;
     setBiometricBusy(true);
     setBiometricError(null);
     // The button label doubles as the reason line the OS prompt renders; Android
@@ -301,8 +421,9 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
               quiet={biometricAvailable}
               onUnlock={onUnlock}
               onVerified={byHash ? onPinVerified : undefined}
-              onExhausted={() => setView('recover')}
-              onForgotPin={() => setView('recover')}
+              onSecretInput={() => { autoTriggered.current = true; }}
+              onExhausted={() => openView('recover')}
+              onForgotPin={() => openView('recover')}
               onWrapUpgraded={onWrapUpgraded}
               onPendingPhraseChange={onPendingPhraseChange}
               onDuress={onDuress}
@@ -312,7 +433,7 @@ export function LockScreen({ onUnlock, signInState = 'idle', onRetrySignIn, onWr
 
           <button
             type="button"
-            onClick={() => setView('phrase')}
+            onClick={() => openView('phrase')}
             className="w-full inline-flex items-center justify-center gap-1 text-body text-pn-muted hover:text-pn hover:underline py-2 transition"
           >
             {t('lockScreen.signInWithPhrase')}
@@ -453,6 +574,7 @@ function PinUnlock({
   quiet,
   onUnlock,
   onVerified,
+  onSecretInput,
   onExhausted,
   onForgotPin,
   onWrapUpgraded,
@@ -467,6 +589,8 @@ function PinUnlock({
   onUnlock: (phrase: string) => Promise<boolean>;
   /** Set when there is no wrap: the secret is checked against its hash. */
   onVerified?: () => void;
+  /** Called once the user starts entering a PIN/passcode, canceling deferred auto-biometric. */
+  onSecretInput?: () => void;
   onExhausted: () => void;
   onForgotPin: () => void;
   onWrapUpgraded?: (blob: PinWrapBlob, replaced: ReplacedPinWrap) => void;
@@ -491,12 +615,14 @@ function PinUnlock({
     return () => { alive.current = false; };
   }, []);
 
-  useKeepSecretFocused({
+  const nativeKeyboardActive = useKeepSecretFocused({
     enabled: active && !busy && !lockout.locked,
+    nativeKeyboard: active && !lockout.locked,
     kind,
     inputRef,
     valueRef,
     onChange: (v) => {
+      if (v.length > 0) onSecretInput?.();
       setValue(v);
       setError(null);
     },
@@ -649,11 +775,13 @@ function PinUnlock({
         ref={inputRef}
         value={value}
         onChange={(v) => {
+          if (v.length > 0) onSecretInput?.();
           setValue(v);
           setError(null);
         }}
         onComplete={(v) => void submit(v)}
         autoFocus={active}
+        nativeFocused={nativeKeyboardActive}
         fill
         disabled={busy || lockout.locked}
       />
@@ -750,20 +878,20 @@ function PhraseUnlock({
         <p className="text-body text-danger">{error}</p>
       )}
 
-      <div className="flex gap-2">
-        <Button action="cancel" onClick={onBack} className="flex-1" />
+      <ButtonRow>
+        <Button action="cancel" onClick={onBack} className="w-full" />
         <Button
           variant="primary"
           icon={<LockKeyOpen aria-hidden="true" className="shrink-0" />}
           onClick={() => void handleSubmit()}
           disabled={!input.trim()}
-          className="flex-1"
+          className="w-full"
         >
           {/* "Unlock" in both views: the title and the line above already
               say that a reset also clears the PIN. */}
           {t('lockScreen.unlock')}
         </Button>
-      </div>
+      </ButtonRow>
     </GateCard>
   );
 }

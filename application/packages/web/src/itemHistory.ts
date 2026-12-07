@@ -77,9 +77,19 @@ export function useItemHistory(
   /** The items opened in this session, newest first, each once. */
   const recent = useCallback(() => [...new Set([...steps.current].reverse())], []);
 
+  /** Clears the stack (e.g. when a closed side-by-side pane drops its history). */
+  const reset = useCallback(() => {
+    if (steps.current.length === 0 && at.current === -1) return;
+    steps.current = [];
+    at.current = -1;
+    walking.current = null;
+    setVersion((v) => v + 1);
+  }, []);
+
   return {
     step,
     recent,
+    reset,
     canGoBack: hasReachable(-1),
     canGoForward: hasReachable(1),
   };

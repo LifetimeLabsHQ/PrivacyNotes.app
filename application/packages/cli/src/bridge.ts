@@ -10,19 +10,21 @@
  * variable) and re-read on every call because its endpoint/key rotate on each
  * listener start.
  *
- * Spec: docs/internal/plans/cli-local-access.md (sections 3.3, 4.1 to 4.3)
+ * Spec: docs/internal/specs/cli-local-access.md (sections 3.3, 4.1 to 4.3)
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { closeSync, constants as fsConstants, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { createConnection } from 'node:net';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CliError, EXIT } from './core';
 
 /** Wire protocol version spoken with `src-tauri/src/bridge.rs`. */
 const BRIDGE_PROTOCOL_VERSION = 1;
-/** Maximum UTF-8 bytes per protocol line (4 MiB). */
-const BRIDGE_MAX_LINE_BYTES = 4 * 1024 * 1024;
+/** Maximum UTF-8 bytes per protocol line (16 MiB, matching `bridge.rs`). */
+const BRIDGE_MAX_LINE_BYTES = 16 * 1024 * 1024;
+/** Maximum local picture file size accepted for attach (10 MB). */
+export const CLI_MAX_IMAGE_BYTES = 10 * 1000 * 1000;
 /** Timeout for connect + hello + server proof verification (5 s). */
 const BRIDGE_HELLO_TIMEOUT_MS = 5_000;
 /** Timeout for line 4 reply after line 3 has been written (35 s). */
@@ -107,14 +109,20 @@ function actionLabelForMethod(method: string): string {
   switch (method) {
     case 'notes.create':
       return 'Add notes';
+    case 'folders.create':
+    case 'folders.rename':
+    case 'folders.delete':
     case 'notes.move':
     case 'notes.tag':
-      return 'Move and tag';
+      return 'Organize';
     case 'notes.edit':
       return 'Edit notes';
     case 'notes.trash':
     case 'notes.restore':
       return 'Move to trash';
+    case 'notes.readImage':
+    case 'notes.attachImage':
+      return 'Pictures';
     default:
       return 'Read';
   }
@@ -125,6 +133,7 @@ function bridgeRefusalToCliError(
   code: string,
   errorObj: Record<string, unknown>,
   method: string,
+  client: 'cli' | 'mcp',
 ): CliError {
   const extra: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(errorObj)) {
@@ -209,13 +218,24 @@ function bridgeRefusalToCliError(
         undefined,
         hasExtra,
       );
+    case 'quota_exceeded':
+      return new CliError(
+        EXIT.refused,
+        'quota_exceeded',
+        'STORAGE FULL',
+        'Your PrivacyNotes storage is full.',
+        'free up storage or upgrade your plan in Settings > Storage',
+        hasExtra,
+      );
     case 'wrong_account':
       return new CliError(
         EXIT.notConnected,
         'wrong_account',
         'OTHER ACCOUNT',
         'PrivacyNotes is signed in to a different account than this computer.',
-        'switch accounts in PrivacyNotes, or run privacynotes logout',
+        client === 'mcp'
+          ? 'switch accounts in PrivacyNotes, or reconnect privacynotes'
+          : 'switch accounts in PrivacyNotes, or run privacynotes logout',
         hasExtra,
       );
     case 'timeout':
@@ -227,7 +247,9 @@ function bridgeRefusalToCliError(
         'conflict',
         'CONFLICT',
         rev ? `The note changed since you read it (current rev: ${rev}).` : 'The note changed since you read it.',
-        'read the note again and retry with the new --base',
+        client === 'mcp'
+          ? 'call read_note again and retry with the new base'
+          : 'read the note again and retry with the new --base',
         hasExtra,
       );
     }
@@ -238,6 +260,24 @@ function bridgeRefusalToCliError(
         'NOTE OPEN',
         'The note is open in PrivacyNotes.',
         'open another note in PrivacyNotes, or close this one',
+        hasExtra,
+      );
+    case 'not_empty':
+      return new CliError(
+        EXIT.refused,
+        'not_empty',
+        'NOT EMPTY',
+        'The folder is not empty. Move or remove its notes and subfolders first.',
+        undefined,
+        hasExtra,
+      );
+    case 'already_exists':
+      return new CliError(
+        EXIT.refused,
+        'already_exists',
+        'ALREADY EXISTS',
+        'A folder with that name already exists there.',
+        undefined,
         hasExtra,
       );
     default:
@@ -345,7 +385,7 @@ export function bridgeCall<T = Record<string, unknown>>(
         const mac = hmacHex(keyBytes, ['req', hello.sn, reqJson]);
         const line3 = `${mac} ${reqJson}\n`;
         if (Buffer.byteLength(line3, 'utf8') > BRIDGE_MAX_LINE_BYTES) {
-          return finishErr(new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'The request is over the 4 MB limit.'));
+          return finishErr(new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'The request is over the 16 MB limit.'));
         }
         requestSent = true;
         armTimer(replyTimeoutMs, () => finishErr(bridgeTimeout()));
@@ -369,7 +409,7 @@ export function bridgeCall<T = Record<string, unknown>>(
       if (reply.ok === false && reply.error && typeof reply.error === 'object' && !Array.isArray(reply.error)) {
         const errObj = reply.error as Record<string, unknown>;
         const code = typeof errObj.code === 'string' ? errObj.code : 'internal';
-        return finishErr(bridgeRefusalToCliError(code, errObj, method));
+        return finishErr(bridgeRefusalToCliError(code, errObj, method, client));
       }
       return finishErr(bridgeTimeout());
     };
@@ -385,7 +425,7 @@ export function bridgeCall<T = Record<string, unknown>>(
           if (bufferedBytes > BRIDGE_MAX_LINE_BYTES) {
             return finishErr(
               requestSent
-                ? new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'The response is over the 4 MB limit.')
+                ? new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'The response is over the 16 MB limit.')
                 : bridgeUnreachable(),
             );
           }
@@ -397,7 +437,7 @@ export function bridgeCall<T = Record<string, unknown>>(
         if (total > BRIDGE_MAX_LINE_BYTES) {
           return finishErr(
             requestSent
-              ? new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'The response is over the 4 MB limit.')
+              ? new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'The response is over the 16 MB limit.')
               : bridgeUnreachable(),
           );
         }
@@ -414,6 +454,140 @@ export function bridgeCall<T = Record<string, unknown>>(
       }
     });
   });
+}
+
+export interface LocalImageFile {
+  data: string;
+  bytes: number;
+  mimeType: string;
+  filename: string;
+}
+
+function sniffImageMimeType(buf: Buffer): string | null {
+  if (
+    buf.length >= 8
+    && buf[0] === 0x89
+    && buf[1] === 0x50
+    && buf[2] === 0x4e
+    && buf[3] === 0x47
+    && buf[4] === 0x0d
+    && buf[5] === 0x0a
+    && buf[6] === 0x1a
+    && buf[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (buf.length >= 6) {
+    const head = buf.subarray(0, 6).toString('ascii');
+    if (head === 'GIF87a' || head === 'GIF89a') return 'image/gif';
+  }
+  if (
+    buf.length >= 12
+    && buf.subarray(0, 4).toString('ascii') === 'RIFF'
+    && buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
+}
+
+const WIN_DEVICE_NAME_RE = /^(con|prn|aux|nul|conin\$|conout\$|com\d|lpt\d)([\s.:]|$)/i;
+
+/**
+ * Reject Windows UNC shares (`\\host\share`, `//host/share`), device/NT paths
+ * (`\\.\pipe\...`, `\\?\...`), and reserved DOS device names before opening a file
+ * so a path cannot trigger SMB traffic or block on a Windows device handle.
+ */
+export function isUnsafeWindowsPath(filePath: string, platform: string = process.platform): boolean {
+  if (platform !== 'win32') return false;
+  if (/^[\\/]{2}/.test(filePath)) return true;
+  const seg = filePath.split(/[\\/]/).pop() ?? '';
+  return WIN_DEVICE_NAME_RE.test(seg);
+}
+
+/** True when `filePath` is an absolute local path (no Windows UNC/device or drive-relative paths). */
+export function isAbsoluteLocalPath(filePath: string, platform: string = process.platform): boolean {
+  if (isUnsafeWindowsPath(filePath, platform)) return false;
+  if (platform === 'win32') return /^[A-Za-z]:[\\/]/.test(filePath);
+  return filePath.startsWith('/');
+}
+
+/**
+ * Read and validate a local PNG, JPEG, GIF or WebP file before sending over
+ * the desktop bridge. Opens the file once with O_NONBLOCK when supported,
+ * checks file type and size via `fstatSync` on that descriptor, reads at most
+ * `CLI_MAX_IMAGE_BYTES + 1` bytes from the same handle, and verifies magic bytes.
+ */
+export function readLocalImageFile(filePath: string): LocalImageFile {
+  const path = filePath.trim();
+  if (!path) {
+    throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', 'Name a picture file path.', 'check the path');
+  }
+  if (isUnsafeWindowsPath(path)) {
+    throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', 'Network and device paths are not supported.', 'pass a local PNG, JPEG, GIF or WebP file');
+  }
+  const openFlags = fsConstants.O_RDONLY | (typeof fsConstants.O_NONBLOCK === 'number' ? fsConstants.O_NONBLOCK : 0);
+  let fd: number;
+  try {
+    fd = openSync(path, openFlags);
+  } catch {
+    throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', `privacynotes cannot read ${path}.`, 'check the path');
+  }
+  let buf: Buffer;
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) {
+      throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', `${path} is not a regular file.`, 'pass a PNG, JPEG, GIF or WebP file');
+    }
+    if (st.size === 0) {
+      throw new CliError(EXIT.input, 'empty', 'EMPTY PICTURE', `${path} is empty.`, 'check the file');
+    }
+    if (st.size > CLI_MAX_IMAGE_BYTES) {
+      throw new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'Pictures must be 10 MB or smaller.');
+    }
+    const maxRead = CLI_MAX_IMAGE_BYTES + 1;
+    let target = Buffer.allocUnsafe(Math.min(st.size + 1, maxRead));
+    let offset = 0;
+    while (offset < maxRead) {
+      if (offset === target.length) {
+        const grown = Buffer.allocUnsafe(Math.min(target.length * 2, maxRead));
+        target.copy(grown, 0, 0, offset);
+        target = grown;
+      }
+      const n = readSync(fd, target, offset, target.length - offset, null);
+      if (n === 0) break;
+      offset += n;
+    }
+    buf = target.subarray(0, offset);
+  } catch (err) {
+    if (err instanceof CliError) throw err;
+    throw new CliError(EXIT.input, 'cannot_read', 'CANNOT READ', `privacynotes cannot read ${path}.`, 'check the path');
+  } finally {
+    try {
+      closeSync(fd);
+    } catch {
+      /* ignore close errors */
+    }
+  }
+  if (buf.length === 0) {
+    throw new CliError(EXIT.input, 'empty', 'EMPTY PICTURE', `${path} is empty.`, 'check the file');
+  }
+  if (buf.length > CLI_MAX_IMAGE_BYTES) {
+    throw new CliError(EXIT.input, 'too_large', 'TOO LARGE', 'Pictures must be 10 MB or smaller.');
+  }
+  const mimeType = sniffImageMimeType(buf);
+  if (!mimeType) {
+    throw new CliError(EXIT.input, 'bad_image', 'UNSUPPORTED PICTURE', 'Only PNG, JPEG, GIF and WebP pictures are supported.');
+  }
+  return {
+    data: buf.toString('base64'),
+    bytes: buf.length,
+    mimeType,
+    filename: basename(path),
+  };
 }
 
 /** Codes for which `save` may fall back from the local bridge to the cloud inbox (3.5). */
@@ -438,6 +612,7 @@ export async function saveWithBridgeFallback(input: {
   title?: string;
   tags: string[];
   folder?: string;
+  hasAttachments?: boolean;
   client: 'cli' | 'mcp';
   connection: { account: string } | null;
   callBridge: BridgeCaller;
@@ -475,13 +650,16 @@ export async function saveWithBridgeFallback(input: {
     if (err.id === 'timeout') throw err;
     const eligible = SAVE_FALLBACK_CODES.has(err.id) && input.connection !== null;
     if (!eligible) throw err;
-    // Rule 4: with --folder, where rule 3 would have gone to the cloud, exit 3 instead.
-    if (input.folder !== undefined) {
+    // Rule 4: with --folder or --attach, where rule 3 would have gone to the cloud, exit 3 instead.
+    if (input.folder !== undefined || input.hasAttachments) {
+      const reason = input.hasAttachments
+        ? 'Saving a note with pictures needs the desktop app.'
+        : 'Saving to a specific folder needs the desktop app.';
       throw new CliError(
         EXIT.notConnected,
         err.id,
         err.title,
-        `${err.detail} Saving to a specific folder needs the desktop app.`,
+        `${err.detail} ${reason}`,
         err.fix,
         err.extra,
       );

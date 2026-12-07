@@ -495,7 +495,7 @@ export default function DrawingCanvas({
         // so DrawingItem takes that key before the canvas sees it.
         canvasActions: {
           export: false, saveToActiveFile: false, saveAsImage: false, toggleTheme: false, hyperlink: false, changeViewBackgroundColor: false,
-          zenMode: false, viewMode: false, stats: false, copyElementLink: false, copyAsSvg: false, addToLibrary: false,
+          zenMode: false, viewMode: false, stats: false, copyElementLink: false, addToLibrary: false,
           toggleShortcuts: false, clearCanvas: false,
         } as never,
         tools: { image: !readOnly },

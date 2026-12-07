@@ -15,7 +15,8 @@
  * Spec: docs/internal/specs/app-switcher-privacy-screen.md
  *
  * Armed only by the capture block below or while a secret (recovery phrase,
- * sign-in QR, or revealed passkey password) is on screen, never by App Lock:
+ * sign-in QR, revealed passkey password, revealed Vault/Identity secret, or
+ * Large Type modal) is on screen, never by App Lock:
  * keeping the app-switcher cover tied to one switch avoids a black multitasking
  * card when the user turned "Hide from screen capture" off.
  *

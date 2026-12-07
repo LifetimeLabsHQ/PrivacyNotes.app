@@ -1,4 +1,4 @@
-import { nthOf, type Repeat, weekdayOf } from './schedule';
+import { isMonthlyLastDay, nthOf, type Repeat, weekdayOf } from './schedule';
 
 /**
  * RRULE (RFC 5545 section 3.3.10) to the calendar's `Repeat` and back. The
@@ -102,19 +102,24 @@ export function rruleToRepeat(rule: string, start: string, shift = 0): RepeatRea
     if (every === 'month') {
       if (bymonth) return { ok: false };
       if (bymonthday && byday) return { ok: false };
-      if (bymonthday !== undefined && Number(bymonthday) !== sd) return { ok: false };
-      if (byday) {
-        const m = /^(-1|[1-4])(SU|MO|TU|WE|TH|FR|SA)$/.exec(byday);
-        if (!m) return { ok: false };
-        const nth = Number(m[1]) as 1 | 2 | 3 | 4 | -1;
-        // The model repeats on the start's weekday and honors `nth` even when
-        // the start itself is another ordinal (a series moved by a week): the
-        // start is the first occurrence, then the Nth of each month, as in RFC 5545.
-        if (WEEKDAYS.indexOf(m[2] as typeof WEEKDAYS[number]) !== weekdayOf(start)) return { ok: false };
-        repeat.monthly = 'weekday';
-        repeat.nth = nth;
-      } else {
+      if (bymonthday === '-1') {
         repeat.monthly = 'day';
+        repeat.nth = -1;
+      } else {
+        if (bymonthday !== undefined && Number(bymonthday) !== sd) return { ok: false };
+        if (byday) {
+          const m = /^(-1|[1-4])(SU|MO|TU|WE|TH|FR|SA)$/.exec(byday);
+          if (!m) return { ok: false };
+          const nth = Number(m[1]) as 1 | 2 | 3 | 4 | -1;
+          // The model repeats on the start's weekday and honors `nth` even when
+          // the start itself is another ordinal (a series moved by a week): the
+          // start is the first occurrence, then the Nth of each month, as in RFC 5545.
+          if (WEEKDAYS.indexOf(m[2] as typeof WEEKDAYS[number]) !== weekdayOf(start)) return { ok: false };
+          repeat.monthly = 'weekday';
+          repeat.nth = nth;
+        } else {
+          repeat.monthly = 'day';
+        }
       }
     } else {
       if (byday) return { ok: false };
@@ -139,9 +144,13 @@ export function repeatToRrule(repeat: Repeat, start: string, untilValue: (day: s
     if (repeat.weekdays?.length) out.push(`BYDAY=${[...repeat.weekdays].sort((a, b) => a - b).map((w) => WEEKDAYS[w]).join(',')}`);
     out.push('WKST=SU');
   }
-  if (repeat.every === 'month' && repeat.monthly === 'weekday') {
-    const nth = repeat.nth ?? (nthOf(start) > 4 ? -1 : nthOf(start));
-    out.push(`BYDAY=${nth}${WEEKDAYS[weekdayOf(start)]}`);
+  if (repeat.every === 'month') {
+    if (repeat.monthly === 'weekday') {
+      const nth = repeat.nth ?? (nthOf(start) > 4 ? -1 : nthOf(start));
+      out.push(`BYDAY=${nth}${WEEKDAYS[weekdayOf(start)]}`);
+    } else if (isMonthlyLastDay(repeat)) {
+      out.push('BYMONTHDAY=-1');
+    }
   }
   const until = untilDay ?? repeat.until;
   if (until) out.push(`UNTIL=${untilValue(until)}`);

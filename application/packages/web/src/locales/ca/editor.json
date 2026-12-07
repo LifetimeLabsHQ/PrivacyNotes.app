@@ -36,8 +36,10 @@
     "subscript": "Subíndex",
     "math": "Fórmula matemàtica",
     "blockMath": "Fórmula en bloc",
+    "music": "Notació musical",
     "align": "Alineació",
     "font": "Lletra",
+    "fontSize": "Mida de la lletra",
     "pictureFromFiles": "Galeria",
     "date": "Data",
     "dateTime": "Data i hora",
@@ -63,6 +65,8 @@
       "large": "Gran",
       "huge": "Molt gran"
     },
+    "increaseSize": "Augmenta la mida de la lletra",
+    "decreaseSize": "Redueix la mida de la lletra",
     "reset": "Restableix la lletra"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Insereix",
     "blocks": "Blocs",
     "notation": "Notació"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filtra o fes servir / o Ninja ({{shortcut}}) per a accions ràpides",
+    "filterPlaceholderShort": "Filtra, / o Ninja per a accions ràpides"
   },
   "table": {
     "addRowAbove": "Afegeix una fila a sobre",
@@ -308,6 +316,21 @@
   },
   "math": {
     "sourceLabel": "Codi LaTeX"
+  },
+  "abc": {
+    "title": "Notació ABC",
+    "sourceLabel": "Codi font de la notació ABC",
+    "guitarTab": "Tabulatura de guitarra",
+    "editHint": "Fes clic per editar la notació ABC",
+    "empty": "Notació musical buida",
+    "controls": "Controls de pràctica",
+    "transpose": "Transposa",
+    "transposeDown": "Transposa cap avall",
+    "transposeUp": "Transposa cap amunt",
+    "transposeReset": "Restableix la transposició",
+    "tempo": "Tempo",
+    "loop": "Bucle",
+    "downloadMidi": "Baixa el MIDI"
   },
   "noteLink": {
     "open": "Obre la nota",

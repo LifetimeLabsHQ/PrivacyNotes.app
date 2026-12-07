@@ -1394,3 +1394,42 @@ test('phone autofill KAT fixture matches shared crypto, TOTP, outbox, phoneProof
   }
   assert.equal(readFileSync(fixturePath, 'utf8'), rendered, 'tools/fixtures/phone-fill-kat.json drifted from crypto-kat.mjs');
 });
+
+// ------------------------------------------------------------------------------------
+// Format 2 chunked file sealing (r2-migration-spec.md section 8)
+// ------------------------------------------------------------------------------------
+
+test('format 2 chunkedBlob: frozen HKDF file key, empty-file seal, and multi-chunk seal', async () => {
+  const { createHash, hkdfSync } = await import('node:crypto');
+  const cb = await import('../packages/shared/dist/chunkedBlob.js');
+  const key = deriveEncryptionKey(phraseToSeed(PHRASE));
+  const uuid = '0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d';
+  const salt = new Uint8Array(32).fill(0x22);
+  const noncePrefix = new Uint8Array(16).fill(0x33);
+
+  const fileKey = cb.deriveChunkedFileKey(key, salt, uuid);
+  assert.equal(bytesToHex(fileKey), 'b56e745b3aefffb56ca1070a16d1f8f1712aaa44bc90ae025eca302f1e9ac9e8');
+  const nodeInfo = Buffer.concat([Buffer.from('pn-file-v2'), Buffer.from(uuid.replace(/-/g, ''), 'hex')]);
+  assert.equal(bytesToHex(fileKey), bytesToHex(new Uint8Array(hkdfSync('sha256', key, salt, nodeInfo, 32))));
+
+  const emptyTrailer = { version: 1, chunkSize: 1024, plainSize: 0, salt, noncePrefix };
+  const emptySealed = cb.sealChunkedBlob(new Uint8Array(0), key, uuid, 1024, emptyTrailer);
+  assert.equal(
+    bytesToHex(emptySealed),
+    '993cbef02ea28a5e80518030cc1ad088504e433201000000000004000000000000000000222222222222222222222222222222222222222222222222222222222222222233333333333333333333333333333333000000000000000000000000',
+  );
+  assert.deepEqual(cb.openChunkedBlob(emptySealed, key, uuid), new Uint8Array(0));
+
+  const multiPlain = new Uint8Array(1024 + 17);
+  for (let i = 0; i < multiPlain.length; i++) multiPlain[i] = (i * 31 + 7) & 0xff;
+  const multiTrailer = { version: 1, chunkSize: 1024, plainSize: multiPlain.length, salt, noncePrefix };
+  assert.equal(
+    bytesToHex(cb.encodeChunkedTrailer(multiTrailer)),
+    '504e433201000000000004000000000000000411222222222222222222222222222222222222222222222222222222222222222233333333333333333333333333333333000000000000000000000000',
+  );
+  const multiSealed = cb.sealChunkedBlob(multiPlain, key, uuid, 1024, multiTrailer);
+  assert.equal(multiSealed.length, 1153);
+  assert.equal(bytesToHex(multiSealed.subarray(0, 32)), 'c4f2ee6490dc332d929f8007fae50b05d4919302394c0bcde8ecc036f7751634');
+  assert.equal(createHash('sha256').update(multiSealed).digest('hex'), '155367c3edcd1435e7e6e1038c441f5ce079684c4d0d597069e330f877e1225d');
+  assert.deepEqual(cb.openChunkedBlob(multiSealed, key, uuid), multiPlain);
+});

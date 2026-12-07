@@ -23,7 +23,7 @@
  * the app from Google Play) it says which apps can restore. Leaving the
  * screen, a cancel and every end of a restore end the app's session.
  *
- * Loaded on demand, in a developer build only (decision 8).
+ * Loaded on demand by the start screen, which does not wait for the server switch (ownStorageRelease.ts).
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,7 +36,7 @@ import { storageSecretPromptHere } from './ownStoragePlatform';
 import { ensureOwnStorageLoaded } from './i18n';
 import { LoadingScreen } from './LoadingScreen';
 import { endpointForRegion, fieldErrors, nativeFieldError, promptLine, type Fields } from './ownStorageForm';
-import type { RestoreStorageRequest } from './ownStorageNative';
+import { settingsOfFields } from './ownStorageKind';
 import {
   clearUnfinishedRestore,
   findRestoreAccount,
@@ -49,7 +49,7 @@ import {
 } from './ownStorageRestore';
 import { openRestoreStore } from './ownStorageRestoreStore';
 import { PhraseInput } from './PhraseInput';
-import { Button, Callout, CompareTiles, StatusLine, TextField } from './ui';
+import { Button, ButtonRow, Callout, CompareTiles, StatusLine, TextField } from './ui';
 
 /** A line to show: a key and its values. */
 type Line = { key: string; values?: Record<string, string> };
@@ -210,9 +210,7 @@ export function RestoreFromStorage({ onBack }: { onBack: () => void }) {
       setLine(to);
       setStep('storage');
     };
-    const request: RestoreStorageRequest = fields.kind === 'webdav'
-      ? { kind: 'webdav', address: fields.address.trim(), user: fields.user.trim() }
-      : { kind: 's3', endpoint: fields.endpoint.trim().replace(/\/+$/, ''), bucket: fields.bucket.trim(), region: fields.region.trim(), style, keyId: fields.keyId.trim() };
+    const request = settingsOfFields(fields, style);
     let opened: Awaited<ReturnType<typeof openRestoreStore>>;
     let keys: Awaited<ReturnType<typeof restoreKeysOf>>;
     try {
@@ -320,10 +318,10 @@ export function RestoreFromStorage({ onBack }: { onBack: () => void }) {
           autoFocus
         />
         {phraseError && <StatusLine tone="danger">{phraseError}</StatusLine>}
-        <div className="flex gap-2">
-          <Button action="back" onClick={onBack} className="flex-1 py-3" />
-          <Button action="next" onClick={takePhrase} disabled={phrase.trim() === ''} className="flex-1 py-3" />
-        </div>
+        <ButtonRow>
+          <Button action="back" onClick={onBack} className="py-3" />
+          <Button action="next" onClick={takePhrase} disabled={phrase.trim() === ''} className="py-3" />
+        </ButtonRow>
       </div>
     );
   }
@@ -418,10 +416,10 @@ export function RestoreFromStorage({ onBack }: { onBack: () => void }) {
         error={errors.account && t(errors.account)} onChange={(e) => { setAccount(e.currentTarget.value); setLine(null); }} />
       {native && <Callout tone="info">{t('restore.window')}</Callout>}
       {line && <StatusLine tone="danger">{say(line)}</StatusLine>}
-      <div className="flex gap-2">
-        <Button action="back" onClick={() => { setLine(null); setStep('phrase'); }} className="flex-1 py-3" />
-        <Button action="restore" onClick={() => void run()} className="flex-1 py-3">{t('shell:contextMenu.restore')}</Button>
-      </div>
+      <ButtonRow>
+        <Button action="back" onClick={() => { setLine(null); setStep('phrase'); }} className="py-3" />
+        <Button action="restore" onClick={() => void run()} className="py-3">{t('shell:contextMenu.restore')}</Button>
+      </ButtonRow>
     </div>
   );
 }

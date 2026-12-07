@@ -8,38 +8,46 @@ import { foldForMatch, parseSearchQuery, textMatcher, textTermsMatcher } from '.
 /**
  * What the quick switcher reads out of its query before it matches anything.
  * A prefix typed first picks one kind of row: "+" the quick add, ">" the
- * commands, "#" the tags, "/" the folders. The word "add" and a space is a
- * second way into the quick add, in English and in the reader's language
- * (`quickAdd.json` `words.add`). Anything else is a jump. The mode lives in
- * the query, so the input always shows it and Backspace leaves it.
+ * commands, "#" the tags, "/" the folders, "?" the Help center articles.
+ * The word "add" and a space is a second way into the quick add, and "help"
+ * (in English or the reader's language) and a space enters Help search.
+ * Anything else is a jump. The mode lives in the query, so the input always
+ * shows it and Backspace leaves it.
  * Spec: docs/internal/specs/quick-add-prefix.md
  */
 export const CREATE_PREFIX = '+';
 export const TAG_PREFIX = '#';
 export const FOLDER_PREFIX = '/';
+export const HELP_PREFIX = '?';
 
-export type SwitcherMode = 'create' | 'commands' | 'tags' | 'folders' | 'jump';
+export type SwitcherMode = 'create' | 'commands' | 'tags' | 'folders' | 'help' | 'jump';
 
 /**
  * The mode of a query and the text the rows match, its prefix taken off and
  * trimmed. The prefix is the first character as typed, so a leading space
- * escapes every one: " +1 ideas" finds a title that starts with "+". An add
- * word counts only with a space after it, so "address" stays a jump; the
- * words come folded, as `readWords` gives them. `filters` says the switcher
- * has the sidebar's tags and folders to list.
+ * escapes every one: " +1 ideas" finds a title that starts with "+". A word
+ * prefix counts only with a space after it, so "address" and "helpful" stay
+ * a jump; the words come folded, as `readWords` gives them. `filters` says
+ * the switcher has the sidebar's tags and folders to list.
  */
 export function readSwitcherQuery(
   query: string,
   filters: boolean,
   addWords: readonly string[] = [],
+  helpWords: readonly string[] = [],
 ): { mode: SwitcherMode; text: string } {
   const rest = (n: number) => query.slice(n).trim();
   if (query.startsWith(CREATE_PREFIX)) return { mode: 'create', text: rest(1) };
   if (query.startsWith(COMMAND_PREFIX)) return { mode: 'commands', text: rest(1) };
+  if (query.startsWith(HELP_PREFIX)) return { mode: 'help', text: rest(1) };
   if (filters && query.startsWith(TAG_PREFIX)) return { mode: 'tags', text: rest(1) };
   if (filters && query.startsWith(FOLDER_PREFIX)) return { mode: 'folders', text: rest(1) };
   const word = /^(\S+)\s/.exec(query)?.[1];
-  if (word && addWords.includes(foldForMatch(word))) return { mode: 'create', text: rest(word.length) };
+  if (word) {
+    const folded = foldForMatch(word);
+    if (addWords.includes(folded)) return { mode: 'create', text: rest(word.length) };
+    if (helpWords.includes(folded)) return { mode: 'help', text: rest(word.length) };
+  }
   return { mode: 'jump', text: query.trim() };
 }
 
@@ -51,6 +59,7 @@ export function emptyMessage(mode: SwitcherMode, query: string, quickAdd: boolea
   if (mode === 'commands') return 'palette.empty';
   if (mode === 'tags') return 'quickSwitcher.emptyTags';
   if (mode === 'folders') return 'quickSwitcher.emptyFolders';
+  if (mode === 'help') return 'quickSwitcher.emptyHelp';
   return !query && quickAdd ? 'quickSwitcher.emptyVault' : 'quickSwitcher.empty';
 }
 
@@ -160,7 +169,9 @@ function plainLine(line: string): string {
  * tried in query order; null when the body holds none of them.
  */
 export function bodySnippet(body: string, query: string): { text: string; start: number; end: number } | null {
-  const terms = parseSearchQuery(query).filter((t) => t.raw.length > 1 || t.quoted);
+  const parsed = parseSearchQuery(query);
+  const preferred = parsed.filter((t) => t.raw.length > 1 || t.quoted);
+  const terms = preferred.length > 0 ? preferred : parsed;
   for (const term of terms) {
     const match = term.quoted ? textMatcher(term.raw) : textTermsMatcher(term.raw);
     const bare = term.raw.replace(EMPHASIS_MARKS, '') || term.raw;

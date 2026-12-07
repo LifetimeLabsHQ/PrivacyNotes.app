@@ -7,7 +7,7 @@ import { initTheme, useIconWeight } from './theme';
 import { initAppZoom } from './appZoom';
 import { initMacTitlebar } from './macTitlebar';
 import { initSystemTextSize } from './systemTextSize';
-import { clearFreshDemoCredentials, isDemoMode } from './demo';
+import { canonicalizeDemoUrl, clearFreshDemoCredentials, isDemoMode } from './demo';
 import { cryptoCheckoutReleased } from './cryptoRelease';
 import { dropDoorsLeftBySignOut } from './biometric';
 import { logAuthEvent } from './authDiag';
@@ -93,6 +93,7 @@ if (isLinuxNative()) document.documentElement.dataset.noBlur = 'on';
 // demo PIN or app lock - see clearFreshDemoCredentials. Must run
 // before React mounts (App.tsx reads the lock state synchronously).
 clearFreshDemoCredentials();
+canonicalizeDemoUrl();
 // A sign-out from a tab on an older bundle can leave a wrapped door this
 // bundle knows and that one did not. It goes before App.tsx reads the lock
 // state, on proof that this browser is signed out (dropDoorsLeftBySignOut).
@@ -104,6 +105,12 @@ if (dropDoorsLeftBySignOut()) logAuthEvent('auth:boot-dropped-signed-out-doors')
 // loads nothing.
 if (NATIVE_MOBILE && hasReminderLeftovers()) {
   void import('./notesView/useReminders').then((m) => m.cancelLeftoverReminders()).catch(() => {});
+}
+// The decrypted temp file a browser save left when its page ended before the
+// timer removed it (saveFile.ts): removed at start, without holding the boot
+// up, except the file of a save another tab still runs.
+if (typeof navigator !== 'undefined' && typeof navigator.storage?.getDirectory === 'function') {
+  void import('./saveFile').then((m) => m.removeDownloadTemps({ keepRunning: true })).catch(() => {});
 }
 // A reader-release tab reloads once when a sealed-writer tab appears.
 // Spec: docs/internal/specs/local-at-rest.md (5.2, mechanism 2)

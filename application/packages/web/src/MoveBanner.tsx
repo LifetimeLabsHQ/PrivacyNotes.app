@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from './auth';
 import { db } from './db';
 import { sync } from './sync';
+import { announceBodyMerged, editorsLetMerge } from './editorMergeGuard';
 import { APP_ORIGIN, isApexHost } from './hosts';
 import { isDemoMode } from './demo';
 import { detectPlatform } from './devices';
@@ -73,6 +74,8 @@ export function MoveBanner({ onConflict }: { onConflict: (conflict: NoteConflict
           conflicts++;
           onConflict(conflict);
         },
+        // No line merge under an editor that may still change the note.
+        { mayMergeBody: editorsLetMerge, onBodyMerged: announceBodyMerged },
       );
       const dirty = await db.notes.where('dirty').anyOf(1, 2).count();
       if (conflicts > 0) {

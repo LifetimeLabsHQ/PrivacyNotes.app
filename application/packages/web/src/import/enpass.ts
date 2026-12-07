@@ -45,7 +45,7 @@ type EnItem = {
 type EnData = { folders?: { uuid?: string; title?: string; parent_uuid?: string }[]; items?: EnItem[] };
 
 /** The identity template's field uids (Enpass 6). */
-const ID = { title: 129, first: 130, middle: 131, last: 132, ssn: 212, street: 143, city: 144, state: 145, country: 146, zip: 147, company: 137, username: 164, email: 165 };
+const ID = { title: 129, first: 130, middle: 131, last: 132, birthDate: 134, ssn: 212, street: 143, city: 144, state: 145, country: 146, zip: 147, company: 137, jobTitle: 139, username: 164, email: 165 };
 const PHONES = [149, 151, 140];
 /** A crafted file can loop its folder parents. */
 const MAX_FOLDER_DEPTH = 32;
@@ -152,6 +152,7 @@ function addIdentity(items: ManagerItems, common: ItemCommon, fields: EnField[])
     firstName: text(ID.first),
     middleName: text(ID.middle),
     lastName: text(ID.last),
+    birthDate: text(ID.birthDate),
     ssn: text(ID.ssn),
     address1: text(ID.street),
     city: text(ID.city),
@@ -159,6 +160,7 @@ function addIdentity(items: ManagerItems, common: ItemCommon, fields: EnField[])
     country: text(ID.country),
     postalCode: text(ID.zip),
     company: text(ID.company),
+    jobTitle: text(ID.jobTitle),
     username: text(ID.username),
     email: text(ID.email),
     phone: phone?.value ?? '',

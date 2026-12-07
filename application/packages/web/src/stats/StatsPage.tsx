@@ -7,7 +7,7 @@ import { computeTrackerStats, journalsInRange } from '../trackerStats';
 import { proUnlocked } from '../demo';
 import { SETTINGS_HELP, SectionEyebrow, SettingsSegmented, StatTile } from '../settingsUI';
 import { HelpChip } from '../HelpChip';
-import { Button, EmptyState, IconUpgrade, ItemSwitcher, ProMark, SubViewHeader, type SwitcherItem } from '../ui';
+import { Button, ButtonRow, EmptyState, IconUpgrade, ItemSwitcher, ProMark, SubViewHeader, type SwitcherItem } from '../ui';
 import { intlLocale } from '../languages';
 import { toLocalIso } from '../notesViewUtils';
 import { TrackerChart } from '../TrackerChart';
@@ -128,10 +128,10 @@ export function StatsPage({ notes, isNoteLocked, trackerSettings, factors = NO_F
         {back(d ? <TrackerSwitcher model={model} current={d} onPick={(id) => setView({ kind: 'tracker', id })} /> : <span className="text-body font-semibold text-pn">{t('notes:settings.statsLabel')}</span>)}
         {range}
         {d && (onShowEntries || onShowInCalendar) && (
-          <div className="flex flex-wrap gap-2">
+          <ButtonRow>
             {onShowEntries && <Button icon={<Notebook aria-hidden="true" />} onClick={() => onShowEntries(d.id)}>{t('wellness.seeEntries')}</Button>}
             {onShowInCalendar && <Button icon={<CalendarBlank aria-hidden="true" />} onClick={() => onShowInCalendar(d.id)}>{t('wellness.showInCalendar')}</Button>}
-          </div>
+          </ButtonRow>
         )}
         {d ? (
           <ExploreSubTab model={model} trackerId={d.id} unlocked={unlocked} isPro={isPro} onOpenUpgrade={onOpenUpgrade} onOpenDay={onOpenDay} />
@@ -233,12 +233,14 @@ export function changeOf(model: WellnessModel, d: TrackerDescriptor, series: Day
 /** The arrow and the change, green when the change is good for that tracker. */
 export function Change({ d, delta, long = false }: { d: TrackerDescriptor; delta: number; long?: boolean }) {
   const { t } = useTranslation('stats');
-  const Arrow = delta >= 0 ? ArrowUp : ArrowDown;
   // Counted units (steps, beats) change in whole numbers.
-  const text = formatDelta(delta, d.unit === 'steps' || d.unit === 'bpm' || d.unit === 'mmHg' ? 0 : 1);
+  const digits = d.unit === 'steps' || d.unit === 'bpm' || d.unit === 'mmHg' ? 0 : 1;
+  const rounded = Math.round(delta * 10 ** digits) / 10 ** digits;
+  const text = formatDelta(delta, digits);
+  const Arrow = rounded > 0 ? ArrowUp : rounded < 0 ? ArrowDown : null;
   return (
-    <span className={`inline-flex items-center gap-0.5 text-meta font-medium tabular-nums ${TONE_TEXT[changeTone(d, delta)]}`}>
-      <Arrow size={11} aria-hidden="true" />
+    <span className={`inline-flex items-center gap-0.5 text-meta font-medium tabular-nums ${TONE_TEXT[changeTone(d, delta, digits)]}`}>
+      {Arrow && <Arrow size={11} aria-hidden="true" />}
       {long ? t('home.delta', { delta: text }) : text}
     </span>
   );

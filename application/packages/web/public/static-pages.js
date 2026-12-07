@@ -73,7 +73,8 @@
   // permalink; both want "did that work?" answered in place.
   function copyOnClick(btn, url, done, undo) {
     btn.addEventListener('click', function () {
-      navigator.clipboard.writeText(url).then(function () {
+      var text = typeof url === 'function' ? url() : url;
+      navigator.clipboard.writeText(text).then(function () {
         done();
         setTimeout(undo, 1600);
       });
@@ -1012,13 +1013,44 @@
   // is translated, unlike /brand where 'Copied' can be hardcoded.
   function initAsk() {
     var src = document.getElementById('ask-prompt');
-    var buttons = [].slice.call(document.querySelectorAll('.js-ask-copy'));
-    if (!src || !buttons.length || !navigator.clipboard) return;
+    if (!src) return;
     // textContent, NOT innerText: the prompt lives inside a closed <details>,
     // and innerText returns '' for anything not being rendered - which copies
     // an empty clipboard and looks like it worked. /brand can use innerText
     // because its blocks are always visible.
-    var text = src.textContent;
+    var baseText = src.textContent;
+    var tailRe = /\n\nIf no question follows,[^\n]*\n\nMy first question:\s*$/;
+    var qInput = document.getElementById('ask-question');
+    var prefill = [].slice.call(document.querySelectorAll('.js-ask-prefill'));
+    function currentPrompt() {
+      var q = qInput ? qInput.value.trim() : '';
+      if (!q) return baseText;
+      return 'My first question: ' + q + '\n\n' + baseText.replace(tailRe, '');
+    }
+    if (qInput) {
+      var qWrap = qInput.parentNode;
+      if (qWrap) qWrap.hidden = false;
+      var details = src.closest('details');
+      var autoExpanded = false;
+      qInput.addEventListener('input', function () {
+        var hasText = qInput.value.trim().length > 0;
+        if (hasText && !autoExpanded && details) {
+          details.open = true;
+          autoExpanded = true;
+        } else if (!hasText) {
+          autoExpanded = false;
+        }
+        var full = currentPrompt();
+        src.textContent = full;
+        var enc = encodeURIComponent(full);
+        prefill.forEach(function (link) {
+          var base = link.getAttribute('data-base');
+          if (base) link.setAttribute('href', base + enc);
+        });
+      });
+    }
+    var buttons = [].slice.call(document.querySelectorAll('.js-ask-copy'));
+    if (!buttons.length || !navigator.clipboard) return;
     buttons.forEach(function (btn) {
       btn.hidden = false;
       var lbl = btn.querySelector('.lbl');
@@ -1032,7 +1064,7 @@
       });
       copyOnClick(
         btn,
-        text,
+        currentPrompt,
         function () {
           if (lbl) lbl.textContent = done;
           btn.classList.remove('on');
@@ -1054,7 +1086,7 @@
       var done = link.getAttribute('data-copied') || idle;
       copyOnClick(
         link,
-        text,
+        currentPrompt,
         function () {
           if (lbl) lbl.textContent = done;
         },

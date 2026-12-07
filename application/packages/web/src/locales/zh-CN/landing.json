@@ -23,10 +23,11 @@
   "hero": {
     "badge": "开源，可审计",
     "headline": "<rotate /><br />一个 App。<stroke>全部加密。</stroke>",
-    "headlineSr": "你的笔记、任务、密码、SSH 密钥、信用卡、日记、心情、用药、文件、日历、联系人、书签、网页剪藏工具和 Markdown。一个 App。全部加密。",
+    "headlineSr": "你的笔记、任务、画布、密码、SSH 密钥、信用卡、日记、心情、用药、文件、日历、联系人、书签、网页剪藏工具和 Markdown。一个 App。全部加密。",
     "rotate": {
       "notes": "你的<w>笔记</w>。",
       "tasks": "你的<w>任务</w>。",
+      "canvas": "你的<w>画布</w>。",
       "vault": "你的<w>密码</w>。",
       "sshKeys": "你的 <w>SSH 密钥</w>。",
       "cards": "你的<w>信用卡</w>。",
@@ -40,7 +41,7 @@
       "clipper": "你的<w>网页剪藏工具</w>。",
       "markdown": "你的 <w>Markdown</w>。"
     },
-    "subhead": "笔记、任务、密码、日记、文件、日历、联系人和书签，还能记录心情和用药。一个私密的 App。",
+    "subhead": "笔记、任务、画布、密码、日记、文件、日历、联系人和书签，还能记录心情和用药。一个私密的 App。",
     "tryDemo": "试用演示版",
     "microcopy": "永久免费。无需信用卡。用 Google、Apple、GitHub 登录，或者只用恢复助记词。",
     "alreadyHaveVault": "已有保险库？登录",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "睡满 7 小时后，状态最好"
+    },
+    "canvas": {
+      "meta": "思维导图 · 5 个节点",
+      "root": "里斯本之行",
+      "b1": "路线",
+      "b2": "美食",
+      "b3": "行李",
+      "b4": "地图",
+      "step1": "选日期",
+      "step2": "订住宿",
+      "step3": "收拾行李"
+    },
+    "spaces": {
+      "label": "当前空间"
     }
+  },
+  "canvas": {
+    "tileBlurb": "思维导图、流程图、白板、情绪板、Excalidraw 绘图和自由涂鸦。在你的设备上加密，可搜索，所有方案都免费。",
+    "modesLabel": "画布预览模式",
+    "freeBadge": "所有方案都免费",
+    "mindRoot": "发布计划",
+    "mindBranch1": "UX",
+    "mindBranch2": "文档",
+    "mindBranch3": "QA",
+    "mindBranch4": "发布",
+    "flowStart": "新想法",
+    "flowCheck": "范围清楚吗？",
+    "flowYes": "动手做",
+    "flowNo": "先画草图",
+    "moodNoteTitle": "暖色纸张",
+    "moodNoteBody": "柔和墨色，清晰边缘，舒缓对比。",
+    "moodTask1": "选配色",
+    "moodTask2": "测试深色模式",
+    "moodDoodleLabel": "手绘"
+  },
+  "spaces": {
+    "tileName": "多个空间",
+    "tileBlurb": "把你的内容库分成最多 6 个可自定义的空间，各有自己的名称、图标、筛选后的日历和配色主题。一个加密的内容库，每次只显示一个视图。",
+    "switcherLabel": "预览空间",
+    "chipSix": "最多 6 个空间",
+    "chipIcons": "自定义图标",
+    "chipThemes": "每个空间独立主题",
+    "chipCalendars": "筛选后的日历",
+    "chipHide": "隐藏而不删除",
+    "chipOneKey": "一个加密的内容库",
+    "study": "学习",
+    "sideProject": "副业项目",
+    "foldersLabel": "可见的文件夹",
+    "calendarLabel": "日历筛选",
+    "themeLabel": "空间主题",
+    "footerNote": "同一个加密内容库 · Pro 中的视图筛选",
+    "allFolders": "家、食谱、Q4 发布、客户、阅读、里斯本",
+    "allEvent": "所有订阅的日历 + 空间圆点",
+    "allTheme": "默认主题",
+    "personalFolders": "家、食谱、未归入文件夹",
+    "personalEvent": "看牙医 · 09:30",
+    "personalTheme": "暖奶油",
+    "workFolders": "Q4 发布、客户、发票",
+    "workEvent": "团队同步会 · 14:00",
+    "workTheme": "石板蓝",
+    "studyFolders": "生物、抽认卡、论文",
+    "studyEvent": "实验室研讨会 · 11:00",
+    "studyTheme": "森林绿",
+    "sideProjectFolders": "路线图、草图、版本发布",
+    "sideProjectEvent": "Beta 截止 · 周五",
+    "sideProjectTheme": "琥珀纸",
+    "travelFolders": "里斯本、航班、行李",
+    "travelEvent": "航班 · 周五 08:40",
+    "travelTheme": "海洋青"
   },
   "announcement": {
     "ossText": "现已开源：完整的客户端代码。Web、桌面和移动端。",
@@ -136,6 +205,22 @@
     "sampleTask2": "起草博客文章",
     "sampleTag": "#动手做",
     "saving": "正在保存"
+  },
+  "sweep": {
+    "kicker": "前后对比",
+    "heading": "20 个大厂 App。或者一个。",
+    "sub": "继续滚动，把它们扫进回收站。",
+    "countApps_other": "{{count}} 个 App",
+    "trashCount": "回收站（{{count}}）",
+    "afterBody": "一个 App 顶二十个，在你的设备上加密。永久免费，或一次性购买 Pro。",
+    "afterBadge": "20 个大厂 App 已移到回收站",
+    "running_other": "{{count}} 个 App 正在运行",
+    "trashAria": "切换前后对比预览",
+    "catBackups": "备份",
+    "catPdf": "PDF 编辑器",
+    "catPageScan": "页面扫描",
+    "catVoice": "语音笔记",
+    "catGpx": "GPX 路线"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI，为 AI 智能体而生",
@@ -353,7 +438,7 @@
   },
   "pricing": {
     "freeSubLabel": "无需信用卡，没有时间限制。",
-    "freeAllPillars": "笔记、任务、密码、日记、文件、日历、联系人和书签，还有心情和用药追踪",
+    "freeAllPillars": "笔记、任务、画布、密码、日记、文件、日历、联系人和书签，还有心情和用药追踪",
     "freeSync": "在 2 台设备间同步",
     "freeVault": "50 MB 存储空间，单个文件最大 5 MB",
     "freeImport": "导入和导出，包括 Keep 和 Obsidian",
@@ -441,10 +526,13 @@
     "usKicker": "全部集于一个 App，在你的设备上加密。",
     "usFreeBig": "永久免费",
     "usProOnce": "一次付费，终身拥有",
-    "usProLine": "所有设备、每条笔记 50 个版本、PIN 码锁定笔记、身心健康洞察，以及 1 GB 存储空间（免费方案的 20 倍）。更多空间每年 ${{price}} 起，这是我们唯一按年收费的项目。"
+    "usProLine": "所有设备、最多 6 个可自定义的空间、每条笔记 50 个版本、PIN 码锁定笔记、身心健康洞察，以及 1 GB 存储空间（免费方案的 20 倍）。更多空间每年 ${{price}} 起，这是我们唯一按年收费的项目。"
   },
   "extras": {
     "kicker": "还有更多",
+    "canvasBoards": "思维导图、流程图和白板",
+    "freehandDoodles": "绘图和自由涂鸦",
+    "multipleSpaces": "最多 6 个可自定义的空间",
     "fileVault": "加密文件保险库",
     "passwordVault": "密码保险库",
     "cardStorage": "信用卡存储",

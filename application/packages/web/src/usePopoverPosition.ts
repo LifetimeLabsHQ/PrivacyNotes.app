@@ -45,6 +45,30 @@ interface PopoverPositionOptions {
 }
 
 /**
+ * On touch, tapping outside a popover or menu dismisses it on pointerdown,
+ * and the browser then fires a trailing click at the same point - which would
+ * otherwise hit whatever button, link, or bottom-bar icon sits underneath
+ * (GitHub #1090, #1140). Swallow only that trailing click; clear on the next
+ * press or timeout so a scroll-dismiss never eats the following tap.
+ */
+export function swallowNextTouchClick(): void {
+  const cleanup = () => {
+    window.removeEventListener('click', swallowClick, true);
+    window.removeEventListener('pointerdown', cleanup, true);
+    window.clearTimeout(timer);
+  };
+  const swallowClick = (ev: MouseEvent) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+    cleanup();
+  };
+  const timer = window.setTimeout(cleanup, 500);
+  window.addEventListener('click', swallowClick, true);
+  queueMicrotask(() => window.addEventListener('pointerdown', cleanup, true));
+}
+
+/**
  * The bottom of what can be seen. iOS lays the keyboard over the layout
  * without shrinking `innerHeight`, so a menu under a bar that sits on the
  * keyboard opened behind it (GitHub #623).
@@ -182,7 +206,18 @@ export function usePopoverPosition<A extends HTMLElement, P extends HTMLElement>
     const above = a.top - height - gap;
     let top = preferAbove && above >= minTop ? above : a.bottom + gap;
     let maxHeight: number | undefined;
-    if (top + height > maxBottom) {
+    // A bottom-pinned bar (`preferAbove`) with a scrollable popover (`shrink`)
+    // that exceeds the room above it shrinks inside that room instead of
+    // sliding down over the toolbar itself (GitHub #1146).
+    if (preferAbove && shrink && above < minTop) {
+      const roomAbove = a.top - gap - minTop;
+      const roomBelow = maxBottom - (a.bottom + gap);
+      if (roomAbove >= roomBelow && roomAbove > 0) {
+        top = minTop;
+        maxHeight = roomAbove;
+      }
+    }
+    if (maxHeight === undefined && top + height > maxBottom) {
       if (above >= minTop) {
         top = above;
       } else if (height <= availH) {

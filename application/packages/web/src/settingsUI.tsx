@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ClockClockwise, Devices, Question, type Icon } from './icons';
+import { Check, ClockClockwise, Devices, Question, type Icon } from './icons';
 import { observeTip, positionClasses, TIP_SKIN } from './HoverLabel';
+import { TOUCH_CHIP, TOUCH_ROW, TOUCH_SEG } from './touchTarget';
 import { ARMED_MS } from './ui/DeleteButton';
 
 /**
@@ -70,17 +71,19 @@ export const SETTINGS_TRACK = 'flex gap-1 rounded-md p-1 bg-track';
 /** `fill` keeps the options sharing the track at every width; without it a
  *  wide pane lets them hug their labels. */
 export const settingsSegClass = (on: boolean, fill = false) =>
-  `flex-1 ${fill ? '' : 'lg:flex-none '}px-3 text-small py-1.5 rounded transition ${on ? 'bg-surface-2 shadow-sm text-pn font-semibold' : 'text-pn-soft hover:text-pn font-medium'}`;
+  `inline-flex items-center justify-center flex-1 ${fill ? '' : 'lg:flex-none '}px-3 text-small py-1.5 ${TOUCH_SEG} rounded transition ${on ? 'bg-surface-2 shadow-sm text-pn font-semibold' : 'text-pn-soft hover:text-pn font-medium'}`;
 
 /** A segmented control: the track and option states above, for a choice
- *  that sits in a chart header or a toolbar instead of a setting row. The
- *  options hug their labels; a setting row keeps `SETTINGS_TRACK` and
- *  `settingsSegClass`, which split the track on a narrow pane. */
+ *  that sits in a chart header, modal or toolbar instead of a setting row.
+ *  Options hug their labels by default; pass `fill` (or `className="w-full"`)
+ *  to share the full width evenly across every option with no empty tail. */
 export function SettingsSegmented<T extends string>({
   value,
   options,
   onChange,
   label,
+  fill = false,
+  compact = false,
   className = '',
 }: {
   value: T;
@@ -88,11 +91,20 @@ export function SettingsSegmented<T extends string>({
   onChange: (value: T) => void;
   /** The group's accessible name. */
   label: string;
+  /** Share the full track width evenly across all options. */
+  fill?: boolean;
+  /** Inline beside compact pills (e.g. list filter strip): 30px touch buttons inside a tighter track. */
+  compact?: boolean;
   /** Layout-only classes (spacing, wrapping). */
   className?: string;
 }) {
+  const stretched = fill || /\bw-full\b/.test(className);
   return (
-    <div role="group" aria-label={label} className={`inline-flex flex-wrap gap-1 rounded-md p-1 bg-track ${className}`}>
+    <div
+      role="group"
+      aria-label={label}
+      className={`${stretched ? 'flex w-full' : 'inline-flex flex-wrap'} gap-1 rounded-md ${compact ? 'p-0.5' : 'p-1'} bg-track ${className}`}
+    >
       {options.map((o) => (
         <button
           key={o.value}
@@ -100,7 +112,7 @@ export function SettingsSegmented<T extends string>({
           aria-pressed={o.value === value}
           title={o.title}
           onClick={() => onChange(o.value)}
-          className={`px-3 text-small py-1.5 rounded transition ${o.value === value ? 'bg-surface-2 shadow-sm text-pn font-semibold' : 'text-pn-soft hover:text-pn font-medium'}`}
+          className={`inline-flex items-center justify-center ${stretched ? 'min-w-0 flex-auto truncate text-center px-2' : compact ? 'px-2.5' : 'px-3'} text-small ${compact ? 'py-1 [@media(hover:none)]:min-h-[30px]' : `py-1.5 ${TOUCH_SEG}`} rounded transition ${o.value === value ? 'bg-surface-2 shadow-sm text-pn font-semibold' : 'text-pn-soft hover:text-pn font-medium'}`}
         >
           {o.label}
         </button>
@@ -113,18 +125,20 @@ export function SettingsSegmented<T extends string>({
  *  four; width is the caller's (add `w-full` for a full-width action).
  *  Upgrade is the upgrade window's own amber, so a door to it and the
  *  window read as one action. */
-const BTN_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-body transition disabled:opacity-40 disabled:cursor-not-allowed';
+const BTN_BASE = `inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 ${TOUCH_ROW} text-body transition disabled:opacity-40 disabled:cursor-not-allowed`;
 export const PRIMARY_BTN_SKIN = 'border border-accent/35 bg-accent/12 text-accent-strong hover:border-accent/60 hover:bg-surface-2';
+const SUCCESS_BTN_SKIN = 'border border-success/35 bg-success/12 text-success hover:border-success/60 hover:bg-surface-2';
 export const DANGER_BTN_SKIN = 'border border-danger/35 bg-danger/12 text-danger hover:border-danger/60 hover:bg-surface-2';
 export const WARNING_BTN_SKIN = 'border border-warning/38 bg-warning/12 text-warning hover:border-warning/60 hover:bg-surface-2';
 const UPGRADE_BTN_SKIN = 'border border-warning/38 bg-warning/12 text-warning dark:border-pro/38 dark:bg-pro/14 dark:text-pro hover:border-warning/60 dark:hover:border-pro/60 hover:bg-surface-2';
 export const SETTINGS_BTN = `${BTN_BASE} border border-divider font-medium text-pn-soft hover:text-pn hover:bg-surface-1`;
 export const SETTINGS_BTN_PRIMARY = `${BTN_BASE} ${PRIMARY_BTN_SKIN} font-semibold`;
+export const SETTINGS_BTN_SUCCESS = `${BTN_BASE} ${SUCCESS_BTN_SKIN} font-semibold`;
 export const SETTINGS_BTN_UPGRADE = `${BTN_BASE} ${UPGRADE_BTN_SKIN} font-semibold`;
 export const SETTINGS_BTN_DANGER = `${BTN_BASE} ${DANGER_BTN_SKIN} font-semibold`;
 
 /** A select or a short text field in a settings pane. */
-export const SETTINGS_SELECT = 'rounded-md bg-track border border-divider ps-2.5 pe-3.5 py-1.5 text-body text-pn focus:border-accent focus:outline-none';
+export const SETTINGS_SELECT = `rounded-md bg-track border border-divider ps-2.5 pe-3.5 py-1.5 ${TOUCH_ROW} text-body text-pn focus:border-accent focus:outline-none`;
 
 /** One number with its label, as the Statistics tabs show a summary: a card,
  *  the label above, the value below, an optional line under it. `bare` drops
@@ -167,7 +181,7 @@ export function ResetDefaultsButton({ onReset, className = 'pt-4' }: { onReset: 
       <button
         type="button"
         onClick={click}
-        className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-body font-medium transition ${
+        className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 ${TOUCH_ROW} text-body font-medium transition ${
           armed
             ? 'border-red-500/40 text-danger'
             : 'border-divider text-pn-soft hover:text-pn'
@@ -321,19 +335,27 @@ export function SettingsTabStrip({ className = '', children, ...rest }: HTMLAttr
 }
 
 export function settingsTabClass(active: boolean) {
-  return `pn-tab inline-flex flex-col items-center justify-start gap-1 min-w-0 px-1 max-[360px]:px-0 py-2 -mb-px text-body max-sm:text-small max-[360px]:text-meta leading-tight font-medium border-b-2 transition [&>span]:min-w-0 [&>svg]:shrink-0 [&>svg]:text-accent ${active ? 'border-accent text-pn' : 'border-transparent text-pn-soft hover:text-pn'}`;
+  return `pn-tab inline-flex flex-col items-center justify-center gap-1 min-w-0 px-1 max-[360px]:px-0 py-2 ${TOUCH_ROW} -mb-px text-body max-sm:text-small max-[360px]:text-meta leading-tight font-medium border-b-2 transition [&>span]:min-w-0 [&>svg]:shrink-0 [&>svg]:text-accent ${active ? 'border-accent text-pn' : 'border-transparent text-pn-soft hover:text-pn'}`;
 }
 
 /** The 32px plate a settings card or row draws its mark on: a vendor logo
  *  (`src`, from public/help/icons) or a glyph. `glyph` wins over `src`, so an
- *  id must never carry both.
+ *  id must never carry both. `invertDark` flips monochrome black SVGs in dark
+ *  themes so they stay readable on dark tiles.
  *  Spec: docs/internal/design/ui-patterns.md (section 71) */
-export function SettingsCardIcon({ src, glyph }: { src?: string; glyph?: ReactNode }) {
+export function SettingsCardIcon({ src, glyph, invertDark = false }: { src?: string; glyph?: ReactNode; invertDark?: boolean }) {
   if (!glyph && !src) return null;
   return (
     <span className="shrink-0 w-8 h-8 rounded-md bg-track flex items-center justify-center overflow-hidden text-pn-soft">
       {glyph ?? (
-        <img src={src} alt="" width={20} height={20} className="w-5 h-5 object-contain" loading="lazy" />
+        <img
+          src={src}
+          alt=""
+          width={20}
+          height={20}
+          className={invertDark ? 'w-5 h-5 object-contain dark:invert' : 'w-5 h-5 object-contain'}
+          loading="lazy"
+        />
       )}
     </span>
   );
@@ -405,11 +427,34 @@ export function HeadlineRule() {
  *  divider border on surface-2 so it stays crisp on both surface-2 panes and
  *  surface-1 cards across every theme (including Cream and OLED). */
 export function settingsChipClass(on: boolean): string {
-  return `inline-flex items-center h-7 px-2.5 rounded-md border text-small font-medium transition-colors ${
+  return `inline-flex items-center h-7 ${TOUCH_CHIP} px-2.5 rounded-md border text-small font-medium transition-colors ${
     on
       ? 'border-accent/40 bg-accent/12 text-accent-strong'
       : 'border-divider bg-surface-2 text-pn-soft hover:border-pn-muted/40 hover:bg-surface-1 hover:text-pn'
   }`;
+}
+
+/**
+ * A chip that turns one thing on or off (`aria-pressed`), in `settingsChipClass`.
+ * `color` tints the icon. `check={false}` leaves the tick out where a row of
+ * chips must not move when one is pressed (the list menu); the tint and the
+ * outline then tell on from off.
+ */
+export function ToggleChip({ on, label, color, icon, check = true, onToggle }: {
+  on: boolean;
+  label: string;
+  color?: string;
+  icon?: ReactNode;
+  check?: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onToggle} className={`${settingsChipClass(on)} gap-1.5`}>
+      {check && on && <Check aria-hidden="true" />}
+      {icon && <span aria-hidden="true" className="inline-flex shrink-0" style={color ? { color } : undefined}>{icon}</span>}
+      {label}
+    </button>
+  );
 }
 
 /**

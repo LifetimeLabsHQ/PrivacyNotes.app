@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { BookOpenText } from './icons';
 import { activeLocale } from './languages';
 import { helpPath } from './localeRoutes';
+import { NinjaIcon } from './NinjaIcon';
+import { handleNinjaHelpClick } from './ninjaHelpOpener';
 import { siteHref } from './siteLinks';
 import SURFACES from './helpChips.json';
 
@@ -62,6 +63,8 @@ export function HelpChip({
         <a
           key={id}
           href={siteHref(`${helpPath(locale)}/${id}`)}
+          data-pn-ninja-help={id}
+          onClick={(e) => handleNinjaHelpClick(e, id)}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-start gap-2 max-w-full text-help text-accent hover:underline"
@@ -70,7 +73,7 @@ export function HelpChip({
               `mt-px` guessed at it and left the mark riding high above the
               first line whenever the question wrapped. */}
           <span className="flex h-5 shrink-0 items-center">
-            <BookOpenText aria-hidden="true" />
+            <NinjaIcon size={16} tone="real" />
           </span>
           {/* No new-tab arrow. It orphaned onto a line of its own whenever the
               question's last line ended near the wrap point, and neither

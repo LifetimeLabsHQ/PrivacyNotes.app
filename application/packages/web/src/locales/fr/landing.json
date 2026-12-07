@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Open source, auditable",
     "headline": "<rotate /><br />Une seule app.<stroke>Chiffrée.</stroke>",
-    "headlineSr": "Tes notes, tâches, mots de passe, clés SSH, cartes bancaires, journal, humeur, médicaments, fichiers, calendrier, contacts, signets, captures web et Markdown. Une seule app. Chiffrée.",
+    "headlineSr": "Tes notes, tâches, canevas, mots de passe, clés SSH, cartes bancaires, journal, humeur, médicaments, fichiers, calendrier, contacts, signets, captures web et Markdown. Une seule app. Chiffrée.",
     "rotate": {
       "notes": "Tes <w>notes</w>.",
       "tasks": "Tes <w>tâches</w>.",
+      "canvas": "Ton <w>canevas</w>.",
       "vault": "Tes <w>mots de passe</w>.",
       "sshKeys": "Tes <w>clés SSH</w>.",
       "cards": "Tes <w>cartes bancaires</w>.",
@@ -40,7 +41,7 @@
       "clipper": "Tes <w>captures web</w>.",
       "markdown": "Ton <w>Markdown</w>."
     },
-    "subhead": "Notes, tâches, mots de passe, journal, fichiers, calendrier, contacts et signets, avec le suivi de l'humeur et des médicaments. Une seule app privée.",
+    "subhead": "Notes, tâches, canevas, mots de passe, journal, fichiers, calendrier, contacts et signets, avec le suivi de l'humeur et des médicaments. Une seule app privée.",
     "tryDemo": "Essayer la démo",
     "microcopy": "Gratuit pour toujours. Sans carte bancaire. Connecte-toi avec Google, Apple, GitHub ou juste une phrase de récupération.",
     "alreadyHaveVault": "Tu as déjà un coffre ? Connecte-toi",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "Les meilleurs jours suivent 7 h de sommeil"
+    },
+    "canvas": {
+      "meta": "Carte mentale · 5 nœuds",
+      "root": "Voyage à Lisbonne",
+      "b1": "Itinéraires",
+      "b2": "Cuisine",
+      "b3": "Bagages",
+      "b4": "Cartes",
+      "step1": "Choisir les dates",
+      "step2": "Réserver le logement",
+      "step3": "Faire les valises"
+    },
+    "spaces": {
+      "label": "Espace actif"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Cartes mentales, logigrammes, tableaux, planches d'ambiance, dessins Excalidraw et griffonnages à main levée. Chiffrés sur ton appareil, faciles à rechercher et gratuits dans tous les forfaits.",
+    "modesLabel": "Modes d'aperçu du canevas",
+    "freeBadge": "Gratuit dans tous les forfaits",
+    "mindRoot": "Plan de lancement",
+    "mindBranch1": "UX",
+    "mindBranch2": "Docs",
+    "mindBranch3": "QA",
+    "mindBranch4": "Version",
+    "flowStart": "Nouvelle idée",
+    "flowCheck": "Périmètre clair ?",
+    "flowYes": "On le construit",
+    "flowNo": "D'abord une esquisse",
+    "moodNoteTitle": "Papier chaud",
+    "moodNoteBody": "Encre douce, bords nets, contraste apaisé.",
+    "moodTask1": "Choisir la palette",
+    "moodTask2": "Tester le mode sombre",
+    "moodDoodleLabel": "Main levée"
+  },
+  "spaces": {
+    "tileName": "Plusieurs espaces",
+    "tileBlurb": "Répartis ta bibliothèque dans jusqu'à 6 espaces personnalisables, chacun avec son nom, son icône, ses calendriers filtrés et son thème de couleurs. Une seule bibliothèque chiffrée, affichée une vue à la fois.",
+    "switcherLabel": "Aperçu d'un espace",
+    "chipSix": "Jusqu'à 6 espaces",
+    "chipIcons": "Icônes personnalisées",
+    "chipThemes": "Thème par espace",
+    "chipCalendars": "Calendriers filtrés",
+    "chipHide": "Masquer sans supprimer",
+    "chipOneKey": "Une seule bibliothèque chiffrée",
+    "study": "Études",
+    "sideProject": "Projet perso",
+    "foldersLabel": "Dossiers visibles",
+    "calendarLabel": "Filtre du calendrier",
+    "themeLabel": "Thème de l'espace",
+    "footerNote": "Même bibliothèque chiffrée · filtre de vue dans Pro",
+    "allFolders": "Maison, Recettes, Lancement T4, Clients, Lecture, Lisbonne",
+    "allEvent": "Tous les calendriers abonnés + pastilles d'espace",
+    "allTheme": "Thème par défaut",
+    "personalFolders": "Maison, Recettes, Sans dossier",
+    "personalEvent": "Dentiste · 09:30",
+    "personalTheme": "Crème chaud",
+    "workFolders": "Lancement T4, Clients, Factures",
+    "workEvent": "Point d'équipe · 14:00",
+    "workTheme": "Bleu ardoise",
+    "studyFolders": "Biologie, Fiches, Articles",
+    "studyEvent": "Séminaire de labo · 11:00",
+    "studyTheme": "Vert forêt",
+    "sideProjectFolders": "Roadmap, Croquis, Versions",
+    "sideProjectEvent": "Version bêta · ven.",
+    "sideProjectTheme": "Papier ambré",
+    "travelFolders": "Lisbonne, Vols, Bagages",
+    "travelEvent": "Vol · ven. 08:40",
+    "travelTheme": "Bleu océan"
   },
   "announcement": {
     "ossText": "Désormais open source : tout le code client. Web, ordinateur et mobile.",
@@ -136,6 +205,24 @@
     "sampleTask2": "Rédiger l'article de blog",
     "sampleTag": "#bricolage",
     "saving": "Enregistrement"
+  },
+  "sweep": {
+    "kicker": "Avant et après",
+    "heading": "20 apps des géants de la tech. Ou UNE seule.",
+    "sub": "Continue de défiler pour les balayer dans la Corbeille.",
+    "countApps_one": "{{count}} app",
+    "countApps_other": "{{count}} apps",
+    "trashCount": "Corbeille ({{count}})",
+    "afterBody": "Une app au lieu de vingt, chiffrée sur ton appareil. Gratuite pour toujours, ou Pro en un seul paiement.",
+    "afterBadge": "20 apps des géants de la tech mises à la corbeille",
+    "running_one": "{{count}} app ouverte",
+    "running_other": "{{count}} apps ouvertes",
+    "trashAria": "Basculer l'aperçu avant et après",
+    "catBackups": "Sauvegardes",
+    "catPdf": "Éditeur PDF",
+    "catPageScan": "Scan de pages",
+    "catVoice": "Notes vocales",
+    "catGpx": "Itinéraires GPX"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI, pour les agents IA",
@@ -353,7 +440,7 @@
   },
   "pricing": {
     "freeSubLabel": "Sans carte bancaire, sans limite de temps.",
-    "freeAllPillars": "Notes, tâches, mots de passe, journal, fichiers, calendrier, contacts et signets, avec le suivi de l'humeur et des médicaments",
+    "freeAllPillars": "Notes, tâches, canevas, mots de passe, journal, fichiers, calendrier, contacts et signets, avec le suivi de l'humeur et des médicaments",
     "freeSync": "Synchronisation sur 2 appareils",
     "freeVault": "50 Mo de stockage, jusqu’à 5 Mo par fichier",
     "freeImport": "Import et export, dont Keep et Obsidian",
@@ -444,10 +531,13 @@
     "usKicker": "Tout cela dans une seule app, chiffré sur ton appareil.",
     "usFreeBig": "gratuit pour toujours",
     "usProOnce": "une fois, à toi pour la vie",
-    "usProLine": "Tous tes appareils, 50 versions de chaque note, des notes verrouillées par PIN, des analyses de bien-être et 1 Go de stockage (20 fois le gratuit). Plus d'espace à partir de {{price}} $ par an, la seule chose que nous facturons à l'année."
+    "usProLine": "Tous tes appareils, jusqu'à 6 espaces personnalisables, 50 versions de chaque note, des notes verrouillées par PIN, des analyses de bien-être et 1 Go de stockage (20 fois le gratuit). Du stockage en plus à partir de {{price}} $ par an, la seule chose que nous facturons à l'année."
   },
   "extras": {
     "kicker": "Et aussi",
+    "canvasBoards": "Cartes mentales, logigrammes et tableaux",
+    "freehandDoodles": "Dessins et griffonnages à main levée",
+    "multipleSpaces": "Jusqu'à 6 espaces personnalisables",
     "fileVault": "Coffre à fichiers chiffré",
     "passwordVault": "Coffre à mots de passe",
     "cardStorage": "Stockage de cartes bancaires",

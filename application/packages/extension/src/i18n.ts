@@ -26,3 +26,6 @@ export function startI18n(plugins: Parameters<typeof i18n.use>[0][] = []): Promi
 }
 
 export const t = i18n.t.bind(i18n);
+
+/** UI text direction (`'ltr' | 'rtl'`) for inline iframes. */
+export const uiDir = (): 'ltr' | 'rtl' => (i18n.dir() === 'rtl' ? 'rtl' : 'ltr');

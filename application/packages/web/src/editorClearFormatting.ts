@@ -10,9 +10,21 @@ function plainAtomText(node: ProseMirrorNode): string {
   return (attrs.label || attrs.target || attrs.latex || '').replace(/\u00a0/g, ' ');
 }
 
-/** Plain text of a table cell, joining its textblocks with spaces. */
-function plainCellText(cell: ProseMirrorNode): string {
+/** True for embedded/media block atoms that Clear formatting must never destroy. */
+function isPreservedMediaBlock(node: ProseMirrorNode): boolean {
+  return (
+    node.isBlock &&
+    (node.isLeaf || node.isAtom) &&
+    !node.isTextblock &&
+    node.type.name !== 'blockMath' &&
+    node.type.name !== 'horizontalRule'
+  );
+}
+
+/** Plain text and preserved media blocks of a table cell. */
+function extractCellContent(cell: ProseMirrorNode): { text: string; media: ProseMirrorNode[] } {
   const parts: string[] = [];
+  const media: ProseMirrorNode[] = [];
   cell.descendants((node) => {
     if (node.isTextblock) {
       const text = node.textBetween(0, node.content.size, ' ', (leaf) =>
@@ -26,23 +38,32 @@ function plainCellText(cell: ProseMirrorNode): string {
       if (latex) parts.push(latex);
       return false;
     }
+    if (isPreservedMediaBlock(node)) {
+      media.push(node);
+      return false;
+    }
     return true;
   });
-  return parts.join(' ');
+  return { text: parts.join(' '), media };
 }
 
-/** Flatten a table into plain paragraphs, one per row. */
+/** Flatten a table into plain paragraphs, one per row, keeping embedded media blocks untouched. */
 function tableToParagraphs(table: ProseMirrorNode, schema: Schema): ProseMirrorNode[] {
   const paragraph = schema.nodes['paragraph']!;
   const rows: ProseMirrorNode[] = [];
   table.forEach((row) => {
     const cells: string[] = [];
+    const media: ProseMirrorNode[] = [];
     row.forEach((cell) => {
-      const text = plainCellText(cell);
+      const { text, media: cellMedia } = extractCellContent(cell);
       if (text) cells.push(text);
+      if (cellMedia.length > 0) media.push(...cellMedia);
     });
     const line = cells.join(' ');
-    rows.push(paragraph.create(null, line ? schema.text(line) : null));
+    if (line || media.length === 0) {
+      rows.push(paragraph.create(null, line ? schema.text(line) : null));
+    }
+    if (media.length > 0) rows.push(...media);
   });
   return rows.length > 0 ? rows : [paragraph.create()];
 }

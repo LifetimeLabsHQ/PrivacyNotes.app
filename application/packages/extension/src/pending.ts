@@ -19,12 +19,27 @@
  */
 import { browser } from 'wxt/browser';
 import { base64ToBytes, bytesToBase64, decryptJsonAad, encryptJsonAad, parseSitePasskey } from '@notes/shared';
-import { COPY_VERSION, isIsoExpiryDay, parseInboxCustomFields, type CardCopyEntry, type CopyEntry, type InboxCustomField, type LoginCopyEntry, type SitePasskey, type SshKeyCopyEntry } from '@notes/shared/extension';
+import {
+  COPY_VERSION,
+  IDENTITY_BODY_FIELDS,
+  IDENTITY_EDIT_FIELDS,
+  isIsoExpiryDay,
+  parseInboxCustomFields,
+  type CardCopyEntry,
+  type CopyEntry,
+  type IdentityBodyField,
+  type IdentityCopyEntry,
+  type IdentityEditField,
+  type InboxCustomField,
+  type LoginCopyEntry,
+  type SitePasskey,
+  type SshKeyCopyEntry,
+} from '@notes/shared/extension';
 import { detectCardNetwork } from '@web/cardBody';
 
 export const PENDING_KEY = 'pendingLogins';
 
-type PendingKind = 'login' | 'card' | 'ssh';
+type PendingKind = 'login' | 'card' | 'ssh' | 'identity';
 
 /** The fields the extension edits on a login. */
 export type LoginEditSet = Partial<Record<'name' | 'url' | 'username' | 'password' | 'totp' | 'notes', string>>;
@@ -60,6 +75,38 @@ export interface SshPendingBase {
   publicKey: string;
   fingerprint: string;
   keyType: string;
+  notes?: string;
+  fields?: InboxCustomField[];
+  expires?: string;
+  pinned?: boolean;
+}
+
+/** The identity fields the extension shows and edits. */
+type IdentityEditSet = Partial<Record<IdentityEditField, string>>;
+
+export interface IdentityPendingBase {
+  name: string;
+  title: string;
+  firstName: string;
+  middleName: string;
+  lastName: string;
+  suffix: string;
+  birthDate: string;
+  username: string;
+  company: string;
+  jobTitle: string;
+  ssn: string;
+  passportNumber: string;
+  licenseNumber: string;
+  email: string;
+  phone: string;
+  address1: string;
+  address2: string;
+  address3: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
   notes?: string;
   fields?: InboxCustomField[];
   expires?: string;
@@ -103,6 +150,10 @@ export interface PendingEdit {
   /** Precomputed display fingerprint/type when `sshSet.publicKey` changed. */
   sshFingerprint?: string;
   sshKeyType?: string;
+  /** Identity edit changes (when `kind === 'identity'`). */
+  identitySet?: IdentityEditSet;
+  /** Identity display snapshot (when `kind === 'identity'`). */
+  identityBase?: IdentityPendingBase;
   /** The queue refused the row for good, so the Vault never got it. Laid
    *  over nothing, and kept until the person dismisses it (beta #130). */
   notSaved?: true;
@@ -245,10 +296,34 @@ function parseSshBase(raw: unknown): SshPendingBase | undefined {
   };
 }
 
+function parseIdentitySet(raw: unknown): IdentityEditSet | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const s = raw as Record<string, unknown>;
+  const out: IdentityEditSet = {};
+  for (const f of IDENTITY_EDIT_FIELDS) if (typeof s[f] === 'string') out[f] = s[f] as string;
+  return out;
+}
+
+function parseIdentityBase(raw: unknown): IdentityPendingBase | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const b = raw as Record<string, unknown>;
+  const fields = b.fields !== undefined ? parseInboxCustomFields(b.fields) : null;
+  const body = {} as Record<IdentityBodyField, string>;
+  for (const f of IDENTITY_BODY_FIELDS) body[f] = String(b[f] ?? '');
+  return {
+    name: String(b.name ?? ''),
+    ...body,
+    ...(typeof b.notes === 'string' && b.notes ? { notes: b.notes } : {}),
+    ...(fields?.length ? { fields } : {}),
+    ...(isIsoExpiryDay(b.expires) ? { expires: b.expires } : {}),
+    ...(typeof b.pinned === 'boolean' ? { pinned: b.pinned } : {}),
+  };
+}
+
 function parseEdit(x: unknown): PendingEdit | null {
   const r = x as Record<string, unknown> | null;
   if (!r || typeof r !== 'object' || typeof r.row !== 'string' || !(r.item === null || typeof r.item === 'string') || typeof r.at !== 'number') return null;
-  const kind: PendingKind | undefined = r.kind === 'card' || r.kind === 'ssh' || r.kind === 'login' ? r.kind : undefined;
+  const kind: PendingKind | undefined = r.kind === 'card' || r.kind === 'ssh' || r.kind === 'identity' || r.kind === 'login' ? r.kind : undefined;
   const set: LoginEditSet = {};
   const s = (r.set ?? {}) as Record<string, unknown>;
   for (const f of SET_FIELDS) if (typeof s[f] === 'string') set[f] = s[f] as string;
@@ -266,6 +341,8 @@ function parseEdit(x: unknown): PendingEdit | null {
   const cardBase = parseCardBase(r.cardBase);
   const sshSet = parseSshSet(r.sshSet);
   const sshBase = parseSshBase(r.sshBase);
+  const identitySet = parseIdentitySet(r.identitySet);
+  const identityBase = parseIdentityBase(r.identityBase);
   return {
     row: r.row,
     ...(kind && kind !== 'login' ? { kind } : {}),
@@ -286,6 +363,8 @@ function parseEdit(x: unknown): PendingEdit | null {
     ...(sshBase ? { sshBase } : {}),
     ...(typeof r.sshFingerprint === 'string' ? { sshFingerprint: r.sshFingerprint } : {}),
     ...(typeof r.sshKeyType === 'string' ? { sshKeyType: r.sshKeyType } : {}),
+    ...(identitySet ? { identitySet } : {}),
+    ...(identityBase ? { identityBase } : {}),
     ...(r.notSaved === true ? { notSaved: true as const } : {}),
   };
 }
@@ -407,6 +486,27 @@ function applySshSet(
   return applyPendingExtras(next, set.notes, setFields, addFields);
 }
 
+function applyIdentitySet(
+  e: IdentityCopyEntry,
+  set: IdentityEditSet,
+  pinned?: boolean,
+  setFields?: InboxCustomField[],
+  addFields?: InboxCustomField[],
+  setExpires?: string | null,
+): IdentityCopyEntry {
+  const next: IdentityCopyEntry = { ...e };
+  if (set.name !== undefined) next.name = set.name;
+  for (const f of IDENTITY_BODY_FIELDS) {
+    if (set[f] !== undefined) next[f] = set[f]!;
+  }
+  if (pinned !== undefined) next.pinned = pinned;
+  if (setExpires !== undefined) {
+    if (setExpires) next.expires = setExpires;
+    else delete next.expires;
+  }
+  return applyPendingExtras(next, set.notes, setFields, addFields);
+}
+
 /** An edit the Vault never got, as the popup's notice names it. */
 export interface NotSavedEdit {
   row: string;
@@ -424,9 +524,11 @@ export function notSavedEdits(pending: readonly PendingEdit[], entries: readonly
       e.set.name ||
       e.cardSet?.name ||
       e.sshSet?.name ||
+      e.identitySet?.name ||
       e.base.name ||
       e.cardBase?.name ||
       e.sshBase?.name ||
+      e.identityBase?.name ||
       '',
   }));
 }
@@ -476,6 +578,20 @@ export function sshEditBase(ssh: SshKeyCopyEntry): SshPendingBase {
   };
 }
 
+/** A copy identity as a pending snapshot carries it. */
+export function identityEditBase(identity: IdentityCopyEntry): IdentityPendingBase {
+  const body = {} as Record<IdentityBodyField, string>;
+  for (const f of IDENTITY_BODY_FIELDS) body[f] = identity[f];
+  return {
+    name: identity.name.slice(0, 500),
+    ...body,
+    ...(identity.notes ? { notes: identity.notes } : {}),
+    ...(identity.fields?.length ? { fields: identity.fields } : {}),
+    ...(identity.expires ? { expires: identity.expires } : {}),
+    pinned: identity.pinned,
+  };
+}
+
 /** Clock skew allowance when matching a newly adopted copy row back to a
  *  pending new item. */
 const NEW_MATCH_SLACK_MS = 60_000;
@@ -514,6 +630,17 @@ function newItemArrived(entries: readonly CopyEntry[], edit: PendingEdit, change
       e.publicKey === edit.sshBase!.publicKey,
     );
   }
+  if (kind === 'identity' && edit.identityBase) {
+    const b = edit.identityBase;
+    return entries.some((e) =>
+      e.kind === 'identity' &&
+      fresh(e.item) &&
+      e.firstName === b.firstName &&
+      e.lastName === b.lastName &&
+      e.email === b.email &&
+      e.company === b.company,
+    );
+  }
   if (kind === 'login') {
     const name = edit.set.name ?? edit.base.name;
     const username = edit.set.username ?? edit.base.username;
@@ -534,6 +661,11 @@ function newItemArrived(entries: readonly CopyEntry[], edit: PendingEdit, change
   return false;
 }
 
+/** Status of an item currently showing a local pending overlay:
+ *  - `'saving'`: sealed row is still in this browser's upload queue (e.g. offline or sending)
+ *  - `'waiting'`: sealed row reached the server inbox and waits for any PrivacyNotes app to adopt it */
+export type PendingSyncState = 'saving' | 'waiting';
+
 /**
  * The copy with the pending store laid over it, and the edits that still
  * wait. `changedAt` gives, per item, when the server last changed its copy
@@ -542,10 +674,15 @@ function newItemArrived(entries: readonly CopyEntry[], edit: PendingEdit, change
  * gone from a copy pulled after the post leaves, passkeys and all.
  * `queued`: the row ids still in this browser's queue, unsent.
  */
-export function overlayPending(entries: CopyEntry[], pending: readonly PendingEdit[], changedAt: ReadonlyMap<string, number>, now: number, syncedAt = 0, queued: ReadonlySet<string> = new Set()): { entries: CopyEntry[]; kept: PendingEdit[] } {
+export function overlayPending(entries: CopyEntry[], pending: readonly PendingEdit[], changedAt: ReadonlyMap<string, number>, now: number, syncedAt = 0, queued: ReadonlySet<string> = new Set()): { entries: CopyEntry[]; kept: PendingEdit[]; states: Record<string, PendingSyncState> } {
   const inCopy = new Set<string>();
   for (const e of entries) if (e.kind === 'login') for (const p of passkeysOf(e)) inCopy.add(p.credentialId);
   const kept: PendingEdit[] = [];
+  const states: Record<string, PendingSyncState> = {};
+  const markState = (item: string, row: string) => {
+    const next: PendingSyncState = queued.has(row) ? 'saving' : 'waiting';
+    if (states[item] !== 'saving') states[item] = next;
+  };
   const byItem = new Map(entries.map((e, i) => [e.item, i]));
   const out = [...entries];
   for (const edit of pending) {
@@ -562,10 +699,12 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
         const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
         if (!edit.cardBase || expired || newItemArrived(entries, edit, changedAt)) continue;
         kept.push(edit);
+        const id = pendingItemId(edit.row);
+        markState(id, edit.row);
         const made: CardCopyEntry = {
           v: COPY_VERSION,
           kind: 'card',
-          item: pendingItemId(edit.row),
+          item: id,
           name: edit.cardBase.name,
           pinned: edit.pinned ?? edit.cardBase.pinned ?? false,
           holder: edit.cardBase.holder,
@@ -597,7 +736,10 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
       if (!hasVisible) continue;
       const at = byItem.get(edit.item);
       const target = at !== undefined ? out[at] : undefined;
-      if (target && target.kind === 'card') out[at!] = applyCardSet(target, cardSet, pinned, setFields, addFields);
+      if (target && target.kind === 'card') {
+        out[at!] = applyCardSet(target, cardSet, pinned, setFields, addFields);
+        markState(edit.item, edit.row);
+      }
       continue;
     }
 
@@ -606,10 +748,12 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
         const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
         if (!edit.sshBase || expired || newItemArrived(entries, edit, changedAt)) continue;
         kept.push(edit);
+        const id = pendingItemId(edit.row);
+        markState(id, edit.row);
         const made: SshKeyCopyEntry = {
           v: COPY_VERSION,
           kind: 'ssh',
-          item: pendingItemId(edit.row),
+          item: id,
           name: edit.sshBase.name,
           ...(edit.sshBase.label ? { label: edit.sshBase.label } : {}),
           ...(edit.sshBase.host ? { host: edit.sshBase.host } : {}),
@@ -642,7 +786,77 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
       if (!hasVisible) continue;
       const at = byItem.get(edit.item);
       const target = at !== undefined ? out[at] : undefined;
-      if (target && target.kind === 'ssh') out[at!] = applySshSet(target, sshSet, pinned, edit.sshFingerprint, edit.sshKeyType, setFields, addFields, setExpires);
+      if (target && target.kind === 'ssh') {
+        out[at!] = applySshSet(target, sshSet, pinned, edit.sshFingerprint, edit.sshKeyType, setFields, addFields, setExpires);
+        markState(edit.item, edit.row);
+      }
+      continue;
+    }
+
+    if (kind === 'identity') {
+      if (edit.item === null) {
+        const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
+        if (!edit.identityBase || expired || newItemArrived(entries, edit, changedAt)) continue;
+        kept.push(edit);
+        const id = pendingItemId(edit.row);
+        markState(id, edit.row);
+        const b = edit.identityBase;
+        const made: IdentityCopyEntry = {
+          v: COPY_VERSION,
+          kind: 'identity',
+          item: id,
+          name: b.name,
+          pinned: edit.pinned ?? b.pinned ?? false,
+          title: b.title,
+          firstName: b.firstName,
+          middleName: b.middleName,
+          lastName: b.lastName,
+          suffix: b.suffix,
+          birthDate: b.birthDate,
+          username: b.username,
+          company: b.company,
+          jobTitle: b.jobTitle,
+          ssn: b.ssn,
+          passportNumber: b.passportNumber,
+          licenseNumber: b.licenseNumber,
+          email: b.email,
+          phone: b.phone,
+          address1: b.address1,
+          address2: b.address2,
+          address3: b.address3,
+          city: b.city,
+          state: b.state,
+          postalCode: b.postalCode,
+          country: b.country,
+          ...(b.notes ? { notes: b.notes } : {}),
+          ...(b.fields?.length ? { fields: b.fields } : {}),
+          ...(b.expires ? { expires: b.expires } : {}),
+        };
+        out.push(applyIdentitySet(made, edit.identitySet ?? {}, edit.pinned, edit.setFields, edit.addFields, edit.setExpires));
+        continue;
+      }
+      const arrived = (changedAt.get(edit.item) ?? 0) > edit.at;
+      const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
+      const identitySet = arrived || expired ? {} : (edit.identitySet ?? {});
+      const pinned = arrived || expired ? undefined : edit.pinned;
+      const setFields = arrived || expired ? undefined : edit.setFields;
+      const addFields = arrived || expired ? undefined : edit.addFields;
+      const setExpires = arrived || expired ? undefined : edit.setExpires;
+      const hasVisible = Object.keys(identitySet).length > 0 || pinned !== undefined || setFields !== undefined || !!addFields?.length || setExpires !== undefined;
+      if (!hasVisible && !queued.has(edit.row)) continue;
+      const left: PendingEdit = { ...edit, identitySet };
+      if (pinned === undefined) delete left.pinned;
+      if (setFields === undefined) delete left.setFields;
+      if (addFields === undefined) delete left.addFields;
+      if (setExpires === undefined) delete left.setExpires;
+      kept.push(left);
+      if (!hasVisible) continue;
+      const at = byItem.get(edit.item);
+      const target = at !== undefined ? out[at] : undefined;
+      if (target && target.kind === 'identity') {
+        out[at!] = applyIdentitySet(target, identitySet, pinned, setFields, addFields, setExpires);
+        markState(edit.item, edit.row);
+      }
       continue;
     }
 
@@ -651,10 +865,12 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
       const expired = !queued.has(edit.row) && now - edit.at > PENDING_EDIT_MAX_MS;
       if (expired || newItemArrived(entries, edit, changedAt)) continue;
       kept.push(edit);
+      const id = pendingItemId(edit.row);
+      markState(id, edit.row);
       const made: LoginCopyEntry = {
         v: COPY_VERSION,
         kind: 'login',
-        item: pendingItemId(edit.row),
+        item: id,
         name: edit.base.name,
         pinned: edit.pinned ?? false,
         username: edit.base.username,
@@ -693,12 +909,15 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
     const target = at !== undefined ? out[at] : undefined;
     if (target && target.kind === 'login') {
       out[at!] = withPasskeys(applySet(target, set, setExtraUrls, pinned, setFields, addFields, setExpires), addPasskeys);
+      if (edit.item !== null) markState(edit.item, edit.row);
     } else {
       // A new login, or an edit whose login is gone: the app makes a new one.
+      const id = pendingItemId(edit.row);
+      markState(id, edit.row);
       const made: LoginCopyEntry = {
         v: COPY_VERSION,
         kind: 'login',
-        item: pendingItemId(edit.row),
+        item: id,
         name: edit.base.name,
         pinned: pinned ?? false,
         username: edit.base.username,
@@ -709,5 +928,5 @@ export function overlayPending(entries: CopyEntry[], pending: readonly PendingEd
       out.push(withPasskeys(applySet(made, edit.set, edit.setExtraUrls, edit.pinned, edit.setFields, edit.addFields, edit.setExpires), addPasskeys));
     }
   }
-  return { entries: out, kept };
+  return { entries: out, kept, states };
 }

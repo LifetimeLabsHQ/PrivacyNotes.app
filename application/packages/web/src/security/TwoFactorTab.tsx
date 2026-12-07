@@ -1,11 +1,12 @@
 import { QRCodeCanvas } from 'qrcode.react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { copySecretText } from '../clipboard';
 import { formatInstant } from '../intlFormat';
 import { useAuth } from '../auth';
 import { isDemoMode } from '../demo';
 import { AppWindow, Check, Copy, DeviceMobile, Download, Key, ShieldCheck, ShieldPlus, ShieldSlash } from '../icons';
-import { Badge, Button, Callout, Checkbox, IconTile, StatusLine, TextField } from '../ui';
+import { Badge, Button, ButtonRow, Callout, Checkbox, IconTile, StatusLine, TextField } from '../ui';
 import { MfaRecoveryHelp } from '../MfaPrompt';
 import { ensureLevel2, fetchMfaStatus, MfaCancelledError, notifyMfaChanged, verifyMfaCodeForSession, type MfaStatus } from '../mfaStep';
 import { mfaSessionIdentity } from '../sessionWriteGuard';
@@ -252,7 +253,7 @@ export function TwoFactorTab() {
 
   async function copyKey() {
     if (!setup || busy) return;
-    try { await navigator.clipboard.writeText(setup.secret); if (alive.current) setExported('copied'); }
+    try { await copySecretText(setup.secret); if (alive.current) setExported('copied'); }
     catch { if (alive.current) setError('twoFactor.copyFailed'); }
   }
 
@@ -301,10 +302,10 @@ export function TwoFactorTab() {
                 <QRCodeCanvas value={setup.uri} size={176} level="M" />
               </div>
               <a href={setup.uri} className="block text-center text-body text-accent hover:underline">{t('twoFactor.openAuthenticator')}</a>
-              <div className="flex gap-2">
-                <Button action="cancel" onClick={cancelSetup} disabled={busy} className="flex-1">{t('twoFactor.cancelSetup')}</Button>
-                <Button action="next" variant="primary" onClick={() => setStep('key')} disabled={busy} className="flex-1" />
-              </div>
+              <ButtonRow>
+                <Button action="cancel" onClick={cancelSetup} disabled={busy}>{t('twoFactor.cancelSetup')}</Button>
+                <Button action="next" variant="primary" onClick={() => setStep('key')} disabled={busy} />
+              </ButtonRow>
             </>
           ) : step === 'key' ? (
             <>
@@ -318,7 +319,7 @@ export function TwoFactorTab() {
                 autoComplete="off"
                 spellCheck={false}
               />
-              <div className="grid grid-cols-2 gap-2">
+              <ButtonRow>
                 <Button
                   variant={exported === 'copied' ? 'primary' : 'secondary'}
                   icon={exported === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
@@ -335,7 +336,7 @@ export function TwoFactorTab() {
                 >
                   {t(exported === 'saved' ? 'twoFactor.saved' : 'twoFactor.download')}
                 </Button>
-              </div>
+              </ButtonRow>
               <Callout>{t('twoFactor.backupWarning')}</Callout>
               <Checkbox
                 checked={backupSaved}
@@ -343,10 +344,10 @@ export function TwoFactorTab() {
                 disabled={busy}
                 label={t('twoFactor.savedAcknowledgment')}
               />
-              <div className="flex gap-2">
-                <Button action="back" onClick={() => setStep('scan')} disabled={busy} className="flex-1" />
-                <Button action="next" variant="primary" onClick={() => setStep('confirm')} disabled={busy || !backupSaved} className="flex-1" />
-              </div>
+              <ButtonRow>
+                <Button action="back" onClick={() => setStep('scan')} disabled={busy} />
+                <Button action="next" variant="primary" onClick={() => setStep('confirm')} disabled={busy || !backupSaved} />
+              </ButtonRow>
             </>
           ) : (
             <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); activate(); }}>
@@ -367,14 +368,14 @@ export function TwoFactorTab() {
                 className="font-mono"
               />
               <p className="text-body font-medium">{t('twoFactor.codeLabel')}</p>
-              <PinInput value={code} onChange={setCode} length={6} reveal compact ariaLabel={t('twoFactor.codeLabel')} disabled={busy} />
+              <PinInput value={code} onChange={setCode} length={6} reveal compact fill ariaLabel={t('twoFactor.codeLabel')} disabled={busy} />
               <Callout tone="success">{t('twoFactor.warning')}</Callout>
               {/* The first factor disconnects every extension and command line (migration 0152, beta #213 item 1). */}
               <p className={SETTINGS_HELP}>{t('twoFactor.disconnectsConnections')}</p>
-              <div className="flex gap-2">
-                <Button action="back" onClick={() => { setBackupAnswer(''); setCode(''); setStep('key'); }} disabled={busy} className="flex-1" />
-                <Button action="confirm" variant="primary" type="submit" className="flex-1" disabled={busy || !backupSaved || normalizeKey(backupAnswer) !== setup.secret || code.length !== 6}>{t(busy ? 'mfaPrompt.verifying' : 'security:twoFactor.start')}</Button>
-              </div>
+              <ButtonRow>
+                <Button action="back" onClick={() => { setBackupAnswer(''); setCode(''); setStep('key'); }} disabled={busy} />
+                <Button action="confirm" variant="primary" type="submit" disabled={busy || !backupSaved || normalizeKey(backupAnswer) !== setup.secret || code.length !== 6}>{t(busy ? 'mfaPrompt.verifying' : 'security:twoFactor.start')}</Button>
+              </ButtonRow>
             </form>
           )}
         </div>

@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { OverflowTip } from './OverflowTip';
 import { folderIndentPx, INDENT_PX, MAX_INDENT_LEVEL, useFolderExpansion } from './folderTreeState';
 import { ancestorIds, canMoveFolder, childrenOf, subtreeIds, type FolderDef } from './folders';
-import { CaretDown, DotsSixVertical } from './icons';
+import { CaretDown } from './icons';
 import { FolderGlyph, LooksContext, sidebarRowTint } from './looks/LookGlyph';
 import { folderColor } from './itemStyles';
 import { SIDEBAR_ACTIVE, SIDEBAR_ICON_PX } from './sidebarUI';
-import { DRAG_SOURCE, DROP_INSIDE, DropLine, usePointerReorder } from './ui';
+import { DRAG_SOURCE, DROP_INSIDE, DragGrip, DragPreview, DropLine, TOUCH_HOLD_MS, usePointerReorder } from './ui';
 
 /**
  * The folder tree itself - carets, guide lines, indent, the tinted expanded
@@ -240,8 +240,9 @@ export function FolderTreeView({
     [folders, renderedChildren, isExpanded],
   );
 
-  const { drag, pressProps, endedDrag } = usePointerReorder<DropTarget>({
+  const { drag, pressProps, endedDrag, preview } = usePointerReorder<DropTarget>({
     enabled: !!reorder,
+    touchHoldMs: TOUCH_HOLD_MS,
     resolve: (id, _x, y) => resolveTarget(id, y),
     targetKey: (tg) => `${tg.overId}:${tg.place}:${tg.parentId}`,
     onDrop: (id, { parentId, orderedIds }) => {
@@ -313,14 +314,16 @@ export function FolderTreeView({
           {target?.place === 'before' && <DropLine edge="top" inset={folderIndentPx(target.level) + 8} />}
           {target?.place === 'after' && <DropLine edge="bottom" inset={folderIndentPx(target.level) + 8} />}
           {reorder && !editing && (
-            <span
+            <DragGrip
+              as="span"
+              variant="row"
+              reveal="always"
               role="button"
+              active={!!dragging}
               aria-label={t('folders.reorder', { folder: folder.name })}
               {...pressProps(folder.id, { grip: true })}
-              className="pn-ftree-grip shrink-0 inline-flex items-center justify-center w-4 h-6 -ms-0.5 cursor-grab active:cursor-grabbing text-pn-muted hover:text-accent transition"
-            >
-              <DotsSixVertical aria-hidden="true" />
-            </span>
+              className="pn-ftree-grip !w-4 -ms-0.5"
+            />
           )}
           {hasKids ? (
             <button
@@ -426,11 +429,21 @@ export function FolderTreeView({
     );
   };
 
+  const draggedFolder = drag ? folders.find((f) => f.id === drag.id) ?? null : null;
+
   return (
     // The drag itself listens on the window (ui/reorder.tsx), so a release
     // outside the tree still ends it.
     <div role="tree" aria-label={ariaLabel}>
       {renderedChildren(null).map((folder) => renderRow(folder, 0))}
+      <DragPreview active={!!draggedFolder} preview={preview} variant="row">
+        {draggedFolder && (
+          <>
+            <FolderGlyph folderId={draggedFolder.id} size={SIDEBAR_ICON_PX} />
+            <span className="min-w-0 truncate font-medium" dir="auto">{draggedFolder.name}</span>
+          </>
+        )}
+      </DragPreview>
     </div>
   );
 }

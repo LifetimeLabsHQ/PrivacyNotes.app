@@ -8,7 +8,8 @@
     "commandGenerate": "Générer un mot de passe et le copier",
     "commandSaveBookmark": "Enregistrer la page en signet",
     "commandSaveTabs": "Enregistrer les onglets ouverts en signets",
-    "commandNewNote": "Écrire une nouvelle note"
+    "commandNewNote": "Écrire une nouvelle note",
+    "commandAddLogin": "Ajouter un identifiant pour ce site"
   },
   "menu": {
     "savePageNote": "Enregistrer la page en note",
@@ -99,7 +100,7 @@
     "none": "Aucun identifiant pour ce site.",
     "off": "Les identifiants sont désactivés pour ce navigateur. Active Coffre quand tu le connectes.",
     "copyCode": "Copier le code 2FA",
-    "fill": "Remplir",
+    "fill": "Remplissage automatique",
     "usernameCopied": "Nom d'utilisateur copié",
     "passwordCopied": "Mot de passe copié",
     "codeCopied": "Code 2FA copié",
@@ -109,9 +110,13 @@
     "search": "Rechercher dans tous les identifiants",
     "noMatch": "Aucun identifiant ne correspond.",
     "openSite": "Ouvrir le site",
+    "savedFor": "Enregistré pour {{site}}",
     "duplicate": "Tu as déjà un identifiant pour ce site avec ce nom d'utilisateur.",
     "editTitle": "Modifier l'identifiant",
-    "saved": "Modifications enregistrées."
+    "saved": "Modifications enregistrées.",
+    "scanQrTab": "Scanner le QR de la page",
+    "qrDropPasteHint": "Tu peux aussi déposer ou coller une capture d'écran du QR.",
+    "qrReadFailed": "Aucun QR 2FA lisible trouvé. Vérifie que le QR est visible sur la page ou colle une capture d'écran."
   },
   "account": {
     "confirmDisconnect": "Déconnecter ?",
@@ -155,13 +160,20 @@
     "expiryCopied": "Expiration copiée",
     "cvvCopied": "Code de sécurité copié",
     "publicKeyCopied": "Clé publique copiée",
+    "nameCopied": "Nom copié",
+    "emailCopied": "E-mail copié",
+    "phoneCopied": "Téléphone copié",
+    "addressCopied": "Adresse copiée",
     "autoLock": "Verrouillage automatique",
-    "lockHeader": "Verrouiller le coffre après",
     "clearClipboard": "Effacer le presse-papiers",
     "unlockToCopy": "Déverrouille pour copier",
     "omniboxDefault": "Rechercher %s dans ton coffre PrivacyNotes",
     "omniboxUnlock": "Déverrouille PrivacyNotes pour rechercher",
     "moreOptions": "Plus d'options",
+    "waitingForApp": "En attente de l'app",
+    "waitingForAppTitle_one": "1 modification en attente de PrivacyNotes",
+    "waitingForAppTitle_other": "{{count}} modifications en attente de PrivacyNotes",
+    "waitingForAppBody": "Ouvre PrivacyNotes sur n'importe quel appareil pour terminer la synchronisation avec ton Coffre et tes autres navigateurs.",
     "editNotSaved": "Ta modification de {{name}} n'a jamais atteint ton Coffre, donc l'identifiant garde ses anciennes valeurs. Modifie-le à nouveau pour enregistrer le changement.",
     "editCustomFieldsHelp": "Les nouveaux champs sont ajoutés à la prochaine synchronisation. Les champs existants restent dans PrivacyNotes.",
     "customFieldTooLong": "Le nom du champ personnalisé (200 max.) ou sa valeur (4 000 max.) est trop long."
@@ -169,6 +181,10 @@
   "cards": {
     "addTitle": "Ajouter une carte",
     "editTitle": "Modifier la carte"
+  },
+  "identities": {
+    "addTitle": "Ajouter une identité",
+    "editTitle": "Modifier l'identité"
   },
   "ssh": {
     "addTitle": "Ajouter une clé SSH",
@@ -190,7 +206,8 @@
     "notSet": "Non défini",
     "addressBar": "Rechercher dans le coffre depuis la barre d'adresse",
     "change": "Modifier les raccourcis",
-    "changeHint": "C'est ton navigateur qui gère les touches. Modifie un raccourci là-bas, ou attribue une touche à un raccourci qui n'en a pas.",
+    "changeHint": "Gère ou définis les raccourcis dans ton navigateur.",
+    "macOptionHint": "Sur Mac, les raccourcis avec Option tapent des symboles quand un champ de texte est actif. Passe plutôt à Control+Shift.",
     "loginHint": "<key/> remplit cet identifiant. Sur une page sans champ de connexion, il copie le nom d'utilisateur, puis le mot de passe.",
     "loginHintMany": "<key/> remplit l'identifiant en haut de la liste.<br/>Appuie à nouveau dans les 3 secondes pour remplir le suivant."
   },
@@ -203,6 +220,7 @@
     "copyFailed": "Impossible de copier",
     "loginSaved": "Identifiant enregistré",
     "cardSaved": "Carte enregistrée",
+    "identitySaved": "Identité enregistrée",
     "sshSaved": "Clé SSH enregistrée",
     "vaultNextSync": "Apparaît dans ton Coffre à la prochaine synchronisation",
     "noteSaved": "Note enregistrée",
@@ -214,13 +232,20 @@
     "notFilled": "Non rempli",
     "couldNot": "Impossible de remplir",
     "nothing": "Aucun champ de connexion sur cette page",
+    "nothingIdentity": "Aucun champ de formulaire correspondant sur cette page",
     "signup": "Ce formulaire demande un nouveau mot de passe",
     "insecure": "Cette page n'est pas sécurisée (http)",
     "otherAccount": "La page demande un autre compte",
     "tooLong": "Le champ de la page est trop court",
     "copyInstead": "Copie plutôt les valeurs",
     "usernameOnly": "Nom d'utilisateur rempli",
-    "usernameOnlyNext": "Choisis à nouveau Remplir pour le mot de passe"
+    "usernameOnlyNext": "Choisis à nouveau Remplir pour le mot de passe",
+    "pageChanged": "La page a changé. Rouvre la fenêtre.",
+    "nowShowing": "Affichage de {{site}}",
+    "mismatchTitle": "Remplir sur {{site}} ?",
+    "mismatchBody": "Cet identifiant est enregistré pour {{saved}}. Ne remplis que si tu fais confiance à {{site}}.",
+    "mismatchBodyNoUrl": "Cet identifiant n'a aucun site web enregistré. Ne remplis que si tu fais confiance à {{site}}.",
+    "fillAnyway": "Remplir quand même"
   },
   "settings": {
     "codes": "Codes 2FA",
@@ -230,9 +255,45 @@
     "iconsHelp": "Via notre proxy : il voit le domaine, jamais toi.",
     "disconnect": "Déconnecter l'extension",
     "biometric": "Déverrouillage biométrique",
+    "biometricAuto": "Demander à l'ouverture",
+    "biometricAutoHelp": "Lance le déverrouillage biométrique quand la fenêtre verrouillée s'ouvre.",
     "biometricPin": "Saisis ton PIN pour le configurer.",
     "biometricPasscode": "Saisis ton code d'accès pour le configurer.",
-    "biometricOff": "Le déverrouillage biométrique est désactivé"
+    "biometricOff": "Le déverrouillage biométrique est désactivé",
+    "biometricRedo": "Le déverrouillage biométrique doit être reconfiguré. Réactive-le dans les Paramètres.",
+    "inlineMenu": "Menu de remplissage automatique sur les champs",
+    "inlineMenuFocus": "Quand le champ est sélectionné",
+    "inlineMenuClick": "Quand on clique sur l'icône",
+    "autofillOnPageLoad": "Remplissage automatique au chargement de la page",
+    "autofillOnPageLoadDesc": "Remplit automatiquement les identifiants correspondants à l'ouverture d'une page.",
+    "askToSaveLogins": "Proposer d'enregistrer les identifiants",
+    "askToSaveLoginsDesc": "Propose d'enregistrer les nouveaux identifiants quand tu te connectes ou crées un compte.",
+    "askToUpdatePasswords": "Proposer de mettre à jour les mots de passe",
+    "askToUpdatePasswordsDesc": "Propose de mettre à jour un identifiant quand tu changes son mot de passe.",
+    "copyTotpOnFill": "Copier le code 2FA après le remplissage automatique",
+    "copyTotpOnFillDesc": "Copie le code 2FA en cours dans ton presse-papiers quand un identifiant est rempli.",
+    "neverSaveDomains": "Ne jamais enregistrer sur ces sites"
+  },
+  "inline": {
+    "listLabel": "Suggestions de remplissage automatique PrivacyNotes",
+    "viewItem": "Voir l'élément",
+    "suggestedPassword": "Mot de passe suggéré",
+    "fillPassword": "Remplir le mot de passe",
+    "saveGenerated": "Enregistrer l'identifiant dans PrivacyNotes",
+    "httpWarning": "Page HTTP non chiffrée"
+  },
+  "notify": {
+    "saveTitle": "Enregistrer cet identifiant ?",
+    "updateTitle": "Mettre à jour le mot de passe enregistré ?",
+    "unlockTitle": "Déverrouiller PrivacyNotes pour enregistrer cet identifiant ?",
+    "updateButton": "Mettre à jour le mot de passe",
+    "saveAsNew": "Enregistrer comme nouveau",
+    "neverHere": "Jamais ici",
+    "unlockButton": "Déverrouiller pour enregistrer",
+    "updated": "Identifiant mis à jour",
+    "updateFailed": "Impossible de mettre à jour cet identifiant.",
+    "editTip": "Modifier les détails avant d'enregistrer",
+    "neverTip": "Ne plus jamais proposer d'enregistrer sur ce site"
   },
   "passkey": {
     "saveTitle": "Enregistrer une passkey pour {{site}} ?",

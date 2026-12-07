@@ -87,6 +87,21 @@ const lastpassImporterBase: Importer = {
           expYear: year.trim(),
           notes: typed.fields.get('Notes') ?? '',
         });
+      } else if (typed?.type === 'Wi-Fi Password') {
+        const skip = new Set(['SSID', 'Password', 'Authentication', 'Encryption', 'Notes']);
+        const fields: Field[] = [];
+        for (const [k, v] of typed.fields) {
+          if (skip.has(k) || !v.trim()) continue;
+          fields.push({ label: k, value: v.trim(), hidden: /password|secret|key/i.test(k) });
+        }
+        items.wifi({
+          ...common,
+          ssid: typed.fields.get('SSID') ?? '',
+          password: typed.fields.get('Password') ?? '',
+          security: typed.fields.get('Authentication') || typed.fields.get('Encryption') || '',
+          notes: typed.fields.get('Notes') ?? '',
+          fields,
+        });
       } else {
         items.note({ ...common, notes: extra });
       }
@@ -255,6 +270,23 @@ const protonPassImporterBase: Importer = {
         } else if (d.type === 'sshKey') {
           const extra: Field[] = Object.entries(c).filter(([k, v]) => k !== 'privateKey' && k !== 'publicKey' && typeof v === 'string' && v).map(([k, v]) => ({ label: k, value: v as string, hidden: false }));
           items.sshKey({ ...common, privateKey: str('privateKey'), publicKey: str('publicKey'), extra: [...extra, ...fields] });
+        } else if (d.type === 'wifi') {
+          const sectionFields: Field[] = Array.isArray(c.sections)
+            ? (c.sections as { sectionFields?: { fieldName?: string; type?: string; data?: { content?: string } }[] }[]).flatMap((s) =>
+                (s.sectionFields ?? []).map((f) => ({
+                  label: f.fieldName ?? '',
+                  value: f.data?.content ?? '',
+                  hidden: f.type !== 'text',
+                })),
+              ).filter((f) => f.value !== '')
+            : [];
+          items.wifi({
+            ...common,
+            ssid: str('ssid'),
+            password: str('password'),
+            security: c.security,
+            fields: [...sectionFields, ...fields],
+          });
         } else if (d.type === 'alias') {
           // Not a login: Proton forwards its mail. The record of which
           // address went to which site is what a person needs, so it
@@ -283,6 +315,7 @@ async function protonCsv(file: File, items: ManagerItems): Promise<void> {
   const { header, rows, col } = await readCsvTable(file);
   if (!['type', 'name', 'vault', 'createtime'].every((h) => header.includes(h))) throw new Error(msg('protonPass', 'notProton'));
   const cell = (r: string[], name: string) => r[col(name)] ?? '';
+  let wifiFromCsv = 0;
   for (const r of rows) {
     const type = cell(r, 'type').trim();
     const common = { title: cell(r, 'name'), created: isoFromStamp(cell(r, 'createtime').trim()), changed: isoFromStamp(cell(r, 'modifytime').trim()) };
@@ -302,12 +335,23 @@ async function protonCsv(file: File, items: ManagerItems): Promise<void> {
       protonCard(items, { ...common, notes: typeof json.note === 'string' ? json.note : '' }, json, []);
     } else if (type === 'identity' && json) {
       items.identity({ ...common, notes: typeof json.note === 'string' ? json.note : '', identity: protonIdentity(json), extra: identityRest(json) });
+    } else if (type === 'wifi') {
+      items.wifi({
+        ...common,
+        ssid: common.title,
+        password: cell(r, 'password'),
+        notes: cell(r, 'note'),
+      });
+      wifiFromCsv++;
     } else if (type === 'alias') {
       // Not seen in a real CSV yet: the address is taken from `email`.
       items.note({ ...common, notes: cell(r, 'note'), extra: [{ label: msg('protonPass', 'aliasAddress'), value: cell(r, 'email').trim(), hidden: false }] });
     } else {
       items.note({ ...common, notes: cell(r, 'note') });
     }
+  }
+  if (wifiFromCsv > 0) {
+    items.warnings.push(msg('protonPass', 'wifiCsvLimited', { count: wifiFromCsv }));
   }
 }
 
@@ -334,8 +378,8 @@ function protonCard(items: ManagerItems, common: { title: string; notes?: string
   });
 }
 
-/** The Proton identity keys `protonIdentity` places; the rest stay as lines. */
-const IDENTITY_KEYS = new Set(['firstName', 'fullName', 'middleName', 'lastName', 'email', 'phoneNumber', 'streetAddress', 'city', 'stateOrProvince', 'zipOrPostalCode', 'countryOrRegion', 'company', 'organization', 'socialSecurityNumber', 'passportNumber', 'licenseNumber', 'note']);
+/** The Proton identity keys `protonIdentity` places; the rest stay as custom fields. */
+const IDENTITY_KEYS = new Set(['firstName', 'fullName', 'middleName', 'lastName', 'birthdate', 'email', 'phoneNumber', 'streetAddress', 'city', 'stateOrProvince', 'zipOrPostalCode', 'countryOrRegion', 'company', 'organization', 'jobTitle', 'socialSecurityNumber', 'passportNumber', 'licenseNumber', 'note']);
 
 function identityRest(c: Record<string, unknown>): Field[] {
   return Object.entries(c)
@@ -349,6 +393,7 @@ function protonIdentity(c: Record<string, unknown>): BwIdentity {
     firstName: str('firstName') || str('fullName'),
     middleName: str('middleName'),
     lastName: str('lastName'),
+    birthDate: str('birthdate'),
     email: str('email'),
     phone: str('phoneNumber'),
     address1: str('streetAddress'),
@@ -357,6 +402,7 @@ function protonIdentity(c: Record<string, unknown>): BwIdentity {
     postalCode: str('zipOrPostalCode'),
     country: str('countryOrRegion'),
     company: str('company') || str('organization'),
+    jobTitle: str('jobTitle'),
     ssn: str('socialSecurityNumber'),
     passportNumber: str('passportNumber'),
     licenseNumber: str('licenseNumber'),

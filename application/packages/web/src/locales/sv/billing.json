@@ -122,6 +122,7 @@
     "subtitle": "Upp till 50 versioner per objekt. De äldsta gallras bort automatiskt.",
     "replacedSubtitle": "Text som en synk ersatte på den här enheten, sparad här i {{days}} dagar.",
     "replacedBySync": "Ersatt av en synk",
+    "replacedTotp": "Sparad före 2FA-ändring",
     "empty": "Ingen historik än. Versioner börjar samlas efter nästa ändring. Kom tillbaka senare.",
     "loadFailed": "Historiken kunde inte hämtas. Kontrollera anslutningen och försök igen.",
     "selectPrompt": "Välj en version för att förhandsgranska.",

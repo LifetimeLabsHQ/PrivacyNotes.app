@@ -3,7 +3,6 @@ import { flushSync } from 'react-dom';
 import NoteRow, { noteRootProps, type NoteRowProps } from './NoteRow';
 import NoteCard from './NoteCard';
 import { windowItemSizes } from './notesView/listPlace';
-import { useCompactRows } from './viewMode';
 
 type WindowObserver = {
   observer: IntersectionObserver;
@@ -78,8 +77,7 @@ function watch(el: Element, update: (entry: IntersectionObserverEntry) => void) 
  * Spec: docs/internal/specs/keep-my-place.md (windowed items)
  */
 function WindowedNoteItem({ grid, ...props }: NoteRowProps & { grid: boolean }) {
-  const compact = useCompactRows();
-  const key = `${grid}:${compact}:${JSON.stringify(props.listPrefs)}:${props.isNoteLocked}:${!!props.selectionMode}`;
+  const key = `${grid}:${JSON.stringify(props.listPrefs)}:${props.isNoteLocked}:${!!props.selectionMode}`;
   const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
   const root = useRef<HTMLElement | null>(null);
   const focused = useRef(false);
@@ -129,7 +127,7 @@ function WindowedNoteItem({ grid, ...props }: NoteRowProps & { grid: boolean }) 
       data-item-id={props.note.id}
       data-window-placeholder=""
       aria-label={props.note.title || undefined}
-      style={{ height: size?.height ?? (grid ? 180 : compact ? 40 : 112), listStyle: 'none' }}
+      style={{ height: size?.height ?? (grid ? 180 : 40), listStyle: 'none' }}
       onFocus={() => {
         focused.current = true;
         flushSync(() => setNear(true));

@@ -60,6 +60,7 @@
     "saveFailed": "Kaydetme başarısız oldu, bu yüzden dosya boş ya da eksik olabilir.",
     "pageCount_one": "{{count}} sayfa",
     "pageCount_other": "{{count}} sayfa",
+    "pageOf": "Sayfa {{page}} / {{count}}",
     "pageLabel": "{{name}}, sayfa {{page}} / {{count}}"
   },
   "mail": {
@@ -72,6 +73,17 @@
     "noSubject": "(Konu yok)",
     "empty": "Bu e-postada metin yok.",
     "attachments": "Ekler"
+  },
+  "textView": {
+    "loading": "Dosya açılıyor...",
+    "failed": "Bu dosya okunamıyor. Başka bir uygulamada açmak için indirin.",
+    "binary": "Bu dosya ikili veri içeriyor ve metin olarak gösterilemiyor. Başka bir uygulamada açmak için indirin.",
+    "empty": "Bu dosya boş.",
+    "findPlaceholder": "Dosyada bul...",
+    "matchCountCapped": "{{index}} / {{count}}+",
+    "truncated": "{{total}} içinden ilk {{shown}} gösteriliyor. Gerisini okumak için dosyayı indirin.",
+    "copied": "Metin kopyalandı",
+    "addedTruncated": "{{total}} içinden ilk {{shown}} eklendi."
   },
   "picker": {
     "title": "Dosyalar'daki görseller",

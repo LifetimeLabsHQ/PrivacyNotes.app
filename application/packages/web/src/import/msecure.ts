@@ -1,4 +1,5 @@
 import i18n from '../i18n';
+import type { BwIdentity } from './bitwarden';
 import { ManagerItems, tagsOf, type Field, type ItemCommon } from './managerItems';
 import { readCsvTable } from './passwordCsv';
 import type { Importer } from './types';
@@ -62,6 +63,8 @@ const msecureImporterBase: Importer = {
         tags: tagsOf([...(row[2] ?? '').split(',').filter((t) => t.trim().toLowerCase() !== 'unassigned'), ...(PLAIN_KINDS.has(kind) ? [] : [kind])]),
       };
       if (kind === 'Credit Card') addCard(items, common, fields);
+      else if (kind === 'Identity') addIdentity(items, common, fields);
+      else if (kind === 'Router Settings' || kind === 'Wi-Fi') addWifi(items, common, fields);
       else if (kind === 'Login' || kind === 'Web Logins' || fields.some((f) => f.type === T.username)) addLogin(items, common, fields);
       else items.note({ ...common, extra: fields.map(asField) });
     }
@@ -73,7 +76,7 @@ const msecureImporterBase: Importer = {
 export const msecureImporter: Importer = { ...msecureImporterBase, parse: withBareLinks(msecureImporterBase.parse) };
 
 /** Record types whose kind is plain from the item itself, so they get no tag. */
-const PLAIN_KINDS = new Set(['Login', 'Web Logins', 'Credit Card', 'Secure Note']);
+const PLAIN_KINDS = new Set(['Login', 'Web Logins', 'Credit Card', 'Identity', 'Router Settings', 'Wi-Fi', 'Secure Note']);
 
 function addLogin(items: ManagerItems, common: ItemCommon, fields: MsField[]): void {
   const user = fields.find((f) => f.type === T.username);
@@ -111,6 +114,53 @@ function addCard(items: ManagerItems, common: ItemCommon, fields: MsField[]): vo
     expMonth: month,
     expYear: year.trim().length === 2 ? `20${year.trim()}` : year.trim(),
     notes: [common.notes ?? '', lines.join('\n')].filter(Boolean).join('\n\n'),
+  });
+}
+
+function addIdentity(items: ManagerItems, common: ItemCommon, fields: MsField[]): void {
+  const placed = new Set<MsField>();
+  const take = (pred: (f: MsField) => boolean): string => {
+    const match = fields.find((f) => !placed.has(f) && pred(f));
+    if (!match) return '';
+    placed.add(match);
+    return match.value;
+  };
+  const byLabel = (re: RegExp) => take((f) => re.test(f.label));
+  const identity: BwIdentity = {
+    title: byLabel(/^(title|prefix|honorific)$/i),
+    firstName: byLabel(/^first name$/i),
+    middleName: byLabel(/^(middle name|initial)$/i),
+    lastName: byLabel(/^last name$/i),
+    username: take((f) => f.type === T.username) || byLabel(/^user ?name$/i),
+    company: byLabel(/^(company|organization)$/i),
+    birthDate: byLabel(/^(birth ?date|date of birth|birthday)$/i),
+    ssn: byLabel(/^(ssn|social security( number)?)$/i),
+    passportNumber: byLabel(/^passport( number)?$/i),
+    licenseNumber: byLabel(/^(driver'?s? )?licen[cs]e( number)?$/i),
+    email: take((f) => f.type === '5') || byLabel(/^e-?mail$/i),
+    phone: take((f) => f.type === '4') || byLabel(/phone$/i),
+    address1: byLabel(/^(street )?address( ?1)?$/i),
+    address2: byLabel(/^address ?2$/i),
+    city: byLabel(/^city$/i),
+    state: byLabel(/^(state|province|region)$/i),
+    postalCode: byLabel(/^(zip|postal code|zip ?code)$/i),
+    country: byLabel(/^country$/i),
+  };
+  items.identity({ ...common, identity, extra: fields.filter((f) => !placed.has(f)).map(asField) });
+}
+
+function addWifi(items: ManagerItems, common: ItemCommon, fields: MsField[]): void {
+  const byLabel = (re: RegExp) => fields.find((f) => re.test(f.label));
+  const ssid = byLabel(/^(network name|net ?name|ssid|wireless name)$/i);
+  const password = byLabel(/^(network password|wi-?fi password|wireless password)$/i);
+  const security = byLabel(/^(security( type)?|encryption|authentication)$/i);
+  const placed = new Set([ssid, password, security].filter((f): f is MsField => !!f));
+  items.wifi({
+    ...common,
+    ssid: ssid?.value ?? '',
+    password: password?.value ?? '',
+    security: security?.value ?? '',
+    fields: fields.filter((f) => !placed.has(f)).map(asField),
   });
 }
 

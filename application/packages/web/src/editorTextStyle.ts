@@ -98,7 +98,7 @@ function textStyleCss(attrs: TextStyleAttrs): string {
   const parts: string[] = [];
   if (attrs.color) parts.push(`color: ${attrs.color}`);
   if (attrs.fontSize) parts.push(`font-size: ${attrs.fontSize}`);
-  if (attrs.fontFamily) parts.push(`font-family: ${attrs.fontFamily}`);
+  if (attrs.fontFamily) parts.push(`font-family: ${attrs.fontFamily.replace(/"/g, "'")}`);
   return parts.join('; ').replace(/"/g, '&quot;');
 }
 

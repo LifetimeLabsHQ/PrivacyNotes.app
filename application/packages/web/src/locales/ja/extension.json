@@ -8,7 +8,8 @@
     "commandGenerate": "パスワードを生成してコピー",
     "commandSaveBookmark": "このページをブックマークとして保存",
     "commandSaveTabs": "開いているタブをブックマークとして保存",
-    "commandNewNote": "新しいノートを書く"
+    "commandNewNote": "新しいノートを書く",
+    "commandAddLogin": "このサイトのログインを追加"
   },
   "menu": {
     "savePageNote": "ページをノートとして保存",
@@ -103,9 +104,13 @@
     "search": "すべてのログインを検索",
     "noMatch": "一致するログインはありません。",
     "openSite": "サイトを開く",
+    "savedFor": "{{site}} 用に保存済み",
     "duplicate": "このサイトには、このユーザー名のログインがすでにあります。",
     "editTitle": "ログインを編集",
-    "saved": "変更を保存しました。"
+    "saved": "変更を保存しました。",
+    "scanQrTab": "ページ上のQRをスキャン",
+    "qrDropPasteHint": "QRのスクリーンショットをドロップまたは貼り付けることもできます。",
+    "qrReadFailed": "読み取れる2FA用QRコードが見つかりません。ページ上にQRが表示されていることを確認するか、スクリーンショットを貼り付けてください。"
   },
   "account": {
     "confirmDisconnect": "接続を解除しますか?",
@@ -149,13 +154,19 @@
     "expiryCopied": "有効期限をコピーしました",
     "cvvCopied": "セキュリティコードをコピーしました",
     "publicKeyCopied": "公開鍵をコピーしました",
+    "nameCopied": "名前をコピーしました",
+    "emailCopied": "メールアドレスをコピーしました",
+    "phoneCopied": "電話番号をコピーしました",
+    "addressCopied": "住所をコピーしました",
     "autoLock": "自動ロック",
-    "lockHeader": "保管庫をロックするまでの時間",
     "clearClipboard": "クリップボードをクリア",
     "unlockToCopy": "ロックを解除してコピー",
     "omniboxDefault": "PrivacyNotes の保管庫で %s を検索",
     "omniboxUnlock": "PrivacyNotes のロックを解除して検索",
     "moreOptions": "その他のオプション",
+    "waitingForApp": "アプリを待機中",
+    "waitingForAppTitle_other": "{{count}}件の変更が PrivacyNotes を待っています",
+    "waitingForAppBody": "いずれかのデバイスで PrivacyNotes を開くと、保管庫とほかのブラウザへの同期が完了します。",
     "editNotSaved": "{{name}} への変更は保管庫に届かなかったため、ログイン情報は以前の値のままです。変更を保存するには、もう一度編集してください。",
     "editCustomFieldsHelp": "新しい項目は次の同期で追加されます。既存の項目は PrivacyNotes に残ります。",
     "customFieldTooLong": "カスタム項目名(最大200文字)または値(最大4,000文字)が長すぎます。"
@@ -163,6 +174,10 @@
   "cards": {
     "addTitle": "カードを追加",
     "editTitle": "カードを編集"
+  },
+  "identities": {
+    "addTitle": "ID情報を追加",
+    "editTitle": "ID情報を編集"
   },
   "ssh": {
     "addTitle": "SSH 鍵を追加",
@@ -184,7 +199,8 @@
     "notSet": "未設定",
     "addressBar": "アドレスバーから保管庫を検索",
     "change": "ショートカットを変更",
-    "changeHint": "キーはブラウザが管理しています。ブラウザ側で変更するか、キーが未設定なら割り当ててください。",
+    "changeHint": "ショートカットはブラウザで管理・設定できます。",
+    "macOptionHint": "Mac では、テキスト欄にフォーカスがあると Option のショートカットで記号が入力されます。代わりに Control+Shift を使ってください。",
     "loginHint": "<key/> でこのログイン情報を自動入力します。ログイン欄のないページでは、ユーザー名をコピーし、続けてパスワードをコピーします。",
     "loginHintMany": "<key/> で一番上のログイン情報を自動入力します。<br/>3秒以内にもう一度押すと、次のログイン情報を自動入力します。"
   },
@@ -197,6 +213,7 @@
     "copyFailed": "コピーできませんでした",
     "loginSaved": "ログイン情報を保存しました",
     "cardSaved": "カードを保存しました",
+    "identitySaved": "ID情報を保存しました",
     "sshSaved": "SSH 鍵を保存しました",
     "vaultNextSync": "次の同期で保管庫に表示されます",
     "noteSaved": "ノートを保存しました",
@@ -208,13 +225,20 @@
     "notFilled": "自動入力していません",
     "couldNot": "自動入力できませんでした",
     "nothing": "このページにはログイン欄がありません",
+    "nothingIdentity": "このページに一致するフォーム欄はありません",
     "signup": "このフォームは新しいパスワードを求めています",
     "insecure": "このページは安全ではありません (http)",
     "otherAccount": "このページは別のアカウントを求めています",
     "tooLong": "ページの入力欄が短すぎます",
     "copyInstead": "代わりに値をコピーしてください",
     "usernameOnly": "ユーザー名を自動入力しました",
-    "usernameOnlyNext": "パスワードは、もう一度「自動入力」を選んでください"
+    "usernameOnlyNext": "パスワードは、もう一度「自動入力」を選んでください",
+    "pageChanged": "ページが変わりました。ウィンドウをもう一度開いてください。",
+    "nowShowing": "{{site}} を表示中",
+    "mismatchTitle": "{{site}} で自動入力しますか?",
+    "mismatchBody": "このログインは {{saved}} 用に保存されています。{{site}} を信頼できる場合のみ自動入力してください。",
+    "mismatchBodyNoUrl": "このログインにはウェブサイトが保存されていません。{{site}} を信頼できる場合のみ自動入力してください。",
+    "fillAnyway": "それでも自動入力"
   },
   "settings": {
     "codes": "2FA コード",
@@ -224,9 +248,45 @@
     "iconsHelp": "当社のプロキシを経由します。プロキシにはドメインが見えますが、あなたは見えません。",
     "disconnect": "拡張機能の接続を解除",
     "biometric": "生体認証によるロック解除",
+    "biometricAuto": "開いたときに確認",
+    "biometricAutoHelp": "ロックされたポップアップを開いたときに、生体認証によるロック解除を開始します。",
     "biometricPin": "設定するには PIN を入力してください。",
     "biometricPasscode": "設定するにはパスコードを入力してください。",
-    "biometricOff": "生体認証によるロック解除はオフです"
+    "biometricOff": "生体認証によるロック解除はオフです",
+    "biometricRedo": "生体認証によるロック解除の再設定が必要です。設定でもう一度オンにしてください。",
+    "inlineMenu": "入力欄の自動入力メニュー",
+    "inlineMenuFocus": "入力欄を選択したとき",
+    "inlineMenuClick": "アイコンをクリックしたとき",
+    "autofillOnPageLoad": "ページ読み込み時に自動入力",
+    "autofillOnPageLoadDesc": "ページを開いたときに、一致するログインを自動で入力します。",
+    "askToSaveLogins": "ログインの保存を確認する",
+    "askToSaveLoginsDesc": "サインインやアカウント登録のときに、新しいログインの保存を提案します。",
+    "askToUpdatePasswords": "パスワードの更新を確認する",
+    "askToUpdatePasswordsDesc": "パスワードを変更したときに、ログインの更新を提案します。",
+    "copyTotpOnFill": "自動入力後に2FA コードをコピー",
+    "copyTotpOnFillDesc": "ログインを自動入力するときに、現在の2FA コードをクリップボードにコピーします。",
+    "neverSaveDomains": "これらのサイトでは保存しない"
+  },
+  "inline": {
+    "listLabel": "PrivacyNotes の自動入力候補",
+    "viewItem": "項目を表示",
+    "suggestedPassword": "推奨パスワード",
+    "fillPassword": "パスワードを自動入力",
+    "saveGenerated": "ログインを PrivacyNotes に保存",
+    "httpWarning": "暗号化されていないHTTPページ"
+  },
+  "notify": {
+    "saveTitle": "このログインを保存しますか？",
+    "updateTitle": "保存済みのパスワードを更新しますか？",
+    "unlockTitle": "PrivacyNotes のロックを解除して、このログインを保存しますか？",
+    "updateButton": "パスワードを更新",
+    "saveAsNew": "新規として保存",
+    "neverHere": "このサイトでは保存しない",
+    "unlockButton": "ロック解除して保存",
+    "updated": "ログインを更新しました",
+    "updateFailed": "このログインを更新できませんでした。",
+    "editTip": "保存する前に詳細を編集",
+    "neverTip": "このサイトでは今後保存を提案しない"
   },
   "passkey": {
     "saveTitle": "{{site}} のパスキーを保存しますか?",

@@ -8,7 +8,8 @@
     "commandGenerate": "生成密码并复制",
     "commandSaveBookmark": "将页面存为书签",
     "commandSaveTabs": "将打开的标签页存为书签",
-    "commandNewNote": "新建笔记"
+    "commandNewNote": "新建笔记",
+    "commandAddLogin": "为此网站添加登录信息"
   },
   "menu": {
     "savePageNote": "将页面存为笔记",
@@ -93,7 +94,7 @@
     "none": "此网站没有登录信息。",
     "off": "此浏览器已关闭登录信息。连接时打开“保险库”即可。",
     "copyCode": "复制 2FA 验证码",
-    "fill": "填充",
+    "fill": "自动填充",
     "usernameCopied": "用户名已复制",
     "passwordCopied": "密码已复制",
     "codeCopied": "2FA 验证码已复制",
@@ -103,9 +104,13 @@
     "search": "搜索所有登录信息",
     "noMatch": "没有匹配的登录信息。",
     "openSite": "打开网站",
+    "savedFor": "已为 {{site}} 保存",
     "duplicate": "你已有此网站使用此用户名的登录信息。",
     "editTitle": "编辑登录信息",
-    "saved": "更改已保存。"
+    "saved": "更改已保存。",
+    "scanQrTab": "扫描页面上的二维码",
+    "qrDropPasteHint": "你也可以拖入或粘贴二维码截图。",
+    "qrReadFailed": "未找到可读取的 2FA 二维码。确保二维码在页面上可见，或粘贴截图。"
   },
   "account": {
     "confirmDisconnect": "断开连接？",
@@ -149,13 +154,19 @@
     "expiryCopied": "有效期已复制",
     "cvvCopied": "安全码已复制",
     "publicKeyCopied": "公钥已复制",
+    "nameCopied": "姓名已复制",
+    "emailCopied": "邮箱已复制",
+    "phoneCopied": "电话已复制",
+    "addressCopied": "地址已复制",
     "autoLock": "自动锁定",
-    "lockHeader": "保险库在以下时间后锁定",
     "clearClipboard": "清空剪贴板",
     "unlockToCopy": "解锁以复制",
     "omniboxDefault": "在你的 PrivacyNotes 保险库中搜索 %s",
     "omniboxUnlock": "解锁 PrivacyNotes 以搜索",
     "moreOptions": "更多选项",
+    "waitingForApp": "等待 App",
+    "waitingForAppTitle_other": "{{count}} 项更改正在等待 PrivacyNotes",
+    "waitingForAppBody": "在任意设备上打开 PrivacyNotes，即可完成同步到你的保险库和其他浏览器。",
     "editNotSaved": "你对 {{name}} 的更改未能进入你的保险库，因此该登录信息保留了旧的值。再次编辑以保存更改。",
     "editCustomFieldsHelp": "新字段会在下次同步时添加。现有字段保留在 PrivacyNotes 中。",
     "customFieldTooLong": "自定义字段名称（最多 200 个字符）或值（最多 4,000 个字符）过长。"
@@ -163,6 +174,10 @@
   "cards": {
     "addTitle": "添加卡片",
     "editTitle": "编辑卡片"
+  },
+  "identities": {
+    "addTitle": "添加身份信息",
+    "editTitle": "编辑身份信息"
   },
   "ssh": {
     "addTitle": "添加 SSH 密钥",
@@ -184,7 +199,8 @@
     "notSet": "未设置",
     "addressBar": "从地址栏搜索保险库",
     "change": "更改快捷键",
-    "changeHint": "快捷键由你的浏览器管理。在浏览器中更改，或为还没有快捷键的命令指定一个。",
+    "changeHint": "在浏览器中管理或设置快捷键。",
+    "macOptionHint": "在 Mac 上，文本框获得焦点时，Option 快捷键会输入符号。请改用 Control+Shift。",
     "loginHint": "<key/> 填充此登录信息。在没有登录字段的页面上，它会先复制用户名，再复制密码。",
     "loginHintMany": "<key/> 填充最上面的登录信息。<br/>3 秒内再按一次可填充下一条。"
   },
@@ -197,6 +213,7 @@
     "copyFailed": "无法复制",
     "loginSaved": "登录信息已保存",
     "cardSaved": "卡片已保存",
+    "identitySaved": "身份信息已保存",
     "sshSaved": "SSH 密钥已保存",
     "vaultNextSync": "下次同步时会出现在你的保险库中",
     "noteSaved": "笔记已保存",
@@ -208,13 +225,20 @@
     "notFilled": "未填充",
     "couldNot": "无法填充",
     "nothing": "此页面没有登录字段",
+    "nothingIdentity": "此页面上没有匹配的表单字段",
     "signup": "此表单要求输入新密码",
     "insecure": "此页面不安全（http）",
     "otherAccount": "此页面要求使用另一个账户",
     "tooLong": "页面上的字段太短",
     "copyInstead": "改为复制这些值",
     "usernameOnly": "已填充用户名",
-    "usernameOnlyNext": "再次选择“填充”以填充密码"
+    "usernameOnlyNext": "再次选择“填充”以填充密码",
+    "pageChanged": "页面已变化。请重新打开窗口。",
+    "nowShowing": "现在显示 {{site}}",
+    "mismatchTitle": "在 {{site}} 上填充？",
+    "mismatchBody": "此登录信息保存的网站是 {{saved}}。只有在你信任 {{site}} 时才填充。",
+    "mismatchBodyNoUrl": "此登录信息没有保存网站。只有在你信任 {{site}} 时才填充。",
+    "fillAnyway": "仍然填充"
   },
   "settings": {
     "codes": "2FA 验证码",
@@ -224,9 +248,45 @@
     "iconsHelp": "通过我们的代理获取：代理只能看到域名，看不到你。",
     "disconnect": "断开扩展连接",
     "biometric": "生物识别解锁",
+    "biometricAuto": "打开时询问",
+    "biometricAutoHelp": "锁定的弹出窗口打开时，启动生物识别解锁。",
     "biometricPin": "输入你的 PIN 码以进行设置。",
     "biometricPasscode": "输入你的解锁密码以进行设置。",
-    "biometricOff": "生物识别解锁已关闭"
+    "biometricOff": "生物识别解锁已关闭",
+    "biometricRedo": "生物识别解锁需要重新设置。在设置中重新开启。",
+    "inlineMenu": "字段上的自动填充菜单",
+    "inlineMenuFocus": "选中字段时",
+    "inlineMenuClick": "点击图标时",
+    "autofillOnPageLoad": "页面加载时自动填充",
+    "autofillOnPageLoadDesc": "打开页面时自动填充匹配的登录信息。",
+    "askToSaveLogins": "询问是否保存登录信息",
+    "askToSaveLoginsDesc": "在你登录或注册时，提示保存新的登录信息。",
+    "askToUpdatePasswords": "询问是否更新密码",
+    "askToUpdatePasswordsDesc": "在你更改某条登录信息的密码时，提示更新这条登录信息。",
+    "copyTotpOnFill": "自动填充后复制 2FA 验证码",
+    "copyTotpOnFillDesc": "填充登录信息时，把当前的 2FA 验证码复制到剪贴板。",
+    "neverSaveDomains": "从不在这些网站上保存"
+  },
+  "inline": {
+    "listLabel": "PrivacyNotes 自动填充建议",
+    "viewItem": "查看项目",
+    "suggestedPassword": "建议的密码",
+    "fillPassword": "填充密码",
+    "saveGenerated": "将登录信息保存到 PrivacyNotes",
+    "httpWarning": "未加密的 HTTP 页面"
+  },
+  "notify": {
+    "saveTitle": "保存此登录信息？",
+    "updateTitle": "更新已保存的密码？",
+    "unlockTitle": "解锁 PrivacyNotes 以保存此登录信息？",
+    "updateButton": "更新密码",
+    "saveAsNew": "另存为新的",
+    "neverHere": "从不在此保存",
+    "unlockButton": "解锁以保存",
+    "updated": "登录信息已更新",
+    "updateFailed": "无法更新此登录信息。",
+    "editTip": "保存前编辑详细信息",
+    "neverTip": "从不在此网站上提示保存"
   },
   "passkey": {
     "saveTitle": "为 {{site}} 保存通行密钥？",

@@ -72,7 +72,8 @@
     "importedJournalEntries_other": "Imported {{count}} entries as journal entries, each on the day it was written.",
     "foundPhotos_one": "Found {{count}} photo to import.",
     "foundPhotos_other": "Found {{count}} photos to import.",
-    "backupUseRestore": "This is a PrivacyNotes backup. Restore it in Settings > Backup > Restore > Full backup (.zip) so your notes match by id and your vault items stay in the Vault."
+    "backupUseRestore": "This is a PrivacyNotes backup. Restore it in Settings > Backup > Restore > Full backup (.zip) so your notes match by id and your vault items stay in the Vault.",
+    "partLeftOut": "{{file}} was larger than an import can take, so part of it was left out."
   },
   "upnote": {
     "perNoteMarkdownWarning": "This is UpNote's per-note Markdown export. It keeps text, lists, tables, code, math, links, images, and attachments - but UpNote flattens callouts, text colors, alignment, and sub/superscript before writing it, and it carries no notebooks, pins, or original dates. On the phone, \"Export to HTML\" keeps that formatting; on a computer, Settings > Backup keeps everything.",
@@ -344,8 +345,10 @@
     "importedSecureNotes_other": "Imported {{count}} secure notes.",
     "importedSshKeys_one": "Imported {{count}} SSH key as a vault item.",
     "importedSshKeys_other": "Imported {{count}} SSH keys as vault items.",
-    "convertedIdentities_one": "Converted {{count}} identity to a note (no identity type in PrivacyNotes).",
-    "convertedIdentities_other": "Converted {{count}} identities to notes (no identity type in PrivacyNotes).",
+    "importedIdentities_one": "Imported {{count}} identity as a vault item.",
+    "importedIdentities_other": "Imported {{count}} identities as vault items.",
+    "importedWifis_one": "Imported {{count}} Wi-Fi network as a vault item.",
+    "importedWifis_other": "Imported {{count}} Wi-Fi networks as vault items.",
     "keptLoginFields_one": "Kept {{count}} login custom field as a custom field.",
     "keptLoginFields_other": "Kept {{count}} login custom fields as custom fields.",
     "keptExtraUrls_one": "Kept {{count}} additional website on logins.",
@@ -654,7 +657,9 @@
     "leftTrash_other": "Left out {{count}} items in the trash.",
     "aliasAddress": "Alias address",
     "keptAliases_one": "Kept {{count}} hide-my-email alias as a note with its address. Proton still forwards its mail while your Proton account is open.",
-    "keptAliases_other": "Kept {{count}} hide-my-email aliases as notes with their addresses. Proton still forwards their mail while your Proton account is open."
+    "keptAliases_other": "Kept {{count}} hide-my-email aliases as notes with their addresses. Proton still forwards their mail while your Proton account is open.",
+    "wifiCsvLimited_one": "{{count}} Wi-Fi network came from a Proton Pass CSV export, which leaves out the network SSID and security type. Export as ZIP in Proton Pass to bring those over too.",
+    "wifiCsvLimited_other": "{{count}} Wi-Fi networks came from a Proton Pass CSV export, which leaves out the network SSID and security type. Export as ZIP in Proton Pass to bring those over too."
   },
   "keepass": {
     "kdbxFile": "This is the KeePass database itself, which is locked. In KeePass or KeePassXC, export it as XML, then import that file.",

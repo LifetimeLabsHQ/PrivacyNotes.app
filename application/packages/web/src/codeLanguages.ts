@@ -11,7 +11,7 @@
  */
 import i18n from './i18n';
 import { isImeComposing } from './imeComposing';
-import { isSoftKeyboardDevice } from './softKeyboard';
+import { guardEditorControlTouch, isSoftKeyboardDevice } from './softKeyboard';
 import { textMatcher } from './textMatch';
 import { pushEscapeHandler } from './useEscapeToClose';
 
@@ -205,22 +205,44 @@ export function openCodeLanguageMenu(
   const onOutside = (e: Event) => {
     if (!menu.contains(e.target as Node) && !anchor.contains(e.target as Node)) close();
   };
+  const width = window.innerWidth;
+  let lastHeight = window.visualViewport?.height ?? window.innerHeight;
+  let resizedAt = -Infinity;
   const onScroll = (e: Event) => {
     if (menu.contains(e.target as Node)) return;
+    const h = window.visualViewport?.height ?? window.innerHeight;
+    // A height-only resize (soft keyboard opening or closing right as the
+    // menu opens) emits a trailing scroll event; reposition instead of closing.
+    if (h !== lastHeight || performance.now() - resizedAt < 150) {
+      lastHeight = h;
+      place();
+      return;
+    }
     if (keyboardUp()) place();
     else close();
   };
-  const width = window.innerWidth;
   const onResize = () => {
-    if (window.innerWidth !== width) close();
-    else place();
+    if (window.innerWidth !== width) {
+      close();
+      return;
+    }
+    lastHeight = window.visualViewport?.height ?? window.innerHeight;
+    resizedAt = performance.now();
+    place();
   };
+  const unguardTouch = guardEditorControlTouch(
+    menu,
+    () => (document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable ? document.activeElement : null),
+    (el) => el !== clearBtn,
+  );
   function close() {
+    unguardTouch();
     menu.remove();
     popEscape();
     document.removeEventListener('pointerdown', onOutside, true);
     window.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('resize', onResize);
+    window.visualViewport?.removeEventListener('resize', onResize);
     if (closeOpen === close) closeOpen = null;
   }
   closeOpen = close;
@@ -243,6 +265,7 @@ export function openCodeLanguageMenu(
   document.addEventListener('pointerdown', onOutside, true);
   window.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', onResize);
+  window.visualViewport?.addEventListener('resize', onResize);
   // A touch screen opens the list without the keyboard, which would cover
   // half of it; a tap on the field brings the keyboard up.
   if (!touch) input.focus();

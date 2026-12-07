@@ -7,7 +7,8 @@
  * they hold still under the pointer while each picture or PDF takes the room
  * it needs. A picture opens at its fitted size and is scaled up only by the
  * zoom buttons, and no control sits on it: the arrows have gutters of their
- * own, and on a phone they move into the bar.
+ * own, and on a phone zoom and list navigation move to a bottom bar so the
+ * title and Close stay unclipped.
  *
  * Spec: docs/internal/design/ui-patterns.md (section 98, the picture viewer)
  */
@@ -16,7 +17,8 @@ import { MAC_DRAG_PROPS } from './macTitlebar';
 import { lazyPart } from './chunkLoad';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { CaretLeft, CaretRight, Download, MagnifyingGlassMinus, MagnifyingGlassPlus, SlidersHorizontal, TextT, X, iconCopy, iconDownload } from './icons';
+import { ArrowsInSimple, ArrowsOutSimple, CaretLeft, CaretRight, Download, MagnifyingGlassMinus, MagnifyingGlassPlus, SlidersHorizontal, TextT, X, iconCopy, iconDownload } from './icons';
+import { startOsFullScreen } from './fullScreen';
 import { pluginsShown } from './onDeviceAi';
 import { openPluginSheet } from './plugins/pluginDoors';
 import { planIsPro } from './plugins/pluginState';
@@ -30,11 +32,12 @@ import { loadAttachmentData, ownPictureMiss } from './EncryptedAttachment';
 import { isBlobDamaged } from './blobDamaged';
 import { canSaveMedia, loadPictureUrl, readPictureUrl, saveMedia } from './mediaUrls';
 import { saveFailureText } from './saveFile';
-import { FILE_REF_PREFIX, isDocumentRef, isMailRef, isPdfRef, type MediaRef } from './mediaRefs';
-import { clampPan, fittedBase, toTransform, zoomAround, type Size, type ZoomView } from './viewerZoom';
+import { FILE_REF_PREFIX, isDocumentRef, isMailRef, isPdfRef, isTextRef, type MediaRef } from './mediaRefs';
+import { clampPan, clampViewerZoom, fittedBase, toTransform, wheelZoomFactor, zoomAround, type Size, type ZoomView } from './viewerZoom';
 
 const PdfPages = lazyPart(() => import('./PdfPages').then((m) => m.PdfPages));
 const MailView = lazyPart(() => import('./MailView').then((m) => m.MailView));
+const TextView = lazyPart(() => import('./TextView').then((m) => m.TextView));
 
 /** Zoom steps for the buttons, as multiples of the picture or PDF page at its
  *  fitted size. Pinch is off app-wide (`user-scalable=no`), so a picture runs
@@ -43,7 +46,7 @@ const ZOOM_STEPS = [1, 1.5, 2, 3];
 const MAX_ZOOM = ZOOM_STEPS[ZOOM_STEPS.length - 1]!;
 
 function clampZoom(z: number): number {
-  return Math.min(MAX_ZOOM, Math.max(1, z));
+  return clampViewerZoom(z, MAX_ZOOM);
 }
 
 /** The widest a PDF page draws before any zoom, in CSS pixels: a page of text
@@ -58,6 +61,9 @@ const FLING_DECAY = 0.95;
 
 /** How far a press may travel and still count as a tap on the backdrop. */
 const TAP_SLOP_PX = 10;
+
+/** How long full-screen PDF controls stay visible after entering or tapping (#1135). */
+const FS_CHROME_HIDE_MS = 2500;
 
 function isRtl(): boolean {
   return document.documentElement.dir === 'rtl';
@@ -78,6 +84,11 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
   const [index, setIndex] = useState(startIndex);
   const [zoom, setZoom] = useState(1);
   const [saving, setSaving] = useState(false);
+  const [fullScreen, setFullScreen] = useState(false);
+  const [fsChrome, setFsChrome] = useState(false);
+  const fsPinnedRef = useRef(false);
+  const fsTimerRef = useRef<number | null>(null);
+  const osFullScreenStopRef = useRef<(() => void) | null>(null);
   // The item whose save failed. A failed native save can leave an empty or
   // partial file, so the message stays until a save succeeds; a dismissed
   // dialog changes nothing.
@@ -91,10 +102,99 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
   const count = items.length;
   const pdf = isPdfRef(item);
   const mail = isMailRef(item);
-  const title = item.name || (pdf ? 'PDF' : t('attachment.imageAlt'));
+  const text = isTextRef(item);
+  const title = item.name || (pdf ? 'PDF' : text ? t('text') : t('attachment.imageAlt'));
 
-  const close = useCallback(() => onClose(index), [onClose, index]);
-  useEscapeToClose(close);
+  const clearFsTimer = useCallback(() => {
+    if (fsTimerRef.current !== null) {
+      window.clearTimeout(fsTimerRef.current);
+      fsTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleFsHide = useCallback(() => {
+    clearFsTimer();
+    if (fsPinnedRef.current) return;
+    fsTimerRef.current = window.setTimeout(() => {
+      fsTimerRef.current = null;
+      if (!fsPinnedRef.current) setFsChrome(false);
+    }, FS_CHROME_HIDE_MS);
+  }, [clearFsTimer]);
+
+  const enterFullScreen = useCallback(() => {
+    setFullScreen(true);
+    setFsChrome(true);
+    scheduleFsHide();
+    // Invoked synchronously inside the click/tap gesture so browsers (Android
+    // Chrome, desktop) allow requestFullscreen(). iOS Safari and native phone
+    // apps ignore/reject silently and stay in the edge-to-edge stage.
+    osFullScreenStopRef.current?.();
+    osFullScreenStopRef.current = startOsFullScreen(() => {
+      osFullScreenStopRef.current = null;
+      clearFsTimer();
+      setFullScreen(false);
+      setFsChrome(false);
+    });
+  }, [clearFsTimer, scheduleFsHide]);
+
+  const exitFullScreen = useCallback(() => {
+    clearFsTimer();
+    fsPinnedRef.current = false;
+    osFullScreenStopRef.current?.();
+    osFullScreenStopRef.current = null;
+    setFullScreen(false);
+    setFsChrome(false);
+  }, [clearFsTimer]);
+
+  const toggleFsChrome = useCallback(() => {
+    setFsChrome((visible) => {
+      const next = !visible;
+      if (next) scheduleFsHide();
+      else clearFsTimer();
+      return next;
+    });
+  }, [clearFsTimer, scheduleFsHide]);
+
+  useEffect(() => {
+    if (!pdf && fullScreen) exitFullScreen();
+  }, [pdf, fullScreen, exitFullScreen]);
+
+  useEffect(() => () => {
+    clearFsTimer();
+    osFullScreenStopRef.current?.();
+    osFullScreenStopRef.current = null;
+  }, [clearFsTimer]);
+
+  const close = useCallback(() => {
+    osFullScreenStopRef.current?.();
+    osFullScreenStopRef.current = null;
+    onClose(index);
+  }, [onClose, index]);
+  const handleEscape = useCallback(() => {
+    if (fullScreen) exitFullScreen();
+    else close();
+  }, [fullScreen, exitFullScreen, close]);
+  useEscapeToClose(handleEscape);
+
+  // `F` toggles full-screen reading for PDFs on desktop keyboards (#1135).
+  useEffect(() => {
+    if (!pdf) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'f' && e.key !== 'F') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (
+        e.target instanceof HTMLInputElement
+        || e.target instanceof HTMLTextAreaElement
+        || (e.target instanceof HTMLElement && e.target.isContentEditable)
+      ) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (fullScreen) exitFullScreen();
+      else enterFullScreen();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [pdf, fullScreen, enterFullScreen, exitFullScreen]);
 
   const go = useCallback((delta: number) => {
     setIndex((i) => Math.min(count - 1, Math.max(0, i + delta)));
@@ -102,12 +202,18 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
   }, [count]);
 
   // The arrow keys move through the list. In a right-to-left layout the list
-  // runs leftward, so the keys follow the arrows drawn on screen.
+  // runs leftward, so the keys follow the arrows drawn on screen. Skip when
+  // focus sits inside a text input (such as the plain-text viewer's search box).
   useEffect(() => {
     if (count < 2) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (
+        e.target instanceof HTMLInputElement
+        || e.target instanceof HTMLTextAreaElement
+        || (e.target instanceof HTMLElement && e.target.isContentEditable)
+      ) return;
       e.preventDefault();
       e.stopPropagation();
       go((e.key === 'ArrowRight') !== isRtl() ? 1 : -1);
@@ -156,7 +262,7 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
   const [failedCopy, setFailedCopy] = useState<string | null>(null);
   const openPictureMenu = (e: React.MouseEvent) => {
     const img = e.target;
-    if (!(img instanceof HTMLImageElement) || pdf || mail || !canSaveMedia(item)) return;
+    if (!(img instanceof HTMLImageElement) || pdf || mail || text || !canSaveMedia(item)) return;
     if (detectPlatform() !== 'desktop' || e.shiftKey || isTouchContextMenu(e)) return;
     const url = img.currentSrc || img.src;
     menu.open(e, [
@@ -196,6 +302,22 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
     go((dx < 0) !== isRtl() ? 1 : -1);
   };
 
+  const hasZoom = !mail && !text;
+  const hasPhoneBar = hasZoom || count > 1;
+  const zoomOut = () => setZoom((z) => [...ZOOM_STEPS].reverse().find((s) => s < z - 0.01) ?? 1);
+  const zoomIn = () => setZoom((z) => ZOOM_STEPS.find((s) => s > z + 0.01) ?? MAX_ZOOM);
+
+  const zoomControls = (tip: keyof typeof positionClasses) => (
+    <>
+      <StageButton label={t('viewer.zoomOut')} tip={tip} disabled={zoom <= 1} onClick={zoomOut}>
+        <MagnifyingGlassMinus />
+      </StageButton>
+      <StageButton label={t('viewer.zoomIn')} tip={tip} disabled={zoom >= MAX_ZOOM} onClick={zoomIn}>
+        <MagnifyingGlassPlus />
+      </StageButton>
+    </>
+  );
+
   const previous = (tip: keyof typeof positionClasses, edge: boolean) => (
     <StageButton label={t('viewer.previous')} tip={tip} edge={edge} disabled={index === 0} onClick={() => go(-1)}>
       <CaretLeft size={edge ? 22 : 18} />
@@ -216,8 +338,9 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
       aria-label={title}
       data-no-app-menu=""
       data-backdrop=""
-      // A tap on the empty stage closes it, and only a tap: a swipe that
-      // starts beside the picture, or a press that ends on a button, does not.
+      data-fullscreen={fullScreen ? '' : undefined}
+      // A tap on the empty stage closes it in normal mode, or toggles the
+      // floating controls in full-screen mode. A swipe or button press does not.
       onPointerDown={(e) => {
         backdropPress.current = isBackdrop(e.target) ? { x: e.clientX, y: e.clientY } : null;
       }}
@@ -226,89 +349,129 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
         backdropPress.current = null;
         if (!press || !isBackdrop(e.target)) return;
         if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX) return;
-        close();
+        if (fullScreen) toggleFsChrome();
+        else close();
       }}
       onContextMenu={openPictureMenu}
       className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white outline-none"
     >
       <ContextMenu state={menu.state} onClose={menu.close} />
-      <div className="shrink-0 pt-[var(--pn-safe-top)]">
-        <div {...MAC_DRAG_PROPS} className="pn-mac-full-head h-14 flex items-center gap-1 px-2 sm:px-4">
-          <h2 className="flex-1 min-w-0 px-2 text-body font-medium truncate" dir="auto">{title}</h2>
-          {/* A mail is text that scrolls; zoom is for pictures and pages. */}
-          <div className={`shrink-0 flex items-center${mail ? ' invisible' : ''}`}>
-            <StageButton
-              label={t('viewer.zoomOut')}
-              disabled={zoom <= 1}
-              onClick={() => setZoom((z) => [...ZOOM_STEPS].reverse().find((s) => s < z - 0.01) ?? 1)}
-            >
-              <MagnifyingGlassMinus />
-            </StageButton>
-            <StageButton
-              label={t('viewer.zoomIn')}
-              disabled={zoom >= MAX_ZOOM}
-              onClick={() => setZoom((z) => ZOOM_STEPS.find((s) => s > z + 0.01) ?? MAX_ZOOM)}
-            >
-              <MagnifyingGlassPlus />
-            </StageButton>
-          </div>
-          {count > 1 && (
-            <div className="shrink-0 flex items-center">
-              <span className="sm:hidden">{previous('below', false)}</span>
-              <span className="px-1.5 text-small tabular-nums text-white/60 whitespace-nowrap">
-                {t('viewer.position', { index: index + 1, count })}
-              </span>
-              <span className="sm:hidden">{next('below', false)}</span>
-            </div>
-          )}
-          {pdf && item.src.startsWith(FILE_REF_PREFIX) && (
-            <StageButton
-              label={t('pdfEdit.title')}
-              onClick={() => {
-                const editFn = item.onEdit;
-                const uuid = item.src.slice(FILE_REF_PREFIX.length);
-                const filename = item.name || 'document.pdf';
-                close();
-                if (editFn) {
-                  editFn();
-                } else {
-                  openPdfEditor({
-                    kind: 'edit',
-                    uuid,
-                    filename,
-                    editable: false,
-                    load: async () => (await loadAttachmentData(uuid))?.data ?? null,
-                  });
-                }
-              }}
-            >
-              <SlidersHorizontal />
-            </StageButton>
-          )}
-          {canSaveMedia(item) && (
-            <StageButton label={t('common:updateToast.download')} disabled={saving} onClick={() => void save()}>
-              <Download />
-            </StageButton>
-          )}
+      {fullScreen && (
+        <div
+          data-pdf-fullscreen-controls=""
+          inert={!fsChrome}
+          onPointerEnter={() => {
+            fsPinnedRef.current = true;
+            clearFsTimer();
+            setFsChrome(true);
+          }}
+          onPointerLeave={() => {
+            fsPinnedRef.current = false;
+            scheduleFsHide();
+          }}
+          onFocusCapture={() => {
+            fsPinnedRef.current = true;
+            clearFsTimer();
+            setFsChrome(true);
+          }}
+          onBlurCapture={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+              fsPinnedRef.current = false;
+              scheduleFsHide();
+            }
+          }}
+          className={`fixed top-[max(0.75rem,var(--pn-safe-top))] end-[max(0.75rem,var(--pn-safe-right),var(--pn-safe-left))] z-10 flex items-center gap-0.5 rounded-full bg-black/75 border border-white/15 px-1.5 py-1 shadow-lg backdrop-blur-md transition-opacity duration-200 motion-reduce:transition-none ${
+            fsChrome ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
+        >
+          {zoomControls('below')}
+          <StageButton label={t('notes:fullScreen.exit')} tip="below" onClick={exitFullScreen}>
+            <ArrowsInSimple />
+          </StageButton>
           <StageButton label={t('common:actions.close')} tip="below-end" onClick={close}>
             <X size={20} />
           </StageButton>
         </div>
-        {failedSave?.src === item.src && (
-          <p className="px-4 pb-2 text-small text-red-400">{failedSave.text}</p>
-        )}
-        {failedCopy === item.src && (
-          <p className="px-4 pb-2 text-small text-red-400">{t('image.copyFailed')}</p>
-        )}
-      </div>
-      <div data-backdrop="" className="flex-1 min-h-0 flex pb-[max(1rem,var(--pn-safe-bottom))]">
-        <div data-backdrop="" className="hidden sm:flex w-16 shrink-0 items-center justify-center">
-          {count > 1 && previous('end', true)}
+      )}
+      {!fullScreen && (
+        <div className="shrink-0 pt-[var(--pn-safe-top)]">
+          <div {...MAC_DRAG_PROPS} className="pn-mac-full-head h-14 flex items-center gap-1 px-2 sm:px-4">
+            <h2 className="flex-1 min-w-0 px-2 text-body font-medium truncate" dir="auto">{title}</h2>
+            {/* Mail and plain-text files scroll naturally; zoom is for pictures and pages.
+                Below sm, zoom and list navigation move to the bottom bar so the title and Close never clip. */}
+            <div className={`hidden sm:flex shrink-0 items-center${hasZoom ? '' : ' invisible'}`}>
+              {zoomControls('below')}
+            </div>
+            {count > 1 && (
+              <div className="hidden sm:flex shrink-0 items-center">
+                <span className="px-1.5 text-small tabular-nums text-white/60 whitespace-nowrap">
+                  {t('viewer.position', { index: index + 1, count })}
+                </span>
+              </div>
+            )}
+            {pdf && (
+              <StageButton label={t('notes:drawing.fullScreen')} onClick={enterFullScreen}>
+                <ArrowsOutSimple />
+              </StageButton>
+            )}
+            {pdf && item.src.startsWith(FILE_REF_PREFIX) && (
+              <StageButton
+                label={t('pdfEdit.title')}
+                onClick={() => {
+                  const editFn = item.onEdit;
+                  const uuid = item.src.slice(FILE_REF_PREFIX.length);
+                  const filename = item.name || 'document.pdf';
+                  close();
+                  if (editFn) {
+                    editFn();
+                  } else {
+                    openPdfEditor({
+                      kind: 'edit',
+                      uuid,
+                      filename,
+                      editable: false,
+                      load: async () => (await loadAttachmentData(uuid))?.data ?? null,
+                    });
+                  }
+                }}
+              >
+                <SlidersHorizontal />
+              </StageButton>
+            )}
+            {canSaveMedia(item) && (
+              <StageButton label={t('common:updateToast.download')} disabled={saving} onClick={() => void save()}>
+                <Download />
+              </StageButton>
+            )}
+            <StageButton label={t('common:actions.close')} tip="below-end" onClick={close}>
+              <X size={20} />
+            </StageButton>
+          </div>
+          {failedSave?.src === item.src && (
+            <p className="px-4 pb-2 text-small text-red-400">{failedSave.text}</p>
+          )}
+          {failedCopy === item.src && (
+            <p className="px-4 pb-2 text-small text-red-400">{t('image.copyFailed')}</p>
+          )}
         </div>
+      )}
+      <div
+        data-backdrop=""
+        className={`flex-1 min-h-0 flex ${fullScreen ? 'pb-0' : hasPhoneBar ? 'pb-1 sm:pb-[max(1rem,var(--pn-safe-bottom))]' : 'pb-[max(1rem,var(--pn-safe-bottom))]'}`}
+      >
+        {!fullScreen && (
+          <div data-backdrop="" className="hidden sm:flex w-16 shrink-0 items-center justify-center">
+            {count > 1 && previous('end', true)}
+          </div>
+        )}
         <div data-backdrop="" className="flex-1 min-w-0 min-h-0">
           {mail ? (
             <Suspense fallback={<Notice text={t('mail.loading')} />}>
               <MailView key={item.src} uuid={item.src.slice(FILE_REF_PREFIX.length)} />
+            </Suspense>
+          ) : text ? (
+            <Suspense fallback={<Notice text={t('textView.loading')} />}>
+              <TextView key={item.src} uuid={item.src.slice(FILE_REF_PREFIX.length)} />
             </Suspense>
           ) : pdf ? (
             <Suspense fallback={<Notice text={t('viewer.pdfLoading')} />}>
@@ -316,7 +479,11 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
                 key={item.src}
                 load={loadPdf}
                 zoom={zoom}
-                fitMax={PDF_FIT_MAX}
+                onZoom={setZoom}
+                maxZoom={MAX_ZOOM}
+                fitMax={fullScreen ? Infinity : PDF_FIT_MAX}
+                edgeToEdge={fullScreen}
+                onSingleTap={fullScreen ? toggleFsChrome : undefined}
                 label={title}
               />
             </Suspense>
@@ -333,18 +500,41 @@ export function MediaViewer({ items, index: startIndex, onClose }: {
             />
           )}
         </div>
-        <div data-backdrop="" className="hidden sm:flex w-16 shrink-0 items-center justify-center">
-          {count > 1 && next('start', true)}
-        </div>
+        {!fullScreen && (
+          <div data-backdrop="" className="hidden sm:flex w-16 shrink-0 items-center justify-center">
+            {count > 1 && next('start', true)}
+          </div>
+        )}
       </div>
-      {!mail && !pdf && item.caption && (
+      {!mail && !pdf && !text && item.caption && (
         <div
           data-backdrop=""
-          className="shrink-0 px-6 pb-[max(1rem,var(--pn-safe-bottom))] -mt-2 text-center"
+          className={`shrink-0 px-6 -mt-1 sm:-mt-2 text-center ${hasPhoneBar ? 'pb-1 sm:pb-[max(1rem,var(--pn-safe-bottom))]' : 'pb-[max(1rem,var(--pn-safe-bottom))]'}`}
         >
           <p dir="auto" className="mx-auto max-w-2xl text-small text-white/75 leading-relaxed">
             {item.caption}
           </p>
+        </div>
+      )}
+      {hasPhoneBar && !fullScreen && (
+        <div
+          data-phone-bar=""
+          className={`sm:hidden shrink-0 flex items-center gap-2 px-3 pt-1 pb-[max(0.75rem,var(--pn-safe-bottom))] ${hasZoom && count > 1 ? 'justify-between' : 'justify-center'}`}
+        >
+          {hasZoom && (
+            <div className="shrink-0 flex items-center">
+              {zoomControls('above')}
+            </div>
+          )}
+          {count > 1 && (
+            <div className="shrink-0 flex items-center">
+              {previous('above', false)}
+              <span className="px-1.5 text-small tabular-nums text-white/60 whitespace-nowrap">
+                {t('viewer.position', { index: index + 1, count })}
+              </span>
+              {next('above', false)}
+            </div>
+          )}
         </div>
       )}
     </div>,
@@ -362,7 +552,7 @@ function StageButton({ label, tip = 'below', edge = false, disabled = false, onC
   children: React.ReactNode;
 }) {
   return (
-    <HoverLabel label={label} position={tip}>
+    <HoverLabel label={label} position={tip} className="shrink-0">
       <button
         type="button"
         onClick={onClick}
@@ -506,7 +696,7 @@ function Picture({ src, alt, zoom, onZoom, onPointerDown, onPointerUp, onPointer
       if (!e.ctrlKey) return;
       e.preventDefault();
       const p = local(e.clientX, e.clientY);
-      view.current = zoomAround(view.current, p.x, p.y, clampZoom(view.current.zoom * Math.exp(-e.deltaY / 100)));
+      view.current = zoomAround(view.current, p.x, p.y, clampZoom(view.current.zoom * wheelZoomFactor(e.deltaY, e.deltaMode)));
       paint();
       commit();
     };

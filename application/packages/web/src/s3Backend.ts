@@ -73,10 +73,34 @@ function bucketFault(e: BlobError, uuid: string): void {
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
+/**
+ * The raw text between each `<tag>` and the first `</tag>` after it, in
+ * order, read in one pass. A lazy regex read the same, but walked to the end
+ * of the body again for every `<tag>` left open, so a listing of many open
+ * tags froze the page (S1-6). An opening with no close after it ends the read.
+ */
+function tagBodies(xml: string, tag: string, first = false): string[] {
+  const open = `<${tag}>`;
+  const close = `</${tag}>`;
+  const out: string[] = [];
+  let from = 0;
+  for (;;) {
+    const at = xml.indexOf(open, from);
+    if (at < 0) break;
+    const start = at + open.length;
+    const end = xml.indexOf(close, start);
+    if (end < 0) break;
+    out.push(xml.slice(start, end));
+    if (first) break;
+    from = end + close.length;
+  }
+  return out;
+}
+
 /** The text of the first `<tag>` inside `xml`, or null. */
 function tagText(xml: string, tag: string): string | null {
-  const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml);
-  return m ? unescapeXml(m[1]!) : null;
+  const body = tagBodies(xml, tag, true)[0];
+  return body === undefined ? null : unescapeXml(body);
 }
 
 /**
@@ -91,11 +115,11 @@ export function parseListing(xml: string): { keys: Array<{ key: string; size: nu
   const truncated = tagText(body, 'IsTruncated');
   if (truncated !== 'true' && truncated !== 'false') return null;
   const keys: Array<{ key: string; size: number; lastModified: string | null }> = [];
-  for (const m of body.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
-    const key = tagText(m[1]!, 'Key');
+  for (const entry of tagBodies(body, 'Contents')) {
+    const key = tagText(entry, 'Key');
     if (key === null) continue;
-    const size = Number(tagText(m[1]!, 'Size') ?? '0');
-    keys.push({ key, size: Number.isSafeInteger(size) && size > 0 ? size : 0, lastModified: tagText(m[1]!, 'LastModified') });
+    const size = Number(tagText(entry, 'Size') ?? '0');
+    keys.push({ key, size: Number.isSafeInteger(size) && size > 0 ? size : 0, lastModified: tagText(entry, 'LastModified') });
   }
   return { keys, truncated: truncated === 'true', token: tagText(body, 'NextContinuationToken') };
 }
@@ -103,10 +127,8 @@ export function parseListing(xml: string): { keys: Array<{ key: string; size: nu
 /** Common prefix strings from a ListObjectsV2 answer (with delimiter=/). */
 export function parseCommonPrefixes(xml: string): string[] {
   const prefixes: string[] = [];
-  for (const m of xml.matchAll(/<CommonPrefixes>([\s\S]*?)<\/CommonPrefixes>/g)) {
-    for (const p of m[1]!.matchAll(/<Prefix>([\s\S]*?)<\/Prefix>/g)) {
-      prefixes.push(unescapeXml(p[1]!));
-    }
+  for (const group of tagBodies(xml, 'CommonPrefixes')) {
+    for (const p of tagBodies(group, 'Prefix')) prefixes.push(unescapeXml(p));
   }
   return prefixes;
 }
@@ -173,6 +195,141 @@ export function s3Backend(account: string, transport: S3Transport): BlobBackend 
       const refused = refusalOf(a);
       bucketFault(refused, uuid);
       throw refused;
+    },
+
+    async getRange(uuid, range) {
+      if (isDemoMode()) return null;
+      if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+      let a: StorageAnswer;
+      try {
+        a = await send({ kind: 'get', uuid, range });
+      } catch (e) {
+        if (e instanceof BlobError) bucketFault(e, uuid);
+        throw e;
+      }
+      if (ok(a.status)) {
+        let total = a.body.byteLength;
+        if (a.status === 206) {
+          const cr = a.headers['content-range'];
+          const m = cr ? /^bytes [0-9]+-[0-9]+\/([0-9]+)$/.exec(cr) : null;
+          if (!m) throw new BlobError('transient', 'missing Content-Range on partial response', a.status);
+          total = Number(m[1]);
+        }
+        return { bytes: a.body, total, format: 1, whole: a.status === 200 };
+      }
+      if (a.status === 404 && a.s3Code === 'NoSuchKey') return null;
+      const refused = refusalOf(a);
+      bucketFault(refused, uuid);
+      throw refused;
+    },
+
+    multipart: {
+      async create(uuid, size, _parts, opts) {
+        if (isDemoMode()) return { uploadId: 'demo', partSize: 67_108_992 };
+        if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+        // S3 CreateMultipartUpload has no If-None-Match header; check HEAD first so
+        // create never silently replaces an existing object, and overwrite verifies exact size.
+        let head: StorageAnswer;
+        try {
+          head = await send({ kind: 'head', uuid });
+        } catch (e) {
+          if (!opts?.overwrite && e instanceof BlobError) bucketFault(e, uuid);
+          throw e;
+        }
+        if (opts?.overwrite) {
+          if (head.status === 404) throw new BlobError('not_found', 'NoSuchKey', 404, { status: 404, s3Code: head.s3Code });
+          if (!ok(head.status)) throw refusalOf(head);
+          const storedSize = Number(head.headers['content-length']);
+          if (!(Number.isSafeInteger(storedSize) && storedSize === size)) {
+            throw new BlobError('transient', 'size changed', head.status);
+          }
+        } else if (ok(head.status)) {
+          throw new BlobError('exists', 'PreconditionFailed', 412);
+        } else if (head.status !== 404) {
+          const refused = refusalOf(head);
+          bucketFault(refused, uuid);
+          throw refused;
+        }
+        let a: StorageAnswer;
+        try {
+          a = await send({ kind: 'mpCreate', uuid });
+        } catch (e) {
+          if (e instanceof BlobError) bucketFault(e, uuid);
+          throw e;
+        }
+        if (!ok(a.status)) {
+          const refused = refusalOf(a);
+          bucketFault(refused, uuid);
+          throw refused;
+        }
+        const uploadId = tagText(text(a.body), 'UploadId');
+        if (!uploadId) throw new BlobError('transient', 'missing UploadId in S3 multipart response', a.status);
+        return { uploadId, partSize: 67_108_992 };
+      },
+
+      async uploadPart(uuid, uploadId, partNumber, body) {
+        if (isDemoMode()) return { etag: '"demo"' };
+        if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+        let a: StorageAnswer;
+        try {
+          a = await send({ kind: 'mpPart', uuid, uploadId, partNumber }, body);
+        } catch (e) {
+          if (e instanceof BlobError) bucketFault(e, uuid);
+          throw e;
+        }
+        if (!ok(a.status)) {
+          if (a.status === 404 && a.s3Code === 'NoSuchUpload') {
+            throw new BlobError('not_found', 'NoSuchUpload', 404, { status: 404, s3Code: a.s3Code });
+          }
+          const refused = refusalOf(a);
+          bucketFault(refused, uuid);
+          throw refused;
+        }
+        const etag = a.headers.etag;
+        if (!etag) throw new BlobError('transient', 'missing ETag in S3 part upload response', a.status);
+        return { etag };
+      },
+
+      async complete(uuid, uploadId, parts) {
+        if (isDemoMode()) return;
+        if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+        let a: StorageAnswer;
+        try {
+          a = await send({
+            kind: 'mpComplete',
+            uuid,
+            uploadId,
+            parts: parts.map((p) => ({ partNumber: p.partNumber, etag: p.etag })),
+          });
+        } catch (e) {
+          if (e instanceof BlobError) bucketFault(e, uuid);
+          throw e;
+        }
+        if (!ok(a.status)) {
+          if (a.status === 404 && a.s3Code === 'NoSuchUpload') {
+            throw new BlobError('not_found', 'NoSuchUpload', 404, { status: 404, s3Code: a.s3Code });
+          }
+          const refused = refusalOf(a);
+          bucketFault(refused, uuid);
+          throw refused;
+        }
+        // S3 CompleteMultipartUpload may answer HTTP 200 with an inline <Error> XML body.
+        const bodyXml = text(a.body);
+        if (/<Error[\s>]/.test(bodyXml)) {
+          const code = tagText(bodyXml, 'Code') ?? 'CompleteMultipartUploadFailed';
+          const err = new BlobError(code === 'NoSuchUpload' ? 'not_found' : 'transient', code, a.status, { status: a.status, s3Code: code });
+          bucketFault(err, uuid);
+          throw err;
+        }
+      },
+
+      async abort(uuid, uploadId) {
+        if (isDemoMode()) return;
+        if (isUnsyncedLocalVault()) throw new LocalOnlyNetworkBlockedError();
+        const a = await send({ kind: 'mpAbort', uuid, uploadId });
+        if (ok(a.status) || (a.status === 404 && a.s3Code === 'NoSuchUpload')) return;
+        throw refusalOf(a);
+      },
     },
 
     async remove(uuids) {

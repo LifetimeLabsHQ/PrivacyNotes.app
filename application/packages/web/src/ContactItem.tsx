@@ -21,7 +21,7 @@ import { mergeVaultDraft } from './vaultBody';
 import { ContactChip } from './NoteRow';
 import { useCopyToClipboard } from './clipboard';
 import { openExternal } from './openExternal';
-import { dateLocale } from './intlFormat';
+import { dateOrderSetting, useDateFormatKey, writtenDateLocale } from './intlFormat';
 import { HoverLabel } from './HoverLabel';
 import { ArrowSquareOut, At, Cake, Calendar, ChatCircle, EnvelopeSimple, Globe, MapPin, Phone, User, Users } from './icons';
 import { DETAIL_COLUMN, DETAIL_TILE_PX, DetailAction, DetailCopyAction, DetailGroup, DetailHero, DetailLink, DetailNotes, DetailRow } from './detailPane';
@@ -226,9 +226,11 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
   placesPro?: boolean;
 }) {
   const { t } = useTranslation('shell');
+  useDateFormatKey();
   const { copy, copied } = useCopyToClipboard();
   const [extrasOpen, setExtrasOpen] = useState(false);
-  const locale = dateLocale();
+  const locale = writtenDateLocale();
+  const dateOrder = dateOrderSetting();
   const name = contactDisplayName(note.title, contact) || t('contacts.unnamed');
   const subtitle = [contact.jobTitle.trim(), contact.org.trim()].filter(Boolean).join(', ');
   const labelText = (label: string) => (label ? t(`contacts.labels.${label}`, { defaultValue: label }) : '');
@@ -380,7 +382,7 @@ function ContactView({ note, contact, locked, onEdit, onShowOnMap, placesPro = f
       }))}
 
       {contact.dates.length > 0 && group(t('contacts.groupDates'), contact.dates.map((d, i) => (
-        <DetailRow key={`dt${i}`} icon={d.label === BIRTHDAY_LABEL ? <Cake /> : <Calendar />} label={labelText(d.label)}>{formatContactDate(d.value, locale)}</DetailRow>
+        <DetailRow key={`dt${i}`} icon={d.label === BIRTHDAY_LABEL ? <Cake /> : <Calendar />} label={labelText(d.label)}>{formatContactDate(d.value, locale, dateOrder)}</DetailRow>
       )))}
 
       {contact.related.length > 0 && group(t('contacts.groupRelated'), textRows(contact.related, 'rel', <Users />))}

@@ -44,7 +44,7 @@ export async function disableBiometricUnlock({
   if (lastDoor && !(await persistStoredPhrase(phrase))) {
     return { ok: false, errorKey: 'appLock.phraseNotSaved' };
   }
-  removeBiometricCredential();
+  removeBiometricCredential('user-disable');
   if (lastDoor) {
     onSettingsChange({ ...userSettings, appLockEnabled: false }, userSettings);
   }

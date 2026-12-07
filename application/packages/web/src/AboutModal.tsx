@@ -285,7 +285,7 @@ function AboutTab() {
           {FOLLOW_LINKS.map((l) => (
             <a key={l.href} href={l.href} target="_blank" rel={l.rel}
               className="text-small text-accent hover:underline inline-flex items-center gap-1">
-              <l.Icon size={12} weight="fill" className="shrink-0" />
+              <l.Icon weight="fill" className="shrink-0" />
               {l.label}
             </a>
           ))}

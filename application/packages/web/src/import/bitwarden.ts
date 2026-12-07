@@ -1,9 +1,11 @@
 import { normalizeTag } from '../notesRepo';
 import { serializeLoginBody } from '../LoginForm';
 import { base64urlToBytesStrict, bytesToBase64url, parseSitePasskey, SITE_PASSKEY_PRF_SECRET_BYTES, type SitePasskey } from '@notes/shared';
-import { newLoginField, withCardExtras, withLoginExtras, withSshExtras, type LoginField } from '../loginExtras';
+import { newLoginField, withCardExtras, withIdentityExtras, withLoginExtras, withSshExtras, withWifiExtras, type LoginField } from '../loginExtras';
 import { serializeCardBody } from '../CardForm';
+import { serializeIdentityBody } from '../identityBody';
 import { serializeSshKeyBody } from '../SshKeyForm';
+import { normalizeWifiSecurity, serializeWifiBody } from '../wifiBody';
 import { BW_EXPORTED_BY, BW_OWN_FIELDS } from '../export';
 import { buildFolderTree } from './folderImport';
 import type { Importer, ImportBlob, ImportedNote, ParsedImport } from './types';
@@ -38,7 +40,7 @@ export const msg = (key: string, options: Record<string, unknown> = {}): string 
  *   1 = Login  -> PN 'login' vault item
  *   2 = Secure Note -> PN 'note'
  *   3 = Card   -> PN 'card' vault item
- *   4 = Identity -> PN 'note' (structured as readable text)
+ *   4 = Identity -> PN 'identity' vault item
  *   5 = SSH Key -> PN 'ssh-key' vault item
  *
  * Folders map to tags, except in a file our own vault export wrote, where
@@ -89,6 +91,11 @@ export interface BwIdentity {
   username?: string | null;
   passportNumber?: string | null;
   licenseNumber?: string | null;
+  /** Not a native Bitwarden field; populated by our own export and other password managers. */
+  birthDate?: string | null;
+  /** Not native Bitwarden fields either; our own export writes them as custom fields. */
+  suffix?: string | null;
+  jobTitle?: string | null;
 }
 interface BwSshKey {
   privateKey?: string | null;
@@ -188,6 +195,7 @@ const bitwardenImporterBase: Importer = {
     let secureNoteCount = 0;
     let identityCount = 0;
     let sshKeyCount = 0;
+    let wifiCount = 0;
     let totpCount = 0;
     let starredCount = 0;
     let pinProtectedCount = 0;
@@ -245,7 +253,7 @@ const bitwardenImporterBase: Importer = {
           loginCount++;
           const login = item.login ?? {};
           const uris = [...new Set((login.uris ?? []).map((u) => (typeof u?.uri === 'string' ? u.uri.trim() : '')).filter(Boolean))];
-          const fields = loginFields(rest);
+          const fields = loginFields(rest, own.dateFields);
           loginFieldCount += fields.length;
           extraUrlCount += Math.max(0, uris.length - 1);
           const trackers = withLoginExtras(undefined, { extraUrls: uris.slice(1), fields });
@@ -285,7 +293,7 @@ const bitwardenImporterBase: Importer = {
         case BW_TYPE_CARD: {
           cardCount++;
           const card = item.card ?? {};
-          const fields = loginFields(rest);
+          const fields = loginFields(rest, own.dateFields);
           loginFieldCount += fields.length;
           const trackers = withCardExtras(undefined, { fields });
 
@@ -312,6 +320,31 @@ const bitwardenImporterBase: Importer = {
         }
 
         case BW_TYPE_SECURE_NOTE: {
+          if (own.wifi === '1') {
+            wifiCount++;
+            const fields = loginFields(rest, own.dateFields);
+            loginFieldCount += fields.length;
+            const trackers = withWifiExtras(undefined, { fields });
+            const hiddenVal = (own.wifiHidden ?? '').trim().toLowerCase();
+            notes.push({
+              title: item.name ?? '',
+              body: serializeWifiBody({
+                ssid: own.wifiSsid ?? '',
+                password: own.wifiPassword ?? '',
+                security: normalizeWifiSecurity(own.wifiSecurity),
+                hidden: hiddenVal === 'yes' || hiddenVal === 'true' || hiddenVal === '1',
+                notes: item.notes ?? '',
+              }),
+              ...(Object.keys(trackers).length > 0 ? { trackers } : {}),
+              tags,
+              createdAt,
+              updatedAt,
+              starred,
+              pinProtected,
+              type: 'wifi',
+            });
+            break;
+          }
           secureNoteCount++;
           const body = appendCustomFields(item.notes ?? '', rest);
           customFieldCount += rest.length;
@@ -331,25 +364,44 @@ const bitwardenImporterBase: Importer = {
 
         case BW_TYPE_IDENTITY: {
           identityCount++;
-          const identityNotes = appendCustomFields(item.notes ?? '', rest);
-          customFieldCount += rest.length;
-          // Identity is bitwarden's SECOND markdown body producer and the only
-          // one that is not a structured vault type: formatIdentity returns
-          // plain `Label: value` lines pushed as type 'note', carrying both the
-          // item's Email field and the user's free-text notes. A per-branch
-          // link call missed it until v0.300.0; the bare-link pass after the
-          // parse (withBareLinks) reads every 'note' body, so no branch can.
-          const body = formatIdentity(item.identity ?? {}, identityNotes);
+          const id = item.identity ?? {};
+          const fields = loginFields(rest, own.dateFields);
+          loginFieldCount += fields.length;
+          const trackers = withIdentityExtras(undefined, { fields });
 
           notes.push({
             title: item.name ?? '',
-            body,
+            body: serializeIdentityBody({
+              title: id.title ?? '',
+              firstName: id.firstName ?? '',
+              middleName: id.middleName ?? '',
+              lastName: id.lastName ?? '',
+              username: id.username ?? '',
+              company: id.company ?? '',
+              birthDate: own.birthDate ?? '',
+              suffix: own.suffix ?? '',
+              jobTitle: own.jobTitle ?? '',
+              ssn: id.ssn ?? '',
+              passportNumber: id.passportNumber ?? '',
+              licenseNumber: id.licenseNumber ?? '',
+              email: id.email ?? '',
+              phone: id.phone ?? '',
+              address1: id.address1 ?? '',
+              address2: id.address2 ?? '',
+              address3: id.address3 ?? '',
+              city: id.city ?? '',
+              state: id.state ?? '',
+              postalCode: id.postalCode ?? '',
+              country: id.country ?? '',
+              notes: item.notes ?? '',
+            }),
+            ...(Object.keys(trackers).length > 0 ? { trackers } : {}),
             tags,
             createdAt,
             updatedAt,
             starred,
             pinProtected,
-            type: 'note',
+            type: 'identity',
           });
           break;
         }
@@ -357,7 +409,7 @@ const bitwardenImporterBase: Importer = {
         case BW_TYPE_SSH_KEY: {
           sshKeyCount++;
           const ssh = item.sshKey ?? {};
-          const fields = loginFields(rest);
+          const fields = loginFields(rest, own.dateFields);
           loginFieldCount += fields.length;
           const trackers = withSshExtras(undefined, { fields });
 
@@ -432,7 +484,10 @@ const bitwardenImporterBase: Importer = {
       transforms.push(msg('importedSshKeys', { count: sshKeyCount }));
     }
     if (identityCount > 0) {
-      transforms.push(msg('convertedIdentities', { count: identityCount }));
+      transforms.push(msg('importedIdentities', { count: identityCount }));
+    }
+    if (wifiCount > 0) {
+      transforms.push(msg('importedWifis', { count: wifiCount }));
     }
     if (loginFieldCount > 0) {
       transforms.push(msg('keptLoginFields', { count: loginFieldCount }));
@@ -581,10 +636,16 @@ function takeOwnFields(
   fields: BwField[] | null | undefined,
   type: number
 ): { own: Partial<Record<keyof typeof BW_OWN_FIELDS, string>>; rest: BwField[] } {
+  const isWifiNote = type === BW_TYPE_SECURE_NOTE && (fields ?? []).some(
+    (f) => f.name === BW_OWN_FIELDS.wifi && f.value === '1' && (f.type ?? 0) === 0,
+  );
   const keys: (keyof typeof BW_OWN_FIELDS)[] =
-    type === BW_TYPE_SSH_KEY ? ['tags', 'label', 'host', 'passphrase']
-      : type === BW_TYPE_CARD ? ['tags', 'billingZip']
-        : ['tags'];
+    type === BW_TYPE_SSH_KEY ? ['tags', 'dateFields', 'label', 'host', 'passphrase']
+      : type === BW_TYPE_CARD ? ['tags', 'dateFields', 'billingZip']
+        : type === BW_TYPE_IDENTITY ? ['tags', 'dateFields', 'birthDate', 'suffix', 'jobTitle']
+          : isWifiNote ? ['tags', 'dateFields', 'wifi', 'wifiSsid', 'wifiPassword', 'wifiSecurity', 'wifiHidden']
+            : type === BW_TYPE_LOGIN ? ['tags', 'dateFields']
+              : ['tags'];
   const own: Partial<Record<keyof typeof BW_OWN_FIELDS, string>> = {};
   const rest: BwField[] = [];
   for (const f of fields ?? []) {
@@ -671,13 +732,27 @@ function otherSites(passkeys: SitePasskey[], uris: string[]): string[] {
  * build does not know import hidden: the safe side for a value we cannot
  * classify.
  */
-function loginFields(fields: BwField[]): LoginField[] {
+function loginFields(fields: BwField[], dateFieldsRaw?: string): LoginField[] {
+  const dateIdx = new Set<number>();
+  if (dateFieldsRaw) {
+    try {
+      const parsed: unknown = JSON.parse(dateFieldsRaw);
+      if (Array.isArray(parsed)) {
+        for (const n of parsed) if (typeof n === 'number' && Number.isInteger(n)) dateIdx.add(n);
+      }
+    } catch {
+      // ignore malformed date field metadata
+    }
+  }
   const out: LoginField[] = [];
+  let idx = 0;
   for (const f of fields) {
     if (f.type === 3) continue;
     const value = f.value == null ? '' : String(f.value);
-    const type = f.type === 0 || f.type === 2 || f.type === undefined ? 'text' : 'hidden';
+    const isText = f.type === 0 || f.type === 2 || f.type === undefined;
+    const type = !isText ? 'hidden' : dateIdx.has(idx) ? 'date' : 'text';
     out.push(newLoginField(type, f.name ?? '', value));
+    idx++;
   }
   return out;
 }
@@ -704,43 +779,6 @@ function appendCustomFields(
   const suffix = lines.join('\n');
   if (!notes.trim()) return suffix;
   return notes + '\n\n' + suffix;
-}
-
-/**
- * Format a Bitwarden identity into readable plain text. Identities have
- * no PN equivalent, so we render them as a structured note the user can
- * reference or copy fields from.
- */
-export function formatIdentity(id: BwIdentity, itemNotes: string): string {
-  const lines: string[] = [];
-
-  // Personal details (matches Bitwarden's grouping order)
-  const nameParts = [id.title, id.firstName, id.middleName, id.lastName]
-    .filter(Boolean)
-    .join(' ');
-  if (nameParts) lines.push(`Name: ${nameParts}`);
-  if (id.username) lines.push(`Username: ${id.username}`);
-  if (id.company) lines.push(`Company: ${id.company}`);
-
-  // Identification
-  if (id.ssn) lines.push(`SSN: ${id.ssn}`);
-  if (id.passportNumber) lines.push(`Passport: ${id.passportNumber}`);
-  if (id.licenseNumber) lines.push(`License: ${id.licenseNumber}`);
-
-  // Contact information
-  if (id.email) lines.push(`Email: ${id.email}`);
-  if (id.phone) lines.push(`Phone: ${id.phone}`);
-  const addrParts = [id.address1, id.address2, id.address3].filter(Boolean);
-  if (addrParts.length > 0) lines.push(`Address: ${addrParts.join(', ')}`);
-  const locParts = [id.city, id.state, id.postalCode, id.country].filter(Boolean);
-  if (locParts.length > 0) lines.push(`Location: ${locParts.join(', ')}`);
-
-  if (itemNotes) {
-    if (lines.length > 0) lines.push('');
-    lines.push(itemNotes);
-  }
-
-  return lines.join('\n');
 }
 
 function isoOrNow(s: string | undefined | null): string {

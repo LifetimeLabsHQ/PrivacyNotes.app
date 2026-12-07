@@ -283,7 +283,7 @@ export function UpgradeModal({ onClose, pubkey, onCheckoutComplete, onGraduateLo
  *  zen preview behind the window and the theme builder's return after it. */
 export type UpgradeTrigger =
   | 'lock' | 'protect' | 'history' | 'devices' | 'graph' | 'zen' | 'theme' | 'storage'
-  | 'fileSize' | 'folders' | 'looks' | 'noteIcon' | 'spaces' | 'formatBar' | 'totp' | 'replace' | 'passphrase' | 'alerts' | 'vaultFiles' | 'cli' | 'browsers' | 'smartConnections' | 'ocr' | 'translate' | 'cleanup' | 'pdfEdit' | null;
+  | 'fileSize' | 'folders' | 'looks' | 'noteIcon' | 'spaces' | 'formatBar' | 'totp' | 'replace' | 'passphrase' | 'alerts' | 'vaultFiles' | 'cli' | 'browsers' | 'smartConnections' | 'ocr' | 'translate' | 'cleanup' | 'pdfEdit' | 'templates' | 'persona' | null;
 
 // The Pro mark lives in proMark.tsx, a leaf the UI parts import without this
 // window and its billing code.

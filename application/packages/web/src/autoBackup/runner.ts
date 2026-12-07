@@ -226,7 +226,7 @@ async function buildChecked(
   const s = d.settings();
   const { type } = getAutoBackup().config;
   if (type === 'text') {
-    const bytes = ex.buildEncryptedTextBackup(rows, key, s.folders, s.itemStyles, s.customThemes, s.factors, s.customHabits, s.customIcons);
+    const bytes = ex.buildEncryptedTextBackup(rows, key, s.folders, s.itemStyles, s.customThemes, s.factors, s.customHabits, s.customIcons, s.spaceSlots);
     if (decodeBackup(bytes, key).notes.length !== rows.length) throw new RunFailure('seal');
     return { bytes, missing: [] };
   }

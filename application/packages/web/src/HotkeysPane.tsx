@@ -1,7 +1,8 @@
 /**
  * Settings > Hotkeys: the app's keys on the Typing tab, the drawing canvas's
- * keys on the Drawing tab, the same split as Settings > Toolbar. Touch-only
- * devices never show the pane. In-app rows translate; only the printable
+ * keys on the Drawing tab, the same split as Settings > Toolbar, plus the
+ * Ninja overview tab. Touch-only devices skip the keyboard shortcut tabs and
+ * show the Ninja overview directly. In-app rows translate; only the printable
  * cheat sheet stays in English.
  */
 import type { ReactNode } from 'react';
@@ -9,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard, Printer, Scribble, TextT } from './icons';
 import { NinjaIcon } from './NinjaIcon';
 import { NinjaActionsTab } from './NinjaGuideTab';
+import { isTouchOnly } from './touchOnly';
 import { marketingHomeHref, siteHref } from './siteLinks';
 import { DRAWING_HOTKEY_GROUPS, HOTKEY_GROUPS } from './hotkeysData';
 import { HotkeyGroups } from './HotkeyGroups';
@@ -98,10 +100,20 @@ export function HotkeysPane({
   onOpenCalendarNinja?: () => void;
 }) {
   const { t } = useTranslation('notes');
+  const touchOnly = isTouchOnly();
   const [tab, setTab] = usePaneTab<Tab>(
     'hotkeys',
-    initialTab === 'drawing' ? 'drawing' : initialTab === 'ninja' ? 'ninja' : 'typing',
+    touchOnly ? 'ninja' : initialTab === 'drawing' ? 'drawing' : initialTab === 'ninja' ? 'ninja' : 'typing',
   );
+  if (touchOnly) {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col text-pn">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 text-body" data-setting="hotkeys.ninja">
+          <NinjaActionsTab onOpenQuickAdd={onOpenTasksNinja} onOpenQuickEvents={onOpenCalendarNinja} />
+        </div>
+      </div>
+    );
+  }
   const tabs: { id: Tab; setting: string; label: string; icon: ReactNode }[] = [
     { id: 'typing', setting: 'hotkeys.typing', label: t('settings:appearance.toolbarTabTyping'), icon: <TextT aria-hidden="true" /> },
     { id: 'drawing', setting: 'hotkeys.drawing', label: t('newMenu.drawing'), icon: <Scribble aria-hidden="true" /> },

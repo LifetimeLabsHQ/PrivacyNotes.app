@@ -32,6 +32,10 @@
       "configured": "Pamięć zapełniona. Części notatek nie udało się zsynchronizować. Zwolnij miejsce lub dokup pamięć.",
       "unconfigured": "Pamięć zapełniona. Części notatek nie udało się zsynchronizować. Zwolnij miejsce, usuwając część notatek."
     },
+    "itemLimit": {
+      "free": "Osiągnięto limit pozycji ({{freeLimit}} pozycji). Niektórych nowych pozycji nie udało się zsynchronizować. Opróżnij kosz, usuń pozycje lub przejdź na Pro, aby mieć do {{proLimit}} pozycji.",
+      "pro": "Osiągnięto limit pozycji ({{proLimit}} pozycji). Niektórych nowych pozycji nie udało się zsynchronizować. Opróżnij kosz lub usuń pozycje na zawsze, aby zwolnić miejsca."
+    },
     "deletedSpace": "Miejsce po usuniętych plikach wraca mniej więcej dzień po ich usunięciu.",
     "manageStorage": "Zarządzaj pamięcią",
     "viewUsage": "Zobacz zużycie"

@@ -27,7 +27,7 @@ declare global {
 
 export const CLEAR_CLIPBOARD_CHOICES = [0, 10, 20, 30, 60, 120, 300] as const;
 export type ClearClipboardSeconds = (typeof CLEAR_CLIPBOARD_CHOICES)[number];
-export const DEFAULT_CLEAR_CLIPBOARD: ClearClipboardSeconds = 30;
+export const DEFAULT_CLEAR_CLIPBOARD: ClearClipboardSeconds = 60;
 
 const CLEAR_CLIPBOARD_KEY = 'privacynotes.clearClipboard';
 
@@ -92,6 +92,18 @@ async function writeSecretNative(text: string, clearAfterSecs: number): Promise<
   }
 }
 
+/**
+ * A secret's copy (a Vault secret, the recovery phrase, the 2FA key): on a
+ * native build through the OS pasteboard, marked and cleared after the
+ * chosen timeout; on web, or when the native write fails, a plain write.
+ * `build` is for tests only.
+ */
+export function copySecretText(text: string, build?: string): Promise<void> {
+  return clearClipboardSupported(build)
+    ? writeSecretNative(text, getClearClipboard()).then((ok) => (ok ? undefined : navigator.clipboard.writeText(text)))
+    : navigator.clipboard.writeText(text);
+}
+
 export type CopyFn = (text: string, label: string, opts?: { secret?: boolean }) => void;
 
 export function useCopyToClipboard() {
@@ -99,9 +111,7 @@ export function useCopyToClipboard() {
   const [copied, setCopied] = useState<string | null>(null);
 
   const copy: CopyFn = useCallback((text: string, label: string, opts?: { secret?: boolean }) => {
-    const write = opts?.secret && clearClipboardSupported()
-      ? writeSecretNative(text, getClearClipboard()).then((ok) => (ok ? undefined : navigator.clipboard.writeText(text)))
-      : navigator.clipboard.writeText(text);
+    const write = opts?.secret ? copySecretText(text) : navigator.clipboard.writeText(text);
     write.then(() => {
       setCopied(label);
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);

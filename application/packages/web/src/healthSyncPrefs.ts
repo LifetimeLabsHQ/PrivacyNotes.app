@@ -20,6 +20,11 @@ export interface HealthSyncPrefs {
   lastSyncAt?: string;
   lastSyncDay?: string;
   initialBackfillDone?: boolean;
+  /** True when the last completed full-cursor sync read zero values across all enabled metrics. */
+  lastReadEmpty?: boolean;
+  /** Days (ISO dates, sorted, never a health value) that full passes kept back because
+   *  another writer's untouched synced value differs from Health: the takeover offer. */
+  otherWriterDays?: string[];
 }
 
 const DEFAULT_PREFS: HealthSyncPrefs = {
@@ -36,6 +41,17 @@ function notify(): void {
   for (const fn of listeners) fn();
 }
 
+function isIsoDay(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+/** Valid days only, unique and sorted; undefined when none is left. */
+function cleanDays(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const days = [...new Set(v.filter(isIsoDay))].sort();
+  return days.length > 0 ? days : undefined;
+}
+
 function parsePrefs(raw: string | null): HealthSyncPrefs {
   if (!raw) return DEFAULT_PREFS;
   try {
@@ -49,10 +65,13 @@ function parsePrefs(raw: string | null): HealthSyncPrefs {
       metrics,
     };
     if (typeof parsed.lastSyncAt === 'string') out.lastSyncAt = parsed.lastSyncAt;
-    if (typeof parsed.lastSyncDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.lastSyncDay)) {
+    if (isIsoDay(parsed.lastSyncDay)) {
       out.lastSyncDay = parsed.lastSyncDay;
     }
     if (parsed.initialBackfillDone === true) out.initialBackfillDone = true;
+    if (parsed.lastReadEmpty === true) out.lastReadEmpty = true;
+    const otherWriterDays = cleanDays(parsed.otherWriterDays);
+    if (otherWriterDays) out.otherWriterDays = otherWriterDays;
     return out;
   } catch {
     return DEFAULT_PREFS;
@@ -73,12 +92,15 @@ export function readHealthSyncPrefs(): HealthSyncPrefs {
 }
 
 function writeHealthSyncPrefs(next: HealthSyncPrefs): void {
+  const otherWriterDays = cleanDays(next.otherWriterDays);
   const clean: HealthSyncPrefs = {
     enabled: next.enabled === true,
     metrics: [...new Set(next.metrics.filter((m) => HEALTH_METRIC_SET.has(m)))],
     ...(next.lastSyncAt ? { lastSyncAt: next.lastSyncAt } : {}),
-    ...(next.lastSyncDay && /^\d{4}-\d{2}-\d{2}$/.test(next.lastSyncDay) ? { lastSyncDay: next.lastSyncDay } : {}),
+    ...(isIsoDay(next.lastSyncDay) ? { lastSyncDay: next.lastSyncDay } : {}),
     ...(next.initialBackfillDone ? { initialBackfillDone: true } : {}),
+    ...(next.lastReadEmpty ? { lastReadEmpty: true } : {}),
+    ...(otherWriterDays ? { otherWriterDays } : {}),
   };
   const serialized = JSON.stringify(clean);
   cached = clean;

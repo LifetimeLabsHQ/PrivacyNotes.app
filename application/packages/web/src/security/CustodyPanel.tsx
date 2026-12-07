@@ -9,7 +9,7 @@ import { SectionEyebrow, SETTINGS_HELP } from '../settingsUI';
 import { isDemoMode } from '../demo';
 import { MfaCancelledError } from '../mfaStep';
 import { useAccountLogins } from '../accountLogins';
-import { Button, Callout, FeedbackButton, StatusLine } from '../ui';
+import { Button, ButtonRow, Callout, FeedbackButton, StatusLine } from '../ui';
 
 type Mode = 'custodial' | 'self-custody';
 
@@ -422,7 +422,7 @@ export function CustodyPanel({ phrase, onReleaseCheckChange, onOpenConnectedAcco
               strings - see PrivacyLadder.tsx. The row is @xl like the
               cards above it, so the pane's width decides, not the
               viewport's. */}
-          <div className="grid grid-cols-1 @xl:grid-cols-2 gap-2">
+          <ButtonRow>
             <Button
               action="save"
               variant="primary"
@@ -455,7 +455,7 @@ export function CustodyPanel({ phrase, onReleaseCheckChange, onOpenConnectedAcco
                 className={`transition-transform ${ladderOpen ? 'rotate-180' : ''}`}
               />
             </Button>
-          </div>
+          </ButtonRow>
 
           {ladderOpen && <PrivacyLadder id="pn-custody-ladder" />}
       </>

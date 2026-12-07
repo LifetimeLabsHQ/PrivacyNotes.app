@@ -728,7 +728,7 @@ export function commitLocalDoors(
   if (!ours) {
     // Nothing of the prepared record is ours to store or remove now.
   } else if (prepared.biometric === 'remove') {
-    E().removeBiometricCredential();
+    E().removeBiometricCredential('phrase-change');
   } else if (prepared.biometric) {
     let stands = false;
     try {
@@ -736,7 +736,7 @@ export function commitLocalDoors(
     } catch {
       stands = false;
     }
-    if (!stands) E().removeBiometricCredential();
+    if (!stands) E().removeBiometricCredential('phrase-change');
   }
   markHandoverCommitted();
 }

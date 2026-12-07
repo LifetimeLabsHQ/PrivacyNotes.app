@@ -83,9 +83,11 @@ export function SleepPill({
       readOnly={readOnly}
     >
       <div className="flex flex-col gap-4 max-w-[420px]">
-        <div>
+        {/* The hours and minutes steppers sit side by side from 16rem; under it
+            (the narrowest list pane) they stack, so neither number runs under a button. */}
+        <div className="@container">
           <PanelQuestion>{t('sleep.hoursLabel')}</PanelQuestion>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 @[16rem]:grid-cols-2 gap-2">
             <NumberStepper
               value={night?.h ?? null}
               onChange={(h) => writeTime({ h })}

@@ -1,4 +1,5 @@
 import type { CustomHabitDef } from './habitList';
+import type { RegisterMap } from './registers';
 import { DEFAULT_STORE as DEFAULT_LIST_PREFS_STORE, type ScopedListPrefsStore, type ListPrefsStore } from './listPrefs';
 import { defaultTrackerSettings, type FactorDef, type TrackerSettings, type MedicationTemplate } from './trackerTypes';
 import type { CheckedTaskStyle, ColorTheme, LineSpacing, NestedNumbers } from './theme';
@@ -16,6 +17,7 @@ import type { CalendarFeeds } from './calendarFeeds';
 import type { FormatBarSetting } from './formatBar';
 import type { DashboardSetting } from './dashboard/dashboardLayout';
 import type { PinnedTabsSetting } from './pinnedTabs';
+import type { DefaultTemplatesSetting } from './templates/defaultTemplates';
 import { defaultPwGen, type PwGen } from './passwordGen';
 import { defaultPageNumbers, type PageNumbersSetting } from './pageNumbers';
 import type { TaskCheckboxEffectChoice } from './checkboxEffectsCatalog';
@@ -233,6 +235,12 @@ export type UserSettings = {
    */
   checkedTaskStyle: CheckedTaskStyle;
   /**
+   * Whether ticking a task stamps a `:done[YYYY-MM-DD HH:MM]` ("Done today")
+   * chip onto the line (GitHub #1080). On by default; unticking always clears
+   * any existing stamp.
+   */
+  taskDoneStamp: boolean;
+  /**
    * The folder the command line `privacynotes` saves into (Settings > CLI),
    * or null while that is off. A folder id that no longer exists reads as
    * off. Spec: docs/internal/plans/agent-cli.md (C4)
@@ -279,10 +287,16 @@ export type UserSettings = {
    */
   dmsWipesStorage?: boolean;
   /**
-   * Whether the Personal and Work spaces are on (Pro). On by default; off
-   * shows every item and hides the switch. Spec: docs/internal/specs/spaces.md
+   * Whether Spaces are on (Pro). On by default; off shows every item and
+   * hides the switch. Spec: docs/internal/specs/spaces.md
    */
   spaces: boolean;
+  /**
+   * Per-slot configuration (`<slot>.on`, `<slot>.name`, `<slot>.icon`) for the
+   * 6 fixed spaces (`personal`, `work`, `s1`-`s4`). Merged per register at
+   * every sync point (`spaces.ts`). Spec: docs/internal/specs/spaces.md
+   */
+  spaceSlots: RegisterMap;
   /**
    * Legacy field - kept for sync compat but no longer used.
    * PIN-protect is always off on creation; users toggle per-item.
@@ -322,6 +336,7 @@ export type UserSettings = {
    * Auto-delete trashed notes older than this many days. Runs
    * client-side on app load (server can't see trashed status -
    * it's inside the encrypted payload). 0 = disabled. Default 30.
+   * Hydration keeps only 0 or a whole number of 30 or more.
    */
   autoDeleteTrashDays: number;
   /**
@@ -591,6 +606,12 @@ export type UserSettings = {
    */
   pinnedTabs: PinnedTabsSetting;
   /**
+   * Default template id per target type (`note`, `task`, `journal`, `event`),
+   * synced as a stamped register map merged at every sync point.
+   * Spec: docs/internal/specs/templates.md (section 2.3)
+   */
+  defaultTemplates: DefaultTemplatesSetting;
+  /**
    * Whether a note takes its folder or tag color as its background: the open
    * note, its list row and its grid tile. One switch for all notes, synced
    * like the theme.
@@ -739,6 +760,13 @@ export type UserSettings = {
    * preferred password shape follows them across devices.
    */
   pwGen: PwGen;
+  /**
+   * The country the next new persona starts on: the last one chosen, as a
+   * two-letter code, `''` until one is. Sealed and synced like the rest of
+   * the blob, so it follows the account to each device.
+   * Spec: docs/contrib/personas.md (section 16.6)
+   */
+  personaCountry: string;
 };
 
 /** How a checklist responds when an item is checked or unchecked. */
@@ -771,6 +799,7 @@ export function defaultSettings(): UserSettings {
     taskConfetti: true,
     taskCheckboxEffects: ['random'],
     checkedTaskStyle: 'fade-strike',
+    taskDoneStamp: true,
     agentFolder: null,
     typedSymbols: false,
     linkSuggestions: true,
@@ -778,6 +807,7 @@ export function defaultSettings(): UserSettings {
     confirmTrash: true,
     confirmArchive: true,
     spaces: true,
+    spaceSlots: {},
     autoProtectLogins: false,
     pinSalt: null,
     pinHash: null,
@@ -826,6 +856,7 @@ export function defaultSettings(): UserSettings {
     formatBar: {},
     dashboard: {},
     pinnedTabs: {},
+    defaultTemplates: {},
     // Spec: docs/internal/specs/folder-tag-icons.md (decision D10, on)
     tintNotes: true,
     // Spec: docs/internal/specs/note-color-style.md (decision N5, accent)
@@ -852,6 +883,7 @@ export function defaultSettings(): UserSettings {
     customHabits: [],
     settingsRev: 0,
     pwGen: defaultPwGen(),
+    personaCountry: '',
   };
 }
 

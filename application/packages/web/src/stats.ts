@@ -55,7 +55,7 @@ function wordsOf(n: LocalNote): number {
   return words;
 }
 
-const isAlive = (n: LocalNote) => n.deleted === 0 && n.trashed === 0;
+const isAlive = (n: LocalNote) => n.deleted === 0 && n.trashed === 0 && n.type !== 'template';
 
 /** The list footer's counts over the rows a view lists. Trash lists trashed
  *  notes, so only a hard-deleted tombstone is skipped here. A row behind a

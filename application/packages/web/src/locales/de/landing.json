@@ -23,10 +23,11 @@
   "hero": {
     "badge": "Open Source, prüfbar",
     "headline": "<rotate /><br />Eine App.<stroke>Verschlüsselt.</stroke>",
-    "headlineSr": "Deine Notizen, Aufgaben, Passwörter, SSH-Schlüssel, Kreditkarten, Tagebuch, Stimmung, Medikamente, Dateien, Kalender, Kontakte, Lesezeichen, Web-Clipper und Markdown. Eine App. Verschlüsselt.",
+    "headlineSr": "Deine Notizen, Aufgaben, Canvases, Passwörter, SSH-Schlüssel, Kreditkarten, Tagebuch, Stimmung, Medikamente, Dateien, Kalender, Kontakte, Lesezeichen, Web-Clipper und Markdown. Eine App. Verschlüsselt.",
     "rotate": {
       "notes": "Deine <w>Notizen</w>.",
       "tasks": "Deine <w>Aufgaben</w>.",
+      "canvas": "Dein <w>Canvas</w>.",
       "vault": "Deine <w>Passwörter</w>.",
       "sshKeys": "Deine <w>SSH-Schlüssel</w>.",
       "cards": "Deine <w>Kreditkarten</w>.",
@@ -40,7 +41,7 @@
       "clipper": "Dein <w>Web-Clipper</w>.",
       "markdown": "Dein <w>Markdown</w>."
     },
-    "subhead": "Notizen, Aufgaben, Passwörter, Tagebuch, Dateien, Kalender, Kontakte und Lesezeichen, mit Stimmungs- und Medikamenten-Tracking. Eine private App.",
+    "subhead": "Notizen, Aufgaben, Canvases, Passwörter, Tagebuch, Dateien, Kalender, Kontakte und Lesezeichen, mit Stimmungs- und Medikamenten-Tracking. Eine private App.",
     "tryDemo": "Demo ausprobieren",
     "microcopy": "Für immer kostenlos. Keine Kreditkarte. Anmeldung mit Google, Apple, GitHub oder einfach einer Wiederherstellungsphrase.",
     "alreadyHaveVault": "Du hast schon einen Tresor? Anmelden",
@@ -106,7 +107,75 @@
     },
     "mood": {
       "insight": "Die besten Tage folgen auf 7 h Schlaf"
+    },
+    "canvas": {
+      "meta": "Mindmap · 5 Knoten",
+      "root": "Lissabon-Reise",
+      "b1": "Routen",
+      "b2": "Essen",
+      "b3": "Packen",
+      "b4": "Karten",
+      "step1": "Daten wählen",
+      "step2": "Unterkunft buchen",
+      "step3": "Koffer packen"
+    },
+    "spaces": {
+      "label": "Aktiver Bereich"
     }
+  },
+  "canvas": {
+    "tileBlurb": "Mindmaps, Flussdiagramme, Boards, Moodboards, Excalidraw-Zeichnungen und freihändige Kritzeleien. Verschlüsselt auf deinem Gerät, durchsuchbar und in jedem Tarif kostenlos.",
+    "modesLabel": "Vorschaumodi für Canvases",
+    "freeBadge": "In jedem Tarif kostenlos",
+    "mindRoot": "Launch-Plan",
+    "mindBranch1": "UX",
+    "mindBranch2": "Doku",
+    "mindBranch3": "QA",
+    "mindBranch4": "Release",
+    "flowStart": "Neue Idee",
+    "flowCheck": "Umfang klar?",
+    "flowYes": "Bauen",
+    "flowNo": "Erst skizzieren",
+    "moodNoteTitle": "Warmes Papier",
+    "moodNoteBody": "Weiche Tinte, klare Kanten, ruhiger Kontrast.",
+    "moodTask1": "Palette wählen",
+    "moodTask2": "Dunkelmodus testen",
+    "moodDoodleLabel": "Freihand"
+  },
+  "spaces": {
+    "tileName": "Mehrere Bereiche",
+    "tileBlurb": "Teile deine Bibliothek in bis zu 6 anpassbare Bereiche mit eigenen Namen, Symbolen, gefilterten Kalendern und Farbdesigns. Eine verschlüsselte Bibliothek, immer eine Ansicht auf einmal.",
+    "switcherLabel": "Vorschau eines Bereichs",
+    "chipSix": "Bis zu 6 Bereiche",
+    "chipIcons": "Eigene Symbole",
+    "chipThemes": "Designs pro Bereich",
+    "chipCalendars": "Gefilterte Kalender",
+    "chipHide": "Ausblenden ohne Löschen",
+    "chipOneKey": "Eine verschlüsselte Bibliothek",
+    "study": "Studium",
+    "sideProject": "Nebenprojekt",
+    "foldersLabel": "Sichtbare Ordner",
+    "calendarLabel": "Kalenderfilter",
+    "themeLabel": "Design des Bereichs",
+    "footerNote": "Dieselbe verschlüsselte Bibliothek · Ansichtsfilter in Pro",
+    "allFolders": "Zuhause, Rezepte, Q4-Launch, Kunden, Lesen, Lissabon",
+    "allEvent": "Alle abonnierten Kalender + Bereichspunkte",
+    "allTheme": "Standarddesign",
+    "personalFolders": "Zuhause, Rezepte, Ohne Ordner",
+    "personalEvent": "Zahnarzt · 09:30",
+    "personalTheme": "Warmes Creme",
+    "workFolders": "Q4-Launch, Kunden, Rechnungen",
+    "workEvent": "Team-Sync · 14:00",
+    "workTheme": "Schieferblau",
+    "studyFolders": "Biologie, Karteikarten, Arbeiten",
+    "studyEvent": "Laborseminar · 11:00",
+    "studyTheme": "Waldgrün",
+    "sideProjectFolders": "Roadmap, Skizzen, Releases",
+    "sideProjectEvent": "Beta-Stand · Fr",
+    "sideProjectTheme": "Bernsteinpapier",
+    "travelFolders": "Lissabon, Flüge, Packen",
+    "travelEvent": "Flug · Fr 08:40",
+    "travelTheme": "Ozeantürkis"
   },
   "announcement": {
     "ossText": "Jetzt Open Source: der komplette Client-Code. Web, Desktop und Mobile.",
@@ -136,6 +205,24 @@
     "sampleTask2": "Blogbeitrag entwerfen",
     "sampleTag": "#basteln",
     "saving": "Wird gespeichert"
+  },
+  "sweep": {
+    "kicker": "Vorher und nachher",
+    "heading": "20 Big-Tech-Apps. Oder EINE.",
+    "sub": "Scroll weiter, um sie in den Papierkorb zu fegen.",
+    "countApps_other": "{{count}} Apps",
+    "trashCount": "Papierkorb ({{count}})",
+    "afterBody": "Eine App statt zwanzig, verschlüsselt auf deinem Gerät. Für immer kostenlos oder einmal Pro.",
+    "afterBadge": "20 Big-Tech-Apps in den Papierkorb verschoben",
+    "running_other": "{{count}} Apps laufen",
+    "trashAria": "Vorher-nachher-Vorschau umschalten",
+    "catBackups": "Backups",
+    "catPdf": "PDF-Editor",
+    "catPageScan": "Seitenscan",
+    "catVoice": "Sprachnotizen",
+    "catGpx": "GPX-Routen",
+    "running_one": "{{count}} App läuft",
+    "countApps_one": "{{count}} App"
   },
   "cli": {
     "kicker": "PrivacyNotes CLI, für KI-Agenten",
@@ -353,7 +440,7 @@
   },
   "pricing": {
     "freeSubLabel": "Keine Kreditkarte nötig, kein Zeitlimit.",
-    "freeAllPillars": "Notizen, Aufgaben, Passwörter, Tagebuch, Dateien, Kalender, Kontakte und Lesezeichen, mit Stimmungs- und Medikamenten-Tracking",
+    "freeAllPillars": "Notizen, Aufgaben, Canvases, Passwörter, Tagebuch, Dateien, Kalender, Kontakte und Lesezeichen, mit Stimmungs- und Medikamenten-Tracking",
     "freeSync": "Sync über 2 Geräte",
     "freeVault": "50 MB Speicher, bis 5 MB pro Datei",
     "freeImport": "Import und Export, darunter Keep und Obsidian",
@@ -444,10 +531,13 @@
     "usKicker": "Alles in einer App, auf deinem Gerät verschlüsselt.",
     "usFreeBig": "für immer kostenlos",
     "usProOnce": "einmalig, für immer deins",
-    "usProLine": "Jedes Gerät, 50 Versionen jeder Notiz, PIN-geschützte Notizen, Einblicke ins Wohlbefinden und 1 GB Speicher (20x kostenlos). Mehr Platz ab ${{price}} im Jahr, das Einzige, was wir jährlich abrechnen."
+    "usProLine": "Jedes Gerät, bis zu 6 anpassbare Bereiche, 50 Versionen jeder Notiz, PIN-geschützte Notizen, Einblicke ins Wohlbefinden und 1 GB Speicher (20x kostenlos). Mehr Platz ab ${{price}} im Jahr, das Einzige, was wir jährlich abrechnen."
   },
   "extras": {
     "kicker": "Und außerdem",
+    "canvasBoards": "Mindmaps, Flussdiagramme & Boards",
+    "freehandDoodles": "Zeichnungen & freihändige Kritzeleien",
+    "multipleSpaces": "Bis zu 6 anpassbare Bereiche",
     "fileVault": "Verschlüsselter Dateitresor",
     "passwordVault": "Passwort-Tresor",
     "cardStorage": "Kreditkarten-Speicher",

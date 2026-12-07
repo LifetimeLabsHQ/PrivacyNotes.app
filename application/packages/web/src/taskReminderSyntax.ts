@@ -412,6 +412,27 @@ export function nextTaskReminder(r: TaskReminder, completedOn: string): TaskRemi
   return next;
 }
 
+/**
+ * Reschedule a task reminder's due date to `targetDay`, preserving its time,
+ * repeat rule, and start-to-due span length. Any separate `alertDay` offset is
+ * shifted along; if it would still fall before `targetDay` (already in the
+ * past), it snaps to `targetDay` so the alert fires on the new due day.
+ */
+export function moveTaskReminderToDay(r: TaskReminder, targetDay: string): TaskReminder {
+  const next: TaskReminder = { ...r, day: targetDay };
+  if (r.start && r.start < r.day) {
+    const span = dayNumber(r.day) - dayNumber(r.start);
+    next.start = shiftDay(targetDay, -span);
+  }
+  if (r.time && r.alertDay && r.alertDay !== r.day) {
+    const offset = dayNumber(r.alertDay) - dayNumber(r.day);
+    const shifted = shiftDay(targetDay, offset);
+    if (shifted > targetDay) next.alertDay = shifted;
+    else delete next.alertDay;
+  }
+  return next;
+}
+
 /** Quick-pick quiet date presets (Today, Tomorrow, Next week). */
 export function taskDatePresets(
   now: Date = new Date(),

@@ -9,6 +9,7 @@
  *
  * Spec: docs/internal/specs/calendar-pillar-spec.md (section 14)
  */
+import { feedLookKey, setItemLook, type ItemStyles } from './itemStyles';
 import {
   mergeRegisterMaps,
   newRegisterId,
@@ -87,4 +88,32 @@ export function feedIdOf(id: string): string | null {
   if (!isFeedItemId(id)) return null;
   const end = id.lastIndexOf(':');
   return end > ITEM_PREFIX.length ? id.slice(ITEM_PREFIX.length, end) : null;
+}
+
+// ── Pause / active toggle (#1106) ──────────────────────────────────────
+
+const FEED_PAUSED = '1';
+
+/** Whether a subscribed calendar is paused: hidden from calendars and skipped
+ *  by background fetches while keeping its URL, icon, color and space intact.
+ *  Stored as a `paused` register under `c:<feedId>` in `itemStyles`, so it
+ *  syncs per-feed and older builds keep it untouched.
+ *  Spec: docs/internal/specs/calendar-pillar-spec.md (section 14) */
+export function feedPaused(styles: ItemStyles, feedId: string): boolean {
+  return styles[feedLookKey(feedId)]?.paused?.v === FEED_PAUSED;
+}
+
+/** Pause or resume a subscribed calendar. Active is a reset (null) so the
+ *  map only carries a register for calendars the person paused or resumed. */
+export function setFeedPaused(styles: ItemStyles, feedId: string, paused: boolean): ItemStyles {
+  const key = feedLookKey(feedId);
+  if (!paused && !styles[key]?.paused) return styles;
+  return setItemLook(styles, key, { paused: paused ? FEED_PAUSED : null });
+}
+
+/** Pause or resume several subscribed calendars in one settings write. */
+export function setFeedsPaused(styles: ItemStyles, feedIds: readonly string[], paused: boolean): ItemStyles {
+  let next = styles;
+  for (const id of feedIds) next = setFeedPaused(next, id, paused);
+  return next;
 }

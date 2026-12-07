@@ -101,7 +101,8 @@
     "foundPhotos_one": "Na import je {{count}} fotka.",
     "foundPhotos_few": "Na import sú {{count}} fotky.",
     "foundPhotos_other": "Na import je {{count}} fotiek.",
-    "backupUseRestore": "Toto je záloha PrivacyNotes. Obnov ju v Nastavenia > Zálohovanie > Obnova > Úplná záloha (.zip), aby sa tvoje poznámky spárovali podľa identifikátora a tvoje položky trezora zostali v Trezore."
+    "backupUseRestore": "Toto je záloha PrivacyNotes. Obnov ju v Nastavenia > Zálohovanie > Obnova > Úplná záloha (.zip), aby sa tvoje poznámky spárovali podľa identifikátora a tvoje položky trezora zostali v Trezore.",
+    "partLeftOut": "Súbor {{file}} bol väčší, ako import dokáže prijať, preto sa jeho časť vynechala."
   },
   "upnote": {
     "perNoteMarkdownWarning": "Toto je export jednotlivých poznámok z UpNote do Markdownu. Zachová text, zoznamy, tabuľky, kód, matematiku, odkazy, obrázky a prílohy - UpNote však pred zápisom zjednoduší callouty, farby textu, zarovnanie a dolný či horný index a neprenesie zápisníky, pripnutia ani pôvodné dátumy. Na telefóne zachová toto formátovanie „Export to HTML“; na počítači zachová všetko Settings > Backup.",
@@ -469,9 +470,12 @@
     "importedSshKeys_one": "{{count}} SSH kľúč sa naimportoval ako položka trezora.",
     "importedSshKeys_few": "{{count}} SSH kľúče sa naimportovali ako položky trezora.",
     "importedSshKeys_other": "{{count}} SSH kľúčov sa naimportovalo ako položky trezora.",
-    "convertedIdentities_one": "{{count}} identita sa previedla na poznámku (PrivacyNotes nemá typ identita).",
-    "convertedIdentities_few": "{{count}} identity sa previedli na poznámky (PrivacyNotes nemá typ identita).",
-    "convertedIdentities_other": "{{count}} identít sa previedlo na poznámky (PrivacyNotes nemá typ identita).",
+    "importedIdentities_one": "Importovaná {{count}} identita ako položka trezora.",
+    "importedIdentities_few": "Importované {{count}} identity ako položky trezora.",
+    "importedIdentities_other": "Importovaných {{count}} identít ako položiek trezora.",
+    "importedWifis_one": "Importovaná {{count}} sieť Wi-Fi ako položka trezora.",
+    "importedWifis_few": "Importované {{count}} siete Wi-Fi ako položky trezora.",
+    "importedWifis_other": "Importovaných {{count}} sietí Wi-Fi ako položiek trezora.",
     "keptLoginFields_one": "{{count}} vlastné pole prihlasovacích údajov zostalo ako vlastné pole.",
     "keptLoginFields_few": "{{count}} vlastné polia prihlasovacích údajov zostali ako vlastné polia.",
     "keptLoginFields_other": "{{count}} vlastných polí prihlasovacích údajov zostalo ako vlastné polia.",
@@ -879,7 +883,10 @@
     "aliasAddress": "Adresa aliasu",
     "keptAliases_one": "{{count}} alias hide-my-email sa zachoval ako poznámka so svojou adresou. Proton naň naďalej preposiela poštu, kým je tvoj účet Proton otvorený.",
     "keptAliases_few": "{{count}} aliasy hide-my-email sa zachovali ako poznámky so svojimi adresami. Proton na ne naďalej preposiela poštu, kým je tvoj účet Proton otvorený.",
-    "keptAliases_other": "{{count}} aliasov hide-my-email sa zachovalo ako poznámky so svojimi adresami. Proton na ne naďalej preposiela poštu, kým je tvoj účet Proton otvorený."
+    "keptAliases_other": "{{count}} aliasov hide-my-email sa zachovalo ako poznámky so svojimi adresami. Proton na ne naďalej preposiela poštu, kým je tvoj účet Proton otvorený.",
+    "wifiCsvLimited_one": "{{count}} sieť Wi-Fi pochádza z exportu CSV z Proton Pass, ktorý vynecháva SSID siete a typ zabezpečenia. Ak ich chceš preniesť tiež, exportuj v Proton Pass ako ZIP.",
+    "wifiCsvLimited_few": "{{count}} siete Wi-Fi pochádzajú z exportu CSV z Proton Pass, ktorý vynecháva SSID siete a typ zabezpečenia. Ak ich chceš preniesť tiež, exportuj v Proton Pass ako ZIP.",
+    "wifiCsvLimited_other": "{{count}} sietí Wi-Fi pochádza z exportu CSV z Proton Pass, ktorý vynecháva SSID siete a typ zabezpečenia. Ak ich chceš preniesť tiež, exportuj v Proton Pass ako ZIP."
   },
   "keepass": {
     "kdbxFile": "Toto je samotná databáza KeePass, ktorá je zamknutá. V KeePass alebo KeePassXC ju exportuj ako XML a potom importuj ten súbor.",

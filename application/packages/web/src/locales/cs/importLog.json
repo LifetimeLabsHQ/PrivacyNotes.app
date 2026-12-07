@@ -101,7 +101,8 @@
     "foundPhotos_one": "Nalezena {{count}} fotka k importu.",
     "foundPhotos_few": "Nalezeny {{count}} fotky k importu.",
     "foundPhotos_other": "Nalezeno {{count}} fotek k importu.",
-    "backupUseRestore": "Toto je záloha PrivacyNotes. Obnov ji v Nastavení > Záloha > Obnovit > Kompletní záloha (.zip), aby se tvoje poznámky spárovaly podle identifikátoru a tvoje položky trezoru zůstaly v Trezoru."
+    "backupUseRestore": "Toto je záloha PrivacyNotes. Obnov ji v Nastavení > Záloha > Obnovit > Kompletní záloha (.zip), aby se tvoje poznámky spárovaly podle identifikátoru a tvoje položky trezoru zůstaly v Trezoru.",
+    "partLeftOut": "Soubor {{file}} byl větší, než import zvládne, takže jeho část byla vynechána."
   },
   "upnote": {
     "perNoteMarkdownWarning": "Tohle je export Markdownu z UpNote po jednotlivých poznámkách. Zachová text, seznamy, tabulky, kód, matematiku, odkazy, obrázky a přílohy - ale UpNote před zápisem zploští callouty, barvy textu, zarovnání a dolní a horní index a nenese žádné poznámkové bloky, připnutí ani původní data. Na telefonu toto formátování zachová „Export to HTML“; na počítači zachová všechno Settings > Backup.",
@@ -469,9 +470,12 @@
     "importedSshKeys_one": "Naimportován {{count}} SSH klíč jako položka trezoru.",
     "importedSshKeys_few": "Naimportovány {{count}} SSH klíče jako položky trezoru.",
     "importedSshKeys_other": "Naimportováno {{count}} SSH klíčů jako položky trezoru.",
-    "convertedIdentities_one": "{{count}} identita se převedla na poznámku (PrivacyNotes nemá typ identity).",
-    "convertedIdentities_few": "{{count}} identity se převedly na poznámky (PrivacyNotes nemá typ identity).",
-    "convertedIdentities_other": "{{count}} identit se převedlo na poznámky (PrivacyNotes nemá typ identity).",
+    "importedIdentities_other": "Naimportováno {{count}} identit jako položky trezoru.",
+    "importedWifis_other": "Naimportováno {{count}} sítí Wi-Fi jako položky trezoru.",
+    "importedWifis_one": "Naimportována {{count}} síť Wi-Fi jako položka trezoru.",
+    "importedWifis_few": "Naimportovány {{count}} sítě Wi-Fi jako položky trezoru.",
+    "importedIdentities_one": "Naimportována {{count}} identita jako položka trezoru.",
+    "importedIdentities_few": "Naimportovány {{count}} identity jako položky trezoru.",
     "keptLoginFields_one": "Zachováno {{count}} vlastní pole přihlašovacího údaje jako vlastní pole.",
     "keptLoginFields_few": "Zachována {{count}} vlastní pole přihlašovacích údajů jako vlastní pole.",
     "keptLoginFields_other": "Zachováno {{count}} vlastních polí přihlašovacích údajů jako vlastní pole.",
@@ -879,7 +883,10 @@
     "aliasAddress": "Adresa aliasu",
     "keptAliases_one": "Zachován {{count}} alias hide-my-email jako poznámka s jeho adresou. Proton na něj dál přeposílá poštu, dokud máš účet u Protonu otevřený.",
     "keptAliases_few": "Zachovány {{count}} aliasy hide-my-email jako poznámky s jejich adresami. Proton na ně dál přeposílá poštu, dokud máš účet u Protonu otevřený.",
-    "keptAliases_other": "Zachováno {{count}} aliasů hide-my-email jako poznámky s jejich adresami. Proton na ně dál přeposílá poštu, dokud máš účet u Protonu otevřený."
+    "keptAliases_other": "Zachováno {{count}} aliasů hide-my-email jako poznámky s jejich adresami. Proton na ně dál přeposílá poštu, dokud máš účet u Protonu otevřený.",
+    "wifiCsvLimited_other": "{{count}} sítí Wi-Fi pochází z exportu CSV z Proton Pass, který vynechává SSID sítě a typ zabezpečení. Pokud chceš přenést i ty, exportuj v Proton Pass jako ZIP.",
+    "wifiCsvLimited_one": "{{count}} síť Wi-Fi pochází z exportu CSV z Proton Pass, který vynechává SSID sítě a typ zabezpečení. Pokud chceš přenést i ty, exportuj v Proton Pass jako ZIP.",
+    "wifiCsvLimited_few": "{{count}} sítě Wi-Fi pocházejí z exportu CSV z Proton Pass, který vynechává SSID sítě a typ zabezpečení. Pokud chceš přenést i ty, exportuj v Proton Pass jako ZIP."
   },
   "keepass": {
     "kdbxFile": "Tohle je samotná databáze KeePassu a ta je zamčená. V KeePassu nebo KeePassXC ji exportuj jako XML a pak naimportuj ten soubor.",

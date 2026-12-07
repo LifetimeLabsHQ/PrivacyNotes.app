@@ -10,6 +10,7 @@ import { AccentBar, HeadlineRule, SETTINGS_CARD, SETTINGS_CARD_REST, SETTINGS_EY
 import { PaneTabMemory } from './settingsPaneTab';
 import type { SettingsShellProps as Props } from './SettingsShell';
 import { Button, CloseButton, FIELD_CLASS, Kbd } from './ui';
+import { HideKeyboardButton } from './HideKeyboardButton';
 import { NO_TEXT_ASSIST } from './formFields';
 import { MAC_DRAG_PROPS } from './macTitlebar';
 import {
@@ -373,7 +374,10 @@ export function SettingsWindow({ categories, initialCategory, initialSetting, de
   }
 
   const closeButton = (
-    <CloseButton onClick={onClose} />
+    <>
+      <HideKeyboardButton />
+      <CloseButton onClick={onClose} />
+    </>
   );
 
   const sizeButtons = (

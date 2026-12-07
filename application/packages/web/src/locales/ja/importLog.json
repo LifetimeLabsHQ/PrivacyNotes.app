@@ -43,7 +43,8 @@
     "parsed": "解析中… {{done}} / {{total}}",
     "importedJournalEntries_other": "{{count}}件のエントリーを、それぞれ書かれた日の日付でジャーナルの記録として読み込みました。",
     "foundPhotos_other": "読み込む写真が{{count}}枚見つかりました。",
-    "backupUseRestore": "これはPrivacyNotesのバックアップです。ノートがIDで照合され、保管庫のアイテムが保管庫に残るように、設定 > バックアップ > 復元 > 完全バックアップ(.zip)から復元してください。"
+    "backupUseRestore": "これはPrivacyNotesのバックアップです。ノートがIDで照合され、保管庫のアイテムが保管庫に残るように、設定 > バックアップ > 復元 > 完全バックアップ(.zip)から復元してください。",
+    "partLeftOut": "{{file}}は読み込める上限を超えていたため、一部が含まれませんでした。"
   },
   "upnote": {
     "perNoteMarkdownWarning": "これはUpNoteのノート単位のMarkdown書き出しです。テキスト、リスト、表、コード、数式、リンク、画像、添付ファイルは保持されますが、UpNoteは書き出す前にコールアウト、文字色、配置、下付き・上付き文字を平らにし、ノートブック、ピン留め、元の日付も含めません。スマートフォンでは「Export to HTML」でその書式が保たれます。コンピューターでは Settings > Backup ですべてが保たれます。",
@@ -219,7 +220,8 @@
     "importedCards_other": "{{count}}件のカードを保管庫のアイテムとして読み込みました。",
     "importedSecureNotes_other": "{{count}}件のセキュアメモを読み込みました。",
     "importedSshKeys_other": "{{count}}件のSSH鍵を保管庫のアイテムとして読み込みました。",
-    "convertedIdentities_other": "{{count}}件のIDをノートに変換しました（PrivacyNotesにはIDの種類がありません）。",
+    "importedIdentities_other": "{{count}}件のID情報を保管庫の項目として読み込みました。",
+    "importedWifis_other": "{{count}}件のWi-Fiネットワークを保管庫の項目として読み込みました。",
     "keptLoginFields_other": "ログイン情報の{{count}}件のカスタムフィールドを、カスタム項目として保持しました。",
     "keptExtraUrls_other": "ログイン情報の追加のウェブサイト{{count}}件を保持しました。",
     "preservedCustomFields_other": "{{count}}件のカスタムフィールドをメモ欄に保持しました。",
@@ -429,7 +431,8 @@
     "encrypted": "このProton Passの書き出しファイルはPGPで暗号化されているため、読み取れません。もう一度書き出し、ZIPを選んでください。",
     "leftTrash_other": "ゴミ箱にある{{count}}件のアイテムを除外しました。",
     "aliasAddress": "エイリアスのアドレス",
-    "keptAliases_other": "{{count}}件のhide-my-emailエイリアスを、アドレス付きのノートとして保持しました。Protonアカウントが有効な間は、Protonがそのメールを引き続き転送します。"
+    "keptAliases_other": "{{count}}件のhide-my-emailエイリアスを、アドレス付きのノートとして保持しました。Protonアカウントが有効な間は、Protonがそのメールを引き続き転送します。",
+    "wifiCsvLimited_other": "{{count}}件のWi-Fiネットワークは Proton Pass のCSVエクスポートから取り込まれたため、ネットワークのSSIDとセキュリティの種類が含まれていません。これらも移すには、Proton Pass で ZIP としてエクスポートしてください。"
   },
   "keepass": {
     "kdbxFile": "これはKeePassのデータベースそのもので、ロックされています。KeePassまたはKeePassXCでXMLとして書き出し、そのファイルを読み込んでください。",

@@ -53,6 +53,26 @@ fn bridge_take() {}
 #[tauri::command]
 fn bridge_reply() {}
 
+fn call_from(
+    window: &tauri::WebviewWindow<tauri::test::MockRuntime>,
+    cmd: &str,
+    url: &str,
+) -> bool {
+    get_ipc_response(
+        window,
+        InvokeRequest {
+            cmd: cmd.into(),
+            callback: tauri::ipc::CallbackFn(0),
+            error: tauri::ipc::CallbackFn(1),
+            url: url.parse().unwrap(),
+            body: tauri::ipc::InvokeBody::default(),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        },
+    )
+    .is_ok()
+}
+
 fn call(window: &tauri::WebviewWindow<tauri::test::MockRuntime>, cmd: &str) -> bool {
     answer(window, cmd).is_ok()
 }
@@ -75,6 +95,10 @@ fn answer(
     )
 }
 
+fn test_context() -> tauri::Context<tauri::test::MockRuntime> {
+    tauri::generate_context!()
+}
+
 #[test]
 fn each_window_reaches_only_its_own_commands() {
     let app = mock_builder()
@@ -94,7 +118,7 @@ fn each_window_reaches_only_its_own_commands() {
             bridge_take,
             bridge_reply,
         ])
-        .build(tauri::generate_context!())
+        .build(test_context())
         .unwrap();
     let window = |label: &str| WebviewWindowBuilder::new(&app, label, WebviewUrl::App("index.html".into())).build().unwrap();
     let main = window("main");
@@ -149,4 +173,17 @@ fn each_window_reaches_only_its_own_commands() {
     assert!(!call(&about, "bridge_stop"));
     assert!(!call(&about, "bridge_take"));
     assert!(!call(&about, "bridge_reply"));
+}
+
+#[test]
+fn remote_origin_reaches_no_app_command() {
+    let app = mock_builder()
+        .invoke_handler(tauri::generate_handler![install_cli, read_opened_file])
+        .build(test_context())
+        .unwrap();
+    let main = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("index.html".into()))
+        .build()
+        .unwrap();
+    assert!(!call_from(&main, "install_cli", "https://example.com/"));
+    assert!(!call_from(&main, "read_opened_file", "https://example.com/"));
 }

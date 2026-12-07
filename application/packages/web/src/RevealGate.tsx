@@ -36,7 +36,7 @@ export function RevealGate({
   heading: string;
   body: string;
   actionLabel: string;
-  footnote: string;
+  footnote?: string;
   onReveal: () => void;
   compact?: boolean;
 }) {
@@ -70,9 +70,11 @@ export function RevealGate({
           {actionLabel}
         </Button>
       </div>
-      <p className="text-help text-pn-soft">
-        {footnote}
-      </p>
+      {footnote && (
+        <p className="text-help text-pn-soft">
+          {footnote}
+        </p>
+      )}
     </div>
   );
 }

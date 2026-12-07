@@ -13,18 +13,18 @@
  * Spec: docs/internal/specs/dashboard.md (sections 3 to 6)
  */
 import { cloneElement, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { HoverLabel } from '../HoverLabel';
 import type { LocalNote } from '../db';
+import { SpaceGlyph } from '../SpaceSwitch';
 import { ItemList, useItemList } from '../itemList';
 import { proUnlocked } from '../demo';
 import { isTouchContextMenu, optsOutOfAppMenu, shouldUseBrowserDefault, type ContextMenuItem } from '../ContextMenu';
 import {
-  Badge, Button, ContextMenu, EmptyState, GridCard, IconButton, ProMark, SettingsSegmented, Snackbar, useContextMenu, usePointerReorder,
+  Badge, Button, ContextMenu, DragGrip, DragPreview, EmptyState, GridCard, IconButton, ProMark, SettingsSegmented, Snackbar, useContextMenu, usePointerReorder,
 } from '../ui';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Briefcase, CalendarCheck, CaretLeft, CaretRight, Heartbeat, House, ClockClockwise, DotsSix, NotePencil, Notches, PenNib, Plus,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarCheck, CaretLeft, CaretRight, Heartbeat, ClockClockwise, NotePencil, Notches, PenNib, Plus,
   SquaresFour, Trash, NEW_GLYPHS, PILLAR_GLYPHS, iconExternal, iconSettings, iconSidebar, iconZen, type Icon,
 } from '../icons';
 import { addDays } from '../MonthGrid';
@@ -32,6 +32,7 @@ import { pixelYears } from '../yearPixels';
 import type { RhythmLayer } from '../stats/overviewParts';
 import { weekRecapMonday } from '../stats/WeekRecap';
 import { keyText } from '../shortcutMatch';
+import { isTouchOnly } from '../touchOnly';
 import { itemTypeViewRows } from '../viewRows';
 import type { View } from '../views';
 import { useSteppedWidth } from '../useElementSize';
@@ -39,6 +40,7 @@ import { WIDGET_GLYPH, WidgetGlyph, widgetNameKey } from './widgetGlyphs';
 import { formatDay } from '../intlFormat';
 import { intlLocale } from '../languages';
 import { toLocalIso } from '../notesViewUtils';
+import { noteHasTag } from '../inlineTags';
 import { checkInEntry } from '../checkIn';
 import { isTaskReminderOverdue } from '../taskReminderText';
 import { activeCustomTrackers, type JournalTrackerData } from '../trackerTypes';
@@ -172,7 +174,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   /** Only while a space is open (not All): whether it has its own Home, and
    *  the switch (a list turns it on with that list, null turns it off).
    *  Spec: docs/internal/specs/dashboard.md (section 6) */
-  ownHome?: { space: HomeSpace; on: boolean; set: (list: Widget[] | null) => void };
+  ownHome?: { space: HomeSpace; spaceName: string; on: boolean; set: (list: Widget[] | null) => void };
 }) {
   // Every namespace a key below names, so each is loaded before Home draws.
   const { t } = useTranslation(['shell', 'common', 'editor', 'notes', 'stats', 'media', 'trackers']);
@@ -259,22 +261,19 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
   // never causes hit-test flicker, while a 60fps floating preview card follows
   // the pointer and the grid parts in real time to show the exact landing slot.
   type Slot = { overId: string; place: 'before' | 'after'; axis: 'x' | 'y' };
-  const ghostRef = useRef<HTMLDivElement | null>(null);
-  const dragPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const startBoxesRef = useRef<Map<string, { left: number; top: number; right: number; bottom: number; width: number; height: number }> | null>(null);
   const orderFor = (id: string, slot: Slot): Widget[] => {
     const rest = widgets.filter((w) => w.i !== id);
     const at = rest.findIndex((w) => w.i === slot.overId) + (slot.place === 'after' ? 1 : 0);
     return moveWidget(widgets, id, at);
   };
-  const { drag, pressProps, endedDrag } = usePointerReorder<Slot>({
+  const { drag, pressProps, endedDrag, preview } = usePointerReorder<Slot>({
     enabled: canEdit,
     onMove: (pos) => {
       if (!pos) {
         startBoxesRef.current = null;
         return;
       }
-      dragPosRef.current = { x: pos.x, y: pos.y };
       if (!startBoxesRef.current && grid.current) {
         const gBox = grid.current.getBoundingClientRect();
         const map = new Map<string, { left: number; top: number; right: number; bottom: number; width: number; height: number }>();
@@ -293,9 +292,6 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
           }
         }
         startBoxesRef.current = map;
-      }
-      if (ghostRef.current) {
-        ghostRef.current.style.transform = `translate3d(${Math.round(pos.x - 132)}px, ${Math.round(pos.y - 12)}px, 0)`;
       }
     },
     resolve: (id, x, y) => {
@@ -455,8 +451,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     return [
       ...(ownHome ? [
         {
-          label: t(ownHome.space === 'work' ? 'dashboard.separateWorkHome' : 'dashboard.separatePersonalHome'),
-          icon: ownHome.space === 'work' ? <Briefcase aria-hidden="true" /> : <House aria-hidden="true" />,
+          label: t('dashboard.separateSpaceHome', { space: ownHome.spaceName }),
+          icon: <SpaceGlyph space={ownHome.space} />,
           checked: ownHome.on,
           onSelect: () => {
             const before = widgets;
@@ -465,7 +461,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
               setSnack({ text: t('dashboard.separateHomeOff'), undo: () => ownHome.set(before) });
             } else {
               ownHome.set(before);
-              setSnack({ text: t(ownHome.space === 'work' ? 'dashboard.separateWorkHomeOn' : 'dashboard.separatePersonalHomeOn'), undo: () => ownHome.set(null) });
+              setSnack({ text: t('dashboard.separateSpaceHomeOn', { space: ownHome.spaceName }), undo: () => ownHome.set(null) });
             }
           },
         },
@@ -515,7 +511,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       items.push({
         label: t('quickAdd.label'),
         icon: <NEW_GLYPHS.event />,
-        shortcut: keyText('quickAdd'),
+        shortcut: isTouchOnly() ? undefined : keyText('quickAdd'),
         onSelect: shell.onQuickAdd,
       });
     }
@@ -690,8 +686,8 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
       return { state: 'ok', note, title: note.title || t('common:state.untitled') };
     }
     if (w.k === 'tag') {
-      if (env.listed.some((n) => n.tags.includes(r))) return { state: 'ok', title: `#${r}` };
-      return { state: env.everywhere.some((n) => n.tags.includes(r)) ? 'otherSpace' : 'gone', title: `#${r}` };
+      if (env.listed.some((n) => noteHasTag(n, r, env.isNoteLocked(n)))) return { state: 'ok', title: `#${r}` };
+      return { state: env.everywhere.some((n) => noteHasTag(n, r, env.isNoteLocked(n))) ? 'otherSpace' : 'gone', title: `#${r}` };
     }
     if (w.k === 'folder') {
       const f = env.folders.find((x) => x.id === r);
@@ -878,17 +874,16 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
     // holds focus; on touch the tab always shows and the menu resizes.
     const controls = canEdit ? (
       <>
-        <button
-          type="button"
-          data-no-drag
+        <DragGrip
+          variant="card"
+          reveal="always"
+          active={dragging}
           data-home-grip={w.i}
           aria-label={t('editor:formatBar.optionsFor', { item: label })}
           {...pressProps(w.i, { grip: true })}
           onClick={(e) => openWidgetMenu(e, w)}
-          className="pn-card-ctl pn-card-grip absolute -top-2.5 left-1/2 z-10 flex h-5 w-10 -translate-x-1/2 items-center justify-center rounded-full border border-divider bg-surface-2 text-pn-muted shadow-sm cursor-grab active:cursor-grabbing hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
-        >
-          <DotsSix aria-hidden="true" />
-        </button>
+          className="pn-card-ctl"
+        />
         {sizing && (
           <span aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <span className="rounded-md bg-surface-1 px-2 py-0.5 text-small tabular-nums text-pn shadow-sm">{resizing.w} × {resizing.h}</span>
@@ -1086,7 +1081,7 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
               {summaryLine && <p className="text-small text-pn-muted truncate">{summaryLine}</p>}
             </div>
             {canEdit && (
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex flex-wrap shrink-0 items-center gap-2">
                 <Button action="add" data-home-add onClick={() => setCatalog(true)}>{t('dashboard.addWidget')}</Button>
                 <Button icon={<SquaresFour aria-hidden="true" />} onClick={pickLayout}>{t('dashboard.layouts')}</Button>
               </div>
@@ -1096,28 +1091,18 @@ export default function Dashboard({ widgets, onWrite, ownHome }: {
         {cards}
       </ItemList>
       </MonthModelContext.Provider>
-      {draggedKind && draggedBox && typeof document !== 'undefined' && createPortal(
-        <div
-          ref={ghostRef}
-          aria-hidden="true"
-          data-home-drag-preview=""
-          className="pointer-events-none fixed z-[70] w-[264px]"
-          style={{ left: 0, top: 0, transform: `translate3d(${Math.round(dragPosRef.current.x - 132)}px, ${Math.round(dragPosRef.current.y - 12)}px, 0)` }}
-        >
-          <div className="relative flex flex-col gap-2 rounded-xl border-2 border-accent bg-surface-2/95 p-2.5 shadow-2xl backdrop-blur-sm rotate-[1deg]">
-            <span className="absolute -top-2.5 left-1/2 flex h-5 w-10 -translate-x-1/2 items-center justify-center rounded-full border border-accent bg-surface-2 text-accent shadow-sm">
-              <DotsSix aria-hidden="true" />
-            </span>
+      <DragPreview active={!!draggedKind && !!draggedBox} preview={preview} variant="card" data-home-drag-preview="">
+        {draggedKind && draggedBox && (
+          <>
             <div className="flex items-center gap-2 min-w-0 pt-0.5">
               <span className="shrink-0 text-accent"><WidgetGlyph kind={draggedKind} /></span>
               <span className="min-w-0 flex-1 truncate text-compact font-semibold text-pn">{draggedLabel}</span>
               <Badge tone="info"><span className="tabular-nums">{draggedBox.w} × {draggedBox.h}</span></Badge>
             </div>
             <WidgetPreview kind={draggedKind} />
-          </div>
-        </div>,
-        document.body,
-      )}
+          </>
+        )}
+      </DragPreview>
       {menu.state && <ContextMenu state={menu.state} onClose={menu.close} />}
       {catalog && (
         <WidgetCatalog

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from './auth';
 import { db } from './db';
 import { sync } from './sync';
+import { announceBodyMerged, editorsLetMerge } from './editorMergeGuard';
 import { APP_ORIGIN } from './hosts';
 import { marketingHomeHref } from './siteLinks';
 import { loadLocalSettings } from './userSettings';
@@ -88,6 +89,8 @@ export function MoveScreen({ onOpenNotes }: { onOpenNotes: () => void }) {
         () => {
           conflicts++;
         },
+        // No line merge under an editor of another tab that may still change the note.
+        { mayMergeBody: editorsLetMerge, onBodyMerged: announceBodyMerged },
       );
       const dirty = await db.notes.where('dirty').anyOf(1, 2).count();
       if (conflicts > 0) {

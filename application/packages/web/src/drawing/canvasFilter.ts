@@ -242,6 +242,14 @@ type ScratchCanvas = {
   getContext: (id: '2d') => Pick<CanvasRenderingContext2D, 'drawImage' | 'getImageData' | 'putImageData'> | null;
 };
 
+let globalFallbackInstalled = false;
+
+/** Whether `installCanvasFilterFallback` patched the global 2D canvas
+ *  prototype because this engine lacks native `ctx.filter` (WebKit). */
+export function isCanvasFilterFallbackInstalled(): boolean {
+  return globalFallbackInstalled;
+}
+
 /**
  * Install the `CanvasRenderingContext2D.prototype.filter` fallback when the
  * engine lacks native `ctx.filter`. Returns `true` if installed, `false` if
@@ -258,6 +266,7 @@ export function installCanvasFilterFallback(
         ? CanvasRenderingContext2D.prototype
         : null;
   if (!target || 'filter' in target) return false;
+  if (proto === undefined) globalFallbackInstalled = true;
 
   const createCanvas: () => ScratchCanvas = makeCanvas ?? (() => document.createElement('canvas'));
   const states = new WeakMap<object, FilterState>();

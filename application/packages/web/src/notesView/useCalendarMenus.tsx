@@ -1,0 +1,186 @@
+import { useState } from 'react';
+import type { ContextMenuItem, useContextMenu } from '../ContextMenu';
+import { iconOpenInTab, iconSideBySide, PILLAR_GLYPHS, ArrowRight as ArrowRightIcon, Calendar as CalendarIcon, Copy, iconTrash, CalendarX, CalendarPlus, Ruler } from '../icons';
+import { type DayEntry, entryDayOf, toLocalIso, deriveDisplayTitle } from '../notesViewUtils';
+import { isVaultItemType } from '../vaultExpiry';
+import { scheduleOf, shiftDay, dayNumber } from '../schedule';
+import { firstWeekday } from '../MonthGrid';
+import { intlLocale, activeLocale } from '../languages';
+import { formatDay } from '../intlFormat';
+import { NinjaIcon } from '../ui';
+import { startCount } from '../dayCount';
+import { useCalendarActions } from './useCalendarActions';
+import type { TFunction } from 'i18next';
+import type { LocalNote } from '../db';
+import type { useSpaceMoves } from './useSpaceMoves';
+import type { Authed } from './shellTypes';
+import type { useCalendarPillar } from './useCalendarPillar';
+import type { PinGatePurpose } from '../ProtectedNoteGate';
+import type { useShellState, useSettingsState } from './useShellState';
+import type { useSideBySide } from './useSideBySide';
+import type { useCalendarItems } from './useCalendarItems';
+
+/**
+ * The right-click menus of a calendar row and of an empty day, and the schedule writes behind them.
+ * Moved out of NotesView.tsx as one unbroken run of statements; NotesView calls it where the run was, so hook and effect order hold.
+ */
+export function useCalendarMenus(args: {
+  shell: ReturnType<typeof useShellState>;
+  settingsBag: ReturnType<typeof useSettingsState>;
+  sidePane: ReturnType<typeof useSideBySide>;
+  calendarItems: ReturnType<typeof useCalendarItems>;
+  tShell: TFunction<"translation", undefined>;
+  openInTab: (ids: string[]) => void;
+  tabsPane: boolean;
+  liveNotes: LocalNote[];
+  ctxMenu: ReturnType<typeof useContextMenu>;
+  spacesOn: boolean;
+  spaceMove: ReturnType<typeof useSpaceMoves>['spaceMove'];
+  auth: Authed;
+  handleDuplicate: (id: string) => Promise<void>;
+  requestTrash: (ids: string[], ask?: boolean) => void;
+  openQuickAdd: (at?: { defaultDay?: string; time?: string; timeEnd?: string; }) => void;
+  calendar: ReturnType<typeof useCalendarPillar>;
+  isNoteLocked: (n: LocalNote) => boolean;
+  patchLocal: (id: string, patch: Partial<LocalNote>, nextUpdatedAt: string, opts?: { edit?: false; }) => void;
+  scheduleSync: () => void;
+  refresh: () => Promise<LocalNote[]>;
+  requestPinGate: (action: () => Promise<void>, purpose: PinGatePurpose) => void;
+}) {
+  const {
+    shell, settingsBag, sidePane, calendarItems, tShell, openInTab, tabsPane, liveNotes, ctxMenu, spacesOn, spaceMove, auth,
+    handleDuplicate, requestTrash, openQuickAdd, calendar, isNoteLocked, patchLocal, scheduleSync, refresh, requestPinGate,
+  } = args;
+  const { selectedId, view, setSelectedId, gateCopy } = shell;
+  const { notes, userSettings } = settingsBag;
+  const { offersSideBySide, openSideBySide } = sidePane;
+  const { openCalendarItem, setNoteDate, openCalendarCreate } = calendarItems;
+  // Every schedule write of the calendar: a move, an end day, a Schedule view
+  // field, a drop, and the "Change this item?" question of a repeating event.
+  // Spec: docs/internal/specs/calendar-pillar-spec.md (steps 4 and 6)
+  // A calendar row is a date, not a document: its right-click menu holds what
+  // is done to the date (when, and whether it stays on the calendar), and the
+  // document's own verbs stay in its "..." menu and the other lists. Only an
+  // event can be deleted from here; a note or a task list leaves the calendar
+  // instead, so a right-click in the calendar never trashes a document.
+  // Opening is not a change to the document, so the two ways to open an item
+  // beside another come first, where the other lists' menus have them.
+  // Spec: docs/internal/specs/side-by-side-notes.md (section 2)
+  const [scheduleAsk, setScheduleAsk] = useState<{ id: string; n: number } | null>(null);
+  const calendarOpenRows = (id: string): ContextMenuItem[] => {
+    const rows: ContextMenuItem[] = [
+      ...(tabsPane ? [{ label: tShell('contextMenu.openInTab'), icon: iconOpenInTab(), onSelect: () => openInTab([id]) }] : []),
+      ...(offersSideBySide(id) ? [{ label: tShell('contextMenu.openSideBySide'), icon: iconSideBySide(), onSelect: () => openSideBySide(id) }] : []),
+    ];
+    return rows.length ? [...rows, { type: 'separator' }] : [];
+  };
+  const calendarItemMenu = (e: React.MouseEvent, entry: DayEntry) => {
+    const n = liveNotes.find((x) => x.id === entry.id);
+    if (!n) return;
+    // A birthday's date lives on the contact card.
+    if (n.type === 'contact') {
+      ctxMenu.open(e, [...calendarOpenRows(n.id), { label: tShell('calendar.openContact'), icon: <PILLAR_GLYPHS.contacts size={14} />, onSelect: () => openCalendarItem(n.id) }]);
+      return;
+    }
+    // A vault item's expiration date lives on the vault item.
+    if (isVaultItemType(n.type)) {
+      ctxMenu.open(e, [...calendarOpenRows(n.id), { label: tShell('calendar.openVaultItem'), icon: <PILLAR_GLYPHS.vault size={14} />, onSelect: () => openCalendarItem(n.id) }]);
+      return;
+    }
+    const occurrence = entry.repeating ? entry.occurrence : undefined;
+    const anchor = occurrence ?? entry.span?.start ?? scheduleOf(n.trackers as Record<string, unknown> | undefined, n.type, n.type === 'journal' ? entryDayOf(n) : undefined)?.day;
+    if (!anchor) return;
+    const today = toLocalIso(new Date());
+    const tomorrow = shiftDay(today, 1);
+    // Next week starts on the first day of the week this language counts from.
+    const weekday = new Date(`${today}T12:00:00`).getDay();
+    const nextWeek = shiftDay(today, ((firstWeekday(intlLocale()) - weekday + 7) % 7) || 7);
+    // A repeating event asks which occurrences move.
+    const moveTo = (day: string) => calendarActions.edit(n.id, occurrence ?? null, { shiftDays: dayNumber(day) - dayNumber(anchor) });
+    const moves: ContextMenuItem[] = [
+      { key: 'today', day: today, label: tShell('calendar.moveToToday') },
+      { key: 'tomorrow', day: tomorrow, label: tShell('calendar.moveToTomorrow') },
+      { key: 'nextWeek', day: nextWeek, label: tShell('calendar.moveToNextWeek') },
+    ]
+      .filter((m) => m.day !== anchor)
+      .map((m) => ({ label: m.label, icon: <ArrowRightIcon />, onSelect: () => moveTo(m.day) }));
+    const items: ContextMenuItem[] = [
+      ...(occurrence ? [{ type: 'header' as const, label: formatDay(occurrence, 'weekdayDate') }] : []),
+      ...calendarOpenRows(n.id),
+      {
+        label: tShell(n.type === 'journal' ? 'noteOptionsMenu.entryDate' : 'noteOptionsMenu.schedule'),
+        icon: <CalendarIcon />,
+        onSelect: () => {
+          openCalendarItem(n.id, occurrence ?? entry.span?.start);
+          setScheduleAsk({ id: n.id, n: Date.now() });
+        },
+      },
+      ...moves,
+    ];
+    // The calendar can show items from any space, so an item can change
+    // space from here.
+    if (spacesOn && entry.space) {
+      const move = spaceMove?.([entry.id]);
+      if (move) {
+        items.push({ type: 'separator' }, { label: move.label, icon: move.icon, ...(auth.isPro ? {} : { pro: true }), onSelect: () => move.run([entry.id]) });
+      }
+    }
+    if (n.type === 'event') {
+      items.push(
+        { type: 'separator' },
+        { label: tShell('contextMenu.duplicate'), icon: <Copy />, onSelect: () => void handleDuplicate(n.id) },
+        { type: 'separator' },
+        {
+          label: tShell('calendar.deleteEvent'),
+          icon: iconTrash(),
+          destructive: true,
+          // A repeating event asks: this occurrence, this and following, or all.
+          onSelect: () => {
+            if (!(occurrence && calendarActions.deleteOccurrence(n.id, occurrence, () => requestTrash([n.id])))) requestTrash([n.id]);
+          },
+        },
+      );
+    } else if (n.type === 'note' || n.type === 'task') {
+      items.push(
+        { type: 'separator' },
+        { label: tShell('noteOptionsMenu.removeFromCalendar'), icon: <CalendarX />, onSelect: () => void setNoteDate(n.id, null) },
+      );
+    }
+    ctxMenu.open(e, items);
+  };
+  /** A right-click on a day's empty space: make something there, or look at it. */
+  const calendarDayMenu = (e: React.MouseEvent, day: string) => {
+    ctxMenu.open(e, [
+      { type: 'header', label: formatDay(day, 'weekdayDate') },
+      { label: tShell('calendar.newOnDay'), icon: <CalendarPlus />, onSelect: () => openCalendarCreate(day) },
+      { label: tShell('calendar.quickAddNinja'), icon: <NinjaIcon size={16} />, onSelect: () => openQuickAdd({ defaultDay: day }) },
+      { label: tShell('calendar.showDay'), icon: <CalendarIcon />, onSelect: () => { calendar.setFocus(day); calendar.setMode('day'); } },
+      // The day counter from this day, the next click or a typed count to the other (#815).
+      { label: tShell('calendar.countFrom'), icon: <Ruler />, onSelect: () => calendar.setCount(startCount(day)) },
+    ]);
+  };
+  const calendarActions = useCalendarActions({
+    notes,
+    isNoteLocked,
+    titles: () => ({
+      format: userSettings.journalTitleFormat,
+      suffix: userSettings.journalTitleSuffix,
+      locale: activeLocale(),
+      pattern: userSettings.journalTitlePattern,
+    }),
+    patchLocal,
+    scheduleSync,
+    refresh,
+    displayTitle: (n) => deriveDisplayTitle(n, isNoteLocked(n)),
+    // The open item was the series at the occurrence that moved into the copy:
+    // the copy is what the person was looking at, so it opens in its place.
+    onSplit: (fromId, copyId) => {
+      if (selectedId !== fromId) return;
+      if (view === 'calendar') calendar.openItem(copyId);
+      else setSelectedId(copyId);
+    },
+    gateCopy,
+    requestPinGate,
+  });
+  return { scheduleAsk, calendarItemMenu, calendarDayMenu, calendarActions };
+}

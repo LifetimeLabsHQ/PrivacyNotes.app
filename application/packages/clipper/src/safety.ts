@@ -256,6 +256,20 @@ function extractAllIds(text: string, re: RegExp): Set<string> {
   return out;
 }
 
+const CALLOUT_HEADER_LINE = /^[\s>]*>\s*\[![\w-]+\]?[+-]?/;
+
+function hasBlobToken(list: Token[]): boolean {
+  for (const t of list) {
+    if (t.type === 'image') {
+      if (/^pn:(?:img|file)\//i.test(t.attrGet('src') ?? '')) return true;
+    } else if (t.type === 'link_open') {
+      if (/^pn:(?:img|file)\//i.test(t.attrGet('href') ?? '')) return true;
+    }
+    if (t.children && hasBlobToken(t.children)) return true;
+  }
+  return false;
+}
+
 function inspectBody(markdown: string): BodyInspection | null {
   const env: { references?: Record<string, ParsedRefDef> } = {};
   let tokens: Token[];
@@ -263,6 +277,26 @@ function inspectBody(markdown: string): BodyInspection | null {
     tokens = mdAllLinks().parse(markdown, env);
   } catch {
     return null;
+  }
+  // Reject any blob reference sitting on a callout header line (`> [!info] ![...](pn:img/...)`
+  // or `> [!columns] ![...](pn:img/...)`), including CommonMark backslash escapes, HTML entities,
+  // and reference links (`![a][r]` -> `[r]: pn:img/...`): `Callout.tsx` either discards the
+  // header title (columns) or restricts CalloutTitle to `inline*` while EncryptedImage is
+  // `group: 'block'`, silently dropping the picture on the user's next edit.
+  for (const line of markdown.split('\n')) {
+    const match = CALLOUT_HEADER_LINE.exec(line);
+    if (!match) continue;
+    if (/pn:(?:img|file)\//i.test(line)) return null;
+    const rest = line.slice(match[0].length);
+    if (rest.trim().length > 0) {
+      let headerTokens: Token[];
+      try {
+        headerTokens = mdAllLinks().parseInline(rest, { references: env.references });
+      } catch {
+        return null;
+      }
+      if (hasBlobToken(headerTokens)) return null;
+    }
   }
   const liveRefs: string[] = [];
   const htmlCounts = new Map<string, number>();
@@ -328,7 +362,7 @@ function setsEqual(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
  * Whether an agent edit from `oldBody` to `newBody` preserves every blob
  * reference in its live editor position and introduces no new HTML, no new
  * reference link definitions, no new picture targets, and no unsafe links.
- * Spec: docs/internal/plans/cli-local-access.md (section 5.5, step 4)
+ * Spec: docs/internal/specs/cli-local-access.md (section 5.5, step 4)
  */
 export function editKeeps(oldBody: string, newBody: string): boolean {
   if (utf8Length(newBody) > CLIP_MAX_BODY_BYTES) return false;
@@ -373,7 +407,7 @@ export function editKeeps(oldBody: string, newBody: string): boolean {
  * Check an append operation: `addedText` alone must pass `isSafeMarkdown` with
  * zero pictures and zero reference definitions, AND the joined body must pass
  * `editKeeps(oldBody, joined)` (including the 700 KiB cap).
- * Spec: docs/internal/plans/cli-local-access.md (section 5.5, step 4, Append)
+ * Spec: docs/internal/specs/cli-local-access.md (section 5.5, step 4, Append)
  */
 export function appendKeeps(oldBody: string, addedText: string): { ok: true; joined: string } | { ok: false } {
   if (!isSafeMarkdown(addedText)) return { ok: false };
@@ -384,6 +418,105 @@ export function appendKeeps(oldBody: string, addedText: string): { ok: true; joi
   const joined = oldBody ? `${oldBody}\n\n${addedText}` : addedText;
   if (!editKeeps(oldBody, joined)) return { ok: false };
   return { ok: true, joined };
+}
+
+const LIVE_IMAGE_SRC = /^pn:img\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+/**
+ * Whether an inbox/CLI note body is safe Markdown with ZERO image tokens and
+ * ZERO blob references (even when obfuscated via CommonMark backslash escapes
+ * like `pn\:img\/<uuid>` or HTML entities like `pn&#58;img/<uuid>`).
+ */
+export function isSafeInboxMarkdown(markdown: string): boolean {
+  if (!isSafeMarkdown(markdown)) return false;
+  const inspected = inspectBody(markdown);
+  if (!inspected) return false;
+  if (inspected.imageTargets.size > 0) return false;
+  if (inspected.liveRefs.length > 0) return false;
+  if (inspected.rawImageIds.size > 0 || inspected.rawFileIds.size > 0) return false;
+  return true;
+}
+
+/**
+ * Extract live `pn:img/<uuid>` image references from parsed Markdown tokens.
+ * Only real `image` tokens are returned: code fences, inline code, links,
+ * HTML comments, raw HTML, plain text, and nested alt-text tokens inside
+ * `image.children` are never matched. Deduplicated in appearance order.
+ */
+export function extractLiveImages(markdown: string): { id: string; alt: string }[] {
+  let tokens: Token[];
+  try {
+    tokens = mdAllLinks().parse(markdown, {});
+  } catch {
+    return [];
+  }
+  const seen = new Set<string>();
+  const out: { id: string; alt: string }[] = [];
+  const walk = (list: Token[]) => {
+    for (const t of list) {
+      if (t.type === 'image') {
+        const src = t.attrGet('src') ?? '';
+        const m = LIVE_IMAGE_SRC.exec(src);
+        if (m) {
+          const id = m[1]!;
+          if (!seen.has(id)) {
+            seen.add(id);
+            out.push({ id, alt: t.content });
+          }
+        }
+        continue;
+      }
+      if (t.children) walk(t.children);
+    }
+  };
+  walk(tokens);
+  return out;
+}
+
+/**
+ * Check an image attach operation: `newBody` must add exactly one live
+ * `image:<newImageRef>` token compared to `oldBody` (so an unclosed fence,
+ * open HTML comment, or malformed alt cannot swallow or break out of the
+ * picture syntax), add no other blob ref in live or dead text, introduce no
+ * new raw HTML, no new links, and no new reference definitions, and stay
+ * within the body size cap.
+ */
+export function attachKeeps(oldBody: string, newBody: string, newImageRef: string): boolean {
+  if (!LIVE_IMAGE_SRC.test(newImageRef)) return false;
+  if (utf8Length(newBody) > CLIP_MAX_BODY_BYTES) return false;
+  const before = inspectBody(oldBody);
+  const after = inspectBody(newBody);
+  if (!before || !after) return false;
+
+  const expectedLive = [...before.liveRefs, `image:${newImageRef}`].sort();
+  if (expectedLive.length !== after.liveRefs.length) return false;
+  for (let i = 0; i < expectedLive.length; i++) {
+    if (expectedLive[i] !== after.liveRefs[i]) return false;
+  }
+
+  const expectedUuid = newImageRef.slice('pn:img/'.length).toLowerCase();
+  const expectedRawImages = new Set(before.rawImageIds);
+  expectedRawImages.add(expectedUuid);
+  if (!setsEqual(expectedRawImages, after.rawImageIds)) return false;
+  if (!setsEqual(before.rawFileIds, after.rawFileIds)) return false;
+
+  for (const [key, def] of Object.entries(after.references)) {
+    const prev = Object.hasOwn(before.references, key) ? before.references[key] : undefined;
+    if (!prev || prev.href !== def.href || prev.title !== def.title) return false;
+  }
+
+  for (const [html, count] of after.htmlCounts) {
+    if (count > (before.htmlCounts.get(html) ?? 0)) return false;
+  }
+
+  for (const src of after.imageTargets) {
+    if (src !== newImageRef && !before.imageTargets.has(src)) return false;
+  }
+  for (const href of after.linkTargets) {
+    if (!before.linkTargets.has(href)) return false;
+  }
+
+  return true;
 }
 
 /** `text` as Markdown that is only text: every ASCII punctuation character

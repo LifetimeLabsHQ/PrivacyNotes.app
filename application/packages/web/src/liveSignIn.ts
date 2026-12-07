@@ -58,6 +58,13 @@ export function signOutFinishSettled(): Promise<void> {
 // make work that a sign-out already ended look current again.
 let lastSeen: string | null = null;
 let channel: BroadcastChannel | null | undefined;
+// The token of the newest wipe notice this tab wrote or saw. A wipe opens
+// with a notice that ends in `.wipe`, so the open tabs leave without saving
+// anything, and closes with a plain notice that carries the same token, so
+// the notice left in storage reads as a sign-out's, while a tab that heard
+// the wipe still reads the closing notice as the wipe's (THREAT_MODEL.md,
+// Duress PIN).
+let wipeToken: string | null = null;
 
 function announcementKey(): string {
   return credentialKey('privacynotes.signedOut');
@@ -78,6 +85,15 @@ function newer(held: string | null, seen: string | null): string | null {
   return noticeTime(seen) >= noticeTime(held) ? seen : held;
 }
 
+/** The random part of a notice: between its time and an optional `.wipe`. */
+function noticeToken(notice: string): string {
+  return notice.split('.')[1] ?? '';
+}
+
+function noteWipe(notice: string | null): void {
+  if (notice !== null && notice.endsWith('.wipe')) wipeToken = noticeToken(notice);
+}
+
 function lastAnnounced(): string | null {
   let stored: string | null = null;
   try {
@@ -86,6 +102,7 @@ function lastAnnounced(): string | null {
     /* storage unavailable: what this tab has seen still counts */
   }
   lastSeen = newer(lastSeen, stored);
+  noteWipe(stored);
   return lastSeen;
 }
 
@@ -122,11 +139,16 @@ export function endLiveSignIn(): void {
 /** Tells every other tab of this browser that this one signed out. Only a
  *  tab that owns the shared storage may say it, because the others act on
  *  it. Storage events skip the tab that writes, and fire only on a change,
- *  so each sign-out writes a value of its own. */
-export function announceSignOut(kind?: 'wipe'): void {
+ *  so each sign-out writes a value of its own. A wipe opens with `'wipe'`
+ *  and closes with `'wipeEnd'`: the closing notice reuses the opening one's
+ *  token without the suffix, so the notice that stays in storage looks like a
+ *  sign-out's. */
+export function announceSignOut(kind?: 'wipe' | 'wipeEnd'): void {
   // Later than anything this tab has seen, even within one millisecond.
   const at = Math.max(Date.now(), lastSeen === null ? 0 : noticeTime(lastSeen) + 1);
-  const notice = `${at}.${Math.random().toString(36).slice(2)}${kind === 'wipe' ? '.wipe' : ''}`;
+  const token = kind === 'wipeEnd' && wipeToken !== null ? wipeToken : Math.random().toString(36).slice(2);
+  if (kind === 'wipe') wipeToken = token;
+  const notice = `${at}.${token}${kind === 'wipe' ? '.wipe' : ''}`;
   lastSeen = newer(lastSeen, notice);
   try {
     localStorage.setItem(announcementKey(), notice);
@@ -150,11 +172,13 @@ export function watchSignOutsElsewhere(onNotice: () => void): () => void {
   const fromStorage = (e: StorageEvent) => {
     if (e.key !== key || e.newValue === null) return;
     lastSeen = newer(lastSeen, e.newValue);
+    noteWipe(e.newValue);
     onNotice();
   };
   const fromChannel = (e: MessageEvent) => {
     if (typeof e.data !== 'string') return;
     lastSeen = newer(lastSeen, e.data);
+    noteWipe(e.data);
     onNotice();
   };
   window.addEventListener('storage', fromStorage);
@@ -305,14 +329,16 @@ export function mayWriteUnstamped(): boolean {
   return hasLiveSignIn() || !signedOutSince(loadStamp);
 }
 
-/** True when a destructive wipe (`wipe.*` mark or `.wipe` sign-out notice) is
- *  active with no newer sign-in live in this tab. Forced sign-outs that keep
- *  unsynced notes use `'signout'` without `.wipe`, so they stay unaffected. */
+/** True when a destructive wipe (`wipe.*` mark, `.wipe` sign-out notice, or
+ *  the closing notice of a wipe this tab heard) is active with no newer
+ *  sign-in live in this tab. Forced sign-outs that keep unsynced notes use
+ *  `'signout'` without `.wipe`, so they stay unaffected. */
 export function isWipeSignOutActive(): boolean {
   if (hasLiveSignIn()) return false;
   const mark = signOutMarkLeft();
   if (mark !== null && mark.startsWith('wipe.')) return true;
   if (!signedOutSince(loadStamp)) return false;
   const notice = lastAnnounced();
-  return notice !== null && notice.endsWith('.wipe');
+  if (notice === null) return false;
+  return notice.endsWith('.wipe') || (wipeToken !== null && noticeToken(notice) === wipeToken);
 }

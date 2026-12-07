@@ -59,7 +59,7 @@ import { buf, keyFromPrf, prfOutput, prfResultsOf, signalUnknownCredential } fro
  * `APP_ORIGINS` is never used for this.
  * Spec: docs/contrib/passkeys.md (4.1, P15)
  */
-export const PASSKEY_SIGNIN_ORIGINS: Readonly<Record<string, string>> = Object.freeze({
+const PASSKEY_SIGNIN_ORIGINS: Readonly<Record<string, string>> = Object.freeze({
   'https://use.privacynotes.app': 'use.privacynotes.app',
   'https://beta.privacynotes.app': 'beta.privacynotes.app',
   'http://localhost:5173': 'localhost',
@@ -87,8 +87,8 @@ export const PASSKEY_SIGNIN_PRF_INPUT: Uint8Array = hexToBytes('188337c0cd951e12
 /** Spec: docs/contrib/passkeys.md (P20) */
 export const MAX_PASSKEY_SLOTS = 10;
 
-export const PASSKEY_WRAP_PRF = 'prf' as const;
-export const PASSKEY_WRAP_PASSWORD = 'pw-s1' as const;
+const PASSKEY_WRAP_PRF = 'prf' as const;
+const PASSKEY_WRAP_PASSWORD = 'pw-s1' as const;
 
 /** Minimum trimmed Unicode code points for a passkey password. Spec: docs/contrib/passkeys.md (4.1) */
 export const PASSKEY_PASSWORD_MIN_LENGTH = 12;
@@ -143,7 +143,7 @@ function labelAad(credentialId: string): string {
 }
 
 /** The phrase, UTF-8, right-padded with spaces to 256 bytes. */
-export function padPhrase(phrase: string): Uint8Array {
+function padPhrase(phrase: string): Uint8Array {
   const bytes = utf8.encode(phrase);
   if (bytes.length > PHRASE_PAD_BYTES) throw new Error('phrase too long');
   const out = new Uint8Array(PHRASE_PAD_BYTES).fill(0x20);

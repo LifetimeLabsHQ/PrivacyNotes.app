@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Apple Health and Health Connect bridge, reached from Rust only"
 edition = "2021"
 rust-version = "1.77"
+build = "build.rs"
 links = "tauri-plugin-health-sync"
 publish = false
 

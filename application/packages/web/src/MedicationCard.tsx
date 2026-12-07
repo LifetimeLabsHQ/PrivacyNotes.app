@@ -7,6 +7,7 @@ import { CardGear, Shell } from './CheckInCard';
 import { setMedicationCardShown } from './checkInCardSwitch';
 import { checkInEntry } from './checkIn';
 import { useToday } from './ListGroupHeader';
+import { formatDay } from './intlFormat';
 import { activeLocale } from './i18n';
 import { MedicationRows } from './trackers/MedicationPill';
 import { historyDaysOf, medicationRowsOn, takenOfRows, upcomingAfterTaken } from './medicationDoses';
@@ -39,8 +40,11 @@ type Props = {
   controls?: ReactNode;
   /** Home's id for the tile, which its reorder finds by. */
   reorderId?: string;
-  /** The live items of the open space; the card finds today's entry here. */
+  /** The live items of the open space; the card finds the active day's entry here. */
   notes: readonly LocalNote[];
+  /** Optional day synced with a sibling CheckInCard; defaults to today. */
+  day?: string;
+  entryOn?: (day: string) => LocalNote | undefined;
   isGated: (n: LocalNote) => boolean;
   medications: MedicationTemplate[];
   /** Pro or the demo: the low-supply line shows. */
@@ -82,6 +86,8 @@ export function MedicationCard(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount only
     []);
 
+  const history = useTrackerHistory();
+
   const shell = (children: ReactNode, line = false, center = false) => (
     <Shell
       grid={p.grid}
@@ -110,13 +116,14 @@ export function MedicationCard(p: Props) {
     );
   }
 
-  const entry = checkInEntry(p.notes, today);
+  const activeDay = p.day ?? today;
+  const isToday = activeDay === today;
+  const entry = p.entryOn ? p.entryOn(activeDay) : checkInEntry(p.notes, activeDay);
   const guarded = !!entry && (p.isGated(entry) || entry.locked === 1);
   const logs = entry && !guarded ? (entry.trackers as JournalTrackerData | undefined)?.medications : undefined;
-  const history = useTrackerHistory();
   const historyDays = historyDaysOf(history);
-  const rows = medicationRowsOn(p.medications, logs, today, historyDays, today);
-  const upcoming = upcomingAfterTaken(p.medications, today, historyDays, logs, today);
+  const rows = medicationRowsOn(p.medications, logs, activeDay, historyDays, today);
+  const upcoming = upcomingAfterTaken(p.medications, activeDay, historyDays, logs, today);
   if (rows.length === 0 && upcoming.length === 0) {
     if (!p.home) return null;
     return shell(
@@ -157,7 +164,7 @@ export function MedicationCard(p: Props) {
       <div className="flex items-center gap-2 min-h-8">
         <button
           type="button"
-          onClick={() => p.onOpenDay(today)}
+          onClick={() => p.onOpenDay(activeDay)}
           className="min-w-0 flex-1 flex items-center gap-2 text-start text-compact text-pn-muted"
         >
           <span className="min-w-0 truncate">{t('checkIn.locked')}</span>
@@ -205,6 +212,9 @@ export function MedicationCard(p: Props) {
           <Pill aria-hidden="true" className="shrink-0 text-accent" />
           <span className="truncate">{t('trackers:labels.medication')}</span>
         </span>
+        {!isToday && (
+          <Badge tone="info">{formatDay(activeDay, 'weekdayDate')}</Badge>
+        )}
         {expected > 0 ? (
           <Badge tone={taken === expected ? 'success' : 'neutral'}>
             <span className="tabular-nums">{taken}/{expected}</span>
@@ -224,14 +234,14 @@ export function MedicationCard(p: Props) {
         <MedicationRows
           bare
           value={logs}
-          day={today}
+          day={activeDay}
           onChange={(next: MedicationLogEntry[]) => {
             // Auto-fold only when completing the final scheduled dose; keep the
             // reopened card open when logging as-needed doses or adjusting rows.
-            const nextRows = medicationRowsOn(p.medications, next, today, historyDays, today);
+            const nextRows = medicationRowsOn(p.medications, next, activeDay, historyDays, today);
             const nextCount = takenOfRows(nextRows, next);
             if (expected > 0 && taken < expected && nextCount.expected > 0 && nextCount.taken === nextCount.expected) setOpen(false);
-            void p.onSave(today, { medications: next });
+            void p.onSave(activeDay, { medications: next });
           }}
           templates={p.medications}
           supplyUnlocked={p.supplyUnlocked}

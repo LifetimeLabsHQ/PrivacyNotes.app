@@ -1,17 +1,70 @@
 import { browser, type Browser } from 'wxt/browser';
 import { clippable } from './clipping';
-import { addressKey } from './match';
 
-/** The tab in front in the window the person used last. */
-export function activeTab(): Promise<Browser.tabs.Tab | undefined> {
-  return browser.tabs.query({ active: true, lastFocusedWindow: true }).then(([tab]) => tab);
+/** Normalized dedupe key for Save open tabs: strips `www.`, trailing slashes,
+ *  and plain in-page section anchors (`#top`), while keeping non-default ports
+ *  and SPA hash routes (`#/inbox`, `#!/projects/1`) distinct so separate local
+ *  apps or client-routed views are never collapsed or closed unsaved. */
+export function tabDedupeKey(url: string): string {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    const port = u.port ? `:${u.port}` : '';
+    const path = u.pathname.replace(/\/+$/, '') || '/';
+    const hashRoute = /^#[/!]/.test(u.hash) ? u.hash : '';
+    return `${host}${port}${path}${u.search}${hashRoute}`;
+  } catch {
+    return '';
+  }
+}
+
+/** How long a fill click is ignored after the window's page changed, so a
+ *  click aimed at the old list never fills the new one. */
+// Spec: docs/internal/plans/click-to-fill.md (section 6, the tab)
+export const PAGE_SWAP_SETTLE_MS = 500;
+
+/** The site the window now names when its tab moved from `shown` to `next`:
+ *  the new host when the origin changed, null when it did not (the same
+ *  page, a new path, or no address to read). */
+export function siteMovedTo(shown: string, next: string | undefined): string | null {
+  if (!next || next === shown) return null;
+  try {
+    const a = new URL(next);
+    if (a.protocol !== 'http:' && a.protocol !== 'https:') return null;
+    try {
+      if (new URL(shown).origin === a.origin) return null;
+    } catch {
+      // Nothing shown before: any web page is a move.
+    }
+    return a.hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+/** The tab in front in the window the person used last. When the focused
+ *  window is one of the extension's own popup windows (`popup.html?window=1`
+ *  or Firefox's biometric window), fall back to the active tab of a normal
+ *  browser window so Fill, Clip and menus still see the web page behind it. */
+export async function activeTab(): Promise<Browser.tabs.Tab | undefined> {
+  const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+  const own = browser.runtime?.getURL?.('/');
+  if (!tab || (own && tab.url?.startsWith(own))) {
+    const normal = await browser.tabs.query({ active: true, windowType: 'normal' }).catch(() => []);
+    const web = normal
+      .filter((t) => !own || !t.url?.startsWith(own))
+      .sort((a, b) => ((b as { lastAccessed?: number }).lastAccessed ?? 0) - ((a as { lastAccessed?: number }).lastAccessed ?? 0));
+    if (web[0]) return web[0];
+  }
+  return tab;
 }
 
 /** One entry in the Save tabs checklist (#998). Identical URLs open twice in
  *  the same window collapse into one entry while keeping every non-pinned tab
  *  id so "Close saved tabs" closes every copy safely. */
 interface WindowTabItem {
-  /** Normalized dedupe key (`addressKey(url)`). */
+  /** Normalized dedupe key (`tabDedupeKey(url)`). */
   key: string;
   url: string;
   title: string;
@@ -58,7 +111,7 @@ export function collapseWindowTabs(
   for (const raw of source) {
     const url = raw.url;
     if (!url || !clippable(url)) continue;
-    const key = addressKey(url) || url;
+    const key = tabDedupeKey(url) || url;
     const pinned = raw.pinned === true;
     const groupTitle =
       typeof raw.groupId === 'number' && raw.groupId >= 0

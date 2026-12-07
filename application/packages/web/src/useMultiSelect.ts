@@ -13,10 +13,12 @@ import {
   bulkSetPinProtected,
   bulkDuplicate,
   bulkAddTag,
+  bulkRemoveTag,
   duplicateNote,
 } from './notesRepo';
 import { gcOnNotesDelete } from './imageGC';
 import { routeItemClick } from './itemList';
+import { gateExportAll } from './notesViewUtils';
 import type { PinGatePurpose } from './ProtectedNoteGate';
 
 /** File name start of a selection export (#682). */
@@ -41,8 +43,12 @@ interface UseMultiSelectArgs {
   handleSelectNote: (id: string) => Promise<void>;
   exportAllMarkdownZip: (notes: LocalNote[], fileStem?: string) => Promise<void>;
   exportAllHtmlZip: (notes: LocalNote[], fileStem?: string) => Promise<void>;
+  exportAllDocxZip: (notes: LocalNote[], fileStem?: string) => Promise<void>;
   /** Returns true if the note is currently PIN-locked. */
   isNoteLocked: (n: LocalNote) => boolean;
+  /** Whether the note is PIN-protected or in a protected section, open or
+   *  not: a readable export of it asks fresh, as the Settings exports do. */
+  isItemProtected: (n: LocalNote) => boolean;
   /** Show the PIN modal, worded for `purpose`; runs `action` once the PIN
    *  is verified. */
   requestPinGate: (action: () => Promise<void>, purpose: PinGatePurpose) => void;
@@ -50,6 +56,15 @@ interface UseMultiSelectArgs {
   gateCopy: (id: string) => void;
   /** False when the person ticked "Don't ask again": trash without the confirm. */
   confirmTrash: boolean;
+  /** Whether a trash request must ask whatever the setting says (a persona
+   *  that logins use). Spec: docs/contrib/personas.md (section 6.4) */
+  mustAskTrash?: (ids: string[]) => boolean;
+  /** Gate restoring `count` trashed templates against FREE_TEMPLATE_LIMIT.
+   *  Returns false (and opens UpgradeModal) if restoring would exceed the free cap. */
+  canAddTemplates?: (count: number) => boolean;
+  /** Called when a bulk tag removal rewrote inline `#tags` in a note body so
+   *  an open editor remounts with the updated text. */
+  onBodyBulkChange?: () => void;
 }
 
 /** What the trash modal is asking about: the ids that can move to trash,
@@ -92,11 +107,13 @@ interface UseMultiSelectReturn {
   handleBulkExport: () => Promise<void>;
   handleBulkAddTag: (tag: string) => Promise<number>;
   handleAddTagTo: (ids: string[], tag: string) => Promise<number>;
+  handleRemoveTagFrom: (ids: string[], tag: string) => Promise<{ count: number; bodyChanged: boolean }>;
   handleBulkSetLocked: (locked: boolean) => Promise<void>;
   handleBulkSetPinProtected: (pinProtected: boolean) => Promise<void>;
   requestBulkUnprotect: () => void;
   handleBulkDuplicate: () => Promise<void>;
   handleBulkExportHtml: () => Promise<void>;
+  handleBulkExportDocx: () => Promise<void>;
 }
 
 /** Shift-click is the range-select gesture, so the browser must not also
@@ -125,10 +142,15 @@ export function useMultiSelect({
   handleSelectNote,
   exportAllMarkdownZip,
   exportAllHtmlZip,
+  exportAllDocxZip,
   isNoteLocked,
+  isItemProtected,
   requestPinGate,
   gateCopy,
   confirmTrash,
+  mustAskTrash,
+  canAddTemplates,
+  onBodyBulkChange,
 }: UseMultiSelectArgs): UseMultiSelectReturn {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
@@ -214,22 +236,12 @@ export function useMultiSelect({
     setLastSelectedId(ids[ids.length - 1] ?? null);
   }, []);
 
-  /** The one place row clicks route through. Decides whether the click
-   *  is a navigation (open the note) or a selection gesture based on
-   *  modifiers + current selectionMode. */
-  const handleRowClick = useCallback(
-    (e: React.MouseEvent, id: string) =>
-      routeItemClick(e, selectionMode, {
-        range: () => rangeSelect(id),
-        toggle: () => toggleSelected(id),
-        open: () => void handleSelectNoteRef.current(id),
-      }),
-    [selectionMode, rangeSelect, toggleSelected]
-  );
-
   /** Touch long-press - enters selection mode on mobile. 500ms is the
-   *  iOS standard; shorter feels twitchy, longer feels broken. */
+   *  iOS standard; shorter feels twitchy, longer feels broken. After a hold
+   *  fires, ignore the synthetic click that follows finger lift so selection
+   *  stays active instead of immediately toggling the item back off. */
   const longPressTimer = useRef<number | null>(null);
+  const longPressFiredAt = useRef(0);
   const cancelLongPress = useCallback(() => {
     if (longPressTimer.current != null) {
       window.clearTimeout(longPressTimer.current);
@@ -240,11 +252,30 @@ export function useMultiSelect({
     (id: string) => {
       cancelLongPress();
       longPressTimer.current = window.setTimeout(() => {
+        longPressFiredAt.current = Date.now();
         toggleSelected(id);
         longPressTimer.current = null;
       }, 500);
     },
     [cancelLongPress, toggleSelected]
+  );
+
+  /** The one place row clicks route through. Decides whether the click
+   *  is a navigation (open the note) or a selection gesture based on
+   *  modifiers + current selectionMode. */
+  const handleRowClick = useCallback(
+    (e: React.MouseEvent, id: string) => {
+      if (Date.now() - longPressFiredAt.current < 500) {
+        e.preventDefault();
+        return;
+      }
+      routeItemClick(e, selectionMode, {
+        range: () => rangeSelect(id),
+        toggle: () => toggleSelected(id),
+        open: () => void handleSelectNoteRef.current(id),
+      });
+    },
+    [selectionMode, rangeSelect, toggleSelected]
   );
 
   // ── Bulk actions wired to the SelectionToolbar ───────────────────
@@ -272,7 +303,7 @@ export function useMultiSelect({
   function askOrTrash(ids: string[], ask = false) {
     const request = splitTrashable(ids);
     if (request.ids.length === 0 && request.skipped === 0) return;
-    if (!ask && !confirmTrash && request.ids.length > 0) void trashNow(request.ids);
+    if (!ask && !confirmTrash && request.ids.length > 0 && !mustAskTrash?.(request.ids)) void trashNow(request.ids);
     else setBulkTrashPending(request);
   }
 
@@ -343,6 +374,11 @@ export function useMultiSelect({
   async function handleBulkRestore() {
     const ids = Array.from(selectedIds);
     if (ids.length === 0) return;
+    if (canAddTemplates) {
+      const idSet = new Set(ids);
+      const templateCount = notes.filter((n) => idSet.has(n.id) && n.type === 'template').length;
+      if (templateCount > 0 && !canAddTemplates(templateCount)) return;
+    }
     await bulkRestore(ids);
     clearSelection();
     await refresh();
@@ -412,18 +448,15 @@ export function useMultiSelect({
     void runSync();
   }
 
-  /** A selection holding a note the PIN guards leaves the device only after
-   *  the PIN, the same bar Trash sets for it. Tested in
+  /** A selection holding a protected item leaves the device readable only
+   *  after a fresh PIN, even while the PIN window is open: the same rule as
+   *  the Settings exports (`gateExportAll`, #978). Tested in
    *  tests/lockGateReads.test.ts. */
   // The file of a picked set is named for what it is: the full-backup name
   // made a few notes look like a backup of everything (#682).
   async function exportPicked(picked: LocalNote[], exportZip: (notes: LocalNote[]) => Promise<void>) {
     if (picked.length === 0) return;
-    if (picked.some(isNoteLocked)) {
-      requestPinGate(() => exportZip(picked), 'unlock');
-      return;
-    }
-    await exportZip(picked);
+    await gateExportAll(exportZip, (n) => isItemProtected(n) || isNoteLocked(n), requestPinGate)(picked);
   }
 
   async function handleBulkExport() {
@@ -434,12 +467,28 @@ export function useMultiSelect({
     await exportPicked(notes.filter((n) => selectedIds.has(n.id)), (ns) => exportAllHtmlZip(ns, SELECTION_FILE_STEM));
   }
 
+  async function handleBulkExportDocx() {
+    await exportPicked(notes.filter((n) => selectedIds.has(n.id)), (ns) => exportAllDocxZip(ns, SELECTION_FILE_STEM));
+  }
+
   async function handleAddTagTo(ids: string[], tag: string): Promise<number> {
     if (ids.length === 0) return 0;
     const count = await bulkAddTag(ids, tag);
     await refresh();
     void runSync();
     return count;
+  }
+
+  async function handleRemoveTagFrom(
+    ids: string[],
+    tag: string,
+  ): Promise<{ count: number; bodyChanged: boolean }> {
+    if (ids.length === 0) return { count: 0, bodyChanged: false };
+    const res = await bulkRemoveTag(ids, tag, isNoteLocked);
+    await refresh();
+    if (res.bodyChanged) onBodyBulkChange?.();
+    void runSync();
+    return res;
   }
 
   function handleBulkAddTag(tag: string): Promise<number> {
@@ -582,10 +631,12 @@ export function useMultiSelect({
     handleBulkExport,
     handleBulkAddTag,
     handleAddTagTo,
+    handleRemoveTagFrom,
     handleBulkSetLocked,
     handleBulkSetPinProtected,
     requestBulkUnprotect,
     handleBulkDuplicate,
     handleBulkExportHtml,
+    handleBulkExportDocx,
   };
 }

@@ -1,14 +1,17 @@
 import { VaultFieldAction } from './ui/VaultFieldAction';
-import { Button, DashedAddButton, PinProtectToggle } from './ui';
+import { LoginPersona } from './LoginPersona';
+import { Button, ButtonRow, DashedAddButton, PinProtectToggle } from './ui';
 import { VaultFormActions } from './ui/VaultFormActions';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Fingerprint, Globe, Lock, Shield, Tag, Trash, User } from './icons';
+import { Calendar, Fingerprint, Globe, Lock, NotePencil, Paperclip, Scan, Shield, Tag, Trash, Upload, User } from './icons';
 import { hasPin } from './pin';
 import { HoverLabel } from './HoverLabel';
 import { useCopyToClipboard } from './clipboard';
-import { parseTotpInput, generateTotpCode, totpSecondsRemaining } from '@notes/shared';
+import { parseTotpInput, parseTotpScan, generateTotpCode, totpSecondsRemaining, type ParsedTotpUri } from '@notes/shared';
 import { proUnlocked } from './demo';
+import { lazyModal } from './chunkLoad';
+import { groupTotpCode } from './TotpRing';
 import { domainFromUrlString } from './favicon';
 import { PasswordField } from './PasswordText';
 import { FIELD_BUTTON, FIELD_CLASS, FieldLabel, NO_TEXT_ASSIST } from './formFields';
@@ -16,20 +19,26 @@ import { NotesField } from './NotesField';
 import { PasswordGeneratorModal } from './PasswordGenerator';
 import type { UpgradeTrigger } from './UpgradeModal';
 import { newLoginField, type LoginExtras, type LoginField } from './loginExtras';
-import { CustomFieldEditor } from './CustomFields';
+import { CustomFieldList } from './CustomFields';
 import { ConfirmModal } from './ConfirmModal';
-import { formatInstant } from './intlFormat';
+import { effectiveDateOrder, formatDay, formatInstant, useDateFormatKey } from './intlFormat';
+import { intlLocale } from './languages';
+import { useWeekStart } from './MonthGrid';
 import type { SitePasskey } from '@notes/shared';
+import { VaultAddBar, type VaultAddChip } from './VaultAddBar';
+import { vaultFiles } from './vaultBody';
 import { VaultExpiryFields } from './VaultExpiryFields';
 import type { VaultDayAlert } from './vaultExpiry';
 
 /** The types a login's custom field can take. */
-const LOGIN_FIELD_TYPES = ['text', 'hidden', 'question'] as const;
+const LOGIN_FIELD_TYPES = ['text', 'date', 'hidden', 'question'] as const;
 
 // The body format lives in loginBody.ts, a leaf module for the readers that
 // need no form (exports, importers, the extension's logins copy).
 export { parseLoginBody, serializeLoginBody, type LoginData } from './loginBody';
 import { parseLoginBody, serializeLoginBody, type LoginData } from './loginBody';
+
+const QrScannerModalLazy = lazyModal(() => import('./QrScannerModal').then((m) => m.QrScannerModal));
 
 /* ────────────────────────────────────────────────────────────────
  * LoginForm - the editor replacement for login-type notes.
@@ -64,6 +73,8 @@ interface LoginFormProps {
   onExpiryAlertsChange?: (alerts: VaultDayAlert[] | undefined) => void;
   /** Optional Files section so attachments can be managed while editing too. */
   files?: ReactNode;
+  /** Portal slot in the tag/folder row beside Folder for the Persona chip. */
+  personaChipSlot?: HTMLElement | null;
 }
 
 export function LoginForm({
@@ -89,6 +100,7 @@ export function LoginForm({
   onExpiryDayChange,
   onExpiryAlertsChange,
   files,
+  personaChipSlot = null,
 }: LoginFormProps) {
   const { t } = useTranslation('auth');
   const data = parseLoginBody(body);
@@ -105,6 +117,11 @@ export function LoginForm({
     | null
   >(null);
   const [fieldRevealSignals, setFieldRevealSignals] = useState<Record<string, number>>({});
+  const [scanningTotp, setScanningTotp] = useState(false);
+  const [readingQrImage, setReadingQrImage] = useState(false);
+  const [qrUploadError, setQrUploadError] = useState('');
+  const [pendingTotpReplace, setPendingTotpReplace] = useState<ParsedTotpUri | null>(null);
+  const qrFileInputRef = useRef<HTMLInputElement | null>(null);
   const urlRef = useRef<HTMLInputElement>(null);
   const setUrls = (extraUrls: string[]) => onExtrasChange({ ...extras, extraUrls });
   const setFields = (fields: LoginField[]) => onExtrasChange({ ...extras, fields });
@@ -121,21 +138,20 @@ export function LoginForm({
     return t('loginForm.urlHint');
   })();
 
-  /** Parsed authenticator key - null when empty or unparseable. */
+  /** Parsed authenticator key - null when empty or unparseable. Live codes are free on every tier. */
   const totpParams = useMemo(() => (data.totp.trim() ? parseTotpInput(data.totp) : null), [data.totp]);
-  const totpUnlocked = proUnlocked(isPro);
   const [totpNow, setTotpNow] = useState(() => Date.now());
 
   // Tick once a second only while there's something valid to show -
   // no interval running for an empty or invalid key.
   useEffect(() => {
-    if (!totpParams || !totpUnlocked) return;
+    if (!totpParams) return;
     const id = setInterval(() => setTotpNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [totpParams, totpUnlocked]);
+  }, [totpParams]);
 
-  const totpCode = totpParams && totpUnlocked ? generateTotpCode(totpParams, totpNow) : null;
-  const totpSecondsLeft = totpParams && totpUnlocked ? totpSecondsRemaining(totpParams.period, totpNow) : null;
+  const totpCode = totpParams ? generateTotpCode(totpParams, totpNow) : null;
+  const totpSecondsLeft = totpParams ? totpSecondsRemaining(totpParams.period, totpNow) : null;
 
   const updateBody = useCallback(
     (patch: Partial<LoginData>) => {
@@ -143,6 +159,54 @@ export function LoginForm({
       onBodyChange(noteId, serializeLoginBody(next, body));
     },
     [noteId, data, body, onBodyChange]
+  );
+
+  const applyScannedTotp = useCallback(
+    (parsed: ParsedTotpUri) => {
+      const patch: Partial<LoginData> = { totp: parsed.uri };
+      if (!data.username.trim() && parsed.account) patch.username = parsed.account;
+      updateBody(patch);
+      if (!title.trim() && parsed.issuer) onTitleChange(noteId, parsed.issuer);
+    },
+    [data.username, title, noteId, onTitleChange, updateBody]
+  );
+
+  const acceptParsedTotp = useCallback(
+    (parsed: ParsedTotpUri) => {
+      setQrUploadError('');
+      if (totpParams && data.totp.trim() !== parsed.uri) {
+        setPendingTotpReplace(parsed);
+        return;
+      }
+      applyScannedTotp(parsed);
+    },
+    [totpParams, data.totp, applyScannedTotp]
+  );
+
+  const handleTotpScanned = useCallback(
+    (rawUri: string) => {
+      setScanningTotp(false);
+      const res = parseTotpScan(rawUri, { allowBareSecret: true });
+      if (!res.ok) return;
+      acceptParsedTotp(res.value);
+    },
+    [acceptParsedTotp]
+  );
+
+  const handleTotpQrFile = useCallback(
+    async (file: File | Blob) => {
+      setReadingQrImage(true);
+      setQrUploadError('');
+      try {
+        const { decodeTotpQrFile } = await import('./totpQrFile');
+        const outcome = await decodeTotpQrFile(file, { allowBareSecret: true });
+        if (outcome.ok) acceptParsedTotp(outcome.value);
+        else setQrUploadError(t(outcome.errorKey));
+      } finally {
+        setReadingQrImage(false);
+      }
+    },
+    [acceptParsedTotp, t]
   );
 
   const handleUrlChange = useCallback(
@@ -161,39 +225,154 @@ export function LoginForm({
   }, [noteId, title, data.url, onTitleChange]);
 
   const fieldClass = FIELD_CLASS;
+  useDateFormatKey();
+  const weekStart = useWeekStart();
+  const hasFiles = vaultFiles(body).length > 0;
+  const [showTotp, setShowTotp] = useState(Boolean(data.totp.trim()));
+  const [showFields, setShowFields] = useState(extras.fields.length > 0);
+  const [showExpiry, setShowExpiry] = useState(Boolean(expiryDay));
+  const [showNotes, setShowNotes] = useState(Boolean(data.notes));
+  const [showFiles, setShowFiles] = useState(hasFiles);
+
+  useEffect(() => {
+    const parsed = parseLoginBody(body);
+    setShowTotp(Boolean(parsed.totp.trim()));
+    setShowFields(extras.fields.length > 0);
+    setShowExpiry(Boolean(expiryDay));
+    setShowNotes(Boolean(parsed.notes));
+    setShowFiles(vaultFiles(body).length > 0);
+    // Reset progressive-disclosure state only when switching to another login.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noteId]);
+
+  useEffect(() => { if (data.totp.trim()) setShowTotp(true); }, [data.totp]);
+  useEffect(() => { if (extras.fields.length > 0) setShowFields(true); }, [extras.fields.length]);
+  useEffect(() => { if (expiryDay) setShowExpiry(true); }, [expiryDay]);
+
+  const addChips: VaultAddChip[] = [];
+  if (!showTotp && !data.totp.trim()) {
+    addChips.push({
+      key: 'totp',
+      label: t('loginForm.totpLabel'),
+      icon: <Shield />,
+      onAdd: () => setShowTotp(true),
+    });
+  }
+  if (extras.extraUrls.length === 0) {
+    addChips.push({
+      key: 'url',
+      label: t('shell:contacts.addWebsite'),
+      icon: <Globe />,
+      onAdd: () => setUrls(['']),
+    });
+  }
+  if (!showFields && extras.fields.length === 0) {
+    addChips.push({
+      key: 'field',
+      label: t('shell:contacts.addField'),
+      icon: <Tag />,
+      onAdd: () => {
+        setShowFields(true);
+        setFields([...extras.fields, newLoginField('text')]);
+      },
+    });
+  }
+  if (onExpiryDayChange && onExpiryAlertsChange && !showExpiry && !expiryDay) {
+    addChips.push({
+      key: 'expiry',
+      label: t('shell:vaultItem.fieldExpires'),
+      icon: <Calendar />,
+      onAdd: () => setShowExpiry(true),
+    });
+  }
+  if (!showNotes && !data.notes) {
+    addChips.push({
+      key: 'notes',
+      label: t('common:cardForm.notes'),
+      icon: <NotePencil />,
+      onAdd: () => setShowNotes(true),
+    });
+  }
+  if (files && !showFiles && !hasFiles) {
+    addChips.push({
+      key: 'files',
+      label: t('editor:toolbar.attachFile'),
+      icon: <Paperclip />,
+      onAdd: () => setShowFiles(true),
+    });
+  }
+
+  const [personaQuestionSlot, setPersonaQuestionSlot] = useState<HTMLDivElement | null>(null);
 
   return (
     /* Width comes from VAULT_COLUMN on the VaultItem wrapper. */
     <div className="flex-1 overflow-y-auto p-6">
       <div className="space-y-4">
-        {/* Username */}
-        <div>
-          <FieldLabel icon={<User />}>{t('loginForm.usernameLabel')}</FieldLabel>
-          <div className="flex gap-1.5">
-            <input
-              type="text"
-              value={data.username}
-              onChange={(e) => updateBody({ username: e.target.value })}
-              placeholder="user@example.com"
-              disabled={locked}
-              autoComplete="off"
-              {...NO_TEXT_ASSIST}
-              className={fieldClass}
-            />
-            <VaultFieldAction kind="copy"
-              onClick={() => copy(data.username, 'username')}
-              active={copied === 'username'}
-              title={t('loginForm.copyUsername')}
-            />
+        {/* Persona chip portals into the tag/folder row beside Folder when mounted inside the pane;
+            falls back inline here in standalone mounts. Replace-typed prompt spans full width above fields. */}
+        <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          <LoginPersona noteId={noteId} body={body} fields={extras.fields} isNew={isNew} locked={locked} onBodyChange={onBodyChange} onFieldsChange={setFields} chipSlot={personaChipSlot} questionSlot={personaQuestionSlot} />
+        </div>
+        <div ref={setPersonaQuestionSlot} className="empty:hidden" />
+
+        {/* Username + Website paired on desktop, stacked on phones */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <FieldLabel icon={<User />}>{t('loginForm.usernameLabel')}</FieldLabel>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={data.username}
+                onChange={(e) => updateBody({ username: e.target.value })}
+                placeholder="user@example.com"
+                disabled={locked}
+                autoComplete="off"
+                {...NO_TEXT_ASSIST}
+                className={fieldClass}
+              />
+              {!locked && (
+                <VaultFieldAction
+                  kind="generate"
+                  title={t('loginForm.generateUsername')}
+                  onClick={() => setGeneratorTarget({ kind: 'username' })}
+                />
+              )}
+              <VaultFieldAction kind="copy"
+                onClick={() => copy(data.username, 'username')}
+                active={copied === 'username'}
+                title={t('loginForm.copyUsername')}
+              />
+            </div>
           </div>
-          {!locked && (
-            <Button action="generate" onClick={() => setGeneratorTarget({ kind: 'username' })} className="mt-2">
-              {t('loginForm.generateUsername')}
-            </Button>
-          )}
+
+          <div>
+            <FieldLabel icon={<Globe />}>{t('loginForm.websiteLabel')}</FieldLabel>
+            <div className="flex gap-1.5">
+              <input
+                ref={urlRef}
+                type="url"
+                value={data.url}
+                onChange={(e) => handleUrlChange(e.target.value)}
+                onBlur={handleUrlBlur}
+                placeholder="https://github.com"
+                disabled={locked}
+                autoComplete="off"
+                {...NO_TEXT_ASSIST}
+                className={fieldClass}
+              />
+              <VaultFieldAction kind="copy"
+                onClick={() => copy(data.url, 'url')}
+                active={copied === 'url'}
+                title={t('shell:contextMenu.copyBookmarkUrl')}
+              />
+            </div>
+            {urlHint && (
+              <p className="mt-1 text-meta text-warning">{urlHint}</p>
+            )}
+          </div>
         </div>
 
-        {/* Password */}
+        {/* Password with inline Reveal, Generate, Copy */}
         <div>
           <FieldLabel icon={<Lock />}>{t('loginForm.passwordLabel')}</FieldLabel>
           <div className="flex gap-1.5">
@@ -206,17 +385,19 @@ export function LoginForm({
               fieldClass={fieldClass}
             />
             <VaultFieldAction kind="reveal" active={showPassword} title={showPassword ? t('loginForm.hidePassword') : t('loginForm.showPassword')} onClick={() => setShowPassword(!showPassword)} />
+            {!locked && (
+              <VaultFieldAction
+                kind="generate"
+                title={t('loginForm.generatePassword')}
+                onClick={() => setGeneratorTarget({ kind: 'password' })}
+              />
+            )}
             <VaultFieldAction kind="copy"
               onClick={() => copy(data.password, 'password', { secret: true })}
               active={copied === 'password'}
               title={t('loginForm.copyPassword')}
             />
           </div>
-          {!locked && (
-            <Button action="generate" onClick={() => setGeneratorTarget({ kind: 'password' })} className="mt-2">
-              {t('loginForm.generatePassword')}
-            </Button>
-          )}
           {generatorTarget && (
             <PasswordGeneratorModal
               isPro={isPro}
@@ -240,46 +421,152 @@ export function LoginForm({
           )}
         </div>
 
-        {/* Authenticator key (TOTP) - the key itself is never masked or
-            gated; only the generated code (below) is a Pro feature. */}
-        <div>
-          <FieldLabel icon={<Shield />}>{t('loginForm.totpLabel')}</FieldLabel>
-          <div className="flex gap-1.5">
-            <input
-              type="text"
-              value={data.totp}
-              onChange={(e) => updateBody({ totp: e.target.value })}
-              placeholder={t('loginForm.totpPlaceholder')}
-              disabled={locked}
-              autoComplete="off"
-              {...NO_TEXT_ASSIST}
-              className={`${fieldClass} font-mono`}
-            />
-            <VaultFieldAction kind="copy"
-              onClick={() => copy(data.totp, 'totp', { secret: true })}
-              active={copied === 'totp'}
-              title={t('loginForm.copyTotp')}
-            />
+        {/* Extra websites (shown when present) */}
+        {extras.extraUrls.length > 0 && (
+          <div>
+            <FieldLabel icon={<Globe />}>{t('loginForm.websiteLabel')}</FieldLabel>
+            <div className="space-y-1.5">
+              {extras.extraUrls.map((url, i) => (
+                <div key={i} className="flex gap-1.5">
+                  <input
+                    type="url"
+                    value={url}
+                    onChange={(e) => setUrls(extras.extraUrls.map((u, j) => (j === i ? e.target.value : u)))}
+                    placeholder="https://"
+                    disabled={locked}
+                    autoComplete="off"
+                    {...NO_TEXT_ASSIST}
+                    aria-label={t('loginForm.websiteLabel')}
+                    className={fieldClass}
+                  />
+                  <VaultFieldAction kind="copy" onClick={() => copy(url, `url-${i}`)} active={copied === `url-${i}`} title={t('shell:contextMenu.copyBookmarkUrl')} />
+                  {!locked && (
+                    <HoverLabel label={t('loginForm.removeWebsite')} position="start">
+                      <button type="button" onClick={() => setUrls(extras.extraUrls.filter((_, j) => j !== i))} aria-label={t('loginForm.removeWebsite')} className={FIELD_BUTTON}>
+                        <Trash />
+                      </button>
+                    </HoverLabel>
+                  )}
+                </div>
+              ))}
+            </div>
+            {!locked && (
+              <DashedAddButton
+                fullWidth
+                className="mt-2"
+                onClick={() => setUrls([...extras.extraUrls, ''])}
+              >
+                {t('shell:contacts.addWebsite')}
+              </DashedAddButton>
+            )}
           </div>
-          {data.totp.trim() && !totpParams && (
-            <p className="mt-1 text-meta text-warning">{t('loginForm.totpInvalid')}</p>
-          )}
-          {totpParams && totpUnlocked && totpCode && totpSecondsLeft !== null && (
-            <p className="mt-1 text-meta text-pn-muted flex items-center gap-1.5">
-              <span dir="ltr" className="font-mono text-pn-soft tabular-nums" /* rtl-ok: generated digits, must not reorder */>
-                {totpCode}
-              </span>
-              <span className="tabular-nums">· {t('loginForm.totpExpiresIn', { seconds: totpSecondsLeft })}</span>
-            </p>
-          )}
-          {totpParams && !totpUnlocked && (
-            <p className="mt-1 text-meta text-pn-muted">{t('loginForm.totpProNote')}</p>
-          )}
-        </div>
+        )}
 
-        {/* Site passkeys - the extension saves them; here each can only be
-            removed. Only for a login that holds one, so a login without
-            passkeys shows nothing new. Spec: docs/contrib/passkeys.md (section 5.2) */}
+        {/* Authenticator key (TOTP) - shown when open or populated */}
+        {(showTotp || Boolean(data.totp.trim())) && (
+          <div>
+            <FieldLabel icon={<Shield />}>{t('loginForm.totpLabel')}</FieldLabel>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={data.totp}
+                onChange={(e) => { updateBody({ totp: e.target.value }); if (qrUploadError) setQrUploadError(''); }}
+                onPaste={(e) => {
+                  if (locked) return;
+                  const items = e.clipboardData?.items;
+                  if (!items) return;
+                  for (const item of Array.from(items)) {
+                    if (item.type.startsWith('image/')) {
+                      const file = item.getAsFile();
+                      if (file) {
+                        e.preventDefault();
+                        void handleTotpQrFile(file);
+                        return;
+                      }
+                    }
+                  }
+                }}
+                placeholder={t('loginForm.totpPlaceholder')}
+                disabled={locked}
+                autoComplete="off"
+                {...NO_TEXT_ASSIST}
+                className={`${fieldClass} font-mono`}
+              />
+              <VaultFieldAction kind="copy"
+                onClick={() => copy(data.totp, 'totp', { secret: true })}
+                active={copied === 'totp'}
+                title={t('loginForm.copyTotp')}
+              />
+            </div>
+            {!locked && (
+              <ButtonRow className="mt-2">
+                <Button
+                  icon={<Upload aria-hidden="true" className="text-accent" />}
+                  onClick={() => qrFileInputRef.current?.click()}
+                  disabled={readingQrImage}
+                >
+                  {readingQrImage ? t('qrScanner.readingImage') : t('importPhrase.uploadQr')}
+                </Button>
+                <Button
+                  icon={<Scan aria-hidden="true" className="text-accent" />}
+                  onClick={() => setScanningTotp(true)}
+                >
+                  {t('importPhrase.scanQr')}
+                </Button>
+              </ButtonRow>
+            )}
+            <input
+              ref={qrFileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void handleTotpQrFile(file);
+              }}
+            />
+            {qrUploadError && (
+              <p role="alert" className="mt-1 text-meta text-danger">{qrUploadError}</p>
+            )}
+            {data.totp.trim() && !totpParams && (
+              <p className="mt-1 text-meta text-warning">{t('loginForm.totpInvalid')}</p>
+            )}
+            {totpParams && totpCode && totpSecondsLeft !== null && (
+              <p className="mt-1 text-meta text-pn-muted flex items-center gap-1.5">
+                <span dir="ltr" className="font-mono text-pn-soft tabular-nums" /* rtl-ok: generated digits, must not reorder */>
+                  {groupTotpCode(totpCode)}
+                </span>
+                <span className="tabular-nums">· {t('loginForm.totpExpiresIn', { seconds: totpSecondsLeft })}</span>
+              </p>
+            )}
+            {scanningTotp && (
+              <Suspense fallback={null}>
+                <QrScannerModalLazy
+                  mode="totp"
+                  allowBareSecret
+                  onScanned={handleTotpScanned}
+                  onClose={() => setScanningTotp(false)}
+                />
+              </Suspense>
+            )}
+            {pendingTotpReplace && (
+              <ConfirmModal
+                title={t('loginForm.replaceTotpTitle')}
+                confirmLabel={t('loginForm.replaceTotpAction')}
+                onConfirm={() => {
+                  applyScannedTotp(pendingTotpReplace);
+                  setPendingTotpReplace(null);
+                }}
+                onClose={() => setPendingTotpReplace(null)}
+              >
+                {t('loginForm.replaceTotpBody')}
+              </ConfirmModal>
+            )}
+          </div>
+        )}
+
+        {/* Site passkeys - shown only when present */}
         {data.passkeys.length > 0 && (
           <SitePasskeyFields
             passkeys={data.passkeys}
@@ -288,92 +575,29 @@ export function LoginForm({
           />
         )}
 
-        {/* Website / URL - after the credentials, the same order the view
-            shows: the title names the site, so the address is a detail. */}
-        <div>
-          <FieldLabel icon={<Globe />}>{t('loginForm.websiteLabel')}</FieldLabel>
-          <div className="flex gap-1.5">
-            <input
-              ref={urlRef}
-              type="url"
-              value={data.url}
-              onChange={(e) => handleUrlChange(e.target.value)}
-              onBlur={handleUrlBlur}
-              placeholder="https://github.com"
-              disabled={locked}
-              autoComplete="off"
-              {...NO_TEXT_ASSIST}
-              className={fieldClass}
-            />
-            <VaultFieldAction kind="copy"
-              onClick={() => copy(data.url, 'url')}
-              active={copied === 'url'}
-              title={t('shell:contextMenu.copyBookmarkUrl')}
-            />
-          </div>
-          {urlHint && (
-            <p className="mt-1 text-meta text-warning">{urlHint}</p>
-          )}
-          {extras.extraUrls.map((url, i) => (
-            <div key={i} className="flex gap-1.5 mt-1.5">
-              <input
-                type="url"
-                value={url}
-                onChange={(e) => setUrls(extras.extraUrls.map((u, j) => (j === i ? e.target.value : u)))}
-                placeholder="https://"
-                disabled={locked}
-                autoComplete="off"
-                {...NO_TEXT_ASSIST}
-                aria-label={t('loginForm.websiteLabel')}
-                className={fieldClass}
-              />
-              <VaultFieldAction kind="copy" onClick={() => copy(url, `url-${i}`)} active={copied === `url-${i}`} title={t('shell:contextMenu.copyBookmarkUrl')} />
-              {!locked && (
-                <HoverLabel label={t('loginForm.removeWebsite')} position="start">
-                  <button type="button" onClick={() => setUrls(extras.extraUrls.filter((_, j) => j !== i))} aria-label={t('loginForm.removeWebsite')} className={FIELD_BUTTON}>
-                    <Trash />
-                  </button>
-                </HoverLabel>
-              )}
-            </div>
-          ))}
-          {!locked && (
-            <DashedAddButton
-              fullWidth
-              className="mt-2"
-              onClick={() => setUrls([...extras.extraUrls, ''])}
-            >
-              {t('shell:contacts.addWebsite')}
-            </DashedAddButton>
-          )}
-        </div>
-
-        {/* Custom fields - a name and a value each. A hidden field is masked
-            and never searchable; a text field is both visible and searchable. */}
-        {(extras.fields.length > 0 || !locked) && (
+        {/* Custom fields - shown when open or populated */}
+        {(showFields || extras.fields.length > 0) && (
           <div>
             <FieldLabel icon={<Tag />}>{t('loginForm.customFieldsLabel')}</FieldLabel>
-            <div className="space-y-2">
-              {extras.fields.map((f) => (
-                <CustomFieldEditor
-                  key={f.id}
-                  field={f}
-                  types={LOGIN_FIELD_TYPES}
-                  locked={locked}
-                  noTextAssist
-                  onChange={(patch) => patchField(f.id, patch)}
-                  onRemove={() => setFields(extras.fields.filter((x) => x.id !== f.id))}
-                  onGenerate={() => setGeneratorTarget({
-                    kind: 'field',
-                    id: f.id,
-                    initialMode: f.type === 'question' && proUnlocked(isPro) ? 'passphrase' : 'password',
-                  })}
-                  revealSignal={fieldRevealSignals[f.id]}
-                  copy={copy}
-                  copied={copied}
-                />
-              ))}
-            </div>
+            <CustomFieldList
+              fields={extras.fields}
+              types={LOGIN_FIELD_TYPES}
+              locked={locked}
+              noTextAssist
+              onChange={setFields}
+              onGenerate={(f) => setGeneratorTarget({
+                kind: 'field',
+                id: f.id,
+                initialMode: f.type === 'question' && proUnlocked(isPro) ? 'passphrase' : 'password',
+              })}
+              revealSignals={fieldRevealSignals}
+              copy={copy}
+              copied={copied}
+              dateOrder={effectiveDateOrder()}
+              dateLocaleTag={intlLocale()}
+              formatDate={(d) => formatDay(d, 'date')}
+              weekStart={weekStart}
+            />
             {!locked && (
               <DashedAddButton
                 fullWidth
@@ -383,25 +607,14 @@ export function LoginForm({
                 {t('shell:contacts.addField')}
               </DashedAddButton>
             )}
-            {extras.fields.some((f) => f.type === 'text') && (
+            {extras.fields.some((f) => f.type === 'text' || f.type === 'date') && (
               <p className="mt-1 text-meta text-pn-muted">{t('loginForm.textFieldSearchable')}</p>
             )}
           </div>
         )}
 
-        {/* Notes */}
-        <NotesField
-          label={t('common:cardForm.notes')}
-          value={data.notes}
-          onChange={(notes) => updateBody({ notes })}
-          placeholder={t('common:cardForm.notesPlaceholder')}
-          disabled={locked}
-        />
-
-        {files}
-
         {/* Optional expiration date and reminder */}
-        {onExpiryDayChange && onExpiryAlertsChange && (expiryDay || !locked) && (
+        {onExpiryDayChange && onExpiryAlertsChange && (showExpiry || Boolean(expiryDay)) && (
           <VaultExpiryFields
             day={expiryDay}
             alerts={expiryAlerts}
@@ -413,6 +626,23 @@ export function LoginForm({
             onAlertsChange={onExpiryAlertsChange}
           />
         )}
+
+        {/* Notes - compact rows={3} when open or populated */}
+        {(showNotes || Boolean(data.notes)) && (
+          <NotesField
+            label={t('common:cardForm.notes')}
+            value={data.notes}
+            onChange={(notes) => updateBody({ notes })}
+            placeholder={t('common:cardForm.notesPlaceholder')}
+            disabled={locked}
+            rows={3}
+          />
+        )}
+
+        {files && (showFiles || hasFiles) && files}
+
+        {/* Progressive disclosure + Add chips for remaining empty optional sections */}
+        <VaultAddBar chips={addChips} disabled={locked} />
 
         {/* PIN-protect toggle */}
         <PinProtectToggle

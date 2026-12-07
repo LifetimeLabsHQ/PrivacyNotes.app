@@ -8,10 +8,16 @@
  */
 import type { CapturedPage } from './capture';
 import type { ClipMode } from './clipping';
-import type { CardEditRequest, CardRequest, LoginEditRequest, LoginRequest, NoteRequest, SaveRequest, SshEditRequest, SshRequest, TabsRequest } from './save';
+import type { Connection, RedeemResult, SecretKind } from './connection';
+import type { CardEditRequest, CardRequest, IdentityEditRequest, IdentityRequest, LoginEditRequest, LoginRequest, NoteRequest, SaveRequest, SshEditRequest, SshRequest, TabsRequest } from './save';
 import type { WireCredential } from './passkeyWire';
 
+export type ConnectMessageResult =
+  | { ok: true; connection: Connection; proof: string | null }
+  | Extract<RedeemResult, { ok: false }>;
+
 export type BackgroundMessage =
+  | { type: 'connect'; code: string; secret?: { value: string; kind: SecretKind } }
   | { type: 'save'; request: SaveRequest }
   | { type: 'saveTabs'; request: TabsRequest }
   | { type: 'saveLogin'; request: LoginRequest }
@@ -20,12 +26,18 @@ export type BackgroundMessage =
   | { type: 'saveCardEdit'; request: CardEditRequest }
   | { type: 'saveSsh'; request: SshRequest }
   | { type: 'saveSshEdit'; request: SshEditRequest }
+  | { type: 'saveIdentity'; request: IdentityRequest }
+  | { type: 'saveIdentityEdit'; request: IdentityEditRequest }
   /** A new site passkey: its row, and the credential the tab gets once the row is sent. */
   | { type: 'savePasskey'; id: string; request: LoginEditRequest; credential: WireCredential }
+  /** Clear transient passkey holds for a tab's site when the user manually opens the popup. */
+  | { type: 'clearPasskeyHolds'; origin: string }
   | { type: 'saveNote'; request: NoteRequest }
   | { type: 'flush' }
-  | { type: 'fill'; item: string; tabId: number }
-  | { type: 'copy'; text: string; clearAfter?: boolean };
+  /** From a row of the window: `pageUrl` is the address the window showed the row for. */
+  | { type: 'fill'; item: string; tabId: number; pageUrl: string; allowDomainMismatch?: boolean }
+  | { type: 'copy'; text: string; clearAfter?: boolean }
+  | { type: 'getAddLoginPrefill'; tabId: number | null };
 
 export type OffscreenMessage =
   | { target: 'offscreen'; type: 'clip'; page: CapturedPage; mode: ClipMode; anyway: boolean }

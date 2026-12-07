@@ -36,8 +36,10 @@
     "subscript": "Pedice",
     "math": "Formula",
     "blockMath": "Formula in blocco",
+    "music": "Notazione musicale",
     "align": "Allineamento",
     "font": "Carattere",
+    "fontSize": "Dimensione del carattere",
     "pictureFromFiles": "Galleria",
     "date": "Data",
     "dateTime": "Data e ora",
@@ -63,6 +65,8 @@
       "large": "Grande",
       "huge": "Molto grande"
     },
+    "increaseSize": "Aumenta la dimensione del carattere",
+    "decreaseSize": "Riduci la dimensione del carattere",
     "reset": "Reimposta carattere"
   },
   "heading": {
@@ -130,6 +134,10 @@
     "insert": "Inserisci",
     "blocks": "Blocchi",
     "notation": "Notazione"
+  },
+  "insertMenu": {
+    "filterPlaceholder": "Filtra o usa / o Ninja ({{shortcut}}) per le azioni rapide",
+    "filterPlaceholderShort": "Filtra, / o Ninja per le azioni rapide"
   },
   "table": {
     "addRowAbove": "Aggiungi riga sopra",
@@ -304,6 +312,21 @@
   },
   "math": {
     "sourceLabel": "Codice LaTeX"
+  },
+  "abc": {
+    "title": "Notazione ABC",
+    "sourceLabel": "Sorgente in notazione ABC",
+    "guitarTab": "Intavolatura per chitarra",
+    "editHint": "Fai clic per modificare la notazione ABC",
+    "empty": "Notazione musicale vuota",
+    "controls": "Controlli per esercitarsi",
+    "transpose": "Trasponi",
+    "transposeDown": "Trasponi giù",
+    "transposeUp": "Trasponi su",
+    "transposeReset": "Azzera la trasposizione",
+    "tempo": "Tempo",
+    "loop": "Ripeti in loop",
+    "downloadMidi": "Scarica MIDI"
   },
   "noteLink": {
     "open": "Apri nota",

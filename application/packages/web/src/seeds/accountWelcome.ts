@@ -4,29 +4,35 @@
  * A real account used to get the whole demo: about ten notes, a folder tree,
  * Vault items, bookmarks, contacts, a medication and factors. Now it gets a
  * single note, and the demo keeps the rest. That note is not a file of its
- * own: it is the welcome seed followed by the moving-in, security and
- * markdown seeds, joined at seed time. Every locale already translates those
- * four files, so the joined note needs no translation of its own.
+ * own: it is the welcome seed followed by the moving-in and security seeds,
+ * joined at seed time. Every locale already translates those three files, so
+ * the joined note needs no translation of its own. The markdown seed is not
+ * joined: the welcome seed shows every block itself, and a second copy of
+ * Tables, Code and Callouts made one note say everything twice.
  *
- * Joining takes three mechanical steps, all outside code:
+ * Joining takes five mechanical steps, all outside code:
  *   - each joined seed becomes a section under its own title (an `##`
  *     heading), and its own headings step down one level;
  *   - a note-link to a joined seed becomes a link to that section in this
  *     note (`[[#Title]]`, or `[[#Heading]]` for a heading link), keeping its
  *     words on the page;
  *   - a paragraph that links to a note the account does not get (a demo-only
- *     seed) is dropped, so no link in the note goes nowhere.
+ *     seed or a demo item) is dropped, so no link in the note goes nowhere;
+ *   - a paragraph that holds an attached file is dropped: the demo seeds that
+ *     file, a real account has none;
+ *   - a task loses its reminder, so a sample task never notifies a real person.
  *
  * `tests/accountWelcome.test.ts` runs this over every locale and checks that
  * each link lands on a heading the note holds.
  */
 
 import { nextFence, type Fence } from '../markdownFence';
+import { FILE_REF_PREFIX } from '../mediaRefs';
 import { mapNoteLinks, noteLinkKey, noteLinkTargets, parseNoteLinkTarget } from '../noteLinks';
 import type { SeedDoc } from './index';
 
 /** The seeds joined under the welcome note, in order. */
-const ACCOUNT_WELCOME_PARTS = ['moving-in', 'security', 'markdown'] as const;
+const ACCOUNT_WELCOME_PARTS = ['moving-in', 'security'] as const;
 
 /**
  * Split markdown into blocks at blank lines, keeping a fenced code block
@@ -75,15 +81,18 @@ export function composeAccountWelcome(docs: readonly SeedDoc[]): SeedDoc | null 
   const sections = new Map(parts.map((p) => [noteLinkKey(p!.title), p!.title]));
   const hasNote = (name: string) => sections.has(noteLinkKey(name));
 
-  /** Keep a block unless it links to a note this account does not get. */
+  /** Keep a block unless it links to a note or holds a file this account does not get. */
   const keeps = (b: { text: string; code: boolean }) =>
-    b.code || noteLinkTargets(b.text).every((t) => {
+    b.code || (!b.text.includes(FILE_REF_PREFIX) && noteLinkTargets(b.text).every((t) => {
       const { note } = parseNoteLinkTarget(t, hasNote);
       return note === '' || hasNote(note);
-    });
+    }));
+  // Matched before `seedBodyDays` fills in the day, so not `TASK_REMINDER_RE`.
+  const quiet = (b: { text: string; code: boolean }) =>
+    (b.code ? b.text : b.text.replace(/ ?:remind\[[^\]\n]*\]/g, ''));
 
   const pieces = [
-    ...blocks(welcome.body).filter(keeps).map((b) => b.text),
+    ...blocks(welcome.body).filter(keeps).map(quiet),
     ...parts.flatMap((p) => [
       `## ${p!.title}`,
       ...blocks(p!.body).filter(keeps).map((b) => (b.code ? b.text : demote(b.text))),

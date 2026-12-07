@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './ContextMenu';
-import { Chat, Devices, FileArrowDown, Keyboard, Megaphone, Plug, PuzzlePiece, Question, Star, TerminalWindow } from './icons';
+import { Chat, Copy, Devices, FileArrowDown, Globe, Info, Keyboard, MapTrifold, Megaphone, Palette, Plug, PuzzlePiece, Question, Shapes, Star, TerminalWindow } from './icons';
 import { NinjaIcon } from './NinjaIcon';
 import { IconButton } from './ui';
 import { UpdateDot } from './UpdateDot';
 import { useUpdateAvailable } from './updateAvailable';
-import { siteHref } from './siteLinks';
+import { marketingHomeHref, siteHref } from './siteLinks';
 import { helpPath } from './localeRoutes';
 import { activeLocale } from './languages';
 import { latestChangelogHref } from './latestRelease';
@@ -16,6 +17,53 @@ import { isTouchOnly } from './touchOnly';
 import { pluginsShown } from './onDeviceAi';
 import { commandLineShown } from './cliRelease';
 import { VERSION } from './version';
+
+/** What the sidebar logo right-click menu opens inside the app. */
+export type LogoMenuActions = {
+  onAbout: () => void;
+  onCopyVersion: () => void;
+  onDownloads: () => void;
+  onFeedback: () => void;
+  onRate: () => void;
+};
+
+/**
+ * Right-click menu on the sidebar logo (GitHub #1157): About, Copy version,
+ * Changelog, Roadmap, PrivacyNotes.app; Resources (Brand kit, Themes, Downloads,
+ * Help Center); and Community (Feedback, Rate). Keeps the browser's "Save image
+ * as..." menu off the app mark while offering fast doors to brand and about
+ * info without removing anything from the ? Help menu.
+ */
+export function buildLogoMenuItems(
+  t: TFunction<'shell'>,
+  actions: LogoMenuActions,
+  updateVersion: string | null = null,
+): ContextMenuItem[] {
+  const downloads = t('tagsRail.downloads');
+  return [
+    { type: 'header', label: t('notes:settings.groupBrand') },
+    { label: t('notes:settings.aboutLabel'), icon: <Info />, onSelect: actions.onAbout },
+    { label: t('logoMenu.copyVersion'), icon: <Copy />, shortcut: `v${VERSION}`, onSelect: actions.onCopyVersion },
+    { label: t('common:updateToast.changelog'), icon: <Megaphone />, onSelect: () => openExternal(latestChangelogHref()) },
+    { label: t('landing:header.roadmap'), icon: <MapTrifold />, onSelect: () => openExternal(siteHref('/roadmap')) },
+    { label: 'PrivacyNotes.app', icon: <Globe />, onSelect: () => openExternal(marketingHomeHref()) },
+    { type: 'separator' },
+    { type: 'header', label: t('logoMenu.resources') },
+    { label: t('logoMenu.brandKit'), icon: <Shapes />, onSelect: () => openExternal(siteHref('/brand')) },
+    { label: t('landing:header.themes'), icon: <Palette />, onSelect: () => openExternal(siteHref('/themes')) },
+    {
+      label: updateVersion ? `${downloads} - ${t('common:updateToast.available')}` : downloads,
+      icon: <Devices />,
+      shortcut: updateVersion ? `v${updateVersion}` : undefined,
+      onSelect: actions.onDownloads,
+    },
+    { label: t('landing:about.windowHelp'), icon: <Question />, onSelect: () => openExternal(siteHref(helpPath(activeLocale()))) },
+    { type: 'separator' },
+    { type: 'header', label: t('logoMenu.community') },
+    { label: t('tagsRail.feedback'), icon: <Chat />, onSelect: actions.onFeedback },
+    { label: t('tagsRail.rate'), icon: <Star />, onSelect: actions.onRate },
+  ];
+}
 
 /** What the Help menu opens inside the app. */
 export type HelpMenuActions = {
@@ -78,7 +126,7 @@ export function HelpMenuButton({
     const items: ContextMenuItem[] = [
       { type: 'header', label: t('helpMenu.learn') },
       { label: t('notes:settings.helpLabel'), icon: <Question />, onSelect: () => openExternal(siteHref(helpPath(activeLocale()))) },
-      ...(keyboard ? [{ label: t('settings:ninjaGuide.overviewTab'), icon: <NinjaIcon size={16} />, onSelect: onNinja }] : []),
+      { label: t('settings:ninjaGuide.overviewTab'), icon: <NinjaIcon size={16} />, onSelect: onNinja },
       { label: t('settings:ninjaGuide.tasksTab'), icon: <NinjaIcon size={16} />, onSelect: onQuickTasks },
       { label: t('settings:ninjaGuide.eventsTab'), icon: <NinjaIcon size={16} />, onSelect: onQuickEvents },
       ...(keyboard ? [{ label: t('common:palette.commands.help'), icon: <Keyboard />, shortcut: keyText('help'), onSelect: onHotkeys }] : []),

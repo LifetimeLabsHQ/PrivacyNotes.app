@@ -1,14 +1,14 @@
 /**
  * Pure policy for local CLI/MCP access (GitHub #1035): method table, scope
  * checks, hard blocks, and permission gates. Zero I/O, fully unit-tested.
- * Spec: docs/internal/plans/cli-local-access.md (sections 2 L5-L6, 5.1, 5.3)
+ * Spec: docs/internal/specs/cli-local-access.md (sections 2 L5-L6, 5.1, 5.3)
  */
 import type { LocalNote } from '../db';
 import { folderScope, type FolderDef } from '../folders';
 import { inSection } from '../sectionLock';
 import type { View } from '../views';
 
-export type BridgeAction = 'none' | 'read' | 'add' | 'organize' | 'edit' | 'trash';
+export type BridgeAction = 'none' | 'read' | 'add' | 'organize' | 'edit' | 'trash' | 'pictures';
 
 interface BridgeScope {
   all: boolean;
@@ -21,6 +21,7 @@ interface BridgeCan {
   organize: boolean;
   edit: boolean;
   trash: boolean;
+  pictures: boolean;
 }
 
 export interface BridgeSettings {
@@ -33,14 +34,14 @@ export interface BridgeSettings {
   can: BridgeCan;
 }
 
-/** Defaults per L5: off, Agent folder only, Read/Add/Organize on, Edit/Trash off. */
+/** Defaults per L5: off, Agent folder only, Read/Add/Organize on, Edit/Trash/Pictures off. */
 export function defaultBridgeSettings(): BridgeSettings {
   return {
     v: 1,
     on: false,
     home: null,
     scope: { all: false, unfiled: false, folders: [] },
-    can: { add: true, organize: true, edit: false, trash: false },
+    can: { add: true, organize: true, edit: false, trash: false, pictures: false },
   };
 }
 
@@ -55,17 +56,24 @@ type BridgeMethodName =
   | 'notes.search'
   | 'notes.read'
   | 'folders.list'
+  | 'folders.create'
+  | 'folders.rename'
+  | 'folders.delete'
   | 'tags.list'
   | 'notes.create'
   | 'notes.move'
   | 'notes.tag'
   | 'notes.edit'
   | 'notes.trash'
-  | 'notes.restore';
+  | 'notes.restore'
+  | 'notes.readImage'
+  | 'notes.attachImage';
 
 export interface BridgeMethodDef {
   readonly method: BridgeMethodName;
   readonly needs: BridgeAction;
+  /** True for non-`read`-permission methods that only read (activity log share). */
+  readonly isRead?: boolean;
 }
 
 /** Single source of truth for every method the bridge dispatches and the
@@ -76,6 +84,9 @@ export const BRIDGE_METHOD_TABLE: readonly BridgeMethodDef[] = [
   { method: 'notes.search', needs: 'read' },
   { method: 'notes.read', needs: 'read' },
   { method: 'folders.list', needs: 'read' },
+  { method: 'folders.create', needs: 'organize' },
+  { method: 'folders.rename', needs: 'organize' },
+  { method: 'folders.delete', needs: 'organize' },
   { method: 'tags.list', needs: 'read' },
   { method: 'notes.create', needs: 'add' },
   { method: 'notes.move', needs: 'organize' },
@@ -83,7 +94,19 @@ export const BRIDGE_METHOD_TABLE: readonly BridgeMethodDef[] = [
   { method: 'notes.edit', needs: 'edit' },
   { method: 'notes.trash', needs: 'trash' },
   { method: 'notes.restore', needs: 'trash' },
+  { method: 'notes.readImage', needs: 'pictures', isRead: true },
+  { method: 'notes.attachImage', needs: 'pictures' },
 ] as const;
+
+const READ_METHODS: ReadonlySet<string> = new Set(
+  BRIDGE_METHOD_TABLE.filter((m) => m.needs === 'read' || m.isRead === true).map((m) => m.method),
+);
+
+/** True for a method that only reads. Anything else, an unknown name included,
+ *  counts as a change, so its activity line is kept like a write's (5.7). */
+export function isBridgeReadMethod(method: string): boolean {
+  return READ_METHODS.has(method);
+}
 
 export interface BridgeRoute<Ctx> {
   readonly method: BridgeMethodName;
@@ -224,5 +247,6 @@ export function actionAllowed(needs: BridgeAction, settings: BridgeSettings): bo
   if (needs === 'organize') return settings.can.organize;
   if (needs === 'edit') return settings.can.edit;
   if (needs === 'trash') return settings.can.trash;
+  if (needs === 'pictures') return settings.can.pictures;
   return false;
 }

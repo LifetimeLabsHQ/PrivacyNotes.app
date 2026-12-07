@@ -11,6 +11,7 @@ version = "0.1.0"
 description = "Android Keystore key released by a strong biometric"
 edition = "2021"
 rust-version = "1.77"
+build = "build.rs"
 links = "tauri-plugin-biometric-key"
 publish = false
 

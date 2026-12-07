@@ -1,4 +1,5 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { TOUCH_ROW } from '../touchTarget';
 
 /**
  * @catalog SuggestionPopup
@@ -50,7 +51,7 @@ export function SuggestionItem({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onSelect}
       onMouseEnter={onMouseEnter}
-      className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-body text-start transition ${
+      className={`w-full flex items-center gap-2.5 px-3 py-1.5 ${TOUCH_ROW} text-body text-start transition ${
         active ? 'bg-accent/10 text-accent-strong dark:bg-accent/20' : 'text-pn hover:bg-pn/5'
       }${className ? ` ${className}` : ''}`}
     >

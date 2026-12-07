@@ -1,444 +1,48 @@
-import { flushSync } from 'react-dom';
-import { TOUCH_ROW } from '../touchTarget';
-import type { Space } from '../spaces';
-import type { TrackerSetupTab } from '../TrackerConfig';
-import type { SpaceMove } from '../NoteOptionsMenu';
-import { lazy, Suspense, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import type { UpgradeTrigger } from '../UpgradeModal';
-import type { CSSProperties, Dispatch, ReactNode, RefObject, SetStateAction } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowUUpLeft as Undo2Icon, ArrowUUpRight as Redo2Icon, X, ArrowLeft, ArrowRight, ArrowCounterClockwise, Trash, DotsThreeOutlineVertical, MarkdownLogo, TextAa, ArticleMedium, MagnifyingGlass, Hash, FrameCorners, ArrowCircleUp, ArrowCircleDown, CalendarDots, CalendarPlus, MapPin, Repeat } from '../icons';
-import type { AuthState } from '../auth';
-import { captureAnchor, followAnchor, type ViewAnchor } from '../viewSwitchAnchor';
-import { noteAnchor, rememberNoteAnchor } from './listPlace';
 import type { LocalNote } from '../db';
-import { createdHere, updateNote } from '../notesRepo';
-import { listReplacedCopies } from '../replacedCopies';
-import { Editor, type EditorHandle } from '../Editor';
+import { createdHere } from '../notesRepo';
 import { FormatBarContext } from '../formatBarContext';
-import { MarkdownSourceEditor, type MarkdownSourceHandle } from '../MarkdownSourceEditor';
-import { useSplitView } from '../useSplitView';
-import { useFooterDividerPref } from '../editorPrefs';
-import { StatusLineMenu } from './StatusLineMenu';
-// Split view loads on demand, off the boot path.
-const SourcePreviewPane = lazy(() => import('../SourcePreviewPane').then((m) => ({ default: m.SourcePreviewPane })));
-import { TagInput, type TagInputHandle } from '../TagInput';
-import { withCredentialChanges, type UserSettings } from '../userSettings';
-import { NoteOptionsMenu, type NoteColorInfo, type NoteOptionsView } from '../NoteOptionsMenu';
-import { EventCard, type ScheduleRow } from '../EventCard';
-import { convertPatch, traitsOf, type ConvertTarget } from '../noteTypes';
-import type { NoteOwnColor } from '../itemStyles';
-import type { TaskPriority } from '../taskPrioritySyntax';
+import { useFooterDividerPref, useFooterPinnedPref } from '../editorPrefs';
+import { readTemplateMeta } from '../templates/templateMeta';
+import { readDefaultTemplateId } from '../templates/defaultTemplates';
+import { withCredentialChanges } from '../userSettings';
+import type { NoteOptionsView } from '../NoteOptionsMenu';
+import { traitsOf } from '../noteTypes';
 import { ProtectedNoteGate } from '../ProtectedNoteGate';
-import { parseLinkBody, linkDomain } from '../linkBody';
-import { BookmarkItem, type BookmarkClip } from '../BookmarkItem';
-import { ContactItem } from '../ContactItem';
-import { NoteLinkOpenContext } from '../detailPane';
-import { DrawingItem } from '../drawing/DrawingItem';
-import { useHasDesktopFooter, useHasFinePointer, useHasPhoneBar, useIsPhoneLayout } from '../useIsMobile';
-import { useSuggestChipsOn } from '../plugins/SuggestChips';
-import { HoverLabel } from '../HoverLabel';
-import type { NoteJump } from './AppFooter';
-import { EditorSlotPill } from '../EditorSlotPill';
-import { setNoteSpellcheck, useNoteSpellcheckOff, useTheme, type ContentWidth } from '../theme';
-import { TITLE_MAX_LENGTH, useEditorSession } from '../useNoteEditing';
+import { useHasPhoneBar } from '../useIsMobile';
+import { useTheme } from '../theme';
+import { useEditorSession } from '../useNoteEditing';
 import { proUnlocked } from '../demo';
 import { usePushFailure } from '../pushFailures';
-import { VaultItem } from '../VaultItem';
-import { NotesDockContext } from '../NotesField';
-import { entryDayOf, hasStructuredBody, isKnownNoteType, isWeekJournal, noteLinkName, shareSurface, toLocalIso } from '../notesViewUtils';
-import type { FileUse, LinkIndex } from '../connectionsIndex';
-import { ConnectionsPill } from '../ConnectionsPill';
-import { linkInsertPoint, suggestionPairKey } from '../relatedLoader';
-import { setPairHidden } from '../dismissedSuggestions';
-import { dayNumber, scheduleOf, shiftDay } from '../schedule';
-import { formatDay } from '../intlFormat';
-import { timeLabel } from '../JournalCalendar';
-import { typeGlyph } from '../NoteRow';
-import type { View } from '../views';
-import { WordCount } from '../WordCount';
-import { storedNoteBytes } from '../sync';
-import { TrackerPills } from '../TrackerPills';
-import { APP_KEYS, bindingKeyText, keyText, matchesKey } from '../shortcutMatch';
-import { editorCommands, registerEditorCommand } from '../editorCommands';
-import type { JournalTrackerData } from '../trackerTypes';
-import { MAC_DRAG_PROPS } from '../macTitlebar';
-import { ShareMenu } from './ShareMenu';
-import { NoteQuickActions, HeaderDivider, type QuickActionsTier } from './NoteQuickActions';
-import { canTranslate, noteActionGuards, protectionFromForm, type NoteActionGuardDeps } from '../noteActionGuards';
-import { WeekInReview } from './WeekInReview';
-import { isImeComposing } from '../imeComposing';
-import { Banner, Button, Callout, FeedbackButton } from '../ui';
-import { convertTypedSymbol, undoTypedSymbol, type TypedSymbolChange } from '../typedSymbols';
-import type { JournalDays } from '../notesViewUtils';
-import type { ScheduleEdit } from '../schedule';
-import { NoteStateRow, noteStates } from '../readOnlyNotice';
-import { NoteLocationChip } from './NoteLocationChip';
-import { formatCoordinates, LOCATION_KEY, makeLocation, readLocation, type NoteLocation } from '../noteLocation';
-import { activeLocale } from '../i18n';
-import type { GraphLens } from '../graph/GraphModal';
-import { lazyPart } from '../chunkLoad';
-import { canOpenFullScreen, fullScreenContentWidth, type FullScreenScale } from '../fullScreen';
-import { formatPageNumber, nextPageNumbersPlacement, readPageNumbers, toggleEditorPageNumbersSetting } from '../pageNumbers';
-import { useScrollPage } from './useNoteScroll';
+import { noteLinkKey, parseNoteLinkTarget } from '../noteLinks';
+import { deriveExcerpt, entryDayOf, hasStructuredBody, isKnownNoteType, noteLinkName, shareSurface } from '../notesViewUtils';
+import { Banner } from '../ui';
+import { canOpenFullScreen } from '../fullScreen';
+import { readPageNumbers } from '../pageNumbers';
+import type { NoteEditorPaneProps } from './noteEditorPane/types';
+import { useTextViews } from './noteEditorPane/useTextViews';
+import { useBodyFocus } from './noteEditorPane/useBodyFocus';
+import { useTagRow } from './noteEditorPane/useTagRow';
+import { usePaneActions } from './noteEditorPane/usePaneActions';
+import { useCornerPills } from './noteEditorPane/useCornerPills';
+import { renderStatusBar } from './noteEditorPane/statusBar';
+import { renderPaneHeader } from './noteEditorPane/paneHeader';
+import { renderCanvasBody } from './noteEditorPane/canvasBody';
+import { renderStructuredBody } from './noteEditorPane/structuredBody';
+import { renderTextBody } from './noteEditorPane/textBody';
+// Template editor banner loads on demand only while editing a template.
+const TemplateEditorBannerLazy = lazy(() => import('../templates/TemplateEditorBanner').then((m) => ({ default: m.TemplateEditorBanner })));
 
-// Loaded only when the reader enters Full screen mode (keeps controls off the boot path).
-const FullScreenControls = lazyPart(() => import('./FullScreenControls').then((m) => m.FullScreenControls));
-
-type Authed = Extract<AuthState, { status: 'authenticated' }>;
-
-/**
- * The one box every button in the editor header wears: a 32px square with
- * an 18px glyph. Row 1 (note actions), row 2 (the tag row's controls) and
- * the formatting toolbar all use this size, so the three rows read as one
- * instrument rather than three. Colour is left to mean state - accent for
- * on, amber for burn, red for destructive - and grouping is carried by the
- * hairline in `HeaderDivider`, never by a filled container.
- * Spec: docs/internal/design/ui-patterns.md (section 80)
- */
-const HEADER_BTN_BASE =
-  `shrink-0 flex items-center justify-center h-8 rounded-md transition disabled:opacity-30 disabled:cursor-not-allowed ${TOUCH_ROW} [@media(hover:none)]:min-w-9 sm:[@media(hover:none)]:min-w-11`;
-const HEADER_BTN_REST =
-  'text-pn-soft enabled:active:scale-95 enabled:[@media(hover:hover)]:hover:text-accent enabled:[@media(hover:hover)]:hover:bg-pn/10';
-const HEADER_BTN = `${HEADER_BTN_BASE} w-8 ${HEADER_BTN_REST}`;
-/** Compact touch width for the phone "#" tag-row opener (32x44 on phones,
- *  44x44 from sm up, 32x32 under a mouse) so the title keeps its room. */
-const HEADER_BTN_TAG =
-  `shrink-0 flex items-center justify-center h-8 w-8 rounded-md transition disabled:opacity-30 disabled:cursor-not-allowed ${TOUCH_ROW} [@media(hover:none)]:min-w-8 sm:[@media(hover:none)]:min-w-11 ${HEADER_BTN_REST}`;
-/**
- * The same button, 24px wide instead of 32. For a PAIR that reads as one
- * control - previous and next - where two full squares plus the gap between
- * them cost more room than the pair is worth, and the title pays for it.
- * The 32px height keeps the touch target.
- */
-const HEADER_BTN_NARROW = `${HEADER_BTN_BASE} w-6 ${HEADER_BTN_REST}`;
-/** Glyph size for every icon in the editor header. */
-const HEADER_ICON = 18;
-/**
- * The same 32px square, in zen's clothes. Zen strips the page down to the
- * note, so the few controls left have to look like controls: borderless
- * among bordered reads as a stray glyph, and every one of them matches the
- * Exit Zen button beside it. `ZEN_BTN_ON` is the pressed state for the
- * toggles that have one.
- */
-const ZEN_BTN_BOX =
-  'shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-md border transition';
-const ZEN_BTN_REST = `${ZEN_BTN_BOX} border-divider bg-surface-2 text-pn-soft hover:text-accent hover:border-accent/50`;
-const ZEN_BTN_ON = `${ZEN_BTN_BOX} border-accent/50 bg-accent/10 text-accent-strong`;
-
-/**
- * Cycles the editor's reading column: default, wide, full. The cap itself
- * lives in one place (`.pn-content-col` in index.css); this only steps the
- * `data-content-width` attribute the CSS reads.
- * Spec: docs/internal/design-decisions.md (editor content column max-width)
- */
-/**
- * The reading-width cycle, and zen is its only home in the editor: zen
- * strips the page down and takes the settings sheet away with it, so the one
- * taste that changes how the stripped page reads has to stay reachable.
- * Everywhere else Settings > Editor carries the same axis, at every
- * width, which the tag-row copy never did - it needed a pane past 56rem to
- * appear at all. It wears zen's bordered box, like its two neighbours.
- */
-function ContentWidthButton({
-  contentWidth,
-  onCycle,
-}: {
-  contentWidth: ContentWidth;
-  onCycle: () => void;
-}) {
-  const { t } = useTranslation('notes');
-  // The tip names what the click DOES, like the markdown toggle beside it,
-  // so it reads as an action rather than a status readout.
-  const nextLabel =
-    contentWidth === 'default'
-      ? t('editor.widthWide')
-      : contentWidth === 'wide'
-        ? t('editor.widthFull')
-        : t('editor.widthDefault');
-  const on = contentWidth !== 'default';
-  return (
-    <HoverLabel label={nextLabel} position="below-end">
-      <button
-        type="button"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onCycle}
-        aria-label={nextLabel}
-        className={on ? ZEN_BTN_ON : ZEN_BTN_REST}
-      >
-        <FrameCorners size={HEADER_ICON} aria-hidden="true" />
-      </button>
-    </HoverLabel>
-  );
-}
-
-/** Where the pane sits: phone or desktop, grid, footer. */
-interface NoteEditorLayout {
-  gridMode: boolean;
-  isMobile: boolean;
-  mobileTabIndex: number | undefined;
-  mobileEditing: boolean;
-  footerVisible: boolean;
-  /** The on-screen keyboard is up on a phone. */
-  keyboardUp: boolean;
-  /** The jump a long note offers (see NoteJump); drawn here on screens with
-   *  the desktop footer, in the phone bar elsewhere. */
-  noteJump?: NoteJump;
-}
-
-/** Zen mode and the formatting toolbar it shows on demand. */
-interface NoteEditorZen {
-  zenMode: boolean;
-  setZenMode: Dispatch<SetStateAction<boolean>>;
-  zenToolbar: boolean;
-  setZenToolbar: Dispatch<SetStateAction<boolean>>;
-}
-
-/** Full-screen reading/presenting mode (free, desktop; GitHub #911). */
-interface NoteEditorFullScreen {
-  active: boolean;
-  scale: FullScreenScale;
-  onEnter: () => void;
-  onExit: () => void;
-  onStepScale: (direction: 1 | -1) => void;
-  onResetScale: () => void;
-}
-
-/** How much of the header row fits, and the previous/next arrows. */
-interface NoteEditorHeaderNav {
-  /** How many quick-action groups the header row fits. Measured in NotesView. */
-  quickActionsTier: QuickActionsTier;
-  /** The header row is phone-narrow: previous/next and share leave it, and
-   *  share moves into the "..." menu. Measured in NotesView. */
-  headerCompact: boolean;
-  /** The header row is wide enough to show the calendar button / date pill;
-   *  below this width it stays in the "..." menu. Measured in NotesView. */
-  headerShowCalendar: boolean;
-  /** Browser-style Back / Forward through opened items (#968). Hidden on a compact header. */
-  canGoBack: boolean;
-  canGoForward: boolean;
-  onHistoryStep: (direction: 1 | -1) => void;
-}
-
-/** The elements NotesView measures and focuses. */
-interface NoteEditorPaneRefs {
-  titleInputRef: RefObject<HTMLTextAreaElement | null>;
-  tagInputRef: RefObject<TagInputHandle | null>;
-  editorRef: RefObject<EditorHandle | null>;
-  /** Writes an open drawing's waiting save, so an export reads it (#10). */
-  drawingFlushRef: RefObject<(() => void) | null>;
-  /** Callback ref for the header row. NotesView measures it to pick which
-   *  icon groups fit; a callback cannot go stale across a remount. */
-  setHeaderRow: (node: HTMLDivElement | null) => void;
-  noteOptionsButtonRef: RefObject<HTMLButtonElement | null>;
-  setStickyTagRow: (node: HTMLDivElement | null) => void;
-  /** Callback ref for the editor's scroll container, so NotesView can watch
-   *  the note grow past it. Same shape as setStickyTagRow above. */
-  setNoteScroller: (node: HTMLDivElement | null) => void;
-}
-
-/** What an edit to the open item writes (useNoteEditing). */
-interface NoteEditorEditing {
-  handleTitleChange: (id: string, title: string) => Promise<void>;
-  /** Focus/blur on the title field bracket a rename, so note-links into
-   *  this note can follow it. See useNoteEditing.handleTitleBlur (#238). */
-  handleTitleFocus: (id: string) => void;
-  handleTitleBlur: (id: string) => void;
-  handleBodyChange: (id: string, body: string, editorKey?: string) => Promise<void>;
-  /** See useNoteEditing.registerEditorBody (#497). */
-  registerEditorBody: (editorKey: string, body: string) => void;
-  handleTagsChange: (id: string, tags: string[]) => Promise<void>;
-  handleTrackersChange: (id: string, trackers: JournalTrackerData) => Promise<void>;
-  /** Merges keys into the stored trackers (undefined removes one); refuses a read-only note. */
-  handleTrackersPatch: (id: string, patch: JournalTrackerData) => Promise<boolean>;
-  handleVaultSave: (id: string, body: string, trackers?: Record<string, unknown>) => Promise<boolean>;
-}
-
-/** The actions of the "..." menu and the header that change the item itself. The
- *  exports, history and the lock predicate stay top-level props: the lock gate
- *  wiring test reads them off the JSX. */
-interface NoteEditorMenuActions {
-  /** The note menu's color row: the note's own pick and the color it takes
-   *  without one. */
-  noteColor: NoteColorInfo | null;
-  /** Set or clear the note's own color; null takes its tag's or folder's. */
-  onSetNoteColor: (noteId: string, color: NoteOwnColor | null) => void;
-  /** Opens Settings at the "Folder and tag colors" row. */
-  onOpenColorSettings: () => void;
-  /** Opens Settings > Offline AI. */
-  onOpenOnDeviceAi: () => void;
-  /** Opens the icon picker on a note (Pro). */
-  onPickNoteIcon: (noteId: string) => void;
-  handleToggleStar: (id: string, starred: boolean) => Promise<void>;
-  handleToggleArchive: (id: string, archived: boolean) => Promise<void>;
-  /** Move a journal entry to another day (`YYYY-MM-DD`). */
-  setJournalDate: (id: string, day: string) => Promise<void>;
-  /** Attach a note or a task list to a day (`YYYY-MM-DD`), or take it away (null). */
-  setNoteDate: (id: string, day: string | null) => Promise<void>;
-  /** Set or clear whole-item priority (`trackers.priority`). */
-  setNotePriority: (id: string, priority: TaskPriority | null) => Promise<void>;
-  /** The days that hold a journal entry, for the Entry date calendar. */
-  journalDays: JournalDays;
-  /** Trash the open note through the shared confirm modal. */
-  requestTrash: (ids: string[]) => void;
-  handleRestore: (id: string) => Promise<void>;
-  handleDuplicate: (id: string) => Promise<void>;
-  /** Opens Translate notes on a note; null while Plugins is not released. */
-  translateNote: ((n: LocalNote) => void) | null;
-  /** "Split note" beside the sync-limit line; null where a note cannot split. */
-  splitNote: ((n: LocalNote) => void) | null;
-  /** The editor's measure found the open note over the 1 MB sync limit. */
-  onOverSyncLimit: (id: string) => void;
-  /** True when the note has more than one task and at least one is checked. */
-  canUncheckAllTasks: (n: LocalNote) => boolean;
-  handleUncheckAllTasks: (n: LocalNote) => Promise<void>;
-  canDeleteCheckedTasks: (n: LocalNote) => boolean;
-  handleDeleteCheckedTasks: (n: LocalNote) => void;
-  canSortTasksByStatus: (n: LocalNote) => boolean;
-  handleSortTasksByStatus: (n: LocalNote) => Promise<void>;
-  handleSetLocked: (id: string, locked: boolean) => Promise<void>;
-  handleSetPinProtected: (id: string, pinProtected: boolean) => Promise<void>;
-  onCopyShortcut: (n: LocalNote) => void;
-  onCopyNoteLink: ((n: LocalNote) => void) | null;
-  /** "Move to Work" or "Move to Personal" in the "..." menu, while spaces are on. */
-  spaceMove?: SpaceMove;
-  /** The Schedule view: the open occurrence, and the edit, which asks on a
-   *  repeating event. */
-  schedule: {
-    occurrence: string | null;
-    edit: (id: string, occurrence: string | null, edit: ScheduleEdit) => void;
-    /** A calendar menu's "Schedule": opens the Schedule view on this item. */
-    ask?: { id: string; n: number } | null;
-  };
-}
-
-export interface NoteEditorPaneProps {
-  selected: LocalNote;
-  view: View;
-  notes: LocalNote[];
-  /** Bumps after each write to the related-notes index (relatedNotes.ts). */
-  relatedIndexVersion: number;
-  /** The live (not trashed) notes the link index was built from, for the Connections pill. */
-  liveLinkNotes: readonly LocalNote[];
-  /** Which items link to which (connectionsIndex.ts), built once in NotesView. */
-  linkIndex: LinkIndex;
-  /** Which notes use each file item (#852), for a file's Connections panel. */
-  fileUses: ReadonlyMap<string, FileUse>;
-  /** Every saved bookmark URL in the account (buildLinkKeyMap), for the
-   *  bookmark body's duplicate guard. Owned by NotesView so the editor and
-   *  the quick-add bar can never guard against different sets. */
-  bookmarkKeys: Map<string, string>;
-  /** Save as note for the open bookmark (useClipper). */
-  bookmarkClip: (bookmark: LocalNote) => BookmarkClip;
-  auth: Authed;
-  /** Opens Settings › Wellness, the one tracker setup. */
-  onOpenTrackerSettings: (tab: TrackerSetupTab) => void;
-  /** Opens the Graph and Places workspace on a specific lens and focus item. */
-  onOpenGraph?: (opts?: { lens?: GraphLens; focusId?: string | null }) => void;
-
-  spellcheck: boolean;
-  invisibles: boolean;
-  setInvisibles: (next: boolean) => void;
-  toolbarVisible: boolean;
-  toggleToolbar: () => void;
-  selectedEditorMode: 'formatted' | 'markdown';
-  setEditorModeOverrides: Dispatch<SetStateAction<Record<string, 'formatted' | 'markdown'>>>;
-  /** Push buffered body edits into React state. The mode toggle must call
-   *  this before it swaps editors - the replacement mounts from
-   *  selected.body, which body edits do not update per keystroke. */
-  flushEditingBody: () => void;
-
-  titleFocused: boolean;
-  setTitleFocused: Dispatch<SetStateAction<boolean>>;
-  setEditorFocused: Dispatch<SetStateAction<boolean>>;
-  titleLongPress: {
-    start: (el: HTMLElement | null | undefined, touch?: { clientX: number; clientY: number }) => void;
-    cancel: () => void;
-  };
-
-  /** True once the open note runs past its scroller. Drives the find pill,
-   *  and nothing else. */
-  bodyOverflows: boolean;
-
-  editorRevision: number;
-
-  userSettings: UserSettings;
-  mutateSettings: (updater: (prev: UserSettings) => UserSettings) => void;
-
-  tagCounts: { tags: [string, number][]; untagged: number };
-  isNoteLocked: (n: LocalNote) => boolean;
-  folderChipFor: (note: LocalNote) => ReactNode;
-  /** The tag and folder suggestions of Smart connections for a note's tag row. */
-  suggestChipsFor: (note: LocalNote) => ReactNode;
-  refresh: () => Promise<LocalNote[]>;
-  /** Open a note in the pillar that lists it, clearing a filter that hides it. */
-  onRevealNote: (note: LocalNote) => void;
-  /** A drawing shape's `[[Note]]` link: `navigateToNoteByTitle`. */
-  onOpenNoteLink?: (target: string) => void;
-
-  handleSelectTag: (tag: string | null) => Promise<void>;
-
-  handleCloseEditor: () => Promise<void>;
-  /** Two items side by side: false on the side that is not focused, which
-   *  takes no keys and registers no commands, so they reach the focused side
-   *  only. Absent (true) when the pane is alone.
-   *  Spec: docs/internal/specs/side-by-side-notes.md (section 6) */
-  focused?: boolean;
-  /** Two items side by side: closes this side, the header's X. */
-  onCloseSide?: () => void;
-  handleHistory: (action: 'undo' | 'redo') => void;
-  handleBurnShare: (n: LocalNote) => Promise<void>;
-
-  showShareMenu: boolean;
-  setShowShareMenu: Dispatch<SetStateAction<boolean>>;
-  exportSingleMarkdown: (n: LocalNote) => Promise<void> | void;
-  exportSingleHtml: (n: LocalNote) => Promise<void> | void;
-  printNote: (n: LocalNote, titleOnly?: boolean) => Promise<void> | void;
-  exportDrawing: (n: LocalNote, format: 'excalidraw' | 'png') => Promise<void> | void;
-
-  showNoteOptions: boolean;
-  setShowNoteOptions: Dispatch<SetStateAction<boolean>>;
-
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setDeleteConfirm: Dispatch<SetStateAction<{ id: string; title: string } | null>>;
-  /** Ask to take a note's protection off. Owns the biometric shortcut, so the
-   *  prompt is raised inside the click that asked for it. */
-  onRequestRemoveProtection: (id: string) => void;
-  /** The note whose gate is open purely to take its protection off, if any.
-   *  Set by the two menus; cleared here when the gate is done with it. */
-  removeProtectionFor: string | null;
-  setRemoveProtectionFor: Dispatch<SetStateAction<string | null>>;
-  /** Open a note's version history. NotesView asks for the PIN first when
-   *  the note is gated, so no version is listed past the gate. */
-  openHistory: (n: LocalNote) => void;
-  setShowUpgrade: Dispatch<SetStateAction<null | { trigger: UpgradeTrigger }>>;
-  /** Protect with no PIN yet: open Settings at Set a PIN. */
-  onSetPinForProtect: () => void;
-  /** The PIN on this note's own gate opened it. */
-  onPinUnlocked: (id: string) => void;
-  /** Shut this one protected note now (#723). */
-  onLockProtected: (id: string) => void;
-  setFolderPicker: Dispatch<SetStateAction<
-    | { mode: 'note'; noteIds: string[]; currentFolderId: string | null | undefined; space?: Space }
-    | { mode: 'folder'; folderId: string }
-    | null
-  >>;
-
-  layout: NoteEditorLayout;
-  zen: NoteEditorZen;
-  fullScreen: NoteEditorFullScreen;
-  headerNav: NoteEditorHeaderNav;
-  paneRefs: NoteEditorPaneRefs;
-  editing: NoteEditorEditing;
-  noteMenu: NoteEditorMenuActions;
-}
+export type { NoteEditorPaneProps } from './noteEditorPane/types';
 
 export function NoteEditorPane(props: NoteEditorPaneProps) {
   const { t } = useTranslation('notes');
   const { position: barPosition, layout: barLayout } = useContext(FormatBarContext);
   const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
   const [notesDock, setNotesDock] = useState<HTMLDivElement | null>(null);
-  const [footerPinned, setFooterPinned] = useState(readFooterPinned);
+  const [personaChipSlot, setPersonaChipSlot] = useState<HTMLSpanElement | null>(null);
+  const footerPinned = useFooterPinnedPref();
   const footerDivider = useFooterDividerPref();
   /** The name the contact form's draft spells, while it is still being typed.
    *  The title field shows it in grey below, so a new contact wears its name at
@@ -446,13 +50,15 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
    *  its draft and Cancel drops it, so a title stored from a keystroke would
    *  outlive the edit that spelled it. */
   const [contactDraftName, setContactDraftName] = useState('');
+  const [personaDraftName, setPersonaDraftName] = useState('');
   // The last sync pass could not push this note (pushFailures.ts).
   const pushFailure = usePushFailure(props.selected.id);
-  const { contentWidth, cycleContentWidth, openReadOnly } = useTheme();
+  const { theme, contentWidth, cycleContentWidth, openReadOnly } = useTheme();
   const {
     selected,
     view,
     notes,
+    liveLinkNotes,
     bookmarkKeys,
     bookmarkClip,
     auth,
@@ -489,8 +95,12 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     setShowShareMenu,
     exportSingleMarkdown,
     exportSingleHtml,
+    exportSingleImage,
+    exportSingleDocx,
     printNote,
     exportDrawing,
+    exportCanvas,
+    exportDoodle,
     showNoteOptions,
     setShowNoteOptions,
     setSelectedId,
@@ -518,7 +128,7 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     },
     noteMenu: {
       noteColor, onSetNoteColor, onOpenColorSettings, onOpenOnDeviceAi, onPickNoteIcon, handleToggleStar, handleToggleArchive, setJournalDate, setNoteDate, setNotePriority,
-      journalDays, requestTrash, handleRestore, handleDuplicate, translateNote, splitNote, onOverSyncLimit, canUncheckAllTasks,
+      journalDays, requestTrash, handleRestore, handleDuplicate, translateNote, saveIdentityAsContact, splitNote, onOverSyncLimit, canUncheckAllTasks,
       handleUncheckAllTasks, canDeleteCheckedTasks, handleDeleteCheckedTasks,
       canSortTasksByStatus, handleSortTasksByStatus, handleSetLocked, handleSetPinProtected,
       onCopyShortcut, onCopyNoteLink, spaceMove, schedule,
@@ -566,7 +176,8 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
    */
   const [editingId, setEditingId] = useState<string | null>(null);
   useEffect(() => { setEditingId(null); }, [selected.id]);
-  const deviceReadOnly = openReadOnly && markdownBody && view !== 'trash' && selected.locked !== 1
+  const isTemplate = selected.type === 'template';
+  const deviceReadOnly = openReadOnly && markdownBody && !isTemplate && view !== 'trash' && selected.locked !== 1
     && editingId !== selected.id && !createdHere(selected.id);
   /** No edits to the text (readOnlyText) or to the header title (titleLocked). */
   const readOnlyText = selected.locked === 1 || deviceReadOnly, titleLocked = readOnlyText || !knownType || isNoteLocked(selected) || removingProtection;
@@ -587,486 +198,98 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
   // shows no format bar (the bar turned off, a read-only note), and not for
   // a person who hid both: hidden in Settings means hidden everywhere.
   // Spec: docs/internal/specs/format-bar.md
+  const isCanvasLike = selected.type === 'drawing' || selected.type === 'canvas' || selected.type === 'doodle';
+  const isCanvasSelected = selected.type === 'canvas';
+  const embedSource = liveLinkNotes ?? notes;
+  const embedLockedKey = isCanvasSelected ? embedSource.filter(isNoteLocked).map((n) => n.id).join(' ') : '';
+  const embedIndex = useMemo(() => {
+    if (!isCanvasSelected) return null;
+    type Entry = { note: LocalNote; name: string; locked: boolean };
+    const byLower = new Map<string, Entry>();
+    const byKey = new Map<string, Entry>();
+    const keys = new Set<string>();
+    for (const n of embedSource) {
+      if (n.deleted === 1 || n.trashed === 1 || n.type === 'template') continue;
+      const locked = isNoteLocked(n);
+      const name = noteLinkName(n, locked);
+      const entry: Entry = { note: n, name, locked };
+      const lower = name.toLowerCase();
+      if (!byLower.has(lower)) byLower.set(lower, entry);
+      const key = noteLinkKey(name);
+      if (key) {
+        keys.add(key);
+        if (!byKey.has(key)) byKey.set(key, entry);
+      }
+    }
+    return { byLower, byKey, keys };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- isNoteLocked changes identity every render; embedLockedKey carries what it reads.
+  }, [isCanvasSelected, embedSource, embedLockedKey]);
+  const lookupEmbedNote = useCallback((rawTitle: string) => {
+    const clean = rawTitle.trim();
+    if (!clean || !embedIndex) return null;
+    const parsed = parseNoteLinkTarget(clean, (name) => embedIndex.keys.has(noteLinkKey(name)));
+    const targetName = parsed.note || clean;
+    const key = noteLinkKey(targetName);
+    const entry = embedIndex.byLower.get(targetName.toLowerCase()) ?? (key ? embedIndex.byKey.get(key) : undefined);
+    if (!entry) return null;
+    return {
+      id: entry.note.id,
+      title: entry.name || clean,
+      excerpt: entry.locked ? '' : deriveExcerpt(entry.note, false),
+      locked: entry.locked,
+    };
+  }, [embedIndex]);
   const barShown = !inFullScreen && editorShown && (zenMode ? zenToolbar : toolbarVisible) && view !== 'trash' && !readOnlyText;
   const barHasHistory = barShown || (barLayout.hidden.includes('undo') && barLayout.hidden.includes('redo'));
   const session = useEditorSession(
     selected,
     `${editorRevision}|${selectedEditorMode}|${editorShown}`,
-    editorShown || selected.type === 'drawing',
+    editorShown || isCanvasLike,
     { handleBodyChange, registerEditorBody, flushEditingBody },
   );
   const editorKey = session.key;
-  // The title's last typed symbol, which Backspace can take back (#660).
-  const titleSymbolRef = useRef<TypedSymbolChange | null>(null);
-  /**
-   * Flip THIS note between the rich editor and the markdown source.
-   *
-   * Both editors are uncontrolled and mount from selected.body, but body
-   * edits only reach React state on a note switch or before a sync. Flush
-   * both stashes NOW, in the same event, so the batched re-render swaps the
-   * editors with the current body: first the rich editor's pending debounce
-   * (its unmount flush runs after the replacement already rendered), then
-   * the keystroke buffer into state. Skipping this showed the last-synced
-   * body, and one keystroke in the fresh editor persisted it over the real
-   * one.
-   *
-   * Session-only and per-note: it never writes userSettings.editorMode.
-   * Spec: docs/internal/specs/editor-mode-toggle.md (a reload clears it back to the global default)
-   */
-  const toggleEditorMode = () => {
-    editorRef.current?.flushPendingSave();
-    session.flush();
-    viewAnchorRef.current = scrollerRef.current ? captureAnchor(scrollerRef.current) : null;
-    setEditorModeOverrides((prev) => ({
-      ...prev,
-      [selected.id]: selectedEditorMode === 'markdown' ? 'formatted' : 'markdown',
-    }));
-  };
-  const enterFullScreen = () => {
-    editorRef.current?.flushPendingSave();
-    session.flush();
-    fullScreen.onEnter();
-  };
-  /**
-   * The markdown row shows in the "..." menu on exactly the notes whose
-   * word-count link shows it: a real markdown body, not read-only, not in
-   * the trash. Two entry points, one condition.
-   */
-  const canSwitchEditorMode = markdownBody && view !== 'trash' && !readOnlyText;
-  // Spell check per note only takes the device's away (S2, S3).
-  // Spec: docs/internal/specs/note-spell-check.md
-  const noteSpellOff = useNoteSpellcheckOff(selected.id);
-  const titleSpellcheck = spellcheck && !noteSpellOff;
-  // The reading position across a switch: read before the swap, put back
-  // once the other view has drawn its text, and again a frame later, when
-  // its height has settled. Spec: docs/internal/issues/0493.md (Reading position)
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
-  const viewAnchorRef = useRef<ViewAnchor | null>(null);
-  const [paneEl, setPaneEl] = useState<HTMLDivElement | null>(null);
-  const setScroller = useCallback((node: HTMLDivElement | null) => {
-    scrollerRef.current = node;
-    setNoteScroller(node);
-    setPaneEl(node);
-  }, [setNoteScroller]);
-  useEffect(() => {
-    const anchor = viewAnchorRef.current;
-    const pane = scrollerRef.current;
-    viewAnchorRef.current = null;
-    if (!anchor || !pane) return;
-    return followAnchor(pane, anchor);
-  }, [selectedEditorMode]);
-  // Split view and line numbers, shared with the Markdown folder's file pane.
-  const phoneLayout = useIsPhoneLayout();
-  const footerScreen = useHasDesktopFooter();
-  const { split, first: previewFirst, lineNumbers, sourceControls, formattedControls } = useSplitView({
-    pane: paneEl,
-    // Two items side by side keep the screen at two columns: no preview
-    // beside the text on either side, and no Split view button (its "widen
-    // the window" tip would not be true). Spec: docs/internal/specs/side-by-side-notes.md (section 7)
-    markdownShown: selectedEditorMode === 'markdown' && editorShown && !props.onCloseSide,
-    showMarkdown: toggleEditorMode,
+  // The two views of a text note (noteEditorPane/useTextViews.tsx)
+  const {
+    titleSymbolRef, toggleEditorMode, enterFullScreen, canSwitchEditorMode, noteSpellOff, titleSpellcheck, paneEl, setScroller,
+    footerScreen, split, previewFirst, lineNumbers, sourceControls, formattedControls, scrollPage, editorPageBadge, hasCenterPage,
+  } = useTextViews({
+    editorRef, session, setEditorModeOverrides, selected, selectedEditorMode, fullScreen, markdownBody, view, readOnlyText,
+    spellcheck, setNoteScroller, editorShown, props, showFsPageNumbers, showEditorPageNumbers, inFullScreen, pageNumbers, t,
   });
-  // The text column changes width when the split opens or closes, so its
-  // lines wrap anew: the line at the top of the pane stays there (the anchor
-  // keep-my-place read when the last scroll settled).
-  const splitSeenRef = useRef({ split, id: selected.id, mode: selectedEditorMode });
-  useEffect(() => {
-    const seen = splitSeenRef.current;
-    splitSeenRef.current = { split, id: selected.id, mode: selectedEditorMode };
-    if (seen.split === split || seen.id !== selected.id || seen.mode !== selectedEditorMode) return;
-    const pane = scrollerRef.current;
-    const anchor = noteAnchor(selected.id);
-    if (!pane || !anchor) return;
-    return followAnchor(pane, anchor);
-  }, [split, selected.id, selectedEditorMode]);
-  // Each note opens at the line it was left at this session, on any way in:
-  // a row, a tab, a view switch and back. The line is read when a scroll
-  // settles, and only for the note it was read in: the swap to another note
-  // scrolls the pane too. Memory only, it holds words of the text.
-  // Spec: docs/internal/specs/keep-my-place.md (section 2.3)
-  const placeNoteRef = useRef(selected.id);
-  useEffect(() => {
-    const pane = paneEl;
-    const id = selected.id;
-    placeNoteRef.current = id;
-    if (!pane) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let ready = false;
-    const anchor = noteAnchor(id);
-    const stopFollow = anchor ? followAnchor(pane, anchor) : undefined;
-    // The swap's own scroll events land before this; listen from the next frame.
-    const frame = requestAnimationFrame(() => { ready = true; });
-    const onScroll = () => {
-      if (!ready) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (placeNoteRef.current === id) rememberNoteAnchor(id, captureAnchor(pane));
-      }, 200);
-    };
-    pane.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      stopFollow?.();
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-      pane.removeEventListener('scroll', onScroll);
-    };
-  }, [selected.id, paneEl]);
-  // Live viewport-page counter for Full screen and the editor footer (#944).
-  const scrollPage = useScrollPage(
-    paneEl,
-    showFsPageNumbers || showEditorPageNumbers,
-    `${selected.id}:${inFullScreen ? fullScreen.scale : selectedEditorMode}`,
-  );
-  const formattedPage = scrollPage ? formatPageNumber(scrollPage.current, scrollPage.total, pageNumbers.format) : '';
-  const editorPageBadge = showEditorPageNumbers && scrollPage ? (
-    <span
-      className="shrink-0 select-none text-small text-pn-muted tabular-nums whitespace-nowrap"
-      aria-label={t('editor.pageNumber', { value: formattedPage })}
-    >
-      <span className="hidden @[34rem]/status:inline">{t('editor.pageNumber', { value: formattedPage })}</span>
-      <span className="@[34rem]/status:hidden" aria-hidden="true">{formattedPage}</span>
-    </span>
-  ) : null;
-  const hasCenterPage = pageNumbers.placement === 'center' && !!editorPageBadge;
 
-  // Tab from the title or the tag field lands in whichever body is mounted.
-  // False when none is, so the caller lets the browser's own Tab run.
-  const sourceRef = useRef<MarkdownSourceHandle | null>(null);
-  const focusBody = () =>
-    (selectedEditorMode === 'markdown' ? sourceRef.current?.focus() : editorRef.current?.focus()) ?? false;
-  // A contact, bookmark or vault item has fields instead of a body: Tab goes
-  // to the first text field after the tag row, past the photo button. With
-  // no field open (a vault item in view mode) the browser's own Tab runs.
-  const structuredColRef = useRef<HTMLDivElement | null>(null);
-  const focusFirstField = () => {
-    const from = document.activeElement;
-    const field = [...(structuredColRef.current?.querySelectorAll<HTMLElement>(
-      'input:not([type=file]):not([type=hidden]):not([type=checkbox]):not([type=radio]):not([disabled]), textarea:not([disabled])',
-    ) ?? [])].find((el) => !!from && !!(from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
-    field?.focus();
-    return !!field;
-  };
-  // Mod+Shift+M flips the open note between the two views, wherever the focus
-  // is, on the notes that offer the switch (GitHub #260).
-  const markdownKeyRef = useRef<(() => void) | null>(null);
-  const idle = props.focused === false;
-  markdownKeyRef.current = canSwitchEditorMode && !idle ? toggleEditorMode : null;
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (!markdownKeyRef.current || !matchesKey(e, APP_KEYS.markdownView)) return;
-      e.preventDefault();
-      markdownKeyRef.current();
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  useEffect(
-    () => (canSwitchEditorMode && !idle ? registerEditorCommand('markdownView', () => markdownKeyRef.current?.()) : undefined),
-    [canSwitchEditorMode, idle],
-  );
-  // The "..." menu reads the typed text from the session. Its "last edited"
-  // stamp waits in the keystroke buffer with the text, so opening the menu
-  // writes the editor's save delay and empties the buffer: Details shows the
-  // stamp the row holds, and the write that lands after it brings the new one.
-  useEffect(() => {
-    if (!showNoteOptions) return;
-    editorRef.current?.flushPendingSave();
-    session.flush();
-  }, [showNoteOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Focus and keys of the body (noteEditorPane/useBodyFocus.ts)
+  const {
+    sourceRef, idle, bindSourceRef, focusBody, structuredColRef, focusFirstField,
+  } = useBodyFocus({
+    props, selectedEditorMode, selected, editorRevision, editorRef, canSwitchEditorMode, toggleEditorMode, showNoteOptions, session,
+  });
   /** Where Share sits for this note: nowhere while it is gated (shareSurface). */
   const share = shareSurface(isNoteLocked(selected), zenMode || headerCompact);
   // The view the "..." menu opens on: the header's convert button opens it
   // straight on the type list, the "..." button on the main view.
   const [optionsStartView, setOptionsStartView] = useState<NoteOptionsView>('main');
-  // The note whose place popover is open, so it closes when another note opens.
-  // Spec: docs/internal/specs/note-location.md (section 4)
-  const [locationOpenFor, setLocationOpenFor] = useState<string | null>(null);
-  const [photoPlaceOffer, setPhotoPlaceOffer] = useState<{ noteId: string; location: NoteLocation; named: boolean } | null>(null);
-  useEffect(() => {
-    setPhotoPlaceOffer((cur) => (cur && cur.noteId !== selected.id ? null : cur));
-  }, [selected.id]);
-
-  const handlePhotoGps = useCallback((gps: { lat: number; lng: number }) => {
-    const noteId = selected.id;
-    if (selected.locked === 1 || view === 'trash' || !traits.tagRow) return;
-    if (readLocation(selected.trackers as Record<string, unknown> | undefined)) return;
-    const baseLoc = makeLocation(gps.lat, gps.lng);
-    if (!baseLoc) return;
-    setPhotoPlaceOffer({ noteId, location: baseLoc, named: false });
-    // Resolve the nearest town/landmark offline on-device so the banner shows a friendly place name.
-    void import('../placeSearch')
-      .then(async (m) => {
-        const list = await m.loadPlaces(activeLocale());
-        const near = m.nearestPlace(list, gps.lat, gps.lng);
-        if (!near) return;
-        const labeled = makeLocation(gps.lat, gps.lng, near.name);
-        if (!labeled) return;
-        setPhotoPlaceOffer((cur) => (cur && cur.noteId === noteId ? { noteId, location: labeled, named: true } : cur));
-      })
-      .catch(() => { /* keep coordinates fallback */ });
-  }, [selected.id, selected.locked, selected.trackers, traits.tagRow, view]);
-  // The tag row draws only when it holds something, read from the note's data
-  // and never from what the row happens to render: a tag, a folder (where
-  // folders are unlocked), a place, the place popover open for this note (so
-  // "Add place" in the "..." menu finds its anchor), or the touch undo and
-  // redo pair. While suggestion chips can arrive, the row always draws: a row
-  // that appeared mid-sentence would push the text down. Once shown for any
-  // reason, the "#" button included, it stays for the visit, so removing the
-  // last tag never takes the field away under the caret.
-  // Spec: docs/internal/design/ui-patterns.md section 218
-  const finePointer = useHasFinePointer();
-  const suggestChipsOn = useSuggestChipsOn();
-  const [tagRowLatched, setTagRowLatched] = useState<string | null>(null);
-  const folderChip = folderChipFor(selected);
-  const touchHistoryInRow = !finePointer && !barHasHistory && selected.locked !== 1;
-  const tagRowHolds = selected.tags.length > 0
-    || (!!folderChip && !!selected.folderId)
-    || !!readLocation(selected.trackers as Record<string, unknown> | undefined)
-    || locationOpenFor === selected.id
-    || touchHistoryInRow
-    || suggestChipsOn;
-  const tagRowPlace = !zenMode && !inFullScreen && view !== 'trash' && traits.tagRow;
-  const tagRowShown = tagRowPlace && (tagRowHolds || tagRowLatched === selected.id);
-  // The latch is for one visit: opening another item clears it, so coming
-  // back to a note with nothing in its row finds no row (the pane is kept
-  // per side, not per note, so the state would otherwise outlive the visit).
-  useEffect(() => {
-    setTagRowLatched((cur) => (cur === selected.id ? cur : null));
-  }, [selected.id]);
-  useEffect(() => {
-    if (tagRowPlace && tagRowHolds) setTagRowLatched(selected.id);
-  }, [tagRowPlace, tagRowHolds, selected.id]);
-  const tagRowEl = useRef<HTMLDivElement | null>(null);
-  // One stable ref for the row: an inline one would detach and attach on
-  // every render, and the measurer behind setStickyTagRow would start over.
-  const tagRowRef = useCallback((node: HTMLDivElement | null) => {
-    tagRowEl.current = node;
-    setStickyTagRow(node);
-  }, [setStickyTagRow]);
-  // The "#" in the header: the door to a row that is not drawn. It mounts the
-  // row and puts the caret in its field inside the same tap, which is what a
-  // phone needs to raise its keyboard: a focus one frame later is no longer
-  // the person's gesture.
-  const openTagRow = () => {
-    flushSync(() => setTagRowLatched(selected.id));
-    tagInputRef.current?.focus();
-  };
-  // "Add place" in the "..." menu opens the place chip's popover, which hangs
-  // from the chip in the tag row. So the row is there first, and in view: on
-  // a phone it scrolls with the note, and a popover hung from a row above
-  // the screen would open where nobody sees it.
-  const addLocation = () => {
-    flushSync(() => setTagRowLatched(selected.id));
-    tagRowEl.current?.scrollIntoView({ block: 'nearest' });
-    setLocationOpenFor(selected.id);
-  };
-  // The format bar's switch sits in the header (it must not leave with the
-  // row), where the tag row offered it: not on a locked note, in the trash,
-  // in zen (which has its own) or in full screen. A compact header hands it
-  // to the "..." menu, the way it hands Share over (pattern 80).
-  const toolbarSwitch = tagRowPlace && selected.locked !== 1;
-  // The row can be opened: its place is here, it is not drawn, and the note
-  // is not read-only (which shows its row as text, and only when it holds
-  // something).
-  const canOpenTagRow = tagRowPlace && !tagRowShown && selected.locked !== 1;
-  // The Schedule row the event card asked for (Repeat, Alert, Ends).
-  const [scheduleSub, setScheduleSub] = useState<'ends' | 'repeat' | 'alerts' | undefined>(undefined);
-  const openScheduleAt = (row: ScheduleRow) => {
-    setScheduleSub(row === 'main' ? undefined : row);
-    setOptionsStartView('schedule');
-    setShowNoteOptions(true);
-  };
-  // A calendar menu asked for the Schedule view of this item.
-  useEffect(() => {
-    if (!schedule.ask || schedule.ask.id !== selected?.id) return;
-    setScheduleSub(undefined);
-    setOptionsStartView('schedule');
-    setShowNoteOptions(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schedule.ask?.n, selected?.id]);
-  // Text a sync pull replaced on this device: its History window opens on
-  // every plan (replacedCopies.ts). Read again when a pull rewrites the note.
-  const [localHistory, setLocalHistory] = useState(false);
-  useEffect(() => {
-    if (!selected?.id) return;
-    let live = true;
-    void listReplacedCopies(selected.id)
-      .then((list) => { if (live) setLocalHistory(list.length > 0); })
-      .catch(() => { if (live) setLocalHistory(false); });
-    return () => { live = false; };
-  }, [selected?.id, selected?.updatedAt]);
-  /**
-   * Give this item another of the note-like types, then follow it to the
-   * pillar that lists it. Only `type` changes, and no field is removed: a
-   * journal entry that becomes a task keeps its date and tracker values, so
-   * converting it back restores the entry unchanged.
-   *
-   * Spec: docs/internal/specs/convert-type.md
-   */
-  const convertNoteType = async (target: ConvertTarget) => {
-    if (target === selected.type) return;
-    const trackers = selected.trackers as Record<string, unknown> | undefined;
-    await updateNote(selected.id, convertPatch(trackers, target, toLocalIso(new Date())));
-    const fresh = (await refresh()).find((n) => n.id === selected.id);
-    if (fresh) onRevealNote(fresh);
-  };
-  // The "Require PIN to view" box of the item forms: on is a write, off asks
-  // the PIN like the menu does (noteActionGuards.ts).
-  const setProtectionFromForm = protectionFromForm({
-    onProtect: (id) => void handleSetPinProtected(id, true),
-    onRequestRemoveProtection,
+  // The tag row and the place (noteEditorPane/useTagRow.ts)
+  const {
+    locationOpenFor, setLocationOpenFor, photoPlaceOffer, setPhotoPlaceOffer, handlePhotoGps, folderChip, touchHistoryInRow,
+    tagRowShown, tagRowRef, openTagRow, toggleTagRow, addLocation, toolbarSwitch, canToggleTagRow,
+  } = useTagRow({
+    selected, view, traits, folderChipFor, barHasHistory, zenMode, inFullScreen, setStickyTagRow, tagInputRef,
   });
-  /**
-   * The wiring behind the four gated per-note actions, shared by the "..."
-   * menu and the header's quick-action pill so the two cannot drift. The
-   * gates themselves live in noteActionGuards.ts.
-   */
-  const noteGuards: NoteActionGuardDeps = {
-    note: selected,
-    isPro: auth.isPro,
-    onClose: () => setShowNoteOptions(false),
-    onSetLocked: (locked) => void handleSetLocked(selected.id, locked),
-    onSetPinProtected: (p) => void handleSetPinProtected(selected.id, p),
-    onRequestRemoveProtection: () => {
-      setShowNoteOptions(false);
-      onRequestRemoveProtection(selected.id);
-    },
-    onOpenUpgrade: (trigger) => {
-      setShowNoteOptions(false);
-      setShowUpgrade({ trigger });
-    },
-    onOpenHistory: () => {
-      setShowNoteOptions(false);
-      openHistory(selected);
-    },
-    localHistory,
-    onSetPin: onSetPinForProtect,
-    onMoveToFolder: () => {
-      setShowNoteOptions(false);
-      setFolderPicker({ mode: 'note', noteIds: [selected.id], currentFolderId: selected.folderId ?? null });
-    },
-  };
-  // The notice row's actions (#723): Turn off runs the menu switch's own Pro
-  // check; Unarchive is the menu's action.
-  const turnOffReadOnly = deviceReadOnly ? () => setEditingId(selected.id) : () => noteActionGuards(noteGuards).toggleLock();
-  /** Unarchive keeps this note open: it follows the note to the pillar that
-   *  lists it, as a convert does, instead of moving on to the next one. */
-  const unarchive = async () => {
-    const id = selected.id;
-    await handleToggleArchive(id, false);
-    const fresh = (await refresh()).find((n) => n.id === id);
-    if (fresh) onRevealNote(fresh);
-  };
-  /** Read-only, Archived and Unlocked: one answer for every body branch. */
-  const states = noteStates(selected, view, deviceReadOnly);
-  const stateActions = { deviceReadOnly, onTurnOff: turnOffReadOnly, onUnarchive: () => void unarchive(), onLock: () => onLockProtected(selected.id) };
-  /**
-   * The only control left in the editor's top-right slot, beside the
-   * collapsed outline pill.
-   *
-   * The slot floats over the note's own text, so a control earns a place in
-   * it by being able to take itself away again. The outline draws nothing on
-   * a note without headings; find draws nothing on a note that fits the
-   * screen, because there is nothing to scroll past and looking for a word
-   * you can already see is not a thing anyone does. On a note short enough,
-   * the corner is empty.
-   *
-   * Two controls that used to sit here have permanent homes elsewhere and
-   * left. The markdown switch is the first row of the "..." menu and the
-   * link under the word count. Invisible characters is a row in Settings >
-   * Appearance and the toggle beside the word count. Neither could hide
-   * itself, and three opaque boxes over the first line of every note is what
-   * GitHub #265 reported.
-   *
-   * Find drives the rich editor's own search plugin through editorRef, so it
-   * has nothing to act on over the markdown textarea and stays away there.
-   * Spec: docs/internal/design/ui-patterns.md (section 80)
-   */
-  // In the Markdown view with its preview, the pill sits in the preview's
-  // corner and opens the Markdown view's own find, over the text it searches.
-  const findPill = (selectedEditorMode !== 'markdown' || split) && bodyOverflows ? (
-    <EditorSlotPill
-      label={t('common:palette.commands.find')}
-      keys={keyText('find')}
-      onClick={() => (selectedEditorMode === 'markdown' ? editorCommands.find?.() : editorRef.current?.toggleFind())}
-      tabIndex={isMobile ? -1 : undefined}
-    >
-      <MagnifyingGlass />
-    </EditorSlotPill>
-  ) : null;
-
-  const bodyControls = findPill;
-
-  // The two link actions of a link suggestion (plan, "Link suggestions"):
-  // "Link at the cursor" needs a cursor the reader placed in this note (a
-  // focus since it opened); "Link as a footnote" puts its number at that
-  // cursor, or without one at the end of the last paragraph, and the
-  // note-link in the footnote list. The editor saves either like a typed change.
-  // Spec: docs/internal/specs/related-notes.md
-  const [cursorNoteId, setCursorNoteId] = useState('');
-  const cursorPlaced = cursorNoteId === selected.id;
-  const noteLinkNode = (n: LocalNote) => ({ type: 'wikiLink', attrs: { target: noteLinkName(n, isNoteLocked(n)), label: null, suggested: true } });
-  const linkAtCursor = (n: LocalNote) => {
-    const editor = editorRef.current?.getEditor();
-    if (!editor || !cursorPlaced) return;
-    const { $to } = editor.state.selection;
-    // One character per inline atom, so text offsets match document offsets.
-    const text = $to.parent.textBetween(0, $to.parent.content.size, undefined, '\ufffc');
-    const point = linkInsertPoint(text, $to.parentOffset);
-    const at = $to.start() + point.offset;
-    const before = point.spaceBefore ? [{ type: 'text', text: ' ' }] : [];
-    editor.chain().insertContentAt(at, [...before, noteLinkNode(n), { type: 'text', text: ' ' }]).run();
-  };
-  const linkAsFootnote = async (n: LocalNote) => {
-    const editor = editorRef.current?.getEditor();
-    if (!editor || editor.isDestroyed) return;
-    const targetName = noteLinkName(n, isNoteLocked(n));
-    const atCursor = cursorPlaced;
-    const { insertEditorFootnoteNoteLink } = await import('../noteLinkEdit');
-    if (editor.isDestroyed || editorRef.current?.getEditor() !== editor) return;
-    insertEditorFootnoteNoteLink(editor, targetName, {
-      atCursor,
-      suggested: true,
-    });
-  };
-  const [pinnedGraphCenterId, setPinnedGraphCenterId] = useState<string | null>(null);
-  const connections = (open: boolean, onOpenChange: (open: boolean) => void) => (
-    <ConnectionsPill
-      note={selected}
-      notes={props.liveLinkNotes}
-      index={props.linkIndex}
-      fileUse={props.fileUses.get(selected.id)}
-      relatedIndexVersion={props.relatedIndexVersion}
-      linkSuggestions={userSettings.linkSuggestions}
-      onHideSuggestions={() => mutateSettings((prev) => ({ ...prev, linkSuggestions: false }))}
-      dismissedSuggestions={userSettings.dismissedSuggestions}
-      liveBody={session.liveBody}
-      linkActions={view === 'trash' || readOnlyText ? undefined : { cursorPlaced, onAtCursor: linkAtCursor, onAsFootnote: linkAsFootnote }}
-      onDismissSuggestion={(n) => mutateSettings((prev) => ({
-        ...prev,
-        dismissedSuggestions: setPairHidden(prev.dismissedSuggestions, suggestionPairKey(selected.id, n.id), true),
-      }))}
-      onRestoreSuggestion={(n) => mutateSettings((prev) => ({
-        ...prev,
-        dismissedSuggestions: setPairHidden(prev.dismissedSuggestions, suggestionPairKey(selected.id, n.id), false),
-      }))}
-      meaningDoor={{ pro: !proUnlocked(auth.isPro), onOpen: onOpenOnDeviceAi }}
-      itemStyles={userSettings.itemStyles}
-      folders={userSettings.folders}
-      isPro={proUnlocked(auth.isPro)}
-      pinnedCenterId={pinnedGraphCenterId}
-      onPinnedCenterChange={setPinnedGraphCenterId}
-      onOpenFullGraph={(id) => {
-        onOpenGraph?.({ lens: 'graph', focusId: id });
-      }}
-      isNoteLocked={isNoteLocked}
-      onOpen={onRevealNote}
-      open={open}
-      onOpenChange={onOpenChange}
-      tabIndex={isMobile ? -1 : undefined}
-      idle={idle}
-    />
-  );
+  // What the header, the menu and the notice row do (noteEditorPane/usePaneActions.ts)
+  const {
+    scheduleSub, setScheduleSub, openScheduleAt, convertNoteType, setProtectionFromForm, noteGuards, unarchive, states, stateActions,
+  } = usePaneActions({
+    setOptionsStartView, setShowNoteOptions, schedule, selected, refresh, onRevealNote, handleSetPinProtected,
+    onRequestRemoveProtection, auth, handleSetLocked, setShowUpgrade, openHistory, onSetPinForProtect, setFolderPicker,
+    deviceReadOnly, setEditingId, handleToggleArchive, view, onLockProtected,
+  });
+  // The corner pills (noteEditorPane/useCornerPills.tsx)
+  const {
+    findPill, bodyControls, setCursorNoteId, connections,
+  } = useCornerPills({
+    selectedEditorMode, split, bodyOverflows, t, editorRef, isMobile, selected, isNoteLocked, props, userSettings, mutateSettings,
+    session, view, readOnlyText, auth, onOpenOnDeviceAi, onOpenGraph, onRevealNote, idle,
+  });
 
   // With the bar at the bottom, the pane keeps a row for it under the
   // scrolling column (see Editor's toolbarSlot).
@@ -1075,8 +298,8 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     onOpenUpgrade: (trigger: 'replace') => setShowUpgrade({ trigger }),
   };
 
-  // A drawing always shows its toolbar: the canvas has no other one.
-  const barBelow = !inFullScreen && barPosition === 'bottom' && (selected.type === 'drawing'
+  // Visual items (drawing, canvas, doodle) always keep their toolbar reachable.
+  const barBelow = !inFullScreen && barPosition === 'bottom' && (isCanvasLike
     || ((zenMode ? zenToolbar : toolbarVisible) && view !== 'trash' && !readOnlyText));
 
   // The format bar's row when it sits at the bottom: outside the scrolling
@@ -1090,6 +313,19 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
     </div>
   );
 
+  // The note status bar (counts, view menu, page number, Markdown switch).
+  // When pinned on desktop, it lives as a sibling below the scrolling column
+  // (like `barRow`) rather than `sticky bottom-0` inside it, so typing near
+  // the end of a long note, split preview and side-by-side panes never slide
+  // under it (GitHub #1125).
+  const showStatusBar = !zenMode && !inFullScreen;
+  const pinStatusBar = showStatusBar && footerPinned && footerScreen;
+  const statusBarRow = renderStatusBar({
+    showStatusBar, footerDivider, hasCenterPage, pageNumbers, editorPageBadge, session, selected, splitNote, view, isTemplate,
+    onOverSyncLimit, selectedEditorMode, invisibles, setInvisibles, showEditorPageNumbers, mutateSettings, footerScreen,
+    footerPinned, readOnlyText, toggleEditorMode, t,
+  });
+
   return (
     <>
       {/* Editor header - fixed h-14 so its bottom border lines up
@@ -1100,522 +336,24 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
           per-note actions collapse into the "..." menu and the
           markdown-toolbar + Exit Zen toggles sit at the row's end. */}
       {/* data-pn-dock-header: the docked Settings panel starts below it (#741). */}
-      {!inFullScreen && (
-      <div {...MAC_DRAG_PROPS} data-pn-dock-header className={`pn-mac-editor-head flex justify-center min-h-11 sm:min-h-14 py-1.5 [@media(hover:none)]:py-0 sm:py-0 sm:h-14 border-b border-divider shrink-0 select-none`}>
-        <div
-          ref={setHeaderRow}
-          // min-w-0 is load-bearing twice over. A flex item defaults to
-          // min-width:auto, which floors it at its own min-content width -
-          // and every icon here is shrink-0, so that floor is the whole icon
-          // set. The row then refused to go below ~748px inside a 618px pane:
-          // it overflowed the window at both ends (it is centred), AND the
-          // width NotesView measures was the row's own minimum rather than
-          // the space available, so no group ever dropped. More icons made
-          // the floor higher, which is the wrong way round.
-          className="flex items-center gap-0.5 sm:gap-2 px-2 sm:px-6 pn-content-col min-w-0"
-          data-split={split ? '' : undefined}
-        >
-        <button
-          onClick={() => void handleCloseEditor()}
-          aria-label={t('editor.backToList')}
-          className={`${gridMode ? 'hidden' : 'md:hidden'} ${HEADER_BTN} -ms-1`}
-        >
-          <ArrowLeft size={HEADER_ICON} />
-        </button>
-        {gridMode && !props.onCloseSide && (
-          <HoverLabel label={t('editor.backToGrid')} keys={keyText('closeTab')} position="below-start">
-            <button
-              onClick={() => void handleCloseEditor()}
-              aria-label={t('editor.backToGrid')}
-              className={`${HEADER_BTN} -ms-1`}
-            >
-              <X size={HEADER_ICON} />
-            </button>
-          </HoverLabel>
-        )}
-        {/* Two items side by side: each side closes on its own X, in the
-            place the grid's X takes (it stands in for it while paired; the
-            last side's X goes back to the grid).
-            Spec: docs/internal/specs/side-by-side-notes.md (section 3) */}
-        {props.onCloseSide && (
-          <HoverLabel label={t('editor.closeSide')} position="below-start">
-            <button
-              type="button"
-              onClick={props.onCloseSide}
-              aria-label={t('editor.closeSide')}
-              className={`${HEADER_BTN} -ms-1`}
-            >
-              <X size={HEADER_ICON} />
-            </button>
-          </HoverLabel>
-        )}
-        {/* Browser-style Back and Forward through opened items (GitHub #968).
-            Hidden on a compact phone header where the back-to-list arrow sits
-            beside the title, and hidden in Calendar view where BackRow ("Back
-            to calendar") already sits directly above the header (#995).
-            Mirrored in RTL so Back still points startward. */}
-        {!headerCompact && view !== 'calendar' && (
-          <div className={`shrink-0 flex items-center ${!gridMode && !props.onCloseSide ? 'md:-ms-2' : ''}`}>
-            <HoverLabel label={t('common:palette.commands.historyBack')} keys={keyText('historyBack')} position="below-start">
-              <button
-                type="button"
-                tabIndex={mobileTabIndex}
-                onClick={() => onHistoryStep(-1)}
-                disabled={!canGoBack}
-                aria-label={t('common:palette.commands.historyBack')}
-                className={HEADER_BTN_NARROW}
-              >
-                <ArrowLeft size={HEADER_ICON} className="rtl:-scale-x-100" />
-              </button>
-            </HoverLabel>
-            <HoverLabel label={t('common:palette.commands.historyForward')} keys={keyText('historyForward')} position="below-start">
-              <button
-                type="button"
-                tabIndex={mobileTabIndex}
-                onClick={() => onHistoryStep(1)}
-                disabled={!canGoForward}
-                aria-label={t('common:palette.commands.historyForward')}
-                className={HEADER_BTN_NARROW}
-              >
-                <ArrowRight size={HEADER_ICON} className="rtl:-scale-x-100" />
-              </button>
-            </HoverLabel>
-            <HeaderDivider className="ms-1 me-0.5" />
-          </div>
-        )}
-        <textarea
-          ref={titleInputRef}
-          dir="auto"
-          tabIndex={mobileTabIndex}
-          value={selected.title}
-          onChange={(e) => {
-            if (view === 'trash' || titleLocked) return; // Strip newlines - title is single-concept, just visually wrapping.
-            let clean = e.target.value.replace(/\n/g, '');
-            titleSymbolRef.current = null;
-            // A typed pair such as "->" turns into its symbol (#660). The
-            // field takes the new value and caret first, so React finds them
-            // already in place and the caret stays where it is.
-            const input = e.nativeEvent as InputEvent;
-            if (userSettings.typedSymbols && input.inputType === 'insertText' && !input.isComposing) {
-              const field = e.target;
-              const hit = convertTypedSymbol(clean, field.selectionEnd);
-              if (hit && clean === field.value) {
-                field.value = hit.value;
-                field.setSelectionRange(hit.caret, hit.caret);
-                titleSymbolRef.current = hit.change;
-                clean = hit.value;
-              }
-            }
-            handleTitleChange(selected.id, clean);
-          }}
-          onKeyDown={(e) => {
-            if (isImeComposing(e)) return;
-            // Backspace right after a typed symbol puts the pair back.
-            if (e.key === 'Backspace' && titleSymbolRef.current && view !== 'trash' && !titleLocked) {
-              const field = e.currentTarget;
-              const back = field.selectionStart === field.selectionEnd
-                ? undoTypedSymbol(field.value, field.selectionEnd, titleSymbolRef.current)
-                : null;
-              titleSymbolRef.current = null;
-              if (back) {
-                e.preventDefault();
-                field.value = back.value;
-                field.setSelectionRange(back.caret, back.caret);
-                handleTitleChange(selected.id, back.value);
-                return;
-              }
-            }
-            // Block Enter - no newlines in titles.
-            if (e.key === 'Enter') { e.preventDefault(); return; }
-            // Tab from title → tag input (skipping the star/trash
-            // buttons so the flow is title → tags → body).
-            // A row that is not drawn opens for it, so the flow is the same
-            // on a note with nothing in its row.
-            if (e.key === 'Tab' && !e.shiftKey) {
-              if (tagInputRef.current) tagInputRef.current.focus();
-              else if (canOpenTagRow) openTagRow();
-              else if (!focusBody()) return;
-              e.preventDefault();
-            }
-          }}
-          onFocus={() => { setTitleFocused(true); handleTitleFocus(selected.id); }}
-          onBlur={() => { setTitleFocused(false); handleTitleBlur(selected.id); }}
-          onTouchStart={(e) => titleLongPress.start(titleInputRef.current, e.touches[0])}
-          onTouchEnd={titleLongPress.cancel}
-          onTouchMove={titleLongPress.cancel}
-          onTouchCancel={titleLongPress.cancel}
-          maxLength={TITLE_MAX_LENGTH}
-          rows={1}
-          wrap="off"
-          spellCheck={titleSpellcheck ? undefined : false}
-          placeholder={
-            selected.type === 'link' ? ((!isNoteLocked(selected) && linkDomain(parseLinkBody(selected.body).url)) || t(traits.titleKey))
-            : selected.type === 'contact' ? ((!isNoteLocked(selected) && contactDraftName) || t(traits.titleKey))
-            : t(traits.titleKey)
-          }
-          disabled={view === 'trash' || titleLocked}
-          readOnly={titleLocked}
-          // Single line (wrap="off"): the header stays a fixed height so
-          // the column dividers line up. A too-long title scrolls and is
-          // softly faded at the right edge (not hard-clipped) as a "more
-          // text" cue; the fade is dropped while editing so typing at the
-          // end stays legible.
-          style={
-            !titleFocused
-              ? {
-                  maskImage:
-                    'linear-gradient(to right, #000 calc(100% - 14px), transparent)',
-                  WebkitMaskImage:
-                    'linear-gradient(to right, #000 calc(100% - 14px), transparent)',
-                }
-              : undefined
-          }
-          // Placeholder inherits the title's font-size/line-height on
-          // purpose: under Tailwind 4, placeholder:text-* sets BOTH
-          // font-size and line-height on ::placeholder, and a smaller
-          // placeholder line box top-anchors inside the title's taller
-          // strut instead of centering (visibly off-center at every
-          // breakpoint). Matching metrics is the only fix that holds
-          // across the responsive title sizes; font-normal + muted
-          // color keep it visually quiet.
-          className="pn-note-title flex-1 min-w-0 bg-transparent text-title sm:text-heading lg:text-display font-semibold tracking-tight focus:outline-none placeholder:text-pn-muted placeholder:font-normal disabled:opacity-60 resize-none overflow-x-auto overflow-y-hidden leading-tight whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        />
-        {/* Shortcuts into the "..." menu, which keeps every one of these
-            rows at every width. They appear only on a header row wide
-            enough to hold them without crowding the title, in two tiers.
-            Trash gets none: that view's menu carries Restore and Delete
-            forever and nothing else. */}
-        {view !== 'trash' && !zenMode && (
-          <NoteQuickActions
-            note={selected}
-            isPro={auth.isPro}
-            tier={quickActionsTier}
-            guards={noteGuards}
-            onDuplicate={() => void handleDuplicate(selected.id)}
-            onConvertType={() => { setOptionsStartView('convert'); setShowNoteOptions(true); }}
-          />
-        )}
-        {/* Burn, pin and trash are not here. All three are rare, all three
-            already had a permanent row in the "..." menu, and the header was
-            carrying up to thirteen icons beside a title it kept truncating.
-            Share is the one that stayed, because it is the one people reach
-            for. It leaves in zen and on a compact header, where the "..."
-            strip carries it instead.
-            Spec: docs/internal/design-decisions.md (share holds the header) */}
-        {/* The door to a tag row that is not drawn, first of the end group:
-            it is the next stop after the title, by Tab as by eye, and the
-            tip names that key. Out of the Tab order itself, since Tab from
-            the title already lands in the row's field.
-            Spec: docs/internal/design/ui-patterns.md section 218 */}
-        {canOpenTagRow && (
-          <HoverLabel label={t('shell:tagsRail.tags')} keys={bindingKeyText({ key: 'Tab' })} position="below">
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={openTagRow}
-              aria-label={t('shell:tagsRail.tags')}
-              className={HEADER_BTN_TAG}
-            >
-              <Hash size={HEADER_ICON} aria-hidden="true" />
-            </button>
-          </HoverLabel>
-        )}
-        {view === 'trash' ? (
-          <>
-            {/* Trash actions - labeled so "Restore" vs "Delete
-                forever" is unambiguous. Both carry the same glyph
-                and the same colour as the right-click menu on a
-                trashed row and as the "..." menu beside them, so
-                the three surfaces read as one action each. */}
-            <HoverLabel label={t('shell:contextMenu.restore')} position="below">
-              <button
-                onClick={() => void handleRestore(selected.id)}
-                aria-label={t('shell:contextMenu.restore')}
-                className="ms-2 inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-body font-medium text-success hover:text-emerald-500 hover:bg-emerald-500/10 transition shrink-0"
-              >
-              <ArrowCounterClockwise />
-              <span className="hidden sm:inline">{t('shell:contextMenu.restore')}</span>
-              </button>
-            </HoverLabel>
-            <HoverLabel label={t('shell:contextMenu.deleteForever')} position="below">
-              <button
-                onClick={() => setDeleteConfirm({ id: selected.id, title: selected.title || '' })}
-                aria-label={t('shell:contextMenu.deleteForever')}
-                className="ms-1 inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-body font-medium text-danger hover:text-red-500 hover:bg-red-500/10 transition shrink-0"
-              >
-                <Trash />
-                <span className="hidden sm:inline">{t('shell:contextMenu.deleteForever')}</span>
-              </button>
-            </HoverLabel>
-          </>
-        ) : share === 'none' ? null : (
-          <>
-          <ShareMenu
-            open={showShareMenu}
-            onClose={() => setShowShareMenu(false)}
-            onToggle={() => setShowShareMenu((v) => !v)}
-            triggerHidden={share === 'menu'}
-            fallbackAnchorRef={noteOptionsButtonRef}
-            selected={selected}
-            exportSingleMarkdown={exportSingleMarkdown}
-            exportSingleHtml={exportSingleHtml}
-            printNote={printNote}
-            handleBurnShare={handleBurnShare}
-            exportDrawing={exportDrawing}
-            onCopyShortcut={onCopyShortcut}
-            onCopyNoteLink={onCopyNoteLink}
-            pageNumbers={pageNumbers}
-            onCyclePageNumbers={() => mutateSettings((prev) => {
-              const cur = readPageNumbers(prev.pageNumbers);
-              const effective = cur.print ? cur.placement : 'off';
-              const next = nextPageNumbersPlacement(effective);
-              return {
-                ...prev,
-                pageNumbers: { ...cur, placement: next, print: next === 'off' ? cur.print : true },
-              };
-            })}
-          />
-          </>
-        )}
-        {/* The calendar's door on every dated type: "Add to calendar" while
-            the item has no day, its day and time once it has one. Hidden below
-            HEADER_CALENDAR_PX so narrow panes keep room for the title; Date &
-            reminders / Entry date stays in the "..." menu at every width.
-            Spec: docs/internal/specs/calendar-pillar-spec.md (step 8) */}
-        {view !== 'trash' && !zenMode && headerShowCalendar && traits.dated && (() => {
-          const s = scheduleOf(selected.trackers as Record<string, unknown> | undefined, selected.type, traits.dated === 'entry' ? entryDayOf(selected) : undefined);
-          const day = s ? (schedule.occurrence && s.repeat ? schedule.occurrence : s.day) : null;
-          const endDay = day && s?.end ? shiftDay(day, dayNumber(s.end) - dayNumber(s.day)) : null;
-          const dayText = day
-            ? endDay
-              ? `${formatDay(day, 'weekdayDate')} - ${formatDay(endDay, 'weekdayDate')}`
-              : formatDay(day, 'weekdayDate')
-            : '';
-          const label = day
-            ? [dayText, s?.time ? timeLabel(day, s.time) : ''].filter(Boolean).join(' · ')
-            : t('shell:calendar.addToCalendar');
-          // An event draws its schedule in the card above the body instead.
-          if (day && selected.type === 'event') return null;
-          const openSchedule = () => openScheduleAt('main');
-          // One name per type wherever the view opens: a journal entry's date is the entry's own.
-          const scheduleName = t(traits.dated === 'entry' ? 'shell:noteOptionsMenu.entryDate' : 'shell:noteOptionsMenu.schedule');
-          return day && !headerCompact ? (
-            <HoverLabel label={scheduleName} position="below">
-              <button type="button" onClick={openSchedule} aria-label={`${scheduleName}: ${label}`} className={`${HEADER_BTN_BASE} gap-1.5 px-2 ${HEADER_BTN_REST} text-compact tabular-nums whitespace-nowrap`}>
-                <CalendarDots aria-hidden="true" className={typeGlyph('event').color} />
-                {label}
-                {s?.repeat && <Repeat size={13} aria-hidden="true" className="shrink-0 text-accent" />}
-              </button>
-            </HoverLabel>
-          ) : (
-            <HoverLabel label={label} position="below">
-              <button type="button" onClick={openSchedule} aria-label={label} className={HEADER_BTN}>
-                {day ? <CalendarDots size={HEADER_ICON} aria-hidden="true" /> : <CalendarPlus size={HEADER_ICON} aria-hidden="true" />}
-              </button>
-            </HoverLabel>
-          );
-        })()}
-        {/* A drawing's full-screen canvas. On a phone the pane is the whole
-            screen already. Spec: docs/internal/specs/drawing.md (section 3) */}
-        {selected.type === 'drawing' && !hasPhoneBar && (
-          <HoverLabel label={t('notes:drawing.fullScreen')} position="below">
-            <button type="button" onClick={() => drawingFullScreen.current?.()} aria-label={t('notes:drawing.fullScreen')} className={HEADER_BTN}>
-              <FrameCorners size={HEADER_ICON} aria-hidden="true" />
-            </button>
-          </HoverLabel>
-        )}
-        {/* The toolbar toggle holds this place in both views: the Markdown
-            view has a bar of its own, which ends with the way back to
-            formatted text. Spec: docs/internal/specs/editor-mode-toggle.md */}
-        {zenMode && markdownBody && (
-          // Zen's only formatting affordance, and testers kept missing
-          // it: borderless with a 16px glyph it read as a label beside
-          // the bordered Exit Zen button. MarkdownLogo's viewBox is
-          // square but its ink is roughly 2:1.25, so it needs a larger
-          // `size` than a solid icon to carry the same weight - hence
-          // 20 against Exit Zen's X at 16. Box matches Exit Zen exactly
-          // (h-8 w-8, same border and surface) so the two read as one
-          // pair of controls.
-          <HoverLabel label={zenToolbar ? t('editor.hideToolbar') : t('editor.showToolbar')} position="below-end">
-            <button
-              type="button"
-              onClick={() => setZenToolbar((v) => !v)}
-              aria-label={zenToolbar ? t('editor.hideToolbar') : t('editor.showToolbar')}
-              aria-pressed={zenToolbar}
-              className={zenToolbar ? ZEN_BTN_ON : ZEN_BTN_REST}
-            >
-              <MarkdownLogo size={20} aria-hidden="true" />
-            </button>
-          </HoverLabel>
-        )}
-        {zenMode && (
-          <ContentWidthButton contentWidth={contentWidth} onCycle={cycleContentWidth} />
-        )}
-        {/* Note options - the complete per-note surface, and the only
-            control that never hides. Burn, pin and trash live in its strip
-            and nowhere else; it adds the Pro toggles, folders, history and
-            the note-info block. It renders in the trash view too, where it
-            carries Restore and Delete forever, and in zen, where the
-            vertical three-dot glyph is narrow enough not to compete with
-            the page.
-
-            Last in the row after the zen controls, so in zen it sits beside
-            Exit Zen rather than in front of the pair of toggles: the two
-            that end the row are the two that leave the note, and a menu
-            wedged before them splits controls that belong together. Outside
-            zen those three render nothing, so this is still the row's last
-            item there. Anchored relative so the popover opens under the
-            button. */}
-        {/* The formatting-bar toggle, in both views: the Markdown view has a
-            bar of its own, and the way between the two views sits at the end
-            of each bar. The slot never changes its control (GitHub #493).
-            Spec: docs/internal/specs/editor-mode-toggle.md */}
-        {toolbarSwitch && !headerCompact && (
-          <HoverLabel label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')} position="below-end">
-            <button
-              type="button"
-              tabIndex={isMobile ? -1 : undefined}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={toggleToolbar}
-              aria-label={toolbarVisible ? t('editor.hideToolbar') : t('editor.showToolbar')}
-              aria-pressed={toolbarVisible}
-              className={`${HEADER_BTN_BASE} w-8 ${toolbarVisible ? 'text-accent-strong bg-accent/15' : HEADER_BTN_REST}`}
-            >
-              {/* 20, not the row's 18: the markdown mark's ink is roughly
-                  2:1.25 inside a square viewBox, so at the shared size it
-                  reads visibly lighter than the solid glyphs beside it. */}
-              <MarkdownLogo size={20} aria-hidden="true" />
-            </button>
-          </HoverLabel>
-        )}
-        <div className="relative shrink-0">
-          <HoverLabel label={t('shell:noteOptionsMenu.noteOptions')} position="below-end">
-            <button
-              ref={noteOptionsButtonRef}
-              onClick={() => { setOptionsStartView('main'); setScheduleSub(undefined); setShowNoteOptions((v) => !v); }}
-              aria-label={t('shell:noteOptionsMenu.noteOptions')}
-              aria-expanded={showNoteOptions}
-              // In zen it takes the bordered box its neighbours wear.
-              className={
-                zenMode
-                  ? (showNoteOptions ? ZEN_BTN_ON : ZEN_BTN_REST)
-                  : `${HEADER_BTN_BASE} w-8 -me-1 sm:me-0 ${showNoteOptions ? 'text-accent-strong bg-accent/15' : HEADER_BTN_REST}`
-              }
-          >
-            <DotsThreeOutlineVertical size={HEADER_ICON} aria-hidden="true" />
-            </button>
-          </HoverLabel>
-          {showNoteOptions && (
-            <NoteOptionsMenu
-              {...noteGuards}
-              note={session.liveBody === selected.body ? selected : { ...selected, body: session.liveBody }}
-              spaceMove={spaceMove}
-              isTrash={view === 'trash'}
-              onRestore={() => void handleRestore(selected.id)}
-              onDeleteForever={() => setDeleteConfirm({ id: selected.id, title: selected.title || '' })}
-              {...(selected.type === 'drawing' ? {} : { onBurn: () => void handleBurnShare(selected) })}
-              anchorRef={noteOptionsButtonRef}
-              onDuplicate={() => void handleDuplicate(selected.id)}
-              {...(translateNote && canTranslate(selected) ? { onTranslate: () => translateNote(selected) } : {})}
-              onToggleStar={() =>
-                void handleToggleStar(selected.id, selected.starred !== 1)
-              }
-              onToggleArchive={() => void (selected.archived === 1 ? unarchive() : handleToggleArchive(selected.id, true))}
-              // Only on an open protected note: a locked one shows the gate.
-              {...(selected.pinProtected === 1 && view !== 'trash' && !isNoteLocked(selected)
-                ? { onLockProtected: () => onLockProtected(selected.id) }
-                : {})}
-              // Share is the one strip cell that comes and goes, because it
-              // is the one action still in the header: two copies at one
-              // width would read as the same control drawn twice. Zen and a
-              // compact header hide the header's copy, so those are where
-              // the cell earns its place.
-              {...(share === 'menu' ? { onShare: () => setShowShareMenu(true) } : {})}
-              {...(toolbarSwitch && headerCompact ? { toolbar: { on: toolbarVisible, onToggle: toggleToolbar } } : {})}
-              onTrash={() => requestTrash([selected.id])}
-              initialView={optionsStartView}
-              onConvertType={(target) => void convertNoteType(target)}
-              {...(traits.dated === 'entry' && view !== 'trash'
-                ? { onSetJournalDate: (day: string) => void setJournalDate(selected.id, day), journalDays }
-                : {})}
-              {...(traits.dated === 'schedule' && view !== 'trash'
-                ? { onSetNoteDate: (day: string | null) => void setNoteDate(selected.id, day) }
-                : {})}
-              {...(view !== 'trash' && selected.locked !== 1 && !isNoteLocked(selected)
-                ? { onSetPriority: (priority: TaskPriority | null) => void setNotePriority(selected.id, priority) }
-                : {})}
-              schedule={{
-                occurrence: schedule.occurrence,
-                onEdit: (edit) => schedule.edit(selected.id, schedule.occurrence, edit),
-                sub: scheduleSub,
-              }}
-              {...(noteColor
-                ? {
-                    color: noteColor,
-                    onSetColor: (c: NoteOwnColor | null) => onSetNoteColor(selected.id, c),
-                    onOpenColorSettings,
-                    onPickIcon: () => onPickNoteIcon(selected.id),
-                  }
-                : {})}
-              // Where the tag row draws the place chip (not in zen, not behind
-              // the PIN gate), while the note can change and has no place yet;
-              // the chip edits one it has.
-              {...(view !== 'trash' && !zenMode && !readOnlyText && !isNoteLocked(selected) && !readLocation(selected.trackers as Record<string, unknown> | undefined)
-                && traits.tagRow
-                ? { onAddLocation: addLocation }
-                : {})}
-              {...(canSwitchEditorMode
-                ? { editorMode: selectedEditorMode, onToggleEditorMode: toggleEditorMode }
-                : {})}
-              {...(canFullScreen ? { onFullScreen: enterFullScreen } : {})}
-              // Only while the device switch is on: a note never turns it on (S2, S6).
-              {...(canSwitchEditorMode && spellcheck
-                ? { spellcheck: { on: !noteSpellOff, onToggle: () => setNoteSpellcheck(selected.id, noteSpellOff) } }
-                : {})}
-              // Each view has its own replace bar, and the Pro gate sits
-              // inside each toggle, shared with the shortcut.
-              {...(canSwitchEditorMode
-                ? {
-                    onFindReplace: selectedEditorMode === 'markdown'
-                      ? () => editorCommands.findReplace?.()
-                      : () => editorRef.current?.toggleReplace(),
-                  }
-                : {})}
-              // Same notes as the editor-mode row: an editable markdown body.
-              {...(canSwitchEditorMode && canUncheckAllTasks(selected)
-                ? { onUncheckAllTasks: () => void handleUncheckAllTasks(selected) }
-                : {})}
-              {...(canSwitchEditorMode && canDeleteCheckedTasks(selected)
-                ? { onDeleteCheckedTasks: () => handleDeleteCheckedTasks(selected) }
-                : {})}
-              {...(canSwitchEditorMode && canSortTasksByStatus(selected)
-                ? { onSortTasksByStatus: () => void handleSortTasksByStatus(selected) }
-                : {})}
-            />
-          )}
-        </div>
-        {zenMode && (
-          // Last control in the row and hard against the window's
-          // right edge, so the centered tip was cut by the viewport
-          // (nothing in this chain clips - see ui-patterns 18a step 4):
-          // `below-end` opens it below, end-aligned, growing inward.
-          // It stays beside the button's own "Exit Zen" label, because
-          // it carries the key.
-          <HoverLabel label={t('zen.exitHover')} keys={keyText('escape')} position="below-end">
-            <button
-              type="button"
-              onClick={() => setZenMode(false)}
-              aria-label={t('zen.exitHover')}
-              className="ms-1 shrink-0 inline-flex items-center justify-center gap-1.5 h-8 w-8 sm:w-auto sm:px-3 rounded-md border border-divider bg-surface-2 text-body font-medium text-pn-soft hover:text-accent hover:border-accent/50 transition"
-            >
-              <X />
-              <span className="hidden sm:inline">{t('zen.exit')}</span>
-            </button>
-          </HoverLabel>
-        )}
-        </div>
-      </div>
-      )}
+      {renderPaneHeader({
+        inFullScreen, setHeaderRow, split, handleCloseEditor, t, gridMode, props, headerCompact, view, mobileTabIndex, onHistoryStep,
+        canGoBack, canGoForward, titleInputRef, selected, titleLocked, titleSymbolRef, userSettings, handleTitleChange, tagInputRef,
+        canToggleTagRow, openTagRow, focusBody, setTitleFocused, handleTitleFocus, handleTitleBlur, titleLongPress, titleSpellcheck,
+        isNoteLocked, traits, contactDraftName, personaDraftName, titleFocused, zenMode, isTemplate, auth, quickActionsTier, noteGuards,
+        handleDuplicate, setOptionsStartView, setShowNoteOptions, toggleTagRow, tagRowShown, handleRestore, setDeleteConfirm, share,
+        handleTrackersPatch,
+        showShareMenu, setShowShareMenu, noteOptionsButtonRef, exportSingleMarkdown, exportSingleHtml, exportSingleImage, exportSingleDocx, printNote,
+        handleBurnShare, exportDrawing, exportCanvas, exportDoodle, theme, onCopyShortcut, onCopyNoteLink, pageNumbers,
+        mutateSettings, headerShowCalendar, schedule, openScheduleAt, isCanvasLike, hasPhoneBar, drawingFullScreen, markdownBody,
+        zenToolbar, setZenToolbar, contentWidth, cycleContentWidth, toolbarSwitch, toolbarVisible, isMobile, toggleToolbar,
+        setScheduleSub, showNoteOptions, session, spaceMove, translateNote, saveIdentityAsContact, handleToggleStar, unarchive,
+        handleToggleArchive, onLockProtected, requestTrash, optionsStartView, convertNoteType, setJournalDate, journalDays,
+        setNoteDate, setNotePriority, scheduleSub, noteColor, onSetNoteColor, onOpenColorSettings, onPickNoteIcon, readOnlyText,
+        addLocation, canSwitchEditorMode, selectedEditorMode, toggleEditorMode, canFullScreen, enterFullScreen, spellcheck,
+        noteSpellOff, editorRef, canUncheckAllTasks, handleUncheckAllTasks, canDeleteCheckedTasks, handleDeleteCheckedTasks,
+        canSortTasksByStatus, handleSortTasksByStatus, setZenMode,
+      })}
       {/* Not backed up: the server refused this note on the last pass. Sits
           under the header so the header keeps its fixed height, and has no
           dismiss - the only thing that clears it is a pass that pushes the
@@ -1627,6 +365,30 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
             : t('editor.notBackedUpFailed', { message: pushFailure.message })}
         </Banner>
       )}
+      {!inFullScreen && isTemplate && view !== 'trash' && props.templates && (() => {
+        const meta = readTemplateMeta(selected.trackers);
+        const isDefaultForType = readDefaultTemplateId(userSettings.defaultTemplates, meta.targetType) === selected.id;
+        return (
+          <Suspense fallback={null}>
+            <TemplateEditorBannerLazy
+              noteId={selected.id}
+              meta={meta}
+              isDefaultForType={isDefaultForType}
+              isPro={proUnlocked(auth.isPro)}
+              split={split}
+              onChangeMeta={(next) => props.templates!.onChangeMeta(selected.id, next)}
+              onToggleDefault={(on) => props.templates!.onToggleDefault(selected.id, meta.targetType, on)}
+              onPickIcon={() => onPickNoteIcon(selected.id)}
+              onOpenTemplates={props.templates!.onOpenTemplates}
+              onUseTemplate={() => props.templates!.onUseTemplate(selected)}
+              onInsertBodyToken={(token) => {
+                if (selectedEditorMode === 'markdown') sourceRef.current?.insertText(token);
+                else editorRef.current?.insertPlainText(token);
+              }}
+            />
+          </Suspense>
+        );
+      })()}
       {/* PIN-protect gate - covers the editor until the user
           unlocks. Unlocking here sets the shared session
           timer, so any other protected notes also become
@@ -1662,516 +424,38 @@ export function NoteEditorPane(props: NoteEditorPaneProps) {
             {t('editor.unknownType')}
           </p>
         </div>
-      ) : selected.type === 'drawing' ? (
-        /* A drawing fills the pane edge to edge: no reading column. The tag
-           row and the read-only hint are the ones every form item shows.
-           Spec: docs/internal/specs/drawing.md (section 3) */
-        <div className="flex min-h-0 flex-1 flex-col">
-          {!zenMode && view !== 'trash' && (
-            <div className="pn-content-col">
-              <TagInput
-                key={`tags-${selected.id}`}
-                ref={tagInputRef}
-                tags={selected.tags}
-                allTags={tagCounts.tags}
-                onChange={(tags) => handleTagsChange(selected.id, tags)}
-                onSelectTag={(tag) => void handleSelectTag(tag)}
-                leading={folderChipFor(selected)}
-                offers={suggestChipsFor(selected)}
-                readOnly={selected.locked === 1}
-              />
-            </div>
-          )}
-          <NoteStateRow states={states} place="block" {...stateActions} />
-          {/* Keyed by the revision like the editors: a restore or a pull
-              remounts the canvas from the new body (#9). */}
-          <DrawingItem
-            key={`${selected.id}-${editorRevision}`}
-            note={selected}
-            openFullScreenRef={drawingFullScreen}
-            flushRef={drawingFlushRef}
-            toolbarSlot={barSlot}
-            readOnly={view === 'trash' || selected.locked === 1}
-            onBodyChange={(id, body) => void handleBodyChange(id, body, editorKey)}
-            onOpenNoteLink={onOpenNoteLink}
-          />
-          {barRow}
-        </div>
+      ) : isCanvasLike ? (
+        /* Visual items (Drawing, Canvas, Doodle) fill the pane edge to edge. */
+        renderCanvasBody({
+          zenMode, view, selected, tagInputRef, tagCounts, handleTagsChange, handleSelectTag, folderChipFor, suggestChipsFor, states,
+          stateActions, editorRevision, drawingFullScreen, drawingFlushRef, barSlot, handleBodyChange, editorKey, onOpenNoteLink,
+          lookupEmbedNote, barRow,
+        })
       ) : structuredBody ? (
         /* The same centered reading column the notes editor uses - the
            header row wears pn-content-col already, so a left-hugging body
            under a centered title read as two different layouts on wide
            screens (2026-08-22 review). */
-        <NotesDockContext.Provider value={keyboardUp ? notesDock : null}>
-        <NoteLinkOpenContext.Provider value={onOpenNoteLink ?? null}>
-        <div className="flex-1 overflow-y-auto">
-        <div ref={structuredColRef} className="pn-content-col flex min-h-full flex-col">
-          {!zenMode && view !== 'trash' && (
-            <TagInput
-              key={`tags-${selected.id}`}
-              ref={tagInputRef}
-              tags={selected.tags}
-              allTags={tagCounts.tags}
-              onChange={(tags) => handleTagsChange(selected.id, tags)}
-              onSelectTag={(tag) => void handleSelectTag(tag)}
-              onTabOut={focusFirstField}
-              leading={folderChipFor(selected)}
-              offers={suggestChipsFor(selected)}
-              readOnly={selected.locked === 1}
-            />
-          )}
-          {/* The same hints the markdown editor shows - vault items and
-              bookmarks were silently uneditable without the read-only one. */}
-          <NoteStateRow states={states} place="block" {...stateActions} />
-          {selected.type === 'contact' ? (
-            <ContactItem
-              key={selected.id}
-              note={selected}
-              isTrash={view === 'trash'}
-              onDraftName={setContactDraftName}
-              onTitleChange={handleTitleChange}
-              onBodyChange={(id, body) => void handleBodyChange(id, body)}
-              onPinProtectedChange={setProtectionFromForm}
-              onShowOnMap={onOpenGraph && view !== 'trash' && selected.pinProtected !== 1 ? () => onOpenGraph({ lens: 'places', focusId: selected.id }) : undefined}
-              placesPro={!auth.isPro}
-            />
-          ) : selected.type === 'link' ? (
-            <BookmarkItem
-              key={selected.id}
-              note={selected}
-              bookmarkKeys={bookmarkKeys}
-              isTrash={view === 'trash'}
-              clip={view === 'trash' ? undefined : bookmarkClip(selected)}
-              onBodyChange={(id, body) => void handleBodyChange(id, body)}
-              onPinProtectedChange={setProtectionFromForm}
-            />
-          ) : (
-          // Keyed by id alone, like ContactItem: a pull that bumped the
-          // revision remounted the form and dropped an open draft unsaved.
-          // An idle form takes the new row through its own effect.
-          <VaultItem
-            key={selected.id}
-            note={selected}
-            isTrash={view === 'trash'}
-            onTitleChange={handleTitleChange}
-            onSave={handleVaultSave}
-            onPinProtectedChange={setProtectionFromForm}
-            isPro={auth.isPro}
-            onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })}
-            defaultVaultAlert={userSettings.calendar.alertVaultExpiry}
-          />
-          )}
-        </div>
-        </div>
-        {/* The Notes box's bar while someone types in it on a touch screen,
-            on top of the keyboard and out of the scrolling column, like the
-            note editor's bar at the bottom (NotesField.tsx, #765). Empty,
-            and hidden, the rest of the time. */}
-        <div ref={setNotesDock} className="shrink-0 border-t border-divider bg-surface-2 empty:hidden" />
-        </NoteLinkOpenContext.Provider>
-        </NotesDockContext.Provider>
+        renderStructuredBody({
+          keyboardUp, notesDock, selectedEditorMode, onOpenNoteLink, structuredColRef, zenMode, view, selected, tagInputRef,
+          tagCounts, handleTagsChange, handleSelectTag, focusFirstField, folderChipFor, suggestChipsFor, states, stateActions,
+          setContactDraftName, setPersonaDraftName, handleTitleChange, handleBodyChange, setProtectionFromForm, onOpenGraph, auth, bookmarkKeys,
+          bookmarkClip, handleVaultSave, setShowUpgrade, userSettings, setNotesDock, personaChipSlot, setPersonaChipSlot,
+        })
       ) : (
-        <>
-        {inFullScreen && (
-          <Suspense fallback={null}>
-            <FullScreenControls
-              scale={fullScreen.scale}
-              onStep={fullScreen.onStepScale}
-              onReset={fullScreen.onResetScale}
-              pageNumbersShown={showFsPageNumbers}
-              onTogglePageNumbers={() => setFsPageNumbersOverride((v) => !(v ?? (pageNumbers.placement !== 'off' && pageNumbers.fullScreen)))}
-              onExit={fullScreen.onExit}
-            />
-          </Suspense>
-        )}
-        {showFsPageNumbers && scrollPage && (
-          <div
-            data-pn-fullscreen-page=""
-            aria-live="off"
-            className={`fixed bottom-4 inset-x-6 z-20 pointer-events-none select-none flex ${
-              fsPagePlacement === 'left'
-                ? 'justify-start'
-                : fsPagePlacement === 'right'
-                  ? 'justify-end'
-                  : 'justify-center'
-            }`}
-          >
-            <span className="px-2.5 py-0.5 rounded-full bg-surface-2/85 border border-divider/70 backdrop-blur-sm text-small font-medium tabular-nums text-pn-muted">
-              {formatPageNumber(scrollPage.current, scrollPage.total, pageNumbers.format)}
-            </span>
-          </div>
-        )}
-        <div
-          ref={setScroller}
-          style={inFullScreen ? ({
-            '--pn-fs-scale': String(fullScreen.scale),
-            '--pn-fs-content-max': fullScreenContentWidth(fullScreen.scale),
-          } as CSSProperties) : undefined}
-          className={`flex-1 overflow-y-auto overflow-x-hidden select-none ${
-            inFullScreen
-              ? 'pn-fullscreen-note py-12 sm:py-16'
-              : `pt-0 ${footerVisible ? (footerPinned && bodyOverflows ? PINNED_SCROLLER : 'pb-2') : 'pb-[max(0.5rem,var(--pn-safe-bottom))]'}`
-          }`}
-        >
-          {/* Tags + tracker pills + week-in-review scroll with the
-              editor so they don't permanently eat vertical space
-              on mobile. The toolbar inside Editor is sticky.
-              overflow-x-hidden keeps the sticky toolbar pinned
-              when content (e.g. wide tables) overflows - the
-              editor wrapper below handles horizontal scroll.
-              pn-content-col caps the reading width so nothing
-              stretches edge-to-edge on ultrawide displays. */}
-          <div className="pn-content-col flex min-h-full flex-col" data-content-col data-split={!inFullScreen && split ? '' : undefined}>
-          {inFullScreen && fullScreenTitle && (
-            <h1 dir="auto" className="pn-fullscreen-title select-text px-4 sm:px-6 font-bold tracking-tight text-pn">
-              {fullScreenTitle}
-            </h1>
-          )}
-          {/* A read-only note keeps its folder and tags in view, as text that
-              does not change here (GitHub #706). */}
-          {tagRowShown && (
-            // Under 768 px, and on any short screen, the row scrolls with the
-            // note instead of sticking under the title: the tags sit at the
-            // note's top as a page's heading does, and the reader gets the
-            // room back on the first scroll. The measurer (stickyTagRow in
-            // NotesView) writes a zero offset while the row does not stick.
-            <div ref={tagRowRef} className="pn-tagrow sticky top-0 z-20 bg-surface-1/95 backdrop-blur max-md:static [@media(max-height:500px)]:static">
-            <TagInput
-              key={`tags-${selected.id}`}
-              ref={tagInputRef}
-              tags={selected.tags}
-              allTags={tagCounts.tags}
-              onChange={(tags) => handleTagsChange(selected.id, tags)}
-              onSelectTag={(tag) => void handleSelectTag(tag)}
-              onTabOut={focusBody}
-              offers={suggestChipsFor(selected)}
-              leading={(
-                <>
-                  {folderChip}
-                  <NoteLocationChip
-                    trackers={selected.trackers as Record<string, unknown> | undefined}
-                    readOnly={selected.locked === 1}
-                    open={locationOpenFor === selected.id}
-                    onOpenChange={(o) => setLocationOpenFor(o ? selected.id : null)}
-                    onPatch={(patch) => handleTrackersPatch(selected.id, patch as JournalTrackerData)}
-                    onShowOnMap={onOpenGraph && selected.pinProtected !== 1 ? () => onOpenGraph({ lens: 'places', focusId: selected.id }) : undefined}
-                    placesPro={!auth.isPro}
-                    {...(traits.autoPlace ? { autoType: traits.autoPlace } : {})}
-                  />
-                </>
-              )}
-              readOnly={selected.locked === 1}
-              trailing={touchHistoryInRow ? (
-                // Undo and redo are for the devices with no keyboard to
-                // press, and only where this note shows no format bar to
-                // carry them (barHasHistory). On a pointer device Ctrl+Z and
-                // Ctrl+Shift+Z do the same job without spending a place in
-                // the row. They go through editorRef; in the Markdown view
-                // they fall through to the textarea's own history
-                // (handleHistory in NotesView.tsx).
-                // Spec: docs/internal/design-decisions.md (share holds the header)
-                <div className="ml-auto flex items-center gap-0.5 shrink-0">
-                  <HoverLabel label={t('editor.undo')} keys={keyText('undo')} position="below">
-                    <button
-                      type="button"
-                      tabIndex={isMobile ? -1 : undefined}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleHistory('undo')}
-                      aria-label={t('editor.undo')}
-                      className={HEADER_BTN}
-                    >
-                      <Undo2Icon size={HEADER_ICON} />
-                    </button>
-                  </HoverLabel>
-                  <HoverLabel label={t('editor.redo')} keys={keyText('redo')} position="below-end">
-                    <button
-                      type="button"
-                      tabIndex={isMobile ? -1 : undefined}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => handleHistory('redo')}
-                      aria-label={t('editor.redo')}
-                      className={HEADER_BTN}
-                    >
-                      <Redo2Icon size={HEADER_ICON} />
-                    </button>
-                  </HoverLabel>
-                </div>
-              ) : undefined}
-            />
-            </div>
-          )}
-          {!zenMode && !inFullScreen && view !== 'trash' && photoPlaceOffer && photoPlaceOffer.noteId === selected.id && !readLocation(selected.trackers as Record<string, unknown> | undefined) && (
-            <div className="px-4 sm:px-6 pt-2">
-              <Callout
-                tone="info"
-                action={(
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      variant="primary"
-                      icon={<MapPin aria-hidden="true" />}
-                      onClick={() => {
-                        const loc = photoPlaceOffer.location;
-                        setPhotoPlaceOffer(null);
-                        void handleTrackersPatch(selected.id, { [LOCATION_KEY]: loc } as JournalTrackerData);
-                      }}
-                    >
-                      {t('location.add')}
-                    </Button>
-                    <Button action="cancel" onClick={() => setPhotoPlaceOffer(null)}>
-                      {t('common:updateToast.dismiss')}
-                    </Button>
-                  </div>
-                )}
-              >
-                {photoPlaceOffer.named && photoPlaceOffer.location.label
-                  ? t('location.photoPlacePrompt', { place: photoPlaceOffer.location.label })
-                  : t('location.photoPlacePromptCoords', { place: formatCoordinates(photoPlaceOffer.location, 2) })}
-              </Callout>
-            </div>
-          )}
-          {!zenMode && !inFullScreen && view !== 'trash' && selected.type === 'event' && (() => {
-            const s = scheduleOf(selected.trackers as Record<string, unknown> | undefined, 'event');
-            if (!s) return null;
-            return (
-              <EventCard
-                key={selected.id}
-                schedule={s}
-                day={schedule.occurrence && s.repeat ? schedule.occurrence : s.day}
-                fold={mobileEditing || session.liveBody.trim() !== ''}
-                alertsUnlocked={proUnlocked(auth.isPro)}
-                showPro={!auth.isPro}
-                onOpen={openScheduleAt}
-                onUpgrade={() => setShowUpgrade({ trigger: 'alerts' })}
-              />
-            );
-          })()}
-          {!zenMode && !inFullScreen && selected.type === 'journal' && (
-            <TrackerPills
-              data={(selected.trackers as JournalTrackerData) ?? {}}
-              onChange={(next) => handleTrackersChange(selected.id, next)}
-              trackerSettings={userSettings.trackerSettings}
-              onSettingsChange={(ts) => mutateSettings((prev) => ({ ...prev, trackerSettings: ts }))}
-              medications={userSettings.medications}
-              factors={userSettings.factors}
-              readOnly={view === 'trash' || readOnlyText}
-              isPro={auth.isPro}
-              onOpenUpgrade={() => setShowUpgrade({ trigger: null })}
-              collapsed={mobileEditing}
-              onOpenSetup={onOpenTrackerSettings}
-            />
-          )}
-          {!inFullScreen && proUnlocked(auth.isPro) && selected.type === 'journal' && isWeekJournal(selected) && (
-            <WeekInReview notes={notes} medications={userSettings.medications} isNoteLocked={isNoteLocked} />
-          )}
-          {/* The rich editor shows the hint itself, on the row of its corner
-              pills; the markdown source view has no pills, so it goes here. */}
-          {/* Pinned under the tag row, as over the rich editor (#830). A
-              read-only note has no source bar to share the place with. */}
-          {!inFullScreen && selectedEditorMode === 'markdown' && <NoteStateRow states={states} place="source" {...stateActions} />}
-          <div className="px-4 sm:px-6 flex flex-1 flex-col min-w-0">
-            {!inFullScreen && selectedEditorMode === 'markdown' ? (
-              /* No corner pills here. Find and replace come from the keys
-                 and the "..." menu and open in the view's own bar; the
-                 outline has no headings to read off a plain textarea. The
-                 way back to formatted text is the end of the view's own
-                 toolbar, the first row of the "..." menu, and the link under
-                 the word count. */
-              <MarkdownSourceEditor
-                key={`${selected.id}-${editorRevision}`}
-                ref={sourceRef}
-                idle={idle}
-                value={selected.body}
-                noSpellcheck={noteSpellOff}
-                onChange={session.onChange}
-                readOnly={view === 'trash' || readOnlyText}
-                search={sourceSearch}
-                toolbar={(zenMode ? zenToolbar : toolbarVisible) ? {
-                  onShowFormatted: toggleEditorMode,
-                  atBottom: barPosition === 'bottom',
-                  slot: barSlot,
-                  mobileTabIndex: isMobile ? -1 : undefined,
-                  preview: props.onCloseSide ? undefined : sourceControls,
-                } : undefined}
-                preview={split ? (text, caretLine, edit) => <Suspense fallback={null}><SourcePreviewPane text={text} caretLine={caretLine} lineNumbers={lineNumbers} pane={paneEl} first={previewFirst} findPill={findPill} connections={connections} onEdit={edit} isPro={auth.isPro ?? false} onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })} /></Suspense> : undefined}
-              />
-            ) : (
-              <Editor
-                key={`${selected.id}-${editorRevision}`}
-                ref={editorRef}
-                idle={idle}
-                noteId={selected.id}
-                noteTitle={selected.title || (selected.type === 'journal' ? entryDayOf(selected) : '')}
-                value={selected.body}
-                noSpellcheck={noteSpellOff}
-                place={readLocation(selected.trackers as Record<string, unknown> | undefined)}
-                onSetNotePlace={selected.locked === 1 || view === 'trash'
-                  ? undefined
-                  : (loc) => handleTrackersPatch(selected.id, { [LOCATION_KEY]: loc } as JournalTrackerData)}
-                onPhotoGps={handlePhotoGps}
-                onChange={session.onChange}
-                readOnly={inFullScreen || view === 'trash' || readOnlyText}
-                onFocusChange={(focused) => {
-                  setEditorFocused(focused);
-                  if (focused) setCursorNoteId(selected.id);
-                }}
-                toolbarVisible={inFullScreen ? false : (zenMode ? zenToolbar : toolbarVisible)}
-                hideChrome={inFullScreen}
-                isPro={auth.isPro ?? false}
-                onOpenUpgrade={(trigger) => setShowUpgrade({ trigger })}
-                // A note created from a single uploaded file carries that
-                // file's name as its title too, so a rename in the chip
-                // takes the title with it. The other direction is left
-                // alone: a note title is free text everywhere else, and
-                // rewriting the body from a text field on every keystroke
-                // is the wrong trade.
-                onRenameFile={selected.type === 'file'
-                  ? (name) => { void handleTitleChange(selected.id, name); }
-                  : undefined}
-                fileNote={selected.type === 'file'}
-                bodyControls={bodyControls}
-                connections={connections}
-                toolbarSlot={barSlot}
-                onShowMarkdown={canSwitchEditorMode ? toggleEditorMode : undefined}
-                sourcePreview={canSwitchEditorMode && !props.onCloseSide ? formattedControls : undefined}
-                lineNumbers={lineNumbers}
-                sinkCheckedTasks={userSettings.sinkCheckedTasks}
-                groupCheckedTasks={userSettings.groupCheckedTasks}
-                typedSymbols={userSettings.typedSymbols}
-                placeholder={selected.type === 'event' ? t('editor:eventPlaceholder') : undefined}
-                allTags={tagCounts.tags}
-                onSelectTag={(tag) => void handleSelectTag(tag)}
-                // Read-only, Archived and Unlocked share the notice row, each
-                // when it applies (#712, #723); none shows in the Trash.
-                notice={states.length ? <NoteStateRow states={states} place="editor" {...stateActions} /> : undefined}
-              />
-            )}
-            {/* 2-col footer: word/char counts left, editor-mode link right.
-                This is the last row in the scroll column, so the
-                container's bottom padding (pb-2) is the only gap between
-                it and the app footer's divider - it reads as sitting ON
-                that line rather than floating in a void (GitHub #205).
-                Hidden in zen mode: it is metadata plus a control, and
-                zen already drops the app footer (and with it the global
-                word count), the tag row and the header actions. Exit zen
-                to reach the mode toggle again.
-                Spec: docs/internal/specs/editor-mode-toggle.md */}
-            {/* The jump a long note offers, on screens with the desktop footer:
-                the pill of find and the outline, on the same right edge as they
-                are (the text's), in a zero-height sticky strip at the column's
-                foot. It rides above the pane's bottom edge while the note
-                scrolls and rests above the word count at the end. It shows only
-                while the note moves and fades two seconds after, so it takes no
-                width from the text and covers its edge only for a moment; the
-                pointer on it holds it. Hidden, it is inert, so it never catches
-                a click meant for the text. Phones carry the arrow in the bottom
-                bar instead. */}
-            {!inFullScreen && noteJump && (
-              <div
-                inert={!noteJump.scrolling}
-                onMouseEnter={() => noteJump.keepShown(true)}
-                onMouseLeave={() => noteJump.keepShown(false)}
-                className={`sticky ${footerPinned ? 'bottom-11' : 'bottom-3'} z-[5] mt-auto hidden [@media(min-width:768px)_and_(min-height:501px)]:flex h-0 items-end justify-end overflow-visible pointer-events-none transition-opacity duration-200 motion-reduce:transition-none ${noteJump.scrolling ? 'opacity-100' : 'opacity-0'}`}
-              >
-                <EditorSlotPill
-                  label={t(noteJump.toTop ? 'footer.goToTop' : 'footer.goToEnd')}
-                  onClick={() => noteJump.go(noteJump.toTop ? 'top' : 'end')}
-                >
-                  {noteJump.toTop ? <ArrowCircleUp /> : <ArrowCircleDown />}
-                </EditorSlotPill>
-              </div>
-            )}
-            {!zenMode && !inFullScreen && (
-              // A quiet hairline separates the counts row from the note body so
-              // the two never blend on short screens or when the row is pinned
-              // over scrolling text (GitHub #1031). The spacer above guarantees
-              // breathing room after the last paragraph while still pushing the
-              // row to the bottom on short notes.
-              <>
-              <div className="mt-auto h-4 shrink-0" aria-hidden="true" />
-              <div className={`@container/status shrink-0 border-t ${footerDivider ? 'border-divider/60' : 'border-transparent'} pt-2 ${hasCenterPage ? 'grid grid-cols-[1fr_auto_1fr]' : 'flex justify-between'} items-start gap-3 ${footerPinned && bodyOverflows ? PINNED_FOOTER : ''}`}>
-                <div className="min-w-0 flex items-start gap-1.5">
-                  {pageNumbers.placement === 'left' && editorPageBadge && (
-                    <span className="shrink-0 inline-flex items-center me-1.5">
-                      {editorPageBadge}
-                    </span>
-                  )}
-                  <WordCount
-                    body={session.liveBody}
-                    sizeOf={(body) => storedNoteBytes({ ...selected, body })}
-                    onSplit={splitNote && view !== 'trash' ? () => splitNote(selected) : undefined}
-                    onOverLimit={() => onOverSyncLimit(selected.id)}
-                  />
-                  {/* The view switches of this line, behind one "...": invisible
-                      characters (the formatted view only), page numbers, line
-                      numbers, the optional divider line, and pinning the bar. */}
-                  <StatusLineMenu
-                    invisibles={selectedEditorMode !== 'markdown' ? { on: invisibles, toggle: () => setInvisibles(!invisibles) } : undefined}
-                    pageNumbers={{
-                      on: showEditorPageNumbers,
-                      toggle: () => mutateSettings((prev) => ({
-                        ...prev,
-                        pageNumbers: toggleEditorPageNumbersSetting(readPageNumbers(prev.pageNumbers)),
-                      })),
-                    }}
-                    pin={bodyOverflows && footerScreen ? { on: footerPinned, toggle: () => { setFooterPinned(!footerPinned); writeFooterPinned(!footerPinned); } } : undefined}
-                  />
-                </div>
-                {hasCenterPage && (
-                  <div className="shrink-0 flex items-center justify-center">
-                    {editorPageBadge}
-                  </div>
-                )}
-                <div className="shrink-0 flex items-start justify-end gap-3">
-                {view !== 'trash' && !readOnlyText && (
-                  <button
-                    type="button"
-                    onClick={toggleEditorMode}
-                    aria-label={selectedEditorMode === 'markdown' ? t('editor.showFormatted') : t('editor:formatBar.items.markdownView')}
-                    className="shrink-0 h-4 select-none inline-flex items-center gap-1.5 text-small text-pn-muted hover:text-pn-soft transition group/mode"
-                  >
-                    {/* The same two glyphs the note options menu shows for this
-                        toggle, and the same state decides which: one control in
-                        two places must not be learned twice. Accent, like the
-                        invisible-characters glyph at the other end of this
-                        footer, and after its label rather than before it, so
-                        both glyphs sit on the footer's outer edges and the two
-                        blocks of text face each other. Below 34rem the text
-                        label hides so the status bar stays on one line on
-                        phones and narrow panes. */}
-                    <span className="hidden @[34rem]/status:inline whitespace-nowrap group-hover/mode:underline">
-                      {selectedEditorMode === 'markdown' ? t('editor.showFormatted') : t('editor:formatBar.items.markdownView')}
-                    </span>
-                    {selectedEditorMode === 'markdown'
-                      ? <TextAa weight="light" size={16} className="text-accent shrink-0" aria-hidden="true" />
-                      : <ArticleMedium weight="light" size={16} className="text-accent shrink-0" aria-hidden="true" />}
-                  </button>
-                )}
-                {pageNumbers.placement === 'right' && editorPageBadge}
-                </div>
-              </div>
-              </>
-            )}
-          </div>
-          </div>
-        </div>
-        {barRow}
-        </>
+        renderTextBody({
+          inFullScreen, fullScreen, showFsPageNumbers, setFsPageNumbersOverride, pageNumbers, scrollPage, fsPagePlacement,
+          setScroller, pinStatusBar, footerVisible, split, fullScreenTitle, tagRowShown, tagRowRef, selected, tagInputRef, tagCounts,
+          handleTagsChange, handleSelectTag, focusBody, isTemplate, suggestChipsFor, folderChip, locationOpenFor, setLocationOpenFor,
+          handleTrackersPatch, onOpenGraph, auth, traits, touchHistoryInRow, t, isMobile, handleHistory, zenMode, view,
+          photoPlaceOffer, setPhotoPlaceOffer, schedule, mobileEditing, session, openScheduleAt, setShowUpgrade,
+          handleTrackersChange, userSettings, mutateSettings, readOnlyText, onOpenTrackerSettings, notes, isNoteLocked,
+          selectedEditorMode, states, stateActions, editorRevision, bindSourceRef, idle, noteSpellOff, sourceSearch, zenToolbar,
+          toolbarVisible, toggleEditorMode, barPosition, barSlot, props, sourceControls, lineNumbers, paneEl, previewFirst, findPill,
+          connections, editorRef, handlePhotoGps, setEditorFocused, setCursorNoteId, handleTitleChange, bodyControls,
+          canSwitchEditorMode, formattedControls, noteJump, showStatusBar, statusBarRow, barRow,
+        })
       )}
     </>
   );
-}
-
-/** Whether the note footer (the counts row) sticks to the pane's bottom on
- *  this device. Device-local, like the invisible characters: a layout choice
- *  for this screen, not for every device of the account. */
-const FOOTER_PINNED_KEY = 'privacynotes.footerPinned';
-// Pinned, the row carries the scroller's bottom padding itself, so it rests
-// at the end of the note exactly where it sticks while the note scrolls.
-const PINNED_SCROLLER = 'pb-2 [@media(min-width:768px)_and_(min-height:501px)]:pb-0';
-const PINNED_FOOTER = '[@media(min-width:768px)_and_(min-height:501px)]:sticky [@media(min-width:768px)_and_(min-height:501px)]:bottom-0 [@media(min-width:768px)_and_(min-height:501px)]:z-[6] [@media(min-width:768px)_and_(min-height:501px)]:bg-surface-2 [@media(min-width:768px)_and_(min-height:501px)]:pb-2';
-function readFooterPinned(): boolean {
-  try { return localStorage.getItem(FOOTER_PINNED_KEY) === '1'; } catch { return false; }
-}
-function writeFooterPinned(on: boolean): void {
-  try { localStorage.setItem(FOOTER_PINNED_KEY, on ? '1' : '0'); } catch { /* private mode */ }
 }

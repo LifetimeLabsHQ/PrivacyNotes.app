@@ -1,4 +1,6 @@
-import { db, IDENTITY_BINDING_KEY, KEY_RING_CACHE_KEY, notesWriteCount, QUICK_NOTE_INBOX_KEY, reopenDb, requestPersistence, type LocalNote } from './db';
+import Dexie from 'dexie';
+import type { SupabaseClient } from '@notes/shared';
+import { db, IDENTITY_BINDING_KEY, KEY_RING_CACHE_KEY, notesWriteCount, openRawDb, QUICK_NOTE_INBOX_KEY, reopenDb, requestPersistence, type LocalNote, type ReplacedCopy } from './db';
 import { isRecord } from './isRecord';
 import { startAutoLocation } from './autoLocation';
 import { bumpNotesCreated } from './notesCreated';
@@ -9,6 +11,7 @@ import { hasMedia, stripMediaReferencesTo } from './imageProcessing';
 import { changesContent } from './editStamp';
 import { recordLedgerWrite, type LedgerWrite } from './dayLedger';
 import { withoutSourceIdentity } from './schedule';
+import { withHealthClearMarks } from './healthSyncTypes';
 import { storedHoldIds } from './massDelete';
 import { UNOPENED_ROWS_KEY, unopenedRowIds } from './unopenedRows';
 // Step 3's list of versions that wait on the person's storage: every use behind the literal.
@@ -21,6 +24,7 @@ import { clipGraphemes } from './clipText';
 import { isDemoMode } from './demo';
 import { isLocalTruthOnly, LOCAL_ONLY_OWNER_KEY, NEVER_SYNCED_OWNER_KEY } from './localOnly';
 import { BRIDGE_LOG_KEY, BRIDGE_REVS_KEY, BRIDGE_SETTINGS_KEY } from './bridge/bridgeKeys';
+import { MARKDOWN_NOTE_TYPES } from './noteTypes';
 import {
   extractInlineTags,
   noteHasInlineTag,
@@ -269,7 +273,8 @@ export async function createNote(
   await db.notes.put(note);
   // Count the create for milestones and the ledger. The importer writes rows
   // directly, and the callers that bring content in pass `counted: false`.
-  if (counted) {
+  // Templates never count toward writing stats or auto-location.
+  if (counted && type !== 'template') {
     createdHereIds.add(note.id);
     bumpNotesCreated();
     recordLedgerWrite({ kind: 'create', body });
@@ -302,10 +307,14 @@ export async function updateNote(
 ): Promise<boolean> {
   void requestPersistence();
   const ledger: LedgerSlot = {};
-  const written = await db.transaction('rw', db.notes, async () => {
+  // A patch that turns the PIN on marks the note's copies in the same write.
+  const pin = patch.pinProtected === 1;
+  const written = await db.transaction('rw', pin ? [db.notes, db.replacedCopies] : [db.notes], async () => {
     const current = await db.notes.get(id);
     if (!current) return false;
-    return writePatch(current, patch, updatedAt, opts, ledger);
+    if (!(await writePatch(current, patch, updatedAt, opts, ledger))) return false;
+    if (pin) await markCopiesPinProtected([id]);
+    return true;
   });
   // After the transaction, so a count can never hold up or undo the write.
   if (ledger.write) recordLedgerWrite(ledger.write);
@@ -338,12 +347,16 @@ export async function updateNoteFrom(
 ): Promise<NotePatch | null> {
   void requestPersistence();
   const ledger: LedgerSlot = {};
-  const written = await db.transaction('rw', db.notes, async () => {
+  // With the replaced copies: a patch that turns the PIN flag on (an
+  // extension edit, extensionSync.ts) marks the note's copies in the same write.
+  const written = await db.transaction('rw', db.notes, db.replacedCopies, async () => {
     const current = await db.notes.get(id);
     if (!current) return null;
     const patch = build(current);
     if (!patch) return null;
-    return (await writePatch(current, patch, undefined, opts, ledger)) ? patch : null;
+    if (!(await writePatch(current, patch, undefined, opts, ledger))) return null;
+    if (patch.pinProtected === 1) await markCopiesPinProtected([id]);
+    return patch;
   });
   if (ledger.write) recordLedgerWrite(ledger.write);
   return written;
@@ -707,6 +720,9 @@ type LedgerSlot = { write?: LedgerWrite };
 
 /** The write behind updateNote and updateNoteFrom, inside their transaction. */
 async function writePatch(current: LocalNote, patch: NotePatch, updatedAt: string | undefined, opts: UpdateOpts | undefined, ledger: LedgerSlot): Promise<boolean> {
+  // A synced Health Sync value the person removes gets its clear mark here,
+  // so the phone never writes it again (healthSyncTypes.ts withHealthClearMarks).
+  if (patch.trackers !== undefined) patch = { ...patch, trackers: withHealthClearMarks(current.trackers, patch.trackers) };
   const changesText =
     (patch.title !== undefined && patch.title !== current.title) ||
     (patch.body !== undefined && patch.body !== current.body) ||
@@ -714,7 +730,9 @@ async function writePatch(current: LocalNote, patch: NotePatch, updatedAt: strin
     (patch.trackers !== undefined && (
       (current.type === 'login' && JSON.stringify(patch.trackers?.login) !== JSON.stringify(current.trackers?.login)) ||
       (current.type === 'card' && JSON.stringify(patch.trackers?.card) !== JSON.stringify(current.trackers?.card)) ||
-      (current.type === 'ssh-key' && JSON.stringify(patch.trackers?.ssh) !== JSON.stringify(current.trackers?.ssh))
+      (current.type === 'ssh-key' && JSON.stringify(patch.trackers?.ssh) !== JSON.stringify(current.trackers?.ssh)) ||
+      (current.type === 'identity' && JSON.stringify(patch.trackers?.identity) !== JSON.stringify(current.trackers?.identity)) ||
+      (current.type === 'persona' && JSON.stringify(patch.trackers?.persona) !== JSON.stringify(current.trackers?.persona))
     ));
   if (current.locked === 1 && changesText) return false;
   // A write that keeps a stamp it read earlier (a derived title, a title
@@ -735,7 +753,9 @@ async function writePatch(current: LocalNote, patch: NotePatch, updatedAt: strin
     ((patch.title !== undefined && patch.title !== current.title) ||
       (patch.body !== undefined && patch.body !== current.body) ||
       (patch.tags !== undefined && JSON.stringify(patch.tags) !== JSON.stringify(current.tags)));
-  if (writing && opts?.counted !== false) ledger.write = { kind: 'edit', prevBody: current.body, nextBody: patch.body ?? current.body };
+  if (writing && opts?.counted !== false && current.type !== 'template' && (patch.type ?? current.type) !== 'template') {
+    ledger.write = { kind: 'edit', prevBody: current.body, nextBody: patch.body ?? current.body };
+  }
   return true;
 }
 
@@ -967,7 +987,66 @@ export async function setPinProtected(
   id: string,
   pinProtected: boolean
 ): Promise<void> {
-  await touchNote(id, { pinProtected: pinProtected ? 1 : 0 });
+  if (!pinProtected) {
+    await touchNote(id, { pinProtected: 0 });
+    return;
+  }
+  await db.transaction('rw', db.notes, db.replacedCopies, async () => {
+    await touchNote(id, { pinProtected: 1 });
+    await markCopiesPinProtected([id]);
+  });
+}
+
+/**
+ * Mark every copy this device keeps of these notes (replacedCopies.ts) as
+ * behind the PIN, so a copy restored from the Trash asks for it. Called by
+ * each writer that turns a note's PIN flag on, inside its own transaction,
+ * which must include `db.replacedCopies`. Only ever sets the mark: a copy is
+ * never unmarked, so a copy kept before the PIN went on is covered too.
+ *
+ * Never fails over a copy: the keys come from the index (no sealed value is
+ * read) and each copy opens on its own, so one that does not open is passed
+ * by and the write that turns the PIN on still lands. Such a copy cannot be
+ * listed or restored while it does not open; it gets the mark on its raw row,
+ * past the seal and without opening it, once this write commits, and the
+ * at-rest sweep marks it too (localSweep.ts). It never restores without the PIN.
+ * Spec: docs/contrib/sync-protocol.md (section 3, replaced copies)
+ */
+export async function markCopiesPinProtected(noteIds: readonly string[]): Promise<void> {
+  if (noteIds.length === 0) return;
+  const keys = await db.replacedCopies.where('noteId').anyOf([...noteIds]).primaryKeys();
+  const unmarked: ReplacedCopy[] = [];
+  const skipped: string[] = [];
+  for (const key of keys) {
+    let copy: ReplacedCopy | undefined;
+    try {
+      copy = await db.replacedCopies.get(key);
+    } catch {
+      skipped.push(key);
+      continue;
+    }
+    if (copy && copy.pinProtected !== true) unmarked.push({ ...copy, pinProtected: true });
+  }
+  if (unmarked.length > 0) await db.replacedCopies.bulkPut(unmarked);
+  // Not awaited, and outside this transaction: the raw connection's write
+  // waits for this one to finish, and marks even if it rolls back, which
+  // only ever adds a PIN.
+  if (skipped.length > 0) Dexie.ignoreTransaction(() => void markRawCopiesPinProtected(skipped).catch(() => {}));
+}
+
+/** The PIN mark on copies as stored, past the seal: the blob stays as it is
+ *  and is never opened. A failure leaves the mark to the at-rest sweep. */
+async function markRawCopiesPinProtected(ids: string[]): Promise<void> {
+  const raw = openRawDb();
+  try {
+    await raw.transaction('rw', raw.replacedCopies, async () => {
+      const rows = await raw.replacedCopies.bulkGet(ids);
+      const marked = rows.flatMap((r) => (r && r.pinProtected !== true ? [{ ...r, pinProtected: true as const }] : []));
+      if (marked.length > 0) await raw.replacedCopies.bulkPut(marked);
+    });
+  } finally {
+    raw.close();
+  }
 }
 
 /**
@@ -1062,16 +1141,17 @@ export async function bulkSetLocked(ids: string[], locked: boolean): Promise<num
 export async function bulkSetPinProtected(ids: string[], pinProtected: boolean): Promise<number> {
   if (ids.length === 0) return 0;
   const value: 0 | 1 = pinProtected ? 1 : 0;
-  let count = 0;
-  await db.transaction('rw', db.notes, async () => {
+  const written: string[] = [];
+  await db.transaction('rw', db.notes, db.replacedCopies, async () => {
     for (const id of ids) {
       const note = await db.notes.get(id);
       if (!note) continue;
       await db.notes.update(id, { pinProtected: value, updatedAt: nextStamp(note.updatedAt), editedAt: note.editedAt ?? note.updatedAt, dirty: 1 });
-      count++;
+      written.push(id);
     }
+    if (value === 1) await markCopiesPinProtected(written);
   });
-  return count;
+  return written.length;
 }
 
 /** Duplicate every id through the single-note path, so a copy made from a
@@ -1174,6 +1254,68 @@ export async function bulkAddTag(ids: string[], tag: string): Promise<number> {
     }
   });
   return count;
+}
+
+/**
+ * Remove a tag from every note in `ids` (header tags case-insensitively, plus
+ * inline `#tag` markers on unlocked, editable markdown notes - stripping only
+ * `#` so prose keeps the word). Read-only notes (`locked === 1`) and notes
+ * behind a closed PIN gate (`isLocked`) keep their body untouched.
+ */
+export async function bulkRemoveTag(
+  ids: string[],
+  tag: string,
+  isLocked: (note: LocalNote) => boolean = (n) => n.pinProtected === 1,
+): Promise<{ count: number; bodyChanged: boolean }> {
+  if (ids.length === 0 || !tag) return { count: 0, bodyChanged: false };
+  const lower = tag.toLowerCase();
+  let count = 0;
+  let anyBodyChanged = false;
+  await db.transaction('rw', db.notes, async () => {
+    for (const id of ids) {
+      const note = await db.notes.get(id);
+      if (!note) continue;
+      const hasHeader = note.tags.some((t) => t.toLowerCase() === lower);
+      const lockedPin = isLocked(note);
+      // Read-only notes, PIN-locked notes, and non-markdown items keep their body untouched.
+      const canStripInline =
+        !lockedPin &&
+        note.locked !== 1 &&
+        MARKDOWN_NOTE_TYPES.includes(note.type ?? 'note') &&
+        note.body.includes('#');
+      const inlineMatches = canStripInline
+        ? extractInlineTags(note.body).filter((t) => t.toLowerCase() === lower)
+        : [];
+      if (!hasHeader && inlineMatches.length === 0) continue;
+
+      let nextBody = note.body;
+      let bodyChanged = false;
+      for (const inlineTag of inlineMatches) {
+        const res = stripInlineTagInBody(nextBody, inlineTag);
+        if (res.changed) {
+          nextBody = res.body;
+          bodyChanged = true;
+        }
+      }
+
+      if (!hasHeader && !bodyChanged) continue;
+
+      const patch: Partial<LocalNote> = {
+        updatedAt: nextStamp(note.updatedAt),
+        editedAt: note.editedAt ?? note.updatedAt,
+        dirty: 1,
+      };
+      if (hasHeader) patch.tags = note.tags.filter((t) => t.toLowerCase() !== lower);
+      if (bodyChanged) {
+        patch.body = nextBody;
+        anyBodyChanged = true;
+      }
+
+      await db.notes.update(id, patch);
+      count++;
+    }
+  });
+  return { count, bodyChanged: anyBodyChanged };
 }
 
 /**
@@ -1352,6 +1494,30 @@ const ACCOUNT_KV_KEYS = [
 ];
 
 /**
+ * Abort the large uploads this device began and did not finish, for a
+ * sign-out that is about to forget their resume rows (`clearLocalDatabase`
+ * clears `db.multipartUploads`): a storage with no lifecycle rule keeps the
+ * parts of an upload nobody aborts, and no listing of the app names them
+ * again. Run while the account's storage is still known, before the sign-out
+ * forgets it. Best effort: it never throws, never waits past `ms`, and makes
+ * no request when no upload is open. The rows stay for the wipe.
+ * Spec: docs/internal/plans/r2-migration-spec.md (section 8.3)
+ */
+export async function abortOpenUploads(supabase: SupabaseClient, pubkey: string, ms: number): Promise<void> {
+  if (isDemoMode()) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const work = (async () => {
+    const rows = await db.multipartUploads.toArray();
+    if (rows.length === 0) return;
+    const mp = (await import('./blobStore')).blobBackend(supabase, pubkey).multipart;
+    if (!mp) return;
+    await Promise.allSettled(rows.map(async (r) => mp.abort(r.uuid, r.uploadId)));
+  })().catch(() => {});
+  await Promise.race([work, new Promise<void>((done) => { timer = setTimeout(done, ms); })]);
+  clearTimeout(timer);
+}
+
+/**
  * Wipe the notes table plus the decrypted blob caches that ride
  * alongside it. Used on sign-out and on pubkey-mismatch sign-in.
  *
@@ -1454,6 +1620,7 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; c
     // nothing references it by then the orphan reconcile reclaims it with
     // its local rows. Cleared unconditionally like the wipe below.
     await db.blobGC.clear();
+    await db.multipartUploads.clear();
     // Favicons are derived, never unsynced user data, so a forced sign-out
     // clears them like any other sign-out.
     await clearFaviconCache();
@@ -1483,6 +1650,7 @@ export async function clearLocalDatabase(opts?: { keepUnsyncedNotes?: boolean; c
   await db.attachmentCache.clear();
   await db.attachmentDedup.clear();
   await db.blobGC.clear();
+  await db.multipartUploads.clear();
   await db.editorDocCache.clear();
   // The day ledger is this account's writing history on this device. A forced
   // sign-out keeps it with the unsynced notes, for the same returning owner.
