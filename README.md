@@ -177,7 +177,7 @@ Found a flaw in the crypto, the derivation, or the client? [**Report it privatel
 <!-- credits:start -->
 ## Credits
 
-PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 137 people have opened an issue, and 711 reports are now fixed or built.
+PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 141 people have opened an issue, and 713 reports are now fixed or built.
 
 <p align="center">
 <a href="https://github.com/tech2-user" title="tech2-user, 107 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
@@ -191,7 +191,7 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/KamikazeWolf" title="KamikazeWolf, 21 shipped"><img src="https://github.com/KamikazeWolf.png?size=112" width="56" height="56" alt="KamikazeWolf"></a>
 <a href="https://github.com/shriganesh" title="shriganesh, 19 shipped"><img src="https://github.com/shriganesh.png?size=112" width="56" height="56" alt="shriganesh"></a>
 <a href="https://github.com/amirhafez69" title="amirhafez69, 16 shipped"><img src="https://github.com/amirhafez69.png?size=112" width="56" height="56" alt="amirhafez69"></a>
-<a href="https://github.com/mburr" title="mburr, 14 shipped"><img src="https://github.com/mburr.png?size=112" width="56" height="56" alt="mburr"></a>
+<a href="https://github.com/mburr" title="mburr, 15 shipped"><img src="https://github.com/mburr.png?size=112" width="56" height="56" alt="mburr"></a>
 <a href="https://github.com/laulaugaby" title="laulaugaby, 14 shipped"><img src="https://github.com/laulaugaby.png?size=112" width="56" height="56" alt="laulaugaby"></a>
 <a href="https://github.com/thediamondgeezer" title="thediamondgeezer, 13 shipped"><img src="https://github.com/thediamondgeezer.png?size=112" width="56" height="56" alt="thediamondgeezer"></a>
 <a href="https://github.com/les-incompetent" title="les-incompetent, 11 shipped"><img src="https://github.com/les-incompetent.png?size=112" width="56" height="56" alt="les-incompetent"></a>
@@ -207,8 +207,8 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/LTR26" title="LTR26, 8 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/TheArtForm" title="TheArtForm, 8 shipped"><img src="https://github.com/TheArtForm.png?size=112" width="56" height="56" alt="TheArtForm"></a>
 <a href="https://github.com/MaudMan" title="MaudMan, 7 shipped"><img src="https://github.com/MaudMan.png?size=112" width="56" height="56" alt="MaudMan"></a>
-<a href="https://github.com/gijs-epping" title="gijs-epping, 5 shipped"><img src="https://github.com/gijs-epping.png?size=112" width="56" height="56" alt="gijs-epping"></a>
 <a href="https://github.com/modeselektor22" title="modeselektor22, 5 shipped"><img src="https://github.com/modeselektor22.png?size=112" width="56" height="56" alt="modeselektor22"></a>
+<a href="https://github.com/gijs-epping" title="gijs-epping, 5 shipped"><img src="https://github.com/gijs-epping.png?size=112" width="56" height="56" alt="gijs-epping"></a>
 <a href="https://github.com/825i" title="825i, 5 shipped"><img src="https://github.com/825i.png?size=112" width="56" height="56" alt="825i"></a>
 <a href="https://github.com/BackupSFG" title="BackupSFG, 4 shipped"><img src="https://github.com/BackupSFG.png?size=112" width="56" height="56" alt="BackupSFG"></a>
 <a href="https://github.com/michaeldurland" title="michaeldurland, 4 shipped"><img src="https://github.com/michaeldurland.png?size=112" width="56" height="56" alt="michaeldurland"></a>
@@ -219,12 +219,13 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/ylnztrkk" title="ylnztrkk, 4 shipped"><img src="https://github.com/ylnztrkk.png?size=112" width="56" height="56" alt="ylnztrkk"></a>
 <a href="https://github.com/Xarcell" title="Xarcell, 3 shipped"><img src="https://github.com/Xarcell.png?size=112" width="56" height="56" alt="Xarcell"></a>
 <a href="https://github.com/tactfuljeer" title="tactfuljeer, 3 shipped"><img src="https://github.com/tactfuljeer.png?size=112" width="56" height="56" alt="tactfuljeer"></a>
+<a href="https://github.com/iplayball" title="iplayball, 3 shipped"><img src="https://github.com/iplayball.png?size=112" width="56" height="56" alt="iplayball"></a>
 <a href="https://github.com/stepoviy-hub" title="stepoviy-hub, 3 shipped"><img src="https://github.com/stepoviy-hub.png?size=112" width="56" height="56" alt="stepoviy-hub"></a>
 <a href="https://github.com/adrcotfas" title="adrcotfas, 3 shipped"><img src="https://github.com/adrcotfas.png?size=112" width="56" height="56" alt="adrcotfas"></a>
 <a href="https://github.com/Alexander182182" title="Alexander182182, 3 shipped"><img src="https://github.com/Alexander182182.png?size=112" width="56" height="56" alt="Alexander182182"></a>
 <a href="https://github.com/ameetjeeva" title="ameetjeeva, 3 shipped"><img src="https://github.com/ameetjeeva.png?size=112" width="56" height="56" alt="ameetjeeva"></a>
 <a href="https://github.com/clouderadaze" title="clouderadaze, 3 shipped"><img src="https://github.com/clouderadaze.png?size=112" width="56" height="56" alt="clouderadaze"></a>
-<a href="https://github.com/iplayball" title="iplayball, 3 shipped"><img src="https://github.com/iplayball.png?size=112" width="56" height="56" alt="iplayball"></a>
+<a href="https://github.com/Duckto" title="Duckto, 3 shipped"><img src="https://github.com/Duckto.png?size=112" width="56" height="56" alt="Duckto"></a>
 <a href="https://github.com/lprell" title="lprell, 3 shipped"><img src="https://github.com/lprell.png?size=112" width="56" height="56" alt="lprell"></a>
 <a href="https://github.com/simonthexylem" title="simonthexylem, 3 shipped"><img src="https://github.com/simonthexylem.png?size=112" width="56" height="56" alt="simonthexylem"></a>
 <a href="https://github.com/texinick" title="texinick, 3 shipped"><img src="https://github.com/texinick.png?size=112" width="56" height="56" alt="texinick"></a>
