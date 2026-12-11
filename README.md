@@ -179,7 +179,7 @@ Found a flaw in the crypto, the derivation, or the client? [**Report it privatel
 <!-- credits:start -->
 ## Credits
 
-PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 147 people have opened an issue, and 772 reports are now fixed or built.
+PrivacyNotes is shaped by the people who report bugs and ask for features in our issues. 150 people have opened an issue, and 772 reports are now fixed or built.
 
 <p align="center">
 <a href="https://github.com/tech2-user" title="tech2-user, 112 shipped"><img src="https://github.com/tech2-user.png?size=112" width="56" height="56" alt="tech2-user"></a>
@@ -199,11 +199,11 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/les-incompetent" title="les-incompetent, 11 shipped"><img src="https://github.com/les-incompetent.png?size=112" width="56" height="56" alt="les-incompetent"></a>
 <a href="https://github.com/deftly1970" title="deftly1970, 11 shipped"><img src="https://github.com/deftly1970.png?size=112" width="56" height="56" alt="deftly1970"></a>
 <a href="https://github.com/grub-basket" title="grub-basket, 11 shipped"><img src="https://github.com/grub-basket.png?size=112" width="56" height="56" alt="grub-basket"></a>
+<a href="https://github.com/LTR26" title="LTR26, 11 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/modeselektor22" title="modeselektor22, 11 shipped"><img src="https://github.com/modeselektor22.png?size=112" width="56" height="56" alt="modeselektor22"></a>
 <a href="https://github.com/Tobias1000" title="Tobias1000, 11 shipped"><img src="https://github.com/Tobias1000.png?size=112" width="56" height="56" alt="Tobias1000"></a>
 <a href="https://github.com/block6791" title="block6791, 10 shipped"><img src="https://github.com/block6791.png?size=112" width="56" height="56" alt="block6791"></a>
 <a href="https://github.com/javaskript" title="javaskript, 10 shipped"><img src="https://github.com/javaskript.png?size=112" width="56" height="56" alt="javaskript"></a>
-<a href="https://github.com/LTR26" title="LTR26, 10 shipped"><img src="https://github.com/LTR26.png?size=112" width="56" height="56" alt="LTR26"></a>
 <a href="https://github.com/AstroByteOne" title="AstroByteOne, 10 shipped"><img src="https://github.com/AstroByteOne.png?size=112" width="56" height="56" alt="AstroByteOne"></a>
 <a href="https://github.com/pdmcgeejr" title="pdmcgeejr, 8 shipped"><img src="https://github.com/pdmcgeejr.png?size=112" width="56" height="56" alt="pdmcgeejr"></a>
 <a href="https://github.com/RuinTD" title="RuinTD, 8 shipped"><img src="https://github.com/RuinTD.png?size=112" width="56" height="56" alt="RuinTD"></a>
@@ -228,7 +228,6 @@ PrivacyNotes is shaped by the people who report bugs and ask for features in our
 <a href="https://github.com/adrcotfas" title="adrcotfas, 3 shipped"><img src="https://github.com/adrcotfas.png?size=112" width="56" height="56" alt="adrcotfas"></a>
 <a href="https://github.com/ameetjeeva" title="ameetjeeva, 3 shipped"><img src="https://github.com/ameetjeeva.png?size=112" width="56" height="56" alt="ameetjeeva"></a>
 <a href="https://github.com/clouderadaze" title="clouderadaze, 3 shipped"><img src="https://github.com/clouderadaze.png?size=112" width="56" height="56" alt="clouderadaze"></a>
-<a href="https://github.com/Duckto" title="Duckto, 3 shipped"><img src="https://github.com/Duckto.png?size=112" width="56" height="56" alt="Duckto"></a>
 <a href="https://github.com/lprell" title="lprell, 3 shipped"><img src="https://github.com/lprell.png?size=112" width="56" height="56" alt="lprell"></a>
 <a href="https://github.com/simonthexylem" title="simonthexylem, 3 shipped"><img src="https://github.com/simonthexylem.png?size=112" width="56" height="56" alt="simonthexylem"></a>
 <a href="https://github.com/texinick" title="texinick, 3 shipped"><img src="https://github.com/texinick.png?size=112" width="56" height="56" alt="texinick"></a>
